@@ -145,6 +145,8 @@ enum Disposition {
     Hold,
     Reject,
     Unrelated,
+    Link,
+    RequestInfo,
 }
 
 impl Disposition {
@@ -154,6 +156,8 @@ impl Disposition {
             "hold" => Some(Self::Hold),
             "reject" => Some(Self::Reject),
             "unrelated" => Some(Self::Unrelated),
+            "link" => Some(Self::Link),
+            "request_info" | "request-info" => Some(Self::RequestInfo),
             _ => None,
         }
     }
@@ -164,6 +168,8 @@ impl Disposition {
             Self::Hold => "hold",
             Self::Reject => "reject",
             Self::Unrelated => "unrelated",
+            Self::Link => "link",
+            Self::RequestInfo => "request_info",
         }
     }
 
@@ -210,7 +216,8 @@ pub async fn review_candidate(
         .ok_or_else(|| {
             (
                 StatusCode::BAD_REQUEST,
-                "Disposition must be advance, hold, reject or unrelated.".to_string(),
+                "Disposition must be advance, hold, request_info, link, reject or unrelated."
+                    .to_string(),
             )
         })?;
     let reason = clean_reason(item.get("reason").and_then(|v| v.as_str()))
@@ -310,6 +317,11 @@ mod candidate_review_tests {
         assert_eq!(
             Disposition::parse("unrelated"),
             Some(Disposition::Unrelated)
+        );
+        assert_eq!(Disposition::parse("link"), Some(Disposition::Link));
+        assert_eq!(
+            Disposition::parse("request_info"),
+            Some(Disposition::RequestInfo)
         );
     }
 

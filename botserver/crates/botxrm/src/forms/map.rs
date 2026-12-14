@@ -163,6 +163,10 @@ pub struct FieldMap {
     pub fields: Vec<MappedField>,
     pub missing_facts: Vec<String>,
     pub requires_human: bool,
+    /// Selector of the form's explicit submit control, when the scan found one.
+    /// The executor returns it; the autopilot never clicks it.
+    #[serde(default)]
+    pub submit_selector: Option<String>,
 }
 
 fn hint_for<'a>(hints: &'a [TrickHint], selector: &str) -> Option<&'a TrickHint> {
@@ -214,6 +218,7 @@ pub fn build(fields: &[Field], profile: &HashMap<String, Value>, hints: &[TrickH
         fields: mapped,
         requires_human: !missing_facts.is_empty() || unmapped_required || consent_required,
         missing_facts,
+        submit_selector: None,
     }
 }
 

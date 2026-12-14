@@ -41,13 +41,18 @@ window.CampStudio.media = {
   },
 
   async generate() {
-    var prompt = document.getElementById("studio-img-prompt").value.trim();
-    if (!prompt) {
-      GBModal.alert("Describe the image first.");
-      return;
-    }
+    var promptInput = document.getElementById("studio-img-prompt");
+    var prompt = promptInput.value.trim();
     var status = document.getElementById("studio-img-status");
     var dialog = document.getElementById("studio-img-dialog");
+    if (!prompt) {
+      if (status) {
+        status.style.display = "block";
+        status.textContent = campaignsT("campaigns-image-need-prompt", "Describe the image first.");
+      }
+      if (promptInput) promptInput.focus();
+      return;
+    }
     if (status) { status.style.display = "block"; status.textContent = "Generating image via BotModels…"; }
 
     var channel = this.currentChannel();
@@ -81,7 +86,9 @@ window.CampStudio.media = {
       dialog.style.display = "none";
       document.getElementById("studio-img-prompt").value = "";
       if (status) status.style.display = "none";
-      GBModal.alert("Image generated — it is applied to the " + channel + " preview automatically.");
+      campaignsNotify(campaignsT("campaigns-image-applied",
+        "Image generated — it is applied to the {channel} preview automatically.",
+        { channel: channel }));
     } catch (err) {
       console.error("Image generate error:", err);
       if (status) { status.style.display = "block"; status.textContent = "Error: " + err.message; }
@@ -96,7 +103,8 @@ window.CampStudio.media = {
 
   regenerate(url) {
     var self = this;
-    GBModal.prompt("New prompt for this image (regenerate)?", "", function (instruction) {
+    GBModal.prompt(campaignsT("campaigns-image-regenerate-prompt",
+      "New prompt for this image (regenerate)?"), "", function (instruction) {
     if (!instruction) return;
     var channel = self.currentChannel();
     var status = document.getElementById("studio-img-status");
@@ -106,7 +114,7 @@ window.CampStudio.media = {
     fetch("/api/xrm/ai/image", {
       method: "POST",
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ prompt: prompt }),
+      body: JSON.stringify({ prompt: instruction }),
     }).then(function (resp) {
       if (!resp.ok) throw new Error("Image regeneration failed: " + resp.status);
       return resp.json();

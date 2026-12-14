@@ -1,0 +1,210 @@
+/* #3483 — recipient chips, one accessible suggestion list, inline attachment
+   controls. Identity tokens only: no ad-hoc colours, fonts, radii or shadows. */
+
+.recipient-field {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 4px 6px;
+    background: var(--id-surface-solid);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+}
+
+.recipient-field:focus-within {
+    box-shadow: var(--id-focus);
+}
+
+.recipient-field .compose-input {
+    flex: 1 1 8rem;
+    min-width: 6rem;
+    padding: 2px 4px;
+    border: 0;
+    background: transparent;
+}
+
+.recipient-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.recipient-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 2px 4px 2px 8px;
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+    background: var(--id-accent-soft);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+}
+
+.recipient-chip:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.recipient-chip.is-invalid {
+    border-color: var(--id-accent-text);
+    color: var(--id-accent-text);
+    text-decoration: underline wavy;
+}
+
+.recipient-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.recipient-chip-remove,
+.recipient-chip-move {
+    padding: 0 4px;
+    font: inherit;
+    line-height: 1;
+    color: var(--id-muted);
+    background: transparent;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+}
+
+.recipient-chip-remove:hover,
+.recipient-chip-move:hover {
+    color: var(--id-ink);
+    background: var(--id-fill);
+}
+
+.recipient-status,
+.compose-draft-state {
+    min-height: 1.1em;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.compose-draft-state[data-kind="error"],
+.compose-draft-state[data-kind="warning"] {
+    color: var(--id-danger-text);
+}
+
+.compose-draft-state[data-kind="success"] {
+    color: var(--id-accent-text);
+}
+
+.recipient-suggestions {
+    position: absolute;
+    z-index: var(--id-z-dropdown, 1000);
+    max-height: 280px;
+    overflow: auto;
+    padding: 4px;
+    background: var(--id-surface-solid);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
+}
+
+.recipient-suggestions-scope {
+    padding: 4px 8px;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.recipient-suggestion {
+    padding: 6px 8px;
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+}
+
+.recipient-suggestion:hover,
+.recipient-suggestion.is-active {
+    background: var(--id-fill);
+}
+
+.recipient-suggestion mark {
+    color: inherit;
+    background: var(--id-accent-light);
+}
+
+.recipient-suggestion-address {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.recipient-suggestion-source {
+    padding: 0 6px;
+    font-size: var(--id-text-xs);
+    color: var(--id-accent-text);
+    background: var(--id-accent-soft);
+    border-radius: var(--id-radius-sm);
+}
+
+.recipient-move-menu {
+    position: absolute;
+    z-index: var(--id-z-dropdown, 1000);
+    display: flex;
+    flex-direction: column;
+    min-width: 8rem;
+    padding: 4px;
+    background: var(--id-surface-solid);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
+}
+
+.recipient-move-menu button {
+    padding: 6px 8px;
+    text-align: left;
+    font: inherit;
+    color: var(--id-ink);
+    background: transparent;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+}
+
+.recipient-move-menu button:hover,
+.recipient-move-menu button:focus-visible {
+    background: var(--id-fill);
+}
+
+.attachment-inline {
+    padding: 0 6px;
+    font: inherit;
+    font-size: var(--id-text-xs);
+    color: var(--id-accent-text);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.attachment-chip.is-inline .attachment-inline {
+    background: var(--id-accent-soft);
+}
+
+@media (max-width: 480px) {
+    .compose-row,
+    .cc-bcc {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .recipient-field {
+        flex: 1 1 100%;
+    }
+
+    .recipient-chip {
+        max-width: 100%;
+    }
+
+    .recipient-suggestions {
+        max-width: calc(100vw - 16px);
+    }
+}

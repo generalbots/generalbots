@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://general-bots.local/schemas/compliance/supplier-register.schema.json",
+  "title": "ISO/IEC 27001 supplier assurance and data-boundary register",
+  "description": "Private register of external identity, model, mail, storage, payment and telemetry services. Records use internal aliases; the evidence references point at a restricted repository. The public dashboard consumes only aggregate counts, never this document.",
+  "type": "object",
+  "required": [
+    "organization",
+    "framework",
+    "owner_role",
+    "review_period_days",
+    "restricted_evidence_ref",
+    "status",
+    "suppliers"
+  ],
+  "properties": {
+    "organization": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Legal entity that owns the register."
+    },
+    "framework": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Framework edition, for example ISO/IEC 27001:2022."
+    },
+    "owner_role": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Accountable owner role, not a person's name."
+    },
+    "review_period_days": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 730,
+      "description": "Maximum days between register reviews."
+    },
+    "restricted_evidence_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Pointer to the private evidence repository. Never a public URL or embedded report."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "in_review", "approved", "expired"]
+    },
+    "last_reviewed_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "suppliers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/supplier"
+      }
+    },
+    "offboarding": {
+      "$ref": "#/$defs/offboarding"
+    }
+  },
+  "$defs": {
+    "supplier": {
+      "type": "object",
+      "required": [
+        "id",
+        "category",
+        "purpose",
+        "classification",
+        "allowed_data",
+        "subprocessor_review",
+        "assurance",
+        "contract_owner_role",
+        "accountable_reviewer_role",
+        "exit_process",
+        "permission",
+        "commitments",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Internal alias. Never the provider's legal name, account id or contract number."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["identity", "model", "mail", "storage", "payment", "telemetry"]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Business purpose the service serves."
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["public", "internal", "confidential", "restricted"],
+          "description": "Highest sensitivity of the data allowed across the boundary."
+        },
+        "allowed_data": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Data categories that may be shared, for example authentication events or billing totals."
+        },
+        "processing_location": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Known processing region. Omit when unknown."
+        },
+        "subprocessor_review": {
+          "type": "object",
+          "required": ["reviewed"],
+          "properties": {
+            "reviewed": {
+              "type": "boolean",
+              "description": "A recorded service must have a completed subprocessor review."
+            },
+            "reviewed_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "evidence_ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Restricted evidence pointer for the review."
+            }
+          }
+        },
+        "assurance": {
+          "type": "object",
+          "required": ["reviewer_role", "evidence_ref"],
+          "properties": {
+            "assured_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "expires_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "reviewer_role": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence_ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Restricted evidence pointer; no provider report is embedded."
+            }
+          }
+        },
+        "contract_owner_role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accountable_reviewer_role": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Role that contract questions are referred to."
+        },
+        "exit_process": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How access, credentials and copies are removed."
+        },
+        "permission": {
+          "type": "object",
+          "required": ["permission_requested", "business_purpose"],
+          "properties": {
+            "permission_requested": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Scope as documented by the integration."
+            },
+            "business_purpose": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Actual purpose the scope serves."
+            }
+          }
+        },
+        "commitments": {
+          "type": "object",
+          "required": ["retention", "deletion", "incident_notice", "service_continuity"],
+          "properties": {
+            "retention": {
+              "type": "string",
+              "minLength": 1
+            },
+            "deletion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "incident_notice": {
+              "type": "string",
+              "minLength": 1
+            },
+            "service_continuity": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "under_review", "restricted", "removed"]
+        }
+      }
+    },
+    "offboarding": {
+      "type": "object",
+      "required": [
+        "supplier_id",
+        "synthetic",
+        "decided_on",
+        "decision",
+        "retained_copies_plan",
+        "provider_review_evidence_ref",
+        "reviewer_role"
+      ],
+      "properties": {
+        "supplier_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "synthetic": {
+          "const": true,
+          "description": "The exercise must use synthetic information only."
+        },
+        "decided_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["renew", "restrict", "remove"]
+        },
+        "retained_copies_plan": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider_review_evidence_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer_role": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

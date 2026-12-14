@@ -170,3 +170,49 @@
     font-size: var(--text-2xs);
     color: var(--id-muted);
 }
+
+.gb-preview-filenote {
+    margin-top: 6px;
+    font-size: var(--text-2xs);
+    color: var(--id-muted);
+}
+
+.gb-preview-filecard .gb-preview-btn { margin-inline-start: 6px; }
+
+/* #3492 — sibling navigation, fit/zoom and contextual Chat above the preview. */
+.gb-preview { position: relative; }
+
+.gb-preview-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-surface-solid);
+  font-size: var(--id-text-xs);
+  flex-shrink: 0;
+}
+
+.gb-preview-position {
+  min-width: 64px;
+  color: var(--id-muted);
+  text-align: center;
+}
+
+.gb-preview-nav-spacer { flex: 1 1 auto; }
+
+.gb-preview-zoom {
+  min-width: 42px;
+  text-align: center;
+  color: var(--id-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#gbPreviewOpenApp { margin-inline-start: var(--id-space-2); }
+
+@media (max-width: 600px) {
+  .gb-preview-nav { gap: 4px; }
+  #gbPreviewOpenApp { margin-inline-start: 0; }
+  .gb-preview-position { min-width: 52px; }
+}

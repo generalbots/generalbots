@@ -14,10 +14,9 @@ pub const SCANNER_NAME: &str = "clamav";
 pub fn scan_with_clamav(data: &[u8], _filename: &str) -> MalwareScanDecision {
     match byte_scan::scan_bytes(data) {
         ByteScanVerdict::Clean { scanner } => MalwareScanDecision::Clean { scanner },
-        ByteScanVerdict::Infected {
-            scanner,
-            signature,
-        } => MalwareScanDecision::Infected { scanner, signature },
+        ByteScanVerdict::Infected { scanner, signature } => {
+            MalwareScanDecision::Infected { scanner, signature }
+        }
         ByteScanVerdict::Failed { detail } => MalwareScanDecision::Failed { detail },
     }
 }

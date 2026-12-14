@@ -1,0 +1,98 @@
+/* =============================================================================
+   WINDOW SURFACE CONTRACT (#3552)
+
+   Every app window owns one paper surface. This layer keeps the shell and the
+   other windows out of that surface, and applies the same narrow-window rhythm
+   that the viewport media queries use when a window is resized inside a wide
+   desktop. Selectors stay scoped to the owning window/app; nothing here leaks
+   into the taskbar, sidebar or another window.
+   ============================================================================= */
+
+:is(.window-body, .window-body-glass).gb-window-surface {
+  isolation: isolate;
+  min-width: 0;
+}
+
+:is(.window-body, .window-body-glass).gb-window-surface > .gb-window-content {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Style-loading state exposed by _revealWhenReady(): a failed or timed-out
+   stylesheet still shows readable text but stays diagnosable in DevTools and
+   in the gb-window-style event instead of silently painting unstyled markup. */
+:is(.window-body, .window-body-glass)[data-gb-window-style="failed"]
+  > .gb-window-content,
+:is(.window-body, .window-body-glass)[data-gb-window-style="timed-out"]
+  > .gb-window-content {
+  opacity: 1;
+}
+
+.gb-window-narrow {
+  max-width: 100%;
+}
+
+.gb-window-narrow .gb-window-content {
+  overflow-x: hidden;
+}
+
+.gb-window-narrow .gb-window-content > [data-gb-window-app],
+.gb-window-narrow .gb-window-content > [data-gb-app] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Same one-pane fallback as 06_panel_kit.css, keyed to the window width rather
+   than the viewport so a 390px window inside a 1280px desktop still stacks. */
+.gb-window-narrow :is(.gb-panel-split, .gb-panel-list-detail, .gb-panel-inspector) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gb-window-narrow .gb-panel-nav {
+  border-right: 0;
+  border-bottom: var(--gb-panel-divider);
+}
+
+.gb-window-narrow [data-gb-window-app="settings"] .settings-layout,
+.gb-window-narrow [data-gb-window-app="admin"] .settings-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gb-window-narrow [data-gb-window-app="settings"] .settings-main {
+  padding: var(--id-space-4);
+}
+
+.gb-window-narrow :is(.drive-header, .drive-toolbar, .xrm-container .xrm-header) {
+  padding-inline: var(--id-space-3);
+}
+
+.gb-window-narrow .drive-content {
+  padding: var(--id-space-4);
+}
+
+/* Frequent commands wrap instead of clipping inside a narrow window. */
+.gb-window-narrow
+  :is(.gb-clock-actions, .timer-controls, .gb-notepad-bar, .recycle-toolbar,
+      .designer-toolbar, .weather-search) {
+  flex-wrap: wrap;
+}
+
+.gb-window-narrow
+  :is(.gb-clock, .gb-calc, .gb-timer, .gb-weather, .gb-notepad, .gb-recycle,
+      .designer-container) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gb-window-narrow .timer-display {
+  font-size: var(--id-text-5xl);
+}
+
+/* The owning surface keeps its own scrolling; the window body never grows a
+   horizontal page scrollbar because one app table is wider than the frame. */
+.gb-window-narrow
+  :is([data-gb-window-app] table, .gb-table-scroll, .table-scroll, .xrm-table-wrap) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}

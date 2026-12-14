@@ -12,6 +12,15 @@ pub fn router(state: AppState) -> axum::Router {
         .route(&format!("{PREFIX}/health/tcp"), axum::routing::post(health_check_tcp))
         .route(&format!("{PREFIX}/health/rdp"), axum::routing::post(health_check_rdp))
         .route(&format!("{PREFIX}/ws/proxy/{{session_id}}"), axum::routing::get(ws_proxy_handler))
+        // Managed virtual desktops (#3434).
+        .route(&format!("{PREFIX}/managed"), axum::routing::get(list_managed).post(create_managed))
+        .route(&format!("{PREFIX}/managed/profiles"), axum::routing::get(list_profiles))
+        .route(&format!("{PREFIX}/managed/{{id}}"), axum::routing::get(get_managed))
+        .route(&format!("{PREFIX}/managed/{{id}}/start"), axum::routing::post(start_managed))
+        .route(&format!("{PREFIX}/managed/{{id}}/stop"), axum::routing::post(stop_managed))
+        .route(&format!("{PREFIX}/managed/{{id}}/reset"), axum::routing::post(reset_managed))
+        .route(&format!("{PREFIX}/managed/{{id}}/delete"), axum::routing::post(delete_managed))
+        .route(&format!("{PREFIX}/managed/{{id}}/connect"), axum::routing::post(connect_managed))
         .with_state(state)
 }
 impl Default for AppState {

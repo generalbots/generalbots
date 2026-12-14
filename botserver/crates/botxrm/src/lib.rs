@@ -117,6 +117,8 @@ pub mod bulk_types;
 pub mod contacts_api;
 pub(crate) mod contacts_api_helpers;
 pub mod categories;
+/// #3327 — legacy XRM parity table and the pre-#3329 `/api/crm/*` tombstones.
+pub mod compat;
 pub mod content;
 pub mod content_meta;
 pub mod custom_fields;
@@ -127,6 +129,12 @@ pub mod forms;
 pub mod handlers;
 pub mod intel;
 pub mod intel_signals;
+pub mod integrity;
+pub(crate) mod integrity_audit;
+pub(crate) mod integrity_repair;
+pub(crate) mod integrity_rules;
+#[cfg(test)]
+mod integrity_tests;
 pub mod migration;
 pub mod pipeline_defaults;
 pub mod pipelines;

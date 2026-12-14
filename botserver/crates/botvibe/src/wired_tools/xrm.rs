@@ -33,9 +33,12 @@ fn search_contacts() -> ToolHandler {
             if let Err(e) = require_bot_scope(&bot_id) {
                 return err(e);
             }
-            let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(10).min(100);
-            let sql =
-                "SELECT id::text, first_name, last_name, email, phone, org_id::text \
+            let limit = args
+                .get("limit")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(10)
+                .min(100);
+            let sql = "SELECT id::text, first_name, last_name, email, phone, org_id::text \
                  FROM xrm_contacts \
                  WHERE (first_name ILIKE '%' || $1 || '%' \
                      OR last_name ILIKE '%' || $1 || '%' \
@@ -58,7 +61,9 @@ fn query_contacts(
     bot_id: &Uuid,
     limit: i64,
 ) -> Result<Vec<Value>, String> {
-    let mut conn = pool.get().map_err(|e| format!("db connection failed: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("db connection failed: {e}"))?;
     let rows: Vec<ContactRow> = diesel::sql_query(sql)
         .bind::<diesel::sql_types::Text, _>(query)
         .bind::<diesel::sql_types::Uuid, _>(bot_id)
@@ -113,7 +118,11 @@ fn get_deals() -> ToolHandler {
                 return err(e);
             }
             let stage = opt_str(&args, "stage", "");
-            let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(20).min(200);
+            let limit = args
+                .get("limit")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(20)
+                .min(200);
             let sql =
                 "SELECT name, stage, value::text AS value, currency, probability, expected_close_date::text \
                  FROM xrm_opportunities \
@@ -135,7 +144,9 @@ fn query_deals(
     bot_id: &Uuid,
     limit: i64,
 ) -> Result<Vec<Value>, String> {
-    let mut conn = pool.get().map_err(|e| format!("db connection failed: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("db connection failed: {e}"))?;
     let rows: Vec<DealRow> = diesel::sql_query(sql)
         .bind::<diesel::sql_types::Text, _>(stage)
         .bind::<diesel::sql_types::Uuid, _>(bot_id)
@@ -191,7 +202,9 @@ fn create_ticket() -> ToolHandler {
             }
             let ticket_number = short_token("T", &Uuid::new_v4());
             let result = (|| -> Result<String, String> {
-                let mut conn = pool.get().map_err(|e| format!("db connection failed: {e}"))?;
+                let mut conn = pool
+                    .get()
+                    .map_err(|e| format!("db connection failed: {e}"))?;
                 let org_id = org_id_for_bot(&mut conn, &bot_id).unwrap_or_else(|_| Uuid::nil());
                 let row: IdRow = diesel::sql_query(
                     "INSERT INTO support_tickets \
@@ -219,10 +232,7 @@ fn create_ticket() -> ToolHandler {
 
 /// Best-effort org resolution for a bot; nil when unknown (insert will fail
 /// on the FK unless the caller passes an explicit bot with org).
-fn org_id_for_bot(
-    conn: &mut diesel::PgConnection,
-    bot_id: &Uuid,
-) -> Result<Uuid, String> {
+fn org_id_for_bot(conn: &mut diesel::PgConnection, bot_id: &Uuid) -> Result<Uuid, String> {
     let row: OrgRow = diesel::sql_query("SELECT organization_id::text FROM bots WHERE id = $1")
         .bind::<diesel::sql_types::Uuid, _>(bot_id)
         .get_result(conn)
@@ -263,7 +273,9 @@ fn update_ticket() -> ToolHandler {
                 set.join(", ")
             );
             let result = (|| -> Result<usize, String> {
-                let mut conn = pool.get().map_err(|e| format!("db connection failed: {e}"))?;
+                let mut conn = pool
+                    .get()
+                    .map_err(|e| format!("db connection failed: {e}"))?;
                 diesel::sql_query(&sql)
                     .bind::<diesel::sql_types::Text, _>(&ticket_id)
                     .execute(&mut conn)
@@ -296,18 +308,20 @@ fn send_email() -> ToolHandler {
             }
             let id = Uuid::new_v4();
             let result = (|| -> Result<String, String> {
-                let mut conn = pool.get().map_err(|e| format!("db connection failed: {e}"))?;
+                let mut conn = pool
+                    .get()
+                    .map_err(|e| format!("db connection failed: {e}"))?;
                 let row: IdRow = diesel::sql_query(
                     "INSERT INTO vibe_email_outbox (id, bot_id, recipient, subject, body, status) \
                      VALUES ($1, $2, $3, $4, $5, 'queued') RETURNING id::text",
                 )
-                    .bind::<diesel::sql_types::Uuid, _>(id)
-                    .bind::<diesel::sql_types::Uuid, _>(bot_id)
-                    .bind::<diesel::sql_types::Text, _>(&to)
-                    .bind::<diesel::sql_types::Text, _>(&subject)
-                    .bind::<diesel::sql_types::Text, _>(&body)
-                    .get_result(&mut conn)
-                    .map_err(|e| format!("email queue failed: {e}"))?;
+                .bind::<diesel::sql_types::Uuid, _>(id)
+                .bind::<diesel::sql_types::Uuid, _>(bot_id)
+                .bind::<diesel::sql_types::Text, _>(&to)
+                .bind::<diesel::sql_types::Text, _>(&subject)
+                .bind::<diesel::sql_types::Text, _>(&body)
+                .get_result(&mut conn)
+                .map_err(|e| format!("email queue failed: {e}"))?;
                 Ok(row.id)
             })();
             match result {
@@ -377,21 +391,41 @@ pub fn xrm_tools() -> Vec<(String, ToolSchema, ToolHandler)> {
         "required": ["to"]
     });
     vec![
-        ("search_contacts".into(),
-            ToolSchema::new("search_contacts", "Search XRM contacts").with_parameters(contact_schema).with_use_cases(cases.clone()),
-            search_contacts()),
-        ("get_deals".into(),
-            ToolSchema::new("get_deals", "Get XRM pipeline opportunities").with_parameters(deal_schema).with_use_cases(cases.clone()),
-            get_deals()),
-        ("create_ticket".into(),
-            ToolSchema::new("create_ticket", "Create support ticket").with_parameters(ticket_schema).with_use_cases(cases.clone()),
-            create_ticket()),
-        ("update_ticket".into(),
-            ToolSchema::new("update_ticket", "Update support ticket status/priority").with_parameters(update_ticket_schema).with_use_cases(cases.clone()),
-            update_ticket()),
-        ("send_email".into(),
-            ToolSchema::new("send_email", "Queue an email to a contact").with_parameters(email_schema).with_use_cases(cases),
-            send_email()),
+        (
+            "search_contacts".into(),
+            ToolSchema::new("search_contacts", "Search XRM contacts")
+                .with_parameters(contact_schema)
+                .with_use_cases(cases.clone()),
+            search_contacts(),
+        ),
+        (
+            "get_deals".into(),
+            ToolSchema::new("get_deals", "Get XRM pipeline opportunities")
+                .with_parameters(deal_schema)
+                .with_use_cases(cases.clone()),
+            get_deals(),
+        ),
+        (
+            "create_ticket".into(),
+            ToolSchema::new("create_ticket", "Create support ticket")
+                .with_parameters(ticket_schema)
+                .with_use_cases(cases.clone()),
+            create_ticket(),
+        ),
+        (
+            "update_ticket".into(),
+            ToolSchema::new("update_ticket", "Update support ticket status/priority")
+                .with_parameters(update_ticket_schema)
+                .with_use_cases(cases.clone()),
+            update_ticket(),
+        ),
+        (
+            "send_email".into(),
+            ToolSchema::new("send_email", "Queue an email to a contact")
+                .with_parameters(email_schema)
+                .with_use_cases(cases),
+            send_email(),
+        ),
     ]
 }
 

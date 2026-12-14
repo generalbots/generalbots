@@ -112,6 +112,16 @@
         });
         heading.appendChild(count);
         wrap.appendChild(heading);
+        var summary = document.createElement("p");
+        summary.className = "integrations-jobs-report-summary";
+        summary.setAttribute("role", "status");
+        summary.textContent = t("integrations-jobs-report-summary",
+            "Successful: {ok} · Failed: {failed} · Skipped: {skipped}", {
+                ok: String(Number(job.imported) || 0),
+                failed: String(Number(job.failed) || 0),
+                skipped: String(Number(job.skipped) || 0)
+            });
+        wrap.appendChild(summary);
 
         if (!job.report.length) {
             var empty = document.createElement("p");
@@ -214,7 +224,9 @@
             controls.appendChild(controlButton("jobs-cancel", t("integrations-jobs-cancel", "Cancel")));
         }
         if (job.deadLetter || ["failed", "partial", "conflict"].indexOf(job.status) !== -1) {
-            controls.appendChild(controlButton("jobs-retry", t("integrations-jobs-retry", "Retry")));
+            controls.appendChild(controlButton("jobs-retry", Number(job.failed) > 0
+                ? t("integrations-jobs-retry-unresolved", "Retry unresolved items")
+                : t("integrations-jobs-retry", "Retry")));
         }
         if (["completed", "partial", "failed", "cancelled"].indexOf(job.status) !== -1) {
             controls.appendChild(controlButton("jobs-schedule", t("integrations-jobs-schedule", "Schedule")));

@@ -1,198 +1,161 @@
-(() => {
-    "use strict";
-    const scope = window.__peopleScope;
-    const { root, find, t, el, button, displayName, avatar, profileType, endpoint, api, notice, state, openChat } = scope;
-    const panel = find("#contact-panel");
-    const details = find("#contact-detail");
-    const dialog = find("#contact-modal");
-    const form = find("#contact-form");
-    let detailRequest;
-    let returnFocus;
-    let saving = false;
+(function () {
+        const scope = window.__peopleScope;
+        const state = scope.state;
+        const apiFetch = scope.apiFetch;
+        const normalizeContact = scope.normalizeContact;
+        const applyFilters = scope.applyFilters;
+        const applyLetter = scope.applyLetter;
+        const escapeHtml = scope.escapeHtml;
+        const escapeAttr = scope.escapeAttr;
+        const groupByLetter = scope.groupByLetter;
+        const getInitials = scope.getInitials;
+        const getAvatarColor = scope.getAvatarColor;
 
-    function closeProfile() {
-        detailRequest?.abort();
-        state.selected = null;
-        panel.hidden = true;
-        details.replaceChildren();
-        if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
-        else (find(".pp-row[aria-current] .pp-profile") || find("#people-search")).focus();
-        find(".pp-row[aria-current]")?.removeAttribute("aria-current");
-    }
-
-    function linkedPeople(label, rows) {
-        if (!rows?.length) return;
-        details.append(el("h3", label));
-        for (const member of rows) {
-            details.append(button(displayName(member), () => showProfile("person", member.id), "pp-link"));
+        function peopleT(key, fallback, params) {
+            return window.gbT ? window.gbT(key, fallback, params) : fallback;
         }
-    }
 
-    async function showProfile(type, id) {
-        detailRequest?.abort();
-        detailRequest = new AbortController();
-        const signal = detailRequest.signal;
-        if (panel.hidden) returnFocus = document.activeElement;
-        if (state.selected !== id) find(".pp-profile-notice").textContent = "";
-        state.selected = id;
-        panel.hidden = false;
-        details.replaceChildren(el("p", t("label-loading", "Loading…")));
-        find('[data-action="close"]').focus();
-        panel.scrollTop = 0;
-        root.querySelectorAll(".pp-row").forEach(row => {
-            if (row.dataset.id === id) row.setAttribute("aria-current", "true");
-            else row.removeAttribute("aria-current");
-        });
-        try {
-            const { data, canManage } = await api(endpoint(type) + "/" + encodeURIComponent(id), { signal });
-            if (signal.aborted) return;
-            const row = data.person || data.team || data;
-            if (!row?.id || row.id !== id) throw new Error();
-            details.replaceChildren(avatar(row), el("h2", displayName(row)));
-            if (type === "group") {
-                if (row.description) details.append(el("p", row.description));
-                linkedPeople(t("people-workspace-manager", "Manager"), data.leader ? [data.leader] : []);
-                linkedPeople(t("people-tab-directory", "Directory"), data.members);
-                if (!data.members?.length) details.append(el("p", t("contacts-empty-group", "This group has no members")));
+        async function loadContacts() {
+            const host = document.getElementById("contacts-list");
+            if (host && window.gbStates) window.gbStates.skeleton(host, "list");
+            try {
+                const params = scope.contactsQuery();
+                params.set("limit", "200");
+                const data = await apiFetch(`/api/people/directory?${params.toString()}`);
+                const list = Array.isArray(data) ? data : data.items || data.contacts || [];
+                const normalized = list.map(normalizeContact);
+                // #3388 — one row per person: exact duplicates (same email, or
+                // same name + phone) are folded into the first record and
+                // surfaced as a merge candidate instead of appearing twice.
+                const deduped = typeof scope.dedupeContacts === "function"
+                    ? scope.dedupeContacts(normalized)
+                    : { items: normalized, index: new Map() };
+                state.directoryAll = normalized;
+                state.duplicateIndex = deduped.index || new Map();
+                state.contacts = deduped.items;
+                renderContacts(applyLetter(applyFilters(state.contacts)));
+            } catch (error) {
+                console.error("Failed to load contacts:", error);
+                state.contacts = [];
+                renderContactsError();
+            }
+        }
+
+        function renderContactsError() {
+            const container = document.getElementById("contacts-list");
+            if (!container) return;
+            if (window.gbStates) {
+                window.gbStates.error(container, {
+                    errorTitleKey: "people-load-error-title",
+                    errorTitleFallback: "Contacts could not be loaded",
+                    errorDescKey: "people-load-error-desc",
+                    errorDescFallback: "The contacts service did not answer. Check your connection and try again.",
+                    shape: "list",
+                    retry: loadContacts,
+                });
                 return;
             }
-            const summary = [row.job_title, row.department || row.company].filter(Boolean).join(" · ");
-            if (summary) details.append(el("p", summary));
-            const actions = el("div", null, "pp-buttons");
-            actions.append(button(t("entity-chat-open", "Open in Chat"), () => openChat(row, type), "btn-primary"));
-            if (type === "contact" || canManage) {
-                actions.append(button(t("action-edit", "Edit"), () => edit(type, row)));
-            }
-            details.append(actions);
-            const fields = el("dl");
-            for (const [label, value] of [
-                [t("people-email", "Email"), row.email],
-                [t("people-phone", "Phone"), row.phone || row.mobile],
-                [t("people-notes", "Notes"), type === "contact" && row.notes],
-                [t("people-tab-groups", "Groups"), data.teams?.map(team => team.name).join(", ")]
-            ]) {
-                if (!value) continue;
-                const line = el("dd", value);
-                if (value === row.email && /^[^\s?&#]+@[^\s?&#]+$/.test(value)) {
-                    const mail = el("a", value);
-                    mail.href = "mailto:" + encodeURIComponent(value).replace("%40", "@");
-                    line.replaceChildren(mail);
-                }
-                fields.append(el("dt", label), line);
-            }
-            details.append(fields);
-            linkedPeople(t("people-workspace-manager", "Manager"), data.manager ? [data.manager] : []);
-            linkedPeople(t("people-workspace-reports", "Direct reports"), data.direct_reports);
-            if (type === "contact") {
-                scope.decorateProfile?.(row, actions, details);
-                details.append(button(t("action-delete", "Delete"), event => removeContact(row, event.currentTarget), "pp-delete"));
-            }
-        } catch {
-            if (!signal.aborted) details.replaceChildren(el("p", t("xrm-load-failed", "Could not load records")),
-                button(t("action-retry", "Retry"), () => showProfile(type, id)));
+            container.innerHTML = "";
         }
-    }
 
-    function removeContact(row, trigger) {
-        const ask = t("contacts-confirm-delete", "Are you sure you want to delete this contact?");
-        const confirm = button(t("action-delete", "Delete"), async () => {
-            confirm.disabled = true;
-            try {
-                await api(endpoint("contact") + "/" + encodeURIComponent(row.id), { method: "DELETE" });
-                if (state.selected === row.id) closeProfile();
-                notice(t("contacts-success-deleted", "Contact deleted successfully"));
-                scope.load();
-            } catch {
-                notice(t("contacts-error-delete", "Failed to delete contact"));
-                confirm.disabled = false;
+
+        function renderContacts(contactsList) {
+            const container = document.getElementById("contacts-list");
+            if (!contactsList || contactsList.length === 0) {
+                renderEmptyState();
+                return;
             }
-        }, "pp-delete");
-        const cancel = button(t("action-cancel", "Cancel"), () => {
-            box.replaceWith(trigger);
-            trigger.focus();
+            // Returning from a profile must land on the same scroll position.
+            const scroller = document.getElementById("contacts-tab");
+            const scrollTop = scroller ? scroller.scrollTop : 0;
+            const grouped = groupByLetter(contactsList);
+            let html = "";
+            for (const [letter, group] of Object.entries(grouped)) {
+                html += `<div class="contact-group" data-letter="${letter}">
+            <div class="group-header">${letter}</div>
+            <div class="group-contacts">`;
+                for (const contact of group) {
+                    html += renderContactCard(contact);
+                }
+                html += "</div></div>";
+            }
+            container.innerHTML = html;
+            if (scroller) scroller.scrollTop = scrollTop;
+        }
+
+        function renderContactCard(contact) {
+            const initials = getInitials(contact.firstName, contact.lastName);
+            const name = `${contact.firstName || ""} ${contact.lastName || ""}`.trim() || "(no name)";
+            const duplicates = Array.isArray(contact.duplicateIds) ? contact.duplicateIds.length : 0;
+            const badge = duplicates
+                ? `<span class="duplicate-badge">${escapeHtml(peopleT("people-duplicate-badge", "Duplicate"))}</span>`
+                : "";
+            const kindLabel = typeof scope.contactKindLabel === "function"
+                ? scope.contactKindLabel(contact)
+                : "";
+            const kindBadge = kindLabel
+                ? `<span class="contact-kind-badge">${escapeHtml(kindLabel)}</span>`
+                : "";
+            const subtitle = [contact.title, contact.company].filter(Boolean).join(" · ");
+            const status = contact.status
+                ? `<span class="contact-status-mini">${escapeHtml(contact.status)}</span>`
+                : "";
+
+            return `<div class="contact-card${state.lastContactId === contact.id ? " selected" : ""}" data-contact-id="${escapeAttr(contact.id)}">
+        <button type="button" class="contact-open" data-open-contact="${escapeAttr(contact.id)}"
+            aria-label="${escapeAttr(peopleT("people-open-profile", "Open profile") + ": " + name)}">
+            <span class="contact-avatar" style="background: ${getAvatarColor(name)}" aria-hidden="true">${initials}</span>
+            <span class="contact-info">
+                <span class="contact-name">${escapeHtml(name)}</span>
+                <span class="contact-detail">${escapeHtml(contact.email || contact.phone || "")}</span>
+                ${subtitle ? `<span class="contact-sub">${escapeHtml(subtitle)}</span>` : ""}
+                ${status}
+                ${kindBadge}
+                ${badge}
+            </span>
+        </button>
+        <div class="contact-actions">
+            <button class="icon-btn small" onclick="event.stopPropagation(); window.startChat('${escapeAttr(contact.id)}')" title="${escapeAttr(peopleT("people-chat", "Chat"))}" aria-label="${escapeAttr(peopleT("people-chat", "Chat"))}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+            </button>
+            <button class="icon-btn small" data-gb-send-email data-to="${escapeAttr(contact.email || "")}" data-app="people" data-entity="contact" data-record-id="${escapeAttr(contact.id)}" data-record-label="${escapeAttr(name)}" ${contact.email ? "" : "hidden"} title="${escapeAttr(peopleT("people-email-action", "Email"))}" aria-label="${escapeAttr(peopleT("people-email-action", "Email"))}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                    <polyline points="22,6 12,13 2,6"/>
+                </svg>
+            </button>
+        </div>
+    </div>`;
+        }
+
+        function renderEmptyState() {
+            const container = document.getElementById("contacts-list");
+            if (!container) return;
+            container.innerHTML = `
+        <div class="empty-state" role="status" aria-live="polite">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <h3 data-i18n="people-empty-title">No contacts yet</h3>
+            <p data-i18n="people-empty-desc">Add your first contact to get started</p>
+            <button class="btn btn-primary" onclick="window.openAddContact()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span data-i18n="people-add">Add Contact</span>
+            </button>
+        </div>
+    `;
+        }
+
+        Object.assign(window.__peopleScope, {
+            loadContacts: loadContacts, renderContacts: renderContacts,
+            renderContactCard: renderContactCard, renderEmptyState: renderEmptyState,
         });
-        const box = el("div", null, "pp-buttons");
-        box.append(el("p", ask), cancel, confirm);
-        trigger.replaceWith(box);
-        cancel.focus();
-    }
-
-    function edit(type, row = {}) {
-        const contact = type === "contact";
-        const fields = [
-            ["first_name", t("people-first-name", "First name")],
-            ["last_name", t("people-last-name", "Last name")],
-            ["email", t("people-email", "Email"), "email"],
-            ["phone", t("people-phone", "Phone"), "tel"],
-            ["job_title", t("people-search-job-title", "Job title")],
-            contact ? ["company", t("people-company", "Company")] : ["department", t("contacts-field-department", "Department")]
-        ];
-        if (contact) fields.push(["notes", t("people-notes", "Notes"), "textarea"]);
-        find("#pp-form-title").textContent = row.id ? displayName(row) :
-            contact ? t("people-add", "Add contact") : t("people-workspace-add", "Add person");
-        const grid = find(".pp-fields");
-        const error = find(".pp-error");
-        grid.replaceChildren();
-        error.textContent = "";
-        for (const [name, text, kind] of fields) {
-            const label = el("label", text);
-            const input = el(kind === "textarea" ? "textarea" : "input");
-            if (kind && kind !== "textarea") input.type = kind;
-            input.name = name;
-            input.value = row[name] || "";
-            input.required = name === "first_name" && (!contact || !row.id || !!row.first_name);
-            label.append(input);
-            grid.append(label);
-        }
-        form.onsubmit = async event => {
-            event.preventDefault();
-            if (saving) return;
-            const body = {};
-            for (const [key, value] of new FormData(form)) {
-                if (form.elements.namedItem(key).required && !value.trim()) {
-                    error.textContent = t("contacts-error-required", "This field is required");
-                    return;
-                }
-                if (value !== (row[key] || "")) body[key] = key === "email" && contact ? value.trim().toLowerCase() : value.trim();
-            }
-            if (row.id && !Object.keys(body).length) return dialog.close();
-            if (row.id && !contact) body.expected_updated_at = row.updated_at;
-            saving = true;
-            const submit = form.querySelector('[type="submit"]');
-            submit.disabled = true;
-            error.textContent = t("label-saving", "Saving…");
-            try {
-                const path = endpoint(type) + (row.id ? "/" + encodeURIComponent(row.id) : "");
-                const headers = contact && row.updated_at ? { "If-Match": JSON.stringify(row.updated_at) } : {};
-                const { data } = await api(path, { method: row.id ? "PUT" : "POST", headers, body: JSON.stringify(body) });
-                if (!data?.id) throw new Error();
-                if (!row.id && contact && Object.entries(body).some(([key, value]) => data[key] !== value)) {
-                    error.textContent = t("xrm-rel-duplicate", "This record already exists. Review the existing details before making changes.");
-                    return;
-                }
-                dialog.close();
-                notice(t("xrm-rel-saved", "Record saved"));
-                await scope.load();
-                if (root.isConnected && profileType() === type) showProfile(type, data.id);
-            } catch (failure) {
-                error.textContent = failure.status === 409 ?
-                    t("people-workspace-stale", "This profile changed. Reopen it before saving.") : t("xrm-save-failed", "Save failed");
-            } finally {
-                saving = false;
-                submit.disabled = false;
-            }
-        };
-        dialog.showModal();
-    }
-    dialog.oncancel = event => { if (saving) event.preventDefault(); };
-    find('[data-action="cancel"]').onclick = () => { if (!saving) dialog.close(); };
-    find('[data-action="close"]').onclick = closeProfile;
-    find('[data-action="add"]').onclick = () => edit(profileType());
-    root.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !find("dialog[open]") && !panel.hidden) {
-            event.preventDefault();
-            closeProfile();
-        }
-    });
-    Object.assign(scope, { showProfile, closeProfile });
-})();
+    })();

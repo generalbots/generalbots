@@ -21,8 +21,7 @@ pub(crate) fn ensure_branch_default_project_conn(
     // `bots_org_id_fkey`. Resolve the owning org from the branch row itself;
     // nil is the documented fallback for branch rows without an org.
     let passed_org_id = org_id;
-    let org_id =
-        crate::bootstrap_backfill::canonical_org_for_branch(conn, branch_id);
+    let org_id = crate::bootstrap_backfill::canonical_org_for_branch(conn, branch_id);
     if org_id != passed_org_id {
         log::warn!(
             "vibe bootstrap: caller org {passed_org_id} != branch org {org_id} — using the branch's org"
@@ -34,14 +33,13 @@ pub(crate) fn ensure_branch_default_project_conn(
         org_id
     };
 
-    let existing = diesel::sql_query(
-        "SELECT id FROM vibe_projects WHERE branch_id = $1 AND name = $2",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .bind::<diesel::sql_types::Text, _>(trimmed)
-    .get_result::<ProjectIdRow>(conn)
-    .optional()
-    .map_err(|e| format!("vibe bootstrap lookup: {e}"))?;
+    let existing =
+        diesel::sql_query("SELECT id FROM vibe_projects WHERE branch_id = $1 AND name = $2")
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .bind::<diesel::sql_types::Text, _>(trimmed)
+            .get_result::<ProjectIdRow>(conn)
+            .optional()
+            .map_err(|e| format!("vibe bootstrap lookup: {e}"))?;
 
     let project_id = match existing {
         Some(row) => {
@@ -139,20 +137,19 @@ pub(crate) fn grant_default_project_owner(conn: &mut PgConnection, project_id: U
         log::warn!("workspace owner lookup failed: {e}");
         Vec::new()
     });
-    let mut owner_ids: Vec<Uuid> = diesel::sql_query(
-        "SELECT id FROM users WHERE email = ANY($1) ORDER BY created_at ASC",
-    )
-    .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(
-        emails.iter().map(|e| e.email.clone()).collect::<Vec<_>>(),
-    )
-    .load(conn)
-    .unwrap_or_else(|e| {
-        log::warn!("workspace owner email lookup failed: {e}");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|r: OwnerId| r.id)
-    .collect();
+    let mut owner_ids: Vec<Uuid> =
+        diesel::sql_query("SELECT id FROM users WHERE email = ANY($1) ORDER BY created_at ASC")
+            .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(
+                emails.iter().map(|e| e.email.clone()).collect::<Vec<_>>(),
+            )
+            .load(conn)
+            .unwrap_or_else(|e| {
+                log::warn!("workspace owner email lookup failed: {e}");
+                Vec::new()
+            })
+            .into_iter()
+            .map(|r: OwnerId| r.id)
+            .collect();
     for email in &emails {
         owner_ids.push(Uuid::new_v5(
             &Uuid::NAMESPACE_DNS,

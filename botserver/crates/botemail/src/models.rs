@@ -4,13 +4,10 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use diesel::sql_types::{
-    Bool, Integer, Nullable, Text, Timestamptz, Uuid as DieselUuid, Varchar,
-};
+use diesel::sql_types::{Bool, Integer, Nullable, Text, Timestamptz, Uuid as DieselUuid, Varchar};
 use serde::Serialize;
 use std::sync::Arc;
 use uuid::Uuid;
-
 
 pub use botlib::db_pool::DbPool;
 
@@ -21,8 +18,7 @@ pub type SecretsProvider = Arc<dyn Fn(&str) -> Result<String, String> + Send + S
 /// Every reader that loads `EmailAccountBasicRow` must select all five
 /// columns. Dropping `last_error` made Diesel answer "Column `last_error` was
 /// not present in query" and turned search/threading into HTTP 500.
-pub const ACTIVE_ACCOUNT_SELECT: &str =
-    "SELECT id, email, display_name, is_primary, last_error \
+pub const ACTIVE_ACCOUNT_SELECT: &str = "SELECT id, email, display_name, is_primary, last_error \
      FROM user_email_accounts WHERE user_id = $1 AND is_active = true";
 
 /// Resolve the `(branch_id, bot_id)` pair required by every `email_labels`
@@ -133,14 +129,27 @@ pub struct EmailSignatureRow {
     pub content_html: String,
     #[diesel(sql_type = Text)]
     pub content_plain: String,
-    #[diesel(sql_type = Bool)]
-    pub is_default: bool,
-    #[diesel(sql_type = Bool)]
-    pub is_active: bool,
-    #[diesel(sql_type = Timestamptz)]
-    pub created_at: DateTime<Utc>,
-    #[diesel(sql_type = Timestamptz)]
-    pub updated_at: DateTime<Utc>,
+    #[diesel(sql_type = Nullable<Bool>)]
+    pub is_default: Option<bool>,
+    #[diesel(sql_type = Nullable<Bool>)]
+    pub is_active: Option<bool>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub created_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub updated_at: Option<DateTime<Utc>>,
+    /// #3484 — editable source stays separate from the delivered output.
+    #[diesel(sql_type = Text)]
+    pub source_svg: String,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    pub design_json: serde_json::Value,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    pub account_scope: serde_json::Value,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub image_cid: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub image_alt: Option<String>,
+    #[diesel(sql_type = Nullable<diesel::sql_types::Binary>)]
+    pub image_jpeg: Option<Vec<u8>>,
 }
 
 #[derive(Debug, QueryableByName)]

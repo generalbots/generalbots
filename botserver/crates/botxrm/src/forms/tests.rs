@@ -215,6 +215,49 @@ fn confidence_rises_on_success_and_falls_on_failure() {
 }
 
 #[test]
+fn submit_selector_only_matches_explicit_submit_controls() {
+    assert_eq!(
+        scan::submit_selector(
+            r#"<form><input id="email" name="email"><button id="send" type="submit">Send</button></form>"#
+        )
+        .as_deref(),
+        Some("#send")
+    );
+    assert_eq!(
+        scan::submit_selector(
+            r#"<form><input id="email" name="email"><input id="go" type="submit" value="Go"></form>"#
+        )
+        .as_deref(),
+        Some("#go")
+    );
+    assert_eq!(
+        scan::submit_selector(r#"<form><button type="button">Cancel</button></form>"#),
+        None
+    );
+}
+
+#[test]
+fn autopilot_submit_policy_never_submits_on_its_own() {
+    use super::policy::{
+        auto_submit_disabled, auto_submit_enabled, submit_decision, SubmitMode, AUTO_SUBMIT,
+    };
+
+    assert_eq!(AUTO_SUBMIT, SubmitMode::Never);
+    assert!(auto_submit_disabled());
+    assert!(!auto_submit_enabled());
+    let clean = submit_decision("handoff", &[], false);
+    assert!(clean.allowed);
+    assert!(clean.requires_confirmation);
+    let blocked = submit_decision(
+        "blocked",
+        &["missing required fact: tax_id".to_string()],
+        true,
+    );
+    assert!(!blocked.allowed);
+    assert!(blocked.summary().contains("tax_id"));
+}
+
+#[test]
 fn task_types_and_run_statuses_are_the_documented_sets() {
     for task_type in tasks::TASK_TYPES {
         assert!(tasks::is_valid_task_type(task_type));

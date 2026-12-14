@@ -178,18 +178,18 @@ pub async fn process_message_internal(
     if msg_type == 8 {
         let last_user_msg =
             super::turn_watch::bounded("session history", super::turn_watch::STEP_LIMIT, async {
-                let history = match botcoresession::run_session_task(
-                    &state.session_manager,
-                    move |sm| sm.get_conversation_history(session_id, user_id, Some(1)),
-                )
-                .await
-                {
-                    Ok(v) => Some(v),
-                    Err(e) => {
-                        log::debug!("session history lookup failed: {e}");
-                        None
-                    }
-                };
+                let history =
+                    match botcoresession::run_session_task(&state.session_manager, move |sm| {
+                        sm.get_conversation_history(session_id, user_id, Some(1))
+                    })
+                    .await
+                    {
+                        Ok(v) => Some(v),
+                        Err(e) => {
+                            log::debug!("session history lookup failed: {e}");
+                            None
+                        }
+                    };
                 history.and_then(|h| {
                     h.into_iter()
                         .find(|(role, _)| role == "user")

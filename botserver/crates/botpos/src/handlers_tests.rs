@@ -4,7 +4,7 @@
 //! the `items` JSONB column. Both decisions are pure and live in `order_total`
 //! and `items_from_json`; the SQL shell around them is integration-tested.
 
-use super::{items_from_json, order_total, OrderItem};
+use super::{items_from_json, normalize_reference, order_tax, order_total, OrderItem};
 use axum::http::StatusCode;
 use rust_decimal::Decimal;
 use std::str::FromStr;
@@ -53,6 +53,27 @@ fn one_bad_price_rejects_the_whole_order() {
 }
 
 #[test]
+fn a_missing_tax_keeps_the_pre_tax_total() {
+    assert_eq!(order_tax(None).expect("no tax is valid"), Decimal::ZERO);
+}
+
+#[test]
+fn the_register_tax_is_added_to_the_order_total() {
+    let tax = order_tax(Some(0.75)).expect("valid tax");
+    assert_eq!(tax, Decimal::from_str("0.75").expect("literal"));
+    let total = order_total(&[item("10.00", 1)]).expect("valid") + tax;
+    assert_eq!(total, Decimal::from_str("10.75").expect("literal"));
+}
+
+#[test]
+fn a_negative_or_non_finite_tax_is_rejected() {
+    for value in [-0.01, f64::NAN, f64::INFINITY] {
+        let err = order_tax(Some(value)).expect_err("must reject");
+        assert_eq!(err.0, StatusCode::BAD_REQUEST);
+    }
+}
+
+#[test]
 fn items_json_is_decoded_and_malformed_lines_are_dropped() {
     let id = Uuid::from_u128(7);
     let value = serde_json::json!([
@@ -77,4 +98,27 @@ fn a_non_array_items_column_decodes_to_no_lines() {
     assert!(items_from_json(&serde_json::Value::Null).is_empty());
     assert!(items_from_json(&serde_json::json!({"product_id": "x"})).is_empty());
     assert!(items_from_json(&serde_json::json!([])).is_empty());
+}
+
+#[test]
+fn a_missing_recovery_key_keeps_the_old_order_contract() {
+    assert_eq!(normalize_reference(None), Ok(None));
+    assert_eq!(normalize_reference(Some("   ".to_string())), Ok(None));
+}
+
+#[test]
+fn a_recovery_key_is_trimmed_and_reused_verbatim() {
+    assert_eq!(
+        normalize_reference(Some("  ref-123  ".to_string())),
+        Ok(Some("ref-123".to_string()))
+    );
+}
+
+#[test]
+fn an_unbounded_or_control_recovery_key_is_rejected() {
+    let long = "x".repeat(129);
+    for value in [long, "ref\n123".to_string(), "ref\u{0}".to_string()] {
+        let err = normalize_reference(Some(value)).expect_err("must reject");
+        assert_eq!(err.0, StatusCode::BAD_REQUEST);
+    }
 }

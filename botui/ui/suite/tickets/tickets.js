@@ -10,12 +10,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     });
 
     const __dl = window.__gbAppParams__ || {};
+    let selectedTicketId = null;
     if (__dl.ticket_id) {
         const __target = __dl.ticket_id;
         let __tries = 0;
         const __try = function () {
             const target = Array.prototype.find.call(
-                document.querySelectorAll('.ticket-item'),
+                document.querySelectorAll('.ticket-card'),
                 function (item) { return item.dataset.id === __target; }
             );
             if (window.selectTicket && target) {
@@ -44,17 +45,44 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.selectTicket = function (ticketId) {
-        document.querySelectorAll(".ticket-item").forEach(function(item) {
+        selectedTicketId = ticketId;
+        document.querySelectorAll(".ticket-card").forEach(function(item) {
+            item.classList.remove("selected");
+            item.removeAttribute("aria-current");
+        });
+        document.querySelectorAll(".sla-queue-item").forEach(function(item) {
             item.classList.remove("selected");
         });
-        var el = document.querySelector('.ticket-item[data-id="' + ticketId + '"]');
-        if (el) el.classList.add("selected");
+        var el = document.querySelector('.ticket-card[data-id="' + ticketId + '"]');
+        if (el) {
+            el.classList.add("selected");
+            el.setAttribute("aria-current", "true");
+        }
+        // #3515 — a queue row keeps the selected state even when the case is
+        // not part of the current list filter, so the pane still gets context.
+        var queueRow = document.querySelector('.sla-queue-item[data-id="' + ticketId + '"]');
+        if (queueRow) queueRow.classList.add("selected");
         htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
         // #3219 — the Related panel mounts on the same detail surface.
         document.dispatchEvent(new CustomEvent("ticket:opened", {
             detail: { id: ticketId }
         }));
     };
+
+    // #3515 — the rendered list uses `.ticket-card`; selecting with the mouse
+    // or keyboard goes through the same path and keeps the row anchored.
+    document.addEventListener("click", function (event) {
+        var card = event.target.closest(".ticket-card");
+        if (!card || event.target.closest("button, a")) return;
+        if (card.dataset.id) window.selectTicket(card.dataset.id);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        var card = event.target.closest(".ticket-card");
+        if (!card || event.target.closest("button, a")) return;
+        event.preventDefault();
+        if (card.dataset.id) window.selectTicket(card.dataset.id);
+    });
 
     window.changeTicketStatus = function (ticketId, newStatus) {
         fetch("/api/tickets/" + ticketId + "/status", {
@@ -81,6 +109,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
             }).then(function(r) {
                 if (!r.ok) GBModal.alert("Could not assign ticket. Use an existing user email.");
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+                refreshTicketsList();
             })
               .catch(function (fetchError) {
                 window.gbLogError ? gbLogError(fetchError, "assignTicket")
@@ -161,6 +190,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         var active = document.querySelector(".tickets-tab.active");
         var status = active ? active.dataset.view : "all";
         htmx.ajax("GET", "/api/ui/tickets?status=" + status, "#tickets-list-body");
+        if (window.refreshSlaQueue) window.refreshSlaQueue();
     };
 
     window.showItSmSection = function (section, btn) {
@@ -216,6 +246,21 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") closeTicketsModal();
     });
+
+    // #3515 — a list refresh must keep the focused case anchored.
+    document.body.addEventListener("htmx:afterSwap", function (event) {
+        var target = event && event.detail && event.detail.target;
+        if (!target || target.id !== "tickets-list-body" || !selectedTicketId) return;
+        var card = document.querySelector('.ticket-card[data-id="' + selectedTicketId + '"]');
+        if (card) {
+            card.classList.add("selected");
+            card.setAttribute("aria-current", "true");
+        }
+    });
+
+    if (window.GBTicketsPane && typeof window.GBTicketsPane.mount === "function") {
+        window.GBTicketsPane.mount();
+    }
 
     if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
 })();

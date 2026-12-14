@@ -3,28 +3,39 @@
     var C = window._canvasApp;
     C.drawGrid = function drawGrid() {
         if (!C.ctx) return;
+        var zoom = C.zoom > 0 ? C.zoom : 1;
+        var view = C.visibleWorldRect ? C.visibleWorldRect() : {
+            x: -(C.panX || 0) / zoom,
+            y: -(C.panY || 0) / zoom,
+            w: C.canvas.width / zoom,
+            h: C.canvas.height / zoom
+        };
+        var step = 20;
+        while (step * zoom < 8) step *= 2;
+        var startX = Math.floor(view.x / step) * step;
+        var startY = Math.floor(view.y / step) * step;
         C.ctx.save();
         C.ctx.strokeStyle = "var(--border-color, var(--id-gray-300))";
-        C.ctx.lineWidth = 0.5;
-        const gridSize = 20;
+        C.ctx.fillStyle = "var(--border-color, var(--id-gray-300))";
+        C.ctx.lineWidth = 0.5 / zoom;
         if (C.gridType === "dots") {
-            C.ctx.fillStyle = "var(--border-color, var(--id-gray-300))";
-            for (let x = 0; x < C.canvas.width; x += gridSize) {
-                for (let y = 0; y < C.canvas.height; y += gridSize) {
-                    C.ctx.fillRect(x, y, 1, 1);
+            var size = 1 / zoom;
+            for (var x = startX; x <= view.x + view.w; x += step) {
+                for (var y = startY; y <= view.y + view.h; y += step) {
+                    C.ctx.fillRect(x, y, size, size);
                 }
             }
         } else if (C.gridType === "lines" || C.gridType === "squares") {
-            for (let x = 0; x < C.canvas.width; x += gridSize) {
+            for (var lineX = startX; lineX <= view.x + view.w; lineX += step) {
                 C.ctx.beginPath();
-                C.ctx.moveTo(x, 0);
-                C.ctx.lineTo(x, C.canvas.height);
+                C.ctx.moveTo(lineX, view.y);
+                C.ctx.lineTo(lineX, view.y + view.h);
                 C.ctx.stroke();
             }
-            for (let y = 0; y < C.canvas.height; y += gridSize) {
+            for (var lineY = startY; lineY <= view.y + view.h; lineY += step) {
                 C.ctx.beginPath();
-                C.ctx.moveTo(0, y);
-                C.ctx.lineTo(C.canvas.width, y);
+                C.ctx.moveTo(view.x, lineY);
+                C.ctx.lineTo(view.x + view.w, lineY);
                 C.ctx.stroke();
             }
         }
@@ -36,19 +47,24 @@
         C.ctx.clearRect(0, 0, C.canvas.width, C.canvas.height);
         C.ctx.fillStyle = C.canvasBg;
         C.ctx.fillRect(0, 0, C.canvas.width, C.canvas.height);
-        C.drawGrid();
         C.ctx.save();
         C.ctx.translate(C.panX, C.panY);
         C.ctx.scale(C.zoom, C.zoom);
+        C.drawGrid();
         C.elements.forEach(function (el) {
-            var layer = C.layers.filter(function (l) { return l.id === el.layer; })[0];
-            if (layer && layer.hidden) return;
+            if (C.isElementVisible ? !C.isElementVisible(el) : false) return;
             C.drawElement(el);
         });
         if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser") {
             C.drawInProgress();
         }
-        if (C.selectedElement) C.drawSelection(C.selectedElement);
+        if (C.selectedElements && C.selectedElements.size && C.drawSelectionSet) {
+            C.drawSelectionSet();
+        } else if (C.selectedElement) {
+            C.drawSelection(C.selectedElement);
+        }
+        if (C.drawDragOrigins) C.drawDragOrigins();
+        if (C.drawSnapGuides) C.drawSnapGuides();
         C.ctx.restore();
         C.drawMiniMap();
     }
@@ -244,21 +260,40 @@
     }
 
     C.drawSelection = function drawSelection(el) {
+        var zoom = C.zoom > 0 ? C.zoom : 1;
+        var box = C.elementBox ? C.elementBox(el) : { x: el.x, y: el.y, w: el.width || 0, h: el.height || 0 };
+        var pad = 5 / zoom;
         C.ctx.strokeStyle = "var(--palette-0a84ff)";
-        C.ctx.lineWidth = 1;
-        C.ctx.setLineDash([5, 5]);
-        C.ctx.strokeRect(el.x - 5, el.y - 5, el.width + 10, el.height + 10);
+        C.ctx.lineWidth = 1 / zoom;
+        C.ctx.setLineDash([5 / zoom, 5 / zoom]);
+        C.ctx.strokeRect(box.x - pad, box.y - pad, box.w + pad * 2, box.h + pad * 2);
         C.ctx.setLineDash([]);
     }
 
+    C.drawSelectionFrame = function drawSelectionFrame(bounds) {
+        if (!bounds) return;
+        var zoom = C.zoom > 0 ? C.zoom : 1;
+        var pad = 7 / zoom;
+        C.ctx.save();
+        C.ctx.strokeStyle = "var(--id-accent)";
+        C.ctx.lineWidth = 1.5 / zoom;
+        C.ctx.setLineDash([7 / zoom, 5 / zoom]);
+        C.ctx.strokeRect(bounds.x - pad, bounds.y - pad, bounds.w + pad * 2, bounds.h + pad * 2);
+        C.ctx.restore();
+    }
+
     C.findElementAt = function findElementAt(x, y) {
+        var pad = 5 / (C.zoom > 0 ? C.zoom : 1);
         for (let i = C.elements.length - 1; i >= 0; i--) {
             const el = C.elements[i];
+            if (el.x == null && el.x1 == null) continue;
+            if (C.isElementVisible && !C.isElementVisible(el)) continue;
+            var box = C.elementBox ? C.elementBox(el) : { x: el.x, y: el.y, w: el.width || 0, h: el.height || 0 };
             if (
-                x >= el.x - 5 &&
-                x <= el.x + el.width + 5 &&
-                y >= el.y - 5 &&
-                y <= el.y + el.height + 5
+                x >= box.x - pad &&
+                x <= box.x + box.w + pad &&
+                y >= box.y - pad &&
+                y <= box.y + box.h + pad
             ) {
                 return el;
             }

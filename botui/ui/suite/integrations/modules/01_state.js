@@ -339,12 +339,15 @@
             detailRequest: 0,
             catalogRequest: 0,
             connectedRequest: 0,
+            oauthProvider: "",
             sourcesStatus: "idle",
             sourcesRequest: 0,
             activeSource: "mcp",
             mcpServers: [],
             sourcesHtml: "",
-            lastFocus: null
+            tabScroll: {},
+            lastFocus: null,
+            lastFocusProviderId: ""
         };
         namespace.states.set(root, state);
         return state;
@@ -352,6 +355,30 @@
 
     namespace.getState = function (root) {
         return namespace.states.get(root);
+    };
+
+    // #3523 — one active connection per provider backs the card's connected
+    // state. The catalog filter and the setup pane read the same row.
+    namespace.providerConnection = function (provider, state) {
+        if (!provider || !state || !Array.isArray(state.connectors)) {
+            return null;
+        }
+        var id = provider.id || provider;
+        return state.connectors.find(function (row) {
+            return row.provider_slug === id && row.status !== "revoked";
+        }) || null;
+    };
+
+    // The first sync is verified by the same external-drive surface that the
+    // server maps in `setup::transfer_provider`; keep both lists aligned so a
+    // connector without a file sync never shows a destination step.
+    namespace.firstSyncProviders = [
+        "drive", "gdrive", "google_drive", "google-drive",
+        "onedrive", "microsoft_drive", "microsoft-drive", "sharepoint"
+    ];
+    namespace.providerSupportsFirstSync = function (provider) {
+        var id = String(provider && (provider.id || provider) || "").trim().toLowerCase();
+        return namespace.firstSyncProviders.indexOf(id) !== -1;
     };
 
     // Concurrent callers (the Files tab and the page bootstrap) share one

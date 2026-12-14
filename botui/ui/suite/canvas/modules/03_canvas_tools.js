@@ -7,21 +7,44 @@
         C.historyIndex = C.history.length - 1;
     }
 
+    function restoreHistory(index) {
+        var selectedIds = [];
+        if (C.selectedList) selectedIds = C.selectedList().map(function (el) { return String(el.id); });
+        else if (C.selectedElements) selectedIds = Array.from(C.selectedElements).map(function (el) { return String(el.id); });
+        var primaryId = C.selectedElement && C.selectedElement.id !== undefined
+            ? String(C.selectedElement.id) : "";
+        C.historyIndex = index;
+        C.elements = JSON.parse(C.history[index]);
+        if (C.ensureElementLayers) C.ensureElementLayers();
+        var lookup = {};
+        C.elements.forEach(function (el) {
+            if (el && el.id !== undefined) lookup[String(el.id)] = el;
+        });
+        var next = new Set();
+        selectedIds.forEach(function (id) {
+            if (lookup[id]) next.add(lookup[id]);
+        });
+        C.selectedElements = next;
+        C.selectedElement = primaryId && lookup[primaryId]
+            ? lookup[primaryId]
+            : (Array.from(next)[0] || null);
+        C.dragSnapshot = null;
+        C.dragCancelled = false;
+        C.snapGuides = [];
+        C.gapHints = [];
+        C.redraw();
+        if (C.updateSelectionToolbar) C.updateSelectionToolbar();
+        if (C.renderLayers) C.renderLayers();
+        if (C.selectedElement && C.showElementProperties) C.showElementProperties(C.selectedElement);
+        else if (C.hideElementProperties) C.hideElementProperties();
+    }
+
     C.undo = function undo() {
-        if (C.historyIndex > 0) {
-            C.historyIndex--;
-            C.elements = JSON.parse(C.history[C.historyIndex]);
-            C.selectedElement = null;
-            C.redraw();
-        }
+        if (C.historyIndex > 0) restoreHistory(C.historyIndex - 1);
     }
 
     C.redo = function redo() {
-        if (C.historyIndex < C.history.length - 1) {
-            C.historyIndex++;
-            C.elements = JSON.parse(C.history[C.historyIndex]);
-            C.redraw();
-        }
+        if (C.historyIndex < C.history.length - 1) restoreHistory(C.historyIndex + 1);
     }
 
     C.setStrokeColor = function setStrokeColor(color) {
@@ -129,39 +152,6 @@
         C.layers.push({ id: newId, name: "Layer " + C.layers.length, hidden: false });
         C.activeLayerId = newId;
         C.renderLayers();
-    }
-
-    C.renderLayers = function renderLayers() {
-        const list = document.getElementById("layers-list");
-        if (!list) return;
-        list.innerHTML = C.layers
-            .map(function (l) {
-                return (
-                    '<div class="layer-item' + (l.id === C.activeLayerId ? " active" : "") + '" data-layer-id="' + l.id + '">' +
-                    '<span class="layer-visibility" data-act="vis">' + (l.hidden ? (window.GBIcons ? window.GBIcons.html("eyeOff", 14) : "hidden") : (window.GBIcons ? window.GBIcons.html("eye", 14) : "visible")) + "</span>" +
-                    '<span class="layer-name">' + l.name + "</span>" +
-                    '<span class="layer-lock" data-act="lock">' + (l.locked ? (window.GBIcons ? window.GBIcons.html("lock", 14) : "locked") : (window.GBIcons ? window.GBIcons.html("unlock", 14) : "unlocked")) + "</span>" +
-                    "</div>"
-                );
-            })
-            .join("");
-        Array.prototype.forEach.call(list.querySelectorAll(".layer-item"), function (item) {
-            item.addEventListener("click", function (e) {
-                const id = item.getAttribute("data-layer-id");
-                if (e.target && e.target.getAttribute("data-act") === "vis") {
-                    const layer = C.layers.filter(function (l) { return l.id === id; })[0];
-                    if (layer) { layer.hidden = !layer.hidden; C.renderLayers(); C.redraw(); }
-                    return;
-                }
-                if (e.target && e.target.getAttribute("data-act") === "lock") {
-                    const layer = C.layers.filter(function (l) { return l.id === id; })[0];
-                    if (layer) { layer.locked = !layer.locked; C.renderLayers(); }
-                    return;
-                }
-                C.activeLayerId = id;
-                C.renderLayers();
-            });
-        });
     }
 
     C.bringToFront = function bringToFront() {

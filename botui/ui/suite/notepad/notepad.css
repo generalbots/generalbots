@@ -14,3 +14,156 @@
 .gb-notepad-foot { display: flex; align-items: center; gap: var(--id-space-2); min-height: 24px; font-size: var(--text-2xs); color: var(--id-muted); }
 .gb-notepad-foot #gb-notepad-retry { margin-left: auto; }
 .gb-notepad-foot #gb-notepad-retry[hidden] { display: none !important; }
+
+/* #3540 — inline find/replace strip above the writing surface. */
+.gb-notepad-find {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+  padding: var(--id-space-2);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-fill);
+}
+
+.gb-notepad-find[hidden] {
+  display: none;
+}
+
+.gb-notepad-find-input {
+  min-width: 8ch;
+  flex: 1 1 10ch;
+  padding: 4px 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+
+.gb-notepad-find-count {
+  min-width: 6ch;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  text-align: center;
+}
+
+.gb-notepad-find-input:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+/* #3540 — review list shown before "Replace all" changes the draft. */
+.gb-notepad-review {
+  max-height: 34%;
+  overflow-y: auto;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-2, var(--id-fill));
+}
+
+.gb-notepad-review[hidden] {
+  display: none;
+}
+
+.gb-notepad-review-head {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-2);
+}
+
+.gb-notepad-review-title {
+  flex: 1;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--id-muted);
+}
+
+.gb-notepad-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gb-notepad-review-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--id-space-2);
+  font-family: var(--id-font-mono);
+  font-size: var(--text-2xs);
+  color: var(--id-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gb-notepad-review-line {
+  flex: 0 0 auto;
+  min-width: 3ch;
+  color: var(--id-muted);
+}
+
+.gb-notepad-review-diff {
+  flex: 1;
+}
+
+.gb-notepad-review-more {
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+
+/* #3540 — contextual Chat handoff. Nothing is sent until the reviewer asks. */
+.gb-notepad-rewrite {
+  padding: var(--id-space-2);
+  border-top: 1px solid var(--id-line);
+  background: var(--id-surface-2, var(--id-fill));
+}
+
+.gb-notepad-rewrite[hidden] {
+  display: none;
+}
+
+.gb-notepad-rewrite-excerpt {
+  max-height: 6em;
+  overflow-y: auto;
+  margin: 0 0 var(--id-space-2);
+  color: var(--id-muted);
+  font-family: var(--id-font-mono);
+  font-size: var(--text-2xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gb-notepad-rewrite .gb-entity-chat-panel {
+  margin: 0;
+}
+
+.gb-notepad-rewrite #gb-notepad-rewrite-close {
+  margin-top: var(--id-space-2);
+}
+
+@media (max-width: 520px) {
+  .gb-notepad-bar,
+  .gb-notepad-find,
+  .gb-notepad-review-head {
+    flex-wrap: wrap;
+  }
+
+  .gb-notepad-select,
+  .gb-notepad-find-input {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .gb-notepad-review {
+    max-height: 42%;
+  }
+
+  .gb-notepad-rewrite .gb-entity-question {
+    flex-basis: 100%;
+  }
+}

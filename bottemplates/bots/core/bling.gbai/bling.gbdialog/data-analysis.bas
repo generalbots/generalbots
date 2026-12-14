@@ -1,8 +1,8 @@
 ALLOW ROLE "analiseDados"
 
-ADD TOOL "sync-erp"
-ADD TOOL "sync-inventory"
-ADD TOOL "refresh-llm"
+USE TOOL "sync-erp"
+USE TOOL "sync-inventory"
+USE TOOL "refresh-llm"
 
 CLEAR SUGGESTIONS
 

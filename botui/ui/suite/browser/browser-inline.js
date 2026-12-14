@@ -1,430 +1,287 @@
-(function() {
-    'use strict';
+(function () {
+    "use strict";
 
-    var API_BASE = '/api/browser';
-    var pages = [];
-    var activePage = 0;
-    var history = [];
-    var historyIndex = -1;
+    var root = (document.currentScript && document.currentScript.closest &&
+        document.currentScript.closest('[id^="window-body-"]')) || document;
+    var winId = root.id ? root.id.replace("window-body-", "") : ("browser-" + Date.now());
+    var API_BASE = "/api/browser";
+    var MAX_TABS = 10;
+    var LOAD_TIMEOUT_MS = 20000;
+    var registry = window.__GBBrowserRegistry || (window.__GBBrowserRegistry = {
+        instances: {},
+        active: null
+    });
+    var state = {
+        pages: [],
+        activePage: 0,
+        contextLabel: null,
+        contextDetail: "",
+        contextKind: "view",
+        contextControl: null,
+        contextEmbedKind: null,
+        assistHandle: null,
+        disposers: []
+    };
+    var tabs = null;
 
-    var urlInput = document.getElementById('browser-url');
-    var viewport = document.getElementById('browser-viewport');
-    var tabsBar = document.getElementById('browser-tabs-bar');
-    var statusText = document.getElementById('browser-status-text');
-    var loadingIndicator = document.getElementById('browser-loading-indicator');
-    var pageInfo = document.getElementById('browser-page-info');
-    var securityInfo = document.getElementById('browser-security-info');
-    var protocolIcon = document.getElementById('protocol-icon');
-
-    function browserMetrics() {
-        var page = pages[activePage] || {};
-        var metrics = [
-            { label: 'Tabs', value: pages.length, title: 'Open browser tabs' }
-        ];
-        var title = page.title || page.url || 'New Tab';
-        if (title) metrics.push({ label: 'Page', value: title, title: page.url || title });
-        return metrics;
+    function q(id) {
+        return root === document ? document.getElementById(id) : root.querySelector("#" + id);
     }
 
-    function publishStatus(state, text, extra) {
-        if (!window.GBStatus || typeof window.GBStatus.set !== 'function') return;
-        var payload = {
-            state: state || 'ready',
-            text: text || 'Ready',
-            metrics: browserMetrics(),
-            busy: state === 'loading' || state === 'busy',
-            progress: state === 'loading' ? { indeterminate: true, label: text || 'Loading...' } : null
-        };
-        if (extra) {
-            Object.keys(extra).forEach(function (key) { payload[key] = extra[key]; });
-        }
-        window.GBStatus.set('browser', payload);
+    function t(key, fallback, params) {
+        var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        text = text == null ? "" : String(text);
+        Object.keys(params || {}).forEach(function (name) {
+            text = text.split("{" + name + "}").join(String(params[name]));
+        });
+        return text;
     }
 
-    function setBrowserStatus(text, state, extra) {
-        statusText.textContent = text;
-        statusText.dataset.state = state || 'ready';
-        publishStatus(state || 'ready', text, extra);
+    function activePage() {
+        return state.pages[state.activePage] || null;
     }
 
-    function isUrl(str) {
-        return /^(https?:\/\/|\/|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i.test(str);
+    function pageEl(index) {
+        return root.querySelector('.browser-page[data-page="' + index + '"]');
     }
 
-    function sanitizeHtml(html) {
-        var div = document.createElement('div');
-        div.textContent = html;
-        return div.innerHTML;
-    }
-
-    function createPageContent(index) {
-        var page = document.createElement('div');
-        page.className = 'browser-page' + (index === activePage ? ' active' : '');
-        page.dataset.page = index;
-        page.innerHTML = '<iframe class="browser-canvas" sandbox="allow-same-origin allow-scripts allow-forms allow-popups" src="about:blank"></iframe>';
-        viewport.appendChild(page);
-        return page;
-    }
+    var urlInput = q("browser-url");
 
     function updateTabs() {
-        var html = '';
-        for (var i = 0; i < pages.length; i++) {
-            var cls = i === activePage ? ' active' : '';
-            var title = pages[i].title || 'New Tab';
-            html += '<div class="browser-tab' + cls + '" data-idx="' + i + '" onclick="GBBrowser.switchTab(' + i + ')">'
-                + '<span class="browser-tab-title">' + sanitizeHtml(title) + '</span>'
-                + '<span class="browser-tab-close" onclick="event.stopPropagation();GBBrowser.closeTab(' + i + ')">&times;</span>'
-                + '</div>';
-        }
-        if (pages.length < 10) {
-            html += '<button class="browser-tab-add" onclick="GBBrowser.addTab()">+</button>';
-        }
-        tabsBar.innerHTML = html;
-        if (statusText.dataset.state) {
-            publishStatus(statusText.dataset.state, statusText.textContent || 'Ready');
-        }
+        if (tabs) tabs.updateTabs();
     }
 
-    function setLoading(loading) {
-        loadingIndicator.style.display = loading ? 'inline' : 'none';
-        setBrowserStatus(loading ? 'Loading...' : 'Ready', loading ? 'loading' : 'ready');
+    function focusTab(index) {
+        if (tabs) tabs.focusTab(index);
     }
 
-    function setSecurityInfo(url) {
-        var connection = null;
-        if (url && url.indexOf('https://') === 0) {
-            protocolIcon.textContent = '\uD83D\uDD12';
-            protocolIcon.style.color = 'var(--id-success)';
-            securityInfo.textContent = 'Secure';
-            securityInfo.style.color = 'var(--id-success)';
-            connection = { state: 'connected', text: 'Secure', title: 'HTTPS connection' };
-        } else if (url && url.indexOf('http://') === 0) {
-            protocolIcon.textContent = '\u26A0\uFE0F';
-            protocolIcon.style.color = 'var(--id-warn)';
-            securityInfo.textContent = 'Not secure';
-            securityInfo.style.color = 'var(--id-warn)';
-            connection = { state: 'warn', text: 'Not secure', title: 'Plain HTTP connection' };
-        } else {
-            protocolIcon.textContent = '\uD83D\uDD10';
-            protocolIcon.style.color = 'var(--id-muted)';
-            securityInfo.textContent = '';
+    function onActivated(page) {
+        core.renderActivePage(page);
+        nav.syncHistory();
+    }
+
+    function isOwned() {
+        var active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement) {
+            return !!(root.contains && root.contains(active));
         }
-        if (window.GBStatus && typeof window.GBStatus.set === 'function') {
-            window.GBStatus.set('browser', { connection: connection });
-        }
+        return registry.active === api;
     }
 
-    function proxyUrl(targetUrl) {
-        return API_BASE + '/proxy?url=' + encodeURIComponent(targetUrl);
+    function disposePage(page) {
+        if (!page) return;
+        nav.cancelPage(page);
+        if (page.pageEl && page.pageEl.remove) page.pageEl.remove();
     }
 
-    function ensureIframe(pageEl) {
-        var iframe = pageEl ? pageEl.querySelector('iframe') : null;
-        if (!iframe && pageEl) {
-            iframe = document.createElement('iframe');
-            iframe.className = 'browser-canvas';
-            iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts allow-forms allow-popups');
-            iframe.src = 'about:blank';
-            pageEl.innerHTML = '';
-            pageEl.appendChild(iframe);
-        }
-        return iframe;
-    }
+    var core = window.GBBrowserCore ? window.GBBrowserCore.create({
+        root: root,
+        state: state,
+        q: q,
+        t: t,
+        getApi: function () { return api; },
+        getNav: function () { return nav; }
+    }) : null;
+    var nav = window.GBBrowserNav ? window.GBBrowserNav.create({
+        root: root,
+        state: state,
+        q: q,
+        t: t,
+        core: core,
+        apiBase: API_BASE,
+        timeoutMs: LOAD_TIMEOUT_MS,
+        updateTabs: updateTabs
+    }) : null;
+    if (!core || !nav) return;
 
-    function resolveAccessToken() {
-        if (window.getGBAccessToken) {
-            var t = window.getGBAccessToken();
-            if (t) return t;
-        }
-        return localStorage.getItem('gb-access-token') ||
-            sessionStorage.getItem('gb-access-token') ||
-            localStorage.getItem('management_token') ||
-            localStorage.getItem('token') ||
-            localStorage.getItem('gb_token') ||
-            '';
-    }
-
-    function navigateSameOrigin(url) {
-        var pathname = (url.split('?')[0] || '').replace(/^https?:\/\/[^\/]+/, '');
-        var isVmPreview = /^\/api\/vibe\/projects\/[^\/]+\/vm-preview/.test(pathname);
-        var isWorkspaceServe = /^\/api\/vibe\/projects\/[^\/]+\/serve\//.test(pathname);
-        if ((isVmPreview || isWorkspaceServe) && url.indexOf('token=') === -1) {
-            var token = resolveAccessToken();
-            if (token) url += (url.indexOf('?') === -1 ? '?' : '&') + 'token=' + encodeURIComponent(token);
-        }
-        var pageEl = viewport.querySelector('.browser-page[data-page="' + activePage + '"]');
-        var iframe = ensureIframe(pageEl);
-        if (!iframe) throw new Error('Browser page is unavailable');
-        iframe.removeAttribute('srcdoc');
-        iframe.src = url;
-        pages[activePage].title = url.split('/').pop() || 'Project preview';
-        pages[activePage].url = url;
-        updateTabs();
-        pageInfo.textContent = pages[activePage].title;
-        setLoading(false);
-        setBrowserStatus('Done', 'ready');
-    }
-
-    function authHeaders() {
-        var token = resolveAccessToken();
-        return token ? { 'Authorization': 'Bearer ' + token } : {};
-    }
-
-    function syncHistory() {
-        if (pages[activePage]) {
-            pages[activePage].history = history.slice();
-            pages[activePage].historyIndex = historyIndex;
-        }
-    }
-
-    async function fetchViaProxy(url) {
-        var requestPage = activePage;
-        try {
-            setLoading(true);
-            setSecurityInfo(url);
-            urlInput.value = url;
-
-            var target = new URL(url, window.location.href);
-            var isSuite = target.origin === window.location.origin && target.pathname.indexOf('/suite/') === 0;
-            var isWorkspaceServe = target.origin === window.location.origin &&
-                /^\/api\/vibe\/projects\/[^\/]+\/serve\//.test(target.pathname);
-            var isVmPreview = target.origin === window.location.origin &&
-                /^\/api\/vibe\/projects\/[^\/]+\/vm-preview/.test(target.pathname);
-            if (isSuite || isWorkspaceServe || isVmPreview) {
-                navigateSameOrigin(target.href);
-                return;
-            }
-
-            var resp = await fetch(API_BASE + '/proxy?url=' + encodeURIComponent(url), {
-                headers: authHeaders()
-            });
-            if (!resp.ok) throw new Error('Proxy returned ' + resp.status + (resp.status === 401 ? ' (auth required)' : ''));
-            var data = await resp.json();
-
-            var pageEl = viewport.querySelector('.browser-page[data-page="' + requestPage + '"]');
-            var iframe = ensureIframe(pageEl);
-            if (iframe) {
-                iframe.srcdoc = data.content || data.html || '<p>No content available</p>';
-            }
-
-            if (pages[requestPage]) {
-                pages[requestPage].title = data.title || url;
-                pages[requestPage].url = url;
-            }
-            updateTabs();
-
-            if (activePage === requestPage) {
-                pageInfo.textContent = data.title || url;
-                setBrowserStatus('Done', 'ready');
-            }
-        } catch (e) {
-            if (activePage === requestPage) setBrowserStatus('Failed: ' + e.message, 'error');
-            var pageEl = viewport.querySelector('.browser-page[data-page="' + requestPage + '"]');
-            var iframe = ensureIframe(pageEl);
-            if (iframe) {
-                iframe.srcdoc = '<div style="padding:40px;text-align:center;color:var(--id-muted);font-family:sans-serif">'
-                    + '<h2>Unable to load page</h2>'
-                    + '<p>' + sanitizeHtml(e.message) + '</p>'
-                    + '<p style="font-size: var(--id-text-xs);color:var(--id-muted)">URL: ' + sanitizeHtml(url) + '</p>'
-                    + '</div>';
-            }
-        } finally {
-            if (activePage === requestPage) loadingIndicator.style.display = 'none';
-        }
-    }
-
-    function navigateTo(url) {
-        if (!url) return;
-        if (!isUrl(url)) {
-            url = 'https://www.google.com/search?q=' + encodeURIComponent(url);
-        }
-        history.push(url);
-        historyIndex = history.length - 1;
-        syncHistory();
-        document.getElementById('btn-back').disabled = historyIndex <= 0;
-        document.getElementById('btn-forward').disabled = true;
-        fetchViaProxy(url);
-    }
-
-    window.GBBrowser = {
-        go: function(url) { navigateTo(url); },
-
-        navigateSearch: function() {
-            var q = document.getElementById('browser-search').value.trim();
-            if (q) navigateTo(q);
+    var api = {
+        root: root,
+        go: nav.navigateTo,
+        back: nav.goBack,
+        forward: nav.goForward,
+        reload: nav.reload,
+        stop: nav.stop,
+        home: nav.goHome,
+        navigateSearch: function () {
+            var input = q("browser-search");
+            var value = input ? input.value.trim() : "";
+            if (value) nav.navigateTo(value);
         },
-
-        addTab: function() {
-            if (pages.length >= 10) return;
-            var idx = pages.length;
-            var pageEl = createPageContent(idx);
-            pages.push({ title: 'New Tab', url: '', pageEl: pageEl, history: [], historyIndex: -1 });
-            GBBrowser.switchTab(idx);
+        focusAddress: function () {
+            if (!urlInput) return;
+            urlInput.focus();
+            try { urlInput.select(); } catch (error) { void error; }
         },
-
-        closeTab: function(index) {
-            if (pages.length <= 1) return;
-            pages[index].pageEl.remove();
-            pages.splice(index, 1);
-            if (activePage >= pages.length) activePage = pages.length - 1;
-            for (var i = 0; i < pages.length; i++) {
-                pages[i].pageEl.dataset.page = i;
-            }
-            GBBrowser.switchTab(activePage);
-            updateTabs();
-        },
-
-        switchTab: function(index) {
-            if (index < 0 || index >= pages.length) return;
-            if (pages[activePage]) pages[activePage].pageEl.classList.remove('active');
-            activePage = index;
-            if (pages[activePage]) {
-                pages[activePage].pageEl.classList.add('active');
-                urlInput.value = pages[activePage].url || '';
-                setSecurityInfo(pages[activePage].url);
-                history = (pages[activePage].history || []).slice();
-                historyIndex = pages[activePage].historyIndex == null ? history.length - 1 : pages[activePage].historyIndex;
-                document.getElementById('btn-back').disabled = historyIndex <= 0;
-                document.getElementById('btn-forward').disabled = historyIndex >= history.length - 1;
-            }
-            updateTabs();
-        },
-
+        addTab: function () { if (tabs) tabs.addTab(); },
+        closeTab: function (index) { if (tabs) tabs.closeTab(index); },
+        switchTab: function (index, options) { if (tabs) tabs.switchTab(index, options); },
+        tabCount: function () { return state.pages.length; },
+        activeTab: function () { return state.activePage; },
+        isLoading: function () { var page = activePage(); return !!(page && page.loading); },
         screenshot: function () {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-                setBrowserStatus("Screenshots are not supported in this browser", 'warn');
+                core.setBrowserStatus(t("browser-screenshot-unsupported", "Screenshots are not supported here"), "warn");
                 return;
             }
-            navigator.mediaDevices.getDisplayMedia({ video: true })
-                .then(function (stream) {
-                    var track = stream.getVideoTracks()[0];
-                    var video = document.createElement("video");
-                    video.srcObject = stream;
-                    video.play();
-                    video.onloadedmetadata = function () {
-                        var canvas = document.createElement("canvas");
-                        canvas.width = video.videoWidth;
-                        canvas.height = video.videoHeight;
-                        canvas.getContext("2d").drawImage(video, 0, 0);
+            navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (stream) {
+                var track = stream.getVideoTracks()[0];
+                var video = document.createElement("video");
+                video.srcObject = stream;
+                video.play();
+                video.onloadedmetadata = function () {
+                    var canvas = document.createElement("canvas");
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    var context = canvas.getContext("2d");
+                    if (!context) {
                         track.stop();
-                        var url = canvas.toDataURL("image/png");
-                        var a = document.createElement("a");
-                        a.href = url;
-                        a.download = "gb-browser-screenshot-" + Date.now() + ".png";
-                        a.click();
-                        setBrowserStatus("Screenshot saved", 'success');
-                    };
-                })
-                .catch(function () {
-                    setBrowserStatus("Screenshot cancelled", 'warn');
-                });
+                        core.setBrowserStatus(t("browser-screenshot-unsupported", "Screenshots are not supported here"), "warn");
+                        return;
+                    }
+                    context.drawImage(video, 0, 0);
+                    track.stop();
+                    var link = document.createElement("a");
+                    link.href = canvas.toDataURL("image/png");
+                    link.download = "gb-browser-screenshot-" + Date.now() + ".png";
+                    link.click();
+                    core.setBrowserStatus(t("browser-screenshot-saved", "Screenshot saved"), "success");
+                };
+            }).catch(function () {
+                core.setBrowserStatus(t("browser-screenshot-cancelled", "Screenshot cancelled"), "warn");
+            });
         },
-
         bookmark: function () {
-            var url = (urlInput.value || "").trim();
+            var url = urlInput ? (urlInput.value || "").trim() : "";
             if (!url) {
-                setBrowserStatus("Nothing to bookmark", 'warn');
+                core.setBrowserStatus(t("browser-nothing-to-bookmark", "Nothing to bookmark"), "warn");
                 return;
             }
             var key = "gb-browser-bookmarks";
             var list = [];
-            try { list = gbStoreGet(key, []); } catch (e) { list = []; }
+            try { list = JSON.parse(window.localStorage.getItem(key) || "[]"); } catch (error) { list = []; }
             if (list.indexOf(url) === -1) list.push(url);
-            localStorage.setItem(key, JSON.stringify(list));
-            setBrowserStatus("Bookmarked " + url, 'success');
-        }
+            try { window.localStorage.setItem(key, JSON.stringify(list)); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.bookmark"); }
+            core.setBrowserStatus(t("browser-bookmarked", "Bookmarked") + " " + url, "success");
+        },
+        setActive: function () { registry.active = api; },
+        isOwned: isOwned,
+        setControlContext: function (id, label) {
+            core.setContext(t("browser-control-context", "Control: {control}", { control: label }), "control: " + id, "control", id);
+        },
+        setViewContext: core.defaultContext,
+        assistContext: function () { return state.contextLabel || t("browser-navigation", "Browser navigation"); },
+        openAssist: function () {},
+        __hasAssist: false,
+        setAssistHandle: function (handle) {
+            state.assistHandle = handle || null;
+            api.__hasAssist = !!handle;
+        },
+        clearNotice: function () {
+            var page = activePage();
+            if (page) core.clearNotice(pageEl(state.activePage));
+        },
+        recheckAssist: function () {
+            if (!root.isConnected) return { allowed: false, message: t("browser-context-unavailable", "That control or error is no longer on screen. Choose it again.") };
+            if (state.contextKind === "control") {
+                var control = state.contextControl ? q(state.contextControl) : null;
+                if (!control || !control.isConnected) {
+                    return { allowed: false, message: t("browser-context-unavailable", "That control or error is no longer on screen. Choose it again.") };
+                }
+            }
+            if (state.contextKind === "error") {
+                var page = activePage();
+                if (!page || page.embedKind !== state.contextEmbedKind) {
+                    return { allowed: false, message: t("browser-context-unavailable", "That control or error is no longer on screen. Choose it again.") };
+                }
+            }
+            return { allowed: true };
+        },
+        onDispose: function (callback) { if (typeof callback === "function") state.disposers.push(callback); }
     };
 
-    urlInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            navigateTo(urlInput.value.trim());
+    state.pages.push({
+        title: t("browser-new-tab", "New Tab"), url: "", pageEl: pageEl(0), history: [], historyIndex: -1,
+        loading: false, statusText: t("status-ready", "Ready"), statusState: "ready", info: "", embedKind: null,
+        abort: null, timer: null, loadToken: 0
+    });
+
+    tabs = window.GBBrowserTabs ? window.GBBrowserTabs.create({
+        root: root,
+        state: state,
+        q: q,
+        t: t,
+        activePage: activePage,
+        pageEl: pageEl,
+        createPageContent: core.createPageContent,
+        cancelPage: nav.cancelPage,
+        onActivated: onActivated,
+        tabLimit: function () {
+            core.setBrowserStatus(t("browser-tab-limit", "You can keep up to {count} tabs open.", { count: MAX_TABS }), "warn");
+        },
+        lastTab: function () {
+            core.setBrowserStatus(t("browser-last-tab", "The last tab stays open. Open another tab first."), "warn");
         }
-    });
+    }) : null;
 
-    document.getElementById('btn-go').addEventListener('click', function() {
-        navigateTo(urlInput.value.trim());
-    });
-
-    document.getElementById('btn-back').addEventListener('click', function() {
-        if (historyIndex > 0) {
-            historyIndex--;
-            fetchViaProxy(history[historyIndex]);
-            document.getElementById('btn-forward').disabled = false;
-            document.getElementById('btn-back').disabled = historyIndex <= 0;
-        }
-    });
-
-    document.getElementById('btn-forward').addEventListener('click', function() {
-        if (historyIndex < history.length - 1) {
-            historyIndex++;
-            fetchViaProxy(history[historyIndex]);
-            document.getElementById('btn-back').disabled = false;
-            document.getElementById('btn-forward').disabled = historyIndex >= history.length - 1;
-        }
-    });
-
-    document.getElementById('btn-refresh').addEventListener('click', function() {
-        if (pages[activePage] && pages[activePage].url) {
-            fetchViaProxy(pages[activePage].url);
-        }
-    });
-
-    document.getElementById('btn-home').addEventListener('click', function() {
-        var iframe = viewport.querySelector('.browser-page[data-page="' + activePage + '"] iframe');
-        if (iframe) iframe.srcdoc = '';
-        urlInput.value = '';
-        pages[activePage].url = '';
-        pages[activePage].title = 'New Tab';
-        setSecurityInfo('');
-        updateTabs();
-    });
-
-    document.getElementById('btn-screenshot').addEventListener('click', function () {
-        GBBrowser.screenshot();
-    });
-
-    document.getElementById('btn-bookmark').addEventListener('click', function () {
-        GBBrowser.bookmark();
-    });
-
-    pages.push({ title: 'New Tab', url: '', pageEl: viewport.querySelector('.browser-page[data-page="0"]') });
     updateTabs();
-    statusText.dataset.state = 'ready';
-    publishStatus('ready', 'Ready');
+    core.defaultContext();
+    core.syncLoading();
+    core.setBrowserStatus(t("status-ready", "Ready"), "ready");
 
-    if (window.GBStatus && typeof window.GBStatus.registerHelp === 'function') {
-        [
-            ['btn-back', 'Go back (browser history)'],
-            ['btn-forward', 'Go forward (browser history)'],
-            ['btn-refresh', 'Reload the current page'],
-            ['btn-home', 'Return to the browser start page'],
-            ['browser-url', 'Enter a URL or search the web'],
-            ['btn-go', 'Open the URL in the address bar'],
-            ['btn-screenshot', 'Capture the current screen'],
-            ['btn-bookmark', 'Bookmark the current URL'],
-            ['btn-agentic', 'Open memory and browser-driver tools']
-        ].forEach(function (item) {
-            var el = document.getElementById(item[0]);
-            if (el) window.GBStatus.registerHelp(el, item[1]);
+    function onRootActivate() { registry.active = api; }
+    root.addEventListener("pointerdown", onRootActivate, true);
+    root.addEventListener("focusin", onRootActivate, true);
+    root.__gbBrowserApi = api;
+
+    if (registry.instances[winId] && registry.instances[winId] !== api) {
+        registry.instances[winId].dispose();
+    }
+    registry.instances[winId] = api;
+    registry.active = api;
+
+    if (!window.GBBrowser || !window.GBBrowser.__dispatcher) {
+        window.GBBrowser = {
+            __dispatcher: true,
+            resolve: function () { return registry.active || api; }
+        };
+        ["go", "stop", "back", "forward", "reload", "home", "navigateSearch", "addTab", "closeTab", "switchTab",
+            "screenshot", "bookmark", "setActive", "focusAddress", "openAssist", "setControlContext",
+            "tabCount", "activeTab", "isLoading", "isOwned", "recheckAssist"].forEach(function (name) {
+            window.GBBrowser[name] = function () {
+                var target = window.GBBrowser.resolve();
+                if (!target || typeof target[name] !== "function") return undefined;
+                return target[name].apply(target, arguments);
+            };
         });
     }
 
-    function deepLinkUrl() {
-        var p = window.__gbAppParams__ || {};
-        if (p.url) return String(p.url);
-        try { return new URLSearchParams(window.location.search).get('url') || ''; } catch (e) { return ''; }
+    document.addEventListener("gb:deep-link", onDeepLink);
+
+    function onDeepLink(event) {
+        var detail = event.detail || {};
+        if (detail.appId !== "browser" || !detail.params || !detail.params.url) return;
+        if (registry.active !== api) return;
+        nav.navigateTo(String(detail.params.url));
     }
 
-    document.addEventListener('gb:deep-link', function (e) {
-        var d = e.detail || {};
-        if (d.appId !== 'browser' || !d.params || !d.params.url) return;
-        navigateTo(String(d.params.url));
-        if (window.WindowManager && window.WindowManager.focusWindow) {
-            window.WindowManager.focusWindow('browser');
-        }
-    });
+    api.dispose = function () {
+        root.removeEventListener("pointerdown", onRootActivate, true);
+        root.removeEventListener("focusin", onRootActivate, true);
+        document.removeEventListener("gb:deep-link", onDeepLink);
+        state.pages.forEach(disposePage);
+        state.disposers.forEach(function (callback) {
+            try { callback(); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.dispose"); }
+        });
+        state.disposers = [];
+        if (registry.instances[winId] === api) delete registry.instances[winId];
+    };
 
     var startUrl = deepLinkUrl();
-    if (startUrl) navigateTo(startUrl);
+    if (startUrl) nav.navigateTo(startUrl);
+
+    function deepLinkUrl() {
+        var params = window.__gbAppParams__ || {};
+        if (params.url) return String(params.url);
+        try { return new URLSearchParams(window.location.search).get("url") || ""; } catch (error) { return ""; }
+    }
 })();

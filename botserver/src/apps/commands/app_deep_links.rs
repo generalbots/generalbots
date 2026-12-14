@@ -183,14 +183,6 @@ pub static APP_DEEP_LINKS_CORE: &[(&str, &[DeepLinkParam])] = &[
         }],
     ),
     (
-        "templates",
-        &[DeepLinkParam {
-            key: "template_id",
-            description: "template id",
-            example: "tpl-4",
-        }],
-    ),
-    (
         "designer",
         &[DeepLinkParam {
             key: "page_id",
@@ -235,11 +227,30 @@ pub static APP_DEEP_LINKS_CORE: &[(&str, &[DeepLinkParam])] = &[
     ),
     (
         "campaigns",
-        &[DeepLinkParam {
-            key: "campaign_id",
-            description: "campaign id",
-            example: "cmp-3",
-        }],
+        &[
+            DeepLinkParam {
+                key: "campaign_id",
+                description: "campaign id",
+                example: "cmp-3",
+            },
+            // #3376 — the Templates tab is part of Campaigns now; a saved
+            // /templates link keeps the template id it carried.
+            DeepLinkParam {
+                key: "tab",
+                description: "campaigns tab to open: all, lists or templates",
+                example: "templates",
+            },
+            DeepLinkParam {
+                key: "template",
+                description: "message template id to open in the Templates tab",
+                example: "tpl-4",
+            },
+            DeepLinkParam {
+                key: "template_id",
+                description: "legacy alias for template",
+                example: "tpl-4",
+            },
+        ],
     ),
     (
         "lists",

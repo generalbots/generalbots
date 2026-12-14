@@ -110,6 +110,9 @@
   ns.evaluateSampleNode = evaluateNode;
 
   ns.offlinePreview = function (model) {
+    if (typeof ns.sampleModeEnabled === "function" && !ns.sampleModeEnabled()) {
+      return { source: "unavailable", matched: null, suppressed: null, items: [], explicit: false };
+    }
     var root = ns.normalize(model);
     var channels = ns.consentChannels(root);
     var eligible = ns.SAMPLE_CONTACTS.filter(function (contact) {

@@ -43,6 +43,8 @@
   function createApproval(input) { return request("/api/approvals", "POST", input); }
   function listApprovals() { return request("/api/approvals", "GET"); }
   function getApproval(id) { return request("/api/approvals/" + encodeURIComponent(id), "GET"); }
+  function getRevision(id) { return request("/api/approvals/" + encodeURIComponent(id) + "/revision", "GET"); }
+  function getDocument(id) { return request("/api/docs/" + encodeURIComponent(id), "GET"); }
   function routeApproval(id, input) { return request("/api/approvals/" + id + "/route", "POST", input); }
   function delegate(id, input) { return request("/api/approvals/" + id + "/delegate", "POST", input); }
   function decide(id, input) { return request("/api/approvals/" + id + "/decide", "POST", input); }
@@ -52,11 +54,23 @@
   function slaSweep(input) { return request("/api/approvals/sla-sweep", "POST", input); }
   function publish(id) { return request("/api/approvals/" + id + "/publish", "POST", {}); }
   function verify(id) { return request("/api/approvals/" + id + "/verify", "GET"); }
+  function getReview(id) { return request("/api/approvals/" + id + "/review", "GET"); }
+  function saveReviewNote(id, input) {
+    return request("/api/approvals/" + id + "/review/note", "PUT", input);
+  }
+  function clearReviewNote(id) {
+    return request("/api/approvals/" + id + "/review/note", "DELETE", {});
+  }
+  function acknowledgeReview(id, input) {
+    return request("/api/approvals/" + id + "/review/acknowledge", "POST", input);
+  }
 
   A.api = {
     createApproval: createApproval,
     listApprovals: listApprovals,
     getApproval: getApproval,
+    getRevision: getRevision,
+    getDocument: getDocument,
     routeApproval: routeApproval,
     delegate: delegate,
     decide: decide,
@@ -65,6 +79,10 @@
     checkSla: checkSla,
     slaSweep: slaSweep,
     publish: publish,
-    verify: verify
+    verify: verify,
+    getReview: getReview,
+    saveReviewNote: saveReviewNote,
+    clearReviewNote: clearReviewNote,
+    acknowledgeReview: acknowledgeReview
   };
 })();

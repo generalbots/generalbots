@@ -269,9 +269,9 @@ Ana Lima,+5541666666666,active,vip
 ### Add Message Templates
 
 ```basic
-ADD TOOL "broadcast"
-ADD TOOL "list-templates"
-ADD TOOL "create-template"
+USE TOOL "broadcast"
+USE TOOL "list-templates"
+USE TOOL "create-template"
 
 ' Load saved templates
 templates = FIND "message_templates.csv"

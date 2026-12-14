@@ -16,7 +16,8 @@
     };
 
     window.togglePanel = function(name) {
-        var panels = ['participants', 'chat', 'transcription'];
+        // #3377 — the panel list includes the meeting's Minutes.
+        var panels = ['participants', 'chat', 'transcription', 'minutes'];
         panels.forEach(function(p) {
             var panel = document.getElementById(p + '-panel');
             if (panel) {
@@ -27,6 +28,15 @@
                 }
             }
         });
+        if (name === 'minutes' && window.loadMeetMinutes) window.loadMeetMinutes();
+        var room = document.getElementById('meeting-room');
+        if (room) {
+            var anyOpen = panels.some(function(p) {
+                var panel = document.getElementById(p + '-panel');
+                return panel && !panel.classList.contains('hidden');
+            });
+            room.classList.toggle('room-sidebar-open', anyOpen);
+        }
     };
 
     window.showReactions = function() {
@@ -76,6 +86,25 @@
     window.toggleFullscreen = function() {
         var room = document.getElementById('meeting-room');
         if (!room) return;
+        if (window.GBInputMode) {
+            if (window.GBInputMode.isActive('meet-fullscreen')) {
+                window.GBInputMode.exit('meet-fullscreen', { reason: 'button' });
+                return;
+            }
+            window.GBInputMode.enter({
+                name: 'meet-fullscreen',
+                labelKey: 'input-mode-destination-meeting',
+                labelFallback: 'Meeting',
+                destination: meetT('meet-input-destination', 'the meeting'),
+                keyboard: false,
+                fullscreen: true,
+                fullscreenElement: room,
+                exitOnFullscreenLoss: true,
+                exitLabelKey: 'window-exit-fullscreen',
+                exitFallback: 'Exit fullscreen'
+            });
+            return;
+        }
         if (document.fullscreenElement) {
             document.exitFullscreen();
         } else if (room.requestFullscreen) {
@@ -109,6 +138,16 @@
     };
 
     window.showNotification = function(message) {
+        // #3351 — feedback must be visible: the old handler only logged, so a
+        // failed invite looked exactly like a successful one.
+        if (typeof window.meetInviteToast === 'function') {
+            window.meetInviteToast(meetT('meet-notification', 'Notice'), message, 'info');
+            return;
+        }
+        if (window.GBToasts && typeof window.GBToasts.show === 'function') {
+            window.GBToasts.show(meetT('meet-notification', 'Notice'), message, 'info');
+            return;
+        }
         gbLog.debug('Notification:', message);
     };
 })();

@@ -84,6 +84,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Every security exception has a scope, owner and expiry (#3579)
+        # A suppression without a declared check, an accountable person or a
+        # date is permanent risk. Validate the registers before any scanner
+        # can honour them; expired entries fail closed.
+        run: |
+          set -euo pipefail
+          python3 scripts/check_security_exceptions.py --self-test
+          python3 scripts/check_security_exceptions.py --report /tmp/security-exceptions.json --require-decisions
       - name: Install osv-scanner 2.7.0 (checksum verified)
         run: |
           set -euo pipefail

@@ -26,15 +26,19 @@ pub(super) async fn run_script_tool(
     } = *identity;
     let mut tool_output = String::new();
 
-    // Declarative gate: only execute tools the bot script associated
-    // with this session via USE TOOL (e.g. inside IF role = "admin").
-    if !crate::core::bot::tool_context::is_tool_associated_with_session(
+    // #3574 — the model's tool call has the same authority requirement as a
+    // suggestion chip: only tools associated with this session may run.
+    let associated = crate::core::bot::tool_context::is_tool_associated_with_session(
         &state.conn,
         &session_id,
         tool_name,
-    ) {
+    );
+    if let Err(denial) =
+        crate::core::bot::tool_authority::tool_action_is_authorized(associated, true)
+    {
         botlog::safe_info!(
-            "LLM tool_call: tool '{tool_name}' not associated with session {session_id}, skipping"
+            "LLM tool_call: refusing '{tool_name}' for session {session_id}: {}",
+            denial.code()
         );
         return String::new();
     }

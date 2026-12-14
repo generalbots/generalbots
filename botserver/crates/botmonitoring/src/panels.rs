@@ -1,7 +1,4 @@
-use super::{
-    check_llm, check_otterio, check_postgres, check_redis, MonitoringState,
-
-};
+use super::{check_llm, check_otterio, check_postgres, check_redis, MonitoringState};
 use axum::{extract::State, response::Html};
 use chrono::Local;
 use std::sync::Arc;
@@ -82,62 +79,76 @@ pub(super) async fn resources_bars<S: MonitoringState>(_state: State<Arc<S>>) ->
     ))
 }
 
-pub(super) async fn activity_latest<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
-    let active = state.active_session_count();
+pub(super) async fn activity_latest<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
-    let health = collector.get_health().await;
-    Html(format!(
-        "Active sessions: {active} · Requests/s: {rps:.1} · Error rate: {err:.1}%",
-        rps = health.requests_per_second,
-        err = health.error_rate_percent,
-    ))
+    let metrics = collector.get_metrics().await;
+    let requests = metric_current(&metrics, "system_requests_per_second");
+    let errors = metric_current(&metrics, "system_error_rate_percent");
+    let (Some(rps), Some(err)) = (requests, errors) else {
+        return Html(
+            r#"<span data-i18n="monitoring-telemetry-no-traffic">No live traffic recorded</span>"#
+                .to_string(),
+        );
+    };
+    Html(format!("Requests/s: {rps:.1} · Error rate: {err:.1}%"))
 }
 
-pub(super) async fn metric_sessions<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
-    let active_sessions = state.active_session_count();
-    Html(active_sessions.to_string())
+pub(super) async fn metric_sessions<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
+    match state.active_session_sample() {
+        Ok(count) => Html(count.to_string()),
+        Err(error) => {
+            log::warn!("Sessions metric unavailable: {error}");
+            Html("—".to_string())
+        }
+    }
 }
 
-pub(super) async fn metric_messages<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn metric_messages<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
-    let count = collector
-        .get_metrics()
-        .await
-        .into_iter()
-        .find(|m| m.name == "messages_total")
-        .map(|m| m.current_value as u64)
-        .unwrap_or(0);
-    Html(count.to_string())
+    let metrics = collector.get_metrics().await;
+    match metric_current(&metrics, "messages_total") {
+        Some(value) => Html(format!("{:.0}", value)),
+        None => Html("—".to_string()),
+    }
 }
 
-pub(super) async fn metric_response_time<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn metric_response_time<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
-    let health = collector.get_health().await;
-    Html(format!("{:.0} ms", health.average_latency_ms))
+    let metrics = collector.get_metrics().await;
+    match metric_current(&metrics, "system_average_latency_ms") {
+        Some(value) => Html(format!("{value:.0} ms")),
+        None => Html("—".to_string()),
+    }
 }
 
-pub(super) async fn trend_sessions<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
-    let active = state.active_session_count();
+pub(super) async fn trend_sessions<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
+    let active = match state.active_session_sample() {
+        Ok(count) => count,
+        Err(_) => return Html("—".to_string()),
+    };
     let collector = state.metrics_collector();
-    let previous = collector
-        .get_metrics()
-        .await
-        .into_iter()
-        .find(|m| m.name == "sessions_total")
-        .map(|m| m.current_value as usize)
-        .unwrap_or(0);
+    let metrics = collector.get_metrics().await;
+    let Some(previous) = metric_current(&metrics, "sessions_total").map(|value| value as usize)
+    else {
+        return Html("—".to_string());
+    };
 
     if previous == 0 {
-        return Html(if active > 0 { "↑ new".to_string() } else { "—".to_string() });
+        return Html("—".to_string());
     }
-
-    let delta = if active >= previous {
-        active as i64 - previous as i64
-    } else {
-        previous as i64 - active as i64
-    };
+    let delta = active as i64 - previous as i64;
     let pct = (delta as f64 / previous as f64) * 100.0;
-    if active >= previous {
+    if delta >= 0 {
         Html(format!("↑ {pct:.0}%"))
     } else {
         Html(format!("↓ {pct:.0}%"))
@@ -146,34 +157,39 @@ pub(super) async fn trend_sessions<S: MonitoringState>(State(state): State<Arc<S
 
 pub(super) async fn rate_messages<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
     let collector = state.metrics_collector();
-    let now = chrono::Utc::now();
-    let cutoff = now - chrono::Duration::minutes(60);
-    let recent = collector
-        .get_metrics()
-        .await
-        .into_iter()
-        .filter(|m| m.name == "messages_total")
-        .flat_map(|m| m.data_points)
-        .filter(|p| p.timestamp >= cutoff)
+    let metrics = collector.get_metrics().await;
+    let Some(metric) = metrics.iter().find(|m| m.name == "messages_total") else {
+        return Html("—".to_string());
+    };
+    let cutoff = chrono::Utc::now() - chrono::Duration::minutes(60);
+    let recent = metric
+        .data_points
+        .iter()
+        .filter(|point| point.timestamp >= cutoff)
         .count();
-
     Html(format!("{recent}/hr"))
 }
 
-pub(super) async fn sessions_panel<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
-    let active_sessions = state.active_session_count();
-
-    let sessions_list = if active_sessions > 0 {
-        format!(r#"<div class="session-item"><span class="session-name">Active conversations</span><span class="session-value">{active_sessions}</span></div>"#)
-    } else {
-        r#"<div class="empty-state"><p>No active sessions</p></div>"#.to_string()
+pub(super) async fn sessions_panel<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
+    let sampled = chrono::Local::now().format("%H:%M:%S").to_string();
+    let sessions_list = match state.active_session_sample() {
+        Ok(active_sessions) if active_sessions > 0 => format!(
+            r#"<div class="session-item"><span class="session-name">Active conversations</span><span class="session-value">{active_sessions}</span></div>"#
+        ),
+        Ok(_) => r#"<div class="empty-state"><p>No active sessions</p></div>"#.to_string(),
+        Err(error) => {
+            log::warn!("Sessions panel unavailable: {error}");
+            r#"<div class="empty-state" data-sample-status="unknown"><p data-i18n="monitoring-telemetry-unknown">No samples yet</p></div>"#.to_string()
+        }
     };
 
     Html(format!(
         r##"<div class="sessions-panel">
   <div class="panel-header">
     <h3>Active Sessions</h3>
-    <span class="session-count">{active_sessions}</span>
+    <span class="status-meta">user_sessions (PostgreSQL) · {sampled}</span>
   </div>
   <div class="session-list">
     {sessions_list}
@@ -182,28 +198,36 @@ pub(super) async fn sessions_panel<S: MonitoringState>(State(state): State<Arc<S
     ))
 }
 
-pub(super) async fn messages_panel<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn messages_panel<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
+    let sampled = chrono::Local::now().format("%H:%M:%S").to_string();
     let collector = state.metrics_collector();
-    let messages = collector
-        .get_metrics()
-        .await
-        .into_iter()
-        .find(|m| m.name == "messages_total")
-        .map(|m| m.current_value as u64)
-        .unwrap_or(0);
+    let metrics = collector.get_metrics().await;
+    let value = metric_current(&metrics, "messages_total")
+        .map(|value| format!("{value:.0}"))
+        .unwrap_or_else(|| "—".to_string());
 
     Html(format!(
         r##"<div class="messages-panel">
   <div class="panel-header">
     <h3>Recent Messages</h3>
+    <span class="status-meta">MetricsCollector messages_total · {sampled}</span>
   </div>
   <div class="message-list">
     <div class="message-stats">
-      <div class="stat-row"><span>Total messages</span><span>{messages}</span></div>
+      <div class="stat-row"><span>Total messages</span><span>{value}</span></div>
     </div>
   </div>
 </div>"##
     ))
+}
+
+fn metric_current(metrics: &[super::real_time::Metric], name: &str) -> Option<f64> {
+    metrics
+        .iter()
+        .find(|metric| metric.name == name)
+        .map(|metric| metric.current_value)
 }
 
 // Quick stats bar handlers — returns just the stat value for innerHTML swap

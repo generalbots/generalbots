@@ -19,32 +19,59 @@ use reason::{phrase, Reason};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UploadError {
     Empty,
-    TooLarge { max: usize },
+    TooLarge {
+        max: usize,
+    },
     FilenameInvalid,
-    FilenameTooLong { max: usize },
-    ExtensionBlocked { extension: String },
-    ExtensionNotAllowed { extension: String, allowed: &'static [&'static str] },
-    UnknownExtension { extension: String },
-    TypeMismatch { expected: String, detected: String },
-    ArchiveUnsafe { reason: &'static str },
+    FilenameTooLong {
+        max: usize,
+    },
+    ExtensionBlocked {
+        extension: String,
+    },
+    ExtensionNotAllowed {
+        extension: String,
+        allowed: &'static [&'static str],
+    },
+    UnknownExtension {
+        extension: String,
+    },
+    TypeMismatch {
+        expected: String,
+        detected: String,
+    },
+    ArchiveUnsafe {
+        reason: &'static str,
+    },
     /// A zip entry is encrypted, so its content cannot be inspected (#2522).
     ArchiveEncrypted,
     /// A second zip/Office container is embedded in the upload (#2522).
-    ArchiveNested { part: String },
+    ArchiveNested {
+        part: String,
+    },
     /// A VBA/OLE macro part is present. We refuse the whole file rather than
     /// strip it: rewriting a signed OOXML package invalidates its signature.
-    ArchiveMacro { part: String },
+    ArchiveMacro {
+        part: String,
+    },
     /// The declared uncompressed-to-compressed ratio exceeds the cap (#2522).
-    ArchiveCompressionRatio { ratio: u64, max: u64 },
+    ArchiveCompressionRatio {
+        ratio: u64,
+        max: u64,
+    },
     /// An OOXML/ODF relationship target failed the SSRF policy (#2522).
-    RelationshipTargetUnsafe { kind: &'static str },
+    RelationshipTargetUnsafe {
+        kind: &'static str,
+    },
     /// A malware scan was mandatory but no scanner hook is installed (#2522).
     MalwareScannerMissing,
     /// The configured scanner could not complete, so the file is refused
     /// rather than treated as clean (#2522).
     MalwareScanFailed,
     /// The configured scanner reported a signature (#2522).
-    MalwareDetected { signature: String },
+    MalwareDetected {
+        signature: String,
+    },
 }
 
 impl UploadError {
@@ -109,18 +136,22 @@ impl UploadError {
                 code,
                 &[("expected", expected), ("detected", detected)],
             ),
-            Self::ArchiveUnsafe { reason } => {
-                i18n::translate(locale, code, &[("reason", reason)])
-            }
-            Self::ArchiveEncrypted => {
-                i18n::translate(locale, code, &[("reason", phrase(locale, Reason::EncryptedEntry))])
-            }
-            Self::ArchiveNested { .. } => {
-                i18n::translate(locale, code, &[("reason", phrase(locale, Reason::NestedArchive))])
-            }
-            Self::ArchiveMacro { .. } => {
-                i18n::translate(locale, code, &[("reason", phrase(locale, Reason::MacroPart))])
-            }
+            Self::ArchiveUnsafe { reason } => i18n::translate(locale, code, &[("reason", reason)]),
+            Self::ArchiveEncrypted => i18n::translate(
+                locale,
+                code,
+                &[("reason", phrase(locale, Reason::EncryptedEntry))],
+            ),
+            Self::ArchiveNested { .. } => i18n::translate(
+                locale,
+                code,
+                &[("reason", phrase(locale, Reason::NestedArchive))],
+            ),
+            Self::ArchiveMacro { .. } => i18n::translate(
+                locale,
+                code,
+                &[("reason", phrase(locale, Reason::MacroPart))],
+            ),
             Self::ArchiveCompressionRatio { .. } => {
                 let reason = phrase(locale, Reason::CompressionRatio);
                 i18n::translate(locale, code, &[("reason", reason)])
@@ -133,9 +164,11 @@ impl UploadError {
                 let message = phrase(locale, Reason::ScannerMissing);
                 i18n::translate(locale, code, &[("message", message)])
             }
-            Self::MalwareScanFailed => {
-                i18n::translate(locale, code, &[("message", phrase(locale, Reason::ScanFailed))])
-            }
+            Self::MalwareScanFailed => i18n::translate(
+                locale,
+                code,
+                &[("message", phrase(locale, Reason::ScanFailed))],
+            ),
             Self::MalwareDetected { .. } => {
                 let message = phrase(locale, Reason::MalwareDetected);
                 i18n::translate(locale, code, &[("message", message)])
@@ -191,7 +224,9 @@ impl std::error::Error for UploadError {}
 #[must_use]
 pub fn locale_from_headers(headers: &HeaderMap) -> Locale {
     i18n::locale_from_request(
-        headers.get(i18n::LOCALE_HEADER).and_then(|v| v.to_str().ok()),
+        headers
+            .get(i18n::LOCALE_HEADER)
+            .and_then(|v| v.to_str().ok()),
         headers
             .get(header::ACCEPT_LANGUAGE)
             .and_then(|v| v.to_str().ok()),
@@ -216,10 +251,7 @@ pub fn rejection_json(error: &UploadError, headers: &HeaderMap) -> (StatusCode, 
 /// string tuple.
 #[must_use]
 pub fn rejection_message(error: &UploadError, headers: &HeaderMap) -> (StatusCode, String) {
-    (
-        error.status(),
-        error.message(&locale_from_headers(headers)),
-    )
+    (error.status(), error.message(&locale_from_headers(headers)))
 }
 
 fn human_size(bytes: usize) -> String {

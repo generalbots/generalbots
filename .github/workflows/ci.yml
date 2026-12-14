@@ -108,7 +108,7 @@ jobs:
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|schema_parse)\.(py|sh)$|.*\.md$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|check_basic_surface|schema_parse)\.(py|sh)$|.*\.md$)'; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
@@ -494,6 +494,19 @@ jobs:
           set -euo pipefail
           python3 scripts/test_guards.py --check
           python3 scripts/test_guards.py --self-test
+
+      # #3586/#3587 — recovery and incident response are executable evidence:
+      # the declared RTO/RPO objectives must still match the health routes and
+      # runbooks, the incident phases must still match the compliance crate,
+      # and both offline drills fail closed on a planted breach.
+      - name: Recovery and incident checklists (#3586, #3587)
+        run: |
+          set -euo pipefail
+          python3 scripts/recovery_objectives.py
+          python3 scripts/recovery_objectives.py --self-test
+          python3 scripts/incident_response_checklist.py
+          python3 scripts/incident_response_checklist.py --self-test
+          python3 -m unittest scripts.tests.test_recovery_checklists
 
       # #2125 — no unverified JWT decoder and no payload-only identity read
       # outside the shared verifier. Pure Python, fails in under a second with
@@ -986,6 +999,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/gen_catalogs.py --report
+          python3 scripts/check_basic_surface.py
           for gen in gen_api_reference gen_api_ws gen_basic_reference \
                      gen_catalogs gen_connector_catalog gen_schema_reference \
                      gen_skills_catalog; do
@@ -1328,9 +1342,16 @@ jobs:
           # safe_destination_key vectors (shared fixture, re-checked in botdrive).
           node botui/ui/suite/tests/webtest-integrations-sharepoint-transfer.js
           node botui/ui/suite/tests/webtest-ui-mobile-office.js
+          # #3357 — mobile layouts, RBAC declarations, contextual Chat drafts and
+          # People/HR reconciliation for the business apps.
+          node botui/ui/suite/tests/3357_business_areas_test.js
+          node botui/ui/suite/hr/tests/candidate_review_test.js
           # #3301 — a refused DOCX write-back is visible: the untouched file, the
           # reason and the paragraph that could not be preserved, never a raw code.
           node botui/ui/suite/tests/3301_docs_refusal_notice_test.js
+          # #3467 — Canvas .draw files keep every value while v3 stores short
+          # keys and numeric type codes (v2 loads and migrates on the next save).
+          node botui/ui/suite/tests/3467_canvas_storage_test.js
           node botui/ui/suite/mail/tests/3212_imip_invite_test.js
           node botui/ui/suite/calendar/tests/3212_calendar_rsvp_test.js
           # #3156 — the event form offers every real calendar, not three fake ones.
@@ -1385,6 +1406,24 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/webtest-offline-payload.js
 
+      # #3555 — reconcile both catalogs: the client registry, the server
+      # registry and the product profiles must name the same surviving ids,
+      # compatibility aliases must resolve to a permitted surface, and a
+      # restored session must never open a blank window.
+      - name: "Guard: suite navigation reconciliation (#3555)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3555_offline.js
+
+      # #3552 — every selected app resolves its stylesheet once, a cold or
+      # restored window gates reveal on the real CSS load, a failed/stalled
+      # sheet stays diagnosable, and a narrow window gets the one-pane contract
+      # without leaking rules into the shell.
+      - name: "Guard: suite style matrix and window surfaces (#3552)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3552_offline.js
+
       # #2440/#2441/#2470/#2471/#2478 — the OS-shell static audits were only
       # run ad-hoc. Each one asserts its hard guarantees with file:line evidence
       # and prints honest GAP lines for hardware/runtime work it cannot prove.
@@ -1398,6 +1437,16 @@ jobs:
           python3 scripts/check_data_protection_audit.py
           python3 scripts/check_laptop_gate_audit.py
           python3 scripts/check_secure_boot_audit.py
+
+      # #3588/#3589 — production change provenance and record retention are
+      # asserted from the committed sources: request -> deploy -> rollback on
+      # both rollback paths, and bounded/disposed primary, copy and derived
+      # records. No live Vibe VM, database or disk is touched here.
+      - name: "Guard: change trace and record retention (#3588/#3589)"
+        run: |
+          set -euo pipefail
+          python3 scripts/check_production_change_trace_audit.py
+          python3 scripts/check_record_retention_audit.py
 
       # #2119 — flake policy. The committed registry must be complete and
       # inside its 14-day SLA on every PR. The history scan needs CI logs, so it
@@ -1429,6 +1478,26 @@ jobs:
           set -euo pipefail
           python3 --version
           python3 scripts/prod_readiness.py --check-markdown
+
+  # #3557 — consolidated enterprise-readiness verification. One runner executes
+  # the offline source gates from the security, audit, suite/BASIC and BotBook
+  # workstreams, so a regression in any of them fails a single named check
+  # instead of being hidden in a separate job. It never starts a server, browser
+  # or VM; the gates that need live evidence report an explicit GAP and are not
+  # claimed as PASS here.
+  enterprise-readiness:
+    name: Enterprise readiness verification (#3557)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Run the consolidated offline readiness gates
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 scripts/check_enterprise_readiness.py --self-test
+          python3 scripts/check_enterprise_readiness.py
 
   static-precheck:
     name: Lighthouse static pre-check

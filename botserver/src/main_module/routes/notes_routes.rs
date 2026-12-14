@@ -126,8 +126,10 @@ fn forbidden() -> NoteError {
 fn grant_role(conn: &mut PgConnection, note_id: &str, who: &Caller) -> Option<String> {
     diesel::sql_query(
         "SELECT role FROM resource_permissions \
-         WHERE resource_type = 'note' AND resource_id = $1 AND grantee_type = 'user' \
-           AND (lower(grantee_id) = lower($2) OR lower(grantee_id) = lower($3)) \
+         WHERE resource_type = 'note' AND resource_id = $1 \
+           AND lower(btrim(grantee_type)) = 'user' \
+           AND (lower(btrim(grantee_id)) = lower(btrim($2)) \
+                OR lower(btrim(grantee_id)) = lower(btrim($3))) \
          LIMIT 1",
     )
     .bind::<Text, _>(note_id)
@@ -136,7 +138,7 @@ fn grant_role(conn: &mut PgConnection, note_id: &str, who: &Caller) -> Option<St
     .load::<RoleRow>(conn)
     .ok()
     .and_then(|mut rows| rows.pop())
-    .map(|row| row.role)
+    .map(|row| row.role.trim().to_ascii_lowercase())
 }
 
 fn is_owner(note_owner: &str, who: &Caller) -> bool {
@@ -171,8 +173,9 @@ pub async fn list_notes(
          FROM app_notes n \
          LEFT JOIN resource_permissions g \
            ON g.resource_type = 'note' AND g.resource_id = n.id::text \
-          AND g.grantee_type = 'user' \
-          AND (lower(g.grantee_id) = lower($1) OR lower(g.grantee_id) = lower($2)) \
+          AND lower(btrim(g.grantee_type)) = 'user' \
+          AND (lower(btrim(g.grantee_id)) = lower(btrim($1)) \
+               OR lower(btrim(g.grantee_id)) = lower(btrim($2))) \
          WHERE lower(n.owner_id) = lower($1) OR lower(n.owner_id) = lower($2) \
             OR g.role IS NOT NULL \
          ORDER BY n.updated_at DESC \
@@ -186,7 +189,10 @@ pub async fn list_notes(
     let notes: Vec<Value> = rows
         .into_iter()
         .map(|row| {
-            let role = row.role.unwrap_or_else(|| "owner".to_string());
+            let role = row
+                .role
+                .map(|stored| stored.trim().to_ascii_lowercase())
+                .unwrap_or_else(|| "owner".to_string());
             json!({
                 "id": row.id,
                 "owner_id": row.owner_id,

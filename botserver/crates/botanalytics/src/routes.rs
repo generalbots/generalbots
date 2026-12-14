@@ -6,6 +6,7 @@ use crate::handlers::*;
 use crate::handlers_activity::*;
 use crate::handlers_charts::*;
 use crate::handlers_dashboard::*;
+use crate::handlers_drilldown::handle_metric_drilldown;
 use crate::handlers_ops::handle_ops_slo;
 use crate::handlers_ops_cost::handle_ops_cost;
 use crate::handlers_ops_endpoints::handle_ops_endpoints;
@@ -43,6 +44,10 @@ pub fn create_analytics_router(pool: Arc<DbPool>) -> Router {
         .route("/api/ui/analytics/chat", axum::routing::post(handle_analytics_chat))
         .route("/api/ui/analytics/dashboard", axum::routing::get(handle_dashboard_cards))
         .route("/api/ui/analytics/metric", axum::routing::get(handle_metric_chart))
+        // #3477 — records behind a brushed interval. Same handler under both
+        // prefixes, like the rest of this router.
+        .route("/api/ui/analytics/drilldown", axum::routing::get(handle_metric_drilldown))
+        .route("/api/analytics/drilldown", axum::routing::get(handle_metric_drilldown))
         .route("/api/ui/analytics/metrics/list", axum::routing::get(handle_metrics_list))
         // Operational view (#2116): SLO burn, traffic, endpoint classes,
         // queues and LLM cost. Same handlers under both prefixes, matching the

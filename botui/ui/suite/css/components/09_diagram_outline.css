@@ -1,0 +1,138 @@
+/* #3601 — shared accessible outline for the visual editors (Vibe graph,
+   Designer, Canvas). Only identity tokens; no ad-hoc colours or metrics. */
+.gb-outline {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+    border-right: 1px solid var(--id-line);
+}
+
+.gb-outline[hidden] { display: none; }
+
+.gb-outline-head {
+    padding: var(--id-space-2) var(--id-space-3);
+    border-bottom: 1px solid var(--id-line);
+}
+
+.gb-outline-title {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.gb-outline-search {
+    padding: var(--id-space-2) var(--id-space-3) 0;
+}
+
+.gb-outline-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    font: inherit;
+    font-size: var(--id-text-sm);
+}
+
+.gb-outline-input:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.gb-outline-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--id-space-2) 0;
+}
+
+.gb-outline-list:focus-visible {
+    box-shadow: inset var(--id-focus);
+    outline: none;
+}
+
+.gb-outline-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 3px var(--id-space-3);
+    padding-left: calc(var(--id-space-2) + (var(--gb-outline-level, 1) - 1) * 14px);
+    cursor: pointer;
+    line-height: 1.4;
+    border-radius: var(--id-radius-sm);
+}
+
+.gb-outline-row:hover {
+    background: var(--id-fill);
+}
+
+.gb-outline-row.is-active {
+    box-shadow: inset 0 0 0 1px var(--id-accent);
+}
+
+.gb-outline-row.is-selected {
+    background: var(--id-accent-soft);
+    font-weight: 600;
+}
+
+.gb-outline-row.is-unavailable {
+    opacity: 0.6;
+    font-style: italic;
+}
+
+.gb-outline-row-empty {
+    cursor: default;
+    color: var(--id-muted);
+    font-style: italic;
+}
+
+.gb-outline-caret {
+    flex: 0 0 auto;
+    width: 12px;
+    text-align: center;
+    color: var(--id-muted);
+}
+
+.gb-outline-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.gb-outline-kind {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 5px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    font-weight: 400;
+    text-transform: lowercase;
+}
+
+.gb-outline-status {
+    min-height: 1.4em;
+    padding: var(--id-space-2) var(--id-space-3);
+    border-top: 1px solid var(--id-line);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+@media (max-width: 700px) {
+    .gb-outline {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: min(280px, 85%);
+        z-index: var(--z-sticky);
+        box-shadow: var(--id-shadow-float);
+    }
+}

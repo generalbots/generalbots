@@ -1,5 +1,5 @@
-events-title = Events
-events-subtitle = Office event stream, delivery ledger and native automations
+events-title = Event stream (Admin)
+events-subtitle = Administrator console: dead-letter replay, event publishing and the event catalog
 events-replay-title = Dead letters
 events-replay-desc = Replay a failed delivery; the idempotency key prevents a second send
 events-col-event = Event
@@ -32,3 +32,34 @@ events-state-unavailable = The events service is unavailable. Replay stays disab
 events-replay-empty = No dead letters to replay.
 events-replay-denied = Not authorized to replay events. Ask an administrator.
 events-replay-unavailable = The replay service did not answer. Nothing was delivered — try again.
+
+events-stream-title = Event stream inspector
+events-stream-desc = Events grouped by correlation reference. Occurrence time and delivery status are shown separately.
+events-pause = Pause
+events-resume = Resume
+events-unread = {count} new while paused
+events-filter-label = Filter
+events-filter-all = All events
+events-timeline-aria = Event timeline
+events-timeline-empty = No events yet. Publish one or wait for a delivery to arrive.
+events-occurred = Occurred {time}
+events-occurs = Occurred at
+events-enqueued = Delivered to queue at
+events-delivery-queued = Queued for subscribers
+events-delivery-dead = Dead-lettered
+events-correlation = Correlation reference
+events-inspector-empty = Select an event to inspect it.
+events-subscription = Subscription
+events-replay-now = Replay this delivery
+events-replay-scope = Replay scope: one dead letter for this tenant, delivered at most once. Selecting an event never replays it.
+events-replay-scope-live = This event is not dead-lettered, so there is nothing to replay.
+events-chat-question = Explain the delivery failure and safe next checks.
+events-chat-context = Event {type} ({id}), status {status}. No payload, headers or addresses.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Connecting to the event stream…
+events-stream-unavailable = The event stream is unavailable. Retry or publish an event to reconnect.
+events-stream-retry = Retry
+events-stream-retry-aria = Retry the event stream
+events-chat-denied = Chat needs an administrator session for this event.
+events-chat-gone = This event is no longer in the timeline. Select it again to ask about it.

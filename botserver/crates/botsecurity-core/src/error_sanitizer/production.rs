@@ -288,15 +288,6 @@ const CONNECTION_STRING_PATTERNS: &[&str] = &[
     r"(?i)\b(server|data source|addr|host)\s*=[^;]+;(?:[^;]+;){1,}",
 ];
 
-// Bearer tokens, auth headers and inline credentials returned by providers
-// (`Graph 401: Bearer eyJ...`) are as sensitive as a DB password (#2753).
-const CREDENTIAL_PATTERNS: &[&str] = &[
-    r"(?i)\bbearer\s+[^\s,;]+",
-    r"(?i)\bauthorization\s*:\s*[^\s,;]+",
-    r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)\s*[=:]\s*[^\s,;]+",
-    r"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+",
-];
-
 /// Compiles `patterns` into `cache` on first use. A pattern that fails to
 /// compile is logged and skipped, never panicking on a path that exists to
 /// report errors.
@@ -346,11 +337,6 @@ fn connection_string_res() -> &'static [regex::Regex] {
     compiled_patterns(&CACHE, CONNECTION_STRING_PATTERNS)
 }
 
-fn credential_res() -> &'static [regex::Regex] {
-    static CACHE: OnceLock<Vec<regex::Regex>> = OnceLock::new();
-    compiled_patterns(&CACHE, CREDENTIAL_PATTERNS)
-}
-
 pub(super) fn redact_stack_traces(text: &str) -> String {
     let mut result = text.to_string();
     for re in stack_trace_res() {
@@ -384,11 +370,9 @@ pub(super) fn redact_connection_strings(text: &str) -> String {
 }
 
 pub(super) fn redact_credentials(text: &str) -> String {
-    let mut result = text.to_string();
-    for re in credential_res() {
-        result = re.replace_all(&result, "[CREDENTIAL_REDACTED]").to_string();
-    }
-    result
+    // #3575 — same rule set as the diagnostics bundle and event/export
+    // redactor; the marker stays surface-specific for compatibility.
+    crate::redaction::redact_secrets_with_marker(text, "[CREDENTIAL_REDACTED]")
 }
 pub(super) fn looks_like_stack_trace(text: &str) -> bool {
     let indicators = [

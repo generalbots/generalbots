@@ -19,7 +19,17 @@ fn vib2_a_positive_window_is_honoured() {
 fn vib2_a_misconfigured_window_falls_back_instead_of_disabling_metering() {
     // A zero or negative window puts `period_start` in the future, which made
     // every usage query return nothing and every cap pass silently.
-    for raw in ["", " ", "abc", "0", "-1", "-2592000", "1.5", "1e9", "9999999999999999999999"] {
+    for raw in [
+        "",
+        " ",
+        "abc",
+        "0",
+        "-1",
+        "-2592000",
+        "1.5",
+        "1e9",
+        "9999999999999999999999",
+    ] {
         assert_eq!(
             window_seconds_from(Some(raw)),
             DEFAULT_WINDOW_SECONDS,

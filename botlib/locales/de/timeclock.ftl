@@ -28,3 +28,18 @@ timeclock-employee-placeholder = Mitarbeiter-UUID
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = Noch keine Einträge
 timeclock-state-empty-desc = Stempeln Sie ein; dieses Dashboard zeigt Tag, Überstunden und Genehmigungen.
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = Nächster Stempel
+timeclock-punch-in = Einstempeln
+timeclock-punch-out = Ausstempeln
+timeclock-break-start = Pause starten
+timeclock-break-end = Pause beenden
+timeclock-worked-today = Heute gearbeitet
+timeclock-break-today = Pausen heute
+timeclock-day-state = Tagesstatus
+timeclock-day-open = Im Dienst
+timeclock-day-closed = Tag abgeschlossen
+timeclock-timeline-title = Tagesverlauf
+timeclock-timeline-empty = Heute noch keine Stempel.
+timeclock-select-employee = Wählen Sie einen Mitarbeiter, um den nächsten Stempel zu sehen.

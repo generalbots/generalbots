@@ -43,8 +43,13 @@ fn the_status_ladder_is_linear_and_terminates_at_closed() {
 
     let mut current = IncidentStatus::New;
     for expected_next in &chain[1..] {
-        let next = current.next_status().expect("every status but Closed advances");
-        assert_eq!(&next, expected_next, "{current:?} must advance to {expected_next:?}");
+        let next = current
+            .next_status()
+            .expect("every status but Closed advances");
+        assert_eq!(
+            &next, expected_next,
+            "{current:?} must advance to {expected_next:?}"
+        );
         current = next;
     }
     assert_eq!(current.next_status(), None, "Closed is terminal");
@@ -97,13 +102,19 @@ fn category_labels_are_snake_case_and_unique() {
         (IncidentCategory::SecurityBreach, "security_breach"),
         (IncidentCategory::DataLeak, "data_leak"),
         (IncidentCategory::ServiceOutage, "service_outage"),
-        (IncidentCategory::PerformanceDegradation, "performance_degradation"),
+        (
+            IncidentCategory::PerformanceDegradation,
+            "performance_degradation",
+        ),
         (IncidentCategory::UnauthorizedAccess, "unauthorized_access"),
         (IncidentCategory::Malware, "malware"),
         (IncidentCategory::PhishingAttack, "phishing_attack"),
         (IncidentCategory::DenialOfService, "denial_of_service"),
         (IncidentCategory::ConfigurationError, "configuration_error"),
-        (IncidentCategory::ComplianceViolation, "compliance_violation"),
+        (
+            IncidentCategory::ComplianceViolation,
+            "compliance_violation",
+        ),
         (IncidentCategory::Other, "other"),
     ];
     let mut seen = std::collections::HashSet::new();
@@ -130,7 +141,10 @@ async fn a_new_incident_starts_in_new_with_one_creation_entry() {
         Some("oncall@example.com")
     );
     assert_eq!(incident.created_at, incident.updated_at);
-    assert_eq!(service.get_incident(incident.id).await.map(|i| i.id), Some(incident.id));
+    assert_eq!(
+        service.get_incident(incident.id).await.map(|i| i.id),
+        Some(incident.id)
+    );
 }
 
 #[tokio::test]
@@ -139,7 +153,11 @@ async fn incident_numbers_are_unique_and_increase() {
     let first = service.create_incident(manual(severity())).await;
     let second = service.create_incident(manual(severity())).await;
 
-    assert!(first.incident_number.starts_with("INC-"), "{}", first.incident_number);
+    assert!(
+        first.incident_number.starts_with("INC-"),
+        "{}",
+        first.incident_number
+    );
     assert_ne!(first.incident_number, second.incident_number);
 
     let suffix = |number: &str| -> u64 {
@@ -149,7 +167,10 @@ async fn incident_numbers_are_unique_and_increase() {
             .and_then(|tail| tail.parse().ok())
             .expect("incident numbers end with a numeric sequence")
     };
-    assert_eq!(suffix(&second.incident_number), suffix(&first.incident_number) + 1);
+    assert_eq!(
+        suffix(&second.incident_number),
+        suffix(&first.incident_number) + 1
+    );
 }
 
 #[tokio::test]
@@ -165,7 +186,10 @@ async fn the_response_deadline_follows_the_severity_policy() {
         let expected = severity.response_time_minutes();
         let incident = service.create_incident(manual(severity.clone())).await;
         let allowed = (incident.response_due_at - incident.created_at).num_minutes();
-        assert_eq!(allowed, expected, "{severity:?} must allow {expected} minutes");
+        assert_eq!(
+            allowed, expected,
+            "{severity:?} must allow {expected} minutes"
+        );
     }
 }
 
@@ -179,7 +203,9 @@ async fn only_automated_sources_mark_the_creation_entry_as_automated() {
         (IncidentSource::Automated, true),
         (IncidentSource::Alert, true),
     ] {
-        let incident = service.create_incident(new_incident(severity(), source)).await;
+        let incident = service
+            .create_incident(new_incident(severity(), source))
+            .await;
         assert_eq!(
             incident.timeline[0].automated, automated,
             "creation entry for this source must be automated={automated}"
@@ -213,7 +239,10 @@ async fn updating_the_status_appends_history_and_stamps_the_terminal_time() {
         .update_status(incident.id, IncidentStatus::Resolved, "analyst")
         .await
         .expect("known incident must update");
-    assert!(resolved.resolved_at.is_some(), "resolving must stamp resolved_at");
+    assert!(
+        resolved.resolved_at.is_some(),
+        "resolving must stamp resolved_at"
+    );
 
     let closed = service
         .update_status(incident.id, IncidentStatus::Closed, "analyst")
@@ -322,7 +351,11 @@ async fn assignment_actions_and_evidence_are_recorded_in_the_timeline() {
         .expect("incident is stored");
     assert_eq!(stored.actions_taken.len(), 1);
     assert_eq!(stored.evidence.len(), 1);
-    assert_eq!(stored.timeline.len(), 4, "create + assign + action + evidence");
+    assert_eq!(
+        stored.timeline.len(),
+        4,
+        "create + assign + action + evidence"
+    );
 }
 
 #[tokio::test]
@@ -359,4 +392,3 @@ async fn actions_on_unknown_incidents_are_rejected() {
         .await
         .is_err());
 }
-

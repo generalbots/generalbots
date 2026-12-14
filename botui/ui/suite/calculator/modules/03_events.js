@@ -6,6 +6,113 @@
     return document.getElementById("gb-calc-root");
   }
 
+  function t(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params || {}) : fallback;
+  }
+
+  // #3539 — a decimal comma between digits is accepted as a decimal point.
+  function normalizeDecimal(value) {
+    return String(value).replace(/(\d),(\d)/g, "$1.$2");
+  }
+
+  function insertAtCaret(text) {
+    var box = root();
+    var input = box ? box.querySelector("#gb-calc-expr") : null;
+    var expr = app.state.expr || "";
+    if (!input || typeof input.selectionStart !== "number") {
+      app.state.expr = expr + text;
+      app.renderScreen();
+      return;
+    }
+    var start = input.selectionStart;
+    var end = input.selectionEnd;
+    app.state.expr = expr.slice(0, start) + text + expr.slice(end);
+    app.renderScreen();
+    try {
+      input.focus();
+      input.setSelectionRange(start + text.length, start + text.length);
+    } catch (e) { /* no selection */ }
+  }
+
+  function historyValue(item) {
+    if (!item) return "";
+    // The raw value is the authoritative record; `result` is only the rounded
+    // label shown in the list.
+    if (typeof item.value === "number" && isFinite(item.value)) {
+      return String(item.value);
+    }
+    // Legacy entries saved only the display text but kept the expression.
+    // Re-evaluate it at the angle that produced it instead of reusing the
+    // rounded label, so a calculation restored from history keeps its
+    // precision.
+    var engine = window.GBCalcEngine;
+    if (engine && item.expr) {
+      var angle = item.angle === "rad" ? "rad" : "deg";
+      try {
+        var raw = engine.evaluate(normalizeDecimal(item.expr), { angle: angle });
+        if (typeof raw === "number" && isFinite(raw)) return String(raw);
+      } catch (e) { /* an unreadable legacy entry keeps its label */ }
+    }
+    return item.result != null ? String(item.result) : "";
+  }
+  app.historyValue = historyValue;
+
+  function editHistory(index) {
+    var item = app.history[index];
+    if (!item) return;
+    app.state.expr = item.expr || "";
+    if (item.angle === "deg" || item.angle === "rad") {
+      app.state.angle = item.angle;
+      app.writeStore("angle", app.state.angle);
+    }
+    // Reopen the tab that produced the expression (converter entries have no
+    // expression to edit).
+    if (item.mode === "standard" || item.mode === "scientific") {
+      app.state.tab = item.mode;
+      app.renderTabs();
+    }
+    app.state.selectedHistory = index;
+    app.renderAngle();
+    app.renderScreen();
+    app.renderHistory();
+    var box = root();
+    var input = box ? box.querySelector("#gb-calc-expr") : null;
+    if (input) input.focus();
+  }
+
+  function useHistory(index) {
+    var item = app.history[index];
+    if (!item) return;
+    app.state.selectedHistory = index;
+    insertAtCaret(historyValue(item));
+    app.renderHistory();
+  }
+
+  function explainHistory(index) {
+    var item = app.history[index];
+    if (!item) return;
+    app.state.selectedHistory = index;
+    app.renderHistory();
+    var box = root();
+    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") {
+      app.renderStatus(t("calculator-chat-unavailable",
+        "Chat is not available here. Open Chat from the desktop to explain a calculation."), true);
+      return;
+    }
+    var label = item.expr + " = " + item.result;
+    window.GBEntityChat.open({
+      app: "calculator",
+      title: t("calculator-explain-title", "Explain this calculation"),
+      question: t("calculator-explain-question", "Can you explain how this calculation works?"),
+      // One explicitly selected expression only; the memory register and the
+      // rest of the history never leave the calculator.
+      context: { label: t("calculator-explain-context", "Calculation: {label}", { label: label }) },
+      resolve: function () {
+        return { allowed: !!box && box.isConnected && app.history.indexOf(item) !== -1 };
+      }
+    });
+  }
+
   function pressKey(value) {
     var expr = app.state.expr;
     if (value === "C") {
@@ -17,12 +124,17 @@
       var engine = window.GBCalcEngine;
       if (!engine || !expr) return;
       try {
-        var result = engine.format(engine.evaluate(expr, { angle: app.state.angle }));
-        app.pushHistory(expr, result);
+        var raw = engine.evaluate(normalizeDecimal(expr), { angle: app.state.angle });
+        var result = engine.format(raw);
+        // #3539 — persist the raw value, then show the rounded label.
+        app.pushHistory({ expr: expr, result: result, value: raw, mode: app.state.tab, angle: app.state.angle });
         expr = result;
+        app.state.lastResult = raw;
+        app.state.selectedHistory = -1;
+        app.renderStatus("");
         app.renderHistory();
-        app.state.lastResult = null;
       } catch (e) {
+        app.renderStatus(t("calculator-invalid", "That expression cannot be evaluated. Edit it and try again."), true);
         app.renderScreen();
         return;
       }
@@ -89,28 +201,70 @@
         pressKey(keyBtn.getAttribute("data-key"));
         return;
       }
-      var historyItem = e.target.closest(".gb-calc-history-item");
-      if (historyItem) {
-        app.state.expr += historyItem.getAttribute("data-result");
-        app.renderScreen();
+      var editBtn = e.target.closest("[data-history-edit]");
+      if (editBtn) {
+        editHistory(parseInt(editBtn.getAttribute("data-history-edit"), 10));
+        return;
+      }
+      var insertBtn = e.target.closest("[data-history-insert]");
+      if (insertBtn) {
+        useHistory(parseInt(insertBtn.getAttribute("data-history-insert"), 10));
+        return;
+      }
+      var item = e.target.closest(".gb-calc-history-item");
+      if (item) {
+        var index = parseInt(item.getAttribute("data-index"), 10);
+        if (!isNaN(index)) {
+          app.state.selectedHistory = index;
+          app.renderHistory();
+        }
       }
     });
     box.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      var historyItem = e.target.closest(".gb-calc-history-item");
-      if (historyItem) {
+      var item = e.target.closest ? e.target.closest(".gb-calc-history-item") : null;
+      if (!item) return;
+      var index = parseInt(item.getAttribute("data-index"), 10);
+      if (isNaN(index)) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        var next = e.key === "ArrowDown" ? item.nextElementSibling : item.previousElementSibling;
+        if (next && next.classList.contains("gb-calc-history-item")) {
+          e.preventDefault();
+          next.focus();
+        }
+        return;
+      }
+      // Nested buttons own Enter/Space: the expression button edits and the
+      // result button inserts. Only the row itself falls back to inserting the
+      // result, so keyboard and pointer do the same thing.
+      if (e.target.closest && e.target.closest("button")) return;
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        app.state.expr += historyItem.getAttribute("data-result");
-        app.renderScreen();
+        useHistory(index);
+      } else if (e.key === "e" || e.key === "E") {
+        e.preventDefault();
+        editHistory(index);
       }
     });
   }
+
+  function clearEntry() {
+    app.state.expr = "";
+    app.state.lastResult = null;
+    app.state.selectedHistory = -1;
+    app.renderStatus("");
+    app.renderScreen();
+    var box = root();
+    var input = box ? box.querySelector("#gb-calc-expr") : null;
+    if (input) input.focus();
+  }
+  app.clearEntry = clearEntry;
 
   function bindToolbar(box) {
     box.querySelectorAll(".gb-calc-tab").forEach(function (tab) {
       tab.addEventListener("click", function () {
         app.state.tab = tab.getAttribute("data-tab");
         app.renderTabs();
+        app.renderModeHint();
         if (app.state.tab === "convert") app.renderConverter();
       });
     });
@@ -128,6 +282,9 @@
     var copy = box.querySelector("#gb-calc-copy");
     if (copy) copy.addEventListener("click", copyResult);
 
+    var clearEntryBtn = box.querySelector("#gb-calc-clear-entry");
+    if (clearEntryBtn) clearEntryBtn.addEventListener("click", clearEntry);
+
     var histBtn = box.querySelector("#gb-calc-history-btn");
     if (histBtn) {
       histBtn.addEventListener("click", function () {
@@ -140,7 +297,15 @@
     if (histClear) {
       histClear.addEventListener("click", function () {
         app.clearHistory();
+        app.state.selectedHistory = -1;
         app.renderHistory();
+      });
+    }
+
+    var histAsk = box.querySelector("#gb-calc-history-ask");
+    if (histAsk) {
+      histAsk.addEventListener("click", function () {
+        if (app.state.selectedHistory >= 0) explainHistory(app.state.selectedHistory);
       });
     }
 
@@ -167,10 +332,10 @@
         pressKey("=");
       } else if (e.key === "Escape") {
         e.preventDefault();
-        pressKey("C");
+        clearEntry();
       } else if (
         e.key.length === 1 &&
-        !"0123456789+-*/.()%^!".includes(e.key) &&
+        !"0123456789+-*/.()%^!,".includes(e.key) &&
         !/[a-zπ]/i.test(e.key)
       ) {
         e.preventDefault();

@@ -1,0 +1,257 @@
+/* Mail toolbar, list rows, density and focus states (#3466 / #3481). */
+
+/* ------------------------------------------------------------------ *
+ * Toolbar, current mailbox, search chips, status and undo.            *
+ * ------------------------------------------------------------------ */
+.mail-toolbar .mail-current {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 220px;
+}
+
+.mail-toolbar .mail-current h2 {
+    margin: 0;
+    color: var(--id-ink);
+    font: 600 var(--id-text-base) var(--id-font-heading);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mail-folder-count {
+    color: var(--id-muted);
+    font-size: var(--text-2xs);
+    white-space: nowrap;
+}
+
+.mail-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+}
+
+.mail-toolbar-actions .icon-btn {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+}
+
+.mail-toolbar-actions .icon-btn[aria-expanded="true"],
+.mail-toolbar-actions .icon-btn[aria-pressed="true"] {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    border-color: var(--id-accent);
+}
+
+.search-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 10px 12px;
+    background: var(--id-surface);
+    border-bottom: 1px solid var(--id-line);
+}
+
+.search-filters[hidden] {
+    display: none;
+}
+
+.search-filters .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+.search-filters input[type="text"],
+.search-filters input[type="date"] {
+    min-height: 28px;
+    padding: 3px 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+.filter-actions {
+    margin-left: auto;
+}
+
+.mail-search-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-size: var(--id-text-xs);
+}
+
+.mail-search-chips[hidden] {
+    display: none;
+}
+
+.mail-chip-clear {
+    border: 0;
+    background: transparent;
+    color: var(--id-accent-text);
+    font: 600 var(--id-text-xs) var(--id-font-sans);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.mail-status {
+    min-height: 0;
+    padding: 0 12px;
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+.mail-status:not(:empty) {
+    padding: 6px 12px;
+    border-top: 1px solid var(--id-line-soft);
+}
+
+.mail-status.is-error {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.mail-status.is-warning {
+    background: var(--id-warn-soft, var(--id-fill));
+    color: var(--id-text);
+}
+
+.mail-status.is-success {
+    background: var(--id-success-soft, var(--id-fill));
+    color: var(--id-text);
+}
+
+.mail-undo {
+    margin: 6px 12px;
+    padding: 6px 12px;
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    font: 600 var(--id-text-xs) var(--id-font-sans);
+    cursor: pointer;
+}
+
+.mail-undo:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+/* ------------------------------------------------------------------ *
+ * Rows: focus ring, swipe affordance, compact density, category chips. *
+ * ------------------------------------------------------------------ */
+.mail-item-thread:focus-visible,
+.mail-item.mail-focused {
+    outline: 0;
+    box-shadow: inset 0 0 0 2px var(--id-accent);
+}
+
+.mail-item.mail-swipe-armed {
+    background: var(--id-danger-soft);
+}
+
+.mail-item.mail-swipe-armed::after {
+    content: "\1F5D1";
+    position: absolute;
+    right: 14px;
+    bottom: 10px;
+    color: var(--id-danger-text);
+}
+
+.mail-labels {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.mail-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 14ch;
+    padding: 1px 7px;
+    border-radius: var(--id-radius-pill);
+    background: color-mix(in srgb, var(--label-color) 16%, transparent);
+    color: var(--id-text);
+    font: 500 10.5px / 1.5 var(--id-font-sans);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mail-label::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--label-color);
+}
+
+.mail-layout.is-compact .mail-item-thread {
+    padding: 6px 12px 7px;
+    row-gap: 1px;
+}
+
+.mail-layout.is-compact .mail-preview {
+    -webkit-line-clamp: 1;
+    font-size: 12px;
+}
+
+.mail-layout.is-compact .mail-label,
+.mail-layout.is-compact .mail-thread-count {
+    display: none;
+}
+
+/* Reading pane hidden: the list takes the full width, the selected
+ * conversation is reopened by showing the pane again. */
+.mail-layout.is-reader-hidden .mail-panes > #mail-content {
+    display: none;
+}
+
+.mail-layout.is-reader-hidden .mail-panes > #mail-list {
+    flex: 1 1 auto;
+    border-right: 0;
+}
+
+.mail-compose-fab {
+    display: none;
+}
+
+/* A wide window keeps the same handle the shared contract shows at medium
+ * width, and the width it sets is honoured by this app's list column. */
+.mail-panes > #mail-list {
+    flex: 0 0 var(--gb-pane-primary-size, clamp(220px, 38%, 360px));
+}
+
+@media (min-width: 1025px) {
+    .mail-panes .gb-panes-resize {
+        display: block;
+        flex: 0 0 8px;
+        align-self: stretch;
+        cursor: col-resize;
+        background: transparent;
+        border: 0;
+        border-left: 1px solid var(--id-line-soft);
+    }
+
+    .mail-panes .gb-panes-resize:hover,
+    .mail-panes .gb-panes-resize:focus-visible {
+        background: var(--id-accent-soft);
+        box-shadow: var(--id-focus);
+    }
+}
+

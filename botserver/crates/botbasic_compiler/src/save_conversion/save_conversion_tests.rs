@@ -5,6 +5,23 @@
 use super::*;
 
 #[test]
+fn save_from_unstructured_is_not_the_row_upsert() {
+    use super::convert_save_statements::is_save_from_unstructured;
+
+    assert!(is_save_from_unstructured(
+        "SAVE FROM UNSTRUCTURED \"LEADS\", TEXT"
+    ));
+    assert!(is_save_from_unstructured("SAVE FROM UNSTRUCTURED"));
+    for other in [
+        "SAVE \"CUSTOMERS\", RECORD",
+        "SAVE CUSTOMERS TO T WHERE ID = X",
+        "SAVED FROM UNSTRUCTURED",
+    ] {
+        assert!(!is_save_from_unstructured(other), "matched {other}");
+    }
+}
+
+#[test]
 fn split_by_commas_outside_parens_ignores_nested_commas() {
     assert_eq!(split_by_commas_outside_parens("a, b"), vec!["a", "b"]);
     assert_eq!(

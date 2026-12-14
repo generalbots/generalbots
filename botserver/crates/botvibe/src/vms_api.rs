@@ -54,8 +54,14 @@ pub fn vms_router(
     metering: VMeteringRef,
 ) -> Router {
     Router::new()
-        .route("/api/vibe/projects/:project_id/vms", post(create_vm).get(list_vms))
-        .route("/api/vibe/projects/:project_id/vms/:vm_id", get(get_vm).delete(delete_vm))
+        .route(
+            "/api/vibe/projects/:project_id/vms",
+            post(create_vm).get(list_vms),
+        )
+        .route(
+            "/api/vibe/projects/:project_id/vms/:vm_id",
+            get(get_vm).delete(delete_vm),
+        )
         .route("/api/vibe/vms/:vm_id/stop", post(stop_vm))
         .route("/api/vibe/vms/:vm_id/status", post(sync_vm))
         .layer(Extension(lifecycle))
@@ -71,10 +77,7 @@ fn project_name(registry: &ProjectRegistryRef, project_id: Uuid) -> Result<(Uuid
     Ok((project.branch_id, project.name))
 }
 
-fn resolve_context(
-    registry: &ProjectRegistryRef,
-    project_id: Uuid,
-) -> (Uuid, String) {
+fn resolve_context(registry: &ProjectRegistryRef, project_id: Uuid) -> (Uuid, String) {
     match project_name(registry, project_id) {
         Ok((branch_id, name)) => (branch_id, name),
         Err(e) => {

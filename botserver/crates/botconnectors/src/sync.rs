@@ -1,5 +1,5 @@
-use crate::models::ConnectionRow;
 use crate::knowledge::{Container, KnowledgeConnector, RawItem};
+use crate::models::ConnectionRow;
 use crate::registry;
 use axum::http::StatusCode;
 use botcore::shared::state::AppState;
@@ -13,8 +13,11 @@ use uuid::Uuid;
 /// Hard ceiling on items indexed per sync run across all containers.
 pub const MAX_ITEMS_PER_SYNC: i64 = 2000;
 
-const SELECT_CONNECTION_SQL: &str =
-    "SELECT * FROM connector_connections WHERE id = $1";
+/// #3580 — a connector id addresses a row only inside the caller's workspace
+/// and only for the grant's owner. The sync route takes the id from the URL,
+/// so the load binds `org_id` and `user_id`.
+pub(crate) const SELECT_CONNECTION_SQL: &str =
+    "SELECT * FROM connector_connections WHERE id = $1 AND org_id = $2 AND user_id = $3";
 const UPSERT_ITEM_SQL: &str = "INSERT INTO indexed_items \
     (id, connection_id, external_id, title, body_tsv, vector_ref, acl, container, external_url, updated_at) \
     VALUES ($1, $2, $3, $4, $5, NULL, $6::jsonb, $7, $8, COALESCE($9, NOW())) \
@@ -46,6 +49,8 @@ pub struct SyncOutcome {
 pub async fn sync_connection(
     state: &Arc<AppState>,
     connection_id: Uuid,
+    org_id: Uuid,
+    user_id: Uuid,
 ) -> Result<SyncOutcome, (StatusCode, String)> {
     let pool = state.conn.clone();
     let mut conn = pool
@@ -53,46 +58,70 @@ pub async fn sync_connection(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB pool: {e}")))?;
     let row: ConnectionRow = diesel::sql_query(SELECT_CONNECTION_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
         .get_result(&mut conn)
         .optional()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Load connection: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Load connection: {e}"),
+            )
+        })?
         .ok_or_else(|| {
-            (StatusCode::NOT_FOUND, format!("Connector connection {connection_id} not found"))
+            (
+                StatusCode::NOT_FOUND,
+                format!("Connector connection {connection_id} not found"),
+            )
         })?;
     drop(conn);
 
     if row.status != "connected" {
-        return Err((StatusCode::CONFLICT, format!("Connection is '{}' and cannot sync", row.status)));
+        return Err((
+            StatusCode::CONFLICT,
+            format!("Connection is '{}' and cannot sync", row.status),
+        ));
     }
 
-    let credentials =
-        registry::resolve_credentials(&row.vault_token_ref).await.map_err(|e| {
+    let credentials = registry::resolve_credentials(&row.vault_token_ref)
+        .await
+        .map_err(|e| {
             tracing::error!("botconnectors: credential resolution failed for {connection_id}: {e}");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Connector credentials unavailable".to_string())
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Connector credentials unavailable".to_string(),
+            )
         })?;
 
     let outcome = tokio::task::spawn_blocking(move || run_sync(pool, &row, credentials))
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Sync task join: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Sync task join: {e}"),
+            )
+        })?
         .map_err(|e| {
             tracing::error!("botconnectors: sync of {connection_id} failed: {e}");
-            (StatusCode::BAD_GATEWAY, format!("Connector sync failed: {e}"))
+            (
+                StatusCode::BAD_GATEWAY,
+                format!("Connector sync failed: {e}"),
+            )
         })?;
     Ok(outcome)
 }
 
-fn run_sync(
-    pool: DbPool,
-    row: &ConnectionRow,
-    credentials: Value,
-) -> Result<SyncOutcome, String> {
-    let connector: Arc<dyn KnowledgeConnector> =
-        registry::connector_for_kind(&row.kind).ok_or_else(|| format!("Unknown connector kind '{}'", row.kind))?;
+fn run_sync(pool: DbPool, row: &ConnectionRow, credentials: Value) -> Result<SyncOutcome, String> {
+    let connector: Arc<dyn KnowledgeConnector> = registry::connector_for_kind(&row.kind)
+        .ok_or_else(|| format!("Unknown connector kind '{}'", row.kind))?;
     let mut db = pool.get().map_err(|e| format!("DB pool: {e}"))?;
 
     let containers = connector.list_containers(&credentials)?;
-    let mut cursors: Map<String, Value> =
-        row.cursors.as_object().cloned().unwrap_or_else(serde_json::Map::new);
+    let mut cursors: Map<String, Value> = row
+        .cursors
+        .as_object()
+        .cloned()
+        .unwrap_or_else(serde_json::Map::new);
 
     let mut budget = MAX_ITEMS_PER_SYNC;
     let mut budget_exhausted = false;
@@ -164,12 +193,17 @@ fn run_sync(
 
 fn cursor_since(raw: Option<&Value>) -> Option<DateTime<Utc>> {
     let text = raw.and_then(Value::as_str).filter(|s| !s.is_empty())?;
-    DateTime::parse_from_rfc3339(text).ok().map(|t| t.with_timezone(&Utc))
+    DateTime::parse_from_rfc3339(text)
+        .ok()
+        .map(|t| t.with_timezone(&Utc))
 }
 
 fn upsert_item(db: &mut PgConnection, connection_id: Uuid, item: &RawItem) -> Result<(), String> {
     let acl_json = Value::Array(
-        item.acl_principals.iter().map(|p| Value::String(p.clone())).collect(),
+        item.acl_principals
+            .iter()
+            .map(|p| Value::String(p.clone()))
+            .collect(),
     );
     diesel::sql_query(UPSERT_ITEM_SQL)
         .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
@@ -221,8 +255,8 @@ mod tests {
 
     #[test]
     fn a_rfc3339_cursor_is_parsed_into_utc() {
-        let cursor = cursor_since(Some(&serde_json::json!("2026-01-02T03:04:05+02:00")))
-            .expect("parsed");
+        let cursor =
+            cursor_since(Some(&serde_json::json!("2026-01-02T03:04:05+02:00"))).expect("parsed");
         assert_eq!(cursor.to_rfc3339(), "2026-01-02T01:04:05+00:00");
     }
 

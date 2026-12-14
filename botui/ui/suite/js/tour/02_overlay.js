@@ -36,10 +36,6 @@
     return null;
   }
 
-  function reducedMotion() {
-    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }
-
   function clearLayer() {
     if (R.layer && R.layer.root && R.layer.root.parentNode) {
       R.layer.root.parentNode.removeChild(R.layer.root);
@@ -61,15 +57,17 @@
   function showPrompt(appId, def, options) {
     if (!def || !def.steps || !def.steps.length) return;
     options = options || {};
-    if (!options.force && T.isComplete(appId)) return;
+    if (!options.force && T.isSuppressed(appId)) return;
     if (R.state || R.promptState) return;
+    var available = typeof T.availability === "function" ? T.availability(appId) : { ok: true };
+    if (!available.ok) return false;
 
     clearLayer();
     R.promptState = { appId: appId, def: def };
     if (!R.lastFocused && document.activeElement && document.activeElement !== document.body) {
       R.lastFocused = document.activeElement;
     }
-    if (!T.isComplete(appId)) T.mark(appId, "seen");
+    if (!T.status(appId)) T.mark(appId, "seen");
 
     var overlay = makeElement("div", "gb-tour-prompt-layer");
     overlay.setAttribute("data-gb-tour", "prompt");
@@ -94,9 +92,29 @@
     translatedText(body, "tour-welcome-body", "A few short steps to show you around this app. You can skip at any time.");
     card.appendChild(body);
 
+    var suggestion = typeof T.suggest === "function" ? T.suggest(appId) : null;
+    if (suggestion && suggestion.title) {
+      var first = makeElement("p", "gb-tour-prompt-body gb-tour-prompt-first");
+      var firstText = T.translate("tour-first-action", "Try this first: { $title }", {
+        title: suggestion.title,
+      });
+      first.textContent = firstText;
+      card.appendChild(first);
+    }
+
+    var record = typeof T.progress === "function" ? T.progress(appId) : null;
+    var resumable = !!(record && (record.status === "in_progress" || record.status === "skipped"));
     var actions = makeElement("div", "gb-tour-prompt-actions");
     actions.appendChild(makeButton("skip", "tour-skip", "Skip", "ghost"));
-    actions.appendChild(makeButton("start-tour", "tour-start", "Start tour", "primary"));
+    if (record && record.status && record.status !== "seen") {
+      actions.appendChild(makeButton("restart-tour", "tour-restart", "Restart", "ghost"));
+    }
+    actions.appendChild(makeButton(
+      "start-tour",
+      resumable ? "tour-resume" : "tour-start",
+      resumable ? "Resume" : "Start tour",
+      "primary"
+    ));
     card.appendChild(actions);
 
     overlay.appendChild(card);
@@ -106,7 +124,9 @@
       event.preventDefault();
       var action = button.getAttribute("data-tour-action");
       if (action === "start-tour" && R.promptState) {
-        start(R.promptState.appId, { force: true });
+        start(R.promptState.appId, { force: true, resume: resumable });
+      } else if (action === "restart-tour" && R.promptState) {
+        start(R.promptState.appId, { force: true, restart: true });
       } else if (action === "skip" && R.promptState) {
         skipPrompt();
       }
@@ -122,23 +142,38 @@
     T.mark(R.promptState.appId, "skipped");
     close();
   }
-
   function start(appId, options) {
     options = options || {};
     var def = T.definitions[appId];
     if (!def || !def.steps || !def.steps.length) return false;
+    var allowed = typeof T.access === "function" ? T.access(appId) : { ok: true };
+    if (!allowed.ok) return false;
+    if (options.force && typeof T.isAppInFront === "function" && !T.isAppInFront(appId) &&
+        typeof T.launchApp === "function") {
+      T.launchApp(appId);
+    }
     var root = options.root || T.appRoot(appId);
-    if (!root) return false;
+    if (!root) {
+      /* Help resumes a closed app by opening it first (#3606). */
+      if (!options.force || options.root || typeof T.launchTour !== "function") return false;
+      return T.launchTour(appId, options) !== false;
+    }
+    var available = typeof T.availability === "function" ? T.availability(appId) : { ok: true };
+    if (!available.ok) return false;
+
+    if (options.restart) T.reset(appId);
+    var record = options.resume && typeof T.progress === "function" ? T.progress(appId) : null;
+    var index = record && record.index > 0 ? Math.min(record.index, def.steps.length - 1) : 0;
 
     clearLayer();
     R.promptState = null;
     if (!R.lastFocused && document.activeElement && document.activeElement !== document.body) {
       R.lastFocused = document.activeElement;
     }
-    R.state = { appId: appId, def: def, root: root, index: 0, currentTarget: null };
-    if (!T.isComplete(appId)) T.mark(appId, "seen");
+    R.state = { appId: appId, def: def, root: root, index: index, currentTarget: null };
+    T.mark(appId, "in_progress", { index: index });
     bindGlobalListeners();
-    renderStep(0, 1);
+    renderStep(index, 1);
     return true;
   }
 
@@ -150,6 +185,10 @@
     var target = null;
 
     while (cursor >= 0 && cursor < steps.length) {
+      if (typeof T.stepPermitted === "function" && !T.stepPermitted(steps[cursor])) {
+        cursor += direction < 0 ? -1 : 1;
+        continue;
+      }
       target = T.resolveTarget(steps[cursor], R.state.root);
       if (target) {
         found = cursor;
@@ -159,15 +198,40 @@
     }
 
     if (found < 0) {
-      finish();
+      close();
       return;
     }
 
     R.state.index = found;
     R.state.currentTarget = target;
+    T.mark(R.state.appId, "in_progress", { index: found });
     buildLayer(steps[found]);
-    scrollToTarget(target);
-    position();
+    if (typeof T.scrollToTarget === "function") T.scrollToTarget(target);
+    if (typeof T.position === "function") T.position();
+  }
+
+  /* The active panel may rebuild its controls while the tour is open. If the
+   * spotlit node was removed, move to the next step that still exists. */
+  function revalidate() {
+    if (!R.state || R.revalidating) return;
+    var step = R.state.def.steps[R.state.index];
+    var current = T.resolveTarget(step, R.state.root);
+    if (current === R.state.currentTarget) return;
+    R.revalidating = true;
+    try {
+      renderStep(R.state.index, 1);
+    } finally {
+      R.revalidating = false;
+    }
+  }
+
+  function nextAllowedIndex(from) {
+    if (!R.state) return -1;
+    var steps = R.state.def.steps;
+    for (var i = from + 1; i < steps.length; i += 1) {
+      if (typeof T.stepPermitted !== "function" || T.stepPermitted(steps[i])) return i;
+    }
+    return -1;
   }
 
   function buildLayer(step) {
@@ -214,7 +278,7 @@
     back.disabled = R.state.index === 0;
     navigation.appendChild(back);
 
-    var last = R.state.index === R.state.def.steps.length - 1;
+    var last = nextAllowedIndex(R.state.index) < 0;
     navigation.appendChild(makeButton("next", last ? "tour-done" : "tour-next", last ? "Done" : "Next", "primary"));
     footer.appendChild(navigation);
     callout.appendChild(footer);
@@ -236,84 +300,9 @@
     focusFirst(navigation, '[data-tour-action="next"]');
   }
 
-  function scrollToTarget(target) {
-    try {
-      target.scrollIntoView({
-        block: "center",
-        inline: "center",
-        behavior: reducedMotion() ? "auto" : "smooth",
-      });
-    } catch (e) {
-      try {
-        target.scrollIntoView();
-      } catch (ignore) {
-      }
-    }
-  }
-
-  function schedulePosition() {
-    if (R.positionScheduled) return;
-    R.positionScheduled = true;
-    window.requestAnimationFrame(function () {
-      R.positionScheduled = false;
-      position();
-    });
-  }
-
-  function position() {
-    if (!R.state || !R.layer || !R.state.currentTarget || !R.layer.spotlight || !R.layer.callout) return;
-    var rect = R.state.currentTarget.getBoundingClientRect();
-    var pad = 8;
-    var width = Math.max(rect.width, 16);
-    var height = Math.max(rect.height, 16);
-
-    var spotlight = R.layer.spotlight;
-    spotlight.style.top = Math.max(rect.top - pad, 0) + "px";
-    spotlight.style.left = Math.max(rect.left - pad, 0) + "px";
-    spotlight.style.width = Math.min(width + pad * 2, window.innerWidth) + "px";
-    spotlight.style.height = Math.min(height + pad * 2, window.innerHeight) + "px";
-
-    var callout = R.layer.callout;
-    var step = R.state.def.steps[R.state.index] || {};
-    var preference = step.placement || "below";
-    var margin = 16;
-    var gap = 14;
-    callout.style.visibility = "hidden";
-    var cardWidth = callout.offsetWidth;
-    var cardHeight = callout.offsetHeight;
-    var left = rect.left + rect.width / 2 - cardWidth / 2;
-    var top = rect.bottom + gap;
-    var placement = "below";
-
-    if (preference === "right" && rect.right + gap + cardWidth <= window.innerWidth - margin) {
-      left = rect.right + gap;
-      top = rect.top + rect.height / 2 - cardHeight / 2;
-      placement = "right";
-    } else if (preference === "above" && rect.top - cardHeight - gap >= margin) {
-      top = rect.top - cardHeight - gap;
-      placement = "above";
-    }
-
-    if (top + cardHeight > window.innerHeight - margin && placement !== "above") {
-      top = rect.top - cardHeight - gap;
-      placement = "above";
-    }
-    left = Math.max(margin, Math.min(window.innerWidth - cardWidth - margin, left));
-    if (top < margin) {
-      top = margin;
-      placement = "center";
-    }
-
-    callout.style.left = left + "px";
-    callout.style.top = top + "px";
-    callout.style.visibility = "visible";
-    callout.classList.toggle("gb-tour-callout--above", placement === "above");
-    callout.classList.toggle("gb-tour-callout--center", placement === "center");
-  }
-
   function next() {
     if (!R.state) return;
-    if (R.state.index >= R.state.def.steps.length - 1) {
+    if (nextAllowedIndex(R.state.index) < 0) {
       finish();
       return;
     }
@@ -327,13 +316,13 @@
 
   function skip() {
     if (!R.state) return;
-    T.mark(R.state.appId, "skipped");
+    T.mark(R.state.appId, "skipped", { index: R.state.index });
     close();
   }
 
   function finish() {
     if (!R.state) return;
-    T.mark(R.state.appId, "completed");
+    T.mark(R.state.appId, "completed", { index: R.state.index });
     close();
   }
 
@@ -395,18 +384,22 @@
     }
   }
 
+  function refreshPosition() {
+    if (typeof T.schedulePosition === "function") T.schedulePosition();
+  }
+
   function bindGlobalListeners() {
     if (R.listenersBound) return;
     R.listenersBound = true;
     document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", schedulePosition, true);
-    window.addEventListener("scroll", schedulePosition, true);
+    window.addEventListener("resize", refreshPosition, true);
+    window.addEventListener("scroll", refreshPosition, true);
     window.addEventListener("localeChanged", function () {
       if (!R.layer) return;
       if (window.i18n && typeof window.i18n.translatePage === "function") {
         window.i18n.translatePage(R.layer.root);
       }
-      schedulePosition();
+      refreshPosition();
     });
   }
 
@@ -417,6 +410,7 @@
   T.skip = skip;
   T.finish = finish;
   T.close = close;
+  T.revalidate = revalidate;
   T.current = function () {
     return R.state ? { appId: R.state.appId, index: R.state.index } : null;
   };

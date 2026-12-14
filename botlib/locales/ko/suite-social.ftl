@@ -39,3 +39,11 @@ social-analytics-likes = 좋아요
 
 # semantic i18n key (#2542)
 social-analytics-shares = 공유
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = 이 게시물 다듬기 도움받기
+social-refine-hint = 초안의 일부 또는 전체를 선택해 Chat에 비공개 수정을 요청하세요.
+social-refine-empty = Chat에 수정을 요청하기 전에 초안을 작성하세요.
+social-refine-context = {community}({audience}) 게시물 초안: {excerpt}
+social-refine-private = Chat은 이 수정을 비공개로 유지합니다. 게시할 때까지 아무것도 게시되지 않습니다.
+social-publish-hint = 게시(Ctrl+Enter)

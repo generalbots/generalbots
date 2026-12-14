@@ -61,6 +61,12 @@
         }
 
         const userData = await response.json();
+        // #3572 — switching account or workspace must not leave the previous
+        // identity's caches/tokens readable to the new one.
+        if (window.GBSessionIsolation &&
+            typeof window.GBSessionIsolation.applyIdentity === "function") {
+          window.GBSessionIsolation.applyIdentity(userData);
+        }
         this.currentUser = userData;
         localStorage.setItem(
           AUTH_STORAGE_KEYS.USER_DATA,
@@ -75,9 +81,9 @@
     },
 
     async refreshToken() {
-      const refreshToken = localStorage.getItem(
-        AUTH_STORAGE_KEYS.REFRESH_TOKEN,
-      );
+      const refreshToken =
+        localStorage.getItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN) ||
+        sessionStorage.getItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
       if (!refreshToken) {
         return false;
       }
@@ -116,29 +122,29 @@
     },
 
     storeTokens(data, remember) {
+      // #3572 — honor the caller's persistence choice. The previous version
+      // computed `storage` and then wrote every token to localStorage, so a
+      // non-remembered login survived the browser session and crossed an
+      // account switch.
       const storage = remember ? localStorage : sessionStorage;
 
       if (data.access_token) {
-        localStorage.setItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, data.access_token);
+        storage.setItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, data.access_token);
       }
 
       if (data.refresh_token) {
-        localStorage.setItem(
-          AUTH_STORAGE_KEYS.REFRESH_TOKEN,
-          data.refresh_token,
-        );
+        storage.setItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN, data.refresh_token);
       }
 
       if (data.expires_in) {
         const expiresAt = Date.now() + data.expires_in * 1000;
-        localStorage.setItem(
-          AUTH_STORAGE_KEYS.TOKEN_EXPIRES,
-          expiresAt.toString(),
-        );
+        storage.setItem(AUTH_STORAGE_KEYS.TOKEN_EXPIRES, expiresAt.toString());
       }
 
       if (remember) {
         localStorage.setItem(AUTH_STORAGE_KEYS.REMEMBER_ME, "true");
+      } else {
+        localStorage.removeItem(AUTH_STORAGE_KEYS.REMEMBER_ME);
       }
 
       this.setupTokenRefresh();
@@ -154,6 +160,10 @@
         localStorage.removeItem(key);
         sessionStorage.removeItem(key);
       });
+      if (window.GBSessionIsolation &&
+          typeof window.GBSessionIsolation.clearAll === "function") {
+        window.GBSessionIsolation.clearAll();
+      }
 
       this.currentUser = null;
       // A cookie-only session has no token in storage; the in-memory boot

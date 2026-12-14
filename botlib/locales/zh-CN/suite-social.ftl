@@ -39,3 +39,11 @@ social-analytics-likes = 点赞
 
 # semantic i18n key (#2542)
 social-analytics-shares = 分享
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = 帮我润色这篇帖子
+social-refine-hint = 选择草稿的一部分或全部，请 Chat 进行私密修订。
+social-refine-empty = 请先写草稿，再请 Chat 润色。
+social-refine-context = 面向{community}（{audience}）的帖子草稿：{excerpt}
+social-refine-private = Chat 会保密此修订。在您发布之前不会发布任何内容。
+social-publish-hint = 发布（Ctrl+Enter）

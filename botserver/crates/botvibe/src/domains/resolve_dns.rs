@@ -75,11 +75,7 @@ impl ProjectDomains {
     pub fn caa_report(domain: &str) -> serde_json::Value {
         let records = match crate::harness::cmd::run(
             "dig",
-            &[
-                "+short".to_string(),
-                "CAA".to_string(),
-                domain.to_string(),
-            ],
+            &["+short".to_string(), "CAA".to_string(), domain.to_string()],
             std::path::Path::new("."),
             10,
         ) {

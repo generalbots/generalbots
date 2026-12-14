@@ -1,20 +1,41 @@
 pub(crate) use regex::Regex;
-pub(crate) use std::sync::LazyLock;
 pub(crate) use std::net::IpAddr;
+pub(crate) use std::sync::LazyLock;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ValidationError {
     Required(String),
-    TooShort { field: String, min: usize, actual: usize },
-    TooLong { field: String, max: usize, actual: usize },
-    InvalidFormat { field: String, expected: String },
-    InvalidRange { field: String, min: String, max: String },
-    InvalidValue { field: String, message: String },
+    TooShort {
+        field: String,
+        min: usize,
+        actual: usize,
+    },
+    TooLong {
+        field: String,
+        max: usize,
+        actual: usize,
+    },
+    InvalidFormat {
+        field: String,
+        expected: String,
+    },
+    InvalidRange {
+        field: String,
+        min: String,
+        max: String,
+    },
+    InvalidValue {
+        field: String,
+        message: String,
+    },
     InvalidEmail(String),
     InvalidUrl(String),
     InvalidUuid(String),
     InvalidPhone(String),
-    Forbidden { field: String, reason: String },
+    Forbidden {
+        field: String,
+        reason: String,
+    },
     Custom(String),
 }
 
@@ -23,25 +44,34 @@ pub struct ValidationResult {
     errors: Vec<ValidationError>,
 }
 
-static EMAIL_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(
+static EMAIL_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(
         r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-    ).ok());
+    ).ok()
+});
 
-static URL_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(
+static URL_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(
         r"^https?://[a-zA-Z0-9][-a-zA-Z0-9]*(\.[a-zA-Z0-9][-a-zA-Z0-9]*)+(/[-a-zA-Z0-9()@:%_\+.~#?&/=]*)?$"
-    ).ok());
+    ).ok()
+});
 
-static UUID_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(
-        r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-    ).ok());
+static UUID_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+        .ok()
+});
 
-static PHONE_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^\+?[1-9]\d{6,14}$").ok());
+static PHONE_REGEX: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^\+?[1-9]\d{6,14}$").ok());
 
-static ALPHANUMERIC_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9]+$").ok());
+static ALPHANUMERIC_REGEX: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9]+$").ok());
 
-static SLUG_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^[a-z0-9]+(?:-[a-z0-9]+)*$").ok());
+static SLUG_REGEX: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^[a-z0-9]+(?:-[a-z0-9]+)*$").ok());
 
-static USERNAME_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9_-]{2,31}$").ok());
+static USERNAME_REGEX: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9_-]{2,31}$").ok());
 
 pub struct Validator {
     result: ValidationResult,
@@ -115,7 +145,10 @@ mod tests {
 
     #[test]
     fn test_sanitize_html() {
-        assert_eq!(sanitize_html("<script>alert('xss')</script>"), "&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;");
+        assert_eq!(
+            sanitize_html("<script>alert('xss')</script>"),
+            "&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;"
+        );
         assert_eq!(sanitize_html("Hello & World"), "Hello &amp; World");
     }
 
@@ -185,14 +218,14 @@ mod tests {
     }
 }
 
-mod validation_error;
 mod add_error;
-mod validate_required;
 mod required;
 mod ssrf_allowlist;
 pub mod ssrf_fetch;
 mod ssrf_guard;
+mod validate_required;
 mod validate_url_ssrf;
+mod validation_error;
 
 #[cfg(test)]
 #[path = "ssrf_tests.rs"]

@@ -9,6 +9,8 @@
 //! plus the exact calling convention of the keywords a generated automation
 //! realistically uses; anything not listed must not be emitted.
 
+use super::get_unavailable_keywords;
+#[cfg(test)]
 use super::get_all_keywords;
 
 /// `(keyword, signature)` for the keywords worth generating. Kept short on
@@ -19,14 +21,15 @@ const SIGNATURES: &[(&str, &str)] = &[
     ("PRINT", r#"PRINT value"#),
     ("SET", r#"SET name = expression"#),
     ("GET", r#"GET FROM table WHERE condition"#),
-    ("SAVE", r#"SAVE record TO table"#),
-    ("FIND", r#"FIND value IN table"#),
+    ("SAVE", r#"SAVE "table", #{ id: id, name: name }"#),
+    ("SAVE FROM UNSTRUCTURED", r#"SAVE FROM UNSTRUCTURED "table", "free text""#),
+    ("FIND", r#"FIND "table", "field=value""#),
     ("FIRST", r#"FIRST(list)"#),
     ("LAST", r#"LAST(list)"#),
     ("COUNT", r#"COUNT(list)"#),
-    ("FILTER", r#"FILTER list, "field", "value""#),
+    ("FILTER", r#"FILTER(array, condition)"#),
     ("GROUP BY", r#"GROUP BY list, "field""#),
-    ("AGGREGATE", r#"AGGREGATE list, "field", "sum""#),
+    ("AGGREGATE", r#"AGGREGATE "SUM", list, "field""#),
     ("FORMAT", r#"FORMAT "template {0} {1}", a, b"#),
     ("SPLIT", r#"SPLIT("text", ",")"#),
     ("TRIM", r#"TRIM("text")"#),
@@ -51,14 +54,17 @@ const SIGNATURES: &[(&str, &str)] = &[
     ("LIST", r#"LIST "folder""#),
     ("UPLOAD", r#"UPLOAD data, "path""#),
     ("DOWNLOAD", r#"DOWNLOAD "url", "path""#),
-    ("GET HTTP", r#"GET HTTP "url""#),
-    ("POST HTTP", r#"POST HTTP "url" WITH data"#),
-    ("PUT HTTP", r#"PUT HTTP "url" WITH data"#),
+    ("POST", r#"response = POST "url", data"#),
+    ("PUT", r#"response = PUT "url", data"#),
+    ("PATCH", r#"response = PATCH "url", data"#),
     ("DELETE HTTP", r#"DELETE HTTP "url""#),
-    ("WEBHOOK", r#"WEBHOOK "url" WITH data"#),
     ("SEND MAIL", r#"SEND MAIL "to@x.com", "subject", "body", "attachments""#),
-    ("SEND SMS", r#"SEND SMS TO "+5511999999999" MESSAGE "text""#),
-    ("SEND TO", r#"SEND TO "target" MESSAGE "text""#),
+    ("SEND SMS", r#"SEND SMS "+5511999999999", "text""#),
+    ("SEND TO", r#"SEND TO "target", "text""#),
+    (
+        "BROADCAST",
+        r#"BROADCAST "message" TO recipients  ' recipients must be a list"#,
+    ),
     ("SET BOT MEMORY", r#"SET BOT MEMORY "key" = value"#),
     ("GET BOT MEMORY", r#"value = GET BOT MEMORY "key""#),
     ("SET CONTEXT", r#"SET CONTEXT "key" = value"#),
@@ -68,18 +74,26 @@ const SIGNATURES: &[(&str, &str)] = &[
     ("CLEAR TOOLS", "CLEAR TOOLS"),
     ("USE KB", r#"USE KB "knowledge_base""#),
     ("CLEAR KB", "CLEAR KB"),
-    ("USE WEBSITE", r#"USE WEBSITE "url""#),
     ("ADD SUGGESTION", r#"ADD SUGGESTION "reply the user can tap""#),
     ("CLEAR SUGGESTIONS", "CLEAR SUGGESTIONS"),
     ("DESCRIBE IMAGE", r#"text = DESCRIBE IMAGE "inbox/x.jpg""#),
     ("DESCRIBE VIDEO", r#"text = DESCRIBE VIDEO "inbox/x.mp4""#),
     ("SPEECH TO TEXT", r#"text = SPEECH TO TEXT "inbox/x.ogg""#),
     ("LLM", r#"answer = LLM "prompt""#),
-    ("ON EVENT", r#"ON EVENT "media_uploaded""#),
     ("CREATE TASK", r#"CREATE TASK "title", "assignee", "due", project"#),
     ("TRANSFER TO HUMAN", "TRANSFER TO HUMAN"),
     ("RETURN", "RETURN  (stops the tool; optional value: RETURN expression)"),
-    ("SET SCHEDULE", r#"SET SCHEDULE "0 9 * * 1"  ' cron, set by the platform for scheduled intents"#),
+];
+
+/// File-level declarations consumed by the compiler, never executed by Rhai.
+/// They are deliberately outside `SIGNATURES` so the executable command list
+/// cannot teach a model to call them as runtime statements.
+const DIRECTIVES: &[(&str, &str)] = &[
+    ("SET SCHEDULE", r#"SET SCHEDULE "0 9 * * 1""#),
+    ("ON EVENT", r#"ON EVENT "media_uploaded""#),
+    ("ON UPDATE OF", r#"ON UPDATE OF "table""#),
+    ("WEBHOOK", r#"WEBHOOK "https://example.test/hook""#),
+    ("USE WEBSITE", r#"USE WEBSITE "https://example.test""#),
 ];
 
 /// Signature for a keyword, when one is known.
@@ -91,8 +105,9 @@ pub fn signature_of(keyword: &str) -> Option<&'static str> {
 }
 
 /// The generator reference: the closed catalog with the calling convention of
-/// every keyword that has one. Names without a signature are still listed — the
-/// model may use them only in the form documented by the runtime help.
+/// every keyword that has one. A name without a signature has no proven form,
+/// so the model must not emit it; compiler directives are listed separately as
+/// file-level declarations, never as executable statements.
 pub fn basic_keyword_reference() -> String {
     let mut out = String::from("## BASIC reference\n\n### Keywords with signatures (use exactly this form)\n");
     for (_, signature) in SIGNATURES {
@@ -100,13 +115,25 @@ pub fn basic_keyword_reference() -> String {
     }
     out.push_str(
         "\nAnything not written above is unavailable: do not invent a keyword, an \
-         argument name or an argument order. There is no `EXIT`, no \
-         `SEND MAIL TO … SUBJECT …` form and no `ON CHANGE`. `ON EVENT` takes\n         only the event name — the tool being compiled is the tool that runs.\n",
+         argument name or an argument order. There is no `EXIT` and no \
+         `SEND MAIL TO … SUBJECT …` form.\n",
     );
+    out.push_str(
+        "\n### Compiler directives (file-level declarations, not runtime statements)\n\
+         These lines are consumed while the tool is compiled. Never treat them as \
+         executable calls:\n",
+    );
+    for (_, form) in DIRECTIVES {
+        out.push_str(&format!("- {form}\n"));
+    }
     out.push_str("\n### Full keyword catalog (closed set)\n");
-    // Sorted and deduplicated: the list reaches the model verbatim, so a
-    // duplicate entry is pure noise in the prompt.
-    let mut keywords = get_all_keywords();
+    // The generated catalog is the verified set: `scripts/check_basic_bindings.py`
+    // fails when an advertised spelling has no exact parser or dispatch binding.
+    // The runtime `get_all_keywords()` list is checked against it in the tests.
+    let mut keywords: Vec<String> = super::basic_bindings::active()
+        .into_iter()
+        .map(str::to_string)
+        .collect();
     keywords.sort();
     keywords.dedup();
     for chunk in keywords.chunks(6) {
@@ -167,6 +194,50 @@ mod tests {
     }
 
     #[test]
+    fn http_sms_and_save_signatures_are_the_registered_forms() {
+        let reference = basic_keyword_reference();
+        // POST/PUT take URL and data as two comma-separated arguments; the
+        // `VERB HTTP "url" WITH data` forms have no registration (#3560).
+        assert!(reference.contains("response = POST \"url\", data"));
+        assert!(reference.contains("response = PUT \"url\", data"));
+        assert!(reference.contains("DELETE HTTP \"url\""));
+        // SMS is one comma-separated pair, not `SEND SMS TO … MESSAGE …` (#3561).
+        assert!(reference.contains("SEND SMS \"+5511999999999\", \"text\""));
+        // The bare spelling is not advertised as a callable signature.
+        assert!(!reference.contains("\n- SMS "), "reference teaches bare SMS");
+        assert!(!reference.contains("\n- SMS\"") && !reference.contains("\n- SMS("));
+        // SAVE takes the table and a record map; `SAVE record TO table` is not a
+        // form the compiler accepts, and the unstructured verb is separate (#3562).
+        assert!(reference.contains("SAVE \"table\", #{ id: id, name: name }"));
+        assert!(reference.contains("SAVE FROM UNSTRUCTURED \"table\""));
+        for phantom in [
+            "POST HTTP",
+            "PUT HTTP",
+            "GET HTTP",
+            "SEND SMS TO",
+            "SAVE record TO table",
+        ] {
+            assert!(
+                !reference.contains(phantom),
+                "reference teaches {phantom}, which has no handler"
+            );
+        }
+    }
+
+    #[test]
+    fn directives_are_not_executable_signatures() {
+        // `SET SCHEDULE`, `ON EVENT`, `WEBHOOK`, `ON UPDATE OF` and
+        // `USE WEBSITE` are consumed by the compiler; teaching them as runtime
+        // statements produced calls with no dispatch.
+        for (name, _) in DIRECTIVES {
+            assert!(signature_of(name).is_none(), "directive '{name}' has a signature");
+        }
+        let reference = basic_keyword_reference();
+        assert!(reference.contains("Compiler directives"));
+        assert!(reference.contains("Never treat them as executable calls"));
+    }
+
+    #[test]
     fn signature_lookup_is_case_insensitive() {
         assert!(signature_of("send mail").is_some());
         assert!(signature_of("Send Mail").is_some());
@@ -175,14 +246,72 @@ mod tests {
 
     #[test]
     fn every_signature_names_a_real_catalog_keyword() {
-        // A signature for a keyword the runtime does not register would teach
-        // the model to write code that cannot compile.
+        // Exact equality: a prefix match is how `GET` looked implemented while
+        // only `GET FROM …` existed, so the reference taught a form that could
+        // not compile. A signature must name a catalog row, not start one.
         let catalog: Vec<String> = get_all_keywords().iter().map(|k| k.to_lowercase()).collect();
         for (name, _) in SIGNATURES {
             let lowered = name.to_lowercase();
-            let known = catalog.iter().any(|k| k == &lowered)
-                || catalog.iter().any(|k| k.starts_with(&lowered));
-            assert!(known, "signature for unknown keyword '{name}'");
+            assert!(
+                catalog.iter().any(|k| k == &lowered),
+                "signature for unknown keyword '{name}'"
+            );
+        }
+    }
+
+    #[test]
+    fn catalog_rows_are_unique() {
+        // A duplicate row is noise in the model prompt and hides which binding
+        // owns the spelling. `get_all_keywords()` must stay a true set.
+        let mut seen = std::collections::HashSet::new();
+        for name in get_all_keywords() {
+            assert!(seen.insert(name.to_uppercase()), "duplicate catalog row '{name}'");
+        }
+    }
+
+    #[test]
+    fn generated_catalog_covers_every_advertised_row() {
+        // `basic_bindings.rs` is generated from the exact parser/dispatch
+        // bindings. If it disagrees with the hand-written catalog, the model
+        // context is either teaching a phantom or hiding a real keyword.
+        let generated: Vec<String> = super::super::basic_bindings::all_names()
+            .into_iter()
+            .map(str::to_uppercase)
+            .collect();
+        for name in get_all_keywords() {
+            assert!(
+                generated.iter().any(|candidate| candidate == &name.to_uppercase()),
+                "catalog row '{name}' has no generated verified binding"
+            );
+        }
+    }
+
+    #[test]
+    fn unavailable_verbs_are_never_advertised() {
+        // The catalog is the closed set the model may emit. A verb that has no
+        // registration belongs in `get_unavailable_keywords()`, never here.
+        let catalog: Vec<String> = get_all_keywords()
+            .iter()
+            .map(|k| k.to_lowercase())
+            .collect();
+        let reference = basic_keyword_reference();
+        let mut seen = std::collections::HashSet::new();
+        for (name, alternative) in get_unavailable_keywords() {
+            let lowered = name.to_lowercase();
+            assert!(!alternative.is_empty(), "'{name}' needs an alternative");
+            assert!(seen.insert(lowered.clone()), "'{name}' is listed twice");
+            assert!(
+                !catalog.iter().any(|k| k == &lowered),
+                "unavailable verb '{name}' must not be in the catalog"
+            );
+            assert!(
+                !reference.contains(name),
+                "the generator reference advertises unavailable verb '{name}'"
+            );
+            assert!(
+                signature_of(name).is_none(),
+                "unavailable verb '{name}' must not teach a signature"
+            );
         }
     }
 }

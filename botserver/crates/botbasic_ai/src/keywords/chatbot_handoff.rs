@@ -44,6 +44,34 @@ fn ensure_default_schema(state: &Arc<dyn BasicRuntime>) -> Result<(), String> {
     ensure_schema(state.db_pool())
 }
 
+
+/// Display identity and channel for the handoff console. The console shows a
+/// person and a channel, never an empty cell; the chat session carries both.
+fn handoff_metadata(user: &UserSession, extra: Value) -> Value {
+    let channel = user
+        .context_data
+        .get("channel")
+        .and_then(|value| value.as_str())
+        .filter(|value| !value.is_empty())
+        .unwrap_or("webchat");
+    let display = if user.title.trim().is_empty() {
+        user.user_id.clone()
+    } else {
+        user.title.clone()
+    };
+    let mut metadata = json!({
+        "channel": channel,
+        "session_id": user.id,
+        "user_name": display,
+    });
+    if let (Some(target), Some(source)) = (metadata.as_object_mut(), extra.as_object()) {
+        for (key, value) in source {
+            target.insert(key.clone(), value.clone());
+        }
+    }
+    metadata
+}
+
 fn runtime_error(message: impl Into<String>) -> Box<EvalAltResult> {
     Box::new(EvalAltResult::ErrorRuntime(message.into().into(), rhai::Position::NONE))
 }
@@ -105,11 +133,12 @@ fn register_transfer_to_human(
                     let bot_id = bot_id_from_session(&user_clone);
                     let user_id = user_id_from_session(&user_clone);
                     let session_id = user_clone.id;
-                    let topic = format!("User {user_id:?} request");
-                    let metadata = json!({
-                        "channel": "bot",
-                        "session_id": session_id,
-                    });
+                    let topic = if reason_clone.trim().is_empty() {
+                        "Transfer to human".to_string()
+                    } else {
+                        reason_clone.clone()
+                    };
+                    let metadata = handoff_metadata(&user_clone, json!({}));
                     let handoff_id = insert_queue_entry(NewQueueEntry {
                         pool,
                         bot_id,
@@ -167,11 +196,7 @@ fn register_escalate(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &m
                     let bot_id = bot_id_from_session(&user_clone);
                     let user_id = user_id_from_session(&user_clone);
                     let session_id = user_clone.id;
-                    let metadata = json!({
-                        "channel": "bot",
-                        "session_id": session_id,
-                        "issue": issue_clone,
-                    });
+                    let metadata = handoff_metadata(&user_clone, json!({ "issue": issue_clone.clone() }));
                     let handoff_id = insert_queue_entry(NewQueueEntry {
                         pool,
                         bot_id,
@@ -229,7 +254,7 @@ fn register_request_agent(state: Arc<dyn BasicRuntime>, user: UserSession, engin
                     let bot_id = bot_id_from_session(&user_clone);
                     let user_id = user_id_from_session(&user_clone);
                     let session_id = user_clone.id;
-                    let metadata = json!({ "channel": "bot", "session_id": session_id });
+                    let metadata = handoff_metadata(&user_clone, json!({}));
                     let handoff_id = insert_queue_entry(NewQueueEntry {
                         pool,
                         bot_id,

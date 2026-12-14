@@ -6,7 +6,7 @@
 
   var CATEGORIES = ["app", "infra", "finance", "hr", "legal", "marketing", "service",
     "channel", "device", "document", "partner", "portal", "llm", "other"];
-  var STATUSES = ["active", "archived", "expired", "needs_review", "needs_secret_reentry"];
+  var STATUSES = ["active", "archived", "expired"];
   var ENVIRONMENTS = ["prod", "staging", "dev", "test"];
 
   function option(value, label, selected) {
@@ -43,7 +43,6 @@
     var text = document.getElementById("vault-health-text");
     var banner = document.getElementById("vault-banner");
     var state = health && health.state ? health.state : "unreachable";
-    Vault.state.healthy = state === "ok";
     if (box) box.setAttribute("data-state", state);
     if (text) {
       text.textContent = state === "ok"
@@ -71,8 +70,6 @@
       return node ? String(node.value || "").trim() : "";
     }
     return {
-      limit: Vault.state.pageSize + 1,
-      offset: Vault.state.offset,
       q: value("vault-search"),
       category: value("vault-category"),
       status: value("vault-status"),
@@ -86,18 +83,7 @@
     var loading = document.getElementById("vault-loading");
     if (!body) return;
     if (loading) loading.hidden = !Vault.state.loading;
-    if (empty) empty.hidden = Vault.state.loading || Vault.state.failed || Vault.state.items.length > 0;
-    var state = Vault.state;
-    var first = state.offset + 1;
-    document.getElementById("vault-range").textContent = !state.loading && !state.failed && state.items.length
-      ? first + "–" + (state.offset + state.items.length) : "";
-    document.getElementById("vault-previous").disabled = state.loading || !state.offset;
-    document.getElementById("vault-next").disabled = state.loading || !state.hasNext;
-    document.getElementById("vault-import-open").hidden = !state.canImport;
-    var selectedStatus = document.getElementById("vault-status").value;
-    document.querySelectorAll("[data-vault-filter]").forEach(function (node) {
-      node.setAttribute("aria-pressed", String(node.dataset.vaultFilter === selectedStatus));
-    });
+    if (empty) empty.hidden = Vault.state.loading || Vault.state.items.length > 0;
     body.innerHTML = Vault.state.items.map(function (item) {
       var selected = item.id === Vault.state.selectedId ? " is-selected" : "";
       var owner = item.owner_username || String(item.owner_user_id || "").slice(0, 8);
@@ -130,7 +116,6 @@
       return row.id === Vault.state.selectedId;
     })[0];
     if (!item) {
-      drawer.replaceChildren();
       drawer.hidden = true;
       if (main) main.classList.remove("has-drawer");
       return;
@@ -138,11 +123,16 @@
     drawer.hidden = false;
     if (main) main.classList.add("has-drawer");
 
+    var tags = (item.tags || []).map(function (tag) {
+      return '<span class="vault-tag">' + Vault.esc(tag) + "</span>";
+    }).join(" ");
+    // Notes, URL and arbitrary metadata are only for roles that may manage or
+    // reveal this credential; a viewer must never see them rendered.
     var privileged = !!(item.can_manage || item.can_reveal);
-    var html = '<h2 id="vault-item-name">' + Vault.esc(item.name) + "</h2>" +
-      '<p class="vault-muted">' + Vault.esc(Vault.categoryLabel(item.category)) + " · " +
-      Vault.esc(Vault.environmentLabel(item.environment)) + "</p>" +
-      '<h3>' + Vault.esc(Vault.t("vault-details", "Metadata")) + "</h3>" +
+    var metadata = item.metadata && typeof item.metadata === "object"
+      ? JSON.stringify(item.metadata, null, 2)
+      : "{}";
+    var details = '<h3>' + Vault.esc(Vault.t("vault-details", "Metadata")) + "</h3>" +
       '<dl class="vault-meta">' +
       metaRow(Vault.t("vault-col-username", "Username"), item.username) +
       metaRow(Vault.t("vault-col-owner", "Owner"), item.owner_username || item.owner_user_id) +
@@ -153,39 +143,46 @@
       (privileged ? metaRow(Vault.t("vault-url", "URL"), item.url) : "") +
       "</dl>";
     if (!privileged) {
-      html += '<p class="vault-muted">' +
+      details += '<p class="vault-muted">' +
         Vault.esc(Vault.t("vault-restricted-fields",
           "Your role can see this credential's metadata only. Ask an owner for access to its notes and links.")) +
         "</p>";
     } else {
-      var tags = (item.tags || []).map(function (tag) {
-        return '<span class="vault-tag">' + Vault.esc(tag) + "</span>";
-      }).join(" ");
-      var metadata = item.metadata && typeof item.metadata === "object"
-        ? JSON.stringify(item.metadata, null, 2) : "{}";
-      html += (item.notes ? "<h3>" + Vault.esc(Vault.t("vault-notes", "Notes")) + "</h3><p>" + Vault.esc(item.notes) + "</p>" : "") +
+      details += (item.notes ? "<h3>" + Vault.esc(Vault.t("vault-notes", "Notes")) + "</h3><p>" + Vault.esc(item.notes) + "</p>" : "") +
         (tags ? "<h3>" + Vault.esc(Vault.t("vault-tags", "Tags")) + "</h3><p>" + tags + "</p>" : "") +
-        (metadata !== "{}" ? "<details><summary>" + Vault.esc(Vault.t("vault-metadata", "Metadata fields")) +
-          '</summary><pre class="vault-metadata">' + Vault.esc(metadata) + "</pre></details>" : "");
+        "<h3>" + Vault.esc(Vault.t("vault-metadata", "Metadata fields")) + "</h3>" +
+        "<pre class=\"vault-metadata\">" + Vault.esc(metadata) + "</pre>";
+    }
+    var html = "<h2>" + Vault.esc(item.name) + "</h2>" +
+      '<p class="vault-muted">' + Vault.esc(Vault.categoryLabel(item.category)) + " · " +
+      Vault.esc(Vault.environmentLabel(item.environment)) + "</p>" + details;
+
+    var revealed = !!(Vault.state.revealed && Vault.state.revealed.itemId === item.id);
+    if (item.secret_present && !revealed) {
+      // #3524 — triage must never need the value. The inspector states that a
+      // secret exists, without echoing any protected field.
+      var maskedLabel = item.can_reveal || item.can_manage
+        ? Vault.t("vault-triage-masked", "Secret is present. Values stay masked until you reveal them.")
+        : Vault.t("vault-state-inaccessible", "Inaccessible");
+      html += '<p class="vault-masked" data-vault-masked="true">' +
+        '<span class="vault-masked-dots" aria-hidden="true">••••••••</span> ' +
+        Vault.esc(maskedLabel) + "</p>";
     }
 
-    var revealed = item.can_reveal && item.secret_present && Vault.state.healthy &&
-      Vault.state.revealed && Vault.state.revealed.itemId === item.id;
-    if (revealed) html += Vault.renderSecretBox(Vault.state.revealed);
+    if (revealed) {
+      html += Vault.renderSecretBox(Vault.state.revealed);
+    }
 
     html += '<div class="vault-drawer-actions">';
-    if (revealed) {
-      html += '<button type="button" class="vault-btn" data-vault-action="hide">' +
-        Vault.esc(Vault.t("action-hide", "Hide")) + "</button>";
-    } else if (item.can_reveal && item.secret_present && Vault.state.healthy) {
+    if (item.can_reveal) {
       html += '<button type="button" class="vault-btn vault-btn-primary" data-vault-action="reveal" data-id="' +
         Vault.esc(item.id) + '">' + Vault.esc(Vault.t("vault-reveal", "Reveal")) + "</button>";
     }
     if (item.can_manage) {
       html += '<button type="button" class="vault-btn" data-vault-action="edit" data-id="' + Vault.esc(item.id) + '">' +
         Vault.esc(Vault.t("vault-edit", "Edit")) + "</button>" +
-        (Vault.state.healthy ? '<button type="button" class="vault-btn" data-vault-action="rotate" data-id="' + Vault.esc(item.id) + '">' +
-        Vault.esc(item.secret_present ? Vault.t("vault-rotate", "Rotate") : Vault.t("vault-add-secret", "Add secret")) + "</button>" : "") +
+        '<button type="button" class="vault-btn" data-vault-action="rotate" data-id="' + Vault.esc(item.id) + '">' +
+        Vault.esc(Vault.t("vault-rotate", "Rotate")) + "</button>" +
         '<button type="button" class="vault-btn" data-vault-action="share" data-id="' + Vault.esc(item.id) + '">' +
         Vault.esc(Vault.t("vault-share", "Share")) + "</button>" +
         '<button type="button" class="vault-btn vault-btn-danger" data-vault-action="delete" data-id="' + Vault.esc(item.id) + '">' +
@@ -207,7 +204,10 @@
         Vault.esc(Vault.t("vault-copy", "Copy")) + "</button></div>";
     }).join("");
     return '<div class="vault-secret-box" data-vault-revealed="true">' +
-      "<h3>" + Vault.esc(Vault.t("vault-revealed-title", "Revealed values")) + " · v" + Vault.esc(revealed.version || 1) + "</h3>" +
+      '<div class="vault-secret-head"><h3>' + Vault.esc(Vault.t("vault-revealed-title", "Revealed values")) +
+      " · v" + Vault.esc(revealed.version || 1) + "</h3>" +
+      '<button type="button" class="vault-btn vault-btn-ghost" data-mask-now>' +
+      Vault.esc(Vault.t("vault-mask-now", "Hide values now")) + "</button></div>" +
       (rows || "<p>" + Vault.esc(Vault.t("vault-no-secret", "No secret fields were stored for this item.")) + "</p>") +
       '<p class="vault-secret-hint">' + Vault.esc(Vault.t("vault-hide-hint", "These values hide automatically after 30 seconds.")) + "</p></div>";
   };
@@ -222,7 +222,6 @@
     var html = '<label class="vault-field"><span class="vault-label">' + Vault.esc(label) + "</span>" +
       '<select name="' + Vault.esc(name) + '">';
     var values = name === "category" ? CATEGORIES : name === "environment" ? ENVIRONMENTS : STATUSES;
-    if (value && !values.includes(value)) values = [value].concat(values);
     values.forEach(function (optionValue) {
       html += option(optionValue,
         name === "category" ? Vault.categoryLabel(optionValue)
@@ -300,7 +299,7 @@
   };
 
   Vault.buildRotateForm = function (item) {
-    return "<h2>" + Vault.esc(item.secret_present ? Vault.t("vault-rotate-title", "Rotate secret") : Vault.t("vault-add-secret", "Add secret")) + "</h2>" +
+    return "<h2>" + Vault.esc(Vault.t("vault-rotate-title", "Rotate secret")) + "</h2>" +
       "<p>" + Vault.esc(item.name) + " · v" + Vault.esc(item.credential_version || 1) + "</p>" +
       '<p class="vault-muted">' + Vault.esc(Vault.t("vault-rotate-hint",
         "A new Vault version is written and the item version increments. Old values are no longer served.")) + "</p>" +
@@ -314,7 +313,7 @@
       '<div class="vault-dialog-actions"><button type="button" class="vault-btn" data-vault-dialog-cancel>' +
       Vault.esc(Vault.t("vault-cancel", "Cancel")) + "</button>" +
       '<button type="button" class="vault-btn vault-btn-primary" data-vault-dialog-submit>' +
-      Vault.esc(item.secret_present ? Vault.t("vault-rotate", "Rotate") : Vault.t("vault-add-secret", "Add secret")) + "</button></div>";
+      Vault.esc(Vault.t("vault-rotate", "Rotate")) + "</button></div>";
   };
 
   Vault.buildImportForm = function () {
@@ -326,7 +325,7 @@
       '<input type="file" accept=".json,application/json" name="import_file" class="vault-import-file" /></label>' +
       '<label class="vault-field"><span class="vault-label">' +
       Vault.esc(Vault.t("vault-import-json", "JSON metadata")) + "</span>" +
-      '<textarea name="import_json"></textarea></label>' +
+      '<textarea name="import_json" placeholder="[{\"name\":\"Example\",\"category\":\"llm\"}]"></textarea></label>' +
       '<p class="vault-dialog-error" data-vault-dialog-error></p>' +
       '<div class="vault-dialog-actions"><button type="button" class="vault-btn" data-vault-dialog-cancel>' +
       Vault.esc(Vault.t("vault-cancel", "Cancel")) + "</button>" +
@@ -338,16 +337,7 @@
     var dialog = document.getElementById("vault-dialog");
     var form = document.getElementById("vault-dialog-form");
     if (!dialog || !form) return;
-    Vault.clearReveal();
     form.innerHTML = html;
-    form.querySelectorAll("[data-vault-dialog-error]").forEach(function (node) { node.setAttribute("role", "alert"); });
-    var name = form.querySelector('[name="name"]');
-    if (name) { name.required = true; name.maxLength = 200; }
-    form.querySelectorAll('[name^="secret_"]').forEach(function (node) {
-      node.type = "password";
-      node.autocomplete = "new-password";
-      node.disabled = !Vault.state.healthy;
-    });
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
   };

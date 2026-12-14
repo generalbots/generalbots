@@ -1,9 +1,9 @@
-ADD TOOL "add-employee"
-ADD TOOL "update-employee"
-ADD TOOL "search-employee"
-ADD TOOL "employee-directory"
-ADD TOOL "org-chart"
-ADD TOOL "emergency-contacts"
+USE TOOL "add-employee"
+USE TOOL "update-employee"
+USE TOOL "search-employee"
+USE TOOL "employee-directory"
+USE TOOL "org-chart"
+USE TOOL "emergency-contacts"
 
 USE KB "employees.gbkb"
 

@@ -7,6 +7,16 @@ This page records the production verification performed on 2026-11-06 with the
 owner's authorization. It is the user-facing summary of the detailed evidence
 in the repository's `SECURITY.md` and the security report.
 
+**Evidence class:** independently tested, point-in-time. This is not an operating-over-time record; a single test on one date does not prove that a control kept working across a period.
+
+**Assessment date: 2026-11-06.** **Owner role:** Security lead.
+**Review period:** 2026-11-06. **Next review:** 2027-05-06.
+**Restricted evidence reference:** `restricted://assurance/production-verification-2026-11-06`.
+
+Rows in the tables below are independent test results from that date, not
+operating evidence. An expired artifact or a skipped test is never accepted as
+operating evidence. This page does not establish ISO 27001 certification, does not establish a SOC 2 examination result and does not establish production readiness.
+
 ## Scope
 
 - `chat.generalbots.org` public edge (DNS, TLS, headers, auth gates,

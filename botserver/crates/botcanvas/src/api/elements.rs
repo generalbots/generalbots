@@ -57,14 +57,13 @@ pub(crate) async fn create_element(
         .flatten();
 
     let z_index = req.z_index.unwrap_or_else(|| max_z.unwrap_or(0) + 1);
-    let properties = req.properties.unwrap_or_else(|| ElementProperties::default());
-    let properties_json =
-        serde_json::to_value(&properties).unwrap_or_else(|_| serde_json::json!({}));
+    let properties = req.properties.unwrap_or_default();
+    let properties_json = crate::properties_codec::encode(&properties);
 
     let db_element = DbCanvasElement {
         id,
         canvas_id,
-        element_type: req.element_type.as_str().to_string(),
+        element_type: req.element_type.code(),
         x: req.x,
         y: req.y,
         width: req.width,
@@ -137,8 +136,7 @@ pub(crate) async fn update_element(
         db_element.locked = locked;
     }
     if let Some(props) = req.properties {
-        db_element.properties =
-            serde_json::to_value(&props).unwrap_or_else(|_| serde_json::json!({}));
+        db_element.properties = crate::properties_codec::encode(&props);
     }
     db_element.updated_at = Utc::now();
 

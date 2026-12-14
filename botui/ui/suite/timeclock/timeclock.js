@@ -45,20 +45,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var z = document.getElementById("tc-zone");
         var now = new Date();
         if (c) {
-            var h = String(now.getHours()).padStart(2, "0");
-            var m = String(now.getMinutes()).padStart(2, "0");
-            var s = String(now.getSeconds()).padStart(2, "0");
-            c.textContent = h + ":" + m + ":" + s;
+            if (typeof window.GBDateTime !== "undefined" && window.GBDateTime.formatClock) {
+                c.textContent = window.GBDateTime.formatClock(now);
+            } else {
+                var h = String(now.getHours()).padStart(2, "0");
+                var m = String(now.getMinutes()).padStart(2, "0");
+                var s = String(now.getSeconds()).padStart(2, "0");
+                c.textContent = h + ":" + m + ":" + s;
+            }
         }
         if (d) {
             try {
-                var opts = { weekday: "long", year: "numeric", month: "long", day: "numeric" };
-                d.textContent = gbFormatDate(now, opts);
+                d.textContent =
+                    typeof window.GBDateTime !== "undefined" && window.GBDateTime.formatDateLong
+                        ? window.GBDateTime.formatDateLong(now)
+                        : gbFormatDate(now, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
             } catch (e) {
                 d.textContent = now.toDateString();
             }
         }
-        if (z && !z.textContent) {
+        if (z) {
+            // Refresh every tick: the offset changes at a DST transition.
             var tz = "UTC";
             var offsetMin = -now.getTimezoneOffset();
             try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { tz = "UTC"; }
@@ -89,8 +96,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     function t(key, fallback, params) {
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
-    function setStatus(message, isError) {
-        var el = document.getElementById("tc-status");
+    function setStatus(message, isError, statusId) {
+        var el = document.getElementById(statusId || "tc-status");
         if (!el) return;
         el.textContent = message || "";
         el.classList.toggle("tc-status-error", !!isError);
@@ -104,9 +111,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var m = document.getElementById("tc-ot-modal");
         if (m && !m.hidden) closeOtModal();
     });
-    async function loadEmployees() {
-        var select = document.getElementById("tc-employee");
-        if (!select) return;
+    function useManualSelect(select, manual, message, statusId, focusManual) {
+        select.hidden = true;
+        select.disabled = true;
+        select.removeAttribute("name");
+        if (manual) {
+            manual.hidden = false;
+            manual.disabled = false;
+            manual.focus && focusManual && manual.focus();
+        }
+        setStatus(message, true, statusId);
+        if (manual) manual.setAttribute("aria-describedby", statusId || "tc-status");
+    }
+    async function fillEmployeeSelect(selectId, manualId, statusId, focusManual) {
+        var select = document.getElementById(selectId);
+        var manual = document.getElementById(manualId);
+        if (!select) return false;
+        var message = t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead.");
         try {
             var resp = await fetch("/api/hr/employees", { credentials: "same-origin" });
             if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -121,11 +142,39 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 option.textContent = emp.name || emp.full_name || emp.email || emp.id;
                 select.appendChild(option);
             });
+            if (!list.length) {
+                useManualSelect(select, manual, message, statusId, focusManual);
+                return false;
+            }
+            select.hidden = false;
+            select.disabled = false;
+            select.name = "employee_id";
+            if (manual) {
+                manual.hidden = true;
+                manual.disabled = true;
+            }
             if (current) select.value = current;
+            setStatus("", false, statusId);
+            return true;
         } catch (err) {
-            setStatus(t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead."), true);
-            select.setAttribute("aria-describedby", "tc-status");
+            useManualSelect(select, manual, message, statusId, focusManual);
+            return false;
         }
+    }
+    function loadEmployees() {
+        return fillEmployeeSelect("tc-employee", "tc-employee-manual", "tc-status", true);
+    }
+    function dispatchPunchChanged() {
+        if (!document.body || typeof CustomEvent === "undefined") return;
+        document.body.dispatchEvent(new CustomEvent("tc-punch-changed"));
+    }
+    function loadPunchEmployees() {
+        return fillEmployeeSelect("tc-punch-employee", "tc-punch-employee-manual", "tc-punch-status", false)
+            .then(function (loaded) {
+                var select = document.getElementById("tc-punch-employee");
+                if (loaded && select && select.value) dispatchPunchChanged();
+                return loaded;
+            });
     }
 
     var openBtn = document.getElementById("tc-ot-open");
@@ -133,6 +182,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     var otForm = document.getElementById("tc-ot-form");
     if (openBtn) openBtn.addEventListener("click", function () { loadEmployees(); openOtModal(); });
     if (cancelBtn) cancelBtn.addEventListener("click", closeOtModal);
+
+    var punchSelect = document.getElementById("tc-punch-employee");
+    var punchManual = document.getElementById("tc-punch-employee-manual");
+    if (punchSelect) {
+        punchSelect.addEventListener("change", dispatchPunchChanged);
+        loadPunchEmployees();
+    }
+    if (punchManual) punchManual.addEventListener("change", dispatchPunchChanged);
 
     function submitOtForm(event) {
         if (event) event.preventDefault();

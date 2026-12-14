@@ -123,7 +123,7 @@ diesel::table! {
     whiteboard_elements (id) {
         id -> Uuid,
         whiteboard_id -> Uuid,
-        element_type -> Varchar,
+        element_type -> Int2,
         position_x -> Numeric,
         position_y -> Numeric,
         width -> Nullable<Numeric>,

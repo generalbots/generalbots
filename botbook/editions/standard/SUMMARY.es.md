@@ -47,7 +47,7 @@
 - [People and CRM](06-business/people-crm.md)
 - [Billing and Products](06-business/billing-products.md)
 - [Marketing and Social](06-business/marketing-social.md)
-- [Compliance, HR, KYC, and Timeclock](06-business/compliance-hr-kyc.md)
+- [HR, KYC, and Timeclock](06-business/hr-kyc-timeclock.md)
 
 # Parte 7: Correo e integraciones
 

@@ -10,7 +10,7 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 |---|---|---|---|---|---|
 | `CLEAR HEADERS` | `CLEAR HEADERS` | registered | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs` | — | — |
 | `CLEAR_HEADERS` | `CLEAR_HEADERS` | registered | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs` | — | — |
-| `DELETE HTTP` | `DELETE HTTP $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs` | [page](../keyword-delete-http.md) | — |
+| `DELETE HTTP` | `DELETE HTTP $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs` | [page](../keyword-delete-http.md) | The registered form for a request without a body: `DELETE HTTP "url"`. |
 | `GRAPHQL` | `GRAPHQL $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs` | [page](../keyword-graphql.md) | — |
 | `PATCH` | `PATCH $expr$ , $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs` | [page](../keyword-patch.md) | — |
 | `POST` | `POST $expr$ , $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs` | [page](../keyword-post.md) | — |

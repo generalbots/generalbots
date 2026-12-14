@@ -39,13 +39,7 @@ async fn scan_and_record(
     };
     if result.has_sensitive_data() || result.blocked {
         manager
-            .record_violation(
-                Uuid::nil(),
-                "shared-dlp-gate",
-                user_id,
-                &result,
-                content,
-            )
+            .record_violation(Uuid::nil(), "shared-dlp-gate", user_id, &result, content)
             .await;
         // #2765 — the violation record stores a content hash only, but it is
         // not part of the tamper-evident chain. Emit the enforcement decision
@@ -63,7 +57,11 @@ async fn scan_and_record(
             actor,
             outcome: AuditOutcome::Failure,
             action: "dlp.redact",
-            reason_code: if result.blocked { "dlp.blocked" } else { "dlp.redacted" },
+            reason_code: if result.blocked {
+                "dlp.blocked"
+            } else {
+                "dlp.redacted"
+            },
             payload: content,
         };
         if let Err(error) = record_security_decision(&decision).await {
@@ -133,15 +131,30 @@ mod tests {
             (SensitiveDataType::CreditCard, "4111111111111111"),
             (SensitiveDataType::Ssn, "123-45-6789"),
             (SensitiveDataType::IpAddress, "192.168.1.44"),
-            (SensitiveDataType::ApiKey, "api_key=abcdefghijklmnopqrstuvwxyz012345"),
+            (
+                SensitiveDataType::ApiKey,
+                "api_key=abcdefghijklmnopqrstuvwxyz012345",
+            ),
             (SensitiveDataType::Password, "password=hunter2secret"),
             (SensitiveDataType::AwsAccessKey, "AKIAIOSFODNN7EXAMPLE"),
-            (SensitiveDataType::AwsSecretKey, "aws_secret_access_key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"),
-            (SensitiveDataType::PrivateKey, "-----BEGIN RSA PRIVATE KEY-----"),
-            (SensitiveDataType::JwtToken, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123signature"),
+            (
+                SensitiveDataType::AwsSecretKey,
+                "aws_secret_access_key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+            ),
+            (
+                SensitiveDataType::PrivateKey,
+                "-----BEGIN RSA PRIVATE KEY-----",
+            ),
+            (
+                SensitiveDataType::JwtToken,
+                "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123signature",
+            ),
             (SensitiveDataType::BankAccount, "account 123456789012"),
             (SensitiveDataType::PassportNumber, "passport X1234567"),
-            (SensitiveDataType::DriversLicense, "driver's license D1234567"),
+            (
+                SensitiveDataType::DriversLicense,
+                "driver's license D1234567",
+            ),
             (SensitiveDataType::HealthId, "medicaid id AB123456789"),
             (SensitiveDataType::Custom, "custom-placeholder-not-matched"),
         ];
@@ -165,7 +178,10 @@ mod tests {
             .await
             .expect("valid custom pattern");
         let custom = manager.scan("token CUSTOM-123456").await;
-        assert!(custom.matches.iter().any(|m| m.data_type == SensitiveDataType::Custom));
+        assert!(custom
+            .matches
+            .iter()
+            .any(|m| m.data_type == SensitiveDataType::Custom));
     }
 
     #[tokio::test]

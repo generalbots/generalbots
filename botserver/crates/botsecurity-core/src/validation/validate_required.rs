@@ -1,6 +1,9 @@
 use super::*;
 
-pub fn validate_required<'a>(value: Option<&'a str>, field_name: &str) -> Result<&'a str, ValidationError> {
+pub fn validate_required<'a>(
+    value: Option<&'a str>,
+    field_name: &str,
+) -> Result<&'a str, ValidationError> {
     match value {
         Some(v) if !v.trim().is_empty() => Ok(v),
         _ => Err(ValidationError::Required(field_name.to_string())),
@@ -73,7 +76,10 @@ pub fn validate_uuid(uuid: &str) -> Result<(), ValidationError> {
     }
 }
 pub fn validate_phone(phone: &str) -> Result<(), ValidationError> {
-    let digits: String = phone.chars().filter(|c| c.is_ascii_digit() || *c == '+').collect();
+    let digits: String = phone
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '+')
+        .collect();
 
     if PHONE_REGEX.as_ref().is_some_and(|re| re.is_match(&digits)) {
         Ok(())
@@ -82,7 +88,10 @@ pub fn validate_phone(phone: &str) -> Result<(), ValidationError> {
     }
 }
 pub fn validate_alphanumeric(value: &str, field_name: &str) -> Result<(), ValidationError> {
-    if ALPHANUMERIC_REGEX.as_ref().is_some_and(|re| re.is_match(value)) {
+    if ALPHANUMERIC_REGEX
+        .as_ref()
+        .is_some_and(|re| re.is_match(value))
+    {
         Ok(())
     } else {
         Err(ValidationError::InvalidFormat {
@@ -117,8 +126,14 @@ pub fn validate_range<T: PartialOrd + std::fmt::Display>(
     min: Option<T>,
     max: Option<T>,
 ) -> Result<(), ValidationError> {
-    let min_str = min.as_ref().map(|m| m.to_string()).unwrap_or_else(|| "-∞".to_string());
-    let max_str = max.as_ref().map(|m| m.to_string()).unwrap_or_else(|| "∞".to_string());
+    let min_str = min
+        .as_ref()
+        .map(|m| m.to_string())
+        .unwrap_or_else(|| "-∞".to_string());
+    let max_str = max
+        .as_ref()
+        .map(|m| m.to_string())
+        .unwrap_or_else(|| "∞".to_string());
 
     if let Some(ref min_val) = min {
         if value < *min_val {
@@ -201,7 +216,8 @@ pub fn validate_password_strength(password: &str) -> Result<(), ValidationError>
     if strength_score < 3 {
         return Err(ValidationError::InvalidValue {
             field: "password".to_string(),
-            message: "must contain at least 3 of: uppercase, lowercase, digit, special char".to_string(),
+            message: "must contain at least 3 of: uppercase, lowercase, digit, special char"
+                .to_string(),
         });
     }
 

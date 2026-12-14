@@ -124,6 +124,8 @@
         select.value = selected || (items.length ? items[0].id : "");
     }
 
+    namespace.filesSelectFill = fill;
+
     /* The re-import conflict policy the route parses. */
     namespace.filesConflict = function (files) {
         var value = files && files.conflict;

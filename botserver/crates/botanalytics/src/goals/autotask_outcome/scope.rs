@@ -21,7 +21,7 @@ pub(super) fn load_scope(
                 k.current_value::double precision AS current_value, \
                 k.target_value::double precision AS target_value, \
                 k.weight::double precision AS weight, k.scoring_type, \
-                k.status AS kr_status, o.archived_at, o.department_id, o.team_id, o.visibility \
+                k.status AS kr_status, o.archived_at, o.department_id, o.team_id \
            FROM okr_key_results k \
            JOIN okr_objectives o ON o.id = k.objective_id \
            LEFT JOIN users u ON u.id = k.owner_id \
@@ -83,6 +83,10 @@ pub(super) fn load_history(
     .map_err(|error| GoalsError::Database(error.to_string()))
 }
 
+/// Finds an applied check-in by its marker.
+///
+/// The marker is the first token of the note, and the token comparison is
+/// exact: `goal-run:run-1:3` must not match a checkpoint `…:30` (#3375).
 pub(super) fn marker_exists(
     conn: &mut PgConnection,
     key_result: Uuid,
@@ -91,12 +95,36 @@ pub(super) fn marker_exists(
     use super::types::UuidRow;
     diesel::sql_query(
         "SELECT id FROM okr_checkins \
-          WHERE key_result_id = $1 AND note LIKE $2 LIMIT 1",
+          WHERE key_result_id = $1 AND split_part(note, ' ', 1) = $2 LIMIT 1",
     )
     .bind::<SqlUuid, _>(key_result)
-    .bind::<Text, _>(format!("%{marker}%"))
+    .bind::<Text, _>(marker)
     .get_result::<UuidRow>(conn)
     .optional()
     .map(|row| row.map(|row| row.id))
+    .map_err(|error| GoalsError::Database(error.to_string()))
+}
+
+/// Every check-in note of a key result, independent of the UI history window.
+///
+/// The review proves a checkpoint was applied from these notes, so it must not
+/// miss a marker just because twenty newer check-ins pushed it out of
+/// `load_history` (#3375).
+pub(super) fn load_applied_notes(
+    conn: &mut PgConnection,
+    key_result: Uuid,
+) -> Result<Vec<String>, GoalsError> {
+    #[derive(Debug, diesel::QueryableByName)]
+    struct NoteRow {
+        #[diesel(sql_type = Text)]
+        note: String,
+    }
+    diesel::sql_query(
+        "SELECT note FROM okr_checkins \
+          WHERE key_result_id = $1 AND note IS NOT NULL",
+    )
+    .bind::<SqlUuid, _>(key_result)
+    .load::<NoteRow>(conn)
+    .map(|rows| rows.into_iter().map(|row| row.note).collect())
     .map_err(|error| GoalsError::Database(error.to_string()))
 }

@@ -12,7 +12,7 @@
 use super::{err, handler, ok, require_str};
 use crate::harness::{cmd, ensure_workspace};
 use crate::tool_executor::{ToolHandler, ToolSchema};
-use crate::types::{VibeUseCase, VibeState};
+use crate::types::{VibeState, VibeUseCase};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -198,11 +198,7 @@ fn code_impact() -> ToolHandler {
                 Ok(v) => v.to_string(),
                 Err(e) => return err(e),
             };
-            let mut argv = vec![
-                "impact".to_string(),
-                symbol.clone(),
-                "--json".to_string(),
-            ];
+            let mut argv = vec!["impact".to_string(), symbol.clone(), "--json".to_string()];
             if let Some(depth) = args.get("depth").and_then(|v| v.as_u64()) {
                 argv.push("--depth".to_string());
                 argv.push(depth.clamp(1, 10).to_string());
@@ -311,7 +307,11 @@ mod tests {
                 .and_then(|r| r.as_array())
                 .expect("required list");
             let keys: Vec<&str> = required.iter().filter_map(|v| v.as_str()).collect();
-            assert!(keys.contains(&"project"), "{} must require project", schema.name);
+            assert!(
+                keys.contains(&"project"),
+                "{} must require project",
+                schema.name
+            );
         }
     }
 
@@ -332,7 +332,11 @@ mod tests {
         // No approval gate: these never mutate the workspace, and gating them
         // would put a prompt in front of every code question.
         for (_, schema, _) in code_tools() {
-            assert!(!schema.requires_approval, "{} must not need approval", schema.name);
+            assert!(
+                !schema.requires_approval,
+                "{} must not need approval",
+                schema.name
+            );
         }
     }
 
@@ -353,7 +357,11 @@ mod tests {
 
     #[test]
     fn wrapper_records_project_and_term() {
-        let result = wrap(bounded("body".to_string()), "proj".to_string(), "login".to_string());
+        let result = wrap(
+            bounded("body".to_string()),
+            "proj".to_string(),
+            "login".to_string(),
+        );
         assert!(result.success);
         assert_eq!(result.data["project"], json!("proj"));
         assert_eq!(result.data["term"], json!("login"));
@@ -368,25 +376,44 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("vibe-code-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).expect("create workspace root");
         let previous = crate::harness::set_workspace_root(&tmp);
-        let outcome = run_codegraph("proj", Uuid::nil(), &["explore".to_string(), "anything".to_string()], 10);
+        let outcome = run_codegraph(
+            "proj",
+            Uuid::nil(),
+            &["explore".to_string(), "anything".to_string()],
+            10,
+        );
         crate::harness::restore_workspace_root(previous);
         let _ = std::fs::remove_dir_all(&tmp);
 
         // Either the binary is present on this machine (then the call ran and
         // failed for a different, legitimate reason) or it is absent and the
         // message must name the project VMs.
-        if let Err(message) = outcome { assert!(
-            message.contains("codegraph")
-                && (message.contains("#1488") || message.contains("failed")),
-            "unhelpful failure message: {message}"
-        ) }
+        if let Err(message) = outcome {
+            assert!(
+                message.contains("codegraph")
+                    && (message.contains("#1488") || message.contains("failed")),
+                "unhelpful failure message: {message}"
+            )
+        }
     }
 
     /// A project id is attacker-influenced, so the workspace resolution must
     /// reject traversal rather than reading outside the workspaces root.
     #[test]
     fn project_traversal_is_refused() {
-        assert!(run_codegraph("../etc", Uuid::nil(), &["explore".to_string(), "x".to_string()], 5).is_err());
-        assert!(run_codegraph("", Uuid::nil(), &["explore".to_string(), "x".to_string()], 5).is_err());
+        assert!(run_codegraph(
+            "../etc",
+            Uuid::nil(),
+            &["explore".to_string(), "x".to_string()],
+            5
+        )
+        .is_err());
+        assert!(run_codegraph(
+            "",
+            Uuid::nil(),
+            &["explore".to_string(), "x".to_string()],
+            5
+        )
+        .is_err());
     }
 }

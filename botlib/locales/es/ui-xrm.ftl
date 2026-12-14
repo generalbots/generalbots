@@ -369,3 +369,48 @@ xrm-task-open-failed = No se pudo abrir el Navegador
 xrm-task-no-url = Esta tarea no tiene URL
 xrm-task-no-run = Esta tarea no tiene ejecución de relleno
 xrm-task-record-failed = No se pudo registrar el resultado
+xrm-task-fill-submit = Rellenar y enviar
+xrm-task-submit-confirm = ¿Rellenar la página y enviarla en el Navegador? Verifique el consentimiento primero.
+xrm-task-submit-blocked = Este formulario aún no está listo para enviarse
+xrm-task-no-submit-control = No se encontró el botón de envío
+xrm-task-fill-failed = No se pudo rellenar el formulario
+xrm-task-submit-failed = No se pudo enviar el formulario
+xrm-task-no-session = Abra el formulario en el Navegador primero
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = Mover a etapa
+xrm-move-from = De
+xrm-move-to = A
+xrm-move-value = Valor del negocio
+xrm-move-probability = Probabilidad de cierre
+xrm-move-expected-close = Cierre previsto
+xrm-move-forecast-change = Cambio en la previsión
+xrm-move-no-date = Sin definir
+xrm-move-email = Correo
+xrm-move-email-subject = Seguimiento de {$deal}
+xrm-move-confirm = Mover negocio
+xrm-move-moving = Moviendo…
+xrm-move-saved = Movido a {$stage}
+xrm-move-failed = El movimiento no se guardó. Comprueba tus permisos e inténtalo de nuevo.
+xrm-move-required = Campos obligatorios
+xrm-move-missing = Faltan campos obligatorios: {$fields}
+xrm-move-preview-failed = Previsualización no disponible. Inténtalo de nuevo.
+xrm-move-same-stage = Ya está en esta etapa
+
+# #3604 — alcance explícito de la selección masiva
+bulk-select-page = Seleccionar esta página
+bulk-clear-selection = Borrar selección
+bulk-scope-none = Ninguna fila seleccionada
+bulk-scope-page = {$count} seleccionados en esta página
+bulk-scope-mixed = {$count} seleccionados, {$offPage} fuera de esta página
+bulk-selected-page = {$count} filas seleccionadas en esta página
+bulk-cleared = Selección borrada
+bulk-scope-filter-cleared = Los filtros cambiaron. Selección borrada — revisa las nuevas filas antes de actuar.
+bulk-preview-delete = ¿Eliminar {$count} registros seleccionados? {$offPage} están fuera de la página actual. Esto no se puede deshacer.
+bulk-result-summary = {$succeeded} correctos, {$skipped} omitidos, {$failed} fallidos.
+bulk-retry-failed = Reintentar {$count} fallidos
+xrm-move-chat = Resume la actividad reciente y sugiere el próximo seguimiento.
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

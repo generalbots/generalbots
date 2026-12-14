@@ -42,6 +42,7 @@ use botschema::{calendar_event_attendees, calendar_events, calendar_shares, cale
 mod caldav_api;
 mod conflicts;
 mod convert;
+mod free_slots;
 mod handlers;
 mod imip;
 mod imip_reply;
@@ -61,6 +62,7 @@ mod tests;
 pub(crate) use caldav_api::*;
 pub use conflicts::*;
 pub use convert::*;
+pub use free_slots::*;
 pub use handlers::*;
 pub use imip::*;
 pub use imip_reply::*;

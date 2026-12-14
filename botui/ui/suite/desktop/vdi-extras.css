@@ -91,6 +91,134 @@ select.input {
 }
 .btn:focus-visible, .btn-sm:focus-visible, .btn-ghost:focus-visible, .input:focus-visible { outline: none; box-shadow: var(--id-focus); }
 
+/* #3500 — dashboard groups: managed desktops, current sessions, saved hosts */
+.vdi-body .vdi-dashboard {
+    height: auto;
+    overflow: visible;
+}
+
+.vdi-sessions-section {
+    border-top: 1px solid var(--id-line);
+    padding-top: var(--id-space-4);
+}
+
+.vdi-session-list {
+    display: grid;
+    gap: var(--id-space-2);
+}
+
+.vdi-session-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+}
+
+.vdi-session-icon {
+    font-size: var(--id-text-lg);
+}
+
+.vdi-session-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.vdi-session-name {
+    overflow: hidden;
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vdi-session-meta {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.vdi-session-state {
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-fill);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+}
+
+.vdi-session-state[data-state="connecting"],
+.vdi-session-state[data-state="reconnecting"] {
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+.vdi-session-state[data-state="ready"] {
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+
+.vdi-session-state[data-state="ended"] {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.vdi-session-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+    margin-left: auto;
+}
+
+#vdi-session-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2);
+}
+
+.session-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex-wrap: wrap;
+}
+
+.toolbar-spacer {
+    flex: 1;
+}
+
+.vdi-session:fullscreen {
+    height: 100vh;
+    background: var(--id-paper);
+}
+
+.vdi-session:fullscreen .session-toolbar {
+    padding: var(--id-space-2) var(--id-space-3);
+    border-bottom: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+}
+
+.vdi-session:fullscreen .vnc-canvas-wrapper {
+    min-height: 0;
+}
+
+@media (max-width: 768px) {
+    .vdi-session-row {
+        flex-wrap: wrap;
+    }
+
+    .vdi-session-actions {
+        width: 100%;
+        margin-left: 0;
+    }
+}
+
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

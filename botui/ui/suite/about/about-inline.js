@@ -3,6 +3,14 @@ if (window.CSSLoader && typeof window.CSSLoader.loadMultiple === "function") {
 }
 
 (function () {
+  window.GBAboutState = window.GBAboutState || {
+    config: null,
+    version: '',
+    versionError: false,
+    buildError: false,
+    loaded: false
+  };
+
   function escapeHtml(value) {
     return String(value === null || value === undefined ? '' : value)
       .replace(/&/g, '&amp;')
@@ -51,10 +59,13 @@ if (window.CSSLoader && typeof window.CSSLoader.loadMultiple === "function") {
   async function loadAboutData() {
     var versionEl = document.getElementById('about-version');
     var config = null;
+    var buildError = false;
     try {
-      var response = await fetch('/api/product');
+      var response = await fetch('/api/product', { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
       config = await response.json();
     } catch (e) {
+      buildError = true;
       console.warn('Failed to load product config:', e);
     }
 
@@ -67,6 +78,16 @@ if (window.CSSLoader && typeof window.CSSLoader.loadMultiple === "function") {
         versionEl.textContent = t('about-version-unavailable', 'Version unavailable — the service did not report one.');
       }
     }
+    if (window.GBAboutState) {
+      window.GBAboutState.config = config;
+      window.GBAboutState.version = version || '';
+      window.GBAboutState.versionError = !version;
+      window.GBAboutState.buildError = buildError;
+      window.GBAboutState.loaded = true;
+    }
+    document.dispatchEvent(new CustomEvent('gb-about-loaded', {
+      detail: { config: config, version: version || '', buildError: buildError }
+    }));
 
     var buildEl = document.getElementById('about-build');
     if (buildEl && config) {

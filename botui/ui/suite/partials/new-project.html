@@ -166,17 +166,26 @@ if (!window.newProject) {
                 type.startsWith('app-') ? 'block' : 'none';
         },
         create: async function() {
+            const status = document.getElementById('publishStatus');
+            const t = function (key, fallback) {
+                return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+            };
+            const fail = function (message) {
+                status.style.display = 'block';
+                status.className = 'publish-status error';
+                status.textContent = message;
+            };
             if (!this.selectedType) {
-                alert('Please select a project type');
+                fail(t('vibe-project-type-required', 'Please select a project type'));
                 return;
             }
             const name = document.getElementById('newProjectName').value.trim();
             if (!name) {
-                alert('Please enter a project name');
+                fail(t('vibe-project-name-required', 'Please enter a project name'));
+                document.getElementById('newProjectName').focus();
                 return;
             }
 
-            const status = document.getElementById('publishStatus');
             status.style.display = 'block';
             status.className = 'publish-status loading';
             status.textContent = 'Creating project...';

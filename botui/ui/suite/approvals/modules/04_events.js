@@ -9,36 +9,112 @@
     return el ? el.value.trim() : "";
   }
 
+  // #3363 — the list had only two outcomes: rows or a stale panel. Loading,
+  // empty, denied and unavailable are now explicit states, and a failed list
+  // clears the previous rows instead of leaving them looking current.
+  function setListState(state) {
+    A.state.listState = state;
+    if (state === "loading") {
+      A.state.records = [];
+      A.state.selectedId = null;
+      A.state.record = null;
+      if (A.review) A.review.load(null);
+      if (A.route && typeof A.route.render === "function") A.route.render(null);
+    }
+    A.render.renderAll();
+  }
+
+  function beforeLeave() {
+    if (A.review && typeof A.review.beforeLeave === "function") {
+      return A.review.beforeLeave();
+    }
+    return Promise.resolve(true);
+  }
+
+  function announce(record) {
+    try {
+      window.dispatchEvent(new CustomEvent("gb:approvals:selected", { detail: record }));
+    } catch (error) {
+      console.warn("Approvals: selection event unavailable", error);
+    }
+  }
+
   function refresh() {
+    return beforeLeave().then(function (ok) {
+      if (!ok) return null;
+      return refreshNow();
+    });
+  }
+
+  function refreshNow() {
+    var recovering = A.state.listState === "denied" || A.state.listState === "unavailable";
+    setListState("loading");
+    if (recovering) A.setStatus("", false);
     return api.listApprovals().then(function (payload) {
+      A.state.listState = "ready";
       A.state.records = payload.approvals || [];
-      var keep = A.state.selectedId;
+      var keep = A.state.selectedId || A.recallSelection();
       var found = keep && A.state.records.some(function (r) { return r.id === keep; });
       var target = found ? keep : (A.state.records.length ? A.state.records[0].id : null);
       if (!target) {
         A.state.selectedId = null;
         A.state.record = null;
+        A.forgetSelection();
         A.render.renderAll();
         return null;
       }
       return api.getApproval(target).then(function (detail) {
         A.state.selectedId = target;
         A.state.record = detail.approval;
+        A.rememberSelection(target);
         A.render.renderAll();
+        announce(detail.approval);
+        if (A.revision) A.revision.load(detail.approval);
+        if (A.review) A.review.load(detail.approval, { restored: true });
         return detail.approval;
+      }).catch(function (err) {
+        // The list answered; only the detail read failed. Keep the list usable
+        // and say why the selected approval could not be opened.
+        A.state.selectedId = null;
+        A.state.record = null;
+        A.render.renderAll();
+        A.setStatus(err.message, true);
+        return null;
       });
-    }).catch(function (err) {
-      A.setStatus(err.message, true);
+    }, function (err) {
+      var status = err && err.status;
+      var denied = status === 401 || status === 403;
+      A.state.listState = denied ? "denied" : "unavailable";
+      A.state.records = [];
+      A.state.selectedId = null;
+      A.state.record = null;
+      A.render.renderAll();
+      A.setStatus(denied
+        ? t("error-permission-denied", "You don't have permission to perform this action.")
+        : t("app-service-unavailable", "Service unavailable"), true);
       return null;
     });
   }
 
   function select(id) {
-    return api.getApproval(id).then(function (payload) {
-      A.state.selectedId = id;
-      A.state.record = payload.approval;
-      A.render.renderAll();
-    }).catch(function (err) { A.setStatus(err.message, true); });
+    return beforeLeave().then(function (ok) {
+      if (!ok) return null;
+      // #3612 — never leave the previous case's private text on screen while
+      // the next case is loading.
+      if (A.review) A.review.load(null);
+      return api.getApproval(id).then(function (payload) {
+        A.state.selectedId = id;
+        A.state.record = payload.approval;
+        A.rememberSelection(id);
+        A.render.renderAll();
+        announce(payload.approval);
+        if (A.revision) A.revision.load(payload.approval);
+        if (A.review) A.review.load(payload.approval);
+        var opened = document.querySelector('[data-action="view"][data-id="' + id + '"]');
+        if (opened) opened.focus({ preventScroll: true });
+        return payload.approval;
+      }).catch(function (err) { A.setStatus(err.message, true); return null; });
+    });
   }
 
   function buildRoute() {
@@ -104,7 +180,11 @@
   // double decisions) and the panel is re-rendered from the unchanged record
   // on failure, so a rejected attempt never looks like a completed one.
   var inFlight = false;
+  var lockTimer = null;
 
+  // #3612 — a lock must expire instead of leaving the review point frozen when
+  // a request never answers. The server still refuses a duplicate decision, so
+  // an expired lock cannot turn into a second signed decision.
   function lock(button) {
     if (inFlight) return false;
     inFlight = true;
@@ -112,38 +192,103 @@
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
     }
+    lockTimer = window.setTimeout(function () {
+      inFlight = false;
+      lockTimer = null;
+      A.setStatus(t("approvals-review-lock-expired",
+        "The review lock expired before the server answered. Reload the case and review the current revision before deciding again."), true);
+    }, 20000);
     return true;
   }
 
   function unlock() {
     inFlight = false;
+    if (lockTimer) {
+      window.clearTimeout(lockTimer);
+      lockTimer = null;
+    }
     document.querySelectorAll("#apprActions [data-action]").forEach(function (btn) {
       btn.disabled = false;
       btn.removeAttribute("aria-busy");
     });
   }
 
+  function snapshotDraft() {
+    return {
+      actor: value("apprActor"),
+      reason: value("apprReason"),
+      comment: value("apprComment"),
+      hash: value("apprHash")
+    };
+  }
+
+  function restoreDraft(draft) {
+    if (!draft) return;
+    var fields = { apprActor: draft.actor, apprReason: draft.reason,
+      apprComment: draft.comment, apprHash: draft.hash };
+    Object.keys(fields).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && fields[id] !== undefined) el.value = fields[id];
+    });
+  }
+
   function reportFailure(err) {
+    // A denied or failed decision must not erase what the reviewer typed.
+    var draft = snapshotDraft();
     unlock();
     A.render.renderAll();
+    restoreDraft(draft);
     var denied = err && (err.status === 401 || err.status === 403);
+    var staleReview = err && err.message === "review_required";
     var template = denied
       ? A.format("approvals-status-denied", { error: err.message })
-      : A.format("approvals-status-decision-error", { error: err.message });
+      : staleReview
+        ? t("approvals-review-requires",
+          "Another reviewer acted or the case changed. Your note is preserved. Review the current revision before deciding.")
+        : A.format("approvals-status-decision-error", { error: err.message });
     A.setStatus(template, true);
+    // #3612 — a stale review acknowledgement means a peer acted after this
+    // panel was loaded. Reload the comparison and keep the private note.
+    if (err && err.status === 409 && A.review && A.state.record) {
+      A.review.load(A.state.record, { restored: true });
+    }
     return null;
+  }
+
+  function staleBlocked() {
+    return Boolean(A.revision && A.revision.blocked && A.revision.blocked());
   }
 
   function decide(kind, button) {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    // Approving re-reads the live revision first: an external edit between
+    // page load and this click must block the stale decision immediately,
+    // without asking the reviewer to press Refresh.
+    if (kind === "approve" && A.revision && typeof A.revision.refresh === "function") {
+      return A.revision.refresh().then(function () {
+        var fresh = document.querySelector('#apprActions [data-action="approve"]');
+        return deliverDecision(kind, fresh, record);
+      });
+    }
+    return deliverDecision(kind, button, record);
+  }
+
+  function deliverDecision(kind, button, record) {
+    if ((kind === "approve") && staleBlocked()) {
+      A.setStatus(t("approvals-stale-blocked",
+        "The document revision changed. Compare the fresh revision before approving."), true);
+      return Promise.resolve(null);
+    }
     if (!lock(button)) return Promise.resolve(null);
+    var observed = kind === "approve" && A.revision && A.revision.observedHash
+      ? A.revision.observedHash() : "";
     return api.decide(record.id, {
       actor: value("apprActor"),
       decision: kind,
       reason: value("apprReason"),
       comment: value("apprComment"),
-      version_hash: value("apprHash")
+      version_hash: observed || value("apprHash")
     }).then(function () {
       unlock();
       A.setStatus(t("approvals-status-decision-ok"));
@@ -154,6 +299,11 @@
   function sign(button) {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    if (staleBlocked()) {
+      A.setStatus(t("approvals-stale-blocked",
+        "The document revision changed. Compare the fresh revision before signing."), true);
+      return Promise.resolve(null);
+    }
     if (!lock(button)) return Promise.resolve(null);
     return api.sign(record.id, { actor: value("apprActor"), comment: value("apprComment") })
       .then(function () {
@@ -167,6 +317,11 @@
   function publish() {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    if (staleBlocked()) {
+      A.setStatus(t("approvals-stale-blocked",
+        "The document revision changed. Compare the fresh revision before publishing."), true);
+      return Promise.resolve(null);
+    }
     return api.publish(record.id).then(function (payload) {
       A.setStatus(A.format("approvals-msg-published", { entry: payload.artifact.records_entry }));
       return refresh();
@@ -258,6 +413,7 @@
     var action = target.getAttribute("data-action");
     var id = target.getAttribute("data-id");
     if (action === "view") return select(id);
+    if (action === "retry") return refresh();
     if (action === "approve") return decide("approve", target);
     if (action === "reject") return decide("reject", target);
     if (action === "changes") return decide("request_changes", target);

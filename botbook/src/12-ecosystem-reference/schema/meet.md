@@ -182,14 +182,14 @@ Indexes: `idx_meeting_transcriptions_branch_id(branch_id)`
 
 ### whiteboard_elements
 
-- Domain: `meet` · Feature gate: `#[cfg(feature = "meet")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `meet` · Feature gate: `#[cfg(feature = "meet")]` · Migration: `6.9.46-canvas-element-storage`
 - Rust source: `botschema/src/meet.rs`
 
 | Column | SQL type | Null | Default | Key | References |
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
 | whiteboard_id | UUID | no | — | FK | meeting_whiteboards.id |
-| element_type | VARCHAR(255) | no | — | — | — |
+| element_type | smallint | no | — | — | — |
 | position_x | NUMERIC | no | — | — | — |
 | position_y | NUMERIC | no | — | — | — |
 | width | NUMERIC | yes | — | — | — |

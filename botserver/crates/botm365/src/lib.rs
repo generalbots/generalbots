@@ -6,6 +6,7 @@ pub mod db;
 pub mod storage;
 pub mod handlers;
 pub mod routes;
+pub mod service_status;
 pub mod intent;
 
 pub use intent::{M365Request, M365RequestKind};

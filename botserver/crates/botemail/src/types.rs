@@ -1,15 +1,32 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use uuid::Uuid;
 
+/// #3484 — the editor sends the editable source (`source_svg`), the guided
+/// layout (`design`) and the rendered JPEG; the server derives the delivered
+/// output from them. `content_html` stays for older clients.
 #[derive(Debug, Deserialize)]
 pub struct CreateSignatureRequest {
     pub name: String,
+    #[serde(default)]
     pub content_html: String,
     #[serde(default)]
     pub content_plain: Option<String>,
     #[serde(default)]
     pub is_default: bool,
+    #[serde(default)]
+    pub source_svg: Option<String>,
+    #[serde(default)]
+    pub design: Option<Value>,
+    #[serde(default)]
+    pub account_scope: Option<Value>,
+    #[serde(default)]
+    pub image_jpeg_base64: Option<String>,
+    #[serde(default)]
+    pub image_background: Option<String>,
+    #[serde(default)]
+    pub image_alt: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -19,16 +36,81 @@ pub struct UpdateSignatureRequest {
     pub content_plain: Option<String>,
     pub is_default: Option<bool>,
     pub is_active: Option<bool>,
+    #[serde(default)]
+    pub source_svg: Option<String>,
+    #[serde(default)]
+    pub design: Option<Value>,
+    #[serde(default)]
+    pub account_scope: Option<Value>,
+    #[serde(default)]
+    pub image_jpeg_base64: Option<String>,
+    #[serde(default)]
+    pub image_background: Option<String>,
+    #[serde(default)]
+    pub image_alt: Option<String>,
+}
+
+/// #3484 — `POST /api/email/signatures/render` validates the editable vector,
+/// flattens the uploaded JPEG and answers the bounded inline part. Nothing is
+/// stored and no public asset is created.
+#[derive(Debug, Deserialize)]
+pub struct RenderSignatureRequest {
+    #[serde(default)]
+    pub source_svg: Option<String>,
+    #[serde(default)]
+    pub design: Option<Value>,
+    pub image_jpeg_base64: String,
+    #[serde(default)]
+    pub image_background: Option<String>,
+    #[serde(default)]
+    pub image_alt: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveDraftRequest {
     pub account_id: String,
+    #[serde(default)]
     pub to: String,
+    #[serde(default)]
     pub cc: Option<String>,
+    #[serde(default)]
     pub bcc: Option<String>,
-    pub subject: String,
-    pub body: String,
+    #[serde(default)]
+    pub subject: Option<String>,
+    /// The composer posts `body_html`; older callers post `body`.
+    #[serde(default)]
+    pub body: Option<String>,
+    #[serde(default)]
+    pub body_html: Option<String>,
+    #[serde(default)]
+    pub body_text: Option<String>,
+    /// Present when the composer already saved this draft once; the same row is
+    /// updated instead of creating a duplicate.
+    #[serde(default)]
+    pub draft_id: Option<String>,
+    /// Metadata for unsent files, kept so the composer can ask for them again.
+    #[serde(default)]
+    pub attachments: Option<Value>,
+}
+
+impl SaveDraftRequest {
+    /// One stored body: the HTML the composer sends, falling back to the plain
+    /// text field or the legacy `body` key.
+    pub fn body_combined(&self) -> String {
+        match (
+            self.body_html.as_deref(),
+            self.body_text.as_deref(),
+            self.body.as_deref(),
+        ) {
+            (Some(html), Some(text), _) if !text.trim().is_empty() => {
+                format!("<!--html-->{html}\n{text}")
+            }
+            (Some(html), _, _) if !html.trim().is_empty() => html.to_string(),
+            (_, Some(text), _) => text.to_string(),
+            (_, _, Some(body)) => body.to_string(),
+            _ => String::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,6 +142,23 @@ pub struct TrackingStatusResponse {
     pub is_read: bool,
     pub read_at: Option<String>,
     pub read_count: i32,
+    /// Loads with positive human evidence; the estimate the sender sees.
+    #[serde(default)]
+    pub eligible_read_count: i32,
+    #[serde(default)]
+    pub estimated_opens: Option<i64>,
+    #[serde(default)]
+    pub unknown_loads: i64,
+    #[serde(default)]
+    pub confidence: String,
+    #[serde(default)]
+    pub uncertain: bool,
+    #[serde(default)]
+    pub last_activity_at: Option<String>,
+    #[serde(default)]
+    pub expires_at: Option<String>,
+    #[serde(default)]
+    pub revoked_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,6 +180,22 @@ pub struct TrackingStatsResponse {
     pub total_read: i64,
     pub read_rate: f64,
     pub avg_time_to_read_hours: Option<f64>,
+    /// Sum of eligible loads; still an estimate, never a guaranteed read.
+    #[serde(default)]
+    pub estimated_opens: i64,
+    #[serde(default)]
+    pub uncertain: bool,
+}
+
+/// `GET /api/email/tracking/preview` — an administrator's configuration check.
+#[derive(Debug, Serialize)]
+pub struct TrackingPreviewResponse {
+    pub enabled: bool,
+    pub origin: Option<String>,
+    pub mode: String,
+    /// Shape of the URL with a placeholder token, never a real one.
+    pub sample_url: Option<String>,
+    pub blockers: Vec<String>,
 }
 
 pub use crate::account_types::{EmailAccountRequest, EmailAccountResponse};
@@ -133,6 +248,16 @@ pub struct SendEmailRequest {
     pub references: Option<String>,
     #[serde(default)]
     pub attachments: Vec<EmailAttachment>,
+    /// #3468 — the sender's explicit per-message choice. Default off; the
+    /// server still requires the deployment flag, an HTTPS origin and the
+    /// disclosure acknowledgement.
+    #[serde(default)]
+    pub track_opens: bool,
+    #[serde(default)]
+    pub tracking_disclosure: bool,
+    /// #3469 — ask for one "possible open" notification when tracking is on.
+    #[serde(default)]
+    pub notify_opens: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -142,6 +267,12 @@ pub struct EmailAttachment {
     pub mime: Option<String>,
     /// Standard base64 of the file bytes.
     pub content_base64: String,
+    /// #3483 — an image the body references with `cid:` travels inline; a
+    /// missing value keeps the ordinary attachment disposition.
+    #[serde(default)]
+    pub content_id: Option<String>,
+    #[serde(default)]
+    pub disposition: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -329,12 +460,38 @@ pub struct MeetingResolveResponse {
 #[derive(Debug, Deserialize)]
 pub struct RefineDraftRequest {
     pub draft: String,
-    pub instruction: String,
+    /// Optional free-form instruction; when absent the tone is used.
+    #[serde(default)]
+    pub instruction: Option<String>,
+    /// `neutral`, `warm`, `concise`, `formal` or `firm` (#3485).
+    #[serde(default)]
+    pub tone: Option<String>,
+    /// `selection` or `newest`; recorded in the response so the caller can show
+    /// which part of the draft the comparison covers.
+    #[serde(default)]
+    pub scope: Option<String>,
+    /// The sender acknowledged that the draft carries sensitive material.
+    #[serde(default)]
+    pub confirm_sensitive: bool,
 }
 
 #[derive(Debug, Serialize)]
 pub struct RefineDraftResponse {
+    /// Backwards-compatible field: the rewritten draft.
     pub draft: String,
+    pub before: String,
+    pub after: String,
+    pub tone: String,
+    pub scope: String,
+    pub diff: Vec<crate::tone_edit::DiffOp>,
+    pub protected: Vec<crate::tone_edit::ProtectedCount>,
+    pub sensitive: bool,
+    pub used_ai: bool,
+    pub ai_available: bool,
+    pub unchanged: bool,
+    /// Version of the draft the comparison was made against; the review card
+    /// refuses to apply it when the composer moved on.
+    pub draft_version: String,
 }
 
 pub struct EmailTrackingParams<'a> {
@@ -344,8 +501,9 @@ pub struct EmailTrackingParams<'a> {
     pub from_email: &'a str,
     pub to_email: &'a str,
     pub cc: Option<&'a str>,
-    pub bcc: Option<&'a str>,
     pub subject: &'a str,
+    pub notify_opens: bool,
+    pub public_origin: Option<&'a str>,
 }
 
 #[derive(Debug, Deserialize)]

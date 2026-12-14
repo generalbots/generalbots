@@ -77,12 +77,12 @@
     var note = UI.el("p", "gb-ds-note");
     note.setAttribute("data-i18n", "docs-structure-note-local");
     note.textContent = NS.tr("docs-structure-note-local",
-      "Stored in this browser only; the document schema does not persist structure settings yet.");
+      "Structure settings stay in this browser; applied page numbering is written into the document header/footer.");
     dialog.appendChild(note);
 
     var body = UI.el("div", "gb-ds-body");
     if (NS.panels) {
-      ["numbering", "caption", "xref", "fields", "actions"].forEach(function (name) {
+      ["numbering", "pageNumbers", "caption", "xref", "fields", "actions"].forEach(function (name) {
         if (typeof NS.panels[name] === "function") NS.panels[name](body);
       });
     }

@@ -1,12 +1,17 @@
-# Events 🟡 PREVIEW
+# Event stream (Admin) 🟡 PREVIEW
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/events-screen.svg" alt="Events Interface Screen" width="960" height="600"></div></figure>
 
 > **Preview application.** Usable today, not yet part of the supported surface.
 
-Events is the Office event stream: the 22 document, slide and sheet events the
-suite publishes, a dead-letter ledger for deliveries that failed, and a native
-automation that reacts to `sheets.exported` without polling.
+Event stream (Admin) is the **administrator** console for the platform event
+stream: the 22 document, slide and sheet events the suite publishes, a
+dead-letter ledger for deliveries that failed and a native automation that
+reacts to `sheets.exported` without polling. It is not a calendar: it has no
+appointments or reminders. Only administrator accounts see it in the launcher
+(#3436); the API stays at `/api/events/*`. The unfiltered stream is the
+administrative inspector and requires an administrator identity; filtered
+subscriptions keep the live contract used by the automation.
 
 ## The event contract
 
@@ -29,8 +34,22 @@ header.
 | Panel | Behaviour |
 |---|---|
 | **Dead-letter replay** | Lists failed deliveries with their idempotency key, attempts and status; replay delivers at most once |
+| **Event stream inspector** | All authenticated event types, grouped by correlation reference, with pause, unread count, type filter and a timeline inspector |
 | **Native automation** | Emits `sheets.exported` and shows the reactions an in-platform subscription produced |
 | **Event catalog** | Every registered name with one example payload |
+
+The inspector keeps *occurrence time* (`payload.occurred_at`) separate from
+*delivery status* (queued for subscribers, or dead-lettered when the delivery
+ledger has a matching event id). Pausing stops the timeline from moving while
+events keep arriving and shows how many are unread; resuming re-renders and
+keeps the selected event in view. Selecting an event never replays it — the
+inspector shows the replay scope and requires an explicit **Replay this
+delivery** action.
+
+Opening the inspector does not start with a blank timeline: the unfiltered
+socket begins with the most recent 300 native envelopes and then continues
+live. A filtered subscription starts at the tail, so the automation keeps its
+current event for the next publish.
 
 The native path uses the process-local dispatcher, so an automation does not
 need an HTTP callback or a polling loop. Replaying a dead letter is keyed by
@@ -46,13 +65,18 @@ The app calls `GET /api/events/dead-letters`, `POST /api/events/replay` and
 
 ## Opening it
 
-Events is a **preview** application. Turn on the **Preview** switch in the left
-sidebar, then open **Events** from the app menu.
+Events is an **administrator** application. Sign in with an administrator
+account; the launcher lists **Event stream (Admin)** and opens it without a
+Preview-mode step. A consumer account does not receive a launcher tile, and the
+unfiltered stream answers `403 admin_required` instead of exposing the
+administrative timeline.
 
 ## Limits
 
 - The catalog is the Office taxonomy; it does not list unrelated webhook
   families from other crates.
+- The inspector's initial window is the 300 most recent native envelopes; older
+  history is not replayed on open.
 - A dead letter stays in the ledger until it is replayed or pruned by the
   delivery store.
 - The browser fallback reports a stream failure in the status line; it does not

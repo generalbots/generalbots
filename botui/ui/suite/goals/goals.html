@@ -7,12 +7,13 @@
 <link rel="stylesheet" href="/suite/goals/goals-autopilot.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goals-hierarchy.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-alerts.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-review.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-kr-panel.css?v=1" />
 <!-- =============================================================================
      GOALS APP - OKR (Objectives & Key Results) Management
      Respects Theme Manager - No hardcoded theme
      #3254 — keyboard shortcuts, focus order and the screen-reader contract.
      ============================================================================= -->
-
 <div class="gb-app goals-app" data-gb-app="goals">
     <!-- Sidebar -->
     <aside class="goals-sidebar" aria-label="Goals" data-i18n-aria-label="goals-title">
@@ -34,7 +35,6 @@
                 <span aria-hidden="true">+</span>
             </button>
         </div>
-
         <div class="period-selector">
             <select
                 id="period-select"
@@ -47,7 +47,6 @@
                      filter (it used to `hx-get` raw JSON into the sidebar). -->
             </select>
         </div>
-
         <nav class="sidebar-nav" aria-label="Objectives" data-i18n-aria-label="goals-objectives">
             <div class="nav-section">
                 <h2 data-i18n="goals-objectives">Objectives</h2>
@@ -61,7 +60,6 @@
                 </div>
             </div>
         </nav>
-
         <div class="sidebar-footer">
             <button
                 class="sidebar-btn"
@@ -84,7 +82,6 @@
             </button>
         </div>
     </aside>
-
     <!-- Main Content -->
     <main class="goals-main" aria-label="OKR dashboard" data-i18n-aria-label="goals-dashboard">
         <!-- Dashboard Header -->
@@ -224,7 +221,6 @@
                 </button>
             </div>
         </header>
-
         <!-- #3213 — the in-app consumer for `okr_alerts`: a list of live
              alerts with the objective/key-result title. Opening it marks the
              rows delivered to the in-app channel; the alert stays open. -->
@@ -255,7 +251,6 @@
                 <p class="empty-message" data-i18n="goals-alerts-empty">No open alerts.</p>
             </div>
         </section>
-
         <!-- Stats Cards -->
         <div class="stats-grid">
             <div class="stat-card">
@@ -294,7 +289,6 @@
             </div>
         </div>
         <p class="empty-message" id="goals-stats-status" role="status" aria-live="polite"></p>
-
         <!-- View Containers -->
         <div id="main-content" class="goals-views">
             <!-- Dashboard View -->
@@ -307,7 +301,6 @@
                     <div class="loading-placeholder" data-i18n="goals-loading-objectives">Loading objectives...</div>
                 </div>
             </div>
-
             <!-- Tree View: four labelled level sections (#3251) -->
             <div id="tree-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-tree" tabindex="0">
                 <p id="hierarchy-status" class="hierarchy-status goals-sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -330,7 +323,6 @@
                     <ul class="alignment-list" id="goals-alignment-items"></ul>
                 </section>
             </div>
-
             <!-- List View -->
             <div id="list-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-list" tabindex="0">
                 <div class="objectives-table" role="table" aria-label="Objectives" data-i18n-aria-label="goals-objectives-table-label">
@@ -350,7 +342,6 @@
                     </div>
                 </div>
             </div>
-
             <!-- Runs View: long-horizon checkpoint runs (#1706) -->
             <div id="runs-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-runs" tabindex="0">
                 <section class="goals-autotask-wizard" id="goals-autotask-wizard" aria-labelledby="goals-autotask-title"></section>
@@ -391,7 +382,6 @@
                 </div>
             </div>
         </div>
-
         <!-- Empty State -->
         <div id="goals-empty" class="empty-state">
             <div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div>
@@ -410,7 +400,6 @@
             </button>
         </div>
     </main>
-
     <!-- Details Panel -->
     <aside class="details-panel collapsed" id="details-panel" aria-label="Objective details" data-i18n-aria-label="goals-details-label">
         <button class="panel-toggle" type="button" aria-expanded="false" aria-controls="objective-details" aria-label="Objective details" data-i18n-aria-label="goals-details-label" onclick="toggleGoalsPanel()">
@@ -422,26 +411,28 @@
             </div>
         </div>
     </aside>
-
     <!-- Polite status region: async results (create, update, delete, search,
          export, check-in) are announced here. -->
     <p id="goals-status" class="goals-sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-
     <!-- Modal Container -->
     <div id="goals-modal" class="modal-container"></div>
 </div>
-
-
-
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/goals/goals-inline.js?v=3"></script>
 <script src="/suite/goals/modules/01_state_utils.js?v=2"></script>
 <script src="/suite/goals/modules/02_shell.js?v=2"></script>
 <script src="/suite/goals/modules/03_objectives.js?v=3"></script>
-<script src="/suite/goals/modules/04_runs.js?v=2"></script>
+<script src="/suite/goals/modules/04_runs.js?v=3"></script>
+<script src="/suite/goals/modules/17a_review_view.js?v=1"></script>
+<script src="/suite/goals/modules/17_weekly_review.js?v=1"></script>
+<script src="/suite/goals/modules/18a_outcome_model.js?v=1"></script>
+<script src="/suite/js/entity-chat.js"></script>
+<script src="/suite/goals/modules/18_autotask_outcome.js?v=1"></script>
+<script src="/suite/goals/modules/19_kr_history.js?v=1"></script>
 <script src="/suite/chat/chat-goals.js?v=2"></script>
-<script src="/suite/goals/modules/15_autotask_wizard.js?v=1"></script>
+<script src="/suite/goals/modules/15a_autotask_consent.js?v=1"></script>
+<script src="/suite/goals/modules/15_autotask_wizard.js?v=3"></script>
 <script src="/suite/goals/modules/05_crud.js?v=3"></script>
 <script src="/suite/goals/modules/06_boot.js?v=2"></script>
 <script src="/suite/goals/modules/07_links.js?v=1"></script>

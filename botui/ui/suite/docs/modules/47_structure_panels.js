@@ -26,6 +26,7 @@
     option("number", "docs-structure-xref-format-number", "Number only"),
     option("text", "docs-structure-xref-format-text", "Text only"),
     option("full", "docs-structure-xref-format-full", "Number and text"),
+    option("page", "docs-structure-xref-format-page", "Page number"),
   ];
 
   panels.numbering = function (body) {
@@ -120,20 +121,68 @@
 
   panels.xref = function (body) {
     var section = UI.section(body, "docs-structure-xref-insert", "Insert cross-reference");
+    if (NS.refreshPagination) NS.refreshPagination({ silent: true, updateFields: false });
     var target = UI.el("select");
     target.id = "gb-ds-xref-target";
     fillTargets(target, NS.getArticle());
     UI.labeled(section, "docs-structure-xref-target", "Reference target", target);
     var format = UI.select(section, "docs-structure-xref-format", "Reference shows", FORMAT_OPTIONS, "gb-ds-xref-format");
     format.value = "full";
-    UI.text(section, "docs-structure-page-deferred",
-      "Page numbers need a layout engine and are not available yet.", "p");
+    UI.text(section, "docs-structure-page-computed",
+      "Page numbers come from the editor pagination; recalculate after adding or removing content.", "p");
+    UI.button(section, "docs-page-numbers-refresh", "Recalculate page numbers", "gb-ds-btn", "gb-ds-refresh-pages")
+      .addEventListener("click", function () { if (NS.refreshPagination) NS.refreshPagination(); });
     UI.button(section, "docs-structure-insert-xref", "Insert reference", "gb-ds-btn gb-ds-primary", "gb-ds-insert-xref")
       .addEventListener("click", function () {
         var chosen = selectedOption(target);
         var kind = chosen ? chosen.getAttribute("data-gb-kind") : "";
         NS.insertXref(target.value, format.value, kind);
       });
+  };
+
+  panels.pageNumbers = function (body) {
+    var section = UI.section(body, "docs-page-numbers-section", "Page numbers");
+    var cfg = NS.pageConfig ? NS.pageConfig() : { enabled: false, placement: "footer", start: 1, format: "n" };
+    var placement = UI.select(section, "docs-page-numbers-placement-label", "Placement", [
+      option("footer", "docs-page-numbers-placement-footer", "Footer"),
+      option("header", "docs-page-numbers-placement-header", "Header"),
+      option("none", "docs-page-numbers-placement-none", "Off"),
+    ], "gb-ds-page-placement");
+    placement.value = cfg.placement;
+    var start = UI.el("input");
+    start.type = "number";
+    start.min = "1";
+    start.max = "9999";
+    start.value = String(cfg.start);
+    UI.labeled(section, "docs-page-numbers-start-label", "Starting number", start);
+    var format = UI.select(section, "docs-page-numbers-format-label", "Format", [
+      option("n", "docs-page-numbers-format-number", "1"),
+      option("page-n", "docs-page-numbers-format-page", "Page 1"),
+      option("page-n-of-total", "docs-page-numbers-format-page-of", "Page 1 of N"),
+    ], "gb-ds-page-format");
+    format.value = cfg.format;
+    UI.button(section, "docs-page-numbers-refresh", "Recalculate page numbers", "gb-ds-btn", "gb-ds-page-refresh")
+      .addEventListener("click", function () { if (NS.refreshPagination) NS.refreshPagination(); });
+    UI.button(section, "docs-page-numbers-apply", "Apply page numbers", "gb-ds-btn gb-ds-primary", "gb-ds-page-apply")
+      .addEventListener("click", function () {
+        var next = {
+          enabled: placement.value !== "none",
+          placement: placement.value,
+          start: Math.max(1, parseInt(start.value, 10) || 1),
+          format: format.value,
+        };
+        NS.setPageConfig(next);
+        if (NS.refreshPagination) NS.refreshPagination({ silent: true, updateFields: false });
+        NS.applyPageNumbering(next);
+      });
+    UI.text(section, "docs-page-numbers-export-note",
+      "PDF substitutes {page}/{pages}; DOCX writes PAGE/NUMPAGES fields. HTML, Markdown and Text cannot paginate.", "p");
+    UI.text(section, "docs-page-numbers-print-note",
+      "Browser print preview shows the header/footer template, not the page numbers; use Export → PDF for real pagination.", "p");
+    if (cfg.start > 1) {
+      UI.text(section, "docs-page-numbers-docx-start-note",
+        "DOCX NUMPAGES counts physical pages, so Page N of M can read inconsistently with a start other than 1.", "p");
+    }
   };
 
   panels.fields = function (body) {

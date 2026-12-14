@@ -411,3 +411,12 @@ modal-cancel = 取消
 # #3370/#3371 share notifications
 share-notify-failed = 共享已保存，但无法发送应用内通知。
 share-email-failed = 共享已保存，但无法发送电子邮件。
+
+# #3464/#3465 — 共享选择约定与上下文聊天移交
+ctxmenu-cut = 剪切
+ctxmenu-ask-chat = 就此询问聊天
+selection-pill-ask = 询问聊天
+selection-pill-dismiss = 取消选择
+selection-pill-label = 已选择：{ $title }
+selection-opened-chat = 已将所选内容添加到聊天。未向机器人发送任何内容。
+selection-unavailable = 打开聊天以使用此选择。

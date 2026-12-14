@@ -58,7 +58,68 @@
     var buttons = document.querySelectorAll("[data-action]");
     Array.prototype.forEach.call(buttons, function (button) {
       if (button.getAttribute("data-action") === "refresh") return;
+      if (button.getAttribute("data-preview-blocked") === "true") return;
       button.disabled = busy;
+    });
+  }
+
+  /* Preview is a review fixture: every panel says so and only server writes
+   * are disabled. The fixture itself stays isolated in 00_preview/07_exec_preview
+   * and is never selected unless window.GB_MIGRATION_PREVIEW === true. */
+  function applyPreviewState() {
+    var preview = state.source === "preview";
+    var app = document.querySelector("[data-migration-app]");
+    if (app) app.setAttribute("data-preview", String(preview));
+    if (!preview) return;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (panel) {
+      panel.setAttribute("data-preview", "true");
+      if (panel.querySelector("[data-preview-label]")) return;
+      var note = M.el("div", "gb-mig-banner gb-mig-preview-note",
+        M.t("migration-preview-panel", "Preview fixture — no writes, no real job"));
+      note.setAttribute("data-preview-label", "true");
+      note.setAttribute("role", "status");
+      note.setAttribute("aria-live", "polite");
+      if (panel.firstChild && typeof panel.insertBefore === "function") {
+        panel.insertBefore(note, panel.firstChild);
+      } else {
+        panel.appendChild(note);
+      }
+    });
+    ["save-map", "import-map", "rescan"].forEach(function (action) {
+      var button = document.querySelector('[data-action="' + action + '"]');
+      if (!button) return;
+      button.disabled = true;
+      button.setAttribute("data-preview-blocked", "true");
+      button.setAttribute("title",
+        M.t("migration-preview-write-blocked", "Preview mode: writes are disabled."));
+    });
+  }
+
+  function activeTab() {
+    var tab = document.querySelector('[data-tab][aria-selected="true"]');
+    return tab ? tab.getAttribute("data-tab") : "";
+  }
+
+  function isTyping(node) {
+    if (!node) return false;
+    var tag = String(node.tagName || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
+      node.isContentEditable === true;
+  }
+
+  function saveMap() {
+    if (state.source === "preview") {
+      M.status(M.t("migration-preview-write-blocked", "Preview mode: writes are disabled."), "error");
+      return Promise.resolve(false);
+    }
+    setBusy(true);
+    return M.mapping.save().then(function () {
+      setBusy(false);
+      return true;
+    }).catch(function (error) {
+      setBusy(false);
+      M.status(M.api.describe(error), "error");
+      return false;
     });
   }
 
@@ -97,13 +158,25 @@
         }
         state.jobId = "job-preview";
       }
-      return M.api.getJob().then(function (job) {
-        renderJobChip(job);
-        M.mapping.ingest(job);
+      return M.api.getJob().then(function (payload) {
+        state.job = M.pick(payload, ["job"], payload);
+        renderJobChip(state.job);
+        // The map is a separate job-scoped document. Read it together with the
+        // inventory so one view can review source and destination; a map the
+        // server cannot answer leaves the job payload untouched.
+        return M.api.getMap().then(function (map) {
+          return { job: state.job, map: map };
+        }).catch(function () {
+          return payload;
+        });
+      }).then(function (payload) {
+        M.mapping.ingest(payload);
         return M.inventory.load();
       });
     }).then(function () {
       setBusy(false);
+      applyPreviewState();
+      if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();
       M.status(M.t("migration-loaded", "Inventory and mapping loaded."), "ok");
       return true;
     }).catch(function (error) {
@@ -180,6 +253,29 @@
     }
   }
 
+  /* Frequent commands stay reachable without a mouse: R focuses the plan
+   * review and Ctrl/Cmd+Enter saves the map while the Mapping view is active.
+   * The shortcut is ignored inside a text field so typing is never hijacked. */
+  function wireKeyboard() {
+    document.addEventListener("keydown", function (event) {
+      if (!document.querySelector("[data-migration-app]")) return;
+      var typing = isTyping(event.target || document.activeElement);
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        if (activeTab() !== "mapping" || state.source === "preview") return;
+        event.preventDefault();
+        saveMap();
+        return;
+      }
+      if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        if (M.mappingReview && typeof M.mappingReview.focusReview === "function") {
+          M.mappingReview.focusReview();
+        }
+      }
+    });
+  }
+
   function wireActions() {
     document.addEventListener("click", function (event) {
       var button = event.target.closest ? event.target.closest("[data-action]") : null;
@@ -190,6 +286,10 @@
         return;
       }
       if (action === "rescan") {
+        if (state.source === "preview") {
+          M.status(M.t("migration-preview-write-blocked", "Preview mode: writes are disabled."), "error");
+          return;
+        }
         setBusy(true);
         M.inventory.rescan().then(function () {
           setBusy(false);
@@ -214,20 +314,33 @@
         return;
       }
       if (action === "save-map") {
-        setBusy(true);
-        M.mapping.save().then(function () {
-          setBusy(false);
-        }).catch(function (error) {
-          setBusy(false);
-          M.status(M.api.describe(error), "error");
-        });
+        saveMap();
         return;
       }
       if (action === "export-map") {
         M.mapping.export();
         return;
       }
+      if (action === "review-changes") {
+        if (M.mappingReview && typeof M.mappingReview.focusReview === "function") {
+          M.mappingReview.focusReview();
+        }
+        return;
+      }
+      if (action === "plan-explain") {
+        var unresolved = M.mapping && typeof M.mapping.changes === "function"
+          ? M.mapping.changes().unresolved.length
+          : 0;
+        if (M.mappingReview && typeof M.mappingReview.openExplain === "function") {
+          M.mappingReview.openExplain("mapping", unresolved ? "warning" : "info");
+        }
+        return;
+      }
       if (action === "import-map") {
+        if (state.source === "preview") {
+          M.status(M.t("migration-preview-write-blocked", "Preview mode: writes are disabled."), "error");
+          return;
+        }
         M.mapping.importFile();
         return;
       }
@@ -250,8 +363,11 @@
       wireInventory();
       wireMapping();
       wireActions();
+      wireKeyboard();
+      applyPreviewState();
       selectTab("inventory");
       return refresh();
-    }
+    },
+    applyPreview: applyPreviewState
   };
 })(window.GBMigration = window.GBMigration || {});

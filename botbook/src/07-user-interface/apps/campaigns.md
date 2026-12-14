@@ -37,14 +37,38 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 
 ### Templates
 
+The channel message-template catalog is the **Templates tab inside Campaigns**;
+there is no standalone Templates app. Each row is a `marketing_templates`
+record with a name, channel, subject, body and optional AI prompt.
+
 | Action | Description |
 |--------|-------------|
-| Design | Visual drag-and-drop editor |
-| Preview | Desktop and mobile preview |
-| Variables | Dynamic content placeholders |
-| Import | Upload HTML template |
-| Gallery | Browse template library |
-| Save | Save as reusable template |
+| Browse | Templates tab, filtered by channel (All, Email, WhatsApp, Social, Bot, Notification) |
+| Search | Filter by template name or body text |
+| Variables | Insert `{{contact.name}}`, `{{contact.email}}`, `{{company}}`, … into the body |
+| Channel tabs | Switch the template channel without leaving the editor |
+| Live preview | Side-by-side rendered preview with synthetic values; unresolved `{{tokens}}` are highlighted before saving |
+| Duplicate | Copy a template and edit the copy |
+| Import / Export | Export the catalog as JSON; import posts each record back |
+| Use in campaign | Prefills the campaign editor with the template channel, subject and body |
+| Impact preview | Before a content change is saved, lists the scheduled campaigns that still send with the template and requires explicit confirmation |
+
+The tab is addressable directly as `/campaigns?tab=templates`. A saved
+`/templates?template=<id>` link (optionally `mode=preview`) redirects to the same
+tab with the template open, and the `app://templates?template_id=<id>` deep link
+resolves there through the retired-app alias.
+
+The editor (`botui/ui/suite/templates/templates-editor.js`,
+`templates-editor-preview.js` and `templates-editor-fullpreview.js`) keeps
+channel tabs, inserts a variable chip at the current caret of the body or
+subject by click, Enter or drag, and renders a live preview beside the form.
+Variables resolve through the shared sample values in
+`templates-editor-preview.js`, scoped to the available-variable catalog; a token
+outside it is marked in the preview and counted as unresolved. The full preview
+opened from a template card resolves the subject and body the same way and
+repeats the unresolved list. The header shows the record's revision
+(`updated_at`) and an "Unsaved changes" marker; a saved campaign keeps the
+template id it was built from. A preview never sends a message.
 
 ### Lists
 
@@ -56,6 +80,28 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 | Export | Download contact lists |
 | Merge | Combine multiple lists |
 | Deduplicate | Remove duplicate contacts |
+
+### Live audience and preview
+
+The campaign workspace keeps the editable message beside a recipient preview.
+Choosing an audience list calls `POST /api/xrm/lists/{id}/preview` and shows the
+**eligible** count next to the count **excluded by consent**, plus the first
+five eligible recipients. The count is recalculated whenever the list changes
+and is stored with the draft as `metrics.list_id` and `metrics.audience`.
+
+Validation is inline, not a browser alert:
+
+| Condition | Effect |
+|---|---|
+| Empty message content | Scheduling is blocked; the draft still saves |
+| Preview denied (401/403) | Scheduling is blocked |
+| Preview unavailable | Scheduling is blocked until the service returns |
+| Approval exists and the subject, body or list changed | *Approval out of date* — scheduling is blocked until a new review is requested |
+
+Publishing a campaign requires an explicit **live delivery** confirmation; the
+editor preview is the only test surface. Errors keep the draft and the dialog
+open, and the contextual Chat handoff passes only the campaign revision and
+aggregate audience counts (never recipient addresses).
 
 ### Analytics
 
@@ -160,20 +206,23 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/crm/campaigns` | GET | List all campaigns |
-| `/api/crm/campaigns` | POST | Create new campaign |
-| `/api/crm/campaigns/:id` | GET | Get campaign details |
-| `/api/crm/campaigns/:id` | PATCH | Update campaign |
-| `/api/crm/campaigns/:id` | DELETE | Delete campaign |
-| `/api/crm/campaigns/:id/send` | POST | Send/Schedule campaign |
-| `/api/crm/campaigns/:id/pause` | POST | Pause campaign |
-| `/api/crm/campaigns/:id/resume` | POST | Resume campaign |
-| `/api/crm/campaigns/:id/stats` | GET | Get campaign analytics |
-| `/api/crm/campaigns/:id/contacts` | GET | Get campaign contacts |
-| `/api/crm/campaigns/templates` | GET | List templates |
-| `/api/crm/campaigns/templates` | POST | Create template |
-| `/api/crm/lists` | GET | List contact lists |
-| `/api/crm/lists` | POST | Create contact list |
+| `/api/xrm/campaigns` | GET | List all campaigns |
+| `/api/xrm/campaigns` | POST | Create new campaign |
+| `/api/xrm/campaigns/:id` | GET | Get campaign details |
+| `/api/xrm/campaigns/:id` | PUT | Update campaign |
+| `/api/xrm/campaigns/:id` | DELETE | Delete campaign |
+| `/api/xrm/campaigns/:id/send` | POST | Send/Schedule campaign |
+| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels |
+| `/api/xrm/campaigns/:id/control/:action` | POST | Pause, resume or stop the campaign |
+| `/api/xrm/campaigns/:id/recipients` | GET | Get campaign recipients |
+| `/api/xrm/metrics/campaign/:id` | GET | Get campaign analytics |
+| `/api/xrm/templates` | GET | List message templates (Templates tab) |
+| `/api/xrm/templates` | POST | Create a message template |
+| `/api/xrm/templates/:id` | PUT | Update a message template |
+| `/api/xrm/templates/:id` | DELETE | Delete a message template |
+| `/api/xrm/templates/:id/impact` | GET | Scheduled messages still using the template |
+| `/api/xrm/lists` | GET | List contact lists |
+| `/api/xrm/lists` | POST | Create contact list |
 
 ### Create Campaign Request
 

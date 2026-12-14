@@ -127,6 +127,7 @@ async function loadProjectData(projectId) {
         renderBoardView(tasks);
         renderTimelineView(tasks);
         renderResourceView();
+        if (window.ProjectStatusPanel) window.ProjectStatusPanel.render();
         bindProjectCommentsBadge();
         if (addBtn) addBtn.disabled = false;
         if (exportBtn) exportBtn.disabled = false;
@@ -148,6 +149,9 @@ function assigneeNames(task) {
 async function updateProjectStatus(status) {
     if (!currentProjectId || !status) return;
     if (!projectIsLoaded()) return;
+    // #3509 — the status panel previews open child tasks before a completion
+    // and only writes after acknowledgement; rejected writes keep the project.
+    if (window.ProjectStatusPanel && window.ProjectStatusPanel.requestStatus(status)) return;
     try {
         const resp = await fetch(`/api/projects/${currentProjectId}/status`, {
             method: 'POST',

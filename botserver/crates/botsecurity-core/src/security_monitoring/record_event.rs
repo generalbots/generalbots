@@ -159,10 +159,7 @@ impl SecurityMonitor {
 
         self.record_event(event.clone()).await;
 
-        warn!(
-            "Brute force attack detected for {} from IP {}",
-            key, ip
-        );
+        warn!("Brute force attack detected for {} from IP {}", key, ip);
 
         let alert = SecurityAlert::new(
             AlertSeverity::Critical,
@@ -187,12 +184,7 @@ impl SecurityMonitor {
         Some(alert_with_user)
     }
 
-    async fn check_login_anomalies(
-        &self,
-        user_id: Uuid,
-        ip: &str,
-        location: Option<GeoLocation>,
-    ) {
+    async fn check_login_anomalies(&self, user_id: Uuid, ip: &str, location: Option<GeoLocation>) {
         if !self.config.anomaly_detection_enabled {
             return;
         }

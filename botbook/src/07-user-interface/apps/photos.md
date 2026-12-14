@@ -10,6 +10,7 @@ Photos is a gallery over the images already in your [Drive](./drive.md), with a 
 | Capability | Detail |
 |---|---|
 | **Gallery** | Thumbnails of the images in your Drive, with a lightbox for full-size viewing |
+| **Wallpaper** | Preview a personal photo with fit/fill and position, set it as the desktop background, or undo to the previous background; the image in Drive is never modified |
 | **Open from Drive** | Works on images that live in Drive paths you already have |
 | **Edit** | A lightweight editor for crops and adjustments |
 | **Save** | Save changes in place, or **save a copy** to a Drive path you choose |

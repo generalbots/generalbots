@@ -125,10 +125,13 @@
         }
         var confirmed = false;
         try {
-            confirmed = window.confirm(t(
+            var question = t(
                 "integrations-jobs-conflict-confirm",
                 "Replace the provider copy with the GB copy? The provider version must still be the one shown."
-            ));
+            );
+            confirmed = (window.GBModal && typeof window.GBModal.confirm === "function")
+                ? await window.GBModal.confirm(question, { destructive: true })
+                : false;
         } catch (error) {
             confirmed = false;
         }
@@ -229,10 +232,11 @@
         }
         var value = "";
         try {
-            value = window.prompt(
-                t("integrations-jobs-schedule-prompt", "cron: minute hour day month weekday, every:minutes or once:RFC3339"),
-                job.schedule || "every:1440"
-            ) || "";
+            var question = t("integrations-jobs-schedule-prompt", "cron: minute hour day month weekday, every:minutes or once:RFC3339");
+            value = (window.GBModal && typeof window.GBModal.prompt === "function")
+                ? await window.GBModal.prompt(question, job.schedule || "every:1440")
+                : null;
+            value = value || "";
         } catch (ignore) {
             value = "";
         }

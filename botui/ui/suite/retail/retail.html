@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/retail/retail.css?v=3">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
@@ -7,21 +8,39 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/js/entity-chat.js"></script>
+<script src="/suite/retail/retail-metrics.js?v=1"></script>
 <script src="/suite/retail/retail.js?v=2"></script>
+<script src="/suite/retail/retail-workflow.js?v=1"></script>
+<script src="/suite/retail/retail-chat.js?v=1"></script>
+<div id="retail-chat-host" class="retail-chat-host" aria-live="polite"></div>
 
 <div class="gb-app retail-container" data-gb-app="retail">
     <header class="retail-header">
         <h1 data-i18n="retail-management-title">Retail Management</h1>
         <div class="retail-header-actions">
-            <select class="retail-branch-select" id="retail-branch-filter" data-retail-filter="branch">
-                <option value="all" data-i18n="retail-all-branches">All Branches</option>
-                <option value="1" data-i18n="retail-branch-downtown">Branch 1 — Downtown</option>
-                <option value="2" data-i18n="retail-branch-mall">Branch 2 — Mall</option>
-                <option value="3" data-i18n="retail-branch-outlet">Branch 3 — Outlet</option>
-            </select>
+            <label class="retail-scope-field">
+                <span data-i18n="retail-branches-tab">Branch</span>
+                <select class="retail-branch-select" id="retail-branch-filter" data-retail-filter="branch" disabled>
+                    <option value="" data-i18n="label-loading">Loading...</option>
+                </select>
+            </label>
+            <label class="retail-scope-field">
+                <span data-i18n="retail-filter-period">Period</span>
+                <select id="retail-period-filter" data-retail-filter="period">
+                    <option value="today" data-i18n="retail-period-today">Today</option>
+                    <option value="7d" data-i18n="retail-period-7d">Last 7 days</option>
+                    <option value="30d" data-i18n="retail-period-30d">Last 30 days</option>
+                </select>
+            </label>
+            <button type="button" class="gb-entity-chat-trigger" data-retail-action="ask-chat"
+                    data-i18n="retail-ask-chat" data-i18n-aria-label="retail-ask-chat">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/></svg>
+                <span data-i18n="retail-ask-chat">Ask about stock</span>
+            </button>
             <button type="button" class="retail-btn" data-retail-action="load-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
-                Refresh
+                <span data-i18n="action-refresh">Refresh</span>
             </button>
         </div>
     </header>
@@ -55,6 +74,7 @@
                 </div>
                 <div class="retail-card">
                     <h3 data-i18n="retail-stock-alerts">Stock Alerts</h3>
+                    <p class="retail-scope-note" id="retail-alerts-scope" data-i18n="retail-alerts-scope">Stock warnings follow the selected branch and period.</p>
                     <div id="stock-alerts"><div class="retail-empty" data-i18n="label-loading">Loading...</div></div>
                 </div>
             </div>
@@ -77,9 +97,11 @@
 
         <div class="retail-panel" id="panel-stock" role="tabpanel" aria-labelledby="retail-tab-stock" hidden>
             <div class="retail-search">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input type="text" id="stock-search" data-i18n-placeholder="retail-placeholder-stock-search" data-retail-input="stock-search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                <input type="text" id="stock-search" data-i18n-placeholder="retail-placeholder-stock-search" data-i18n-aria-label="action-search" data-retail-input="stock-search">
             </div>
+            <p class="retail-scope-note" id="retail-stock-scope" role="status" aria-live="polite"></p>
+            <button type="button" class="retail-btn" id="retail-alerts-back" data-retail-action="back-to-alerts" hidden data-i18n="retail-back-to-alerts">Back to stock alerts</button>
             <div class="retail-table-wrapper">
                 <table class="retail-table">
                     <thead><tr><th>SKU</th><th>Product</th><th>Branch</th><th>On Hand</th><th>Reserved</th><th>Available</th><th>Min</th><th>Status</th><th data-i18n="app-goals-name">Goals</th></tr></thead>

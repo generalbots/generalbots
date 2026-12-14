@@ -1,26 +1,17 @@
 use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
-use diesel::{OptionalExtension, RunQueryDsl};
-use serde::Deserialize;
+use diesel::OptionalExtension;
 use uuid::Uuid;
 
 use super::conversation;
 use super::{
-    api_error, append_event, load_queue, queue_conn, self_agent, set_agent_load, ApiError,
-    QueueEntry, QueueRow, ResolveRequest, TranscriptRow, OPEN_STATUSES, PRIORITY_RANK,
-    QUEUE_SELECT,
+    api_error, append_event, load_queue, owned_entry, queue_conn, self_agent, self_agent_id,
+    set_agent_load, ApiError, QueueEntry, QueueRow, ResolveRequest, TranscriptRow, OPEN_STATUSES,
+    PRIORITY_RANK, QUEUE_SELECT,
 };
 use crate::auth::require_actor;
-
-#[derive(Debug, Deserialize)]
-pub struct TransferRequest {
-    pub agent_id: Uuid,
-    #[serde(default)]
-    pub reason: Option<String>,
-    #[serde(default)]
-    pub notes: Option<String>,
-}
+use diesel::RunQueryDsl;
 
 /// `GET /api/handoff/queue` — open handoffs only, newest wait first within
 /// priority. Completed rows are kept as history (the transcript tab), never
@@ -38,10 +29,15 @@ pub async fn list_queue(
         .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
         .load(&mut conn)
         .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load queue: {e}")))?;
+    let self_id = self_agent_id(&mut conn, &actor)?;
     let now = Utc::now();
     Ok(Json(
         rows.into_iter()
-            .map(|row| QueueEntry::from_row(row, now))
+            .map(|row| {
+                let mut entry = QueueEntry::from_row(row, now);
+                entry.owned_by_me = self_id.is_some() && entry.agent_id == self_id;
+                entry
+            })
             .collect(),
     ))
 }
@@ -49,6 +45,11 @@ pub async fn list_queue(
 /// `POST /api/handoff/queue/:id/claim` — the signed-in agent takes the
 /// conversation. The seat is created on first use so a fresh workspace has a
 /// working "Claim" button instead of an empty agent list.
+///
+/// #3530 — two agents may click Claim at the same time. The first statement is
+/// a single conditional UPDATE, so only one request can win; the loser gets a
+/// 409 and reloads the queue with the confirmed owner instead of silently
+/// stealing the conversation.
 pub async fn claim_item(
     headers: HeaderMap,
     Path(id): Path<String>,
@@ -61,90 +62,73 @@ pub async fn claim_item(
 
     if row.agent_id == Some(agent.id) && matches!(row.status.as_str(), "assigned" | "accepted") {
         return Ok(Json(serde_json::json!({
-            "queue": QueueEntry::from_row(row, Utc::now()),
+            "queue": owned_entry(row, Utc::now(), true),
             "agent_id": agent.id,
             "already_claimed": true,
         })));
     }
 
-    set_agent_load(&mut conn, row.agent_id, -1)?;
-    set_agent_load(&mut conn, Some(agent.id), 1)?;
-    assign(
+    if row.agent_id.is_some() && row.agent_id != Some(agent.id) {
+        return Err(claim_conflict(&mut conn, actor.branch_id, id));
+    }
+
+    let sql = format!(
+        "UPDATE handoff_queue SET status = 'accepted', agent_id = $3, \
+         first_response_seconds = COALESCE(first_response_seconds, \
+             GREATEST(0, EXTRACT(EPOCH FROM (NOW() - waiting_since))::BIGINT)), \
+         updated_at = NOW() \
+         WHERE id = $1 AND branch_id = $2 AND status IN {OPEN_STATUSES} \
+           AND (agent_id IS NULL OR agent_id = $3) RETURNING id"
+    );
+    let won = diesel::sql_query(sql)
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
+        .bind::<diesel::sql_types::Uuid, _>(agent.id)
+        .get_result::<IdRow>(&mut conn)
+        .optional()
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("claim handoff: {e}")))?;
+    if won.is_none() {
+        return Err(claim_conflict(&mut conn, actor.branch_id, id));
+    }
+
+    if row.agent_id != Some(agent.id) {
+        set_agent_load(&mut conn, row.agent_id, -1)?;
+        set_agent_load(&mut conn, Some(agent.id), 1)?;
+    }
+    append_event(
         &mut conn,
-        actor.branch_id,
         id,
-        agent.id,
-        "accepted",
         "claimed",
-        serde_json::json!({ "agent_id": agent.id, "email": actor.email }),
+        &serde_json::json!({ "agent_id": agent.id, "email": actor.email }),
         actor.user_id,
     )?;
 
     let updated = load_queue(&mut conn, actor.branch_id, id)?
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "handoff not found after claim"))?;
     Ok(Json(serde_json::json!({
-        "queue": QueueEntry::from_row(updated, Utc::now()),
+        "queue": owned_entry(updated, Utc::now(), true),
         "agent_id": agent.id,
         "claimed": true,
     })))
 }
 
-/// `POST /api/handoff/transfer/:id` — assigns the conversation to another
-/// agent. #3438: the queue row is kept (status `assigned`), the assignee and
-/// the agent load are persisted, and the transfer is recorded as an event.
-pub async fn transfer_item(
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    Json(req): Json<TransferRequest>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let actor = require_actor(&headers)?;
-    let id = parse_id(&id)?;
-    let mut conn = queue_conn()?;
-    let row = open_row(&mut conn, actor.branch_id, id)?;
-
-    let target = diesel::sql_query(
-        "SELECT id FROM handoff_agents WHERE id = $1 AND branch_id = $2 LIMIT 1",
+fn claim_conflict(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    id: Uuid,
+) -> (StatusCode, String) {
+    let owner = load_queue(conn, branch, id)
+        .ok()
+        .flatten()
+        .and_then(|row| {
+            row.agent_name
+                .or_else(|| row.agent_id.map(|agent_id| agent_id.to_string()))
+        })
+        .unwrap_or_else(|| "another agent".to_string());
+    (
+        StatusCode::CONFLICT,
+        format!("this conversation is already owned by {owner}; reload the queue to see its state"),
     )
-    .bind::<diesel::sql_types::Uuid, _>(req.agent_id)
-    .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
-    .get_result::<IdRow>(&mut conn)
-    .optional()
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load agent: {e}")))?
-    .ok_or_else(|| {
-        api_error(
-            StatusCode::NOT_FOUND,
-            format!("agent {} does not exist in this workspace", req.agent_id),
-        )
-    })?;
-
-    if row.agent_id != Some(target.id) {
-        set_agent_load(&mut conn, row.agent_id, -1)?;
-        set_agent_load(&mut conn, Some(target.id), 1)?;
-    }
-    assign(
-        &mut conn,
-        actor.branch_id,
-        id,
-        target.id,
-        "assigned",
-        "assigned",
-        serde_json::json!({
-            "agent_id": target.id,
-            "reason": req.reason,
-            "notes": req.notes,
-            "from_agent_id": row.agent_id,
-        }),
-        actor.user_id,
-    )?;
-
-    let updated = load_queue(&mut conn, actor.branch_id, id)?
-        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "handoff not found after transfer"))?;
-    Ok(Json(serde_json::json!({
-        "transferred": true,
-        "queue": QueueEntry::from_row(updated, Utc::now()),
-        "agent_id": target.id,
-        "notes": req.notes,
-    })))
 }
 
 /// `POST /api/handoff/queue/:id/resolve` — closes the conversation, stores the
@@ -181,27 +165,25 @@ pub async fn resolve_item(
         .filter(|value| !value.is_empty())
         .unwrap_or("resolved")
         .to_string();
-    let snapshot = serde_json::to_value(
-        history
-            .iter()
-            .map(|message| {
-                serde_json::json!({
-                    "role": message.role,
-                    "author": message.author,
-                    "content": message.content,
-                    "created_at": message.created_at,
-                })
+    let snapshot = serde_json::to_string(&history
+        .iter()
+        .map(|message| {
+            serde_json::json!({
+                "role": message.role,
+                "author": message.author,
+                "content": message.content,
+                "created_at": message.created_at,
             })
-            .collect::<Vec<_>>(),
-    )
-    .unwrap_or_else(|_| serde_json::json!([]));
+        })
+        .collect::<Vec<_>>())
+    .unwrap_or_else(|_| "[]".to_string());
 
     let transcript_id = Uuid::new_v4();
     diesel::sql_query(
         "INSERT INTO handoff_transcripts (id, session_id, handoff_id, customer, agent, channel, \
          duration_seconds, first_response_seconds, messages, outcome, notes, messages_json, \
          created_at, branch_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)",
     )
     .bind::<diesel::sql_types::Uuid, _>(transcript_id)
     .bind::<diesel::sql_types::Uuid, _>(row.session_id.unwrap_or(Uuid::nil()))
@@ -214,7 +196,7 @@ pub async fn resolve_item(
     .bind::<diesel::sql_types::BigInt, _>(history.len() as i64)
     .bind::<diesel::sql_types::Text, _>(&outcome)
     .bind::<diesel::sql_types::Text, _>(req.notes.as_deref().unwrap_or(""))
-    .bind::<diesel::sql_types::Jsonb, _>(&snapshot)
+    .bind::<diesel::sql_types::Text, _>(snapshot.as_str())
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
     .execute(&mut conn)
@@ -315,7 +297,7 @@ struct IdRow {
     id: Uuid,
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
+pub(super) fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
     Uuid::parse_str(raw).map_err(|_| {
         api_error(
             StatusCode::BAD_REQUEST,
@@ -324,7 +306,7 @@ fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
     })
 }
 
-fn open_row(
+pub(super) fn open_row(
     conn: &mut diesel::PgConnection,
     branch: Uuid,
     id: Uuid,
@@ -345,27 +327,4 @@ fn open_row(
     Ok(row)
 }
 
-fn assign(
-    conn: &mut diesel::PgConnection,
-    branch: Uuid,
-    id: Uuid,
-    agent_id: Uuid,
-    status: &str,
-    event: &str,
-    payload: serde_json::Value,
-    actor_id: Option<Uuid>,
-) -> Result<(), ApiError> {
-    diesel::sql_query(
-        "UPDATE handoff_queue SET status = $1, agent_id = $2, \
-         first_response_seconds = COALESCE(first_response_seconds, \
-             GREATEST(0, EXTRACT(EPOCH FROM (NOW() - waiting_since))::BIGINT)), \
-         updated_at = NOW() WHERE id = $3 AND branch_id = $4",
-    )
-    .bind::<diesel::sql_types::Text, _>(status)
-    .bind::<diesel::sql_types::Uuid, _>(agent_id)
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(conn)
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("assign handoff: {e}")))?;
-    append_event(conn, id, event, &payload, actor_id)
-}
+

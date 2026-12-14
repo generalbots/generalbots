@@ -71,3 +71,31 @@ approvals-label-due = Срок
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = Нет прав: { $error }. Согласование по-прежнему ожидает решения — ничего не изменено.
+
+approvals-due-overdue = Просрочено
+approvals-due-today = Срок сегодня
+approvals-due-week = Срок на этой неделе
+approvals-due-later = Срок позже
+approvals-due-none = Без срока
+approvals-revision-title = Редакция документа
+approvals-route-title = Маршрут согласования
+approvals-route-empty = У этого согласования ещё нет маршрута.
+approvals-revision-loading = Сравнение редакции документа…
+approvals-revision-no-document = У этого запроса нет ссылки на документ для сравнения.
+approvals-revision-no-selection = Выберите согласование, чтобы сравнить редакцию документа.
+approvals-revision-denied = Нет прав на чтение этой редакции документа.
+approvals-revision-unavailable = Не удалось прочитать редакцию. Согласование доступно, но сначала сравните.
+approvals-revision-match = Редакция совпадает
+approvals-revision-mismatch = Редакция изменена
+approvals-revision-current = Текущая
+approvals-revision-blocked = Документ изменён после создания маршрута. Утверждение, запрос изменений и подпись заблокированы; запросите новое сравнение.
+approvals-revision-first = Первое сравнение в этой сессии. Следующее внешнее изменение появится здесь.
+approvals-revision-diff = Изменения с последнего сравнения
+approvals-revision-refresh = Обновить сравнение
+approvals-revision-reviewed = Я просмотрел эту редакцию
+approvals-revision-marked = База сравнения обновлена до просмотренной редакции.
+approvals-revision-fetched = Сравнено {time}
+approvals-stale-blocked = Редакция документа изменилась. Сравните новую редакцию перед утверждением, подписью или публикацией.
+approvals-chat-question = Суммируйте изменения и открытые условия.
+approvals-chat-context = Согласование {title} ({id}), документ {doc}, редакция {revision}, статус {status}. Право подписи или решения остаётся в приложении.
+approvals-impact = Утвердить продвигает маршрут; Запросить изменения возвращает владельцу; Делегировать переназначает текущий шаг. Каждое решение подписывается.

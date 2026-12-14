@@ -1,286 +1,450 @@
 (function () {
     "use strict";
 
-    const root = document.querySelector('[data-gb-app="workspace"]');
-    if (!root || root.dataset.editorReady) return;
-    root.dataset.editorReady = "true";
-    const find = selector => root.querySelector(selector);
-    const title = find("#page-title");
-    const editor = find("#page-content");
-    const blocks = find("#blocks-container");
-    const star = find("#favorite-page-btn");
-    const sidebar = find(".workspace-sidebar");
-    const modal = find("#workspace-modal");
-    const menu = find("#slash-menu");
-    const tree = find("#page-tree");
-    const status = find("#page-save-status");
-    const t = (key, fallback) => window.gbT ? window.gbT(key, fallback) : fallback;
-    const endpoint = id => "/api/ui/pages/" + encodeURIComponent(id) + "/editor";
-    let current = null;
-    let selection = 0;
-    let changes = {};
-    let writing = null;
-    let timer;
-    let commandTarget;
-    let records = [];
-
-    function announce(text) {
-        status.textContent = text;
-        find("#empty-state p").textContent = text;
+    function wsT(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
 
-    function refresh(includeTree) {
-        if (!root.isConnected || !window.htmx) return;
-        const hosts = [find("#recent-pages"), find("#favorite-pages")];
-        if (includeTree) hosts.push(tree);
-        for (const host of hosts) {
-            window.htmx.ajax("GET", host.getAttribute("hx-get"), { target: host, swap: "innerHTML" });
+    var currentPageId = null;
+    var currentBlocks = [];
+    var saveTimer = null;
+
+    function status(text) {
+        var host = document.getElementById("page-save-status");
+        if (!host) return;
+        host.textContent = text;
+        if (text) {
+            setTimeout(function () {
+                if (host.textContent === text) host.textContent = "";
+            }, 2500);
         }
     }
 
-    function highlight() {
-        root.querySelectorAll(".page-title[data-page-id]").forEach(link => {
-            link.classList.toggle("active", link.dataset.pageId === current);
-        });
+    function showEmptyBlocks() {
+        var container = document.getElementById("blocks-container");
+        if (!container) return;
+        container.innerHTML =
+            '<div class="empty-page"><p>' + wsT("workspace-empty-command-hint", "Press / for commands or start typing...") + "</p></div>";
     }
 
-    function render(data) {
-        blocks.replaceChildren();
-        records = data.length ? data : [{ type: "text", content: "" }];
-        records.forEach((block, index) => {
-            const item = document.createElement("div");
-            const content = block.content;
-            item.className = "block block-" + (block.block_type || block.type || "text");
-            item.dataset.blockIndex = index;
-            item.dataset.placeholder = t("workspace-start-typing", "Start typing…");
-            // Preserve structured REST blocks and their annotations. Editing
-            // adjacent plain text must never stringify a media or rich block.
-            if (typeof content === "string") {
-                item.setAttribute("contenteditable", "plaintext-only");
-                item.textContent = content;
-            } else {
-                item.textContent = content?.text?.segments?.map(s => s.text).join("") ||
-                    content?.code || content?.caption || content?.url || block.block_type || "";
+    function blockType(block) {
+        if (!block) return "text";
+        if (block.type) return String(block.type);
+        if (block.block_type) return String(block.block_type);
+        if (block.content && typeof block.content === "object" && block.content.type) return String(block.content.type);
+        return "text";
+    }
+
+    function textOfRich(rich) {
+        if (!rich || !Array.isArray(rich.segments)) return "";
+        return rich.segments.map(function (segment) {
+            return (segment && segment.text) || "";
+        }).join("");
+    }
+
+    function blockText(block) {
+        if (!block) return "";
+        if (typeof block.content === "string") return block.content;
+        var content = block.content;
+        if (!content || typeof content !== "object") return "";
+        if (content.type === "text") return textOfRich(content.text);
+        if (content.type === "callout") return textOfRich(content.text);
+        if (content.type === "code") return content.code || "";
+        if (content.type === "toggle") return textOfRich(content.title);
+        if (content.type === "media") return content.caption || content.url || content.src || "";
+        if (content.type === "embed") return content.url || "";
+        if (content.type === "checklist") {
+            return (content.items || []).map(function (item) {
+                return textOfRich(item && item.text);
+            }).filter(Boolean).join("\n");
+        }
+        if (content.type === "table") {
+            return (content.rows || []).length + " " + wsT("workspace-table-rows", "rows");
+        }
+        return "";
+    }
+
+    // #3456 — only rich/text blocks are contenteditable. Media, tables and
+    // checklists keep their original JSON untouched so an edit never turns
+    // them into an empty paragraph.
+    function isTextBlock(block) {
+        var type = blockType(block);
+        return [
+            "text", "paragraph", "heading1", "heading_1", "heading2", "heading_2",
+            "heading3", "heading_3", "quote", "callout", "code", "toggle",
+            "bulleted_list", "bulletedlist", "numbered_list", "numberedlist"
+        ].indexOf(type) !== -1;
+    }
+
+    function mediaUrl(block) {
+        if (!block) return "";
+        var content = block.content;
+        if (content && typeof content === "object") {
+            if (content.url) return String(content.url);
+            if (content.src) return String(content.src);
+        }
+        if (typeof content === "string" && /^(https?:|\/|data:|blob:)/i.test(content)) return content;
+        return block.url || block.src || "";
+    }
+
+    function blockNode(block, index) {
+        var type = blockType(block);
+        var item = document.createElement("div");
+        item.className = "block block-" + type;
+        item.dataset.blockIndex = String(index);
+        var url = mediaUrl(block);
+        var caption = block && block.content && typeof block.content === "object"
+            ? (block.content.caption || "") : "";
+        if (type === "image" || (url && /^image\//i.test(type))) {
+            var img = document.createElement("img");
+            img.src = url;
+            img.alt = caption || wsT("workspace-media-alt", "Media");
+            item.appendChild(img);
+            if (caption) item.appendChild(document.createTextNode(caption));
+            return item;
+        }
+        if (type === "video") {
+            var video = document.createElement("video");
+            video.src = url;
+            video.controls = true;
+            item.appendChild(video);
+            return item;
+        }
+        if (type === "file" || type === "embed" || type === "bookmark") {
+            var link = document.createElement("a");
+            link.href = url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = caption || url || wsT("workspace-media-alt", "Media");
+            item.appendChild(link);
+            return item;
+        }
+        if (!isTextBlock(block)) {
+            item.textContent = blockText(block) || caption;
+            item.setAttribute("data-block-opaque", "1");
+            return item;
+        }
+        item.setAttribute("contenteditable", "true");
+        item.setAttribute("data-placeholder", wsT("workspace-start-typing", "Start typing…"));
+        item.textContent = blockText(block);
+        return item;
+    }
+
+    function renderBlocks(blocks) {
+        var container = document.getElementById("blocks-container");
+        if (!container) return;
+        container.innerHTML = "";
+        currentBlocks = Array.isArray(blocks) ? blocks.slice() : [];
+        if (currentBlocks.length === 0) {
+            currentBlocks.push({ type: "text", content: "" });
+        }
+        var list = document.createElement("div");
+        list.className = "blocks";
+        currentBlocks.forEach(function (block, index) {
+            list.appendChild(blockNode(block, index));
+        });
+        container.appendChild(list);
+    }
+
+    function updateRichText(rich, text) {
+        var segments = rich && Array.isArray(rich.segments) ? rich.segments.slice() : [];
+        if (!segments.length) return { segments: [{ text: text, annotations: {} }] };
+        segments[0] = Object.assign({}, segments[0], { text: text });
+        for (var i = 1; i < segments.length; i += 1) {
+            segments[i] = Object.assign({}, segments[i], { text: "" });
+        }
+        return Object.assign({}, rich, { segments: segments });
+    }
+
+    function collectBlocks() {
+        var nodes = document.querySelectorAll("#blocks-container .block");
+        if (!nodes.length) return currentBlocks;
+        var blocks = currentBlocks.slice();
+        nodes.forEach(function (node, index) {
+            var original = blocks[index] || { type: "text", content: "" };
+            if (!isTextBlock(original) || node.querySelector("img, video, a")) {
+                blocks[index] = original;
+                return;
             }
-            blocks.appendChild(item);
-        });
-    }
-
-    async function write(id, patch) {
-        const body = JSON.stringify(patch);
-        const response = await fetch(endpoint(id), {
-            method: "PUT", credentials: "same-origin",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body, keepalive: body.length < 16000,
-        });
-        if (!response.ok || !(await response.json()).ok) throw new Error("Save failed");
-    }
-
-    // Each save owns a page id and an immutable snapshot. A failed write
-    // leaves the edits pending and blocks navigation until retry succeeds.
-    async function flush() {
-        clearTimeout(timer);
-        if (writing) return writing;
-        if (!current || !Object.keys(changes).length) return true;
-        const id = current;
-        writing = (async () => {
-            let reload = false;
-            while (Object.keys(changes).length) {
-                const patch = changes;
-                changes = {};
-                try {
-                    await write(id, patch);
-                    reload ||= "title" in patch || "favorite" in patch;
-                } catch {
-                    changes = { ...patch, ...changes };
-                    announce(t("workspace-save-failed", "Save failed"));
-                    return false;
+            var text = node.textContent || "";
+            if (text === blockText(original)) {
+                blocks[index] = original;
+                return;
+            }
+            var content = original.content;
+            if (content && typeof content === "object") {
+                if (content.type === "text") {
+                    content = Object.assign({}, content, { text: updateRichText(content.text, text) });
+                } else if (content.type === "callout") {
+                    content = Object.assign({}, content, { text: updateRichText(content.text, text) });
+                } else if (content.type === "toggle") {
+                    content = Object.assign({}, content, { title: updateRichText(content.title, text) });
+                } else if (content.type === "code") {
+                    content = Object.assign({}, content, { code: text });
+                } else {
+                    content = original.content;
                 }
+            } else {
+                content = text;
             }
-            announce(t("workspace-saved", "Saved"));
-            if (reload) refresh(true);
-            return true;
-        })().finally(() => { writing = null; });
-        return writing;
-    }
-
-    root.gbBeforeClose = flush;
-
-    function edit(patch) {
-        Object.assign(changes, patch);
-        status.textContent = "…";
-        clearTimeout(timer);
-        timer = setTimeout(flush, 450);
-    }
-
-    function toggleSidebar(open) {
-        sidebar.classList.toggle("open", open);
-        find(".workspace-mobile-toggle").setAttribute("aria-expanded", String(open));
-    }
-
-    function favorite(on) {
-        star.setAttribute("aria-pressed", String(on));
-        star.dataset.favorite = String(on);
-        star.textContent = on ? "★" : "☆";
-    }
-
-    async function openWorkspacePage(id) {
-        if (!id) return;
-        const request = ++selection;
-        editor.inert = true;
-        toggleSidebar(false);
-        menu.classList.add("hidden");
-        try {
-            if (!(await flush()) || request !== selection || id === current) return;
-            const response = await fetch(endpoint(id), {
-                credentials: "same-origin", headers: { Accept: "application/json" },
+            blocks[index] = Object.assign({}, original, {
+                type: original.type || original.block_type || "text",
+                content: content,
             });
-            if (!response.ok) throw new Error("Open failed");
-            const page = await response.json();
-            if (request !== selection || !root.isConnected) return;
-            if (page.id !== id || !Array.isArray(page.blocks)) throw new Error("Invalid page");
-            render(page.blocks);
-            current = id;
-            editor.scrollTop = 0;
-            editor.hidden = false;
-            find("#empty-state").hidden = true;
-            title.value = page.title || t("workspace-untitled", "Untitled");
-            favorite(Boolean(page.favorite));
-            announce(t("workspace-opened", "Opened"));
-            highlight();
-            refresh(false);
-        } catch {
-            if (request === selection) announce(t("workspace-open-failed", "Could not open page"));
-        } finally {
-            if (request === selection) editor.inert = false;
-        }
+        });
+        return blocks;
     }
 
-    function selectFirst() {
-        const first = tree.querySelector(".page-title[data-page-id]");
-        if (!current && !editor.inert && first) openWorkspacePage(first.dataset.pageId);
-        highlight();
+    function updateFavorite(favorite) {
+        var button = document.getElementById("favorite-page-btn");
+        if (!button) return;
+        button.dataset.favorite = favorite ? "true" : "false";
+        button.textContent = favorite ? "★" : "☆";
+        button.setAttribute("aria-pressed", favorite ? "true" : "false");
     }
 
-    async function archive(id, trashed) {
-        if (trashed && !window.confirm(t("workspace-trash", "Trash") + "?")) return;
-        const request = ++selection;
-        editor.inert = true;
-        try {
-            if (!(await flush()) || request !== selection) return;
-            await write(id, { trashed });
-            if (trashed && current === id) {
-                current = null;
-                editor.inert = false;
-                editor.hidden = true;
-                find("#empty-state").hidden = false;
-                announce(t("workspace-state-empty-pages-desc", "Create a new page."));
+    function refreshSidebar() {
+        ["recent-pages", "favorite-pages"].forEach(function (id) {
+            var host = document.getElementById(id);
+            if (host && window.htmx) {
+                htmx.ajax("GET", host.getAttribute("hx-get"), {
+                    target: host,
+                    swap: "innerHTML",
+                });
             }
-            find("#search-results").replaceChildren();
-            modal.replaceChildren();
-            if (!trashed) openWorkspacePage(id);
-            refresh(true);
-        } catch {
-            announce(t("workspace-save-failed", "Save failed"));
-        } finally {
-            if (selection === request) editor.inert = false;
+        });
+    }
+
+    function openWorkspacePage(pageId) {
+        if (!pageId) return;
+        currentPageId = pageId;
+        document.querySelectorAll(".page-title").forEach(function (link) {
+            link.classList.toggle("active", link.dataset.pageId === pageId);
+        });
+        fetch("/api/ui/pages/" + encodeURIComponent(pageId) + "/editor", {
+            credentials: "same-origin",
+            headers: { Accept: "application/json" },
+        })
+            .then(function (response) {
+                if (!response.ok) throw new Error(wsT("workspace-open-failed", "Could not open page"));
+                return response.json();
+            })
+            .then(function (page) {
+                var title = document.getElementById("page-title");
+                if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
+                renderBlocks(page.blocks || []);
+                updateFavorite(Boolean(page.favorite));
+                status(wsT("workspace-opened", "Opened"));
+                refreshSidebar();
+            })
+            .catch(function () {
+                status(wsT("workspace-open-failed", "Could not open page"));
+            });
+    }
+
+    function savePage(payload) {
+        if (!currentPageId) return Promise.resolve();
+        return fetch("/api/ui/pages/" + encodeURIComponent(currentPageId) + "/editor", {
+            method: "PUT",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload),
+        }).then(function (response) {
+            if (!response.ok) throw new Error(wsT("workspace-save-failed", "Save failed"));
+            status(wsT("workspace-saved", "Saved"));
+            return response.json();
+        });
+    }
+
+    function scheduleBlockSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () {
+            saveTimer = null;
+            savePage({ blocks: collectBlocks() }).catch(function () {
+                status(wsT("workspace-save-failed", "Save failed"));
+            });
+        }, 600);
+    }
+
+    // Tree moves flush any debounced block edit first, so the move never races
+    // a pending save and the server can keep writing placement columns only (#3550).
+    function flushPendingSave() {
+        if (!saveTimer) return Promise.resolve();
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        return savePage({ blocks: collectBlocks() }).catch(function () {
+            status(wsT("workspace-save-failed", "Save failed"));
+            var error = new Error("save-failed");
+            error.code = "save-failed";
+            throw error;
+        });
+    }
+
+    function refreshPageTree() {
+        var host = document.getElementById("page-tree");
+        if (!host || !window.htmx) return;
+        htmx.ajax("GET", host.getAttribute("hx-get"), {
+            target: host,
+            swap: "innerHTML",
+        });
+    }
+
+    document.addEventListener("click", function (e) {
+        var link = e.target.closest(".page-title[data-page-id]");
+        if (link) {
+            e.preventDefault();
+            openWorkspacePage(link.dataset.pageId);
+            return;
+        }
+
+        var titleNode = e.target.closest(".page-row");
+        if (titleNode && !e.target.closest("button")) {
+            var id = titleNode.querySelector(".page-title[data-page-id]");
+            if (id) openWorkspacePage(id.dataset.pageId);
+        }
+    });
+
+    function initWorkspace() {
+        var title = document.getElementById("page-title");
+        if (title) {
+            title.addEventListener("blur", function () {
+                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }).catch(function () {
+                    status(wsT("workspace-save-failed", "Save failed"));
+                });
+            });
+            title.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    title.blur();
+                }
+            });
+        }
+
+        var favoriteBtn = document.getElementById("favorite-page-btn");
+        if (favoriteBtn) {
+            favoriteBtn.addEventListener("click", function () {
+                var next = favoriteBtn.dataset.favorite !== "true";
+                updateFavorite(next);
+                savePage({ favorite: next })
+                    .then(refreshSidebar)
+                    .catch(function () {
+                        updateFavorite(!next);
+                        status(wsT("workspace-save-failed", "Save failed"));
+                    });
+            });
+        }
+
+        var blocksContainer = document.getElementById("blocks-container");
+        if (blocksContainer) {
+            blocksContainer.addEventListener("keydown", function (e) {
+                if (e.key === "/") {
+                    var slashMenu = document.getElementById("slash-menu");
+                    if (slashMenu) slashMenu.classList.remove("hidden");
+                }
+                if (e.key === "Escape") {
+                    var slashMenu = document.getElementById("slash-menu");
+                    if (slashMenu) slashMenu.classList.add("hidden");
+                }
+            });
+            blocksContainer.addEventListener("input", function (e) {
+                if (e.target.classList.contains("block")) scheduleBlockSave();
+            });
+            blocksContainer.addEventListener("blur", function (e) {
+                if (e.target.classList.contains("block")) scheduleBlockSave();
+            }, true);
+        }
+
+        var newPageButton = document.getElementById("new-page-btn");
+        if (newPageButton) {
+            newPageButton.addEventListener("htmx:afterRequest", function (e) {
+                if (!e.detail || !e.detail.successful) return;
+                setTimeout(function () {
+                    var items = document.querySelectorAll("#page-tree .page-title[data-page-id]");
+                    if (items.length) openWorkspacePage(items[items.length - 1].dataset.pageId);
+                }, 250);
+            });
+        }
+
+        document.body.addEventListener("pageCreated", function (e) {
+            var detail = e.detail || {};
+            var id = detail.id || (detail.value && detail.value.id);
+            if (id) openWorkspacePage(id);
+            refreshSidebar();
+        });
+
+        document.body.addEventListener("htmx:afterSwap", function (e) {
+            if (e.target && e.target.id === "page-tree" && !currentPageId) {
+                var first = e.target.querySelector(".page-title[data-page-id]");
+                if (first) openWorkspacePage(first.dataset.pageId);
+            }
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initWorkspace);
+    } else {
+        initWorkspace();
+    }
+
+    window.openWorkspacePage = openWorkspacePage;
+    window.WorkspaceEditor = {
+        flushSave: flushPendingSave,
+        status: status,
+        refreshTree: refreshPageTree,
+    };
+    window.closeWorkspaceModal = function () {
+        var modal = document.getElementById("workspace-modal");
+        if (modal) modal.innerHTML = "";
+    };
+
+    /* #3596 — the collapsed panel used to hide its meaning behind an
+       aria-hidden icon. The toggle now names the panel, mirrors aria-expanded
+       and keeps the contents out of the focus order while collapsed. */
+    function setMembersPanel(open, focusToggle) {
+        var panel = document.getElementById("members-panel");
+        var toggle = document.getElementById("members-panel-toggle");
+        var content = document.getElementById("members-panel-content");
+        if (!panel || !toggle || !content) return;
+        panel.classList.toggle("collapsed", !open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        content.inert = !open;
+        content.setAttribute("aria-hidden", open ? "false" : "true");
+        if (open) {
+            var heading = document.getElementById("members-panel-title");
+            if (heading) heading.focus();
+        } else if (focusToggle) {
+            toggle.focus();
         }
     }
 
-    title.addEventListener("input", () => {
-        edit({ title: title.value.trim() || t("workspace-untitled", "Untitled") });
-    });
-    title.addEventListener("blur", () => {
-        title.value = title.value.trim() || t("workspace-untitled", "Untitled");
-        flush();
-    });
-    title.addEventListener("keydown", e => { if (e.key === "Enter") title.blur(); });
-    find("#workspace-save").addEventListener("click", flush);
-    star.addEventListener("click", () => {
-        const next = star.dataset.favorite !== "true";
-        favorite(next);
-        edit({ favorite: next });
-        flush();
-    });
-    blocks.addEventListener("input", e => {
-        const node = e.target.closest(".block[contenteditable]");
-        if (!node) return;
-        const index = Number(node.dataset.blockIndex);
-        records = records.slice();
-        records[index] = { ...records[index], content: node.innerText };
-        edit({ blocks: records });
-    });
-    blocks.addEventListener("focusout", flush);
-    blocks.addEventListener("keydown", e => {
-        if (e.key === "/" && !e.target.textContent) {
-            e.preventDefault();
-            commandTarget = e.target;
-            menu.classList.remove("hidden");
+    window.toggleMembersPanel = function () {
+        var panel = document.getElementById("members-panel");
+        if (!panel) return;
+        var open = panel.classList.contains("collapsed");
+        setMembersPanel(open, !open);
+    };
+
+    window.closeMembersPanel = function () {
+        setMembersPanel(false, true);
+    };
+
+    function initMembersPanel() {
+        var toggle = document.getElementById("members-panel-toggle");
+        var close = document.getElementById("members-panel-close");
+        if (toggle) {
+            toggle.addEventListener("click", function (event) {
+                event.preventDefault();
+                window.toggleMembersPanel();
+            });
         }
-    });
-    root.addEventListener("keydown", e => {
-        if (e.key === "Escape") {
-            menu.classList.add("hidden");
-            toggleSidebar(false);
-            modal.replaceChildren();
-        }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-            e.preventDefault();
-            flush();
-        }
-    });
-    root.addEventListener("click", e => {
-        const action = e.target.closest("button, a, .command-item");
-        if (action?.dataset.pageId) {
-            e.preventDefault();
-            openWorkspacePage(action.dataset.pageId);
-        } else if (action?.dataset.trashPage) archive(action.dataset.trashPage, true);
-        else if (action?.dataset.restorePage) archive(action.dataset.restorePage, false);
-        else if (action?.matches(".workspace-mobile-toggle")) toggleSidebar(!sidebar.classList.contains("open"));
-        else if (action?.matches(".panel-toggle")) {
-            action.setAttribute("aria-expanded", String(!find("#members-panel").classList.toggle("collapsed")));
-        } else if (action?.matches("[data-workspace-close]") || e.target === modal) modal.replaceChildren();
-        else if (action?.dataset.command && commandTarget?.isConnected) {
-            const index = Number(commandTarget.dataset.blockIndex);
-            const type = action.dataset.command.slice(1);
-            commandTarget.className = "block block-" + type;
-            records = records.slice();
-            records[index] = { ...records[index], type };
-            edit({ blocks: records });
-            menu.classList.add("hidden");
-            commandTarget.focus();
-        }
-    });
-    root.addEventListener("pageCreated", e => {
-        const id = e.detail?.id || e.detail?.value?.id;
-        modal.replaceChildren();
-        if (id) openWorkspacePage(id);
-        refresh(true);
-    });
-    root.addEventListener("htmx:afterSwap", e => {
-        if (e.target === tree) selectFirst();
-        else highlight();
-    });
-    root.addEventListener("htmx:responseError", () => announce(t("workspace-save-failed", "Save failed")));
-    function beforeUnload(e) {
-        if (!writing && !Object.keys(changes).length) return;
-        flush();
-        e.preventDefault();
-        e.returnValue = "";
+        if (close) close.addEventListener("click", function () { window.closeMembersPanel(); });
+        var panel = document.getElementById("members-panel");
+        if (panel) setMembersPanel(!panel.classList.contains("collapsed"), false);
     }
-    window.addEventListener("beforeunload", beforeUnload);
-    const observer = new MutationObserver(() => {
-        if (root.isConnected) return;
-        observer.disconnect();
-        if (window.openWorkspacePage === openWorkspacePage) {
-            delete window.openWorkspacePage;
-            delete window.closeWorkspaceModal;
-        }
-        window.removeEventListener("beforeunload", beforeUnload);
-        flush();
-    });
-    observer.observe(document.body, { subtree: true, childList: true });
-    window.openWorkspacePage = openWorkspacePage;
-    window.closeWorkspaceModal = () => modal.replaceChildren();
-    selectFirst();
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initMembersPanel);
+    } else {
+        initMembersPanel();
+    }
 })();

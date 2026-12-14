@@ -1,0 +1,54 @@
+/* #3465 — the selection Chat received from the suite, shown above the draft.
+   The draft itself is never replaced; the chip only owns the context line. */
+
+.chat-selection-context {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+  margin: 0 var(--id-space-3, 12px) var(--id-space-1, 4px);
+  padding: 4px 6px 4px var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-left: 2px solid var(--id-accent);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent-soft);
+  font-size: var(--id-text-xs, 10px);
+  color: var(--id-text);
+}
+
+.chat-selection-context[hidden] {
+  display: none;
+}
+
+.chat-selection-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.chat-selection-remove {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-muted);
+  font-family: inherit;
+  font-size: var(--id-text-sm, 12px);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-selection-remove:hover {
+  background: var(--id-fill);
+  color: var(--id-text);
+}
+
+.chat-selection-remove:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}

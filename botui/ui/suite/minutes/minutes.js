@@ -209,4 +209,57 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             });
         return false;
     };
+
+    // #3377 — a meeting deep link (`app://minutes?meeting_id=…`) opens that
+    // meeting's Minutes directly; the historical/unlinked tabs stay reachable
+    // from the tab bar, so nothing becomes undiscoverable. The same entry point
+    // is used by a meeting card's "Open Minutes" button, including when the
+    // Minutes window is already open (the deep link then becomes an event).
+    (function initMeetingDeepLink() {
+        var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        function meetingId(value) {
+            var id = value == null ? "" : String(value).trim();
+            return UUID_RE.test(id) ? id : "";
+        }
+        function openMeeting(value) {
+            var id = meetingId(value);
+            if (!id) return false;
+            var target = document.getElementById("min-content");
+            if (!target) return false;
+            var url = "/suite/minutes/fragments/meeting/" + encodeURIComponent(id);
+            if (window.htmx && typeof window.htmx.ajax === "function") {
+                window.htmx.ajax("GET", url, { target: "#min-content", swap: "innerHTML" });
+            } else {
+                return false;
+            }
+            return true;
+        }
+        window.minutesOpenMeeting = openMeeting;
+        function deepLinkMeeting() {
+            var id = "";
+            try {
+                var qs = new URLSearchParams(window.location.search);
+                id = qs.get("meeting_id") || "";
+            } catch (_) {   }
+            if (!id && window.__gbAppParams__ && window.__gbAppParams__.meeting_id) {
+                id = String(window.__gbAppParams__.meeting_id);
+            }
+            return meetingId(id);
+        }
+        function open() {
+            var id = deepLinkMeeting();
+            if (id) openMeeting(id);
+        }
+        document.addEventListener("gb:deep-link", function(event) {
+            var detail = event && event.detail;
+            if (!detail || !detail.params) return;
+            if (detail.appId && String(detail.appId).indexOf("minutes") !== 0) return;
+            openMeeting(detail.params.meeting_id);
+        });
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", open, { once: true });
+        } else {
+            open();
+        }
+    })();
 })();

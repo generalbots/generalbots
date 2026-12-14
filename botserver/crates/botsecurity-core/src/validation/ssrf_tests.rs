@@ -80,10 +80,7 @@ fn the_public_entry_point_blocks_internal_targets() {
         "https://[::ffff:127.0.0.1]/",
     ];
     for url in blocked {
-        assert!(
-            validate_url_ssrf(url).is_err(),
-            "{url} must be refused"
-        );
+        assert!(validate_url_ssrf(url).is_err(), "{url} must be refused");
     }
 }
 

@@ -64,6 +64,8 @@ pub struct M365Settings {
     pub connected: bool,
     pub scopes: Vec<String>,
     pub last_sync: Option<chrono::DateTime<Utc>>,
+    /// Account label reported by the provider (never a token).
+    pub account: Option<String>,
 }
 
 pub async fn list_sharepoint(headers: HeaderMap) -> Result<Json<Vec<SharePointItem>>, (StatusCode, String)> {
@@ -164,6 +166,28 @@ pub async fn get_settings(headers: HeaderMap) -> Result<Json<Option<M365Settings
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    // #3535 — the live connection rows are the source of truth. The legacy
+    // `oauth_microsoft_settings` row is only consulted when no real connection
+    // exists, so an account connected through the shared OAuth callback is no
+    // longer reported as "Not connected" here.
+    let connections = crate::service_status::microsoft_connections(&mut conn, branch)
+        .map_err(|e| internal_error(e, "botm365::handlers::settings"))?;
+    if !connections.is_empty() {
+        let scopes = connections
+            .iter()
+            .filter_map(|row| row.scopes.as_deref())
+            .flat_map(str::split_whitespace)
+            .map(String::from)
+            .collect();
+        return Ok(Json(Some(M365Settings {
+            tenant_id: String::new(),
+            client_id: String::new(),
+            connected: connections.iter().any(|row| row.status == "connected"),
+            scopes,
+            last_sync: connections.iter().filter_map(|row| row.last_sync).max(),
+            account: connections.iter().find_map(|row| row.account.clone()),
+        })));
+    }
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Text)] tenant_id: String,
@@ -184,6 +208,7 @@ pub async fn get_settings(headers: HeaderMap) -> Result<Json<Option<M365Settings
         connected: r.last_sync.is_some(),
         scopes: Vec::new(),
         last_sync: r.last_sync,
+        account: None,
     })))
 }
 
@@ -323,7 +348,17 @@ pub async fn disconnect_account(headers: HeaderMap) -> Result<Json<serde_json::V
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
-    diesel::sql_query("UPDATE oauth_microsoft_settings SET connected_at = NULL, updated_at = NOW() WHERE branch_id = $1")
+    // #3535 — forget the real connections too. Updating only the legacy
+    // settings row left the sync engine running with a token the user believed
+    // they had disconnected, and `/services` kept reporting it as connected.
+    for provider in [
+        botdrive::external::types::Provider::OneDrive,
+        botdrive::external::types::Provider::SharePoint,
+    ] {
+        botdrive::external::db::disconnect(&mut conn, branch, provider)
+            .map_err(|e| internal_error(e, "botm365::handlers::disconnect"))?;
+    }
+    diesel::sql_query("UPDATE oauth_microsoft_settings SET connected_at = NULL, last_sync = NULL, updated_at = NOW() WHERE branch_id = $1")
         .bind::<diesel::sql_types::Uuid, _>(branch)
         .execute(&mut conn)
         .map_err(db::map_diesel_err)?;
@@ -348,6 +383,7 @@ pub async fn sync_now(headers: HeaderMap) -> Result<Json<serde_json::Value>, (St
         log::warn!("m365 onedrive sync reported {err}");
     }
     Ok(Json(serde_json::json!({
+        "provider": "onedrive",
         "synced_at": Utc::now(),
         "upserted": report.upserted,
         "removed": report.removed,
@@ -358,19 +394,34 @@ pub async fn sync_now(headers: HeaderMap) -> Result<Json<serde_json::Value>, (St
 }
 
 pub async fn update_sync_settings(headers: HeaderMap, Json(req): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    storage::ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
+    let sync_type = req.get("type").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let frequency = req.get("frequency").and_then(|v| v.as_i64()).unwrap_or(15).clamp(5, 1440) as i32;
+    // #3535 — Calendar and Teams have no sync pipeline in this deployment, so
+    // the old write to a never-read column is gone. Say it was not applied
+    // instead of confirming a setting that changes nothing.
+    if sync_type != "onedrive" {
+        return Ok(Json(serde_json::json!({
+            "type": sync_type,
+            "frequency": frequency,
+            "applied": false,
+            "reason": "not_supported",
+        })));
+    }
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
-    let sync_type = req.get("type").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let frequency = req.get("frequency").and_then(|v| v.as_i64()).unwrap_or(15);
-    let col = if sync_type == "calendar" { "sync_calendar_min" } else { "sync_onedrive_min" };
-    diesel::sql_query(format!(
-        "UPDATE oauth_microsoft_settings SET {col} = $1, updated_at = NOW() WHERE branch_id = $2"
-    ))
-    .bind::<diesel::sql_types::BigInt, _>(frequency)
+    let updated = diesel::sql_query(
+        "UPDATE external_drive_connections SET sync_minutes = $1, updated_at = NOW()
+         WHERE branch_id = $2 AND provider = 'onedrive'",
+    )
+    .bind::<diesel::sql_types::Integer, _>(frequency)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
-    Ok(Json(serde_json::json!({ "type": sync_type, "frequency": frequency })))
+    Ok(Json(serde_json::json!({
+        "type": sync_type,
+        "frequency": frequency,
+        "applied": updated > 0,
+        "reason": if updated > 0 { serde_json::Value::Null } else { serde_json::json!("not_connected") },
+    })))
 }

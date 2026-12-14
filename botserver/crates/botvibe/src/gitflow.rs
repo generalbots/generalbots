@@ -6,15 +6,28 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 fn ok(data: Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 fn str_arg(args: &Value, key: &str) -> String {
-    args.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string()
+    args.get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
 }
 
 fn git_run(project: &str, git_args: &[String], timeout: u64) -> VibeToolResult {
@@ -28,8 +41,12 @@ fn git_run(project: &str, git_args: &[String], timeout: u64) -> VibeToolResult {
             "output": out.stdout,
             "stderr": out.stderr,
         })),
-        Ok(out) => err(format!("git {} failed (exit {}): {}", git_args.join(" "),
-            out.exit_code.unwrap_or(-1), out.stderr.trim())),
+        Ok(out) => err(format!(
+            "git {} failed (exit {}): {}",
+            git_args.join(" "),
+            out.exit_code.unwrap_or(-1),
+            out.stderr.trim()
+        )),
         Err(e) => err(e.to_string()),
     }
 }
@@ -87,7 +104,11 @@ fn git_push() -> ToolHandler {
             let project = str_arg(&args, "project");
             let remote = str_arg(&args, "remote");
             let branch = str_arg(&args, "branch");
-            let remote = if remote.is_empty() { "origin".to_string() } else { remote };
+            let remote = if remote.is_empty() {
+                "origin".to_string()
+            } else {
+                remote
+            };
             if branch.is_empty() {
                 git_ok(&project, &["push".to_string(), remote])
             } else {
@@ -123,19 +144,36 @@ pub async fn create_pull_request(
     if title.is_empty() || head.is_empty() {
         return err("title and head are required".into());
     }
-    let base = if base.is_empty() { "main".to_string() } else { base.to_string() };
+    let base = if base.is_empty() {
+        "main".to_string()
+    } else {
+        base.to_string()
+    };
 
     let cwd = match ensure_workspace(project) {
         Ok(p) => p,
         Err(e) => return err(e),
     };
-    let remote_out = match run("git", &["remote".to_string(), "get-url".to_string(), "origin".to_string()], &cwd, 30) {
+    let remote_out = match run(
+        "git",
+        &[
+            "remote".to_string(),
+            "get-url".to_string(),
+            "origin".to_string(),
+        ],
+        &cwd,
+        30,
+    ) {
         Ok(out) if out.exit_code == Some(0) => out.stdout.trim().to_string(),
         _ => return err("no origin remote configured".into()),
     };
     let (owner, repo) = match parse_forgejo_repo(&remote_out) {
         Some(pair) => pair,
-        None => return err(format!("cannot determine owner/repo from remote: {remote_out}")),
+        None => {
+            return err(format!(
+                "cannot determine owner/repo from remote: {remote_out}"
+            ))
+        }
     };
 
     let (forgejo_url, forgejo_token, _org) = botcoresecrets::alm_config();

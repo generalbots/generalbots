@@ -127,14 +127,16 @@ GATES: tuple[Gate, ...] = (
         id="data-restore",
         title="Restore drill proves migrations, tenancy and recovery together",
         owner=2117,
-        proves="A production-like restore boots and stays tenant-isolated",
+        proves="A production-like restore boots, stays tenant-isolated and the exercise evaluator fails closed",
+        steps=(("python3", "scripts/recovery_exercise.py", "--self-test"),),
         evidence=(
             ("bottest/tests/integration/data_integrity/restore.rs", ""),
             ("bottest/tests/integration/data_integrity/isolation.rs", ""),
             ("scripts/restore_drill.sh", "gb_restore_drill_"),
             ("scripts/restore_drill_checks.py", "cross-tenant"),
+            ("scripts/recovery_exercise.py", "manifest only"),
         ),
-        ok_detail="pg_dump/pg_restore drill: row counts + tenant probes (data-integrity job)",
+        ok_detail="pg_dump/pg_restore drill + RTO/RPO exercise evaluator (data-integrity job)",
     ),
     Gate(
         id="release-version",

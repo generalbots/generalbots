@@ -81,3 +81,21 @@ photos-wallpaper-mint = Мята
 photos-wallpaper-graphite = Графит
 photos-wallpaper-nebula = Туманность
 photos-wallpaper-coral = Коралл
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = Предпросмотр рабочего стола
+photos-lb-tools = Масштаб и положение обоев
+photos-lb-position = Положение
+photos-lb-center = По центру
+photos-lb-top = Сверху
+photos-lb-bottom = Снизу
+photos-lb-left = Слева
+photos-lb-right = Справа
+photos-lb-preview-hint = Только предпросмотр. Рабочий стол не изменится, пока вы не выберете «Сделать фоном».
+photos-lb-applied = Фон применён. Исходное изображение не изменено.
+photos-wallpaper-fill = Заполнить
+photos-wallpaper-undone = Предыдущий фон восстановлен.
+photos-wallpaper-photo-applied = Ваше фото теперь фон рабочего стола.
+photos-wallpaper-photo-missing = Сохранённое фото недоступно. Выберите другое изображение.

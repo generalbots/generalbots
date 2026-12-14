@@ -34,5 +34,20 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     )
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
+    // #3528 — the register's recovery key. A confirmation whose response was
+    // lost can be retried with the same key; the unique index lets the order
+    // route return the recorded sale instead of charging a second time.
+    diesel::sql_query(
+        "ALTER TABLE pos_orders ADD COLUMN IF NOT EXISTS client_reference TEXT",
+    )
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    diesel::sql_query(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_orders_client_ref
+         ON pos_orders (branch_id, client_reference)
+         WHERE client_reference IS NOT NULL",
+    )
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
     Ok(())
 }

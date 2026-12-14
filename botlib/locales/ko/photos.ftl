@@ -81,3 +81,21 @@ photos-wallpaper-mint = 민트
 photos-wallpaper-graphite = 그래파이트
 photos-wallpaper-nebula = 성운
 photos-wallpaper-coral = 코랄
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = 데스크톱 미리보기
+photos-lb-tools = 배경 맞춤 및 위치
+photos-lb-position = 위치
+photos-lb-center = 가운데
+photos-lb-top = 위
+photos-lb-bottom = 아래
+photos-lb-left = 왼쪽
+photos-lb-right = 오른쪽
+photos-lb-preview-hint = 미리보기만 표시됩니다. 배경으로 설정을 선택할 때까지 데스크톱은 변경되지 않습니다.
+photos-lb-applied = 배경이 적용되었습니다. 원본 이미지는 변경되지 않았습니다.
+photos-wallpaper-fill = 채우기
+photos-wallpaper-undone = 이전 배경으로 복원했습니다.
+photos-wallpaper-photo-applied = 사진이 이제 데스크톱 배경입니다.
+photos-wallpaper-photo-missing = 저장된 사진을 사용할 수 없습니다. 다른 이미지를 선택하세요.

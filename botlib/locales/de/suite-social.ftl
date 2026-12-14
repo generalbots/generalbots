@@ -39,3 +39,11 @@ social-analytics-likes = Gefällt mir
 
 # semantic i18n key (#2542)
 social-analytics-shares = Freigaben
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = Diesen Beitrag überarbeiten lassen
+social-refine-hint = Wählen Sie einen Teil des Entwurfs oder den ganzen Entwurf, um Chat um eine private Überarbeitung zu bitten.
+social-refine-empty = Schreiben Sie zuerst einen Entwurf, bevor Sie Chat um eine Überarbeitung bitten.
+social-refine-context = Beitragsentwurf für {community} ({audience}): {excerpt}
+social-refine-private = Chat hält diese Überarbeitung privat. Nichts wird veröffentlicht, bis Sie veröffentlichen.
+social-publish-hint = Veröffentlichen (Strg+Enter)

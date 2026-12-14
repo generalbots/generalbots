@@ -6,6 +6,9 @@
         document.querySelectorAll("[data-cmd]").forEach((btn) => {
             btn.addEventListener("click", function () {
                 const cmd = this.dataset.cmd;
+                // #3506 — a toolbar click must act on the selection the writer
+                // made, not on the collapsed caret the button leaves behind.
+                if (window.PaperActions && window.PaperActions.restore) window.PaperActions.restore();
                 switch (cmd) {
                     case "bold":
                         gbFormat("bold");
@@ -78,6 +81,7 @@
             .getElementById("heading-select")
             .addEventListener("change", function () {
                 const value = this.value;
+                if (window.PaperActions && window.PaperActions.restore) window.PaperActions.restore();
                 if (value === "p") {
                     gbFormat("formatBlock", "p");
                 } else {

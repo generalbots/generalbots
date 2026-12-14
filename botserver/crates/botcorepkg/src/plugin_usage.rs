@@ -28,6 +28,7 @@ pub struct PluginCallStats {
     pub calls: u64,
     pub failures: u64,
     pub last_call_at: Option<String>,
+    pub last_success_at: Option<String>,
     pub last_error_at: Option<String>,
     pub last_error: Option<String>,
     pub last_bot_id: Option<String>,
@@ -72,7 +73,9 @@ impl PluginUsage {
                 stats.last_error_at = Some(now);
                 stats.last_error = Some(truncate(message));
             }
-            None => {}
+            None => {
+                stats.last_success_at = Some(now);
+            }
         }
     }
 
@@ -135,6 +138,7 @@ mod tests {
         assert_eq!(stats.last_function.as_deref(), Some("create"));
         assert_eq!(stats.last_error.as_deref(), Some("plugin is not authorized"));
         assert!(stats.last_call_at.is_some());
+        assert!(stats.last_success_at.is_some());
         assert!(stats.last_error_at.is_some());
     }
 

@@ -7,6 +7,7 @@ pub mod gamification;
 pub use gamification::GamificationService;
 pub mod models;
 pub mod routes_learn;
+pub mod routes_learn_auth;
 pub mod schema;
 pub mod types;
 pub mod ui;
@@ -16,7 +17,8 @@ pub use types::{
     CertificateResponse, CertificateVerification, Course, CourseAssignment,
     CourseDetailResponse, CourseFilters, CourseResponse, CreateAssignmentRequest,
     CreateCourseRequest, CreateLessonRequest, CreateQuizRequest, LearnStatistics,
-    Lesson, LessonResponse, ProgressFilters, ProgressStatus, QuestionType, Quiz,
+    Lesson, LessonOutline, LessonResponse, ProgressFilters, ProgressStatus,
+    QuestionType, Quiz,
     QuizOption, QuizQuestion, QuizResponse, QuizResult, QuizSubmission,
     UpdateCourseRequest, UpdateLessonRequest, UserLearnStats, UserProgress,
     UserProgressResponse, AssignmentResponse,

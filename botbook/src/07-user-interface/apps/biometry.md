@@ -23,7 +23,7 @@ Biometry collects identity verification into one console: document checks, liven
 |---|---|
 | **Biometry** | Who the person is, and evidence of it |
 | [KYC](./kyc.md) | The verification workflow itself |
-| [Compliance](./compliance.md) | Controls, evidence and audit |
+| [Admin](./admin.md) | Compliance controls, evidence and audit |
 | [Signatures](./kyc.md) | Document signing |
 
 ## Opening it
@@ -39,5 +39,5 @@ Biometry is a **preview** application. Turn on the **Preview** switch in the lef
 
 - [KYC](./kyc.md) - Know-your-customer workflows
 - [Anti-Fraud](./fraud.md) - Detection and governance
-- [Compliance](./compliance.md) - Controls and evidence
+- [Admin](./admin.md) — Compliance controls and evidence (API)
 - [Apps overview](./) - Stability classification for the whole suite

@@ -10,7 +10,9 @@ impl ProjectImportService {
             id: Uuid::new_v4(),
             organization_id: options.organization_id,
             name: "Imported MPP Project".to_string(),
-            description: Some("MPP format requires conversion. Please export as XML from MS Project.".to_string()),
+            description: Some(
+                "MPP format requires conversion. Please export as XML from MS Project.".to_string(),
+            ),
             start_date: Utc::now().date_naive(),
             end_date: None,
             status: ProjectStatus::Planning,
@@ -99,10 +101,20 @@ impl ProjectImportService {
 
         let headers: Vec<&str> = lines[0].split(',').map(|s| s.trim()).collect();
 
-        let name_idx = headers.iter().position(|h| h.eq_ignore_ascii_case("name") || h.eq_ignore_ascii_case("task"));
-        let start_idx = headers.iter().position(|h| h.eq_ignore_ascii_case("start") || h.eq_ignore_ascii_case("start_date"));
-        let end_idx = headers.iter().position(|h| h.eq_ignore_ascii_case("end") || h.eq_ignore_ascii_case("finish") || h.eq_ignore_ascii_case("end_date"));
-        let duration_idx = headers.iter().position(|h| h.eq_ignore_ascii_case("duration"));
+        let name_idx = headers
+            .iter()
+            .position(|h| h.eq_ignore_ascii_case("name") || h.eq_ignore_ascii_case("task"));
+        let start_idx = headers
+            .iter()
+            .position(|h| h.eq_ignore_ascii_case("start") || h.eq_ignore_ascii_case("start_date"));
+        let end_idx = headers.iter().position(|h| {
+            h.eq_ignore_ascii_case("end")
+                || h.eq_ignore_ascii_case("finish")
+                || h.eq_ignore_ascii_case("end_date")
+        });
+        let duration_idx = headers
+            .iter()
+            .position(|h| h.eq_ignore_ascii_case("duration"));
 
         for line in lines.iter().skip(1) {
             let fields: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
@@ -203,8 +215,8 @@ impl ProjectImportService {
             progress: Option<u8>,
         }
 
-        let json_project: JsonProject = serde_json::from_str(&content)
-            .map_err(|e| format!("Failed to parse JSON: {e}"))?;
+        let json_project: JsonProject =
+            serde_json::from_str(&content).map_err(|e| format!("Failed to parse JSON: {e}"))?;
 
         let project = Project {
             id: Uuid::new_v4(),

@@ -159,7 +159,10 @@ pub(crate) async fn preview_vm_app(
             // Every candidate failed; log the last attempt's target and error.
             let (target, err) = last_error
                 .unwrap_or_else(|| (candidates[0].clone(), "no reachable candidate".to_string()));
-            log::warn!("Vibe vm-preview {}: fetch {target} failed: {err}", project.name);
+            log::warn!(
+                "Vibe vm-preview {}: fetch {target} failed: {err}",
+                project.name
+            );
             return (StatusCode::BAD_GATEWAY, "dev vm not reachable").into_response();
         }
     };
@@ -263,9 +266,7 @@ pub(crate) fn serve_inject_preview(html: &str, token: &str, project_id: Uuid, po
     if token.is_empty() {
         return html.to_string();
     }
-    let proxy_base = format!(
-        "/api/vibe/projects/{project_id}/vm-preview?port={port}&path="
-    );
+    let proxy_base = format!("/api/vibe/projects/{project_id}/vm-preview?port={port}&path=");
     let shim = format!(
         r##"<script>/* gb vm-preview proxy shim */
 (function(){{

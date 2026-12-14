@@ -203,8 +203,8 @@ pub(super) fn is_app_compiled(id: &str) -> bool {
         // Apps with no dedicated botserver feature. They have UI and routes in
         // every build and were previously hidden because the map answered
         // `false` for anything it did not recognise (#1381).
-        "calculator" | "clock" | "jukebox" | "notes" | "photos" | "plugins" | "recycle"
-        | "store" | "timer" | "weather" | "notepad" | "preview" => true,
+        "calculator" | "clock" | "events" | "jukebox" | "notes" | "photos" | "plugins"
+        | "recycle" | "store" | "timer" | "weather" | "notepad" | "preview" => true,
         _ => false,
     }
 }

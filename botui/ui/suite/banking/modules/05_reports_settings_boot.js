@@ -77,8 +77,30 @@ Object.assign(app, {
     },
 
     viewTransaction(id) {
-        const tx = this.state.transactions.find(t => t.id === id);
-        if (tx) this.toast('Transaction ' + id + ': ' + (tx.description || ''));
+        const tx = this.state.transactions.find(t => String(t.id) === String(id));
+        const host = document.getElementById('tx-detail');
+        if (!host) return;
+        if (!tx) {
+            host.hidden = false;
+            host.innerHTML = '<p class="empty-state" role="status">' + this.esc(window.gbT ? window.gbT('banking-transaction-unavailable', 'This transaction is no longer available. Refresh the list to continue.') : 'This transaction is no longer available. Refresh the list to continue.') + '</p>';
+            return;
+        }
+        const amount = parseFloat(tx.amount);
+        const rows = [
+            ['banking-transaction-id', 'Transaction', tx.id],
+            ['banking-transaction-date', 'Date', tx.date || '—'],
+            ['banking-transaction-description', 'Description', tx.description || '—'],
+            ['banking-transaction-amount', 'Amount', this.fmtBRL(amount)],
+            ['banking-transaction-platform', 'Platform', tx.platform || '—'],
+            ['banking-transaction-status', 'Status', tx.status || (tx.matched ? 'matched' : 'unmatched')]
+        ];
+        host.hidden = false;
+        host.innerHTML = '<div class="banking-transaction-detail" role="region" aria-live="polite">' +
+            '<div class="banking-transaction-detail-head"><h4>' + this.esc(tx.description || tx.id) + '</h4>' +
+            '<button type="button" class="btn-secondary" data-tx-close aria-label="' + this.esc(window.gbT ? window.gbT('action-close', 'Close') : 'Close') + '">×</button></div>' +
+            '<dl>' + rows.map(row => '<div><dt>' + this.esc(window.gbT ? window.gbT(row[0], row[1]) : row[1]) + '</dt><dd>' + this.esc(row[2]) + '</dd></div>').join('') + '</dl></div>';
+        const close = host.querySelector('[data-tx-close]');
+        if (close) close.addEventListener('click', () => { host.hidden = true; host.innerHTML = ''; });
     },
 
     openModal(id) { const el = document.getElementById(id); if (el) el.style.display = 'flex'; },
@@ -98,8 +120,14 @@ Object.assign(app, {
         this._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
     },
 
-    fmtBRL(v) { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0); },
-    fmtDate(s) { try { return gbFormatDateTime(new Date(s), { locale: 'pt-BR' }); } catch { return s; } },
+    fmtBRL(v) {
+        if (v === null || v === undefined || v === '') return '—';
+        const n = Number(v);
+        if (!Number.isFinite(n)) return '—';
+        try { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n); }
+        catch (error) { return n.toFixed(2); }
+    },
+    fmtDate(s) { if (!s) return '—'; try { return gbFormatDateTime(new Date(s), { locale: 'pt-BR' }); } catch { return s; } },
     esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
 });
 

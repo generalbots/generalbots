@@ -11,10 +11,41 @@ VDI connects the suite to remote desktops. Instead of leaving the browser to rea
 
 | Capability | Detail |
 |---|---|
-| **Connections** | Define remote desktop connections by `host:port` |
+| **Managed desktops** | Create a desktop from a profile (CPU, RAM, disk) and connect without knowing a host, port or password |
+| **Provisioning stages** | The card shows the real stage: container creation, start, network address and remote viewer, or the failing stage with a retry |
+| **Lifecycle** | Start, stop, reset and delete a desktop from its card; delete removes the Incus container and its disk |
+| **Auto-connect** | The first ready desktop connects automatically when the app opens (the preference is remembered per browser) |
 | **VNC** | Connect to VNC servers, including password authentication |
 | **RDP** | Remote Desktop Protocol connections |
+| **Advanced** | The manual `host:port` connection form is kept under **Advanced** for external hosts |
 | **Session window** | The remote session runs inside the suite's window manager |
+
+## How a desktop is created
+
+The **New desktop** wizard sends `POST /api/desktop/managed` with a name and a
+profile (`standard`, `power` or `custom`). The server resolves the profile to
+Incus limits, creates a row in `desktop_vms` and provisions in the background:
+
+| Stage | Meaning |
+|---|---|
+| `queued` | Request accepted, nothing started yet |
+| `launching` | `incus launch` from the desktop image with the profile limits |
+| `starting` | `incus start` |
+| `network` | Waiting for the container's IPv4 address |
+| `vnc` | Probing the remote viewer on port 5900 |
+| `ready` | The card offers **Connect** and auto-connect |
+| `failed` | The stage and the underlying error are shown; **Retry** resets the desktop |
+
+Provisioning needs two things on the host: the `incus` CLI reachable by the
+botserver user, and a desktop image that already runs a VNC server. The image
+alias defaults to `gb-desktop-vnc`; set `GB_VDI_IMAGE` to use another alias. If
+the alias is missing, or Incus is not installed or not accessible, the wizard
+answers with the exact command or group membership to fix — it does not create
+a container and leave it half-provisioned.
+
+The per-user quota defaults to two desktops and is raised with `GB_VDI_QUOTA`.
+Ownership is the authenticated account: another user cannot list or connect to
+the desktop.
 
 ## Why it is useful
 
@@ -23,6 +54,22 @@ Operational work often requires a machine that is not the one you are sitting at
 ## Opening it
 
 VDI is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **VDI** from the app menu.
+
+## API
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/desktop/managed` | GET | List the caller's managed desktops (admins see all) |
+| `/api/desktop/managed` | POST | Create a desktop from a profile |
+| `/api/desktop/managed/profiles` | GET | Profile catalogue, quota and Incus availability |
+| `/api/desktop/managed/:id` | GET | One desktop, including its current stage and error |
+| `/api/desktop/managed/:id/start` | POST | Start a stopped desktop |
+| `/api/desktop/managed/:id/stop` | POST | Stop a running desktop |
+| `/api/desktop/managed/:id/reset` | POST | Delete and re-provision the container |
+| `/api/desktop/managed/:id/delete` | POST | Delete the container, its disk and the row |
+| `/api/desktop/managed/:id/connect` | POST | Register the proxy session and return the WebSocket path |
+| `/api/desktop/connect` | POST | Manual `host:port` connection (Advanced) |
+| `/api/desktop/connections` | GET | Saved manual connections |
 
 ## Security note
 

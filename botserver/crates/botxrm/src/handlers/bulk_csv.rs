@@ -101,7 +101,7 @@ pub async fn bulk_leads(
                     },
                 );
             }
-            LeadBulkActionResult { updated, deleted: 0, failed }
+            LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
         }
         "owner" => {
             let owner = crate::value_or_default(req.owner_id);
@@ -131,21 +131,33 @@ pub async fn bulk_leads(
                     },
                 );
             }
-            LeadBulkActionResult { updated, deleted: 0, failed }
+            LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
         }
         _ => {
-            // #1441 C5 — bulk delete honours the same owner/admin rule.
+            // #1441 C5 — bulk delete honours the same owner/admin rule. A
+            // denied row is reported as skipped (#3604) instead of failing the
+            // whole request: eligible rows still delete, and the UI can show
+            // succeeded/skipped/failed totals without retrying denied rows.
+            let mut eligible: Vec<Uuid> = Vec::new();
+            let mut skipped: Vec<Uuid> = Vec::new();
             for row in &before_rows {
-                crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id)?;
+                match crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id) {
+                    Ok(()) => eligible.push(row.id),
+                    Err(_) => skipped.push(row.id),
+                }
             }
-            let deleted = diesel::delete(
-                xrm_deals::table
-                    .filter(xrm_deals::branch_id.eq(branch_id))
-                    .filter(xrm_deals::id.eq_any(&req.ids)),
-            )
-            .execute(&mut conn)
-            .map_err(db_err)? as u64;
-            for row in &before_rows {
+            let deleted = if eligible.is_empty() {
+                0
+            } else {
+                diesel::delete(
+                    xrm_deals::table
+                        .filter(xrm_deals::branch_id.eq(branch_id))
+                        .filter(xrm_deals::id.eq_any(&eligible)),
+                )
+                .execute(&mut conn)
+                .map_err(db_err)? as u64
+            };
+            for row in before_rows.iter().filter(|row| eligible.contains(&row.id)) {
                 audit::record(
                     &state,
                     audit::AuditRecord {
@@ -160,7 +172,7 @@ pub async fn bulk_leads(
                     },
                 );
             }
-            LeadBulkActionResult { updated: 0, deleted, failed }
+            LeadBulkActionResult { updated: 0, deleted, failed, skipped }
         }
     };
 
@@ -171,7 +183,6 @@ pub async fn bulk_leads(
 pub async fn bulk_contacts(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
-    principal: crate::authz::Principal,
     Json(req): Json<LeadBulkActionRequest>,
 ) -> Result<Json<LeadBulkActionResult>, (StatusCode, String)> {
     if req.ids.is_empty() {
@@ -188,8 +199,7 @@ pub async fn bulk_contacts(
     }
 
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
-    let branch_id = workspace.branch_id;
+    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
 
     let before_rows: Vec<XrmContact> = xrm_contacts::table
         .filter(xrm_contacts::branch_id.eq(branch_id))
@@ -203,14 +213,9 @@ pub async fn bulk_contacts(
         .copied()
         .collect();
 
-    for row in &before_rows {
-        workspace.modify(row.owner_id)?;
-    }
     let result = match req.action.as_str() {
         "owner" => {
-            let owner = req.owner_id.filter(|id| !id.is_nil()).ok_or_else(|| {
-                (StatusCode::BAD_REQUEST, "owner_id is required".to_string())
-            })?;
+            let owner = crate::value_or_default(req.owner_id);
             let updated = diesel::update(
                 xrm_contacts::table
                     .filter(xrm_contacts::branch_id.eq(branch_id))
@@ -237,17 +242,32 @@ pub async fn bulk_contacts(
                     },
                 );
             }
-            LeadBulkActionResult { updated, deleted: 0, failed }
+            LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
         }
         _ => {
-            let deleted = diesel::delete(
-                xrm_contacts::table
-                    .filter(xrm_contacts::branch_id.eq(branch_id))
-                    .filter(xrm_contacts::id.eq_any(&req.ids)),
-            )
-            .execute(&mut conn)
-            .map_err(db_err)? as u64;
+            // #1441 C5 — bulk delete honours the same owner/admin rule; denied
+            // rows are skipped and reported (#3604) instead of aborting the
+            // eligible part of the selection.
+            let mut eligible: Vec<Uuid> = Vec::new();
+            let mut skipped: Vec<Uuid> = Vec::new();
             for row in &before_rows {
+                match crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id) {
+                    Ok(()) => eligible.push(row.id),
+                    Err(_) => skipped.push(row.id),
+                }
+            }
+            let deleted = if eligible.is_empty() {
+                0
+            } else {
+                diesel::delete(
+                    xrm_contacts::table
+                        .filter(xrm_contacts::branch_id.eq(branch_id))
+                        .filter(xrm_contacts::id.eq_any(&eligible)),
+                )
+                .execute(&mut conn)
+                .map_err(db_err)? as u64
+            };
+            for row in before_rows.iter().filter(|row| eligible.contains(&row.id)) {
                 audit::record(
                     &state,
                     audit::AuditRecord {
@@ -262,7 +282,7 @@ pub async fn bulk_contacts(
                     },
                 );
             }
-            LeadBulkActionResult { updated: 0, deleted, failed }
+            LeadBulkActionResult { updated: 0, deleted, failed, skipped }
         }
     };
 

@@ -134,10 +134,10 @@ Bot:  ✅ Reminder deleted: Submit the report
 ### Tool Registration
 
 ```basic
-ADD TOOL "add-reminder"
-ADD TOOL "list-reminders"
-ADD TOOL "delete-reminder"
-ADD TOOL "snooze-reminder"
+USE TOOL "add-reminder"
+USE TOOL "list-reminders"
+USE TOOL "delete-reminder"
+USE TOOL "snooze-reminder"
 
 USE KB "reminder.gbkb"
 

@@ -3,7 +3,7 @@
 use chrono::{DateTime, Duration, Utc};
 
 use super::{
-    decide, redact, Action, Acl, AuditInput, AuditLog, Decision, LinkCredential, LinkPolicy,
+    decide, redact, Acl, Action, AuditInput, AuditLog, Decision, LinkCredential, LinkPolicy,
     LinkScope, Principal, Reason, Role, REDACTED,
 };
 
@@ -131,12 +131,7 @@ fn download_flag_and_guest_restrictions_are_enforced() {
         decide(&guest, Action::View, &acl, instant(0)),
         Decision::allow(Reason::LinkGrant(Role::Editor))
     );
-    for forbidden in [
-        Action::Edit,
-        Action::Export,
-        Action::Share,
-        Action::Manage,
-    ] {
+    for forbidden in [Action::Edit, Action::Export, Action::Share, Action::Manage] {
         assert_eq!(
             decide(&guest, forbidden, &acl, instant(0)),
             Decision::deny(Reason::GuestActionNotAllowed(forbidden))
@@ -242,6 +237,138 @@ fn audit_log_appends_and_redacts_secrets() {
     assert_eq!(log.by_object("doc-1").len(), 2);
     assert_eq!(log.by_actor("alice").len(), 1);
     assert_eq!(log.latest().map(|event| event.sequence), Some(1));
+}
+
+/// #3570 — every action is exercised through the same reusable matrix, so a
+/// new action cannot ship with only its happy path tested.
+#[test]
+fn permission_matrix_covers_every_action_and_every_principal_class() {
+    use botsecurity_core::permission_matrix::{check_matrix, uncovered_actions, PermissionCase};
+
+    let mut acl = Acl::new("org-1", "owner-1");
+    acl.grant_user("viewer", Role::Viewer);
+    acl.grant_user("commenter", Role::Commenter);
+    acl.grant_user("editor", Role::Editor);
+    acl.set_link(viewer_link(Some(instant(100))));
+    let expired_link = Principal::anonymous("org-1", LinkCredential::new("token-abc"));
+
+    let owner = Principal::member("owner-1", "org-1", vec![]);
+    let viewer = Principal::member("viewer", "org-1", vec![]);
+    let commenter = Principal::member("commenter", "org-1", vec![]);
+    let editor = Principal::member("editor", "org-1", vec![]);
+    let nobody = Principal::member("nobody", "org-1", vec![]);
+    let foreign = Principal::member("viewer", "org-2", vec![]);
+
+    let mut cases = Vec::new();
+    for action in ALL_ACTIONS {
+        cases.push(PermissionCase::allow("owner", owner.clone(), action));
+        cases.push(PermissionCase::deny(
+            "foreign-tenant",
+            foreign.clone(),
+            action,
+        ));
+        cases.push(PermissionCase::deny(
+            "expired-link",
+            expired_link.clone(),
+            action,
+        ));
+    }
+    for action in [Action::View, Action::Print, Action::Copy] {
+        cases.push(PermissionCase::allow("viewer", viewer.clone(), action));
+        cases.push(PermissionCase::allow(
+            "commenter",
+            commenter.clone(),
+            action,
+        ));
+        cases.push(PermissionCase::allow("editor", editor.clone(), action));
+        cases.push(PermissionCase::deny("no-grant", nobody.clone(), action));
+    }
+    cases.push(PermissionCase::allow(
+        "commenter",
+        commenter.clone(),
+        Action::Comment,
+    ));
+    cases.push(PermissionCase::allow(
+        "editor",
+        editor.clone(),
+        Action::Comment,
+    ));
+    cases.push(PermissionCase::deny(
+        "viewer",
+        viewer.clone(),
+        Action::Comment,
+    ));
+    for action in [Action::Edit, Action::Export, Action::Share] {
+        cases.push(PermissionCase::allow("editor", editor.clone(), action));
+        cases.push(PermissionCase::deny("commenter", commenter.clone(), action));
+        cases.push(PermissionCase::deny("viewer", viewer.clone(), action));
+    }
+    cases.push(PermissionCase::allow(
+        "owner-manage",
+        owner.clone(),
+        Action::Manage,
+    ));
+    cases.push(PermissionCase::deny(
+        "editor-manage",
+        editor.clone(),
+        Action::Manage,
+    ));
+
+    let failures = check_matrix(&cases, |principal, action| {
+        decide(principal, action, &acl, instant(500)).is_allowed()
+    });
+    assert!(failures.is_empty(), "{failures:#?}");
+
+    let covered: Vec<Action> = cases.iter().map(|case| case.action).collect();
+    assert_eq!(
+        uncovered_actions(&ALL_ACTIONS, &covered),
+        Vec::<Action>::new(),
+        "every ACL action must appear in the permission matrix"
+    );
+}
+
+const ALL_ACTIONS: [Action; 8] = [
+    Action::View,
+    Action::Print,
+    Action::Copy,
+    Action::Comment,
+    Action::Edit,
+    Action::Export,
+    Action::Share,
+    Action::Manage,
+];
+
+/// #3571 — revoking a link must withdraw every shared-view capability, not
+/// just `View`; a cached reader cannot keep print/copy/export rights.
+#[test]
+fn revocation_withdraws_every_action_for_every_link_principal() {
+    let mut acl = Acl::new("org-1", "owner-1");
+    acl.set_link(viewer_link(None));
+    let anonymous = Principal::anonymous("org-1", LinkCredential::new("token-abc"));
+    let guest = Principal::guest(
+        "counsel@example.com",
+        "org-1",
+        LinkCredential::new("token-abc"),
+    );
+
+    assert!(
+        decide(&anonymous, Action::View, &acl, instant(0)).is_allowed(),
+        "a live viewer link must still open the shared view"
+    );
+
+    acl.revoke_link();
+    for action in ALL_ACTIONS {
+        assert_eq!(
+            decide(&anonymous, action, &acl, instant(0)),
+            Decision::deny(Reason::NoLink),
+            "revocation must withdraw {action:?}"
+        );
+        assert_eq!(
+            decide(&guest, action, &acl, instant(0)),
+            Decision::deny(Reason::NoLink),
+            "revocation must withdraw {action:?} from a guest link too"
+        );
+    }
 }
 
 #[test]

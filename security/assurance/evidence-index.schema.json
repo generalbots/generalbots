@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/security/assurance/evidence-index.schema.json",
+  "title": "General Bots private assurance evidence index",
+  "description": "Restricted operator record for ISO/IEC 27001 readiness. The committed template contains synthetic references only; a real index stays in restricted storage and is never published with customer data, names, raw logs or audit artefacts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "classification", "as_of", "entries"],
+  "properties": {
+    "schema": {
+      "const": "generalbots.assurance.evidence-index/1.0"
+    },
+    "classification": {
+      "const": "restricted"
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "scope",
+          "claim_area",
+          "control",
+          "period",
+          "owner_role",
+          "test_method",
+          "revision",
+          "result",
+          "next_review",
+          "restricted_artifact_ref",
+          "states",
+          "claims"
+        ],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "scope": {"type": "string", "minLength": 1},
+          "claim_area": {
+            "enum": ["access_control", "release_signing", "backups", "monitoring"]
+          },
+          "control": {"type": "string", "minLength": 1},
+          "period": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["start", "end"],
+            "properties": {
+              "start": {"type": "string", "format": "date"},
+              "end": {"type": "string", "format": "date"}
+            }
+          },
+          "owner_role": {"type": "string", "minLength": 1},
+          "test_method": {
+            "enum": [
+              "automated_test",
+              "code_review",
+              "ci_run",
+              "restore_drill",
+              "penetration_test",
+              "sample_review",
+              "skipped"
+            ]
+          },
+          "revision": {"type": "string", "minLength": 7},
+          "result": {
+            "enum": ["pass", "fail", "effective", "ineffective", "skipped", "unverified"]
+          },
+          "next_review": {"type": "string", "format": "date"},
+          "restricted_artifact_ref": {"type": "string", "pattern": "^restricted://"},
+          "states": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "documented",
+              "implemented",
+              "independently_tested",
+              "operating_over_time",
+              "expired",
+              "unverified"
+            ],
+            "properties": {
+              "documented": {"type": "boolean"},
+              "implemented": {"type": "boolean"},
+              "independently_tested": {"type": "boolean"},
+              "operating_over_time": {"type": "boolean"},
+              "expired": {"type": "boolean"},
+              "unverified": {"type": "boolean"}
+            }
+          },
+          "claims": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code_reference",
+              "ci_result",
+              "approved_process",
+              "operating_record"
+            ],
+            "properties": {
+              "code_reference": {"type": "string", "minLength": 1},
+              "ci_result": {"type": "string", "minLength": 1},
+              "approved_process": {"type": "string", "minLength": 1},
+              "operating_record": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["state", "reference", "period"],
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "operating_over_time",
+                      "expired",
+                      "unverified"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^(restricted://|none$)"
+                  },
+                  "period": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["start", "end"],
+                    "properties": {
+                      "start": {"type": "string", "format": "date"},
+                      "end": {"type": "string", "format": "date"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

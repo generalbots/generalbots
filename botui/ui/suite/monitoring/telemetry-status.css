@@ -1,0 +1,120 @@
+/* #3385 — telemetry provenance and freshness states for the live view.
+   Semantic status colours come from the identity tokens; no ad-hoc palette. */
+
+.live-visualization {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.live-visualization .live-svg {
+    width: 100%;
+    height: auto;
+    max-height: 100vh;
+}
+
+/* Values stay visible when stale, but the provenance line carries the warning
+   colour so a frozen feed cannot read as healthy. */
+.live-visualization [data-telemetry-meta],
+.live-visualization [data-telemetry-service-meta] {
+    fill: var(--id-muted);
+}
+
+.live-visualization [data-sample-status="stale"] [data-telemetry-meta],
+.live-visualization [data-sample-status="stale"] [data-telemetry-service-meta],
+.live-visualization[data-telemetry-state="stale"] [data-telemetry-meta],
+.live-visualization[data-telemetry-state="stale"] [data-telemetry-service-meta] {
+    fill: var(--id-warn);
+}
+
+.live-visualization [data-sample-status="unknown"] [data-telemetry-value] {
+    fill: var(--id-muted);
+}
+
+.live-visualization[data-telemetry-state="offline"] .live-svg,
+.live-visualization[data-telemetry-state="unknown"] .live-svg {
+    opacity: 0.72;
+}
+
+/* Stale/offline: freeze every decorative animation. The view has no SMIL
+   motion, but the class also stops any CSS animation a theme may add. */
+.live-visualization[data-telemetry-state="stale"] *,
+.live-visualization[data-telemetry-state="offline"] *,
+.live-visualization[data-telemetry-state="unknown"] * {
+    animation-play-state: paused;
+}
+
+.telemetry-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-xs);
+}
+
+.telemetry-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-muted);
+    flex: 0 0 auto;
+}
+
+.telemetry-dot[data-telemetry-state="live"] { background: var(--id-success); }
+.telemetry-dot[data-telemetry-state="stale"] { background: var(--id-warn); }
+.telemetry-dot[data-telemetry-state="offline"] { background: var(--id-danger); }
+
+.telemetry-status[data-telemetry-state="stale"] {
+    border-color: var(--id-warn);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+.telemetry-status[data-telemetry-state="offline"] {
+    border-color: var(--id-danger-line);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.telemetry-status-text { font-weight: 500; }
+
+.telemetry-stamp {
+    color: var(--id-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.telemetry-retry {
+    margin-left: auto;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.telemetry-retry:hover { background: var(--id-fill); }
+.telemetry-retry:focus-visible { outline: none; box-shadow: var(--id-focus); }
+
+@media (prefers-reduced-motion: reduce) {
+    .live-visualization *,
+    .live-visualization *::before,
+    .live-visualization *::after,
+    .telemetry-status * {
+        animation: none;
+        transition: none;
+    }
+}
+
+.telemetry-window {
+    color: var(--id-muted);
+    font-variant-numeric: tabular-nums;
+}

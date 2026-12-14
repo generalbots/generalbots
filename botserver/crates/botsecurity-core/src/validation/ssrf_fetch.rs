@@ -193,11 +193,18 @@ pub(super) fn next_hop(current: &Url, location: &str, target: Target) -> Result<
 fn build_client(policy: &FetchPolicy) -> Result<reqwest::Client, SsrfError> {
     let mut headers = reqwest::header::HeaderMap::new();
     for (name, value) in &policy.headers {
-        let header_name = reqwest::header::HeaderName::from_bytes(name.as_bytes()).map_err(|e| {
-            SsrfError::new(SsrfErrorKind::Transport, format!("invalid header name: {e}"))
-        })?;
+        let header_name =
+            reqwest::header::HeaderName::from_bytes(name.as_bytes()).map_err(|e| {
+                SsrfError::new(
+                    SsrfErrorKind::Transport,
+                    format!("invalid header name: {e}"),
+                )
+            })?;
         let header_value = reqwest::header::HeaderValue::from_str(value).map_err(|e| {
-            SsrfError::new(SsrfErrorKind::Transport, format!("invalid header value: {e}"))
+            SsrfError::new(
+                SsrfErrorKind::Transport,
+                format!("invalid header value: {e}"),
+            )
         })?;
         headers.insert(header_name, header_value);
     }
@@ -352,9 +359,8 @@ pub async fn fetch_internal_service_url(
     url: &str,
     policy: &FetchPolicy,
 ) -> Result<FetchedResponse, SsrfError> {
-    let parsed = Url::parse(url).map_err(|e| {
-        SsrfError::new(SsrfErrorKind::MissingHost, format!("unparsable URL: {e}"))
-    })?;
+    let parsed = Url::parse(url)
+        .map_err(|e| SsrfError::new(SsrfErrorKind::MissingHost, format!("unparsable URL: {e}")))?;
     check_target(&parsed, Target::InternalService)?;
     tokio::time::timeout(
         policy.timeout,

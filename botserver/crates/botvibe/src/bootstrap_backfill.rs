@@ -132,12 +132,15 @@ fn backfill_sync(pool: &DbPool) -> Result<(usize, usize), String> {
     .map(|c| c.n)
     .unwrap_or(0);
     if stale > 0 {
-        log::warn!(
-            "vibe bootstrap: {stale} workspace(s) skipped — their org no longer exists"
-        );
+        log::warn!("vibe bootstrap: {stale} workspace(s) skipped — their org no longer exists");
     }
     for ws in &workspaces {
-        match crate::bootstrap::ensure_branch_default_project_conn(&mut conn, ws.org_id, ws.branch_id, &ws.name) {
+        match crate::bootstrap::ensure_branch_default_project_conn(
+            &mut conn,
+            ws.org_id,
+            ws.branch_id,
+            &ws.name,
+        ) {
             Ok(project_id) => {
                 projects += 1;
                 // #1440 — workspaces whose project predates the owner grant

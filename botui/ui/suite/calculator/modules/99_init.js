@@ -15,6 +15,7 @@
     app.renderMemory();
     app.renderHistory();
     app.renderScreen();
+    app.renderModeHint();
 
     var exprInput = box.querySelector("#gb-calc-expr");
     if (exprInput) exprInput.focus();

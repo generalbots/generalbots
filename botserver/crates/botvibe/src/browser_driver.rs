@@ -88,7 +88,9 @@ pub struct StepReport {
 
 impl BrowserDriver {
     pub fn new() -> Self {
-        Self { runs: Arc::new(RwLock::new(HashMap::new())) }
+        Self {
+            runs: Arc::new(RwLock::new(HashMap::new())),
+        }
     }
 
     pub async fn list(&self) -> Vec<DriverRun> {

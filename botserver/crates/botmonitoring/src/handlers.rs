@@ -1,6 +1,4 @@
-use super::{
-    check_llm, check_otterio, check_postgres, check_redis, HealthStatus, MonitoringState,
-};
+use super::{check_llm, check_otterio, check_postgres, check_redis, HealthStatus, MonitoringState};
 use axum::{extract::State, response::Html};
 use std::sync::Arc;
 
@@ -23,13 +21,18 @@ pub(super) async fn dashboard<S: MonitoringState>(State(state): State<Arc<S>>) -
         let uptime = System::uptime();
         let uptime_str = format_uptime(uptime);
 
-        (cpu_usage, total_memory, used_memory, memory_percent, uptime_str)
+        (
+            cpu_usage,
+            total_memory,
+            used_memory,
+            memory_percent,
+            uptime_str,
+        )
     };
 
     #[cfg(not(feature = "monitoring"))]
-    let (cpu_usage, total_memory, used_memory, memory_percent, uptime_str) = (
-        0.0f32, 0u64, 0u64, 0.0f64, "N/A".to_string()
-    );
+    let (cpu_usage, total_memory, used_memory, memory_percent, uptime_str) =
+        (0.0f32, 0u64, 0u64, 0.0f64, "N/A".to_string());
 
     let active_sessions = state.active_session_count();
 
@@ -73,8 +76,20 @@ pub(super) async fn dashboard<S: MonitoringState>(State(state): State<Arc<S>>) -
     <div class="metric-subtitle">System running time</div>
   </div>
 </div><div class="refresh-indicator" hx-get="/api/monitoring/dashboard" hx-trigger="every 10s" hx-swap="outerHTML" hx-target="closest .dashboard-grid, .refresh-indicator"> <span class="refresh-dot"></span> Auto-refreshing </div>"##,
-        cpu_status = if cpu_usage > 80.0 { "danger" } else if cpu_usage > 60.0 { "warning" } else { "success" },
-        mem_status = if memory_percent > 80.0 { "danger" } else if memory_percent > 60.0 { "warning" } else { "success" },
+        cpu_status = if cpu_usage > 80.0 {
+            "danger"
+        } else if cpu_usage > 60.0 {
+            "warning"
+        } else {
+            "success"
+        },
+        mem_status = if memory_percent > 80.0 {
+            "danger"
+        } else if memory_percent > 60.0 {
+            "warning"
+        } else {
+            "success"
+        },
         used_gb = used_memory as f64 / 1_073_741_824.0,
         total_gb = total_memory as f64 / 1_073_741_824.0,
     ))
@@ -87,6 +102,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
         ("OtterIO", check_otterio(), "Storage"),
         ("LLM Server", check_llm(), "AI Backend"),
     ];
+    let checked = chrono::Local::now().format("%H:%M:%S").to_string();
 
     let mut rows = String::new();
     for (name, status, desc) in services {
@@ -106,9 +122,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
   </td>
   <td>{desc}</td>
   <td><span class="status-badge {status_class}">{status_text}</span></td>
-  <td>
-    <span class="status-badge {status_class}">{status_text}</span>
-  </td>
+  <td><span class="status-meta">TCP probe · {checked}</span></td>
 </tr>"##,
         ));
     }
@@ -127,7 +141,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
         <th>Service</th>
         <th>Description</th>
         <th>Status</th>
-        <th>Actions</th>
+        <th>Last probe</th>
       </tr>
     </thead>
     <tbody>
@@ -139,6 +153,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
 }
 
 pub(super) async fn resources<S: MonitoringState>(_state: State<Arc<S>>) -> Html<String> {
+    let sampled = chrono::Local::now().format("%H:%M:%S").to_string();
     #[cfg(feature = "monitoring")]
     let (disk_rows, net_rows) = {
         use sysinfo::{Disks, Networks, System};
@@ -173,7 +188,13 @@ pub(super) async fn resources<S: MonitoringState>(_state: State<Arc<S>>) -> Html
                 mount = disk.mount_point().display(),
                 used_gb = used as f64 / 1_073_741_824.0,
                 total_gb = total as f64 / 1_073_741_824.0,
-                status = if percent > 90.0 { "danger" } else if percent > 70.0 { "warning" } else { "success" },
+                status = if percent > 90.0 {
+                    "danger"
+                } else if percent > 70.0 {
+                    "warning"
+                } else {
+                    "success"
+                },
             ));
         }
         let networks = Networks::new_with_refreshed_list();
@@ -194,15 +215,13 @@ pub(super) async fn resources<S: MonitoringState>(_state: State<Arc<S>>) -> Html
     };
 
     #[cfg(not(feature = "monitoring"))]
-    let (disk_rows, net_rows) = (
-        String::new(),
-        String::new()
-    );
+    let (disk_rows, net_rows) = (String::new(), String::new());
 
     Html(format!(
         r##"<div class="resources-view">
   <div class="section-header">
     <h2>System Resources</h2>
+    <span class="status-meta">host sysinfo · {sampled}</span>
   </div>
 
   <div class="resource-section">
@@ -268,7 +287,8 @@ pub(super) async fn logs<S: MonitoringState>(_state: State<Arc<S>>) -> Html<Stri
     </div>
   </div>
 
-</div>"##.to_string(),
+</div>"##
+            .to_string(),
     )
 }
 
@@ -320,7 +340,8 @@ pub(super) async fn llm_metrics<S: MonitoringState>(_state: State<Arc<S>>) -> Ht
       </div>
     </div>
   </div>
-</div>"##.to_string(),
+</div>"##
+            .to_string(),
     )
 }
 
@@ -352,5 +373,3 @@ pub(super) async fn health<S: MonitoringState>(State(state): State<Arc<S>>) -> H
 pub(super) fn format_uptime(seconds: u64) -> String {
     format_uptime_duration(seconds)
 }
-
-

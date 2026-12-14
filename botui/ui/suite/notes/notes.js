@@ -10,63 +10,23 @@
   let serverNotes = [];
   const patchTimers = {};
   const failedPatches = {};
+  const textBases = {};
+  const textTimers = {};
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
+  function recordUndo(entry) {
+    if (window.GBNotesRecover) window.GBNotesRecover.record(entry);
   }
 
   function boardElement() {
     return document.getElementById("notesBoard") || document.getElementById("notes-list") || document.querySelector(".notes-list.notes-board, .notes-list#gb-notes .notes-board, #gb-notes .notes-list");
   }
 
-  function statusHost() {
-    let host = document.getElementById("notesSaveStatus");
-    if (host) return host;
-    const board = boardElement();
-    if (!board || !board.parentNode) return null;
-    host = document.createElement("div");
-    host.id = "notesSaveStatus";
-    host.className = "notes-save-status";
-    host.setAttribute("role", "status");
-    host.setAttribute("aria-live", "polite");
-    host.hidden = true;
-    board.parentNode.insertBefore(host, board);
-    return host;
-  }
-
   function updateStatus() {
-    const host = statusHost();
-    if (!host) return;
-    const keys = Object.keys(failedPatches);
-    if (!keys.length) {
-      host.hidden = true;
-      host.textContent = "";
-      return;
-    }
-    host.hidden = false;
-    host.textContent = t("notes-save-failed", "Some note edits were not saved.");
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "note-retry";
-    retry.textContent = t("action-retry", "Retry");
-    retry.addEventListener("click", retryFailed);
-    host.appendChild(document.createTextNode(" "));
-    host.appendChild(retry);
-  }
-
-  function retryFailed() {
-    Object.keys(failedPatches).forEach(function (key) {
-      const value = failedPatches[key];
-      api("/api/notes/" + encodeURIComponent(key), {
-        method: "PATCH",
-        body: JSON.stringify({ text: value }),
-      }).then(function () {
-        if (failedPatches[key] === value) delete failedPatches[key];
-        updateStatus();
-      }).catch(function (err) {
-        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: retry failed: " + err) : null;
-      });
-    });
+    if (window.GBNotesStatus) window.GBNotesStatus.update(failedPatches, patch);
   }
 
   function readLocal() {
@@ -162,15 +122,16 @@
       }
       return;
     }
-    const hasPos = items.some(function (n) { return n && typeof n.x === "number" && typeof n.y === "number"; });
-    board.style.position = hasPos ? "relative" : "";
-    board.style.minHeight = hasPos ? "600px" : "";
+    const listView = !!(window.GBNotesView && window.GBNotesView.isList());
+    const positioned = !listView && items.some(function (n) { return n && typeof n.x === "number" && typeof n.y === "number"; });
+    board.style.position = positioned ? "relative" : "";
+    board.style.minHeight = positioned ? "600px" : "";
     board.innerHTML = items
       .map(function (n, i) {
         const key = entryKey(n);
         const editable = canEdit(n);
         let posStyle = "";
-        if (typeof n.x === "number" && typeof n.y === "number") {
+        if (!listView && typeof n.x === "number" && typeof n.y === "number") {
           posStyle = "position:absolute;left:" + n.x + "px;top:" + n.y + "px;width:220px;z-index:" + (10 + i) + ";" + (editable ? "cursor:grab;" : "");
         }
         const tsStr = String(n.ts);
@@ -186,6 +147,7 @@
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
           shareBtn +
+          '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
           (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
           "</div>" +
           "</div>"
@@ -194,36 +156,8 @@
       .join("");
 
     Array.from(board.querySelectorAll("textarea[data-key]")).forEach(function (ta) {
-      ta.addEventListener("input", function () {
-        const key = ta.dataset.key;
-        const value = ta.value;
-        if (!serverMode) {
-          const local = readLocal();
-          const at = indexOfKey(local, key);
-          if (at === -1) return;
-          local[at].text = value;
-          writeLocal(local);
-          return;
-        }
-        clearTimeout(patchTimers[key]);
-        if (failedPatches[key] !== undefined) {
-          delete failedPatches[key];
-          updateStatus();
-        }
-        patchTimers[key] = setTimeout(function () {
-          api("/api/notes/" + encodeURIComponent(key), {
-            method: "PATCH",
-            body: JSON.stringify({ text: value }),
-          }).then(function () {
-            if (failedPatches[key] === value) delete failedPatches[key];
-            updateStatus();
-          }).catch(function (err) {
-            failedPatches[key] = value;
-            updateStatus();
-            window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
-          });
-        }, 600);
-      });
+      ta.addEventListener("input", function () { textChanged(ta.dataset.key, ta.value); });
+      ta.addEventListener("blur", function () { flushText(ta.dataset.key); });
     });
 
     Array.from(board.querySelectorAll("[data-del-key]")).forEach(function (btn) {
@@ -231,87 +165,13 @@
         const key = btn.dataset.delKey;
         window.GBModal.confirm(
           typeof window.gbT === "function" ? window.gbT("notepad-delete-confirm", "Delete this note?") : "Delete this note?",
-          function () { remove(key); }
+          function () { remove(key, { record: true }); }
         );
       });
     });
 
-    Array.from(board.querySelectorAll("[data-share-key]")).forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        window.GBCollabShare.open({
-          resourceType: "note",
-          resourceId: btn.dataset.shareKey,
-          title: "Share note",
-        });
-      });
-    });
-
-    Array.from(board.querySelectorAll(".note-card")).forEach(function (card) {
-      if (card.querySelector("textarea[readonly]")) return;
-      card.addEventListener("pointerdown", function (e) {
-        if (e.target.closest("textarea") || e.target.closest("button")) return;
-        e.preventDefault();
-        const key = card.getAttribute("data-key");
-        const start = list();
-        const idx = indexOfKey(start, key);
-        if (idx === -1) return;
-        const rect = card.getBoundingClientRect();
-        const brect = board.getBoundingClientRect();
-        if (typeof start[idx].x !== "number" || typeof start[idx].y !== "number") {
-          start[idx].x = Math.max(0, rect.left - brect.left - board.clientLeft + board.scrollLeft);
-          start[idx].y = Math.max(0, rect.top - brect.top - board.clientTop + board.scrollTop);
-        }
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const origX = start[idx].x;
-        const origY = start[idx].y;
-        board.style.position = "relative";
-        board.style.minHeight = "600px";
-        card.style.position = "absolute";
-        card.style.left = origX + "px";
-        card.style.top = origY + "px";
-        card.style.width = rect.width + "px";
-        card.style.zIndex = "var(--z-dropdown)";
-        card.style.cursor = "grabbing";
-        try { card.setPointerCapture(e.pointerId); } catch (err) { window.gbLogError ? gbLogError(err, "render") : console.error("render", err); }
-        let lastX = origX;
-        let lastY = origY;
-        function onMove(ev) {
-          lastX = Math.max(0, origX + (ev.clientX - startX));
-          lastY = Math.max(0, origY + (ev.clientY - startY));
-          card.style.left = lastX + "px";
-          card.style.top = lastY + "px";
-        }
-        function onUp() {
-          card.removeEventListener("pointermove", onMove);
-          card.removeEventListener("pointerup", onUp);
-          card.removeEventListener("pointercancel", onUp);
-          card.style.cursor = "grab";
-          if (serverMode) {
-            const note = serverNotes[indexOfKey(serverNotes, key)];
-            if (note) { note.x = lastX; note.y = lastY; }
-            api("/api/notes/" + encodeURIComponent(key), {
-              method: "PATCH",
-              body: JSON.stringify({ x: Math.round(lastX), y: Math.round(lastY) }),
-            }).catch(function (err) {
-              window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: move failed: " + err) : null;
-            });
-          } else {
-            const local = readLocal();
-            const at = indexOfKey(local, key);
-            if (at !== -1) {
-              local[at].x = lastX;
-              local[at].y = lastY;
-              writeLocal(local);
-            }
-            render();
-          }
-        }
-        card.addEventListener("pointermove", onMove);
-        card.addEventListener("pointerup", onUp);
-        card.addEventListener("pointercancel", onUp);
-      });
-    });
+    if (window.GBNotesActions) window.GBNotesActions.bind(board);
+    if (window.GBNotesArrange) window.GBNotesArrange.attach(board);
   }
 
   function add(text, color) {
@@ -361,8 +221,66 @@
     return -1;
   }
 
+  function textChanged(key, value) {
+    const items = list();
+    const at = indexOfKey(items, key);
+    if (at === -1 || typeof value !== "string") return false;
+    if (textBases[key] === undefined) textBases[key] = String(items[at].text || "");
+    if (textBases[key] === value) return true;
+    if (!serverMode) {
+      const local = readLocal();
+      const index = indexOfKey(local, key);
+      if (index === -1) return false;
+      local[index].text = value;
+      writeLocal(local);
+      clearTimeout(textTimers[key]);
+      textTimers[key] = setTimeout(function () { flushText(key); }, 700);
+      return true;
+    }
+    clearTimeout(patchTimers[key]);
+    if (failedPatches[key] !== undefined) {
+      delete failedPatches[key];
+      updateStatus();
+    }
+    patchTimers[key] = setTimeout(function () {
+      api("/api/notes/" + encodeURIComponent(key), {
+        method: "PATCH",
+        body: JSON.stringify({ text: value }),
+      }).then(function () {
+        const current = serverNotes[indexOfKey(serverNotes, key)];
+        if (current) current.text = value;
+        if (failedPatches[key] === value) delete failedPatches[key];
+        updateStatus();
+        flushText(key);
+      }).catch(function (err) {
+        failedPatches[key] = value;
+        updateStatus();
+        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
+      });
+    }, 600);
+    return true;
+  }
+
+  function flushText(key) {
+    clearTimeout(textTimers[key]);
+    delete textTimers[key];
+    const before = textBases[key];
+    delete textBases[key];
+    if (before === undefined) return false;
+    const items = list();
+    const at = indexOfKey(items, key);
+    if (at === -1) return false;
+    const after = String(items[at].text || "");
+    if (before === after) return false;
+    recordUndo({ kind: "text", key: String(key), before: before, after: after });
+    return true;
+  }
+
   function patch(key, text) {
     if (typeof text !== "string") return false;
+    clearTimeout(textTimers[key]);
+    delete textTimers[key];
+    delete textBases[key];
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
       if (at === -1) return false;
@@ -390,10 +308,75 @@
     return true;
   }
 
-  function remove(key) {
+  function move(key, x, y) {
+    if (typeof x !== "number" || typeof y !== "number" || !isFinite(x) || !isFinite(y)) return false;
+    const nx = Math.max(0, Math.round(x));
+    const ny = Math.max(0, Math.round(y));
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
       if (at === -1) return false;
+      serverNotes[at].x = nx;
+      serverNotes[at].y = ny;
+      api("/api/notes/" + encodeURIComponent(key), {
+        method: "PATCH",
+        body: JSON.stringify({ x: nx, y: ny }),
+      }).catch(function (err) {
+        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: move failed: " + err) : null;
+      });
+      render();
+      return true;
+    }
+    const items = readLocal();
+    const at = indexOfKey(items, key);
+    if (at === -1) return false;
+    items[at].x = nx;
+    items[at].y = ny;
+    writeLocal(items);
+    render();
+    return true;
+  }
+
+  function restore(note) {
+    if (!note) return false;
+    const copy = Object.assign({}, note);
+    if (serverMode) {
+      api("/api/notes", {
+        method: "POST",
+        body: JSON.stringify({
+          text: String(copy.text || ""),
+          color: copy.color,
+          x: typeof copy.x === "number" ? Math.round(copy.x) : null,
+          y: typeof copy.y === "number" ? Math.round(copy.y) : null,
+        }),
+      }).then(function (created) {
+        serverNotes.unshift(Object.assign(copy, {
+          id: created.id,
+          ts: created.ts,
+          role: "owner",
+          mine: true,
+          text: copy.text,
+          color: copy.color,
+        }));
+        render();
+      }).catch(function (err) {
+        window.gbLogError ? gbLogError(err, "restore") : console.error("restore", err);
+      });
+      return true;
+    }
+    const items = readLocal();
+    items.push(copy);
+    items.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+    writeLocal(items);
+    render();
+    return true;
+  }
+
+  function remove(key, options) {
+    const record = !!(options && options.record);
+    if (serverMode) {
+      const at = indexOfKey(serverNotes, key);
+      if (at === -1) return false;
+      const snapshot = Object.assign({}, serverNotes[at]);
       api("/api/notes/" + encodeURIComponent(key), { method: "DELETE" })
         .then(function () {
           serverNotes.splice(at, 1);
@@ -401,6 +384,7 @@
             delete failedPatches[String(key)];
             updateStatus();
           }
+          if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
           render();
         })
         .catch(function (err) {
@@ -411,8 +395,10 @@
     const items = readLocal();
     const at = indexOfKey(items, key);
     if (at === -1) return false;
+    const snapshot = Object.assign({}, items[at]);
     items.splice(at, 1);
     writeLocal(items);
+    if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
     render();
     return true;
   }
@@ -438,5 +424,9 @@
     boot();
   }
 
-  window.GBNotes = { add: add, patch: patch, remove: remove, render: render, sync: syncFromServer };
+  window.GBNotes = {
+    add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
+    move: move, restore: restore, textChanged: textChanged, flushText: flushText,
+    recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
+  };
 })();

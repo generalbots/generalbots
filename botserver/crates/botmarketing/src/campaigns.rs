@@ -281,10 +281,30 @@ pub async fn update_campaign(
             }
         }
     }
-    if category_campaign {
+    let channel = req.campaign_type.as_deref().and_then(normalize_campaign_type);
+    // Approval is bound to the reviewed content, not to the campaign row. Any
+    // edit that changes the channel, message or audience must put the campaign
+    // back into review — for relationship drafts and Campaign Studio drafts
+    // alike. Counters and schedule changes keep the decision.
+    let content_changed = channel
+        .as_deref()
+        .is_some_and(|value| value != existing.campaign_type.as_str())
+        || req
+            .metrics
+            .as_ref()
+            .and_then(|m| m.as_object())
+            .is_some_and(|extra| {
+                ["subject", "body", "images", "segment"]
+                    .iter()
+                    .any(|key| {
+                        extra.get(*key).is_some_and(|value| {
+                            existing.metrics.as_ref().and_then(|m| m.get(*key)) != Some(value)
+                        })
+                    })
+            });
+    if category_campaign || content_changed {
         stored["approval"] = serde_json::json!({"state": "none"});
     }
-    let channel = req.campaign_type.as_deref().and_then(normalize_campaign_type);
     if category_campaign {
         crate::campaign_audience::validate(&stored, channel.as_deref().unwrap_or(&existing.campaign_type))?;
     }

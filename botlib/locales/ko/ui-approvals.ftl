@@ -71,3 +71,31 @@ approvals-label-due = 기한
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = 권한이 없습니다: { $error }. 승인은 계속 대기 중이며 아무것도 변경되지 않았습니다.
+
+approvals-due-overdue = 기한 초과
+approvals-due-today = 오늘 마감
+approvals-due-week = 이번 주 마감
+approvals-due-later = 나중 마감
+approvals-due-none = 기한 없음
+approvals-revision-title = 문서 리비전
+approvals-route-title = 승인 경로
+approvals-route-empty = 이 승인에는 아직 경로가 없습니다.
+approvals-revision-loading = 문서 리비전 비교 중…
+approvals-revision-no-document = 이 요청에는 비교할 문서 참조가 없습니다.
+approvals-revision-no-selection = 승인을 선택해 문서 리비전을 비교하세요.
+approvals-revision-denied = 이 문서 리비전을 읽을 권한이 없습니다.
+approvals-revision-unavailable = 리비전을 읽을 수 없습니다. 승인은 가능하지만 먼저 비교하세요.
+approvals-revision-match = 리비전 일치
+approvals-revision-mismatch = 리비전 변경됨
+approvals-revision-current = 현재
+approvals-revision-blocked = 이 경로 생성 후 문서가 변경되었습니다. 승인, 변경 요청, 서명이 차단됩니다. 새 비교를 요청하세요.
+approvals-revision-first = 이 세션의 첫 비교입니다. 다음 외부 변경이 여기에 표시됩니다.
+approvals-revision-diff = 마지막 비교 이후 변경
+approvals-revision-refresh = 비교 새로고침
+approvals-revision-reviewed = 이 리비전을 검토했습니다
+approvals-revision-marked = 비교 기준을 방금 검토한 리비전으로 업데이트했습니다.
+approvals-revision-fetched = {time} 비교
+approvals-stale-blocked = 문서 리비전이 변경되었습니다. 승인, 서명, 게시 전에 새 리비전을 비교하세요.
+approvals-chat-question = 변경 사항과 미해결 조건을 요약하세요.
+approvals-chat-context = 승인 {title}({id}), 문서 {doc}, 리비전 {revision}, 상태 {status}. 서명·결정 권한은 앱에 남습니다.
+approvals-impact = 승인하면 경로가 진행되고, 변경 요청은 소유자에게 반환되며, 위임은 현재 단계를 재할당합니다. 모든 결정은 서명됩니다.

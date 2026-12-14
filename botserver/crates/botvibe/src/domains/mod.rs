@@ -17,16 +17,16 @@ mod resolve_dns;
 #[cfg(test)]
 mod tests;
 
+use crate::caddy::{self, CaddyResult};
+use crate::schema::ensure_schema_sql;
+use crate::types::DbPool;
+use crate::vm_lifecycle::VmLifecycle;
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use crate::schema::ensure_schema_sql;
-use crate::caddy::{self, CaddyResult};
-use crate::types::DbPool;
-use crate::vm_lifecycle::VmLifecycle;
 
-pub use manage::{DNS_VERIFY_PREFIX, DomainResult, ProjectDomains};
-pub(crate) use manage::{ProjectRow, project_last_deploy_target};
+pub(crate) use manage::{project_last_deploy_target, ProjectRow};
+pub use manage::{DomainResult, ProjectDomains, DNS_VERIFY_PREFIX};
 pub use resolve::{BindDomainRequest, DomainBind, PROJECT_DOMAINS_SCHEMA};
-pub(crate) use resolve_dns::{DomainRow};
+pub(crate) use resolve_dns::DomainRow;

@@ -204,6 +204,14 @@ chat-empty-title = Avvia la conversazione
 chat-empty-desc = Digitare un messaggio qui sotto, o scegliere un suggerimento quando il vostro bot offre uno.
 chat-empty-action = Scrivi il primo messaggio
 
+chat-empty-plan = Pianifica un obiettivo
+chat-plan-goal-title = Pianifica un obiettivo
+chat-plan-goal-context = Pianificazione obiettivi
+chat-plan-goal-prompt = Aiutami a suddividere un obiettivo
+chat-plan-goal-question = Quale obiettivo dobbiamo suddividere?
+chat-plan-goal-open = Pianifica in Chat
+chat-plan-goal-unavailable = La pianificazione degli obiettivi non è disponibile in Chat ora. La bozza è stata conservata.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -560,3 +568,30 @@ chat-drive-parity-copy-link = Copia link
 chat-oauth-connected = Fornitore connesso correttamente.
 chat-oauth-not-completed = La connessione al fornitore non è stata completata.
 chat-oauth-retry = Riprova
+
+# #3465 — selezione attiva passata alla chat senza inviare né perdere la bozza
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Rimuovi contesto
+selection-context-announce = Contesto aggiunto: { $title }. La bozza è stata mantenuta.
+selection-context-cleared = Contesto rimosso.
+selection-prefill-line = [Contesto: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = testo
+selection-type-item = elemento
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = Chiedi informazioni
+chat-ask-about-context = Informazioni su {author}: “{excerpt}”
+chat-ask-about-unavailable = Questo messaggio non è più disponibile.
+chat-ask-about-audience = Pubblico: {audience}
+chat-ask-about-jump = Torna al messaggio
+chat-ask-about-remove = Rimuovi citazione
+chat-ask-about-insert = Inserisci domanda
+chat-ask-about-removed = Citazione rimossa.
+chat-ask-about-added = Citazione aggiunta. La bozza è stata conservata.
+chat-ask-about-reply = Citazione di risposta aggiunta. La bozza è stata conservata.
+chat-ask-about-question = Cosa significa questo messaggio?
+chat-reply = Rispondi
+chat-you = Tu
+chat-assistant = Assistente
+chat-this-conversation = Questa conversazione
+chat-message = messaggio

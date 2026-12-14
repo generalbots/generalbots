@@ -22,7 +22,7 @@ previous approved version untouched.
 | **Fast / Faithful** | Fast translates in one pass; Faithful enforces the selected glossary on every segment |
 | **Glossaries** | Create one from `source = target` lines and attach any number to a draft |
 | **Translate** | Segments the draft and translates pending segments, charging the caller's budget |
-| **Review** | Edit a target segment in place; the glossary pass runs again on the edit |
+| **Review** | Edit a target segment in place; source and target stay aligned side by side, and a glossary difference can be resolved from its own row; the glossary pass runs again on the edit |
 | **Approve** | Freezes the current segments into a numbered, restorable version with an audit note |
 | **Versions** | List approved versions and restore an earlier one as a new version |
 | **Export** | Download the reviewed result as CSV or plain text |

@@ -126,7 +126,10 @@ mod tests {
             "&<>\\\"",
         ] {
             let script = js_window_script(&[("GB_TEST", hostile)]);
-            assert!(script.starts_with("<script>window.GB_TEST = \""), "{script}");
+            assert!(
+                script.starts_with("<script>window.GB_TEST = \""),
+                "{script}"
+            );
             assert!(script.ends_with("\";</script>"), "{script}");
             assert_eq!(script.matches("</script>").count(), 1, "{script}");
             assert!(!script.contains("<img"), "{script}");
@@ -145,9 +148,6 @@ mod tests {
 
     #[test]
     fn html_attributes_cannot_break_out() {
-        assert_eq!(
-            html_attr("/x\"><script>/"),
-            "/x&quot;&gt;&lt;script&gt;/"
-        );
+        assert_eq!(html_attr("/x\"><script>/"), "/x&quot;&gt;&lt;script&gt;/");
     }
 }

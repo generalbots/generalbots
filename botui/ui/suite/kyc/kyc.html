@@ -1,14 +1,22 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/kyc/kyc.css?v=3">
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
+<link rel="stylesheet" href="/suite/kyc/kyc.css?v=4">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/js/entity-chat.js"></script>
+<script src="/suite/kyc/kyc-signature-pad.js?v=1"></script>
+<script src="/suite/kyc/kyc-signature.js?v=1"></script>
+<script src="/suite/kyc/kyc-review-model.js?v=1"></script>
+<script src="/suite/kyc/kyc-review.js?v=2"></script>
 <script src="/suite/kyc/kyc.js"></script>
 
 <div class="kyc-container" data-gb-app="kyc">
     <header class="kyc-header">
         <h1 data-i18n="kyc-dashboard-title">KYC Dashboard</h1>
         <div class="kyc-header-actions">
+            <button type="button" class="gb-entity-chat-trigger" id="kyc-ask-chat"
+                    data-i18n="kyc-ask-chat" data-i18n-aria-label="kyc-ask-chat">Ask about this step</button>
             <button type="button" class="kyc-btn" data-kyc-action="refresh-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
                 Refresh
@@ -31,8 +39,11 @@
 
     <div class="kyc-content">
         <div class="kyc-panel active" id="panel-verifications" role="tabpanel" aria-labelledby="kyc-tab-verifications">
-            <div class="kyc-grid" id="verifications-grid">
-                <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="search" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-verification-data">Fetching verification data</p></div>
+            <div class="kyc-review-layout">
+                <div class="kyc-grid" id="verifications-grid">
+                    <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="search" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-verification-data">Fetching verification data</p></div>
+                </div>
+                <aside class="kyc-review-detail" id="kyc-review-detail" aria-live="polite" hidden></aside>
             </div>
         </div>
 
@@ -49,17 +60,45 @@
                     </table>
                 </div>
             </div>
-            <div id="kyc-signature-pad-area" style="margin-top:16px;display:none">
-                <div class="kyc-table-wrapper">
-                    <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
-                        <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
-                        <div style="display:flex;gap:8px">
-                            <button type="button" class="kyc-btn" data-kyc-action="clear-signature" data-i18n="action-clear">Clear</button>
-                            <button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="submit-signature" data-i18n="kyc-action-submit-signature">Submit Signature</button>
+            <div id="kyc-signature-pad-area" class="kyc-signature-area-wrap" hidden>
+                <div class="kyc-table-wrapper kyc-signature-shell">
+                    <div class="kyc-signature-head">
+                        <h3 data-i18n="kyc-signature-pad-title">Signature Pad</h3>
+                        <div class="kyc-signature-actions">
+                            <button type="button" class="kyc-btn" id="kyc-signature-undo" data-kyc-action="undo-signature" data-i18n="kyc-action-undo-signature" disabled>Undo</button>
+                            <button type="button" class="kyc-btn" id="kyc-signature-clear" data-kyc-action="clear-signature" data-i18n="action-clear" disabled>Clear</button>
+                            <button type="button" class="kyc-btn" data-kyc-action="cancel-signing" data-i18n="action-cancel">Cancel</button>
+                            <button type="button" class="kyc-btn kyc-btn-primary" id="kyc-signature-submit" data-kyc-action="submit-signature" data-i18n="kyc-action-submit-signature" disabled>Submit Signature</button>
                         </div>
                     </div>
-                    <div style="padding:16px;display:flex;justify-content:center">
-                        <canvas id="kyc-signature-canvas" width="500" height="200" style="background:var(--id-paper);border-radius: var(--id-radius-sm);touch-action:none;max-width:100%"></canvas>
+                    <div class="kyc-signature-body">
+                        <p class="kyc-signature-meta"><span data-i18n="kyc-signature-review-document">Document</span>: <strong id="kyc-signature-document-name"></strong> · <span data-i18n="kyc-signature-review-revision">Revision</span>: <span id="kyc-signature-document-revision"></span></p>
+                        <p class="kyc-signature-copy" data-i18n="kyc-signature-purpose">Purpose: sign the document shown here to confirm you have reviewed it.</p>
+                        <p class="kyc-signature-copy" id="kyc-signature-instructions" data-i18n="kyc-signature-instructions">Draw your signature inside the box or use the keyboard. Your signature is attached only to the document revision shown in the review step.</p>
+                        <p class="kyc-signature-help" id="kyc-signature-keyboard-help" data-i18n="kyc-signature-keyboard-help">Keyboard signing: focus the pad, move with the arrow keys, press Space or Enter to add a point, Escape to end a stroke, and Backspace to undo.</p>
+                        <p class="kyc-signature-status-line"><span data-i18n="kyc-signature-status-label">Signing status</span>: <span id="kyc-signature-status" role="status" aria-live="polite" data-state="ready"></span></p>
+                        <div class="kyc-signature-canvas-frame">
+                            <canvas id="kyc-signature-canvas" width="500" height="200" tabindex="0" role="img" aria-labelledby="kyc-signature-instructions" aria-describedby="kyc-signature-keyboard-help"></canvas>
+                        </div>
+                        <details class="kyc-signature-alt">
+                            <summary data-i18n="kyc-signature-alt-summary">Approved alternative or assisted signing</summary>
+                            <p data-i18n="kyc-signature-alt-body">If policy permits an approved alternative, use the method your compliance team provides. Typing a name here is not a signature and never lowers identity assurance. If you cannot draw or use the keyboard, request assisted signing; the document stays unsigned until the approved method is completed.</p>
+                        </details>
+                        <section class="kyc-signature-review" id="kyc-signature-review" aria-labelledby="kyc-signature-review-title" hidden>
+                            <h4 id="kyc-signature-review-title" data-i18n="kyc-signature-review-title">Review before signing</h4>
+                            <p data-i18n="kyc-signature-review-hint">Confirm that this is the exact revision you intend to sign. Submitting records your signature against this revision.</p>
+                            <dl class="kyc-signature-review-facts">
+                                <dt data-i18n="kyc-signature-review-document">Document</dt><dd id="kyc-signature-review-document-value"></dd>
+                                <dt data-i18n="kyc-signature-review-revision">Revision</dt><dd id="kyc-signature-review-revision-value"></dd>
+                                <dt data-i18n="kyc-signature-review-signer">Signer</dt><dd id="kyc-signature-review-signer-value"></dd>
+                                <dt data-i18n="kyc-signature-review-method">Method</dt><dd id="kyc-signature-review-method-value"></dd>
+                            </dl>
+                            <label class="kyc-signature-review-confirm"><input type="checkbox" id="kyc-signature-review-confirm"> <span data-i18n="kyc-signature-review-confirm">I reviewed this exact document revision and confirm my signature.</span></label>
+                            <div class="kyc-signature-review-actions">
+                                <button type="button" class="kyc-btn" id="kyc-signature-review-back" data-i18n="kyc-signature-review-back">Back to signing</button>
+                                <button type="button" class="kyc-btn kyc-btn-primary" id="kyc-signature-review-submit" data-i18n="kyc-signature-review-submit" disabled>Confirm and sign</button>
+                            </div>
+                        </section>
                     </div>
                 </div>
             </div>
@@ -100,3 +139,5 @@
         </div>
     </div>
 </div>
+
+<div id="kyc-chat-host" class="kyc-chat-host" aria-live="polite"></div>

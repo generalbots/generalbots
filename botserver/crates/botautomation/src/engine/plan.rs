@@ -59,7 +59,9 @@ pub(crate) fn build_plan(llm: &crate::state::LlmFn, goal: &str) -> Vec<PlanStep>
             fallback_plan(goal)
         }),
         Err(e) => {
-            tracing::error!("automation planner: llm unavailable ({e}), using single-step fallback");
+            tracing::error!(
+                "automation planner: llm unavailable ({e}), using single-step fallback"
+            );
             fallback_plan(goal)
         }
     }
@@ -84,10 +86,10 @@ mod tests {
     #[test]
     fn unknown_kind_or_empty_steps_are_rejected() {
         assert!(parse_plan(r#"{"steps":[]}"#).is_none());
-        assert!(
-            parse_plan(r#"{"steps":[{"id":"a","name":"n","kind":"explode","depends_on":[]}]}"#)
-                .is_none()
-        );
+        assert!(parse_plan(
+            r#"{"steps":[{"id":"a","name":"n","kind":"explode","depends_on":[]}]}"#
+        )
+        .is_none());
         assert!(parse_plan("not json at all").is_none());
     }
 

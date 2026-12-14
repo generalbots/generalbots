@@ -116,6 +116,7 @@ env.window.SheetCore.setGrid(g);
 env.window.SheetAPI = { updateCell: function (ref, v) { return Promise.resolve({ success: true }); }, load: function () { return Promise.resolve(null); } };
 
 g.cells.set("1,0", { value: "2" });
+g.cells.set("2,0", { value: "", style: { font_weight: "bold" }, format: "0.00", note: "keep" });
 env.window.SheetAdvanced.setRange(0, 0, 1, 0);  
 env.window.SheetCore.applyFill(4, 0).then(function () {  
   const a3 = g.cells.get("2,0");
@@ -124,6 +125,12 @@ env.window.SheetCore.applyFill(4, 0).then(function () {
   assertEqual(a3 && a3.value, "3", "fill A3 = 3 (series)");
   assertEqual(a4 && a4.value, "4", "fill A4 = 4 (series)");
   assertEqual(a5 && a5.value, "5", "fill A5 = 5 (series)");
+  assertEqual(a3 && a3.style, { font_weight: "bold" }, "fill keeps A3 style");
+  assertEqual(a3 && a3.format, "0.00", "fill keeps A3 number format");
+  assertEqual(a3 && a3.note, "keep", "fill keeps A3 note");
+  const view = env.window.SheetClipboard.previewFill(4, 0, "series");
+  assertEqual(view.sample.map(function (cell) { return cell.value; }), ["3", "4", "5"], "fill preview carries series values");
+  assertTrue(env.window.SheetClipboard.describeFillPreview("series", view).indexOf("3, 4, 5") !== -1, "fill preview names the values it will write");
   runClipboard();
 });
 

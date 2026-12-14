@@ -1,0 +1,155 @@
+//! #3575 — one redaction rule set for diagnostics, exports and errors.
+//!
+//! Three surfaces previously carried their own hand-written patterns: the OS
+//! diagnostics bundle, the event/export redactor and the error sanitizer. A
+//! credential shape added to one was silently missing from the other two, so a
+//! support bundle could leak a token the error path already masked.
+//!
+//! [`redact_secrets`] is the shared pattern layer. It masks credentials without
+//! needing a caller-supplied list of known values; callers that also know the
+//! literal secret values replace those first and then run this pass.
+
+use std::sync::OnceLock;
+
+/// Mask used by the generic diagnostics/export pass.
+pub const REDACTED: &str = "[REDACTED]";
+
+/// Masks every credential shape in `text`, all occurrences included.
+///
+/// The pass is pattern-based and deliberately conservative: over-redacting a
+/// support report is preferable to leaking a token. It never panics and always
+/// returns a string.
+#[must_use]
+pub fn redact_secrets(text: &str) -> String {
+    redact_secrets_with_marker(text, REDACTED)
+}
+
+/// Same rules with a caller-specific marker, so an existing surface keeps its
+/// stable marker (`[CREDENTIAL_REDACTED]` in error responses) while sharing the
+/// patterns with diagnostics and exports.
+#[must_use]
+pub fn redact_secrets_with_marker(text: &str, marker: &str) -> String {
+    let mut result = text.to_string();
+    for pattern in patterns() {
+        result = pattern.replace_all(&result, marker).into_owned();
+    }
+    result
+}
+
+/// Whether the text contains any credential shape this pass would mask.
+#[must_use]
+pub fn contains_secret(text: &str) -> bool {
+    patterns().iter().any(|pattern| pattern.is_match(text))
+}
+
+/// The shared patterns. Compiled once per process; a failed compile is logged
+/// and skipped so a redaction path never aborts.
+fn patterns() -> &'static [regex::Regex] {
+    static CACHE: OnceLock<Vec<regex::Regex>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        const PATTERNS: [&str; 14] = [
+            // Key=value / Key: value credential assignments.
+            r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret)\s*[=:]\s*[^\s,;]+",
+            // HTTP authorization values and bare bearer/basic schemes.
+            r"(?i)\bauthorization\s*:\s*[^\s,;]+",
+            r"(?i)\bbearer\s+[A-Za-z0-9\-._~+/]+=*",
+            r"(?i)\bbasic\s+[A-Za-z0-9+/]{8,}=*",
+            // JWTs (header.payload.signature).
+            r"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+",
+            // Cloud/provider keys.
+            r"AKIA[0-9A-Z]{16}",
+            r"sk-[A-Za-z0-9_-]{20,}",
+            r"gh[pousr]_[A-Za-z0-9]{20,}",
+            r"xox[baprs]-[A-Za-z0-9-]{10,}",
+            // Connection strings with inline credentials.
+            r"(?i)\b(postgres|postgresql|mysql|mariadb|mongodb\+srv|mongodb|redis|rediss|valkey|amqps?|kafka(\+ssl)?|ldaps?|ftps?|sftp|smb|https?)://[^\s/:@]+:[^\s@]+@[^\s]+",
+            r"(?i)\bjdbc:[^\s]+",
+            // PEM private keys.
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----",
+            // `gb_`-prefixed platform tokens (session cookies) and query tokens.
+            r"\bgb_[A-Za-z0-9_\-]{8,}",
+            r"(?i)[?&](token|access_token|link)=[^&#\s]+",
+        ];
+        PATTERNS
+            .iter()
+            .filter_map(|pattern| match regex::Regex::new(pattern) {
+                Ok(regex) => Some(regex),
+                Err(e) => {
+                    log::error!("redaction pattern failed to compile ({pattern}): {e}");
+                    None
+                }
+            })
+            .collect()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_masked(input: &str, secret: &str) {
+        let output = redact_secrets(input);
+        assert!(
+            !output.contains(secret),
+            "secret <{secret}> leaked from <{input}> as <{output}>"
+        );
+        assert!(output.contains(REDACTED), "no marker in <{output}>");
+    }
+
+    #[test]
+    fn diagnostics_lines_mask_every_occurrence() {
+        let line = "token=first-secret\nlater token=second-secret\nnormal line stays";
+        let output = redact_secrets(line);
+        assert!(!output.contains("first-secret"));
+        assert!(!output.contains("second-secret"));
+        assert!(output.contains("normal line stays"));
+    }
+
+    #[test]
+    fn export_rows_mask_credentials_but_keep_columns() {
+        let csv = "id,name,note\n1,ana,token=abc123secret\n2,bob,token=def456secret";
+        let output = redact_secrets(csv);
+        assert!(!output.contains("abc123secret"));
+        assert!(!output.contains("def456secret"));
+        assert!(output.contains("id,name,note"));
+        assert!(output.contains("1,ana,"));
+    }
+
+    #[test]
+    fn error_strings_mask_authorization_and_connection_strings() {
+        assert_masked(
+            "provider 401: Authorization: Bearer topsecretvalue",
+            "topsecretvalue",
+        );
+        assert_masked("postgres://admin:hunter2@db:5432/app", "hunter2");
+        assert_masked(
+            "jwt eyJhbGciOiJIUzI1NiJ9.cGF5bG9hZA.c2ln",
+            "eyJhbGciOiJIUzI1NiJ9",
+        );
+    }
+
+    #[test]
+    fn platform_tokens_and_query_parameters_are_masked() {
+        assert_masked("cookie gb-access-token=gb_abcdef123456", "gb_abcdef123456");
+        assert_masked("/callback?token=leaked-value&x=1", "leaked-value");
+    }
+
+    #[test]
+    fn ordinary_prose_is_not_redacted() {
+        let prose = "the quick brown fox jumps over the lazy dog";
+        assert_eq!(redact_secrets(prose), prose);
+        assert!(!contains_secret(prose));
+    }
+
+    #[test]
+    fn a_custom_marker_keeps_the_surface_stable() {
+        let output = redact_secrets_with_marker("password=hunter2", "[CREDENTIAL_REDACTED]");
+        assert_eq!(output, "[CREDENTIAL_REDACTED]");
+    }
+
+    #[test]
+    fn detection_agrees_with_redaction() {
+        assert!(contains_secret("api_key=abc"));
+        assert!(!contains_secret("nothing to see"));
+    }
+}

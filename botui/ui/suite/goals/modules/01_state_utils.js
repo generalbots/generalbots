@@ -46,8 +46,10 @@
   function formatDate(dateString) {
     if (!dateString) return t("goals-date-not-set", "Not set");
     try {
-      const date = new Date(dateString);
-      return gbFormatDate(date);
+      // Keep the raw value: a date-only string ("2026-12-31") must not be
+      // turned into a Date first, or it becomes UTC midnight and renders as
+      // the previous day west of UTC. gbFormatDate owns that distinction.
+      return gbFormatDate(dateString);
     } catch {
       return dateString;
     }

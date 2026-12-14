@@ -10,15 +10,10 @@
     revealed: null,
     stepUp: null,
     loading: false,
-    offset: 0,
-    pageSize: 50,
-    hasNext: false,
-    failed: false,
-    healthy: false,
-    canImport: false,
-    requestId: 0,
-    revealId: 0,
-    hideTimer: null
+    hideTimer: null,
+    revealGeneration: 0,
+    triageFilter: "",
+    pendingUpdate: null
   };
 
   Vault.t = function (key, fallback, params) {
@@ -78,15 +73,13 @@
     var response = await sender(url, {
       method: method,
       credentials: "same-origin",
-      cache: "no-store",
-      redirect: "error",
       headers: headers,
       body: config.body === undefined ? undefined : JSON.stringify(config.body)
     });
     var payload = null;
     try { payload = await response.json(); } catch (ignore) { payload = null; }
-    if (!response.ok || (!payload && response.status !== 204)) {
-      var failure = new Error("HTTP " + response.status);
+    if (!response.ok) {
+      var failure = new Error((payload && (payload.message || payload.error)) || ("HTTP " + response.status));
       failure.status = response.status;
       failure.code = payload && payload.code ? payload.code : "";
       throw failure;
@@ -165,6 +158,19 @@
     });
   };
 
+  Vault.isAdmin = function () {
+    try {
+      // Cookie-only sessions never write management_is_admin, so read the
+      // role the server resolved instead of trusting a browser flag.
+      var session = window.__GB_SESSION__;
+      var role = session && session.role ? String(session.role).toLowerCase() : "";
+      if (role) return role === "admin" || role === "owner" || role === "superadmin";
+      return localStorage.getItem("management_is_admin") === "true";
+    } catch (ignore) {
+      return false;
+    }
+  };
+
   Vault.formatDate = function (value) {
     if (!value) return Vault.t("vault-never", "Never");
     var date = new Date(value);
@@ -181,8 +187,6 @@
   };
 
   Vault.statusLabel = function (value) {
-    if (value === "needs_review") return Vault.t("vault-review", "Needs review");
-    if (value === "needs_secret_reentry") return Vault.t("vault-reentry", "Needs secret re-entry");
     return Vault.t("vault-status-" + value, value);
   };
 
@@ -191,17 +195,13 @@
   };
 
   Vault.statusClass = function (value) {
-    if (value === "needs_review" || value === "needs_secret_reentry") return "is-pending";
     return value === "active" ? "is-active" : value === "expired" ? "is-expired" : "is-archived";
   };
 
-  Vault.deniedMessage = function () {
-    return Vault.t("vault-error-denied",
-      "You do not have access to Vault. Ask an administrator for the Vault role.");
-  };
-
   Vault.notify = function (message, kind) {
-    var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-notice");
+    // #3524 — `vault-status` is the status filter; announcements use their own
+    // live region so a toast can never overwrite the select options.
+    var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-live");
     if (status) status.textContent = message;
     if (kind === "error") {
       // A denial must be visible, not only announced to a screen reader.
@@ -217,12 +217,14 @@
         return;
       }
     } catch (ignore) { /* fall back below */ }
-    if (status) status.classList.remove("sr-only");
+    if (kind === "error") console.error("Vault:", message);
+    else console.info("Vault:", message);
   };
 
   Vault.clearReveal = function () {
-    // Invalidate pending requests before hiding a revealed value.
-    Vault.state.revealId++;
+    // Invalidate any reveal request still in flight so a late response cannot
+    // re-render the secret after the drawer was closed or minimized.
+    Vault.state.revealGeneration = (Vault.state.revealGeneration || 0) + 1;
     Vault.state.revealed = null;
     if (Vault.state.hideTimer) {
       clearTimeout(Vault.state.hideTimer);

@@ -1,22 +1,21 @@
 "use strict";
-
 (function () {
   const COL_WIDTH = 96;
   const ROW_HEIGHT = 24;
   const HEADER_WIDTH = 48;
-
   let hostEl = null;
   let grid = null;
   let sel = null;
   let anchor = null;
   let dragging = false;
   let fillDragging = false;
+  let fillMode = "series";
+  let fillTooltip = null;
   let rangeBox = null;
   let fillHandle = null;
   let tabBar = null;
   let multiRanges = [];
   let multiBoxes = [];
-
   function colName(idx) {
     let n = idx + 1;
     let s = "";
@@ -27,7 +26,11 @@
     }
     return s;
   }
-
+  function tr(key, fallback, params) {
+    if (typeof window.gbT !== "function") return fallback;
+    var text = window.gbT(key, fallback, params || {});
+    return text == null ? fallback : String(text);
+  }
   function currentSheetId() {
     var D = window.SheetDefaults;
     if (D && D.currentSheetId) return D.currentSheetId();
@@ -145,7 +148,6 @@
     if (rangeBox) rangeBox.style.display = "none";
     if (fillHandle) fillHandle.style.display = "none";
   }
-
   function clearMultiSelection() {
     multiRanges = [];
     if (multiBoxes) {
@@ -153,7 +155,6 @@
       multiBoxes = [];
     }
   }
-
   function clearSelection() {
     clearSelectionOnly();
     clearMultiSelection();
@@ -319,9 +320,27 @@
     if (!fillDragging || !sel) return;
     const pt = cellFromEvent(e);
     if (!pt) return;
+    fillMode = e.shiftKey ? "copy" : "series";
     const r = Math.max(sel.endRow, pt.row);
     const c = Math.max(sel.endCol, pt.col);
     highlightFillPreview(r, c);
+    showFillTooltip(r, c);
+  }
+
+  function showFillTooltip(r, c) {
+    if (!fillTooltip) return;
+    var plan = window.SheetClipboard && window.SheetClipboard.previewFill
+      ? window.SheetClipboard.previewFill(r, c, fillMode)
+      : null;
+    var mode = fillMode === "copy"
+      ? tr("sheet-fill-copy", "Copy")
+      : tr("sheet-fill-series", "Series");
+    fillTooltip.style.display = "block";
+    fillTooltip.style.left = (cx(sel.endCol) + 14) + "px";
+    fillTooltip.style.top = (rTop(sel.endRow) + 18) + "px";
+    fillTooltip.textContent = window.SheetClipboard && window.SheetClipboard.describeFillPreview
+      ? window.SheetClipboard.describeFillPreview(fillMode, plan)
+      : mode;
   }
 
   function highlightFillPreview(r, c) {
@@ -346,17 +365,29 @@
     document.removeEventListener("touchend", onFillEnd, true);
     const preview = document.getElementById("ss-fill-preview");
     if (preview) preview.style.display = "none";
+    if (fillTooltip) fillTooltip.style.display = "none";
     const pt = cellFromEvent(e);
     if (!pt || !sel) return;
-    if (window.SheetCore && window.SheetCore.applyFill) window.SheetCore.applyFill(pt.row, pt.col);
+    if (window.SheetCore && window.SheetCore.applyFill) {
+      window.SheetCore.applyFill(pt.row, pt.col, e.shiftKey ? "copy" : "series");
+    }
   }
 
   function ensureFillPreview() {
-    if (document.getElementById("ss-fill-preview")) return;
-    const p = document.createElement("div");
-    p.id = "ss-fill-preview";
-    p.style.cssText = "position:absolute;border:2px dashed var(--id-accent);pointer-events:none;z-index:13;display:none;";
-    if (grid && grid.bodyInner) grid.bodyInner.appendChild(p);
+    if (!document.getElementById("ss-fill-preview")) {
+      const p = document.createElement("div");
+      p.id = "ss-fill-preview";
+      p.style.cssText = "position:absolute;border:2px dashed var(--id-accent);pointer-events:none;z-index:13;display:none;";
+      if (grid && grid.bodyInner) grid.bodyInner.appendChild(p);
+    }
+    if (!fillTooltip || !fillTooltip.isConnected) {
+      fillTooltip = document.createElement("div");
+      fillTooltip.id = "ss-fill-tooltip";
+      fillTooltip.setAttribute("role", "status");
+      fillTooltip.setAttribute("aria-live", "polite");
+      fillTooltip.style.cssText = "position:absolute;pointer-events:none;z-index:15;display:none;padding:2px 6px;border-radius: var(--id-radius-sm);background:var(--id-ink);color:var(--id-paper);font-size:var(--text-2xs);white-space:nowrap;";
+      if (grid && grid.bodyInner) grid.bodyInner.appendChild(fillTooltip);
+    }
   }
 
   function bindGridEvents() {

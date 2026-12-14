@@ -33,6 +33,9 @@
     on("trTranslate", "click", function () {
       run("translate");
     });
+    on("trNextUnreviewed", "click", function () {
+      if (A.render && typeof A.render.nextUnreviewed === "function") A.render.nextUnreviewed();
+    });
     on("trCancel", "click", function () {
       run("cancelRun");
     });
@@ -75,6 +78,17 @@
         box.dataset.dirty = "1";
       });
       segments.addEventListener("click", function (event) {
+        var resolveButton = event.target.closest("[data-diff-source]");
+        if (resolveButton) {
+          var diffRow = resolveButton.closest("[data-segment-id]");
+          if (!diffRow) return;
+          run(
+            "resolveGlossary",
+            diffRow.getAttribute("data-segment-id"),
+            resolveButton.getAttribute("data-diff-source")
+          );
+          return;
+        }
         var button = event.target.closest("[data-seg-save]");
         if (!button) return;
         var row = button.closest("[data-segment-id]");

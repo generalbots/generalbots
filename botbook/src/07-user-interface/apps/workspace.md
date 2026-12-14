@@ -23,8 +23,20 @@ Create and organize pages in a hierarchical structure.
 | **Create Page** | Start new document with title |
 | **Nest Pages** | Create sub-pages for organization |
 | **Favorite Pages** | Pin important pages for quick access |
-| **Move Pages** | Reorganize page hierarchy |
+| **Move Pages** | Drag a page onto another to nest it, or onto a row's edge to reorder it; **Undo** reverses the last move |
 | **Archive Pages** | Move unused pages to archive |
+
+### Moving pages
+
+Dragging a row in the page tree moves that page and its subtree. Dropping on
+the middle of a row nests the page under it; dropping on the top or bottom edge
+reorders it among the same siblings; dropping on empty space in the tree moves
+it to the top level. The page editor's pending block save is flushed before the
+move, and the move writes only the parent and position columns, so block content
+is never overwritten. The server refuses a move into the page itself or one of
+its descendants, and returns `409 Conflict` when the tree changed since the
+caller rendered it. The **Undo** button in the page header reverses the last
+move through the same endpoint.
 
 ### Blocks
 
@@ -148,6 +160,7 @@ Workspace operations are available via REST API:
 | `/api/workspace/pages/:id` | GET | Get page content |
 | `/api/workspace/pages/:id` | PUT | Update page |
 | `/api/workspace/pages/:id` | DELETE | Delete page |
+| `/api/ui/pages/:id/move` | PUT | Move or reparent a page; returns the new placement plus an undo placement, or `409` on a stale tree |
 | `/api/workspace/pages/:id/blocks` | GET | Get page blocks |
 | `/api/workspace/pages/:id/blocks` | POST | Add block to page |
 | `/api/workspace/pages/:id/favorite` | POST | Toggle favorite |

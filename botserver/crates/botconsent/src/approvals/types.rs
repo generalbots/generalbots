@@ -188,6 +188,65 @@ pub struct SignedDecision {
     pub decided_at: DateTime<Utc>,
 }
 
+/// A reviewer's private working note. It belongs to one case and one
+/// server-derived actor, is never copied into a signed decision and is never
+/// returned to another reviewer. `revision` and `decision_count` record what
+/// the reviewer had seen when the note was saved, so a later case change or a
+/// peer decision can be shown as a comparison instead of silently overwriting
+/// the unfinished reasoning.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrivateNote {
+    pub text: String,
+    pub revision: String,
+    pub decision_count: usize,
+    pub saved_at: DateTime<Utc>,
+}
+
+/// The moment a reviewer acknowledged the exact case revision and decision
+/// count. A consequential decision is refused while this acknowledgement is
+/// older than the case, which forces a renewed review after a peer acts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewAcknowledgement {
+    pub revision: String,
+    pub decision_count: usize,
+    pub acknowledged_at: DateTime<Utc>,
+}
+
+/// The comparison shown at the review point. It contains only the caller's
+/// private note and the signed, trail-visible decisions of the case: no other
+/// reviewer's working text is ever included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewComparison {
+    pub note_revision: Option<String>,
+    pub current_revision: String,
+    pub note_decision_count: Option<usize>,
+    pub current_decision_count: usize,
+    pub revision_changed: bool,
+    pub note_stale: bool,
+    pub other_reviewer_acted: bool,
+    pub new_decisions: Vec<SignedDecision>,
+}
+
+/// Everything the review point needs: the caller's private note, the audience
+/// distinctions, the comparison and the actions the caller may take. The
+/// `permitted_actions` list is advisory for rendering; the decision endpoint
+/// enforces the same rules again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewView {
+    pub approval_id: Uuid,
+    pub viewer: String,
+    pub status: ApprovalStatus,
+    pub current_revision: String,
+    pub current_decision_count: usize,
+    pub private_note: Option<PrivateNote>,
+    pub acknowledged: bool,
+    pub acknowledged_at: Option<DateTime<Utc>>,
+    pub requires_review: bool,
+    pub permitted_actions: Vec<String>,
+    pub your_decision: Option<SignedDecision>,
+    pub comparison: ReviewComparison,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublishedArtifact {
     pub artifact_id: Uuid,

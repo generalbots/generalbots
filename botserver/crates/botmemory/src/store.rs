@@ -409,6 +409,25 @@ pub(crate) fn fetch_recent_visible(
         .map_err(|e| format!("memory recall fetch failed: {e}"))
 }
 
+/// Loads one live memory visible to the caller (owned or branch-shared).
+pub fn get_visible(
+    conn: &mut PgConnection,
+    memory_id: Uuid,
+    owner: Uuid,
+    branch_claim: Option<Uuid>,
+) -> Result<Option<UserMemory>, String> {
+    use crate::schema::user_memories::dsl::*;
+    let query = user_memories.filter(id.eq(memory_id)).filter(superseded_by.is_null());
+    let query = match branch_claim {
+        Some(claim) => {
+            query.filter(owner_user_id.eq(owner).or(scope.eq(SCOPE_BRANCH).and(branch_id.eq(claim))))
+        }
+        None => query.filter(owner_user_id.eq(owner)),
+    };
+    query.first::<UserMemory>(conn).optional()
+        .map_err(|e| format!("memory lookup failed: {e}"))
+}
+
 /// Exports every live memory owned by the caller. Superseded lineage rows are
 /// internal history and therefore omitted from exports.
 pub fn export_all(conn: &mut PgConnection, owner: Uuid) -> Result<Vec<UserMemory>, String> {

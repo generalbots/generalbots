@@ -7,7 +7,9 @@
   var STORAGE_KEY = "gb-widgets";
 
   var SYSTEM_WIDGETS = [
-    { id: "clock", title: "Clock", partial: "/suite/widgets/clock.html", w: 260, h: 120 },
+    // #3424 — one Clock implementation: the widget renders the Clock app's
+    // widget view instead of the deleted `/suite/widgets/clock.html`.
+    { id: "clock", title: "Clock", partial: "/suite/clock/clock.html?widget=1", w: 260, h: 120 },
     { id: "calendar", title: "Calendar", partial: "/suite/widgets/calendar.html", w: 340, h: 320 },
     { id: "resources", title: "System Resources", partial: "/suite/widgets/resources.html", w: 260, h: 130 },
     { id: "calculator", title: "Calculator", partial: "/suite/widgets/calculator.html", w: 250, h: 330 },
@@ -35,9 +37,49 @@
     };
   }
 
+  // #3424/#3533 — stored layouts that still reference the removed duplicate
+  // clock widget move to the single Clock id, so no slot is left empty. A
+  // layout carrying both ids collapses to one instance (and one timer).
+  function migrate(instances) {
+    var changed = false;
+    var seen = {};
+    var migrated = (Array.isArray(instances) ? instances : []).map(function (inst) {
+      if (!inst || typeof inst !== "object") return inst;
+      if (inst.appId === "clock-widget") {
+        inst.appId = "clock";
+        changed = true;
+      }
+      if (inst.id === "app-clock-widget") {
+        inst.id = "app-clock";
+        changed = true;
+      }
+      if (inst.partial === "/suite/widgets/clock.html") {
+        inst.partial = "/suite/clock/clock.html?widget=1";
+        changed = true;
+      }
+      return inst;
+    }).filter(function (inst) {
+      if (!inst || !inst.id) return true;
+      if (seen[inst.id]) {
+        changed = true;
+        return false;
+      }
+      seen[inst.id] = true;
+      return true;
+    });
+    if (changed) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+      } catch (e) {
+        window.gbLogError ? gbLogError(e, "widget-migrate") : console.error("widget-migrate", e);
+      }
+    }
+    return migrated;
+  }
+
   function readStore() {
     try {
-      return gbStoreGet(STORAGE_KEY, []);
+      return migrate(gbStoreGet(STORAGE_KEY, []));
     } catch (e) {
       return [];
     }

@@ -37,7 +37,7 @@ from urllib.parse import urlsplit
 DEFAULT_CDP = "http://127.0.0.1:9222"
 DEFAULT_BASE = "http://localhost:3000"
 DEFAULT_REPORT = "/tmp/opencode/app-404-smoke-report.json"
-WIDGET_IDS = {"clock-widget"}
+WIDGET_IDS = set()
 
 
 def normalize(url: str) -> str:

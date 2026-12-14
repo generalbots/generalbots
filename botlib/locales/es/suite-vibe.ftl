@@ -142,3 +142,29 @@ vibe-db-env-dev = desarrollo (gemelo _dev)
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Acciones del proyecto
 vibe-mobile-tools-loading = Esperando la barra de herramientas…
+vibe-transfer-search-placeholder = Buscar personas…
+
+# #3457 — project discovery: failed vs empty.
+vibe-projects-loading = Cargando proyectos…
+vibe-projects-unavailable = Proyectos no disponibles
+vibe-projects-load-failed = No se pudieron cargar tus proyectos. No se cambió nada.
+vibe-projects-signin-hint = Inicia sesión para ver tus proyectos. Tu selección se mantuvo.
+vibe-projects-signin = Iniciar sesión
+vibe-projects-empty = Aún no hay proyectos: crea tu primer proyecto.
+vibe-projects-create-first = Crear proyecto
+vibe-projects-none = Sin proyectos
+vibe-projects-info = Información del proyecto
+vibe-projects-delete = Eliminar proyecto
+vibe-projects-unnamed = Proyecto sin nombre
+vibe-graph-outline-title = Esquema
+vibe-graph-outline-toggle = Mostrar u ocultar el esquema
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
+vibe-run-state-idle = IDLE
+vibe-deploy-projects-unavailable = projects unavailable
+vibe-deploy-signin = sign in to list projects

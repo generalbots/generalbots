@@ -63,7 +63,7 @@ fn project_acl(
     let mut acl = Acl::new(org, "");
     for row in rows {
         let role = policy_role(&row.role)?;
-        match row.grantee_type.as_str() {
+        match row.grantee_type.trim().to_ascii_lowercase().as_str() {
             "user" => {
                 if role == Role::Owner {
                     acl.owner = row.grantee_id.clone();
@@ -160,7 +160,7 @@ pub(crate) fn shared_document_ids(state: &DocState, caller_email: &str) -> Vec<S
     };
     diesel::sql_query(
         "SELECT DISTINCT resource_id FROM resource_permissions \
-         WHERE resource_type = $1 AND grantee_type = 'user' \
+         WHERE resource_type = $1 AND lower(btrim(grantee_type)) = 'user' \
            AND lower(btrim(grantee_id)) = lower(btrim($2)) \
          ORDER BY resource_id LIMIT 200",
     )

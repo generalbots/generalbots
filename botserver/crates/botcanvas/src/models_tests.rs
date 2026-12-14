@@ -29,6 +29,40 @@ fn every_element_type_round_trips_through_its_label() {
 }
 
 #[test]
+fn every_element_type_carries_a_unique_storage_code() {
+    let kinds = [
+        ElementType::Rectangle,
+        ElementType::Ellipse,
+        ElementType::Line,
+        ElementType::Arrow,
+        ElementType::FreehandPath,
+        ElementType::Text,
+        ElementType::Image,
+        ElementType::Sticky,
+        ElementType::Frame,
+        ElementType::Connector,
+    ];
+    let mut seen = std::collections::HashSet::new();
+    for kind in kinds {
+        let code = kind.code();
+        assert!(code >= 1, "code 0 is reserved for an unknown label");
+        assert!(seen.insert(code), "type code {code} must be unique");
+        assert_eq!(ElementType::from_code(code), kind, "code {code} must round-trip");
+    }
+    assert_eq!(ElementType::from_code(0), ElementType::Rectangle);
+    assert_eq!(ElementType::from_code(99), ElementType::Rectangle);
+}
+
+#[test]
+fn code_and_label_always_describe_the_same_type() {
+    for code in 1..=10 {
+        let kind = ElementType::from_code(code);
+        assert_eq!(kind.code(), code);
+        assert_eq!(ElementType::from_label(kind.as_str()), kind);
+    }
+}
+
+#[test]
 fn unknown_labels_fall_back_to_a_rectangle() {
     for label in ["", "Rectangle", "circle", "freehand-path", "unknown"] {
         assert_eq!(ElementType::from_label(label), ElementType::Rectangle);

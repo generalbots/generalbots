@@ -83,4 +83,3 @@ pub struct TaxCalculationRequest {
     #[serde(default)]
     pub service_name: Option<String>,
 }
-

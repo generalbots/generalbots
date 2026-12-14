@@ -1360,3 +1360,6 @@ settings-password-error-generic = Das Passwort konnte nicht geändert werden. Ve
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 settings-profile-saved = Profil aktualisiert
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+settings-theme-default = default

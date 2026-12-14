@@ -85,8 +85,10 @@ impl Backups {
 
     fn conn(
         &self,
-    ) -> Result<diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>, String>
-    {
+    ) -> Result<
+        diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
+        String,
+    > {
         self.pool.get().map_err(|e| format!("db pool: {e}"))
     }
 
@@ -112,13 +114,21 @@ impl Backups {
         let backup = self.get(backup_id)?;
         let root = Path::new(&backup_root()).join(backup.project_id.to_string());
         std::fs::create_dir_all(&root).map_err(|e| format!("backup dir: {e}"))?;
-        let target = root.join(format!("{}-{}.tar.gz", backup.tag, sanitize_for_path(&backup.env)));
+        let target = root.join(format!(
+            "{}-{}.tar.gz",
+            backup.tag,
+            sanitize_for_path(&backup.env)
+        ));
         // #2686: stage a 0600 file so the exporter cannot leave a world-readable
         // VM image on a shared host, then re-assert the mode in case it wrote a
         // fresh inode with umask defaults.
         create_private_file(&target)?;
         let out = VmLifecycle::new(self.pool.clone())
-            .linux_export(&backup.container_name, &backup.tag, &target.to_string_lossy())
+            .linux_export(
+                &backup.container_name,
+                &backup.tag,
+                &target.to_string_lossy(),
+            )
             .map_err(|e| format!("incus export: {e}"))?;
         enforce_private_file(&target)?;
         let size = std::fs::metadata(&target)
@@ -170,7 +180,8 @@ impl Backups {
         let backup = self.get(backup_id)?;
         let lifecycle = VmLifecycle::new(self.pool.clone());
         if lifecycle.linux_exists(&backup.container_name)? {
-            lifecycle.linux_restore_snapshot(&backup.container_name, &backup.tag)
+            lifecycle
+                .linux_restore_snapshot(&backup.container_name, &backup.tag)
                 .map_err(|e| format!("incus restore: {e}"))?;
             if !lifecycle.linux_running(&backup.container_name)? {
                 lifecycle.linux_start(&backup.container_name)?;
@@ -276,6 +287,50 @@ impl Backups {
             }
         }
         self.get(backup_id)
+    }
+
+    /// #3589 — dispose of every backup record and its exported copy for a
+    /// project that is being deleted: Incus snapshots, tarballs in
+    /// `{backup_root}/{project}`, the `vm_backups` rows, then the now-empty
+    /// directory. Retrying the purge is safe (missing files/directories are
+    /// treated as already disposed).
+    pub fn purge_project(&self, project_id: Uuid) -> Result<usize, String> {
+        let records = self.list(project_id)?;
+        let root = Path::new(&backup_root()).join(project_id.to_string());
+        let lifecycle = VmLifecycle::new(self.pool.clone());
+        for record in &records {
+            match lifecycle.linux_snapshot_delete(&record.container_name, &record.tag) {
+                Ok(()) => {}
+                Err(e) if e.contains("vm-skip:") => {}
+                Err(e) => {
+                    return Err(format!(
+                        "remove incus snapshot {}/{}: {e}",
+                        record.container_name, record.tag
+                    ))
+                }
+            }
+            let tarball = root.join(format!(
+                "{}-{}.tar.gz",
+                sanitize_for_path(&record.tag),
+                sanitize_for_path(&record.env)
+            ));
+            match std::fs::remove_file(&tarball) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("remove backup copy {}: {e}", tarball.display())),
+            }
+        }
+        let mut conn = self.conn()?;
+        diesel::sql_query("DELETE FROM vm_backups WHERE project_id = $1")
+            .bind::<diesel::sql_types::Uuid, _>(project_id)
+            .execute(&mut conn)
+            .map_err(|e| format!("delete backup records: {e}"))?;
+        match std::fs::remove_dir_all(&root) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("remove backup directory {}: {e}", root.display())),
+        }
+        Ok(records.len())
     }
 }
 

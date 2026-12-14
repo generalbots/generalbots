@@ -1,0 +1,257 @@
+/* #3376 — self-contained modal chrome: Campaigns does not load the XRM modal
+   sheet, so the shared editor carries its own overlay, frame and form rows. */
+.tpl-editor-modal,
+.tpl-preview-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: var(--z-top, 1000);
+    padding: 16px;
+}
+
+.tpl-editor-modal .xrm-modal-overlay,
+.tpl-preview-modal .xrm-modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--id-overlay-heavy, color-mix(in srgb, var(--id-ink) 55%, transparent));
+    backdrop-filter: blur(2px);
+}
+
+.tpl-editor-modal .xrm-modal-content,
+.tpl-preview-modal .xrm-modal-content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 700px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--surface, var(--id-paper));
+    color: var(--text, var(--id-ink));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
+}
+
+.tpl-preview-modal .xrm-modal-content {
+    max-width: 600px;
+}
+
+.tpl-editor-modal .xrm-modal-header,
+.tpl-preview-modal .xrm-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+.tpl-editor-modal .xrm-modal-header h2,
+.tpl-preview-modal .xrm-modal-header h2 {
+    margin: 0;
+    font-size: var(--id-text-lg);
+}
+
+.tpl-editor-modal .xrm-modal-close,
+.tpl-preview-modal .xrm-modal-close {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-xl);
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+}
+
+.tpl-editor-modal .xrm-modal-close:hover,
+.tpl-preview-modal .xrm-modal-close:hover {
+    background: var(--id-fill);
+    color: var(--text, var(--id-ink));
+}
+
+.tpl-editor-modal .xrm-modal-close:focus-visible,
+.tpl-preview-modal .xrm-modal-close:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.tpl-editor-modal .xrm-modal-close svg,
+.tpl-preview-modal .xrm-modal-close svg {
+    display: block;
+}
+
+.tpl-editor-modal .tpl-form {
+    padding: 16px 20px;
+}
+
+.tpl-editor-modal .xrm-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+    min-width: 0;
+}
+
+.tpl-editor-modal .xrm-form-group label {
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+}
+
+.tpl-editor-modal .xrm-form-group input,
+.tpl-editor-modal .xrm-form-group select,
+.tpl-editor-modal .xrm-form-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+
+.tpl-editor-modal .xrm-form-group input:focus-visible,
+.tpl-editor-modal .xrm-form-group select:focus-visible,
+.tpl-editor-modal .xrm-form-group textarea:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.tpl-editor-modal .xrm-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+/* #3614 — impact confirmation card for a template edit that reaches
+   scheduled messages. Kept self-contained like the editor chrome above. */
+.tpl-impact-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: var(--z-top, 1000);
+    padding: 16px;
+}
+
+.tpl-impact-modal .xrm-modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--id-overlay-heavy, color-mix(in srgb, var(--id-ink) 55%, transparent));
+    backdrop-filter: blur(2px);
+}
+
+.tpl-impact-modal .xrm-modal-content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 620px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--surface, var(--id-paper));
+    color: var(--text, var(--id-ink));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
+}
+
+.tpl-impact-modal .xrm-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+.tpl-impact-modal .xrm-modal-header h2 {
+    margin: 0;
+    font-size: var(--id-text-lg);
+}
+
+.tpl-impact-modal .xrm-modal-close {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-xl);
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+}
+
+.tpl-impact-modal .xrm-modal-close:hover {
+    background: var(--id-fill);
+    color: var(--text, var(--id-ink));
+}
+
+.tpl-impact-modal .xrm-modal-close:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.tpl-impact-body {
+    padding: 16px 20px;
+}
+
+.tpl-impact-summary {
+    margin: 0 0 12px;
+    font-size: var(--id-text-sm);
+}
+
+.tpl-impact-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tpl-impact-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+}
+
+.tpl-impact-name {
+    font-size: var(--id-text-sm);
+}
+
+.tpl-impact-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.tpl-impact-tag {
+    padding: 2px 6px;
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+}
+
+.tpl-impact-modal .xrm-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+

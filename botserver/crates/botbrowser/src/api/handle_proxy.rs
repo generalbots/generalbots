@@ -68,13 +68,36 @@ pub(super) async fn handle_proxy(
     } else {
         body
     };
+    let embed = embed_kind(&content_type);
     Ok(Json(serde_json::json!({
         "url": final_url,
         "title": extract_title(&html),
         "content": html,
         "status": status,
         "content_type": content_type,
+        // #3497 — the Browser renders HTML and text itself; other media keeps
+        // its own viewer. The category is a safe constant, never a URL.
+        "embed_kind": embed,
     })))
+}
+
+/// Safe category for the Browser embed policy.
+///
+/// `html` is rendered as a document, `text` is escaped into a preformatted
+/// document, and anything else is offered through the user-initiated external
+/// open action instead of being forced into the sandboxed iframe.
+pub(super) fn embed_kind(content_type: &str) -> &'static str {
+    let content_type = content_type.to_ascii_lowercase();
+    if content_type.contains("html") {
+        "html"
+    } else if content_type.starts_with("text/")
+        || content_type.contains("json")
+        || content_type.contains("xml")
+    {
+        "text"
+    } else {
+        "unsupported"
+    }
 }
 
 /// Injects one `<base href="{final_url}">` into the document head.
@@ -169,5 +192,16 @@ mod rewrite_tests {
     fn a_document_without_head_gets_the_base_prepended() {
         let out = rewrite_html("<p>hi</p>", "https://vendor.example/");
         assert!(out.starts_with(r#"<base href="https://vendor.example/">"#));
+    }
+
+    #[test]
+    fn the_embed_policy_separates_documents_text_and_files() {
+        assert_eq!(embed_kind("text/html; charset=utf-8"), "html");
+        assert_eq!(embed_kind("application/xhtml+xml"), "html");
+        assert_eq!(embed_kind("text/plain"), "text");
+        assert_eq!(embed_kind("application/json"), "text");
+        assert_eq!(embed_kind("application/pdf"), "unsupported");
+        assert_eq!(embed_kind("image/png"), "unsupported");
+        assert_eq!(embed_kind("application/octet-stream"), "unsupported");
     }
 }

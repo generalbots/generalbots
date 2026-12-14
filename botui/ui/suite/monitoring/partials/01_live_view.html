@@ -3,6 +3,7 @@
      tile is filled by live-telemetry.js. There is no decorative motion: a
      stopped feed looks stopped. -->
 <link rel="stylesheet" href="/suite/monitoring/telemetry-status.css" />
+<link rel="stylesheet" href="/suite/monitoring/telemetry-drilldown.css" />
 <div class="live-visualization" id="live-view" data-telemetry-state="unknown">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" class="live-svg" aria-labelledby="live-view-title">
         <title id="live-view-title" data-i18n="monitoring-telemetry-view-title">Live system view</title>
@@ -252,12 +253,48 @@
         </g>
     </svg>
 
-    <div class="telemetry-status" id="telemetry-status" role="status" aria-live="polite">
+    <div class="telemetry-status" id="telemetry-status" role="group" aria-label="Telemetry status">
         <span class="telemetry-dot" data-telemetry-state="unknown" aria-hidden="true"></span>
-        <span class="telemetry-status-text" data-telemetry-status-text data-i18n="monitoring-telemetry-waiting">Waiting for telemetry…</span>
-        <span class="telemetry-stamp" data-telemetry-stamp></span>
+        <span class="telemetry-status-text" data-telemetry-status-text role="status" aria-live="polite" aria-atomic="true" data-i18n="monitoring-telemetry-waiting">Waiting for telemetry…</span>
+        <span class="telemetry-stamp" data-telemetry-stamp aria-hidden="true"></span>
+        <span class="telemetry-window" data-telemetry-window aria-hidden="true"></span>
         <button type="button" class="telemetry-retry" data-telemetry-retry hidden data-i18n="monitoring-telemetry-retry">Retry</button>
     </div>
+
+    <!-- #3551 — timestamped drilldown behind every tile: current reading,
+         its status changes, the source trace and the actions an operator can
+         take. Filled by live-drilldown.js from /api/monitoring/live/tile/{id}. -->
+    <aside class="telemetry-drilldown" id="telemetry-drilldown" data-drilldown hidden aria-labelledby="telemetry-drilldown-title">
+        <div class="telemetry-drilldown-header">
+            <h3 id="telemetry-drilldown-title" data-drilldown-title data-i18n="monitoring-tile-title">Reading history</h3>
+            <button type="button" class="telemetry-drilldown-close" data-drilldown-close
+                data-i18n-aria-label="monitoring-tile-close" aria-label="Close">
+                <span aria-hidden="true">×</span>
+            </button>
+        </div>
+        <p class="telemetry-drilldown-status" data-drilldown-status role="status" aria-live="polite"></p>
+        <div class="telemetry-drilldown-body">
+            <section>
+                <h4 data-i18n="monitoring-tile-summary">Summary</h4>
+                <dl class="telemetry-drilldown-summary" data-drilldown-summary></dl>
+            </section>
+            <section>
+                <h4 data-i18n="monitoring-tile-readings">Readings</h4>
+                <ol class="telemetry-drilldown-list" data-drilldown-readings></ol>
+            </section>
+            <section>
+                <h4 data-i18n="monitoring-tile-transitions">Status changes</h4>
+                <ol class="telemetry-drilldown-list" data-drilldown-transitions></ol>
+            </section>
+            <section>
+                <h4 data-i18n="monitoring-tile-trace">Source trace</h4>
+                <ol class="telemetry-drilldown-list" data-drilldown-trace></ol>
+            </section>
+        </div>
+        <div class="telemetry-drilldown-actions" data-drilldown-actions></div>
+    </aside>
 </div>
+<script src="/suite/js/live-updates.js?v=1"></script>
 <script src="/suite/monitoring/live-telemetry.js"></script>
+<script src="/suite/monitoring/live-drilldown.js"></script>
 <div hx-get="/suite/monitoring/partials/02_grid_view.html" hx-trigger="load" hx-swap="outerHTML"></div>

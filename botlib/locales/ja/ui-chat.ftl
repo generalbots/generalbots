@@ -182,6 +182,14 @@ chat-empty-title = 会話を始めましょう
 chat-empty-desc = 下にメッセージを入力するか、ボットの候補から選んでください。
 chat-empty-action = 最初のメッセージを書く
 
+chat-empty-plan = 目標を計画
+chat-plan-goal-title = 目標を計画
+chat-plan-goal-context = 目標計画
+chat-plan-goal-prompt = 目標を具体的な手順に分解しましょう
+chat-plan-goal-question = どの目標を分解しますか？
+chat-plan-goal-open = Chat で計画
+chat-plan-goal-unavailable = 現在 Chat で目標計画を利用できません。下書きは保持されています。
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -538,3 +546,30 @@ chat-drive-parity-copy-link = リンクをコピー
 chat-oauth-connected = プロバイダーへの接続に成功しました。
 chat-oauth-not-completed = プロバイダーへの接続が完了しませんでした。
 chat-oauth-retry = 再試行
+
+# #3465 — 送信も下書きの消失もせずに選択内容をチャットへ引き継ぐ
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = コンテキストを削除
+selection-context-announce = コンテキストを追加しました: { $title }。下書きは保持されています。
+selection-context-cleared = コンテキストを削除しました。
+selection-prefill-line = [コンテキスト: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = テキスト
+selection-type-item = 項目
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = このメッセージについて質問
+chat-ask-about-context = {author} について:「{excerpt}」
+chat-ask-about-unavailable = このメッセージは利用できません。
+chat-ask-about-audience = 対象: {audience}
+chat-ask-about-jump = メッセージに戻る
+chat-ask-about-remove = 引用を削除
+chat-ask-about-insert = 質問を挿入
+chat-ask-about-removed = 引用を削除しました。
+chat-ask-about-added = 引用を追加しました。下書きは保持されています。
+chat-ask-about-reply = 返信の引用を追加しました。下書きは保持されています。
+chat-ask-about-question = このメッセージはどういう意味ですか？
+chat-reply = 返信
+chat-you = あなた
+chat-assistant = アシスタント
+chat-this-conversation = この会話
+chat-message = メッセージ

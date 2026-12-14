@@ -2,17 +2,24 @@
 'use strict';
 if (window.GBAppLifecycle) GBAppLifecycle.begin("pos");
 const PosApp = {
-    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0 },
+    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0, catalogState: 'loading', sampleMode: false, sampleBackup: null, pendingOrder: null, receiptFor: null, checkoutReference: null },
 
     init() {
-        const root = document.getElementById('pos-app') || document.body;
-        const attrRate = Number(root.getAttribute('data-tax-rate'));
+        // The fragment root is the only element that can carry the rate the
+        // server rendered; `#pos-app` never existed, so a configured rate was
+        // silently replaced by the local default.
+        const root = document.querySelector('[data-gb-app="pos"]') || document.body;
+        this.state.currency = window.GBMoney
+            ? window.GBMoney.normalizeCurrency(root.getAttribute('data-currency'))
+            : null;
+        const rawRate = root && typeof root.getAttribute === 'function' ? root.getAttribute('data-tax-rate') : null;
+        const attrRate = rawRate === null || String(rawRate).trim() === '' ? NaN : Number(rawRate);
         let storedRate = 0;
         try {
             const stored = Number(localStorage.getItem('gb-pos-tax-rate'));
             if (Number.isFinite(stored) && stored >= 0) storedRate = stored;
         } catch (e) { storedRate = 0; }
-        this.state.taxRate = Number.isFinite(attrRate) && attrRate >= 0 ? attrRate : storedRate;
+        this.state.taxRate = Number.isFinite(attrRate) && attrRate >= 0 ? Math.min(attrRate, 100) : storedRate;
         document.getElementById('posSearch').addEventListener('input', e => this.filterProducts(e.target.value));
         const taxInput = document.getElementById('posTaxRate');
         if (taxInput) {
@@ -21,11 +28,23 @@ const PosApp = {
                 const rate = Number(taxInput.value);
                 this.state.taxRate = Number.isFinite(rate) && rate >= 0 ? Math.min(rate, 100) : 0;
                 try { localStorage.setItem('gb-pos-tax-rate', String(this.state.taxRate)); } catch (e) { /* storage unavailable */ }
+                this.updateTaxLabel();
                 this.renderCart();
             });
         }
         this.updateTaxLabel();
+        if (typeof this.bindSearch === 'function') this.bindSearch();
+        if (typeof this.bindChat === 'function') this.bindChat();
+        if (typeof this.restoreCart === 'function') this.restoreCart();
         this.loadProducts();
+        // Modules loaded after this file (pos-recovery.js) augment `init`'s
+        // hooks; the flag lets them run their pending bind/restore once.
+        this.initialized = true;
+    },
+
+    t(key, fallback, params) {
+        try { return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
+        catch (e) { return fallback; }
     },
 
     taxCents(subtotalCents) {
@@ -33,9 +52,18 @@ const PosApp = {
     },
 
     updateTaxLabel() {
-        const label = document.querySelector('.pos-cart-total-row span');
+        // The tax row owns the label; the first `.pos-cart-total-row span` is
+        // the Subtotal label, so target the translated tax span explicitly.
+        const label = document.querySelector('[data-i18n="pos-tax"]') ||
+            document.querySelector('.pos-tax-label');
         if (!label) return;
-        label.textContent = window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax';
+        if (this.state.taxRate > 0) {
+            label.removeAttribute('data-i18n');
+            label.textContent = window.gbT ? window.gbT('pos-tax-with-rate', 'Tax ({rate}%)', { rate: this.state.taxRate }) : 'Tax (' + this.state.taxRate + '%)';
+        } else {
+            label.setAttribute('data-i18n', 'pos-tax');
+            label.textContent = window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax';
+        }
     },
 
     authToken() {
@@ -84,26 +112,46 @@ const PosApp = {
     },
 
     async loadProducts() {
+        this.state.catalogState = 'loading';
         try {
             const data = await this.api('/api/pos/products');
             this.state.products = Array.isArray(data) ? data : (data.items || []);
+            this.state.catalogState = 'ready';
             this.buildCategories();
             this.renderProducts();
         } catch (e) {
+            this.state.catalogState = 'error';
             const grid = document.getElementById('pos-grid');
             if (grid) {
                 grid.setAttribute('role', 'alert');
                 grid.setAttribute('aria-live', 'assertive');
-                grid.innerHTML = '<div class="loading-row">Failed to load products</div>';
+                grid.innerHTML = '<div class="loading-row">' + this.esc(this.t('pos-empty-error', 'The catalog could not be loaded.')) +
+                    ' <button class="pos-clear-btn" type="button" onclick="PosApp.loadProducts()">' +
+                    this.esc(this.t('pos-retry', 'Retry catalog')) + '</button></div>';
             }
         }
+    },
+
+    visibleProducts() {
+        const query = String((document.getElementById('posSearch') || {}).value || '').toLowerCase();
+        let products = this.state.products;
+        if (this.state.activeCategory !== 'all') {
+            products = products.filter((p) => p.category === this.state.activeCategory);
+        }
+        if (query) {
+            products = products.filter((p) =>
+                (p.name || '').toLowerCase().includes(query) ||
+                (p.sku || '').toLowerCase().includes(query)
+            );
+        }
+        return products;
     },
 
     buildCategories() {
         const cats = new Set(this.state.products.map(p => p.category).filter(Boolean));
         this.state.categories = ['all', ...cats];
         document.getElementById('pos-categories').innerHTML = this.state.categories.map(c =>
-            `<button class="pos-cat-btn ${c === 'all' ? 'active' : ''}" onclick="PosApp.filterCategory('${c}',this)">${c === 'all' ? 'All' : this.esc(c)}</button>`
+            `<button class="pos-cat-btn ${c === 'all' ? 'active' : ''}" type="button" onclick="PosApp.filterCategory('${c}',this)">${c === 'all' ? this.esc(this.t('label-all', 'All')) : this.esc(c)}</button>`
         ).join('');
     },
 
@@ -115,36 +163,34 @@ const PosApp = {
     },
 
     renderProducts() {
-        const query = (document.getElementById('posSearch').value || '').toLowerCase();
-        let products = this.state.products;
-        if (this.state.activeCategory !== 'all') {
-            products = products.filter(p => p.category === this.state.activeCategory);
-        }
-        if (query) {
-            products = products.filter(p =>
-                (p.name || '').toLowerCase().includes(query) ||
-                (p.sku || '').toLowerCase().includes(query)
-            );
-        }
+        const products = this.visibleProducts();
         const grid = document.getElementById('pos-grid');
         if (!grid) return;
         grid.setAttribute('role', 'status');
         grid.setAttribute('aria-live', 'polite');
-        if (!products.length) { grid.innerHTML = '<div class="loading-row">No products found</div>'; return; }
+        if (!products.length) {
+            const empty = this.state.catalogState === 'error'
+                ? this.t('pos-empty-error', 'The catalog could not be loaded.')
+                : this.state.products.length
+                    ? this.t('pos-empty-filter', 'No products match this search or category.')
+                    : this.t('pos-empty-setup', 'No products are configured for this branch. Add products before selling.');
+            grid.innerHTML = '<div class="loading-row">' + this.esc(empty) + '</div>';
+            return;
+        }
         const goalLabel = (window.gbT ? window.gbT('goals-link-add', 'Link to objective') : 'Link to objective');
         grid.innerHTML = products.map(p => {
             const stock = p.stock || 0;
             const stockClass = stock <= 0 ? 'out' : stock <= 5 ? 'low' : 'in';
-            const stockText = stock <= 0 ? 'Out of stock' : stock <= 5 ? `${stock} left` : `${stock} in stock`;
+            const stockText = stock <= 0 ? this.t('pos-out-of-stock', 'Out of stock') : stock <= 5 ? this.t('pos-left', '{count} left', { count: stock }) : this.t('pos-in-stock', '{count} in stock', { count: stock });
             return `
-                <div class="pos-product-card ${stock <= 0 ? 'out-of-stock' : ''}" onclick="PosApp.addToCart('${p.id}')">
+                <div class="pos-product-card ${stock <= 0 ? 'out-of-stock' : ''}" role="button" tabindex="0" data-product-id="${this.esc(p.id)}" onclick="PosApp.addToCart('${this.escAttr(p.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();PosApp.addToCart('${this.escAttr(p.id)}')}">
                     <div class="pos-product-img">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
                     </div>
                     <span class="pos-product-name">${this.esc(p.name)}</span>
                     <span class="pos-product-price">${this.fmt(p.price)}</span>
-                    <span class="pos-product-stock ${stockClass}">${stockText}</span>
-                    <button class="pos-goal-btn" type="button" title="${this.esc(goalLabel)}" aria-label="${this.esc(goalLabel)}" onclick="event.stopPropagation();PosApp.linkGoal('${p.id}')">&#9678;</button>
+                    <span class="pos-product-stock ${stockClass}">${this.esc(stockText)}</span>
+                    <button class="pos-goal-btn" type="button" title="${this.esc(goalLabel)}" aria-label="${this.esc(goalLabel)}" onclick="event.stopPropagation();PosApp.linkGoal('${this.escAttr(p.id)}')">&#9678;</button>
                 </div>
             `;
         }).join('');
@@ -159,7 +205,7 @@ const PosApp = {
         if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'nearest' });
     },
 
-    filterProducts(q) {
+    filterProducts() {
         this.renderProducts();
     },
 
@@ -173,6 +219,17 @@ const PosApp = {
             this.state.cart.push({ id: product.id, name: product.name, price: product.price || 0, qty: 1 });
         }
         this.renderCart();
+        this.flashRow(id);
+        const search = document.getElementById('posSearch');
+        if (search && typeof search.select === 'function') search.select();
+    },
+
+    flashRow(id) {
+        const row = Array.prototype.slice.call(document.querySelectorAll('.pos-cart-item'))
+            .filter((node) => node.getAttribute('data-cart-id') === String(id))[0];
+        if (!row) return;
+        row.classList.add('pos-cart-item--flash');
+        window.setTimeout(() => row.classList.remove('pos-cart-item--flash'), 900);
     },
 
     removeFromCart(id) {
@@ -185,32 +242,44 @@ const PosApp = {
         const product = this.state.products.find(p => p.id === id);
         if (!item) return;
         item.qty += delta;
-        if (item.qty <= 0) { this.removeFromCart(id); return; }
+        if (item.qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
         if (product && item.qty > (product.stock || 0)) item.qty = product.stock || 0;
+        this.renderCart();
+    },
+
+    setQty(id, value) {
+        const item = this.state.cart.find(i => i.id === id);
+        const product = this.state.products.find(p => p.id === id);
+        const qty = Math.floor(Number(value));
+        if (!item) return;
+        if (!Number.isFinite(qty) || qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
+        item.qty = product ? Math.min(qty, product.stock || 0) : qty;
+        if (item.qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
         this.renderCart();
     },
 
     renderCart() {
         const items = this.state.cart;
         const count = items.reduce((s, i) => s + i.qty, 0);
-        document.getElementById('cart-count').textContent = count + ' item' + (count !== 1 ? 's' : '');
+        document.getElementById('cart-count').textContent =
+            this.t('pos-count', '{count} items', { count: count });
         const container = document.getElementById('cart-items');
         if (!items.length) {
-            container.innerHTML = `<div class="pos-cart-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><p>Cart is empty</p></div>`;
+            container.innerHTML = `<div class="pos-cart-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><p>${this.esc(this.t('pos-cart-empty', 'Cart is empty'))}</p></div>`;
         } else {
             container.innerHTML = items.map(i => `
-                <div class="pos-cart-item">
+                <div class="pos-cart-item" data-cart-id="${this.escAttr(i.id)}">
                     <div class="pos-cart-item-info">
                         <div class="pos-cart-item-name">${this.esc(i.name)}</div>
-                        <div class="pos-cart-item-price">${this.fmt(i.price)} each</div>
+                        <div class="pos-cart-item-price">${this.fmt(i.price)} ${this.esc(this.t('pos-line-unit', 'each'))}</div>
                     </div>
                     <div class="pos-cart-qty">
-                        <button onclick="PosApp.updateQty('${i.id}',-1)">-</button>
-                        <span>${i.qty}</span>
-                        <button onclick="PosApp.updateQty('${i.id}',1)">+</button>
+                        <button type="button" aria-label="${this.esc(this.t('pos-decrease', 'Decrease quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',-1)">-</button>
+                        <input class="pos-qty-input" type="number" min="0" step="1" inputmode="numeric" value="${i.qty}" aria-label="${this.escAttr(this.t('pos-qty-input', 'Quantity for {name}', { name: i.name }))}" onchange="PosApp.setQty('${this.escAttr(i.id)}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">
+                        <button type="button" aria-label="${this.esc(this.t('pos-increase', 'Increase quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',1)">+</button>
                     </div>
                     <span class="pos-cart-item-total">${this.fmt(this.lineCents(i.price, i.qty) / 100)}</span>
-                    <button class="pos-cart-item-remove" onclick="PosApp.removeFromCart('${i.id}')">&times;</button>
+                    <button type="button" class="pos-cart-item-remove" aria-label="${this.esc(this.t('pos-remove-item', 'Remove item'))}" onclick="PosApp.removeFromCart('${this.escAttr(i.id)}')">&times;</button>
                 </div>
             `).join('');
         }
@@ -221,6 +290,7 @@ const PosApp = {
         document.getElementById('cart-tax').textContent = this.fmt(taxCents / 100);
         document.getElementById('cart-total').textContent = this.fmt(totalCents / 100);
         document.getElementById('pos-confirm').disabled = !items.length;
+        if (typeof this.persistCart === 'function') this.persistCart();
     },
 
     setPayment(method, el) {
@@ -229,53 +299,106 @@ const PosApp = {
         el.classList.add('active');
     },
 
-    async confirmOrder() {
-        if (!this.state.cart.length || this.state.submitting) return;
-        this.state.submitting = true;
-        const confirmBtn = document.getElementById('pos-confirm');
-        if (confirmBtn) confirmBtn.disabled = true;
+    buildOrder() {
         const subtotalCents = this.cartSubtotalCents();
         const taxCents = this.taxCents(subtotalCents);
-        const totalCents = subtotalCents + taxCents;
-        const order = {
+        return {
             items: this.state.cart.map(i => ({
                 product_id: i.id,
-                name: i.name,
-                price: this.toCents(i.price) / 100,
-                qty: i.qty,
-                line_total: this.lineCents(i.price, i.qty) / 100
+                quantity: i.qty,
+                unit_price: (this.toCents(i.price) / 100).toFixed(2)
             })),
+            payment_method: this.state.paymentMethod,
             subtotal: subtotalCents / 100,
             tax: taxCents / 100,
-            total: totalCents / 100,
-            payment_method: this.state.paymentMethod
+            total: (subtotalCents + taxCents) / 100
         };
+    },
+
+    async confirmOrder() {
+        if (!this.state.cart.length || this.state.submitting) return;
+        if (this.state.sampleMode) {
+            this.announce(this.t('pos-sample-banner', 'Sample mode is on: these products are synthetic and no sale is recorded.'), 'alert');
+            return;
+        }
+        if (this.state.pendingOrder) {
+            await this.checkSaleStatus();
+            if (this.state.pendingOrder) return;
+        }
+        this.state.submitting = true;
+        const confirmBtn = document.getElementById('pos-confirm');
+        if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = this.t('pos-checking-sale', 'Checking whether the sale was recorded…'); }
+        const order = this.buildOrder();
         try {
-            await this.api('/api/pos/orders', { method: 'POST', body: JSON.stringify(order) });
-            this.state.cart = [];
-            this.renderCart();
-            this.loadProducts();
-            this.announce('Order confirmed!', 'status');
-            if (window.GBToasts && typeof window.GBToasts.show === 'function') {
-                window.GBToasts.show('POS', 'Order confirmed!', 'success');
-            } else if (window.GBModal && typeof window.GBModal.alert === 'function') {
-                window.GBModal.alert('Order confirmed!', 'POS');
-            }
+            const saved = await this.api('/api/pos/orders', { method: 'POST', body: JSON.stringify(order) });
+            this.markSold(saved && saved.id ? saved.id : '');
         } catch (e) {
-            const msg = 'Order failed: ' + e.message;
-            this.announce(msg, 'alert');
-            if (window.GBToasts && typeof window.GBToasts.show === 'function') {
-                window.GBToasts.show('POS', msg, 'error');
-            } else if (window.GBModal && typeof window.GBModal.alert === 'function') {
-                window.GBModal.alert(msg, 'POS');
-            }
+            // A lost response is not proof of failure. Keep the cart and ask the
+            // server whether the sale exists before allowing another charge.
+            this.state.pendingOrder = { order, at: Date.now() };
+            this.announce(this.t('pos-unconfirmed', 'The last confirmation has no response. The cart was preserved.'), 'alert');
+            await this.checkSaleStatus();
         } finally {
             this.state.submitting = false;
-            if (confirmBtn) confirmBtn.disabled = !this.state.cart.length;
+            if (confirmBtn) {
+                confirmBtn.textContent = this.state.pendingOrder
+                    ? this.t('pos-retry-confirm', 'Check status and retry')
+                    : this.t('pos-confirm-order', 'Confirm order');
+                confirmBtn.disabled = !this.state.cart.length;
+            }
+        }
+    },
+
+    async checkSaleStatus() {
+        const pending = this.state.pendingOrder;
+        if (!pending) return;
+        this.announce(this.t('pos-checking-sale', 'Checking whether the sale was recorded…'), 'status');
+        try {
+            const data = await this.api('/api/pos/orders');
+            const orders = Array.isArray(data) ? data : (data.items || []);
+            const wanted = pending.order.total;
+            const match = orders.filter((o) => {
+                const total = Number(o.total);
+                return Number.isFinite(total) && Math.abs(total - Number(wanted)) < 0.005;
+            })[0];
+            if (match) {
+                this.markSold(match.id);
+                return;
+            }
+            this.state.pendingOrder = null;
+            this.announce(this.t('pos-sale-not-found', 'No sale was found for this cart. You can retry the confirmation.'), 'status');
+        } catch (e) {
+            this.announce(this.t('pos-check-failed', 'The sale status could not be checked. The cart is preserved.'), 'alert');
+        }
+    },
+
+    markSold(orderId) {
+        const key = String(orderId || 'pending');
+        if (this.state.receiptFor === key) return;
+        this.state.receiptFor = key;
+        this.state.pendingOrder = null;
+        this.state.cart = [];
+        this.renderCart();
+        this.loadProducts();
+        const receipt = document.getElementById('pos-receipt');
+        if (receipt) {
+            receipt.hidden = false;
+            receipt.innerHTML = '<strong>' + this.esc(this.t('pos-receipt', 'Receipt')) + '</strong> ' +
+                this.esc(this.t('pos-receipt-once', 'One receipt was stored for this sale.')) +
+                (orderId ? ' <code>' + this.esc(String(orderId).slice(0, 12)) + '</code>' : '');
+        }
+        this.announce(this.t('pos-sale-confirmed', 'Sale recorded.'), 'status');
+        if (window.GBToasts && typeof window.GBToasts.show === 'function') {
+            window.GBToasts.show('POS', this.t('pos-sale-confirmed', 'Sale recorded.'), 'success');
         }
     },
 
     clearCart() {
+        if (this.state.pendingOrder) {
+            this.announce(this.t('pos-clear-blocked',
+                'Check the pending sale status before clearing this cart.'), 'alert');
+            return;
+        }
         this.state.cart = [];
         this.renderCart();
     },
@@ -290,13 +413,13 @@ const PosApp = {
         setTimeout(() => { el.textContent = text || ''; }, 20);
     },
     fmt(v) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v || 0); },
-    esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+    esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; },
+    escAttr(s) { return this.esc(s).replace(/"/g, '&quot;'); }
 };
 
 // The product grid and the cart are rendered as HTML strings with inline
 // `onclick="PosApp.…"` handlers, so the object has to be reachable from the
 // global scope; a `const` inside this IIFE left every card inert.
 window.PosApp = PosApp;
-
 (function(){ var __cb = () => PosApp.init(); if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
 })();

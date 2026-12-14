@@ -39,3 +39,11 @@ social-analytics-likes = Likes
 
 # semantic i18n key (#2542)
 social-analytics-shares = Shares
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = Help refine this post
+social-refine-hint = Select part of the draft, or use all of it, to ask Chat for a private revision.
+social-refine-empty = Write a draft before asking Chat to refine it.
+social-refine-context = Post draft for {community} ({audience}): {excerpt}
+social-refine-private = Chat keeps this revision private. Nothing is posted until you publish.
+social-publish-hint = Publish (Ctrl+Enter)

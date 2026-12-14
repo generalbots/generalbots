@@ -92,6 +92,9 @@ mod incident_severity_tests {
             previous = minutes;
         }
         assert_eq!(IncidentSeverity::Critical.response_time_minutes(), 15);
-        assert_eq!(IncidentSeverity::Informational.response_time_minutes(), 10080);
+        assert_eq!(
+            IncidentSeverity::Informational.response_time_minutes(),
+            10080
+        );
     }
 }

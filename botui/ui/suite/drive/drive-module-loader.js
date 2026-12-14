@@ -33,6 +33,7 @@
         '/suite/drive/modules/98_actions_extra.js',
         '/suite/drive/modules/98_actions_chat.js',
         '/suite/drive/modules/13_sync.js',
+        '/suite/drive/modules/13_move.js',
         '/suite/drive/modules/14_quick_open.js',
         '/suite/js/free-model-disclosure.js',
         '/suite/drive/modules/15_free_disclosure.js',

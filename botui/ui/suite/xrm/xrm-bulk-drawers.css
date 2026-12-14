@@ -28,7 +28,8 @@
     background: var(--surface, var(--id-surface-solid));
     flex-wrap: wrap;
 }
-.xrm-bulk-count { font-size: var(--text-2xs); color: var(--text-secondary, var(--id-muted)); min-width: 72px; }
+.xrm-bulk-count { font-size: var(--text-2xs); color: var(--text-secondary, var(--id-muted)); min-width: 72px; flex: 1 1 140px; }
+.xrm-bulk-bar [data-bulk-retry][hidden] { display: none; }
 .xrm-bulk-bar select {
     padding: 4px 8px;
     border: 1px solid var(--border-color, var(--id-line));

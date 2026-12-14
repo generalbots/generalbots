@@ -188,12 +188,32 @@ pub struct AuditQueryResult {
 
 pub trait AuditStore: Send + Sync {
     fn store(&self, event: AuditEvent) -> impl std::future::Future<Output = Result<()>> + Send;
-    fn store_batch(&self, events: Vec<AuditEvent>) -> impl std::future::Future<Output = Result<()>> + Send;
-    fn query(&self, query: AuditQuery) -> impl std::future::Future<Output = Result<AuditQueryResult>> + Send;
-    fn get_by_id(&self, id: Uuid) -> impl std::future::Future<Output = Result<Option<AuditEvent>>> + Send;
-    fn get_chain(&self, start_id: Uuid, count: usize) -> impl std::future::Future<Output = Result<Vec<AuditEvent>>> + Send;
-    fn verify_chain(&self, start_id: Uuid, end_id: Uuid) -> impl std::future::Future<Output = Result<bool>> + Send;
-    fn cleanup_old_events(&self, before: DateTime<Utc>) -> impl std::future::Future<Output = Result<usize>> + Send;
+    fn store_batch(
+        &self,
+        events: Vec<AuditEvent>,
+    ) -> impl std::future::Future<Output = Result<()>> + Send;
+    fn query(
+        &self,
+        query: AuditQuery,
+    ) -> impl std::future::Future<Output = Result<AuditQueryResult>> + Send;
+    fn get_by_id(
+        &self,
+        id: Uuid,
+    ) -> impl std::future::Future<Output = Result<Option<AuditEvent>>> + Send;
+    fn get_chain(
+        &self,
+        start_id: Uuid,
+        count: usize,
+    ) -> impl std::future::Future<Output = Result<Vec<AuditEvent>>> + Send;
+    fn verify_chain(
+        &self,
+        start_id: Uuid,
+        end_id: Uuid,
+    ) -> impl std::future::Future<Output = Result<bool>> + Send;
+    fn cleanup_old_events(
+        &self,
+        before: DateTime<Utc>,
+    ) -> impl std::future::Future<Output = Result<usize>> + Send;
 }
 
 #[derive(Debug, Clone)]
@@ -234,10 +254,7 @@ mod tests {
 
     #[test]
     fn test_audit_severity_levels() {
-        assert_eq!(
-            AuditEventType::LoginSuccess.severity(),
-            AuditSeverity::Info
-        );
+        assert_eq!(AuditEventType::LoginSuccess.severity(), AuditSeverity::Info);
         assert_eq!(
             AuditEventType::LoginFailure.severity(),
             AuditSeverity::Warning
@@ -346,18 +363,18 @@ mod tests {
     }
 }
 
+mod audit_config;
 mod audit_event_category;
-mod category;
-mod audit_severity;
+mod audit_logger;
 mod audit_outcome;
+mod audit_severity;
+mod category;
+mod security_decision;
+mod store;
 mod user;
 mod with_id;
 mod with_outcome;
-mod audit_config;
 mod with_time_range;
-mod store;
-mod audit_logger;
-mod security_decision;
 
 pub use audit_logger::*;
 pub use security_decision::*;

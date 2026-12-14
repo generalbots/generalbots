@@ -32,7 +32,7 @@ Quick lookup for General Bots terms. If you're lost, start here.
 
 **Bootstrap** - Initial setup process that installs all dependencies automatically on first launch.
 
-**BROADCAST TO BOTS** - BASIC keyword to send a message to all bots in the current session.
+**BROADCAST** - BASIC keyword that sends one message to an explicit list of recipients (`BROADCAST "message" TO recipients`). `BROADCAST TO BOTS` is not registered.
 
 ---
 
@@ -262,7 +262,7 @@ Quick lookup for General Bots terms. If you're lost, start here.
 
 **Tool** - A `.bas` file the LLM can call automatically. Define with `PARAM` declarations and a `DESCRIPTION`. Place in the `tools/` folder.
 
-**TRANSFER CONVERSATION** - BASIC keyword to hand off the entire conversation to another bot.
+**TRANSFER TO HUMAN** - BASIC keyword that hands the conversation to the human service desk. `TRANSFER CONVERSATION` to another bot is not registered and fails compilation.
 
 ---
 

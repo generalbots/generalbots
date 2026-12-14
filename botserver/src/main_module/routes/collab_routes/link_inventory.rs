@@ -18,7 +18,7 @@ use super::*;
 /// caller's authenticated org. Membership is verified in the database, never
 /// taken from the request. `$1` is the org id, `$2` the caller identity.
 const ORGANIZATION_LINKS_SQL: &str = "SELECT token, role, expires_at, created_at, allow_download FROM resource_links l \
-     WHERE (l.created_by = $2 OR EXISTS ( \
+     WHERE (lower(btrim(l.created_by)) = lower(btrim($2)) OR EXISTS ( \
          SELECT 1 FROM users u \
          JOIN user_organizations uo ON uo.user_id = u.id \
          WHERE (u.id::text = l.created_by OR LOWER(u.email) = LOWER(l.created_by)) \
@@ -124,7 +124,7 @@ mod tests {
         );
         // The org id is bound from the principal, never from a request field.
         assert!(ORGANIZATION_LINKS_SQL.contains("uo.org_id = $1"));
-        assert!(ORGANIZATION_LINKS_SQL.contains("l.created_by = $2"));
+        assert!(ORGANIZATION_LINKS_SQL.contains("lower(btrim(l.created_by)) = lower(btrim($2))"));
         assert!(ORGANIZATION_LINKS_SQL.contains("JOIN user_organizations"));
         assert!(!ORGANIZATION_LINKS_SQL.contains("$3"));
     }
@@ -139,7 +139,7 @@ mod tests {
                 created_by: creator
             })
         );
-        assert!(OWN_LINKS_SQL.contains("WHERE created_by = $1"));
+        assert!(OWN_LINKS_SQL.contains("WHERE lower(btrim(created_by)) = lower(btrim($1))"));
         assert!(!OWN_LINKS_SQL.contains("user_organizations"));
         assert!(!OWN_LINKS_SQL.contains("org_id"));
         // Both branches project the same existing LinkRow/LinkItem shape.

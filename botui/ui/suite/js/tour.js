@@ -5,6 +5,8 @@
 
   var STORAGE_PREFIX = "gb-tour:";
   var DEFAULT_VERSION = 1;
+  /* Read-only by default: never send, purchase, change access or publish. */
+  var SAFE_SAFETY = { "read-only": true, "preview": true };
   var T = (window.__GBTour = window.__GBTour || {});
   var queue = [];
   var ready = false;
@@ -20,44 +22,63 @@
     listenersBound: false,
   };
 
-  function storageGet(key) {
-    try {
-      return window.localStorage.getItem(key);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function storageSet(key, value) {
-    try {
-      window.localStorage.setItem(key, value);
-    } catch (e) {
-    }
-  }
-
-  function storageRemove(key) {
-    try {
-      window.localStorage.removeItem(key);
-    } catch (e) {
-    }
-  }
-
   function versionOf(def) {
     return String((def && def.version) || DEFAULT_VERSION);
   }
 
-  function statusKey(appId, def) {
-    return STORAGE_PREFIX + appId + ":v" + versionOf(def);
+  function progressStore() {
+    return T.progressStore || null;
   }
 
   function status(appId) {
-    var def = T.definitions[appId];
-    return def ? storageGet(statusKey(appId, def)) : null;
+    var store = progressStore();
+    return store ? store.status(appId) : null;
   }
 
+  function progress(appId) {
+    var store = progressStore();
+    return store ? store.progress(appId) : null;
+  }
+
+  /* A finished walkthrough is the only status that means "done". */
   function isComplete(appId) {
-    var value = status(appId);
-    return value === "completed" || value === "skipped" || value === "seen";
+    var store = progressStore();
+    return store ? store.isComplete(appId) : false;
+  }
+
+  /* Automatic prompts stay quiet after any interaction; Help can still resume. */
+  function isSuppressed(appId) {
+    var store = progressStore();
+    return store ? store.isSuppressed(appId) : false;
+  }
+
+  function statusKey(appId, def) {
+    var store = progressStore();
+    return store ? store.statusKey(appId, def) :
+      STORAGE_PREFIX + appId + ":v" + versionOf(def);
+  }
+
+  function availability(appId) {
+    var store = progressStore();
+    return store ? store.availability(appId) : { ok: true, reason: "" };
+  }
+
+  /* Whether the account may use the app at all, even when it is not open yet. */
+  function access(appId) {
+    var store = progressStore();
+    return store && typeof store.access === "function"
+      ? store.access(appId)
+      : { ok: true, reason: "" };
+  }
+
+  function mark(appId, value, detail) {
+    var store = progressStore();
+    if (store) store.mark(appId, value, detail);
+  }
+
+  function reset(appId) {
+    var store = progressStore();
+    if (store) store.reset(appId);
   }
 
   function translate(key, fallback, params) {
@@ -67,12 +88,12 @@
     }
     if (!value || value === key) {
       value = fallback || key;
-      if (params && typeof params === "object") {
-        Object.keys(params).forEach(function (name) {
-          var pattern = new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g");
-          value = value.replace(pattern, params[name]);
-        });
-      }
+    }
+    if (params && typeof params === "object") {
+      Object.keys(params).forEach(function (name) {
+        var pattern = new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g");
+        value = value.replace(pattern, params[name]);
+      });
     }
     return value;
   }
@@ -99,6 +120,14 @@
     }
     if (!target || !document.documentElement.contains(target)) return null;
     if (!root.contains(target)) return null;
+    if (target.hidden === true) return null;
+    if (target.getAttribute && target.getAttribute("hidden") !== null) return null;
+    if (target.disabled === true) return null;
+    if (target.getAttribute && target.getAttribute("aria-disabled") === "true") return null;
+    if (typeof target.getBoundingClientRect === "function") {
+      var rect = target.getBoundingClientRect();
+      if (rect && rect.width === 0 && rect.height === 0) return null;
+    }
     return target;
   }
 
@@ -111,6 +140,24 @@
       return inner || body.querySelector("[data-gb-app]") || body;
     }
     return def.root ? document.querySelector(def.root) : null;
+  }
+
+  function suggest(appId) {
+    var def = T.definitions[appId];
+    if (!def || !def.steps || !def.steps.length) return null;
+    var root = appRoot(appId);
+    if (!root) return null;
+    for (var i = 0; i < def.steps.length; i += 1) {
+      var step = def.steps[i];
+      if (typeof T.stepPermitted === "function" ? !T.stepPermitted(step) : step.admin === true) continue;
+      if (!resolveTarget(step, root)) continue;
+      return {
+        index: i,
+        title: translate(step.titleKey, step.title || ""),
+        body: translate(step.bodyKey, step.body || ""),
+      };
+    }
+    return null;
   }
 
   function foregroundApp() {
@@ -141,21 +188,19 @@
     return !!(record && record.ownerId === appId);
   }
 
-  function mark(appId, value) {
-    var def = T.definitions[appId];
-    if (def) storageSet(statusKey(appId, def), value);
+  function safeValue(value) {
+    return !value || SAFE_SAFETY[value] === true;
   }
 
   function define(appId, def) {
     if (!appId || !def || !Array.isArray(def.steps) || !def.steps.length) return false;
+    if (!safeValue(def.safety)) return false;
+    for (var i = 0; i < def.steps.length; i += 1) {
+      if (!safeValue(def.steps[i] && def.steps[i].safety)) return false;
+    }
+    def.safety = def.safety || "read-only";
     T.definitions[appId] = def;
     return true;
-  }
-
-  function reset(appId) {
-    var def = T.definitions[appId];
-    if (!def) return;
-    storageRemove(statusKey(appId, def));
   }
 
   function removeWaiter(waiter) {
@@ -178,7 +223,7 @@
 
   function attemptWaiter(waiter) {
     if (waiter.done) return;
-    if (!waiter.force && isComplete(waiter.appId)) {
+    if (!waiter.force && isSuppressed(waiter.appId)) {
       removeWaiter(waiter);
       return;
     }
@@ -229,7 +274,7 @@
     options = options || {};
     var def = T.definitions[appId];
     if (!def || T.waiters[appId]) return;
-    if (!options.force && isComplete(appId)) return;
+    if (!options.force && isSuppressed(appId)) return;
     var waiter = {
       appId: appId,
       def: def,
@@ -242,6 +287,24 @@
     };
     T.waiters[appId] = waiter;
     attemptWaiter(waiter);
+  }
+
+  /* Preloaded definitions prompt only when their own window already exists. */
+  function autoStartIfOpen(appId, options) {
+    if (document.getElementById("window-body-" + appId)) autoStart(appId, options);
+  }
+
+  function skipApp(appId) {
+    var def = T.definitions[appId];
+    if (!def) return false;
+    var record = progress(appId);
+    mark(appId, "skipped", { index: record ? record.index : 0 });
+    if (typeof T.close === "function" &&
+        ((T.runtime.promptState && T.runtime.promptState.appId === appId) ||
+         (T.runtime.state && T.runtime.state.appId === appId))) {
+      T.close();
+    }
+    return true;
   }
 
   function drainWaiters() {
@@ -263,17 +326,19 @@
     });
   }
 
-  T.storageGet = storageGet;
-  T.storageSet = storageSet;
-  T.storageRemove = storageRemove;
   T.versionOf = versionOf;
   T.statusKey = statusKey;
   T.status = status;
+  T.progress = progress;
   T.isComplete = isComplete;
+  T.isSuppressed = isSuppressed;
   T.translate = translate;
   T.setupWizardOpen = setupWizardOpen;
   T.resolveTarget = resolveTarget;
   T.appRoot = appRoot;
+  T.availability = availability;
+  T.access = access;
+  T.suggest = suggest;
   T.foregroundApp = foregroundApp;
   T.isAppInFront = isAppInFront;
   T.mark = mark;
@@ -283,6 +348,8 @@
   T.scheduleWaiter = scheduleWaiter;
   T.attemptWaiter = attemptWaiter;
   T.autoStart = autoStart;
+  T.autoStartIfOpen = autoStartIfOpen;
+  T.skipApp = skipApp;
   T.drainWaiters = drainWaiters;
   T.pokeWaiters = pokeWaiters;
   T.definitionIds = function () {
@@ -309,16 +376,43 @@
       queue.push(["autoStart", [appId, options]]);
       return undefined;
     },
+    autoStartIfOpen: function (appId, options) {
+      if (ready || overlayReady()) return autoStartIfOpen(appId, options);
+      queue.push(["autoStartIfOpen", [appId, options]]);
+      return undefined;
+    },
     definitionIds: function () {
       return Object.keys(T.definitions);
     },
     start: defer("start"),
+    resume: function (appId, options) {
+      var merged = options || {};
+      merged.force = true;
+      merged.resume = true;
+      return window.GBTour.start(appId, merged);
+    },
+    restart: function (appId, options) {
+      var merged = options || {};
+      merged.force = true;
+      merged.restart = true;
+      return window.GBTour.start(appId, merged);
+    },
     next: defer("next"),
     prev: defer("prev"),
     skip: defer("skip"),
+    skipApp: function (appId) {
+      if (ready || overlayReady()) return skipApp(appId);
+      queue.push(["skipApp", [appId]]);
+      return undefined;
+    },
     close: defer("close"),
     status: status,
+    progress: progress,
     isComplete: isComplete,
+    isSuppressed: isSuppressed,
+    availability: availability,
+    access: access,
+    suggest: suggest,
     reset: reset,
     current: function () {
       return ready ? window.GBTour.current() : null;
@@ -338,7 +432,7 @@
 
   document.addEventListener("gb-window-focus", onWindowFocus);
 
-  var modules = ["/suite/js/tour/02_overlay.js?v=2", "/suite/js/tour/99_init.js"];
+  var modules = ["/suite/js/tour/01_progress.js?v=2", "/suite/js/tour/01a_helpers.js?v=1", "/suite/js/tour/02_layout.js?v=1", "/suite/js/tour/02a_launch.js?v=1", "/suite/js/tour/02_overlay.js?v=4", "/suite/js/tour/99_init.js?v=2"];
 
   function loadNext() {
     var src = modules.shift();

@@ -365,3 +365,48 @@ xrm-task-open-failed = Browser konnte nicht geöffnet werden
 xrm-task-no-url = Diese Aufgabe hat keine URL
 xrm-task-no-run = Diese Aufgabe hat keinen Ausführungsdatensatz
 xrm-task-record-failed = Ergebnis konnte nicht gespeichert werden
+xrm-task-fill-submit = Ausfüllen und senden
+xrm-task-submit-confirm = Seite ausfüllen und im Browser senden? Zuerst die Einwilligung prüfen.
+xrm-task-submit-blocked = Dieses Formular ist noch nicht bereit zum Senden
+xrm-task-no-submit-control = Senden-Schaltfläche nicht gefunden
+xrm-task-fill-failed = Formular konnte nicht ausgefüllt werden
+xrm-task-submit-failed = Formular konnte nicht gesendet werden
+xrm-task-no-session = Öffnen Sie das Formular zuerst im Browser
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = In Phase verschieben
+xrm-move-from = Von
+xrm-move-to = Nach
+xrm-move-value = Deal-Wert
+xrm-move-probability = Gewinnwahrscheinlichkeit
+xrm-move-expected-close = Erwarteter Abschluss
+xrm-move-forecast-change = Prognoseänderung
+xrm-move-no-date = Nicht festgelegt
+xrm-move-email = E-Mail
+xrm-move-email-subject = Nachfassen zu {$deal}
+xrm-move-confirm = Deal verschieben
+xrm-move-moving = Wird verschoben…
+xrm-move-saved = Verschoben nach {$stage}
+xrm-move-failed = Die Verschiebung wurde nicht gespeichert. Prüfen Sie Ihre Berechtigung und versuchen Sie es erneut.
+xrm-move-required = Pflichtfelder
+xrm-move-missing = Fehlende Pflichtfelder: {$fields}
+xrm-move-preview-failed = Vorschau nicht verfügbar. Versuchen Sie es erneut.
+xrm-move-same-stage = Bereits in dieser Phase
+
+# #3604 — expliziter Umfang der Massenauswahl
+bulk-select-page = Diese Seite auswählen
+bulk-clear-selection = Auswahl aufheben
+bulk-scope-none = Keine Zeilen ausgewählt
+bulk-scope-page = {$count} auf dieser Seite ausgewählt
+bulk-scope-mixed = {$count} ausgewählt, {$offPage} außerhalb dieser Seite
+bulk-selected-page = {$count} Zeilen auf dieser Seite ausgewählt
+bulk-cleared = Auswahl aufgehoben
+bulk-scope-filter-cleared = Filter geändert. Auswahl aufgehoben — prüfen Sie die neuen Zeilen, bevor Sie handeln.
+bulk-preview-delete = {$count} ausgewählte Datensätze löschen? {$offPage} liegen außerhalb der aktuellen Seite. Dies kann nicht rückgängig gemacht werden.
+bulk-result-summary = {$succeeded} erfolgreich, {$skipped} übersprungen, {$failed} fehlgeschlagen.
+bulk-retry-failed = {$count} fehlgeschlagene erneut versuchen
+xrm-move-chat = Aktuelle Aktivitäten zusammenfassen und die nächste Nachverfolgung vorschlagen.
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

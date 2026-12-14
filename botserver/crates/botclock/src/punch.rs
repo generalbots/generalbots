@@ -27,6 +27,28 @@ impl PunchKind {
             Self::BreakEnd => Some(Self::BreakStart),
         }
     }
+
+    /// Canonical storage/API name for the punch kind.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::In => "in",
+            Self::Out => "out",
+            Self::BreakStart => "break_start",
+            Self::BreakEnd => "break_end",
+        }
+    }
+
+    /// Parses the canonical name, plus the `clock_in`/`clock_out` aliases the
+    /// public API documented before the punch kinds were named.
+    pub fn from_kind_str(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "in" | "clock_in" | "entrada" => Some(Self::In),
+            "out" | "clock_out" | "saida" => Some(Self::Out),
+            "break_start" | "break-start" | "pausa_inicio" => Some(Self::BreakStart),
+            "break_end" | "break-end" | "pausa_fim" => Some(Self::BreakEnd),
+            _ => None,
+        }
+    }
 }
 
 /// Channel through which the punch was recorded.
@@ -100,6 +122,21 @@ mod tests {
     fn toggle_pairs() {
         assert_eq!(PunchKind::In.toggle(), Some(PunchKind::Out));
         assert_eq!(PunchKind::BreakStart.toggle(), Some(PunchKind::BreakEnd));
+    }
+
+    #[test]
+    fn kind_names_round_trip_and_accept_legacy_aliases() {
+        for kind in [
+            PunchKind::In,
+            PunchKind::Out,
+            PunchKind::BreakStart,
+            PunchKind::BreakEnd,
+        ] {
+            assert_eq!(PunchKind::from_kind_str(kind.as_str()), Some(kind));
+        }
+        assert_eq!(PunchKind::from_kind_str("clock_in"), Some(PunchKind::In));
+        assert_eq!(PunchKind::from_kind_str("CLOCK_OUT"), Some(PunchKind::Out));
+        assert_eq!(PunchKind::from_kind_str("lunch"), None);
     }
 
     #[test]

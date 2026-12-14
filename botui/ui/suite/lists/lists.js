@@ -87,6 +87,7 @@ function searchLists(q) {
 }
 
 function renderLists(searchQuery) {
+    window.allLists = allLists;
     const grid = document.getElementById('listsList');
     let filtered = allLists;
     if (currentFilter !== 'all') {
@@ -103,7 +104,7 @@ function renderLists(searchQuery) {
         const id = String(list.id || '');
         const name = list.name || 'Unnamed';
         const type = list.list_type || 'static';
-        return '<div class="list-card" data-action="open" data-id="' + escapeHtml(id) + '">'
+        return '<div class="list-card" data-action="open" data-id="' + escapeHtml(id) + '" role="button" tabindex="0" aria-label="' + escapeHtml(name) + '">'
         + '<div class="list-card-header">'
         + '<h3 class="list-card-title">' + escapeHtml(name) + '</h3>'
         + '<span class="list-type ' + escapeHtml(type) + '">' + escapeHtml(type) + '</span>'
@@ -119,7 +120,18 @@ function renderLists(searchQuery) {
         + '</div>';
     }).join('');
     grid.querySelectorAll('[data-action="open"]').forEach(function(card){
-        card.addEventListener('click', function(){ showMembersModal(this.getAttribute('data-id')); });
+        var openCard = function(){
+            var openMembers = window.showMembersModal || showMembersModal;
+            openMembers.call(window, card.getAttribute('data-id'));
+        };
+        card.addEventListener('click', openCard);
+        card.addEventListener('keydown', function(event){
+            if (event.target !== card) return;
+            if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                event.preventDefault();
+                openCard();
+            }
+        });
     });
     grid.querySelectorAll('[data-action="edit"]').forEach(function(btn){
         btn.addEventListener('click', function(e){ e.stopPropagation(); showListModal(this.getAttribute('data-id')); });

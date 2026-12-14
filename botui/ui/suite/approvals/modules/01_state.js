@@ -73,7 +73,73 @@ window.GBApprovals = (function () {
     "approvals-label-signed-hash": "Signed hash",
     "approvals-label-records": "Records entry",
     "approvals-label-step": "Current step",
-    "approvals-label-due": "Due"
+    "approvals-label-due": "Due",
+    "approvals-due-overdue": "Overdue",
+    "approvals-due-today": "Due today",
+    "approvals-due-week": "Due this week",
+    "approvals-due-later": "Due later",
+    "approvals-due-none": "No due date",
+    "approvals-revision-loading": "Comparing the document revision…",
+    "approvals-revision-no-document": "This request has no document reference to compare.",
+    "approvals-revision-no-selection": "Select an approval to compare its document revision.",
+    "approvals-revision-denied": "Not authorized to read this document revision.",
+    "approvals-revision-unavailable": "The document revision could not be read. Approval stays available, but compare it first.",
+    "approvals-revision-match": "Revision matches",
+    "approvals-revision-mismatch": "Revision changed",
+    "approvals-revision-current": "Current",
+    "approvals-revision-blocked": "The document changed after this route was created. Approve, request changes and sign stay blocked; request a fresh comparison.",
+    "approvals-revision-first": "First comparison for this session. The next external change is shown here.",
+    "approvals-revision-diff": "Changes since your last comparison",
+    "approvals-revision-refresh": "Refresh comparison",
+    "approvals-revision-reviewed": "Update comparison baseline",
+    "approvals-revision-marked": "Comparison baseline updated to the revision you just reviewed.",
+    "approvals-revision-fetched": "Compared {time}",
+    "approvals-stale-blocked": "The document revision changed. Compare the fresh revision before approving, signing or publishing.",
+    "approvals-chat-question": "Summarize changes and outstanding conditions.",
+    "approvals-chat-context": "Approval {title} ({id}), document {doc}, revision {revision}, status {status}. Authority to sign or decide stays in the app.",
+    "approvals-impact": "Approve advances the route; Request changes returns it to the owner; Delegate reassigns the current step. Every decision is signed.",
+    "approvals-route-title": "Approval route",
+    "approvals-route-empty": "This approval has no route yet.",
+    "approvals-review-title": "Private review workspace",
+    "approvals-review-subtitle": "Keep your unfinished reasoning separate from the decision reason and the outward message. A private note is never sent to anyone.",
+    "approvals-review-audience-private": "Private note · only you",
+    "approvals-review-note-label": "Private working note",
+    "approvals-review-note-placeholder": "Open questions, checks still to do, your reasoning…",
+    "approvals-review-save": "Save private note",
+    "approvals-review-saving": "Saving private note…",
+    "approvals-review-saved": "Private note saved for this case. No decision has been recorded.",
+    "approvals-review-unsaved": "Private note not saved. Leaving this page discards it.",
+    "approvals-review-discard": "Discard private note",
+    "approvals-review-discard-confirm": "Discard the private note? The case and its trail are not changed.",
+    "approvals-review-discarded": "Private note discarded. No decision has been recorded.",
+    "approvals-review-loading": "Loading the private review point…",
+    "approvals-review-unavailable": "The private review point could not be loaded.",
+    "approvals-review-denied": "You no longer have access to this case. Private material was cleared.",
+    "approvals-review-requires": "Another reviewer acted or the case changed. Your note is preserved. Review the current revision before deciding.",
+    "approvals-review-acknowledge": "I reviewed the current revision",
+    "approvals-review-acknowledged": "Review acknowledged for the current revision. You may decide now.",
+    "approvals-review-ack-failed": "The case moved again before your review was acknowledged. Load the comparison again.",
+    "approvals-review-revision-changed": "The case revision changed since your note.",
+    "approvals-review-revision-same": "The case revision matches your note.",
+    "approvals-review-note-revision": "Note saved at revision",
+    "approvals-review-current-revision": "Current revision",
+    "approvals-review-decision-count": "{count} signed decision(s)",
+    "approvals-review-new-activity": "New decisions since your last review",
+    "approvals-review-no-new-activity": "No other reviewer has acted since your last review.",
+    "approvals-review-saved-only": "Saved only — no decision recorded",
+    "approvals-review-accepted": "Decision accepted and signed",
+    "approvals-review-not-recorded": "No decision recorded by you on this case.",
+    "approvals-review-permitted": "Permitted actions",
+    "approvals-review-permitted-none": "No consequential action is available to you on this case.",
+    "approvals-review-private-help": "Stored for your account and this case only. It is not part of the decision or the signed trail.",
+    "approvals-review-decision-help": "Required to reject or request changes. Recorded with your signed decision and shown to the requester and auditors.",
+    "approvals-review-outward-help": "Recorded with the decision. Anyone allowed to read the approval trail can read it.",
+    "approvals-review-audience-decision": "Decision reason · signed trail",
+    "approvals-review-audience-outward": "Outward message · requester and route",
+    "approvals-review-private-note": "Private note",
+    "approvals-review-decision-reason": "Decision reason",
+    "approvals-review-outward-message": "Outward message",
+    "approvals-review-lock-expired": "The review lock expired before the server answered. Reload the case and review the current revision before deciding again."
   };
 
   function t(key, fallback) {
@@ -105,7 +171,35 @@ window.GBApprovals = (function () {
     return text;
   }
 
-  var state = { records: [], selectedId: null, record: null };
+  var SELECTION_KEY = "gb:appr:selection";
+
+  function rememberSelection(id) {
+    try {
+      if (id) window.sessionStorage.setItem(SELECTION_KEY, String(id));
+      else window.sessionStorage.removeItem(SELECTION_KEY);
+    } catch (error) {
+      console.warn("Approvals: selection could not be remembered", error);
+    }
+  }
+
+  function recallSelection() {
+    try {
+      return window.sessionStorage.getItem(SELECTION_KEY) || null;
+    } catch (error) {
+      console.warn("Approvals: selection could not be restored", error);
+      return null;
+    }
+  }
+
+  function forgetSelection() {
+    try {
+      window.sessionStorage.removeItem(SELECTION_KEY);
+    } catch (error) {
+      console.warn("Approvals: selection could not be cleared", error);
+    }
+  }
+
+  var state = { records: [], selectedId: recallSelection(), record: null, listState: "loading" };
 
   function setStatus(message, isError) {
     var el = document.getElementById("apprStatus");
@@ -136,6 +230,9 @@ window.GBApprovals = (function () {
     format: format,
     state: state,
     setStatus: setStatus,
-    statusLabel: statusLabel
+    statusLabel: statusLabel,
+    rememberSelection: rememberSelection,
+    recallSelection: recallSelection,
+    forgetSelection: forgetSelection
   };
 })();

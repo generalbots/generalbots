@@ -142,3 +142,29 @@ vibe-db-env-dev = 开发（_dev 副本）
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 项目操作
 vibe-mobile-tools-loading = 正在等待工具栏…
+vibe-transfer-search-placeholder = 搜索人员…
+
+# #3457 — project discovery: failed vs empty.
+vibe-projects-loading = 正在加载项目…
+vibe-projects-unavailable = 项目不可用
+vibe-projects-load-failed = 无法加载你的项目。没有更改任何内容。
+vibe-projects-signin-hint = 登录后查看你的项目。你的选择已保留。
+vibe-projects-signin = 登录
+vibe-projects-empty = 还没有项目 — 创建你的第一个项目。
+vibe-projects-create-first = 创建项目
+vibe-projects-none = 无项目
+vibe-projects-info = 项目信息
+vibe-projects-delete = 删除项目
+vibe-projects-unnamed = 未命名项目
+vibe-graph-outline-title = 大纲
+vibe-graph-outline-toggle = 显示或隐藏大纲
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
+vibe-run-state-idle = IDLE
+vibe-deploy-projects-unavailable = projects unavailable
+vibe-deploy-signin = sign in to list projects

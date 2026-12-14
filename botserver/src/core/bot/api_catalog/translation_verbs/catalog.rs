@@ -65,7 +65,7 @@ pub const TRANSLATION_ENDPOINTS: &[TranslationEndpoint] = &[
             ("overrides", "term pairs for this request only; not saved"),
             ("max_cost_micro", "a per-run cost cap stricter than the deployment default"),
         ],
-        returns: "{draft:{id, title, source_language, target_language, strategy, status, segments:[{id, position, source, target, status, glossary_hits}], ...}, detected:{language, label, confidence}}",
+        returns: "{draft:{id, title, source_language, target_language, strategy, status, segments:[{id, position, source, target, status, glossary_hits, glossary_differences:[{source, target}]}], ...}, detected:{language, label, confidence}}",
         admin_only: false,
     },
     TranslationEndpoint {
@@ -73,7 +73,7 @@ pub const TRANSLATION_ENDPOINTS: &[TranslationEndpoint] = &[
         path: "/api/translation/jobs/:job_id",
         summary: "read one draft with its segments and per-segment glossary hits",
         params: &[("job_id", "the draft to read")],
-        returns: "{draft:{..., segments:[{id, position, source, target, status, glossary_hits}]}}",
+        returns: "{draft:{..., segments:[{id, position, source, target, status, glossary_hits, glossary_differences}]}}",
         admin_only: false,
     },
     TranslationEndpoint {
@@ -145,7 +145,7 @@ pub const TRANSLATION_ENDPOINTS: &[TranslationEndpoint] = &[
             ("segment_id", "the segment being edited"),
             ("target", "the reviewer's text"),
         ],
-        returns: "{segment:{id, target, status, glossary_hits, glossary_misses}, draft:{...}}",
+        returns: "{segment:{id, target, status, glossary_hits, glossary_misses, glossary_differences}, draft:{...}}",
         admin_only: false,
     },
     TranslationEndpoint {

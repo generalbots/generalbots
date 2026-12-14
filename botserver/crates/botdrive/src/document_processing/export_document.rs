@@ -68,6 +68,11 @@ pub async fn import_document(
     State(state): State<Arc<AppState>>,
     Json(req): Json<ImportDocumentRequest>,
 ) -> Result<Json<DocumentResponse>, (StatusCode, Json<serde_json::Value>)> {
+    // #3576 — every document import shares the same size/count/time gate.
+    let guard = crate::document_import::ImportGuard::new(
+        crate::document_import::DocumentImportKind::Drive,
+    );
+
     let s3_client = state.drive.as_ref().ok_or_else(|| {
         (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -82,7 +87,7 @@ pub async fn import_document(
         // cloud metadata endpoint and return it as document content.
         let policy = botsecurity_core::validation::FetchPolicy::default()
             .with_timeout(std::time::Duration::from_secs(30))
-            .with_max_bytes(32 * 1024 * 1024);
+            .with_max_bytes(guard.max_bytes() as usize);
         let response = botsecurity_core::validation::fetch_user_url(url, &policy)
             .await
             .map_err(|e| {
@@ -106,6 +111,10 @@ pub async fn import_document(
         }
         response.text()
     } else if let Some(data) = &req.source_data {
+        if let Err(error) = guard.check_bytes(data.len() as u64) {
+            log::warn!("import_document: import gate refused source_data: {}", error.code());
+            return Err((error.status_code(), Json(error.json_body())));
+        }
         data.clone()
     } else {
         return Err((
@@ -129,6 +138,19 @@ pub async fn import_document(
         // "xml", "csv", and any other format pass through unchanged
         _ => content,
     };
+
+    if let Err(error) = guard.check_bytes(processed_content.len() as u64) {
+        log::warn!("import_document: import gate refused content: {}", error.code());
+        return Err((error.status_code(), Json(error.json_body())));
+    }
+    if let Err(error) = guard.check_time() {
+        log::warn!(
+            "import_document: time budget refused after {} ms: {}",
+            guard.elapsed_ms(),
+            error.code()
+        );
+        return Err((error.status_code(), Json(error.json_body())));
+    }
 
     s3_client
         .put_object(&req.bucket, &req.output_path, processed_content.into_bytes(), None)

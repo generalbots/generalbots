@@ -54,7 +54,10 @@ async fn sla_breaches_flag_only_overdue_active_incidents() {
     );
 
     let fresh = service.get_incident(fresh.id).await.expect("stored");
-    assert!(!fresh.sla_breach, "an incident inside its window must not breach");
+    assert!(
+        !fresh.sla_breach,
+        "an incident inside its window must not breach"
+    );
 
     let resolved = service.get_incident(resolved.id).await.expect("stored");
     assert!(
@@ -76,7 +79,9 @@ async fn sla_breaches_flag_only_overdue_active_incidents() {
 #[tokio::test]
 async fn listing_filters_by_status_and_severity() {
     let service = IncidentResponseService::new();
-    let critical = service.create_incident(manual(IncidentSeverity::Critical)).await;
+    let critical = service
+        .create_incident(manual(IncidentSeverity::Critical))
+        .await;
     let low = service.create_incident(manual(IncidentSeverity::Low)).await;
     let _ = service
         .update_status(low.id, IncidentStatus::Triaging, "analyst")
@@ -102,7 +107,12 @@ async fn listing_filters_by_status_and_severity() {
     assert_eq!(only_triaging.incidents[0].status, "triaging");
 
     let combined = service
-        .list_incidents(Some(IncidentStatus::Triaging), Some(IncidentSeverity::Critical), 1, 10)
+        .list_incidents(
+            Some(IncidentStatus::Triaging),
+            Some(IncidentSeverity::Critical),
+            1,
+            10,
+        )
         .await;
     assert_eq!(combined.total, 0, "filters must combine with AND");
     assert!(combined.incidents.is_empty());
@@ -147,14 +157,19 @@ async fn listing_clamps_out_of_range_pages_instead_of_panicking() {
     assert_eq!(zero_page.incidents.len(), 2);
 
     let zero_per_page = service.list_incidents(None, None, 1, 0).await;
-    assert_eq!(zero_per_page.per_page, 1, "per_page 0 must not divide by zero");
+    assert_eq!(
+        zero_per_page.per_page, 1,
+        "per_page 0 must not divide by zero"
+    );
     assert_eq!(zero_per_page.total_pages, 3);
 }
 
 #[tokio::test]
 async fn statistics_cover_every_dimension() {
     let service = IncidentResponseService::new();
-    let critical = service.create_incident(manual(IncidentSeverity::Critical)).await;
+    let critical = service
+        .create_incident(manual(IncidentSeverity::Critical))
+        .await;
     let low = service.create_incident(manual(IncidentSeverity::Low)).await;
     let _ = service
         .update_status(low.id, IncidentStatus::Resolved, "analyst")
@@ -163,7 +178,10 @@ async fn statistics_cover_every_dimension() {
 
     let stats = service.get_stats().await;
     assert_eq!(stats.total_incidents, 2);
-    assert_eq!(stats.open_incidents, 1, "only the critical one is still active");
+    assert_eq!(
+        stats.open_incidents, 1,
+        "only the critical one is still active"
+    );
     assert_eq!(stats.resolved_incidents, 1);
     assert_eq!(stats.sla_breaches, 0);
     assert_eq!(stats.by_severity.get("critical"), Some(&1));

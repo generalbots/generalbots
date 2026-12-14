@@ -56,6 +56,7 @@
   function bindApp() {
     if (NS.admin) { NS.admin.bind(); }
     if (NS.automation) NS.automation.init();
+    if (NS.stream) NS.stream.init();
     renderCatalog();
     renderVersion();
     renderCounts();
@@ -102,6 +103,7 @@
     }
     NS.admin.setState("ready", "", init);
     renderCounts();
+    if (NS.stream) NS.stream.render();
   }
 
   function loadLetters() {
@@ -137,11 +139,16 @@
         "Replay requires an administrator account. Nothing can be delivered from here."));
       return;
     }
+    // #3475 — the unfiltered stream is the administrator inspector. Open it
+    // only after the role check; the service enforces the same rule.
+    if (NS.stream && typeof NS.stream.start === "function") NS.stream.start();
     loadLetters();
   }
 
   window.addEventListener("gb:auth:login", function () {
-    if (document.getElementById("events-app")) init();
+    if (!document.getElementById("events-app")) return;
+    if (NS.stream && typeof NS.stream.stop === "function") NS.stream.stop();
+    init();
   });
 
   if (document.readyState === "loading") {

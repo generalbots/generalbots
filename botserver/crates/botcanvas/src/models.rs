@@ -25,7 +25,7 @@ pub struct DbCanvas {
 pub struct DbCanvasElement {
     pub id: Uuid,
     pub canvas_id: Uuid,
-    pub element_type: String,
+    pub element_type: i16,
     pub x: f64,
     pub y: f64,
     pub width: f64,
@@ -144,6 +144,39 @@ impl ElementType {
             Self::Sticky => "sticky",
             Self::Frame => "frame",
             Self::Connector => "connector",
+        }
+    }
+
+    /// Compact `canvas_elements.element_type` code (#3467). The code is stored
+    /// as a SMALLINT instead of repeating the label varchar on every row; the
+    /// domain enum and the SQL CASE in migration 6.9.46 share these numbers.
+    pub fn code(&self) -> i16 {
+        match self {
+            Self::Rectangle => 1,
+            Self::Ellipse => 2,
+            Self::Line => 3,
+            Self::Arrow => 4,
+            Self::FreehandPath => 5,
+            Self::Text => 6,
+            Self::Image => 7,
+            Self::Sticky => 8,
+            Self::Frame => 9,
+            Self::Connector => 10,
+        }
+    }
+
+    pub fn from_code(code: i16) -> Self {
+        match code {
+            2 => Self::Ellipse,
+            3 => Self::Line,
+            4 => Self::Arrow,
+            5 => Self::FreehandPath,
+            6 => Self::Text,
+            7 => Self::Image,
+            8 => Self::Sticky,
+            9 => Self::Frame,
+            10 => Self::Connector,
+            _ => Self::Rectangle,
         }
     }
 

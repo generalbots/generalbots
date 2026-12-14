@@ -8,6 +8,14 @@
     </div>
   </header>
 
+  <div class="tax-context" id="taxContext" role="status" aria-live="polite">
+    <span class="tax-context-item"><span data-i18n="tax-document-type">Document type</span>: <strong id="taxDocType">NFe</strong></span>
+    <span class="tax-context-item"><span data-i18n="tax-reporting-period">Reporting period</span>: <strong id="taxPeriod">-</strong></span>
+  </div>
+
+  <div id="taxErrorSummary" class="tax-error-summary" role="alert" hidden></div>
+  <div id="taxSubmitStatus" class="tax-submit-status" role="status" aria-live="polite" hidden></div>
+
   <div class="stats-grid" id="statsGrid">
     <div class="stat-card">
       <span class="label">NFe Emitidas Hoje</span>
@@ -102,26 +110,32 @@
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>Destinatário</label>
+          <label for="nfeDestinatario" data-i18n="tax-recipient-label">Recipient</label>
           <input type="text" id="nfeDestinatario" data-i18n-placeholder="tax-placeholder-razao-cnpj">
         </div>
         <div class="form-group">
-          <label data-i18n="tax-cfop-label">CFOP</label>
+          <label for="nfeCfop" data-i18n="tax-cfop-label">CFOP</label>
           <input type="text" id="nfeCfop" data-i18n-placeholder="tax-placeholder-cfop-example">
         </div>
         <div class="form-group">
-          <label data-i18n="tax-products-label">Produtos</label>
+          <label for="nfeProdutosDesc" data-i18n="tax-products-label">Produtos</label>
           <div id="nfeProdutos">
             <div class="form-row" style="margin-bottom:8px;">
-              <input type="text" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
-              <input type="number" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
+              <div class="form-group">
+                <label for="nfeProdutosDesc" data-i18n="tax-product-description">Product description</label>
+                <input type="text" id="nfeProdutosDesc" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
+              </div>
+              <div class="form-group">
+                <label for="nfeProdutosValor" data-i18n="tax-product-amount">Product amount</label>
+                <input type="number" id="nfeProdutosValor" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
+              </div>
             </div>
           </div>
-          <button class="btn btn-secondary btn-sm" id="btnAddProduto">+ Adicionar Produto</button>
+          <button class="btn btn-secondary btn-sm" id="btnAddProduto" data-i18n="tax-add-product">Add product</button>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>ICMS (%)</label>
+            <label for="nfeIcms" data-i18n="tax-icms-label">ICMS (%)</label>
             <input type="number" id="nfeIcms" data-i18n-placeholder="tax-placeholder-zero" step="0.01">
           </div>
           <div class="form-group">
@@ -192,11 +206,11 @@
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label data-i18n="tax-sender-label">Remetente</label>
+          <label for="cteRemetente" data-i18n="tax-sender-label">Remetente</label>
           <input type="text" id="cteRemetente" data-i18n-placeholder="tax-placeholder-razao-cnpj">
         </div>
         <div class="form-group">
-          <label>Destinatário</label>
+          <label for="cteDestinatario" data-i18n="tax-recipient-label">Recipient</label>
           <input type="text" id="cteDestinatario" data-i18n-placeholder="tax-placeholder-razao-cnpj">
         </div>
         <div class="form-row">
@@ -237,11 +251,16 @@
     </div>
   </div>
 
+  <div id="taxAssistant"></div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </div>
 
   <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/tax/tax-validation.js?v=1"></script>
 <script src="/suite/tax/tax.js"></script>
 

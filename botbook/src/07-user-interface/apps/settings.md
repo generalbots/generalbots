@@ -34,6 +34,20 @@ a wallpaper changes the desktop background immediately, stores the choice in
 `localStorage` under `gb-wallpaper`, and tells the desktop to repaint. The
 choice survives a reload and applies to every suite page of that browser.
 
+### Finding a setting and previewing appearance
+
+The sidebar carries a **Find a setting** field (`/` or `Ctrl/Cmd+K`). It
+searches section names, card headings, control labels and select options, then
+jumps to the match and highlights the control.
+
+Theme, text size and compact density preview in place. While any of them differ
+from the values in effect when the section opened, a sticky footer shows the
+number of pending changes with **Apply**, **Revert** and **Cancel preview**.
+Revert and Cancel restore the original appearance without saving. Apply verifies
+the browser actually stored the value; if the write is refused, the edited
+control stays on screen and the footer explains the restriction instead of
+claiming the change was saved.
+
 ## Memory
 
 **Settings › Memory** is one of two memory surfaces. It holds the short notes

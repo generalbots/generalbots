@@ -41,10 +41,8 @@ pub const ALL_USE_CASES: [VibeUseCase; 3] = [
 pub fn build_capabilities(tools: &[ToolDescriptor]) -> Vec<Capability> {
     let mut capabilities = Vec::new();
     for category in category_order() {
-        let category_tools: Vec<&ToolDescriptor> = tools
-            .iter()
-            .filter(|t| t.category == category)
-            .collect();
+        let category_tools: Vec<&ToolDescriptor> =
+            tools.iter().filter(|t| t.category == category).collect();
         if category_tools.is_empty() {
             continue;
         }
@@ -61,9 +59,7 @@ pub fn build_capabilities(tools: &[ToolDescriptor]) -> Vec<Capability> {
                 continue;
             }
             let tools: Vec<String> = scoped.iter().map(|t| t.schema.name.clone()).collect();
-            let requires_approval = scoped
-                .iter()
-                .any(|t| t.schema.requires_approval);
+            let requires_approval = scoped.iter().any(|t| t.schema.requires_approval);
             capabilities.push(Capability {
                 id: format!("{}/{}", category.as_str(), use_case_str(use_case)),
                 title: category_title(category).to_string(),
@@ -173,15 +169,32 @@ mod tests {
     #[test]
     fn groups_tools_by_category_and_use_case() {
         let tools = vec![
-            descriptor("deploy_app", ToolCategory::Deployment, vec![VibeUseCase::SoftwareDevelopment], true),
+            descriptor(
+                "deploy_app",
+                ToolCategory::Deployment,
+                vec![VibeUseCase::SoftwareDevelopment],
+                true,
+            ),
             descriptor("global_file", ToolCategory::File, vec![], false),
         ];
         let caps = build_capabilities(&tools);
-        assert!(caps.iter().any(|c| c.id == "deployment/software_development"));
+        assert!(caps
+            .iter()
+            .any(|c| c.id == "deployment/software_development"));
         assert!(!caps.iter().any(|c| c.id == "deployment/customer_support"));
-        let file_caps: Vec<_> = caps.iter().filter(|c| c.category == ToolCategory::File).collect();
-        assert_eq!(file_caps.len(), 3, "unrestricted category appears in every use case");
-        let sd = caps.iter().find(|c| c.id == "deployment/software_development").expect("sd deployment");
+        let file_caps: Vec<_> = caps
+            .iter()
+            .filter(|c| c.category == ToolCategory::File)
+            .collect();
+        assert_eq!(
+            file_caps.len(),
+            3,
+            "unrestricted category appears in every use case"
+        );
+        let sd = caps
+            .iter()
+            .find(|c| c.id == "deployment/software_development")
+            .expect("sd deployment");
         assert!(sd.requires_approval);
         assert_eq!(sd.tools, vec!["deploy_app".to_string()]);
         assert_eq!(sd.title, "Deployment");
@@ -191,8 +204,18 @@ mod tests {
     #[test]
     fn filters_by_use_case() {
         let tools = vec![
-            descriptor("deploy_app", ToolCategory::Deployment, vec![VibeUseCase::SoftwareDevelopment], false),
-            descriptor("forecast", ToolCategory::Analysis, vec![VibeUseCase::FinancialAnalysis], false),
+            descriptor(
+                "deploy_app",
+                ToolCategory::Deployment,
+                vec![VibeUseCase::SoftwareDevelopment],
+                false,
+            ),
+            descriptor(
+                "forecast",
+                ToolCategory::Analysis,
+                vec![VibeUseCase::FinancialAnalysis],
+                false,
+            ),
         ];
         let caps = build_capabilities(&tools);
         let fa = capabilities_for(&caps, VibeUseCase::FinancialAnalysis);
@@ -204,7 +227,12 @@ mod tests {
 
     #[test]
     fn no_approval_flag_when_no_tool_requires_it() {
-        let tools = vec![descriptor("agent", ToolCategory::Autotask, vec![VibeUseCase::CustomerSupport], false)];
+        let tools = vec![descriptor(
+            "agent",
+            ToolCategory::Autotask,
+            vec![VibeUseCase::CustomerSupport],
+            false,
+        )];
         let caps = build_capabilities(&tools);
         assert!(!caps[0].requires_approval);
     }
@@ -212,8 +240,18 @@ mod tests {
     #[test]
     fn capabilities_are_sorted_and_deterministic() {
         let tools = vec![
-            descriptor("a", ToolCategory::Deployment, vec![VibeUseCase::SoftwareDevelopment], false),
-            descriptor("b", ToolCategory::Autotask, vec![VibeUseCase::CustomerSupport], false),
+            descriptor(
+                "a",
+                ToolCategory::Deployment,
+                vec![VibeUseCase::SoftwareDevelopment],
+                false,
+            ),
+            descriptor(
+                "b",
+                ToolCategory::Autotask,
+                vec![VibeUseCase::CustomerSupport],
+                false,
+            ),
         ];
         let first = build_capabilities(&tools);
         let second = build_capabilities(&tools);

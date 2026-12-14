@@ -229,18 +229,31 @@
         }
 
         function discard() {
-            return !busy && (!dirty || window.confirm(t("xrm-editor-discard", "Discard unsaved stage changes?")));
+            if (busy) return Promise.resolve(false);
+            if (!dirty) return Promise.resolve(true);
+            if (window.GBModal && typeof window.GBModal.confirm === "function") {
+                return window.GBModal.confirm(t("xrm-editor-discard", "Discard unsaved stage changes?"), { destructive: true });
+            }
+            return Promise.resolve(false);
         }
 
         function close() {
-            if (!discard()) return;
-            window.closeXrmModal();
-            opener?.focus();
+            discard().then(function (ok) {
+                if (!ok) return;
+                window.closeXrmModal();
+                opener?.focus();
+            });
         }
 
         select.onchange = () => {
-            if (!discard()) select.value = selected.pipeline.id;
-            else choose(rows.find(view => view.pipeline.id === select.value));
+            const wanted = select.value;
+            discard().then(function (ok) {
+                if (!ok) {
+                    select.value = selected.pipeline.id;
+                    return;
+                }
+                choose(rows.find(view => view.pipeline.id === wanted));
+            });
         };
         list.oninput = change;
         list.onclick = event => {

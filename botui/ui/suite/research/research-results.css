@@ -122,6 +122,10 @@
     display: none;
 }
 
+.sources-panel.is-expanded {
+    width: min(480px, 42vw);
+}
+
 .sources-header {
     display: flex;
     align-items: center;

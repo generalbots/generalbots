@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://general-bots.local/schemas/compliance/risk-treatment.schema.json",
+  "title": "ISO/IEC 27001 risk treatment record",
+  "description": "Portable risk register rows extended with the treatment decision, the residual risk, the accepting role and the policy/procedure/evidence links that connect each selected control to its current implementation. It is the input to the bidirectional trace against the Statement of Applicability.",
+  "type": "object",
+  "required": ["organization", "framework", "risks"],
+  "properties": {
+    "organization": { "type": "string", "minLength": 1 },
+    "framework": { "type": "string", "minLength": 1 },
+    "risks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/treatment" }
+    }
+  },
+  "$defs": {
+    "treatment": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "category",
+        "domain",
+        "asset_or_process",
+        "business_consequence",
+        "likelihood_score",
+        "impact_score",
+        "treatment",
+        "lifecycle",
+        "action",
+        "residual_likelihood_score",
+        "residual_impact_score",
+        "evidence_reference",
+        "current_controls",
+        "control_links"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "description": {
+          "type": "string",
+          "description": "Risk scenario; for an accepted risk, the acceptance rationale."
+        },
+        "category": { "type": "string", "minLength": 1 },
+        "domain": {
+          "type": "string",
+          "enum": ["software_delivery", "data_handling", "operations"]
+        },
+        "asset_or_process": { "type": "string", "minLength": 1 },
+        "business_consequence": { "type": "string", "minLength": 1 },
+        "owner": {
+          "type": "string",
+          "description": "Accountable owner role, never a person's name."
+        },
+        "likelihood_score": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "impact_score": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "risk_score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Optional; when present it must equal likelihood_score × impact_score."
+        },
+        "treatment": {
+          "type": "string",
+          "enum": ["mitigate", "accept", "transfer", "avoid"]
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": ["open", "in_progress", "mitigated", "accepted", "closed"]
+        },
+        "due_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Treatment deadline while the risk is open or in progress."
+        },
+        "action": { "type": "string", "minLength": 1 },
+        "residual_likelihood_score": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "residual_impact_score": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "accepting_authority": {
+          "type": "string",
+          "enum": ["risk_owner", "domain_lead", "ciso", "executive"],
+          "description": "Role that accepted the residual risk. Required for an accept treatment or an accepted lifecycle."
+        },
+        "next_review": {
+          "type": "string",
+          "format": "date",
+          "description": "Review deadline for the acceptance or treatment decision."
+        },
+        "evidence_reference": {
+          "type": "string",
+          "pattern": "^evidence://",
+          "description": "Opaque pointer to the restricted treatment evidence."
+        },
+        "current_controls": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "control_links": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/control_link" }
+        }
+      }
+    },
+    "control_link": {
+      "type": "object",
+      "required": ["control_id", "policy", "procedure", "evidence_reference"],
+      "properties": {
+        "control_id": { "type": "string", "minLength": 1 },
+        "policy": { "type": "string", "minLength": 1 },
+        "procedure": { "type": "string", "minLength": 1 },
+        "evidence_reference": {
+          "type": "string",
+          "pattern": "^evidence://",
+          "description": "Opaque pointer to the current evidence for this control."
+        },
+        "organization_specific": {
+          "type": "boolean",
+          "description": "True for a control the organization added beyond Annex A."
+        }
+      }
+    }
+  }
+}

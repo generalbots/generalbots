@@ -1,5 +1,9 @@
 "use strict";
 (function (namespace) {
+    function t(key, fallback, params) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    }
+
     function clearFilters(root) {
         var state = namespace.getState(root);
         state.search = "";
@@ -180,20 +184,48 @@
     }
 
     function configureAria(root, state) {
-        root.querySelectorAll("[data-tab]").forEach(function (tab) {
+        var tabs = Array.from(root.querySelectorAll("[data-tab]"));
+        var selected = tabs.find(function (tab) { return tab.dataset.tab === state.activeTab; }) || tabs[0];
+        tabs.forEach(function (tab) {
             var name = tab.dataset.tab;
             var panel = root.querySelector('[data-panel="' + name + '"]');
             tab.id = state.uid + "-tab-" + name;
+            tab.setAttribute("aria-selected", String(tab === selected));
+            tab.tabIndex = tab === selected ? 0 : -1;
+            if (!panel) {
+                tab.removeAttribute("aria-controls");
+                return;
+            }
             panel.id = state.uid + "-panel-" + name;
-            tab.setAttribute("aria-controls", panel.id);
+            panel.setAttribute("role", "tabpanel");
             panel.setAttribute("aria-labelledby", tab.id);
+            if (typeof panel.hasAttribute !== "function" || !panel.hasAttribute("tabindex")) {
+                panel.setAttribute("tabindex", "0");
+            }
+            tab.setAttribute("aria-controls", panel.id);
         });
+        var panelNames = Array.from(root.querySelectorAll("[data-panel]")).map(function (panel) {
+            return panel.dataset.panel;
+        });
+        if (panelNames.indexOf(state.activeTab) === -1 && selected) {
+            state.activeTab = selected.dataset.tab;
+        }
+        var categoryPanel = root.querySelector("[data-category-panel]");
+        if (categoryPanel) {
+            categoryPanel.id = state.uid + "-category-panel";
+            categoryPanel.setAttribute("role", "tabpanel");
+            if (typeof categoryPanel.hasAttribute !== "function" || !categoryPanel.hasAttribute("tabindex")) {
+                categoryPanel.setAttribute("tabindex", "0");
+            }
+        }
         var title = root.querySelector("[data-detail-title]");
         var detail = root.querySelector("[data-detail-panel]");
-        root.querySelector("[data-category-panel]").id = state.uid + "-category-panel";
-        title.id = state.uid + "-detail-title";
-        detail.setAttribute("aria-labelledby", title.id);
+        if (title && detail) {
+            title.id = state.uid + "-detail-title";
+            detail.setAttribute("aria-labelledby", title.id);
+        }
     }
+    namespace.configureAria = configureAria;
 
     namespace.initializeRoot = function (root) {
         if (root.dataset.integrationsReady === "true") {
@@ -212,11 +244,49 @@
         }
     };
 
+    function oauthReturn(root, state) {
+        var params;
+        try {
+            params = new URLSearchParams(window.location.search || "");
+        } catch (ignore) {
+            return;
+        }
+        var outcome = params.get("integration");
+        if (!outcome) return;
+        var provider = params.get("oauth_provider") || "";
+        var resumed = params.get("resumed") === "1";
+        var notice = root.querySelector("[data-oauth-notice]");
+        var message = outcome === "connected"
+            ? (resumed
+                ? t("integrations-oauth-resumed", "Authorization succeeded and the existing connection was updated; no duplicate was created.")
+                : t("integrations-oauth-connected", "Authorization succeeded. Test the connection before the first import."))
+            : outcome === "denied"
+                ? t("integrations-oauth-cancelled", "Authorization was cancelled. No connection was added.")
+                : t("integrations-oauth-failed", "Authorization did not complete. The catalog was left unchanged.");
+        if (notice) {
+            notice.hidden = false;
+            notice.textContent = message;
+            notice.classList.toggle("is-error", outcome === "denied" || outcome === "failed");
+        }
+        namespace.announce(root, message);
+        if (outcome === "connected" && provider) {
+            state.oauthProvider = provider;
+        }
+        ["integration", "oauth_provider", "resumed"].forEach(function (key) {
+            params.delete(key);
+        });
+        try {
+            var query = params.toString();
+            window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : ""));
+        } catch (ignore) { /* no history API */ }
+    }
+
     function start(root) {
         var state = namespace.createState(root);
         state.connectedStatus = "idle";
         state.rotateTarget = null;
         state.statusFilter = "all";
+        oauthReturn(root, state);
         namespace.syncStatusButtons(root, state);
         window.addEventListener("gb-preview-changed", function () {
             var next = namespace.preferredStatusFilter(state.providers);

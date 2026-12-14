@@ -39,7 +39,10 @@ pub(crate) async fn admission_tenant(
         use botcoresession::schema::bots::dsl::{bots, id, org_id};
         use diesel::prelude::*;
         let mut conn = pool.try_get()?;
-        bots.filter(id.eq(bot_id)).select(org_id).first::<Uuid>(&mut conn).ok()
+        bots.filter(id.eq(bot_id))
+            .select(org_id)
+            .first::<Uuid>(&mut conn)
+            .ok()
     });
     match tokio::time::timeout(std::time::Duration::from_secs(1), lookup).await {
         Ok(Ok(Some(org))) if !org.is_nil() => org.to_string(),

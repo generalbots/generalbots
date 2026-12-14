@@ -38,7 +38,10 @@ pub(crate) async fn get_run_grounding(
     })
 }
 
-pub fn build_grounding(run: Option<&VibeRun>, events: &[VibeTelemetryEvent]) -> Vec<GroundingSource> {
+pub fn build_grounding(
+    run: Option<&VibeRun>,
+    events: &[VibeTelemetryEvent],
+) -> Vec<GroundingSource> {
     let mut sources: Vec<GroundingSource> = Vec::new();
     if let Some(run) = run {
         push_unique(
@@ -103,7 +106,11 @@ pub fn build_grounding(run: Option<&VibeRun>, events: &[VibeTelemetryEvent]) -> 
     sources
 }
 
-fn push_tool_source(sources: &mut Vec<GroundingSource>, tool_name: String, arguments: &serde_json::Value) {
+fn push_tool_source(
+    sources: &mut Vec<GroundingSource>,
+    tool_name: String,
+    arguments: &serde_json::Value,
+) {
     let label = format!("tool/{}", tool_name);
     let mut detail = None;
     if let Some(obj) = arguments.as_object() {
@@ -116,11 +123,14 @@ fn push_tool_source(sources: &mut Vec<GroundingSource>, tool_name: String, argum
             }
         }
     }
-    push_unique(sources, GroundingSource {
-        kind: "tool".to_string(),
-        label,
-        detail,
-    });
+    push_unique(
+        sources,
+        GroundingSource {
+            kind: "tool".to_string(),
+            label,
+            detail,
+        },
+    );
 }
 
 pub fn sources_for_run(run: &VibeRun) -> Vec<String> {
@@ -193,7 +203,13 @@ mod tests {
             use_case: VibeUseCase::CustomerSupport,
             ..Default::default()
         };
-        VibeRun::new(Uuid::nil(), Uuid::nil(), Uuid::nil(), "help customer with refund".into(), config)
+        VibeRun::new(
+            Uuid::nil(),
+            Uuid::nil(),
+            Uuid::nil(),
+            "help customer with refund".into(),
+            config,
+        )
     }
 
     fn tool_event(tool: &str, metadata: HashMap<String, String>) -> VibeTelemetryEvent {
@@ -287,9 +303,13 @@ mod tests {
         let run = sample_run();
         let refs = sources_for_run(&run);
         assert!(refs.iter().any(|r| r.starts_with("intent:")));
-        assert!(refs.iter().any(|r| r.starts_with("use_case: customer_support")));
+        assert!(refs
+            .iter()
+            .any(|r| r.starts_with("use_case: customer_support")));
         assert_eq!(
-            refs.iter().filter(|r| r.starts_with("pipeline stage:")).count(),
+            refs.iter()
+                .filter(|r| r.starts_with("pipeline stage:"))
+                .count(),
             3
         );
     }
@@ -313,7 +333,9 @@ mod tests {
         let refs = sources_for_run(&run);
         assert!(refs.iter().any(|r| r == "tool invoked: files/write"));
         assert_eq!(
-            refs.iter().filter(|r| *r == "file: /tmp/app/main.rs").count(),
+            refs.iter()
+                .filter(|r| *r == "file: /tmp/app/main.rs")
+                .count(),
             1
         );
     }
@@ -331,7 +353,9 @@ mod tests {
         }
         let refs = sources_for_run(&run);
         assert_eq!(
-            refs.iter().filter(|r| *r == "tool invoked: web/search").count(),
+            refs.iter()
+                .filter(|r| *r == "tool invoked: web/search")
+                .count(),
             1
         );
     }

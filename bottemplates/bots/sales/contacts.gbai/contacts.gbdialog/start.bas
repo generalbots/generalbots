@@ -1,9 +1,9 @@
-ADD TOOL "add-contact"
-ADD TOOL "search-contact"
-ADD TOOL "update-contact"
-ADD TOOL "list-contacts"
-ADD TOOL "add-company"
-ADD TOOL "contact-history"
+USE TOOL "add-contact"
+USE TOOL "search-contact"
+USE TOOL "update-contact"
+USE TOOL "list-contacts"
+USE TOOL "add-company"
+USE TOOL "contact-history"
 
 USE KB "contacts.gbkb"
 

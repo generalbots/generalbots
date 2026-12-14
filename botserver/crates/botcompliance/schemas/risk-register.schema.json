@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://general-bots.local/schemas/compliance/risk-register.schema.json",
+  "title": "ISO/IEC 27001 risk register",
+  "description": "Portable risk register consumed by the Statement of Applicability builder. One record per risk, with the Annex A controls selected by its treatment decision.",
+  "type": "object",
+  "required": ["organization", "framework", "risks"],
+  "properties": {
+    "organization": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Legal entity or business unit that owns the register."
+    },
+    "framework": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Framework edition, for example ISO/IEC 27001:2022."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Optional export timestamp."
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/risk"
+      }
+    }
+  },
+  "$defs": {
+    "risk": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "category",
+        "likelihood_score",
+        "impact_score",
+        "treatment",
+        "lifecycle",
+        "current_controls"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable register identifier, for example R-001."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "description": "Risk scenario and, for accepted risks, the acceptance rationale."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "examples": ["security", "compliance", "operational", "financial", "reputational"]
+        },
+        "likelihood_score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "impact_score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "risk_score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Optional redundant score; when present it must equal likelihood_score × impact_score."
+        },
+        "treatment": {
+          "type": "string",
+          "enum": ["mitigate", "accept", "transfer", "avoid"],
+          "description": "ISO 27001 clause 6.1.3 risk treatment option."
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": ["open", "in_progress", "mitigated", "accepted", "closed"]
+        },
+        "owner": {
+          "type": "string",
+          "description": "Accountable risk owner. Required for every non-closed risk."
+        },
+        "due_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Treatment/review deadline. Required while the risk is open or in progress."
+        },
+        "current_controls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Annex A control identifiers selected by the treatment decision, for example A.5.1."
+        }
+      }
+    }
+  }
+}

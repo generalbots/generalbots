@@ -165,7 +165,13 @@
       } catch (e) { /* no window in a non-browser harness */ }
       Object.keys(AUTH_KEYS).forEach(function (key) {
         sessionStorage.removeItem(AUTH_KEYS[key]);
+        // #3572 — a legacy profile may still hold the token in localStorage;
+        // clearing only sessionStorage left it readable after logout.
+        localStorage.removeItem(AUTH_KEYS[key]);
       });
+      if (window.GBSessionIsolation && typeof window.GBSessionIsolation.clearAll === "function") {
+        window.GBSessionIsolation.clearAll();
+      }
       sessionStorage.removeItem("gb-persistent");
       localStorage.removeItem("management_token");
       localStorage.removeItem("management_email");

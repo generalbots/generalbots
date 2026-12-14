@@ -1,12 +1,23 @@
 <!-- Marketing Campaign Studio - Multi-Channel Campaigns (WYSIWYG + unified monitor) -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/xrm/xrm-pipeline.css?v=1" />
 <link rel="stylesheet" href="/suite/campaigns/campaigns-studio.css?v=2" />
 <link rel="stylesheet" href="/suite/campaigns/campaigns-publish.css?v=2" />
 <link rel="stylesheet" href="/suite/templates/templates.css?v=2" />
+<link rel="stylesheet" href="/suite/templates/templates-modal.css?v=2" />
+<link rel="stylesheet" href="/suite/templates/templates-editor-live.css?v=2" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <script src="/suite/campaigns/campaigns-templates.js?v=2"></script>
-<script src="/suite/templates/templates-core.js?v=1"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/templates/templates-impact.js?v=1"></script>
+<script src="/suite/templates/templates-editor-preview.js?v=2"></script>
+<script src="/suite/templates/templates-editor-actions.js?v=1"></script>
+<script src="/suite/templates/templates-editor-fullpreview.js?v=1"></script>
+<script src="/suite/templates/templates-editor.js?v=4"></script>
+<script src="/suite/templates/templates-core.js?v=2"></script>
 <script src="/suite/js/vendor/htmx.min.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
+<script src="/suite/js/session-isolation.js"></script>
 <script src="/suite/js/security-bootstrap/01_tokens.js"></script>
 <script src="/suite/js/security-bootstrap/02_interceptors.js"></script>
 <script src="/suite/js/security-bootstrap/99_init.js"></script>
@@ -18,6 +29,8 @@
 <script src="/suite/js/campaigns/05_actions.js"></script>
 <script src="/suite/js/campaigns/06_ai.js"></script>
 <script src="/suite/js/campaigns/07_media.js"></script>
+<script src="/suite/js/campaigns/08_audience.js"></script>
+<script src="/suite/js/campaigns/09_chat.js"></script>
 <script src="/suite/js/campaigns/99_init.js"></script>
 
 <div class="gb-app xrm-container" data-gb-app="campaigns">
@@ -27,6 +40,7 @@
          a stale "Loading campaigns…" table row. -->
     <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="campaigns-loading">Loading campaigns…</span></div>
     <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="campaigns-unavailable">Campaigns unavailable</span></div>
+    <div class="gb-state gb-state-permission"><span class="gb-state-msg" data-i18n="error-permission-denied">You don't have permission to perform this action.</span></div>
     <!-- Header -->
     <header class="xrm-header">
         <div class="xrm-header-left">
@@ -46,6 +60,7 @@
             </button>
         </div>
     </header>
+    <p class="campaigns-status" id="campaigns-status" role="status" aria-live="polite" aria-atomic="true"></p>
 
     <!-- Unified Monitor -->
     <div id="campaigns-view" class="xrm-view active">
@@ -91,6 +106,7 @@
                 <span data-i18n="campaigns-new-list">New List</span>
             </button>
         </div>
+        <p class="campaigns-status" id="lists-status" role="status" aria-live="polite" aria-atomic="true"></p>
         <div class="campaigns-grid" id="listsList">
             <div class="pipeline-column" style="grid-column: 1 / -1;">
                 <div style="padding: 40px; text-align: center; color: var(--text-secondary);" data-i18n="campaigns-loading-lists">
@@ -108,7 +124,7 @@
 </div>
 
 <!-- Create/Edit Campaign Modal -->
-<div id="campaign-modal" class="xrm-modal" style="display: none;">
+<div id="campaign-modal" class="xrm-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="campaign-modal-title">
     <div class="xrm-modal-overlay" onclick="hideCampaignModal()"></div>
 <div id="campaignsTplSlot1"></div>
 </div>
@@ -135,6 +151,8 @@
             </div>
         </div>
         <div class="studio-ai-status" id="studio-publish-status" style="display:none;" role="status" aria-live="polite" aria-atomic="true" data-i18n="campaigns-publishing">Publishing…</div>
+        <label class="studio-check studio-publish-live"><input type="checkbox" id="studio-publish-live-ack"> <span data-i18n="campaigns-live-ack">This is a live delivery, not a test send.</span></label>
+        <p class="studio-ai-channel-hint" data-i18n="campaigns-live-note">The campaign editor preview is the only test surface; publishing sends to the selected list.</p>
         <div class="xrm-form-actions">
             <button type="button" class="btn-secondary" onclick="window.CampStudio.actions.closePublish()" data-i18n="action-cancel">Cancel</button>
             <button type="button" class="btn-primary" id="studio-publish-btn" onclick="window.CampStudio.actions.doPublish()" ><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-btn">Publish</span></button>
@@ -245,7 +263,7 @@
         <form id="list-form">
             <div class="xrm-form-group">
                 <label for="list-name" data-i18n="campaigns-list-name">List Name</label>
-                <input type="text" id="list-name" required placeholder="e.g., Newsletter subscribers" data-i18n-placeholder="campaigns-list-name-placeholder">
+                <input type="text" id="list-name" required placeholder="e.g., Newsletter subscribers" data-i18n-placeholder="campaigns-list-name-placeholder" aria-describedby="list-modal-status">
             </div>
             <div class="xrm-form-group">
                 <label for="list-type" data-i18n="label-type">Type</label>
@@ -259,8 +277,9 @@
                 <textarea id="list-query" rows="3" placeholder="e.g., status = 'active' AND country = 'BR'" data-i18n-placeholder="campaigns-segment-query-placeholder"></textarea>
             </div>
             <div class="xrm-form-actions">
+                <p id="list-modal-status" class="field-error" role="alert" aria-live="polite" hidden></p>
                 <button type="button" class="btn-secondary" onclick="closeListModal()" data-i18n="action-cancel">Cancel</button>
-                <button type="button" class="btn-primary" onclick="saveList()" data-i18n="campaigns-create-list">Create List</button>
+                <button type="button" class="btn-primary" id="list-save-btn" onclick="saveList()" data-i18n="campaigns-create-list">Create List</button>
             </div>
         </form>
     </div>
@@ -278,7 +297,7 @@ function escHtml(s) {
 var t = function(k,d){return (typeof window.gbT==='function')?window.gbT(k,d):d;};
 
 // #3186 — this fragment's external scripts are injected asynchronously by the
-// desktop shell, so loadLists()/loadTemplates() below can run before
+// desktop shell, so loadLists() below can run before
 // js/campaigns/00_api.js has executed and published `window.apiFetch`.
 // campaignsApi() waits for that helper (up to ~5 s) instead of throwing
 // ReferenceError and painting the hard "Failed to load" states.
@@ -309,32 +328,95 @@ function showListModal() {
 
 function closeListModal() {
     document.getElementById('list-modal').style.display = 'none';
+    showListStatus('', false);
+    var form = document.getElementById('list-form');
+    if (form) form.reset();
 }
 
+function showListStatus(message, isError) {
+    var status = document.getElementById('list-modal-status');
+    if (!status) return;
+    status.textContent = message || '';
+    status.hidden = !message;
+    status.classList.toggle('is-error', Boolean(isError));
+    var input = document.getElementById('list-name');
+    if (input) {
+        if (isError) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+    }
+}
+
+function showListsStatus(message, isError) {
+    var status = document.getElementById('lists-status');
+    if (!status) return;
+    status.textContent = message || ''; status.hidden = !message;
+    status.classList.toggle('is-error', Boolean(isError));
+}
+
+var deletingList = false;
+var savingList = false;
+
 async function saveList() {
-    var name = document.getElementById('list-name').value.trim();
-    if (!name) { alert(t('campaigns-list-name-required','List name is required')); return; }
+    if (savingList) return;
+    var nameInput = document.getElementById('list-name');
+    var name = nameInput ? nameInput.value.trim() : '';
+    if (!name) {
+        showListStatus(t('campaigns-list-name-required','List name is required'), true);
+        if (nameInput) nameInput.focus();
+        return;
+    }
+    showListStatus('', false);
     var payload = {
         name: name,
         list_type: document.getElementById('list-type').value || 'static',
         query_text: document.getElementById('list-query').value || null,
     };
+    var saveBtn = document.getElementById('list-save-btn');
+    savingList = true;
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.setAttribute('aria-busy', 'true'); }
     try {
         await campaignsApi('/api/xrm/lists', { method: 'POST', body: JSON.stringify(payload) });
         closeListModal();
-        loadLists();
+        showListsStatus(t('campaigns-list-created','List created.'));
+        await loadLists();
     } catch (err) {
         console.error('Save list failed:', err);
-        alert(t('campaigns-failed-save-list','Failed to save list'));
+        showListStatus(t('campaigns-failed-save-list','Failed to save list') + (err && err.message ? ': ' + err.message : ''), true);
+    } finally {
+        savingList = false;
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.setAttribute('aria-busy', 'false'); }
     }
 }
 
-async function deleteList(id) {
-    if (!confirm(t('campaigns-delete-list-confirm','Delete this list?'))) return;
+async function deleteList(id, trigger) {
+    if (deletingList) return;
+    if (!window.GBModal || typeof window.GBModal.confirm !== 'function') {
+        showListsStatus(t('campaigns-failed-delete-list','Failed to delete list'), true);
+        return;
+    }
+    var card = trigger && typeof trigger.closest === 'function' ? trigger.closest('.campaign-card') : null;
+    var title = card ? card.querySelector('.campaign-card-title') : null;
+    var meta = card ? card.querySelector('.campaign-card-meta') : null;
+    var message = t('campaigns-delete-list-confirm','Delete this list?') +
+        (title ? '\n' + title.textContent + (meta ? ' — ' + meta.textContent : '') : '');
+    deletingList = true;
+    var confirmed = await window.GBModal.confirm(message, {
+        title: t('campaigns-delete-list-title', 'Delete list?'),
+        confirmLabel: t('action-delete', 'Delete'),
+        destructive: true,
+    }).catch(function () { return false; });
+    if (!confirmed) { deletingList = false; return; }
     try {
-        await campaignsApi('/api/xrm/lists/' + id, { method: 'DELETE' });
-        loadLists();
-    } catch (err) { console.error('Delete list failed:', err); alert(t('campaigns-failed-delete-list','Failed to delete list')); }
+        await campaignsApi('/api/xrm/lists/' + encodeURIComponent(id), { method: 'DELETE' });
+        showListsStatus(t('campaigns-list-deleted','List deleted.'));
+        await loadLists();
+        var newList = document.querySelector('#lists-view .btn-primary');
+        if (newList && typeof newList.focus === 'function') newList.focus();
+    } catch (err) {
+        console.error('Delete list failed:', err);
+        showListsStatus(t('campaigns-failed-delete-list','Failed to delete list') + (err && err.message ? ': ' + err.message : ''), true);
+    }
+    deletingList = false;
 }
 
 async function loadLists() {
@@ -347,7 +429,7 @@ async function loadLists() {
             return;
         }
         grid.innerHTML = lists.map(function (l) {
-            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(l.name) + '</span><span class="campaign-card-badge">' + escHtml(l.list_type || 'static') + '</span></div><div class="campaign-card-meta">' + (l.member_count || l.contact_count || 0) + ' ' + escHtml(t('campaigns-members','members')) + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteList(\'' + l.id + '\')">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
+            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(l.name) + '</span><span class="campaign-card-badge">' + escHtml(l.list_type || 'static') + '</span></div><div class="campaign-card-meta">' + (l.member_count || l.contact_count || 0) + ' ' + escHtml(t('campaigns-members','members')) + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteList(\'' + l.id + '\', this)">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
         }).join('');
     } catch (err) {
         grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-failed-load-lists','Failed to load lists')) + '</div></div>';

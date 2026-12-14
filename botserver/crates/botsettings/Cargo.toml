@@ -13,6 +13,7 @@ mail = ["dep:lettre"]
 botlog = { workspace = true }
 botcore = { workspace = true, features = ["cache"] }
 botsecurity = { workspace = true }
+botsecurity-core = { workspace = true }
 botcoredirectory = { workspace = true }
 botcoreoauth = { workspace = true }
 botcoresecrets = { workspace = true }

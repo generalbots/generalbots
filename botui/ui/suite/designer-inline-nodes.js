@@ -40,14 +40,17 @@
             nodeEl.id = node.id;
             nodeEl.style.left = node.x + 'px';
             nodeEl.style.top = node.y + 'px';
+            if (node.w) { nodeEl.style.width = node.w + 'px'; nodeEl.style.maxWidth = 'none'; }
+            if (node.h) { nodeEl.style.height = node.h + 'px'; }
             nodeEl.innerHTML = `<div class="node-header ${typeClass}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">${getNodeIcon(node.type)}</svg>${node.type}${overflowBtn}</div><div class="node-body">${fieldsHtml}</div>${portsHtml}`;
 
             nodeEl.style.touchAction = 'none';
             nodeEl.addEventListener('pointerdown', (e) => {
                 if (e.target.classList.contains('node-port') || !e.isPrimary) return;
                 if (e.pointerType !== 'mouse') return;
-                selectNode(node.id);
-                startNodeDrag(e, node, nodeEl);
+                const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+                selectNode(node.id, additive);
+                if (!additive) startNodeDrag(e, node, nodeEl);
             });
             if (window.gbGestures) {
                 window.gbGestures.onLongPress(nodeEl, function (e, start) {
@@ -180,9 +183,11 @@
                 const el = document.getElementById(GBDesignerState.selectedNode);
                 if (el) el.classList.remove('selected');
             }
+            if (GBDesignerState.selectedNodes) GBDesignerState.selectedNodes.clear();
             GBDesignerState.selectedNode = null;
             GBDesignerState.selectedConnection = null;
             updatePropertiesPanel();
+            if (window.GBDesignerGuides) window.GBDesignerGuides.renderHierarchy();
         }
 
         function startConnection(nodeId, portType) {
@@ -219,7 +224,7 @@
         }
 
         function updateConnections() {
-            const svg = document.getElementById('connections-svg');
+            const svg = document.getElementById('connections-svg') || document.getElementById('connections-layer');
             let paths = '';
 
             GBDesignerState.connections.forEach((conn, index) => {
@@ -359,10 +364,18 @@
                 GBDesignerState.nodes.set(node.id, {...node});
                 renderNode(node);
             });
+            if (GBDesignerState.selectedNodes) {
+                GBDesignerState.selectedNodes.forEach(id => {
+                    const selectedEl = document.getElementById(id);
+                    if (selectedEl) selectedEl.classList.add('selected');
+                });
+            }
 
             GBDesignerState.connections = [...snapshot.connections];
             updateConnections();
             updateStatusBar();
+            updatePropertiesPanel();
+            if (window.GBDesignerGuides) window.GBDesignerGuides.renderHierarchy();
         }
 
         function initKeyboardShortcuts() {

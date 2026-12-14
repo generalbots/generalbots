@@ -10,7 +10,8 @@ use crate::types::{
 use crate::utils::{detect_document_format, markdown_to_html, rtf_to_html, strip_html};
 use crate::utils_ooxml::odt_zip_to_html;
 use axum::{extract::State, http::StatusCode, Json};
-use botcore::{ImportSize, WorkClass};
+use botcore::WorkClass;
+use botdrive::document_import::{DocumentImportKind, ImportGuard};
 use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
 use botsecurity_core::upload_policy::{self, UploadClass};
 use chrono::Utc;
@@ -129,27 +130,19 @@ pub async fn handle_import_document(
         )
     })?;
 
-    // #2530 — pure, env-configurable budget check before any converter
-    // materialises the document model. Content-free and fail-closed: only the
-    // byte length is known here, so row/page dimensions stay at zero.
-    let budget = crate::handlers_api::admission::import_budget(WorkClass::DocsImport);
-    if let Err(error) = budget.check(ImportSize {
-        bytes: bytes.len() as u64,
-        ..ImportSize::default()
-    }) {
-        log::warn!("botdocs::import: budget refused: {}", error.code());
+    // #3576 — shared size/count/time gate; the time check runs again before save.
+    let guard = ImportGuard::new(DocumentImportKind::Docs);
+    if let Err(error) = guard.check_bytes(bytes.len() as u64) {
+        log::warn!("botdocs::import: import gate refused: {}", error.code());
         return Err((error.status_code(), Json(error.json_body())));
     }
 
-    // #2530 — admit before any converter runs. The permit is held for the
-    // whole parse/convert/save below and released by RAII on every exit.
+    // #2530 — admit before any converter; the RAII permit spans parse/convert/save.
     let tenant = user.id().to_string();
     let permit = admit(WorkClass::DocsImport, bytes.len() as u64, Some(&tenant)).await?;
     log::debug!("docs import admitted: class={}", permit.class().as_str());
 
-    // #2522 — strip executable parts *before* the shared gate so a
-    // macro-enabled document imports with the macros removed. The original
-    // bytes are never modified, and the notice is returned to the caller.
+    // #2522 — strip executable parts before the gate; the original bytes stay untouched.
     let stripped = match macro_strip::strip_executable_parts(&bytes) {
         Ok(result) => result,
         Err(error) => {
@@ -252,6 +245,16 @@ pub async fn handle_import_document(
             ));
         }
     };
+
+    // #3576 — fail closed: refuse an over-budget conversion before saving anything.
+    if let Err(error) = guard.check_time() {
+        log::warn!(
+            "botdocs::import: time budget refused after {} ms: {}",
+            guard.elapsed_ms(),
+            error.code()
+        );
+        return Err((error.status_code(), Json(error.json_body())));
+    }
 
     let title = filename
         .rsplit('/')

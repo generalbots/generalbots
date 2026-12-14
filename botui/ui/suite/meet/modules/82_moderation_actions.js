@@ -28,15 +28,16 @@
     /** Moderator delete of a message written by somebody else. */
     MM.removeForeignMessage = function (message) {
         if (!message || !MM.state.roomId) return Promise.resolve();
-        var reason = window.prompt(
-            MM.t("meet-msg-mod-reason", "Reason for removing this message"),
-            ""
-        );
-        if (reason === null) return Promise.resolve();
-        return MM.api("/" + MM.state.roomId + "/messages/" + message.id + "/delete", {
-            method: "POST",
-            body: JSON.stringify({ reason: reason || "moderation" })
-        })
+        var question = MM.t("meet-msg-mod-reason", "Reason for removing this message");
+        var asked = (window.GBModal && typeof window.GBModal.prompt === "function")
+            ? window.GBModal.prompt(question, "")
+            : Promise.resolve(null);
+        return asked.then(function (reason) {
+            if (reason === null) return;
+            return MM.api("/" + MM.state.roomId + "/messages/" + message.id + "/delete", {
+                method: "POST",
+                body: JSON.stringify({ reason: reason || "moderation" })
+            })
             .then(function (result) {
                 var files = result && result.retained_attachments;
                 var text = files && files.length
@@ -61,6 +62,7 @@
                 if (typeof MM.setModerationStatus === "function") MM.setModerationStatus(text);
                 MM.setStatus(text);
             });
+        });
     };
 
     function removeAction(message) {

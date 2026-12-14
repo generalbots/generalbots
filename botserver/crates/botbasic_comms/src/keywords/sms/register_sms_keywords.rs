@@ -1,196 +1,174 @@
 use super::*;
+use std::time::Duration;
 
-pub fn register_sms_keywords(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &mut Engine) {
-    register_send_sms_keyword(Arc::clone(&state), user.clone(), engine);
-    register_send_sms_with_third_arg_keyword(Arc::clone(&state), user.clone(), engine);
-    register_send_sms_full_keyword(state, user, engine);
+/// Shapes a successful provider result as the map every caller sees.
+fn sms_result_map(result: SmsSendResult) -> rhai::Map {
+    let mut map = rhai::Map::new();
+    map.insert("success".into(), Dynamic::from(result.success));
+    map.insert(
+        "message_id".into(),
+        Dynamic::from(result.message_id.unwrap_or_else(String::new)),
+    );
+    map.insert("provider".into(), Dynamic::from(result.provider));
+    map.insert("to".into(), Dynamic::from(result.to));
+    map.insert("priority".into(), Dynamic::from(result.priority));
+    if let Some(err) = result.error {
+        map.insert("error".into(), Dynamic::from(err));
+    }
+    map
 }
-pub fn register_send_sms_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &mut Engine) {
-    let state_clone = Arc::clone(&state);
-    let user_clone = user;
 
-    if let Err(e) = engine
-        .register_custom_syntax(
-            ["SEND_SMS", "$expr$", ",", "$expr$"],
-            false,
-            move |context, inputs| {
-                let phone = context.eval_expression_tree(&inputs[0])?.to_string();
-                let message = context.eval_expression_tree(&inputs[1])?.to_string();
+/// Runs the async sender from Rhai's synchronous engine.
+fn send_sms_blocking(
+    state: Arc<dyn BasicRuntime>,
+    user: UserSession,
+    phone: String,
+    message: String,
+    provider: Option<String>,
+    priority: Option<String>,
+) -> Result<rhai::Map, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
 
-                trace!("SEND_SMS: Sending SMS to {}", phone);
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build();
+        let result = match rt {
+            Ok(rt) => rt.block_on(async move {
+                execute_send_sms(
+                    &*state,
+                    &user,
+                    &phone,
+                    &message,
+                    provider.as_deref(),
+                    priority.as_deref(),
+                )
+                .await
+            }),
+            Err(e) => Err(format!("Failed to build tokio runtime: {e}").into()),
+        };
+        if tx.send(result).is_err() {
+            log::error!("Failed to send SEND SMS result from thread");
+        }
+    });
 
-                let state_for_task = Arc::clone(&state_clone);
-                let user_for_task = user_clone.clone();
-
-                let (tx, rx) = std::sync::mpsc::channel();
-
-                std::thread::spawn(move || {
-                    let rt = tokio::runtime::Builder::new_multi_thread()
-                        .worker_threads(2)
-                        .enable_all()
-                        .build();
-
-                    let send_err = if let Ok(rt) = rt {
-                        let result = rt.block_on(async move {
-                            execute_send_sms(
-                                &*state_for_task,
-                                &user_for_task,
-                                &phone,
-                                &message,
-                                None,
-                                None,
-                            )
-                            .await
-                        });
-                        tx.send(result).err()
-                    } else {
-                        tx.send(Err("Failed to build tokio runtime".into())).err()
-                    };
-
-                    if send_err.is_some() {
-                        log::error!("Failed to send SEND_SMS result from thread");
-                    }
-                });
-
-                match rx.recv_timeout(std::time::Duration::from_secs(30)) {
-                    Ok(Ok(result)) => {
-                        let mut map = rhai::Map::new();
-                        map.insert("success".into(), Dynamic::from(result.success));
-                        map.insert(
-                            "message_id".into(),
-                            Dynamic::from(result.message_id.unwrap_or_else(String::new)),
-                        );
-                        map.insert("provider".into(), Dynamic::from(result.provider));
-                        map.insert("to".into(), Dynamic::from(result.to));
-                        map.insert("priority".into(), Dynamic::from(result.priority));
-                        if let Some(err) = result.error {
-                            map.insert("error".into(), Dynamic::from(err));
-                        }
-                        Ok(Dynamic::from(map))
-                    }
-                    Ok(Err(e)) => Err(Box::new(rhai::EvalAltResult::ErrorRuntime(
-                        format!("SEND_SMS failed: {}", e).into(),
-                        rhai::Position::NONE,
-                    ))),
-                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                        Err(Box::new(rhai::EvalAltResult::ErrorRuntime(
-                            "SEND_SMS timed out".into(),
-                            rhai::Position::NONE,
-                        )))
-                    }
-                    Err(e) => Err(Box::new(rhai::EvalAltResult::ErrorRuntime(
-                        format!("SEND_SMS thread failed: {}", e).into(),
-                        rhai::Position::NONE,
-                    ))),
-                }
-            },
-        )
-    {
-        log::error!("Failed to register the custom syntax: {e}");
+    match rx.recv_timeout(Duration::from_secs(30)) {
+        Ok(Ok(result)) => Ok(sms_result_map(result)),
+        Ok(Err(e)) => Err(format!("SEND SMS failed: {e}")),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            Err("SEND SMS timed out".to_string())
+        }
+        Err(e) => Err(format!("SEND SMS thread failed: {e}")),
     }
 }
-pub fn register_send_sms_with_third_arg_keyword(
+
+/// A third argument is either a priority word or a provider override. The
+/// positional ambiguity is documented and kept for backwards compatibility.
+fn split_third_argument(third: &str) -> (Option<String>, Option<String>) {
+    let lowered = third.to_lowercase();
+    if matches!(
+        lowered.as_str(),
+        "low" | "normal" | "high" | "urgent" | "critical"
+    ) {
+        (None, Some(third.to_string()))
+    } else {
+        (Some(third.to_string()), None)
+    }
+}
+
+fn dynamic_sms_result(
+    result: Result<rhai::Map, String>,
+) -> Dynamic {
+    match result {
+        Ok(map) => Dynamic::from(map),
+        Err(e) => Dynamic::from(format!("ERROR: {e}")),
+    }
+}
+
+pub fn register_sms_keywords(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &mut Engine) {
+    // The four-argument statement form remains a custom syntax; the spaced and
+    // underscored spellings are rewritten to `send_sms(...)` by the compiler,
+    // because Rhai keeps only one custom syntax per first token (`SEND_SMS`).
+    register_send_sms_full_keyword(Arc::clone(&state), user.clone(), engine);
+    register_send_sms_functions(state, user, engine);
+}
+
+fn register_send_sms_functions(
     state: Arc<dyn BasicRuntime>,
     user: UserSession,
     engine: &mut Engine,
 ) {
-    let state_clone = Arc::clone(&state);
-    let user_clone = user;
+    let state_two = Arc::clone(&state);
+    let user_two = user.clone();
+    engine.register_fn("send_sms", move |phone: &str, message: &str| -> Dynamic {
+        dynamic_sms_result(send_sms_blocking(
+            Arc::clone(&state_two),
+            user_two.clone(),
+            phone.to_string(),
+            message.to_string(),
+            None,
+            None,
+        ))
+    });
 
-    if let Err(e) = engine
-        .register_custom_syntax(
-            ["SEND_SMS", "$expr$", ",", "$expr$", ",", "$expr$"],
-            false,
-            move |context, inputs| {
-                let phone = context.eval_expression_tree(&inputs[0])?.to_string();
-                let message = context.eval_expression_tree(&inputs[1])?.to_string();
-                let third_arg = context.eval_expression_tree(&inputs[2])?.to_string();
+    let state_three = Arc::clone(&state);
+    let user_three = user.clone();
+    engine.register_fn(
+        "send_sms",
+        move |phone: &str, message: &str, third: &str| -> Dynamic {
+            let (provider, priority) = split_third_argument(third);
+            dynamic_sms_result(send_sms_blocking(
+                Arc::clone(&state_three),
+                user_three.clone(),
+                phone.to_string(),
+                message.to_string(),
+                provider,
+                priority,
+            ))
+        },
+    );
 
-                let is_priority = matches!(
-                    third_arg.to_lowercase().as_str(),
-                    "low" | "normal" | "high" | "urgent" | "critical"
-                );
+    let state_four = Arc::clone(&state);
+    let user_four = user.clone();
+    engine.register_fn(
+        "send_sms",
+        move |phone: &str, message: &str, provider: &str, priority: &str| -> Dynamic {
+            dynamic_sms_result(send_sms_blocking(
+                Arc::clone(&state_four),
+                user_four.clone(),
+                phone.to_string(),
+                message.to_string(),
+                Some(provider.to_string()),
+                Some(priority.to_string()),
+            ))
+        },
+    );
+}
 
-                let (provider_override, priority_override) = if is_priority {
-                    (None, Some(third_arg.clone()))
-                } else {
-                    (Some(third_arg.clone()), None)
-                };
+#[cfg(test)]
+mod tests {
+    use super::split_third_argument;
 
-                trace!(
-                    "SEND_SMS: Sending SMS to {} (third_arg={}, is_priority={})",
-                    phone,
-                    third_arg,
-                    is_priority
-                );
+    #[test]
+    fn third_argument_priority_words_are_priorities() {
+        for word in ["low", "NORMAL", "High", "urgent", "CRITICAL"] {
+            assert_eq!(
+                split_third_argument(word),
+                (None, Some(word.to_string())),
+                "{word}"
+            );
+        }
+    }
 
-                let state_for_task = Arc::clone(&state_clone);
-                let user_for_task = user_clone.clone();
-
-                let (tx, rx) = std::sync::mpsc::channel();
-
-                std::thread::spawn(move || {
-                    let rt = tokio::runtime::Builder::new_multi_thread()
-                        .worker_threads(2)
-                        .enable_all()
-                        .build();
-
-                    let send_err = if let Ok(rt) = rt {
-                        let result = rt.block_on(async move {
-                            execute_send_sms(
-                                &*state_for_task,
-                                &user_for_task,
-                                &phone,
-                                &message,
-                                provider_override.as_deref(),
-                                priority_override.as_deref(),
-                            )
-                            .await
-                        });
-                        tx.send(result).err()
-                    } else {
-                        tx.send(Err("Failed to build tokio runtime".into())).err()
-                    };
-
-                    if send_err.is_some() {
-                        log::error!("Failed to send SEND_SMS result from thread");
-                    }
-                });
-
-                match rx.recv_timeout(std::time::Duration::from_secs(30)) {
-                    Ok(Ok(result)) => {
-                        let mut map = rhai::Map::new();
-                        map.insert("success".into(), Dynamic::from(result.success));
-                        map.insert(
-                            "message_id".into(),
-                            Dynamic::from(result.message_id.unwrap_or_else(String::new)),
-                        );
-                        map.insert("provider".into(), Dynamic::from(result.provider));
-                        map.insert("to".into(), Dynamic::from(result.to));
-                        map.insert("priority".into(), Dynamic::from(result.priority));
-                        if let Some(err) = result.error {
-                            map.insert("error".into(), Dynamic::from(err));
-                        }
-                        Ok(Dynamic::from(map))
-                    }
-                    Ok(Err(e)) => Err(Box::new(rhai::EvalAltResult::ErrorRuntime(
-                        format!("SEND_SMS failed: {}", e).into(),
-                        rhai::Position::NONE,
-                    ))),
-                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                        Err(Box::new(rhai::EvalAltResult::ErrorRuntime(
-                            "SEND_SMS timed out".into(),
-                            rhai::Position::NONE,
-                        )))
-                    }
-                    Err(e) => Err(Box::new(rhai::EvalAltResult::ErrorRuntime(
-                        format!("SEND_SMS thread failed: {}", e).into(),
-                        rhai::Position::NONE,
-                    ))),
-                }
-            },
-        )
-    {
-        log::error!("Failed to register the custom syntax: {e}");
+    #[test]
+    fn third_argument_other_values_are_provider_overrides() {
+        for provider in ["twilio", "aws", "vonage", "messagebird", "custom-gateway"] {
+            assert_eq!(
+                split_third_argument(provider),
+                (Some(provider.to_string()), None),
+                "{provider}"
+            );
+        }
     }
 }

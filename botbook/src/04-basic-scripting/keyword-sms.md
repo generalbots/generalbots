@@ -11,10 +11,11 @@ SEND SMS phone, message, provider
 SEND SMS phone, message, provider, priority
 ```
 
-The runtime registration is `SEND_SMS(...)`; the spaced form is what scripts
-write. `priority` is `low`, `normal`, `high`, `urgent` or `critical`. The
-third argument is treated as a priority when it matches one of those words and
-as a provider override otherwise.
+The compiler rewrites both `SEND SMS` and `SEND_SMS` to the registered
+`send_sms(phone, message, …)` function. `priority` is `low`, `normal`, `high`,
+`urgent` or `critical`. The third argument is treated as a priority when it
+matches one of those words and as a provider override otherwise. The four
+argument form sets provider and priority explicitly.
 
 ## Result
 
@@ -40,8 +41,10 @@ END IF
   credentials come from the Integrations app.
 - A four-argument form chooses both provider and priority; the positional
   meaning is ambiguous by design (a known priority word vs a provider name).
-- There is no `SMS` keyword. `SEND SMS` is the form; the advertised `SMS` name
-  has no registration.
+- There is no bare `SMS` statement and no compatibility alias for it. The
+  bare spelling is unregistered and listed as unavailable in the catalog
+  (`SEND SMS phone, message` is the form); `SEND_SMS` is accepted as the
+  underscored spelling of the same keyword.
 - Message length and encoding limits are provider-specific.
 
 Implementation: `botserver/crates/botbasic_comms/src/keywords/sms/`.

@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/suite/products/products-catalog.css?v=1">
 <link rel="stylesheet" href="/suite/products/products-forms.css?v=1">
 <link rel="stylesheet" href="/suite/products/products-responsive.css?v=1">
+<link rel="stylesheet" href="/suite/products/products-compare.css?v=1">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -242,6 +243,47 @@
             </tbody>
         </table>
     </div>
+
+    <!-- #3512 — compact price editor: base, active list, effective price and
+         source stay visible while two lists are compared. -->
+    <aside id="products-compare" class="products-compare" hidden aria-labelledby="products-compare-title" role="region">
+        <div class="products-compare-head">
+            <div>
+                <h2 id="products-compare-title" data-i18n="products-compare-title">Compare price lists</h2>
+                <p class="products-compare-item" id="products-compare-item"></p>
+            </div>
+            <button type="button" class="products-compare-close" id="products-compare-close" aria-label="Close" data-i18n-aria-label="action-close">×</button>
+        </div>
+        <div class="products-compare-facts" id="products-compare-facts"></div>
+        <div class="products-compare-controls">
+            <div class="form-group">
+                <label for="products-compare-date" data-i18n="products-compare-date">Price date</label>
+                <input type="date" id="products-compare-date" />
+            </div>
+            <div class="form-group">
+                <label for="products-compare-list-a" data-i18n="products-compare-list-a">List A</label>
+                <select id="products-compare-list-a"></select>
+            </div>
+            <div class="form-group">
+                <label for="products-compare-list-b" data-i18n="products-compare-list-b">List B</label>
+                <select id="products-compare-list-b"></select>
+            </div>
+        </div>
+        <div class="products-compare-result" id="products-compare-result" role="status" aria-live="polite"></div>
+        <div class="products-compare-override">
+            <label for="products-compare-override-value" data-i18n="products-compare-override">Override base price</label>
+            <div class="products-compare-override-row">
+                <input type="number" step="0.01" min="0" id="products-compare-override-value" inputmode="decimal" />
+                <button type="button" class="btn-primary" id="products-compare-apply" data-i18n="products-compare-apply">Apply override</button>
+            </div>
+            <p class="products-compare-preview" id="products-compare-preview" role="status" aria-live="polite"></p>
+        </div>
+        <div class="products-compare-actions">
+            <button type="button" class="btn-secondary" id="products-compare-chat" data-i18n="entity-chat-open">Ask in Chat</button>
+            <div id="products-chat-host" hidden></div>
+        </div>
+        <p class="products-compare-status" id="products-compare-status" role="status" aria-live="polite"></p>
+    </aside>
 </div>
 
 <!-- Modal for forms -->
@@ -378,3 +420,5 @@
 </script>
 
 <script>if (window.GBAppLifecycle) GBAppLifecycle.begin("products");</script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/products/products-compare.js?v=1"></script>

@@ -129,9 +129,10 @@ fn an_invalid_mapping_is_a_typed_422() {
 }
 
 /// The fixture the Files tab also asserts (`botui/ui/suite/tests/...`).
-const CONTRACT: &str = include_str!(
-    "../../../../../botui/ui/suite/tests/webtest-integrations-sharepoint-transfer/contract.json"
-);
+const CONTRACT: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../botui/ui/suite/tests/webtest-integrations-sharepoint-transfer/contract.json"
+));
 
 #[derive(Debug, serde::Deserialize)]
 struct Contract {

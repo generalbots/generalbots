@@ -34,7 +34,7 @@ crate to the build and no route to the server.
 
 ## What is mounted
 
-Thirteen paths, sixteen method-and-path pairs, all in the one router:
+Fourteen paths, seventeen method-and-path pairs, all in the one router:
 
 | Method | Path | Handler |
 |---|---|---|
@@ -42,6 +42,7 @@ Thirteen paths, sixteen method-and-path pairs, all in the one router:
 | GET | `/api/attendance/attendants` | `queue_handlers::list_attendants` |
 | POST | `/api/attendance/assign` | `queue_handlers::assign_conversation` |
 | POST | `/api/attendance/assign-by-skill` | `queue_handlers::assign_by_skill` |
+| POST | `/api/attendance/claim-next` | `queue_handlers::claim_next_conversation` |
 | POST | `/api/attendance/transfer` | `queue_handlers::transfer_conversation` |
 | POST | `/api/attendance/resolve` | `queue_handlers::resolve_conversation` |
 | GET | `/api/attendance/insights/:session_id` | `queue_handlers::get_insights` |
@@ -164,6 +165,7 @@ One row, as `GET /api/attendance/queue` returns it:
 | GET | `/api/attendance/attendants` | `bot_id` (optional UUID) | `AttendantStats[]`, or `[]` when transfer is disabled |
 | POST | `/api/attendance/assign` | `{session_id, attendant_id}` | `{success, session_id, attendant_id, assigned_at}` |
 | POST | `/api/attendance/assign-by-skill` | `{session_id, required_skills[], channel?}` | `{success, session_id, assigned_to, assigned_to_name, assignment_type, assigned_at}` or `{success, session_id, message, assignment_type}` |
+| POST | `/api/attendance/claim-next` | `{attendant_id}` | `{status: "claimed", session_id, attendant_id, queue_position, waiting_time_seconds, assigned_at}`; `200 {status: "empty"}`; `403` not joined; `409` lost the race; `503` database unavailable |
 | POST | `/api/attendance/transfer` | `{session_id, from_attendant_id, to_attendant_id, reason?}` | `{success, session_id, from_attendant, to_attendant, transferred_at}` |
 | POST | `/api/attendance/resolve` | `{session_id}` (free-form JSON) | `{success, session_id, resolved_at}` |
 | POST | `/api/attendance/respond` | `{session_id, message, attendant_id}` | `{success, message}` or `{success, message, error}` |
@@ -188,6 +190,16 @@ are `id,name,channel,preferences,department,aliases,phone,email,teams,google`
 `assign` merges `assigned_to`, `assigned_at` and `status: "assigned"` into
 `context_data` and emits `session.assigned` (`queue_handlers/list_queue.rs:110-157`).
 A session id that does not exist is a `500`, not a `404`.
+
+`claim-next` is the atomic form of `assign` with no session id: it picks the head
+of the queue in one transaction, ordered like the console (higher
+`transfer_priority` first, then the oldest `transfer_requested_at`), locks the
+waiting rows, and writes only assignment fields. `transfer_requested_at`,
+`transfer_priority` and `priority` are preserved, so the customer keeps the
+position and wait time already shown. Two attendants calling it at the same time
+receive different conversations; the loser of a one-row race gets the explicit
+`empty` state instead of a duplicate assignment
+(`queue_handlers/claim_next.rs:121-307`).
 
 `assign-by-skill` reads a **different, absolute** path,
 `/opt/gbo/data/{bot_id}/attendants.csv` (`queue_handlers/list_queue.rs:177`),

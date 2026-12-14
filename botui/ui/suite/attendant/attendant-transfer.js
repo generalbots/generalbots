@@ -1,405 +1,375 @@
+"use strict";
 
-            // Catalog lookup with the English fallback the design system requires
-            // of every string a JS file renders.
-            function attendantText(key, fallback) {
-                return window.gbT ? window.gbT(key, fallback) : fallback;
-            }
+/* Transfer, resolve, status and the optional LLM assist panel. */
 
-            function showTransferModal() {
-                if (!currentSessionId) return;
+let selectedTransferTarget = null;
 
-                const list = document.getElementById("attendantList");
-                list.innerHTML = attendants
-                    .filter((a) => a.attendant_id !== currentAttendantId)
-                    .map(
-                        (a) => `
-                    <div class="attendant-option" onclick="selectTransferTarget(this, '${a.attendant_id}')">
-                        <div class="status-indicator ${a.status.toLowerCase()}"></div>
-                        <div>
-                            <div style="font-weight: 500;">${escapeHtml(a.attendant_name)}</div>
-                            <div style="font-size: var(--id-text-xs); color: var(--text-secondary);">${a.preferences} • ${a.channel}</div>
-                        </div>
-                    </div>
-                `,
-                    )
-                    .join("");
-
-                document.getElementById("transferModal").classList.add("show");
-            }
-
-            function closeTransferModal() {
-                document
-                    .getElementById("transferModal")
-                    .classList.remove("show");
-                document.getElementById("transferReason").value = "";
-            }
-
-            let selectedTransferTarget = null;
-
-            function selectTransferTarget(element, attendantId) {
-                document
-                    .querySelectorAll(".attendant-option")
-                    .forEach((el) => el.classList.remove("selected"));
-                element.classList.add("selected");
-                selectedTransferTarget = attendantId;
-            }
-
-            async function confirmTransfer() {
-                if (!selectedTransferTarget || !currentSessionId) {
-                    showToast("Please select an attendant", "warning");
-                    return;
+function showTransferModal() {
+    if (!currentSessionId) {
+        showToast(at("attendant-select-first", "Select a conversation first."), "warning");
+        return;
+    }
+    const list = document.getElementById("attendantList");
+    if (!list) return;
+    const targets = attendants.filter(
+        (agent) => agent.agent_id !== currentAttendantId && agent.available,
+    );
+    list.innerHTML = "";
+    if (!targets.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-message";
+        empty.textContent = at("attendant-transfer-no-agents", "No other attendants are online.");
+        list.appendChild(empty);
+    } else {
+        targets.forEach((agent) => {
+            const option = document.createElement("div");
+            option.className = "attendant-option";
+            option.setAttribute("role", "listitem");
+            option.setAttribute("tabindex", "0");
+            const dot = document.createElement("span");
+            dot.className = "status-indicator " + (agent.status || "online");
+            dot.setAttribute("aria-hidden", "true");
+            const body = document.createElement("div");
+            const name = document.createElement("div");
+            name.style.fontWeight = "500";
+            name.textContent = agent.name;
+            const meta = document.createElement("div");
+            meta.style.fontSize = "var(--id-text-xs)";
+            meta.style.color = "var(--text-secondary)";
+            meta.textContent = at("attendant-status-" + (agent.status || "online"), agent.status || "online");
+            body.appendChild(name);
+            body.appendChild(meta);
+            option.appendChild(dot);
+            option.appendChild(body);
+            option.addEventListener("click", () => selectTransferTarget(option, agent.agent_id));
+            option.addEventListener("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectTransferTarget(option, agent.agent_id);
                 }
+            });
+            list.appendChild(option);
+        });
+    }
+    selectedTransferTarget = null;
+    const modal = document.getElementById("transferModal");
+    if (modal) modal.classList.add("show");
+    const first = list.querySelector(".attendant-option");
+    if (first) first.focus();
+}
 
-                const reason = document.getElementById("transferReason").value;
+function closeTransferModal() {
+    const modal = document.getElementById("transferModal");
+    if (modal) modal.classList.remove("show");
+    const reason = document.getElementById("transferReason");
+    if (reason) reason.value = "";
+    selectedTransferTarget = null;
+}
 
-                try {
-                    const response = await fetch(
-                        `${API_BASE}/api/attendance/transfer`,
-                        {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                session_id: currentSessionId,
-                                from_attendant_id: currentAttendantId,
-                                to_attendant_id: selectedTransferTarget,
-                                reason: reason,
-                            }),
-                        },
-                    );
+function selectTransferTarget(element, agentId) {
+    document.querySelectorAll(".attendant-option").forEach((option) => {
+        option.classList.remove("selected");
+    });
+    element.classList.add("selected");
+    selectedTransferTarget = agentId;
+}
 
-                    if (response.ok) {
-                        showToast("Conversation transferred", "success");
-                        closeTransferModal();
-                        currentSessionId = null;
-                        document.getElementById(
-                            "noConversation",
-                        ).style.display = "flex";
-                        document.getElementById("activeChat").style.display =
-                            "none";
-                        await loadQueue();
-                    } else {
-                        throw new Error("Transfer failed");
+async function confirmTransfer() {
+    if (!selectedTransferTarget || !currentSessionId) {
+        showToast(at("attendant-select-attendant", "Select an attendant first."), "warning");
+        return;
+    }
+    const reasonInput = document.getElementById("transferReason");
+    try {
+        await attendantApi("/api/attendance/transfer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                session_id: currentSessionId,
+                from_attendant_id: currentAttendantId,
+                to_attendant_id: selectedTransferTarget,
+                reason: reasonInput ? reasonInput.value : "",
+            }),
+        });
+        showToast(at("attendant-toast-transferred", "Conversation transferred successfully"), "success");
+        closeTransferModal();
+        closeConversation();
+        await loadQueue();
+    } catch (error) {
+        showToast(attendantApiError(error), "error");
+    }
+}
+
+async function resolveConversation() {
+    if (!currentSessionId) return;
+    try {
+        await attendantApi("/api/attendance/resolve", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: currentSessionId }),
+        });
+        showToast(at("attendant-toast-resolved", "Conversation marked as resolved"), "success");
+        closeConversation();
+        await loadQueue();
+    } catch (error) {
+        showToast(attendantApiError(error), "error");
+    }
+}
+
+function closeConversation() {
+    currentSessionId = null;
+    const noConversation = document.getElementById("noConversation");
+    const activeChat = document.getElementById("activeChat");
+    if (noConversation) noConversation.style.display = "flex";
+    if (activeChat) activeChat.style.display = "none";
+    const details = document.getElementById("customerDetails");
+    if (details) details.hidden = true;
+    document.querySelectorAll(".conversation-item").forEach((item) => item.classList.remove("active"));
+}
+
+async function setStatus(status) {
+    const allowed = ["online", "busy", "away", "offline"];
+    if (allowed.indexOf(status) === -1) return;
+    if (!attendantJoined || !currentAttendantId) {
+        showToast(at("attendant-join-first", "Join as an attendant before changing your status."), "warning");
+        return;
+    }
+    currentAttendantStatus = status;
+    updateAttendantHeader();
+    const dropdown = document.getElementById("statusDropdown");
+    if (dropdown) dropdown.classList.remove("show");
+    try {
+        const agent = await attendantApi(
+            "/api/attendance/agents/" + encodeURIComponent(currentAttendantId) + "/status",
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: status }),
+            },
+        );
+        if (agent && agent.status) currentAttendantStatus = agent.status;
+        updateAttendantHeader();
+        const text = document.getElementById("statusText");
+        if (text) text.textContent = at(attendantStatusKey(currentAttendantStatus), currentAttendantStatus);
+    } catch (error) {
+        showToast(attendantApiError(error), "error");
+        await loadAgents();
+    }
+}
+
+async function loadInsights(sessionId) {
+    const sentiment = document.getElementById("sentimentValue");
+    const intent = document.getElementById("intentValue");
+    const summary = document.getElementById("summaryValue");
+    if (sentiment) sentiment.textContent = at("attendant-insights-analyzing", "Analyzing…");
+    if (intent) intent.textContent = at("attendant-insights-analyzing", "Analyzing…");
+    if (summary) summary.textContent = at("attendant-insights-analyzing", "Analyzing…");
+
+    const conv = conversations.find((item) => item.session_id === sessionId);
+    try {
+        if (conv && conv.bot_id) {
+            const config = await attendantApi("/api/attendance/llm/config/" + encodeURIComponent(conv.bot_id));
+            if (config && typeof config === "object") llmAssistConfig = config;
+        }
+    } catch (e) {
+        gbLog.debug("LLM assist config not available");
+    }
+
+    try {
+        if (llmAssistConfig.auto_summary_enabled) {
+            const data = await attendantApi("/api/attendance/llm/summary/" + encodeURIComponent(sessionId));
+            if (data && data.success && data.summary) {
+                if (summary) summary.textContent = data.summary.brief || at("attendant-summary-empty", "No summary available");
+                if (intent) intent.textContent = (data.summary.customer_needs || []).join(", ") || at("attendant-intent-general", "General inquiry");
+            }
+        } else if (summary && conv) {
+            summary.textContent = (conv.user_name || at("attendant-anonymous", "Anonymous")) + " · " + (conv.channel || "web");
+            if (intent) intent.textContent = at("attendant-intent-general", "General inquiry");
+        }
+
+        if (llmAssistConfig.sentiment_enabled && conv && conv.last_message) {
+            const data = await attendantApi("/api/attendance/llm/sentiment", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    session_id: sessionId,
+                    message: conv.last_message,
+                    history: conversationHistory,
+                }),
+            });
+            if (data && data.success && data.sentiment && sentiment) {
+                const overall = data.sentiment.overall || "neutral";
+                const css = overall === "positive" ? "sentiment-positive" : overall === "negative" ? "sentiment-negative" : "sentiment-neutral";
+                sentiment.innerHTML = "";
+                const badge = document.createElement("span");
+                badge.className = "sentiment-indicator " + css;
+                badge.textContent = at("attendant-sentiment-" + overall, overall);
+                sentiment.appendChild(badge);
+            }
+        } else if (sentiment) {
+            sentiment.textContent = at("attendant-sentiment-neutral", "Neutral");
+        }
+
+        if (llmAssistConfig.smart_replies_enabled) await loadSmartReplies(sessionId);
+        else loadDefaultReplies();
+    } catch (error) {
+        if (sentiment) sentiment.textContent = at("attendant-sentiment-neutral", "Neutral");
+        loadDefaultReplies();
+    }
+}
+
+async function loadSmartReplies(sessionId) {
+    try {
+        const data = await attendantApi("/api/attendance/llm/smart-replies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId, history: conversationHistory }),
+        });
+        if (data && data.success && Array.isArray(data.replies) && data.replies.length) {
+            const host = document.getElementById("suggestedReplies");
+            if (!host) return;
+            host.innerHTML = "";
+            data.replies.forEach((reply) => {
+                const card = document.createElement("div");
+                card.className = "suggested-reply";
+                card.setAttribute("role", "button");
+                card.setAttribute("tabindex", "0");
+                const text = document.createElement("div");
+                text.className = "suggested-reply-text";
+                text.textContent = reply.text;
+                const meta = document.createElement("div");
+                meta.className = "suggestion-meta";
+                const confidence = document.createElement("span");
+                confidence.className = "suggestion-confidence";
+                confidence.textContent = Math.round((reply.confidence || 0) * 100) + "%";
+                meta.appendChild(confidence);
+                card.appendChild(text);
+                card.appendChild(meta);
+                card.addEventListener("click", () => useSuggestion(card));
+                card.addEventListener("keydown", (event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        useSuggestion(card);
                     }
-                } catch (error) {
-                    console.error("Failed to transfer:", error);
-                    showToast("Failed to transfer conversation", "error");
-                }
+                });
+                host.appendChild(card);
+            });
+            return;
+        }
+    } catch (e) {
+        gbLog.debug("Smart replies unavailable");
+    }
+    loadDefaultReplies();
+}
+
+function loadDefaultReplies() {
+    const host = document.getElementById("suggestedReplies");
+    if (!host) return;
+    const replies = [
+        at("attendant-reply-greeting", "Hello! How can I help you today?"),
+        at("attendant-reply-help", "I'd be happy to help with that. Let me look into it."),
+        at("attendant-reply-anything", "Is there anything else I can help you with?"),
+    ];
+    host.innerHTML = "";
+    replies.forEach((text) => {
+        const card = document.createElement("div");
+        card.className = "suggested-reply";
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+        const body = document.createElement("div");
+        body.className = "suggested-reply-text";
+        body.textContent = text;
+        card.appendChild(body);
+        card.addEventListener("click", () => useSuggestion(card));
+        card.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                useSuggestion(card);
             }
+        });
+        host.appendChild(card);
+    });
+}
 
-            async function resolveConversation() {
-                if (!currentSessionId) return;
+async function generateTips(sessionId, customerMessage) {
+    if (!llmAssistConfig.tips_enabled) return;
+    try {
+        const data = await attendantApi("/api/attendance/llm/tips", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                session_id: sessionId,
+                customer_message: customerMessage,
+                history: conversationHistory,
+            }),
+        });
+        if (data && data.success && Array.isArray(data.tips) && data.tips.length) {
+            displayTips(data.tips);
+        }
+    } catch (e) {
+        gbLog.debug("Tips unavailable");
+    }
+}
 
-                try {
-                    const response = await fetch(
-                        `${API_BASE}/api/attendance/resolve/${currentSessionId}`,
-                        {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                        },
-                    );
+function displayTips(tips) {
+    let box = document.getElementById("tipsContainer");
+    if (!box) {
+        const section = document.querySelector(".insights-sidebar .sidebar-section");
+        if (!section) return;
+        box = document.createElement("div");
+        box.id = "tipsContainer";
+        box.className = "ai-insight";
+        const header = document.createElement("div");
+        header.className = "insight-header";
+        const label = document.createElement("span");
+        label.className = "insight-label";
+        label.textContent = at("attendant-ai-tips", "Tips");
+        header.appendChild(label);
+        const value = document.createElement("div");
+        value.className = "insight-value";
+        value.id = "tipsValue";
+        box.appendChild(header);
+        box.appendChild(value);
+        section.insertBefore(box, section.firstChild);
+    }
+    const value = document.getElementById("tipsValue");
+    if (!value) return;
+    value.innerHTML = "";
+    tips.forEach((tip) => {
+        const line = document.createElement("div");
+        line.style.marginBottom = "8px";
+        line.textContent = tip.content;
+        value.appendChild(line);
+    });
+    const urgent = tips.find((tip) => tip.priority === 1);
+    if (urgent) showToast(urgent.content, "info");
+}
 
-                    if (response.ok) {
-                        showToast("Conversation resolved", "success");
-                        currentSessionId = null;
-                        document.getElementById(
-                            "noConversation",
-                        ).style.display = "flex";
-                        document.getElementById("activeChat").style.display =
-                            "none";
-                        await loadQueue();
-                    } else {
-                        throw new Error("Failed to resolve");
-                    }
-                } catch (error) {
-                    console.error("Failed to resolve:", error);
-                    showToast("Failed to resolve conversation", "error");
-                }
-            }
-
-            function toggleStatusDropdown() {
-                document
-                    .getElementById("statusDropdown")
-                    .classList.toggle("show");
-            }
-
-            async function setStatus(status) {
-                currentAttendantStatus = status;
-                document.getElementById("statusIndicator").className =
-                    `status-indicator ${status}`;
-                document
-                    .getElementById("statusDropdown")
-                    .classList.remove("show");
-
-                const statusTexts = {
-                    online: "Online - Ready for conversations",
-                    busy: "Busy - Handling conversations",
-                    away: "Away - Temporarily unavailable",
-                    offline: "Offline - Not accepting conversations",
-                };
-                document.getElementById("statusText").textContent =
-                    statusTexts[status];
-
-                try {
-                    await fetch(
-                        `${API_BASE}/api/attendance/attendants/${currentAttendantId}/status`,
-                        {
-                            method: "PUT",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ status: status }),
-                        },
-                    );
-                } catch (error) {
-                    console.error("Failed to update status:", error);
-                }
-            }
-
-            async function loadInsights(sessionId) {
-                document.getElementById("sentimentValue").innerHTML =
-                    attendantText("attendant-insights-analyzing", "Analyzing...");
-                document.getElementById("intentValue").textContent =
-                    "Analyzing conversation...";
-                document.getElementById("summaryValue").textContent =
-                    "Loading summary...";
-
-                const conv = conversations.find(c => c.session_id === sessionId);
-
-                try {
-                    const configResponse = await fetch(`${API_BASE}/api/attendance/llm/config/${conv?.bot_id || 'default'}`);
-                    if (configResponse.ok) {
-                        llmAssistConfig = await configResponse.json();
-                    }
-                } catch (e) {
-                    gbLog.debug("LLM config not available, using defaults");
-                }
-
-                try {
-                    if (llmAssistConfig.auto_summary_enabled) {
-                        const summaryResponse = await fetch(`${API_BASE}/api/attendance/llm/summary/${sessionId}`);
-                        if (summaryResponse.ok) {
-                            const summaryData = await summaryResponse.json();
-                            if (summaryData.success) {
-                                document.getElementById("summaryValue").textContent = summaryData.summary.brief || "No summary available";
-                                document.getElementById("intentValue").textContent =
-                                    summaryData.summary.customer_needs?.join(", ") || "General inquiry";
-                            }
-                        }
-                    } else {
-                        document.getElementById("summaryValue").textContent =
-                            `Customer ${conv?.user_name || "Anonymous"} via ${conv?.channel || "web"}`;
-                        document.getElementById("intentValue").textContent = "General inquiry";
-                    }
-
-                    if (llmAssistConfig.sentiment_enabled && conv?.last_message) {
-                        const sentimentResponse = await fetch(`${API_BASE}/api/attendance/llm/sentiment`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                session_id: sessionId,
-                                message: conv.last_message,
-                                history: conversationHistory
-                            })
-                        });
-                        if (sentimentResponse.ok) {
-                            const sentimentData = await sentimentResponse.json();
-                            if (sentimentData.success) {
-                                const s = sentimentData.sentiment;
-                                const sentimentClass = s.overall === 'positive' ? 'sentiment-positive' :
-                                                       s.overall === 'negative' ? 'sentiment-negative' : 'sentiment-neutral';
-                                document.getElementById("sentimentValue").innerHTML =
-                                    `<span class="sentiment-indicator ${sentimentClass}">${window.GBIcons ? window.GBIcons.html(s.overall === "positive" ? "trendUp" : s.overall === "negative" ? "trendDown" : "circle", 13) : ""} ${s.overall.charAt(0).toUpperCase() + s.overall.slice(1)}</span>`;
-
-                                if (s.escalation_risk === 'high') {
-                                    showToast("⚠️ High escalation risk detected", "warning");
-                                }
-                            }
-                        }
-                    } else {
-                        document.getElementById("sentimentValue").innerHTML =
-                            `<span class="sentiment-indicator sentiment-neutral">${window.GBIcons ? window.GBIcons.html("circle", 13) : ""} ${attendantText("attendant-sentiment-neutral", "Neutral")}</span>`;
-                    }
-
-                    if (llmAssistConfig.smart_replies_enabled) {
-                        await loadSmartReplies(sessionId);
-                    } else {
-                        loadDefaultReplies();
-                    }
-
-                } catch (error) {
-                    console.error("Failed to load insights:", error);
-                    document.getElementById("sentimentValue").innerHTML =
-                        `<span class="sentiment-indicator sentiment-neutral">${window.GBIcons ? window.GBIcons.html("circle", 13) : ""} ${attendantText("attendant-sentiment-neutral", "Neutral")}</span>`;
-                    document.getElementById("summaryValue").textContent =
-                        `Customer ${conv?.user_name || "Anonymous"} via ${conv?.channel || "web"}`;
-                    loadDefaultReplies();
-                }
-            }
-
-            async function loadSmartReplies(sessionId) {
-                try {
-                    const response = await fetch(`${API_BASE}/api/attendance/llm/smart-replies`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            session_id: sessionId,
-                            history: conversationHistory
-                        })
-                    });
-
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (data.success && data.replies.length > 0) {
-                            const repliesHtml = data.replies.map(reply => `
-                                <div class="suggested-reply" onclick="useSuggestion(this)">
-                                    <div class="suggested-reply-text">${escapeHtml(reply.text)}</div>
-                                    <div class="suggestion-meta">
-                                        <span class="suggestion-confidence">${Math.round(reply.confidence * 100)}% match</span>
-                                        <span class="suggestion-source">${reply.tone} • AI</span>
-                                    </div>
-                                </div>
-                            `).join('');
-                            document.getElementById("suggestedReplies").innerHTML = repliesHtml;
-                            return;
-                        }
-                    }
-                } catch (e) {
-                    console.error("Failed to load smart replies:", e);
-                }
-                loadDefaultReplies();
-            }
-
-            function loadDefaultReplies() {
-                document.getElementById("suggestedReplies").innerHTML = `
-                    <div class="suggested-reply" onclick="useSuggestion(this)">
-                        <div class="suggested-reply-text">Hello! Thank you for reaching out. How can I assist you today?</div>
-                        <div class="suggestion-meta">
-                            <span class="suggestion-confidence">Template</span>
-                            <span class="suggestion-source">Quick Reply</span>
-                        </div>
-                    </div>
-                    <div class="suggested-reply" onclick="useSuggestion(this)">
-                        <div class="suggested-reply-text">I'd be happy to help you with that. Let me look into it.</div>
-                        <div class="suggestion-meta">
-                            <span class="suggestion-confidence">Template</span>
-                            <span class="suggestion-source">Quick Reply</span>
-                        </div>
-                    </div>
-                    <div class="suggested-reply" onclick="useSuggestion(this)">
-                        <div class="suggested-reply-text">Is there anything else I can help you with?</div>
-                        <div class="suggestion-meta">
-                            <span class="suggestion-confidence">Template</span>
-                            <span class="suggestion-source">Quick Reply</span>
-                        </div>
-                    </div>
-                `;
-            }
-
-            async function generateTips(sessionId, customerMessage) {
-                if (!llmAssistConfig.tips_enabled) return;
-
-                try {
-                    const response = await fetch(`${API_BASE}/api/attendance/llm/tips`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            session_id: sessionId,
-                            customer_message: customerMessage,
-                            history: conversationHistory
-                        })
-                    });
-
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (data.success && data.tips.length > 0) {
-                            displayTips(data.tips);
-                        }
-                    }
-                } catch (e) {
-                    console.error("Failed to generate tips:", e);
-                }
-            }
-
-            function displayTips(tips) {
-                const tipsContainer = document.getElementById("tipsContainer");
-                if (!tipsContainer) {
-                    const insightsSection = document.querySelector(".insights-sidebar .sidebar-section");
-                    if (insightsSection) {
-                        const tipsDiv = document.createElement("div");
-                        tipsDiv.id = "tipsContainer";
-                        tipsDiv.className = "ai-insight";
-                        tipsDiv.innerHTML = `
-                            <div class="insight-header">
-                                <span class="insight-icon" aria-hidden="true">${window.GBIcons ? window.GBIcons.html("bulb", 16) : ""}</span>
-                                <span class="insight-label">${attendantText("attendant-ai-tips", "Tips")}</span>
-                            </div>
-                            <div class="insight-value" id="tipsValue"></div>
-                        `;
-                        insightsSection.insertBefore(tipsDiv, insightsSection.firstChild);
-                    }
-                }
-
-                const tipsValue = document.getElementById("tipsValue");
-                if (tipsValue) {
-                    const tipsHtml = tips.map(tip => {
-                        const emoji = tip.tip_type === 'warning' ? '⚠️' :
-                                     tip.tip_type === 'intent' ? '🎯' :
-                                     tip.tip_type === 'action' ? '✅' : '💡';
-                        return `<div style="margin-bottom: 8px;">${emoji} ${escapeHtml(tip.content)}</div>`;
-                    }).join('');
-                    tipsValue.innerHTML = tipsHtml;
-
-                    const highPriorityTip = tips.find(t => t.priority === 1);
-                    if (highPriorityTip) {
-                        showToast(`💡 ${highPriorityTip.content}`, "info");
-                    }
-                }
-            }
-
-            async function polishMessage() {
-                if (!llmAssistConfig.polish_enabled) {
-                    showToast("Message polish feature is disabled", "info");
-                    return;
-                }
-
-                const input = document.getElementById("chatInput");
-                const message = input.value.trim();
-
-                if (!message || !currentSessionId) {
-                    showToast("Enter a message first", "info");
-                    return;
-                }
-
-                showToast("✨ Polishing message...", "info");
-
-                try {
-                    const response = await fetch(`${API_BASE}/api/attendance/llm/polish`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            session_id: currentSessionId,
-                            message: message,
-                            tone: "professional"
-                        })
-                    });
-
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (data.success && data.polished !== message) {
-                            input.value = data.polished;
-                            input.style.height = "auto";
-                            input.style.height = Math.min(input.scrollHeight, 120) + "px";
-
-                            if (data.changes.length > 0) {
-                                showToast(`✨ Message polished: ${data.changes.join(", ")}`, "success");
-                            } else {
-                                showToast("✨ Message polished!", "success");
-                            }
-                        } else {
-                            showToast("Message looks good already!", "success");
-                        }
-                    }
-                } catch (e) {
-                    console.error("Failed to polish message:", e);
-                    showToast("Failed to polish message", "error");
-                }
-            }
-
+async function polishMessage() {
+    if (!llmAssistConfig.polish_enabled) {
+        showToast(at("attendant-polish-disabled", "Message polish is disabled."), "info");
+        return;
+    }
+    const input = document.getElementById("chatInput");
+    if (!input || !currentSessionId) return;
+    const message = input.value.trim();
+    if (!message) {
+        showToast(at("attendant-polish-empty", "Enter a message first."), "info");
+        return;
+    }
+    try {
+        const data = await attendantApi("/api/attendance/llm/polish", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: currentSessionId, message: message, tone: "professional" }),
+        });
+        if (data && data.success && data.polished) {
+            input.value = data.polished;
+            input.style.height = "auto";
+            input.style.height = Math.min(input.scrollHeight, 120) + "px";
+            showToast(at("attendant-polish-done", "Message polished."), "success");
+        }
+    } catch (error) {
+        showToast(attendantApiError(error), "error");
+    }
+}

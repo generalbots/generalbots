@@ -17,9 +17,19 @@ pub(super) struct ListContext<'a> {
     pub registered: &'a HashSet<String>,
 }
 
-pub(super) fn render_list(plugins: &[PluginStateEntry], ctx: &ListContext<'_>) -> String {
+/// `upload` marks the result of a POST /upload so the frontend can tell an
+/// accepted manifest from an error panel that also carries `id="plugin-list"`.
+pub(super) fn render_list(
+    plugins: &[PluginStateEntry],
+    ctx: &ListContext<'_>,
+    upload: Option<&str>,
+) -> String {
     let mut html = String::new();
-    html.push_str(r#"<div id="plugin-list" data-signing=""#);
+    html.push_str(r#"<div id="plugin-list""#);
+    if let Some(marker) = upload {
+        html.push_str(&format!(r#" data-plugin-upload="{marker}""#));
+    }
+    html.push_str(r#" data-signing=""#);
     html.push_str(if ctx.signing_configured { "configured" } else { "missing" });
     html.push_str(r#"">"#);
 
@@ -39,8 +49,64 @@ pub(super) fn render_list(plugins: &[PluginStateEntry], ctx: &ListContext<'_>) -
     }
 
     html.push_str(&render_audit(6));
+    html.push_str(&render_runtime_registry(ctx));
     html.push_str("</div>");
     html
+}
+
+/// #3383 — the runtime registry is the only place `PLUGIN_CALL` can reach.
+/// Show it even when a manifest lives in a different schema than the manager
+/// writes, so usage proof does not depend on the manager's own records.
+fn render_runtime_registry(ctx: &ListContext<'_>) -> String {
+    if ctx.registered.is_empty() && ctx.usage.is_empty() {
+        return String::new();
+    }
+    let mut names: Vec<&String> = ctx.registered.iter().collect();
+    for name in ctx.usage.keys() {
+        if !ctx.registered.contains(name) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    let mut rows = String::new();
+    for name in names {
+        let stats = ctx.usage.get(name);
+        let calls = stats.map(|value| value.calls).unwrap_or(0);
+        let bots = stats
+            .map(|value| join_counts(&value.bots))
+            .unwrap_or_default();
+        let functions = stats
+            .map(|value| join_counts(&value.functions))
+            .unwrap_or_default();
+        let error = stats
+            .and_then(|value| value.last_error.as_deref())
+            .map(|value| {
+                format!(
+                    r#" · <span data-i18n="plugins-usage-last-error">Last error</span>: <code>{}</code>"#,
+                    html_escape(value)
+                )
+            })
+            .unwrap_or_default();
+        rows.push_str(&format!(
+            concat!(
+                r##"<li><strong>{name}</strong>"##,
+                r##" · <span data-i18n="plugins-usage-calls">Calls since start</span>: {calls}"##,
+                r##" · <span data-i18n="plugins-usage-bots">Bots</span>: {bots}"##,
+                r##" · <span data-i18n="plugins-usage-functions">Functions called</span>: {functions}"##,
+                "{error}</li>"##,
+            ),
+            name = html_escape(name),
+        ));
+    }
+    format!(
+        concat!(
+            r##"<details class="plugin-runtime">"##,
+            r##"<summary data-i18n="plugins-runtime-title">Runtime registry</summary>"##,
+            r##"<ul class="runtime-list">{rows}</ul>"##,
+            r##"</details>"##,
+        ),
+        rows = rows
+    )
 }
 
 fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
@@ -59,11 +125,24 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
     };
     let toggle_label = if enabled { "Disable" } else { "Enable" };
     let toggle_disabled = if ctx.signing_configured { "" } else { " disabled" };
+    let enabled_state = if enabled { "enabled" } else { "disabled" };
     let usage = render_usage(manifest, ctx);
+    let permissions_attr = manifest.permissions.join(", ");
+    let functions_attr = manifest
+        .functions
+        .iter()
+        .map(|function| function.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let runtime = if ctx.registered.contains(&manifest.name) {
+        "registered"
+    } else {
+        "unknown"
+    };
 
     format!(
         concat!(
-            r##"<div class="plugin-card {status}">"##,
+            r##"<div class="plugin-card {status}" data-plugin-name="{name}" data-plugin-version="{version}" data-plugin-status="{enabled_state}" data-plugin-installed="signed" data-plugin-runtime="{runtime}" data-plugin-permissions="{perms_attr}" data-plugin-functions="{funcs_attr}">"##,
             r##"<div class="plugin-header">"##,
             r##"<div class="plugin-info">"##,
             r##"<h3 class="plugin-name">{name}</h3>"##,
@@ -80,6 +159,8 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
             "{usage}",
             "{funcs_html}",
             r##"<div class="plugin-actions">"##,
+            r##"<button class="btn btn-sm btn-outline" type="button" data-plugin-details>"##,
+            r##"<span data-i18n="plugins-action-details">Details</span></button>"##,
             r##"<button class="btn btn-sm btn-outline" type="button""##,
             r##" hx-post="/api/ui/plugins/{id}/toggle""##,
             r##" hx-target="#plugin-list" hx-swap="outerHTML"{toggle_disabled}>"##,
@@ -96,10 +177,14 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
         version = html_escape(&manifest.version),
         status_key = status_key,
         status_label = status_label,
+        enabled_state = enabled_state,
         desc = html_escape(&manifest.description),
         auth = html_escape(manifest.auth_type.as_str()),
         funcs = manifest.functions.len(),
         perms = manifest.permissions.len(),
+        perms_attr = html_escape(&permissions_attr),
+        funcs_attr = html_escape(&functions_attr),
+        runtime = runtime,
         usage = usage,
         funcs_html = render_functions(&manifest.functions),
         id = manifest.id,
@@ -139,6 +224,13 @@ fn render_usage(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
     if let Some(at) = stats.last_call_at.as_deref() {
         items.push(format!(
             r#"<span class="usage-item"><span data-i18n="plugins-usage-last-call">Last call</span>: <time datetime="{raw}">{short}</time></span>"#,
+            raw = html_escape(at),
+            short = html_escape(&short_time(at)),
+        ));
+    }
+    if let Some(at) = stats.last_success_at.as_deref() {
+        items.push(format!(
+            r#"<span class="usage-item"><span data-i18n="plugins-usage-last-success">Last success</span>: <time datetime="{raw}">{short}</time></span>"#,
             raw = html_escape(at),
             short = html_escape(&short_time(at)),
         ));
@@ -260,7 +352,7 @@ fn signing_banner() -> String {
 /// one-line error (#3383).
 pub(super) fn signing_missing_panel(message: &str) -> String {
     format!(
-        r##"<div id="plugin-list" data-signing="missing"><div class="alert alert-error" role="alert">{message}</div>{banner}</div>"##,
+        r##"<div id="plugin-list" data-plugin-upload="denied" data-signing="missing"><div class="alert alert-error" role="alert">{message}</div>{banner}</div>"##,
         message = html_escape(message),
         banner = signing_banner(),
     )
@@ -303,3 +395,6 @@ pub(super) fn oob_status(key: &str, level: &str, fallback: &str) -> String {
         r##"<div id="plugins-status" class="plugins-status" role="status" aria-live="polite" hx-swap-oob="innerHTML"><div class="alert alert-{level}"><span data-i18n="{key}">{fallback}</span></div></div>"##
     )
 }
+
+#[cfg(test)]
+mod tests;

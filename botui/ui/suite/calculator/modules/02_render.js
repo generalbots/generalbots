@@ -4,6 +4,14 @@
 (function (app) {
   var engine = window.GBCalcEngine;
 
+  function normalizeDecimal(value) {
+    return String(value).replace(/(\d),(\d)/g, "$1.$2");
+  }
+
+  function t(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params || {}) : fallback;
+  }
+
   function root() {
     return document.getElementById("gb-calc-root");
   }
@@ -45,7 +53,7 @@
     preview.innerHTML = "&nbsp;";
     if (!app.state.expr || !engine) return;
     try {
-      var value = engine.evaluate(app.state.expr, { angle: app.state.angle });
+      var value = engine.evaluate(normalizeDecimal(app.state.expr), { angle: app.state.angle });
       preview.textContent = "= " + engine.format(value);
       app.state.lastResult = value;
     } catch (e) {
@@ -62,7 +70,7 @@
     app.state.lastResult = null;
     if (!app.state.expr || !engine) return;
     try {
-      var value = engine.evaluate(app.state.expr, { angle: app.state.angle });
+      var value = engine.evaluate(normalizeDecimal(app.state.expr), { angle: app.state.angle });
       preview.textContent = "= " + engine.format(value);
       app.state.lastResult = value;
     } catch (e) {   }
@@ -98,6 +106,33 @@
     var box = root();
     var btn = box ? box.querySelector("#gb-calc-angle") : null;
     if (btn) btn.textContent = app.state.angle.toUpperCase();
+    app.renderModeHint();
+  };
+
+  // #3539 — active angle mode and conversion direction stay next to the input.
+  app.renderModeHint = function () {
+    var box = root();
+    var hint = box ? box.querySelector("#gb-calc-modehint") : null;
+    if (!hint) return;
+    var parts = [];
+    if (app.state.tab === "convert") {
+      var from = box.querySelector("#gb-calc-conv-from");
+      var to = box.querySelector("#gb-calc-conv-to");
+      if (from && to && from.value && to.value) {
+        parts.push(from.value + " → " + to.value);
+      }
+    } else {
+      parts.push(app.state.angle.toUpperCase());
+    }
+    hint.textContent = parts.join(" · ");
+  };
+
+  app.renderStatus = function (message, isError) {
+    var box = root();
+    var status = box ? box.querySelector("#gb-calc-status") : null;
+    if (!status) return;
+    status.textContent = message || "";
+    status.classList.toggle("is-error", Boolean(isError));
   };
 
   app.renderMemory = function () {
@@ -124,27 +159,54 @@
     if (!app.history.length) {
       var empty = document.createElement("li");
       empty.className = "gb-calc-history-empty";
-      empty.textContent = "No calculations yet.";
+      empty.textContent = t("calculator-history-empty", "No calculations yet.");
       list.appendChild(empty);
       return;
     }
-    app.history.forEach(function (item) {
+    app.history.forEach(function (item, index) {
       var li = document.createElement("li");
       li.className = "gb-calc-history-item";
-      li.setAttribute("data-result", item.result);
+      li.classList.toggle("is-selected", app.state.selectedHistory === index);
+      li.setAttribute("data-index", String(index));
+      li.setAttribute("data-value", item.value == null ? "" : String(item.value));
       li.tabIndex = 0;
-      li.setAttribute("role", "button");
-      li.setAttribute("aria-label", (typeof window.gbT === "function" ? window.gbT("calculator-use-result", "Use result") : "Use result") + " " + item.result + " from " + item.expr);
-      var exprLine = document.createElement("span");
-      exprLine.className = "h-expr";
-      exprLine.textContent = item.expr;
-      var resultLine = document.createElement("span");
-      resultLine.className = "h-result";
-      resultLine.textContent = item.result;
-      li.appendChild(exprLine);
-      li.appendChild(resultLine);
+      li.setAttribute("role", "group");
+      li.setAttribute("aria-label", item.expr + " = " + item.result);
+
+      var meta = document.createElement("span");
+      meta.className = "h-meta";
+      var mode = item.mode || "standard";
+      if (mode === "convert" && item.units) mode += " · " + item.units;
+      if (mode !== "convert") mode += " · " + String(item.angle || "deg").toUpperCase();
+      meta.textContent = mode;
+
+      var exprBtn = document.createElement("button");
+      exprBtn.type = "button";
+      exprBtn.className = "h-expr";
+      exprBtn.textContent = item.expr;
+      exprBtn.setAttribute("data-history-edit", String(index));
+      exprBtn.title = t("calculator-edit-expression", "Edit this expression");
+      exprBtn.setAttribute("aria-label", t("calculator-edit-expression", "Edit this expression") + ": " + item.expr);
+
+      var resultBtn = document.createElement("button");
+      resultBtn.type = "button";
+      resultBtn.className = "h-result";
+      resultBtn.textContent = item.result;
+      resultBtn.setAttribute("data-history-insert", String(index));
+      resultBtn.title = t("calculator-insert-result", "Insert result at the caret");
+      resultBtn.setAttribute("aria-label", t("calculator-insert-result", "Insert result at the caret") + ": " + item.result);
+
+      li.appendChild(meta);
+      li.appendChild(exprBtn);
+      li.appendChild(resultBtn);
       list.appendChild(li);
     });
+    var ask = box.querySelector("#gb-calc-history-ask");
+    if (ask) {
+      var selected = app.state.selectedHistory;
+      ask.disabled = !(selected >= 0 && app.history[selected]);
+    }
+    app.renderModeHint();
   };
 
 
@@ -200,6 +262,7 @@
     if (!box) return;
     var out = box.querySelector("#gb-calc-conv-out");
     if (!out) return;
+    app.renderModeHint();
     var amount = parseFloat(box.querySelector("#gb-calc-conv-amt").value);
     var from = box.querySelector("#gb-calc-conv-from").value;
     var to = box.querySelector("#gb-calc-conv-to").value;

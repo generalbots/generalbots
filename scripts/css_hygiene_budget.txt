@@ -91,7 +91,6 @@ bang-important:botui/ui/suite/chat/chat-workspace-tabs-partials/01_gb-tab-strip.
 bang-important:botui/ui/suite/chat/chat-workspace-tabs-partials/02_gb-agent-status-chip.css 4
 bang-important:botui/ui/suite/chat/projector-views.css 4
 bang-important:botui/ui/suite/clock/clock.css 1
-bang-important:botui/ui/suite/compliance/compliance.css 4
 bang-important:botui/ui/suite/crm/crm-bulk-drawers.css 4
 bang-important:botui/ui/suite/crm/crm-detail-forms-form.css 4
 bang-important:botui/ui/suite/crm/crm-detail-forms.css 4

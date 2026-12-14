@@ -304,6 +304,20 @@
     box-shadow: var(--id-focus);
 }
 
+/* Inline field errors stay visible after typing (#3592/#3553). A screen
+   reader announces the message through role="alert"; the class keeps the
+   copy legible without inventing a new colour. */
+.field-error {
+    color: var(--id-danger);
+    font-size: var(--id-text-xs);
+    margin: 0 0 var(--id-space-2);
+    min-height: 1.25em;
+}
+
+.field-error[hidden] {
+    display: none;
+}
+
 /* Chevron drawn from token colours (no literal hex in a data URI) so it
    follows the accent/neutral of the active theme. */
 :where(.window-body, .window-body-glass, .modal, .modal-content) :where(select) {

@@ -39,3 +39,11 @@ social-analytics-likes = いいね
 
 # semantic i18n key (#2542)
 social-analytics-shares = シェア
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = この投稿の推敲を手伝ってもらう
+social-refine-hint = 下書きの一部または全体を選択して、Chat に非公開の推敲を依頼します。
+social-refine-empty = Chat に推敲を依頼する前に下書きを書いてください。
+social-refine-context = {community}（{audience}）向けの投稿下書き: {excerpt}
+social-refine-private = Chat はこの推敲を非公開に保ちます。公開するまで何も投稿されません。
+social-publish-hint = 公開（Ctrl+Enter）

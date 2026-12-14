@@ -4,7 +4,7 @@
     "chat": "stateful-exception",
     "drive": "stateful-exception",
     "browser": "stateful-exception",
-    "clock-widget": "stateful-exception",
+    "clock": "stateful-exception",
     "jukebox": "stateful-exception",
     "player": "stateful-exception",
     "calculator": "stateful-exception",

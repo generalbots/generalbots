@@ -9,11 +9,21 @@ use serde_json::json;
 use std::sync::Arc;
 
 fn ok(data: serde_json::Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: serde_json::Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: serde_json::Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 /// `shell/run` — execute a program (from the allowlist) with args inside
@@ -23,29 +33,44 @@ pub fn run_command() -> ToolHandler {
     Arc::new(move |args: serde_json::Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let project = args.get("project").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let command = args.get("command").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let argv: Vec<String> = args.get("args")
+            let project = args
+                .get("project")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let command = args
+                .get("command")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let argv: Vec<String> = args
+                .get("args")
                 .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect()
+                })
                 .unwrap_or_else(Vec::new);
-            let timeout = args.get("timeout_secs").and_then(|v| v.as_u64()).unwrap_or(30);
+            let timeout = args
+                .get("timeout_secs")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(30);
             if command.is_empty() {
                 return err("command is required".into());
             }
             // Tolerant parsing: models often send `command: "npm install"` as
             // a single string. Split so the allowlist sees `npm` (allowed).
-            let (program, extra): (String, Vec<String>) = if argv.is_empty()
-                && command.split_whitespace().count() > 1
-            {
-                let mut parts = command.split_whitespace();
-                (
-                    parts.next().unwrap_or("").to_string(),
-                    parts.map(str::to_string).collect(),
-                )
-            } else {
-                (command.clone(), argv.clone())
-            };
+            let (program, extra): (String, Vec<String>) =
+                if argv.is_empty() && command.split_whitespace().count() > 1 {
+                    let mut parts = command.split_whitespace();
+                    (
+                        parts.next().unwrap_or("").to_string(),
+                        parts.map(str::to_string).collect(),
+                    )
+                } else {
+                    (command.clone(), argv.clone())
+                };
             let cwd = match ensure_workspace(&project) {
                 Ok(p) => p,
                 Err(e) => return err(e),
@@ -60,7 +85,8 @@ pub fn run_command() -> ToolHandler {
                     "exit_code": out.exit_code,
                     "stdout": out.stdout,
                     "stderr": out.stderr,
-                }).to_string()),
+                })
+                .to_string()),
                 Err(e) => err(e.to_string()),
             }
         })

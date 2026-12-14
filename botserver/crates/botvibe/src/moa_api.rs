@@ -26,17 +26,32 @@ pub struct MoaResponse {
 type ApiResult = (StatusCode, Json<MoaResponse>);
 
 fn ok_run(run: MoaRun) -> ApiResult {
-    let share_url = run.share_token.as_ref().map(|t| format!("/api/vibe/moa/share/{t}"));
+    let share_url = run
+        .share_token
+        .as_ref()
+        .map(|t| format!("/api/vibe/moa/share/{t}"));
     (
         StatusCode::OK,
-        Json(MoaResponse { success: true, run: Some(run), runs: None, share_url, error: None }),
+        Json(MoaResponse {
+            success: true,
+            run: Some(run),
+            runs: None,
+            share_url,
+            error: None,
+        }),
     )
 }
 
 fn ok_runs(runs: Vec<MoaRun>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(MoaResponse { success: true, run: None, runs: Some(runs), share_url: None, error: None }),
+        Json(MoaResponse {
+            success: true,
+            run: None,
+            runs: Some(runs),
+            share_url: None,
+            error: None,
+        }),
     )
 }
 
@@ -44,7 +59,13 @@ fn err(msg: String) -> ApiResult {
     log::error!("Vibe MOA API error: {msg}");
     (
         StatusCode::OK,
-        Json(MoaResponse { success: false, run: None, runs: None, share_url: None, error: Some(msg) }),
+        Json(MoaResponse {
+            success: false,
+            run: None,
+            runs: None,
+            share_url: None,
+            error: Some(msg),
+        }),
     )
 }
 

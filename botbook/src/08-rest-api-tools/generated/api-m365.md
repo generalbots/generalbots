@@ -2,7 +2,7 @@
 
 # API / m365
 
-16 routes in the `m365` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+17 routes in the `m365` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -19,6 +19,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/m365/mail` | registered in crates/botsources/src/routes_m365.rs | yes | `botserver/crates/botsources/src/routes_m365.rs` |
 | GET | `/api/m365/onedrive` | registered in crates/botm365/src/routes.rs | yes | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/m365/onedrive/download/:param` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
+| GET | `/api/m365/services` | registered in crates/botm365/src/routes.rs | yes | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/m365/settings` | registered in crates/botm365/src/routes.rs | yes | `botserver/crates/botm365/src/routes.rs` |
 | POST | `/api/m365/settings/sync` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/m365/sharepoint` | registered in crates/botm365/src/routes.rs | yes | `botserver/crates/botm365/src/routes.rs` |

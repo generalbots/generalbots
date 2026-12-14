@@ -146,7 +146,8 @@ pub(super) async fn send_refusal_error(
 }
 
 /// Sends the refusal and ends the turn (no retry follows a refusal).
-pub(super) async fn refuse(    sink: &dyn ChannelSink,
+pub(super) async fn refuse(
+    sink: &dyn ChannelSink,
     identity: &SessionIdentity<'_>,
     refusal: &super::refusal::RefusalError,
 ) -> super::super::types::PipelineResult<()> {

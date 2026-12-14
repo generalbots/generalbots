@@ -12,15 +12,28 @@ const GIT_USER_NAME: &str = "Vibe Agent";
 const GIT_USER_EMAIL: &str = "vibe@gbo.local";
 
 fn ok(data: serde_json::Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: serde_json::Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: serde_json::Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 fn str_arg(args: &serde_json::Value, key: &str) -> String {
-    args.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string()
+    args.get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
 }
 
 fn git_run(project: &str, git_args: &[String], timeout: u64) -> VibeToolResult {
@@ -34,8 +47,12 @@ fn git_run(project: &str, git_args: &[String], timeout: u64) -> VibeToolResult {
             "output": out.stdout,
             "stderr": out.stderr,
         })),
-        Ok(out) => err(format!("git {} failed (exit {}): {}", git_args.join(" "),
-            out.exit_code.unwrap_or(-1), out.stderr.trim())),
+        Ok(out) => err(format!(
+            "git {} failed (exit {}): {}",
+            git_args.join(" "),
+            out.exit_code.unwrap_or(-1),
+            out.stderr.trim()
+        )),
         Err(e) => err(e.to_string()),
     }
 }
@@ -46,7 +63,11 @@ pub fn git_status() -> ToolHandler {
         let args = args.clone();
         Box::pin(async move {
             let project = str_arg(&args, "project");
-            git_run(&project, &["status".to_string(), "--porcelain=v1".to_string()], 30)
+            git_run(
+                &project,
+                &["status".to_string(), "--porcelain=v1".to_string()],
+                30,
+            )
         })
     })
 }
@@ -57,8 +78,16 @@ pub fn git_log_tool() -> ToolHandler {
         let args = args.clone();
         Box::pin(async move {
             let project = str_arg(&args, "project");
-            let n = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(20).clamp(1, 100);
-            git_run(&project, &["log".to_string(), "--oneline".to_string(), format!("-n{n}")], 30)
+            let n = args
+                .get("limit")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(20)
+                .clamp(1, 100);
+            git_run(
+                &project,
+                &["log".to_string(), "--oneline".to_string(), format!("-n{n}")],
+                30,
+            )
         })
     })
 }
@@ -69,7 +98,10 @@ pub fn git_diff_tool() -> ToolHandler {
         let args = args.clone();
         Box::pin(async move {
             let project = str_arg(&args, "project");
-            let cached = args.get("cached").and_then(|v| v.as_bool()).unwrap_or(false);
+            let cached = args
+                .get("cached")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let flags = if cached {
                 vec!["diff".to_string(), "--cached".to_string()]
             } else {
@@ -101,7 +133,12 @@ pub fn git_commit_tool() -> ToolHandler {
             if !cwd.join(".git").exists() {
                 // Branch naming standard: `main`, never `master` (git >= 2.28
                 // supports -b; dev/prod containers ship git 2.4x).
-                if let Ok(out) = run("git", &["init".to_string(), "-b".to_string(), "main".to_string()], &cwd, 30) {
+                if let Ok(out) = run(
+                    "git",
+                    &["init".to_string(), "-b".to_string(), "main".to_string()],
+                    &cwd,
+                    30,
+                ) {
                     if out.exit_code != Some(0) {
                         return err(format!("git init failed: {}", out.stderr.trim()));
                     }
@@ -116,8 +153,10 @@ pub fn git_commit_tool() -> ToolHandler {
             // processes with env_clear(), so git has no user identity and the
             // commit would otherwise fail with "Please tell me who you are".
             let commit_args = vec![
-                "-c".to_string(), format!("user.name={GIT_USER_NAME}"),
-                "-c".to_string(), format!("user.email={GIT_USER_EMAIL}"),
+                "-c".to_string(),
+                format!("user.name={GIT_USER_NAME}"),
+                "-c".to_string(),
+                format!("user.email={GIT_USER_EMAIL}"),
                 "commit".to_string(),
                 "-m".to_string(),
                 message.clone(),
@@ -154,7 +193,11 @@ pub fn git_commit_tool() -> ToolHandler {
             fn origin_is_external(cwd: &std::path::Path) -> bool {
                 let url = match run(
                     "git",
-                    &["remote".to_string(), "get-url".to_string(), "origin".to_string()],
+                    &[
+                        "remote".to_string(),
+                        "get-url".to_string(),
+                        "origin".to_string(),
+                    ],
                     cwd,
                     15,
                 ) {
@@ -269,7 +312,11 @@ pub fn git_commit_tool() -> ToolHandler {
                 Ok(out) if out.exit_code == Some(0) => {
                     let has_origin = run(
                         "git",
-                        &["remote".to_string(), "get-url".to_string(), "origin".to_string()],
+                        &[
+                            "remote".to_string(),
+                            "get-url".to_string(),
+                            "origin".to_string(),
+                        ],
                         &cwd,
                         15,
                     )
@@ -323,7 +370,12 @@ pub fn git_snapshot_previous_tool() -> ToolHandler {
             };
             if !cwd.join(".git").exists() {
                 // Branch naming standard: `main`, never `master`.
-                match run("git", &["init".to_string(), "-b".to_string(), "main".to_string()], &cwd, 30) {
+                match run(
+                    "git",
+                    &["init".to_string(), "-b".to_string(), "main".to_string()],
+                    &cwd,
+                    30,
+                ) {
                     Ok(out) if out.exit_code == Some(0) => {}
                     Ok(out) => return err(format!("git init failed: {}", out.stderr.trim())),
                     Err(e) => return err(format!("git init failed: {e}")),
@@ -331,7 +383,12 @@ pub fn git_snapshot_previous_tool() -> ToolHandler {
             }
             // Current HEAD; "previous" = the commit that is about to be
             // replaced by this deploy (the currently deployed version).
-            let head = match run("git", &["rev-parse".to_string(), "HEAD".to_string()], &cwd, 15) {
+            let head = match run(
+                "git",
+                &["rev-parse".to_string(), "HEAD".to_string()],
+                &cwd,
+                15,
+            ) {
                 Ok(out) if out.exit_code == Some(0) => out.stdout.trim().to_string(),
                 _ => String::new(),
             };
@@ -346,14 +403,23 @@ pub fn git_snapshot_previous_tool() -> ToolHandler {
             let branch = format!("release/prev-{ts}");
             let existing = run(
                 "git",
-                &["rev-parse".to_string(), "--verify".to_string(), format!("refs/heads/{branch}")],
+                &[
+                    "rev-parse".to_string(),
+                    "--verify".to_string(),
+                    format!("refs/heads/{branch}"),
+                ],
                 &cwd,
                 15,
             )
             .map(|out| out.exit_code == Some(0))
             .unwrap_or(false);
             let args_vec = if existing {
-                vec!["branch".to_string(), "-f".to_string(), branch.clone(), head.clone()]
+                vec![
+                    "branch".to_string(),
+                    "-f".to_string(),
+                    branch.clone(),
+                    head.clone(),
+                ]
             } else {
                 vec!["branch".to_string(), branch.clone(), head.clone()]
             };
@@ -368,7 +434,11 @@ pub fn git_snapshot_previous_tool() -> ToolHandler {
                     let mut pushed = false;
                     let has_origin = run(
                         "git",
-                        &["remote".to_string(), "get-url".to_string(), "origin".to_string()],
+                        &[
+                            "remote".to_string(),
+                            "get-url".to_string(),
+                            "origin".to_string(),
+                        ],
                         &cwd,
                         15,
                     )
@@ -377,7 +447,11 @@ pub fn git_snapshot_previous_tool() -> ToolHandler {
                     if has_origin {
                         if let Ok(p) = run(
                             "git",
-                            &["push".to_string(), "origin".to_string(), branch.clone().to_string()],
+                            &[
+                                "push".to_string(),
+                                "origin".to_string(),
+                                branch.clone().to_string(),
+                            ],
                             &cwd,
                             60,
                         ) {
@@ -415,7 +489,12 @@ pub fn git_init_tool() -> ToolHandler {
             let clone_url = str_arg(&args, "clone_url");
             if clone_url.is_empty() {
                 // Branch naming standard: `main`, never `master`.
-                match run("git", &["init".to_string(), "-b".to_string(), "main".to_string()], &cwd, 30) {
+                match run(
+                    "git",
+                    &["init".to_string(), "-b".to_string(), "main".to_string()],
+                    &cwd,
+                    30,
+                ) {
                     Ok(out) if out.exit_code == Some(0) => {
                         ok(json!({"initialized": true, "output": out.stdout}))
                     }
@@ -423,7 +502,12 @@ pub fn git_init_tool() -> ToolHandler {
                     Err(e) => err(e.to_string()),
                 }
             } else {
-                match run("git", &["clone".to_string(), clone_url, ".".to_string()], &cwd, 300) {
+                match run(
+                    "git",
+                    &["clone".to_string(), clone_url, ".".to_string()],
+                    &cwd,
+                    300,
+                ) {
                     Ok(out) if out.exit_code == Some(0) => {
                         ok(json!({"cloned": true, "output": out.stdout}))
                     }

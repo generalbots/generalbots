@@ -7,6 +7,7 @@ pub mod llm;
 pub mod handlers;
 pub mod ai_handlers;
 pub mod export;
+pub mod export_files;
 pub mod templates;
 pub mod utils;
 
@@ -34,8 +35,9 @@ pub use export::{
     handle_export_txt,
 };
 pub use utils::{
-    format_ai_response, format_document_content, format_document_list_item, format_error,
-    format_relative_time, html_escape, markdown_to_html, strip_markdown,
+    format_ai_response, format_document_content, format_document_content_with_id,
+    format_document_list_item, format_error, format_relative_time, html_escape, markdown_to_html,
+    strip_markdown,
 };
 
 use axum::{routing::get, routing::post, Router};

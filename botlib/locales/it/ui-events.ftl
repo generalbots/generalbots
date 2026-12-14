@@ -1,5 +1,5 @@
-events-title = Eventi
-events-subtitle = Ufficio eventi flusso, consegna libro mastro e automazioni native
+events-title = Flusso eventi (Admin)
+events-subtitle = Console amministrativa: replay dei messaggi non recapitabili, pubblicazione di eventi e catalogo eventi
 events-replay-title = Lettere morte
 events-replay-desc = Riproduce una consegna fallita; la chiave idempotency impedisce un secondo invio
 events-col-event = Evento
@@ -32,3 +32,34 @@ events-state-unavailable = Il servizio eventi non è disponibile. La riproduzion
 events-replay-empty = Nessun messaggio non recapitato da riprodurre.
 events-replay-denied = Non autorizzato a riprodurre eventi. Chiedi a un amministratore.
 events-replay-unavailable = Il servizio di riproduzione non ha risposto. Non è stato consegnato nulla — riprova.
+
+events-stream-title = Ispettore del flusso eventi
+events-stream-desc = Eventi raggruppati per riferimento di correlazione. Ora di occorrenza e stato di consegna sono separati.
+events-pause = Pausa
+events-resume = Riprendi
+events-unread = {count} nuovi in pausa
+events-filter-label = Filtro
+events-filter-all = Tutti gli eventi
+events-timeline-aria = Sequenza eventi
+events-timeline-empty = Nessun evento. Pubblicane uno o attendi una consegna.
+events-occurred = Avvenuto {time}
+events-occurs = Avvenuto alle
+events-enqueued = Consegnato alla coda alle
+events-delivery-queued = In coda per gli abbonati
+events-delivery-dead = Lettera morta
+events-correlation = Riferimento di correlazione
+events-inspector-empty = Seleziona un evento per ispezionarlo.
+events-subscription = Sottoscrizione
+events-replay-now = Ripeti questa consegna
+events-replay-scope = Ambito: una lettera morta per questo tenant, consegnata al massimo una volta. La selezione non ripete mai.
+events-replay-scope-live = Questo evento non è una lettera morta: nulla da ripetere.
+events-chat-question = Spiega l’errore di consegna e i prossimi controlli sicuri.
+events-chat-context = Evento {type} ({id}), stato {status}. Nessun payload, header o indirizzi.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Connessione al flusso di eventi…
+events-stream-unavailable = Il flusso di eventi non è disponibile. Riprova o pubblica un evento per riconnetterti.
+events-stream-retry = Riprova
+events-stream-retry-aria = Riprova il flusso di eventi
+events-chat-denied = Chat richiede una sessione amministratore per questo evento.
+events-chat-gone = Questo evento non è più nella cronologia. Selezionalo di nuovo per chiedere.

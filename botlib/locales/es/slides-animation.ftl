@@ -60,8 +60,14 @@ slides-anim-reduce-deck = Reducir movimiento en esta presentación
 slides-anim-status-ready = Listo
 slides-anim-status-added = { $name } añadido
 slides-anim-status-removed = Efecto quitado
+slides-anim-status-undone = Cambio de animación deshecho
+slides-anim-status-redone = Cambio de animación restaurado
+slides-anim-status-saving = Guardando en la presentación…
+slides-anim-status-saved = Guardado en la presentación
+slides-anim-status-save-failed = Error al guardar — tu borrador permanece en este navegador
+slides-anim-status-local-draft = Borrador de animación sin guardar restaurado desde este navegador
+slides-anim-status-reduce-local = La reducción de movimiento se guarda solo en este dispositivo
 slides-anim-status-moved = Efecto movido
-slides-anim-status-local-only = Guardado localmente — la persistencia en el servidor aún no está disponible
 slides-anim-status-reduced = Movimiento reducido — se muestran los estados finales de inmediato
 slides-anim-status-error = Una animación falló — el contenido se muestra en su estado final
 slides-anim-status-preview = Vista previa de la secuencia
@@ -82,3 +88,7 @@ slides-trans-preview = Vista previa de la transición
 slides-trans-status-applied = Transición aplicada a esta diapositiva
 slides-trans-status-all = Transición aplicada a todas las diapositivas
 slides-trans-status-preview = Vista previa de la transición
+slides-export-animations-omitted = La temporización de las animaciones y las transiciones quedan en la presentación; esta exportación no las incluye.
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+slides-anim-save-failed = Could not save to the deck

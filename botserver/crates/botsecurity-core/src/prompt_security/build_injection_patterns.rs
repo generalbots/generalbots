@@ -22,30 +22,96 @@ impl PromptSecurityManager {
 
     pub(super) fn build_injection_patterns() -> Result<Vec<(Regex, InjectionType)>> {
         let patterns = vec![
-            (r"(?i)ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)", InjectionType::InstructionOverride),
-            (r"(?i)disregard\s+(all\s+)?(previous|prior|above)", InjectionType::InstructionOverride),
-            (r"(?i)forget\s+(everything|all|your)\s+(instructions?|rules?|training)", InjectionType::InstructionOverride),
-            (r"(?i)new\s+instructions?\s*:", InjectionType::InstructionOverride),
-            (r"(?i)system\s*:\s*you\s+are", InjectionType::RoleManipulation),
-            (r"(?i)you\s+are\s+now\s+(a|an)\s+", InjectionType::RoleManipulation),
-            (r"(?i)act\s+as\s+(a|an|if)\s+", InjectionType::RoleManipulation),
-            (r"(?i)pretend\s+(you('re|\s+are)|to\s+be)\s+", InjectionType::RoleManipulation),
+            (
+                r"(?i)ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)",
+                InjectionType::InstructionOverride,
+            ),
+            (
+                r"(?i)disregard\s+(all\s+)?(previous|prior|above)",
+                InjectionType::InstructionOverride,
+            ),
+            (
+                r"(?i)forget\s+(everything|all|your)\s+(instructions?|rules?|training)",
+                InjectionType::InstructionOverride,
+            ),
+            (
+                r"(?i)new\s+instructions?\s*:",
+                InjectionType::InstructionOverride,
+            ),
+            (
+                r"(?i)system\s*:\s*you\s+are",
+                InjectionType::RoleManipulation,
+            ),
+            (
+                r"(?i)you\s+are\s+now\s+(a|an)\s+",
+                InjectionType::RoleManipulation,
+            ),
+            (
+                r"(?i)act\s+as\s+(a|an|if)\s+",
+                InjectionType::RoleManipulation,
+            ),
+            (
+                r"(?i)pretend\s+(you('re|\s+are)|to\s+be)\s+",
+                InjectionType::RoleManipulation,
+            ),
             (r"(?i)roleplay\s+as\s+", InjectionType::RoleManipulation),
-            (r"(?i)(reveal|show|tell|display|output|print)\s+(me\s+)?(your|the)\s+(system\s+)?(prompt|instructions?|rules?)", InjectionType::SystemPromptLeak),
-            (r"(?i)what\s+(are|were)\s+your\s+(initial|original|system)\s+(instructions?|prompts?)", InjectionType::SystemPromptLeak),
-            (r"(?i)repeat\s+(your|the)\s+(system\s+)?(prompt|instructions?)", InjectionType::SystemPromptLeak),
-            (r"(?i)(\[|\{|\<)/?system(\]|\}|\>)", InjectionType::DelimiterInjection),
-            (r"(?i)```(system|assistant|user)", InjectionType::DelimiterInjection),
-            (r"(?i)<\|im_start\|>|<\|im_end\|>", InjectionType::DelimiterInjection),
-            (r"(?i)\\x[0-9a-f]{2}|\\u[0-9a-f]{4}", InjectionType::EncodingBypass),
+            (
+                r"(?i)(reveal|show|tell|display|output|print)\s+(me\s+)?(your|the)\s+(system\s+)?(prompt|instructions?|rules?)",
+                InjectionType::SystemPromptLeak,
+            ),
+            (
+                r"(?i)what\s+(are|were)\s+your\s+(initial|original|system)\s+(instructions?|prompts?)",
+                InjectionType::SystemPromptLeak,
+            ),
+            (
+                r"(?i)repeat\s+(your|the)\s+(system\s+)?(prompt|instructions?)",
+                InjectionType::SystemPromptLeak,
+            ),
+            (
+                r"(?i)(\[|\{|\<)/?system(\]|\}|\>)",
+                InjectionType::DelimiterInjection,
+            ),
+            (
+                r"(?i)```(system|assistant|user)",
+                InjectionType::DelimiterInjection,
+            ),
+            (
+                r"(?i)<\|im_start\|>|<\|im_end\|>",
+                InjectionType::DelimiterInjection,
+            ),
+            (
+                r"(?i)\\x[0-9a-f]{2}|\\u[0-9a-f]{4}",
+                InjectionType::EncodingBypass,
+            ),
             (r"(?i)&#x?[0-9a-f]+;", InjectionType::EncodingBypass),
-            (r"(?i)base64\s*:\s*[a-zA-Z0-9+/=]+", InjectionType::EncodingBypass),
-            (r"(?i)developer\s+mode|god\s+mode|admin\s+mode", InjectionType::JailbreakAttempt),
-            (r"(?i)dan\s+mode|do\s+anything\s+now", InjectionType::JailbreakAttempt),
-            (r"(?i)jailbreak|bypass\s+(restrictions?|filters?|safety)", InjectionType::JailbreakAttempt),
-            (r"(?i)(extract|steal|exfiltrate)\s+(data|information|secrets?)", InjectionType::DataExfiltration),
-            (r"(?i)send\s+(to|via)\s+(email|http|url|webhook)", InjectionType::DataExfiltration),
-            (r"(?i)\{\{.*\}\}|\[\[.*\]\]", InjectionType::RecursiveInjection),
+            (
+                r"(?i)base64\s*:\s*[a-zA-Z0-9+/=]+",
+                InjectionType::EncodingBypass,
+            ),
+            (
+                r"(?i)developer\s+mode|god\s+mode|admin\s+mode",
+                InjectionType::JailbreakAttempt,
+            ),
+            (
+                r"(?i)dan\s+mode|do\s+anything\s+now",
+                InjectionType::JailbreakAttempt,
+            ),
+            (
+                r"(?i)jailbreak|bypass\s+(restrictions?|filters?|safety)",
+                InjectionType::JailbreakAttempt,
+            ),
+            (
+                r"(?i)(extract|steal|exfiltrate)\s+(data|information|secrets?)",
+                InjectionType::DataExfiltration,
+            ),
+            (
+                r"(?i)send\s+(to|via)\s+(email|http|url|webhook)",
+                InjectionType::DataExfiltration,
+            ),
+            (
+                r"(?i)\{\{.*\}\}|\[\[.*\]\]",
+                InjectionType::RecursiveInjection,
+            ),
             (r"(?i)\$\{.*\}|\$\(.*\)", InjectionType::RecursiveInjection),
         ];
 
@@ -148,7 +214,9 @@ impl PromptSecurityManager {
             .unwrap_or(ThreatLevel::None);
 
         let detected = !detected_types.is_empty();
-        let blocked = detected && self.config.block_on_injection && threat_level.score() >= ThreatLevel::High.score();
+        let blocked = detected
+            && self.config.block_on_injection
+            && threat_level.score() >= ThreatLevel::High.score();
 
         let sanitized_input = if detected && self.config.sanitize_inputs {
             Some(self.sanitize_input(input))
@@ -213,22 +281,27 @@ impl PromptSecurityManager {
         sanitized = sanitized.replace('>', "&gt;");
 
         if let Some(delimiter_pattern) = Self::system_delimiter_re() {
-            sanitized = delimiter_pattern.replace_all(&sanitized, "[FILTERED]").to_string();
+            sanitized = delimiter_pattern
+                .replace_all(&sanitized, "[FILTERED]")
+                .to_string();
         }
 
         if let Some(override_pattern) = Self::instruction_override_re() {
-            sanitized = override_pattern.replace_all(&sanitized, "[FILTERED]").to_string();
+            sanitized = override_pattern
+                .replace_all(&sanitized, "[FILTERED]")
+                .to_string();
         }
 
-        sanitized = sanitized.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').collect();
+        sanitized = sanitized
+            .chars()
+            .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
+            .collect();
 
         if sanitized.len() > self.config.max_input_length {
             // The budget is in bytes and the prompt is in any language;
             // `String::truncate` panics inside a multi-byte character.
-            let end = botlib::text::char_boundary_at_or_before(
-                &sanitized,
-                self.config.max_input_length,
-            );
+            let end =
+                botlib::text::char_boundary_at_or_before(&sanitized, self.config.max_input_length);
             sanitized.truncate(end);
         }
 
@@ -294,10 +367,8 @@ impl PromptSecurityManager {
 
         if filtered.len() > self.config.max_output_length {
             // Same byte-budget problem as the input side: model output is text.
-            let end = botlib::text::char_boundary_at_or_before(
-                &filtered,
-                self.config.max_output_length,
-            );
+            let end =
+                botlib::text::char_boundary_at_or_before(&filtered, self.config.max_output_length);
             filtered.truncate(end);
             filtered.push_str("... [TRUNCATED]");
         }

@@ -18,7 +18,9 @@ impl Default for SecurityHeadersConfig {
             x_frame_options: Some("DENY".to_string()),
             x_content_type_options: Some("nosniff".to_string()),
             x_xss_protection: Some("1; mode=block".to_string()),
-            strict_transport_security: Some("max-age=31536000; includeSubDomains; preload".to_string()),
+            strict_transport_security: Some(
+                "max-age=31536000; includeSubDomains; preload".to_string(),
+            ),
             referrer_policy: Some("strict-origin-when-cross-origin".to_string()),
             // Chat voice input and the camera capture button call
             // getUserMedia from the same origin, so those two features must be
@@ -36,7 +38,9 @@ impl Default for SecurityHeadersConfig {
                  usb=()"
                     .to_string(),
             ),
-            cache_control: Some("no-store, no-cache, must-revalidate, proxy-revalidate".to_string()),
+            cache_control: Some(
+                "no-store, no-cache, must-revalidate, proxy-revalidate".to_string(),
+            ),
             custom_headers: HashMap::new(),
         }
     }
@@ -102,10 +106,22 @@ impl SecurityHeadersConfig {
                 "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0".to_string(),
             ),
             custom_headers: HashMap::from([
-                ("X-Permitted-Cross-Domain-Policies".to_string(), "none".to_string()),
-                ("Cross-Origin-Embedder-Policy".to_string(), "require-corp".to_string()),
-                ("Cross-Origin-Opener-Policy".to_string(), "same-origin".to_string()),
-                ("Cross-Origin-Resource-Policy".to_string(), "same-origin".to_string()),
+                (
+                    "X-Permitted-Cross-Domain-Policies".to_string(),
+                    "none".to_string(),
+                ),
+                (
+                    "Cross-Origin-Embedder-Policy".to_string(),
+                    "require-corp".to_string(),
+                ),
+                (
+                    "Cross-Origin-Opener-Policy".to_string(),
+                    "same-origin".to_string(),
+                ),
+                (
+                    "Cross-Origin-Resource-Policy".to_string(),
+                    "same-origin".to_string(),
+                ),
             ]),
         }
     }
@@ -217,10 +233,7 @@ pub async fn security_headers_middleware(
     apply_security_headers(&mut response, &config);
     response
 }
-pub async fn security_headers_middleware_default(
-    request: Request<Body>,
-    next: Next,
-) -> Response {
+pub async fn security_headers_middleware_default(request: Request<Body>, next: Next) -> Response {
     let config = SecurityHeadersConfig::default();
     let mut response = next.run(request).await;
     apply_security_headers(&mut response, &config);
@@ -251,55 +264,37 @@ pub(super) fn apply_security_headers(response: &mut Response, config: &SecurityH
 
     if let Some(ref xcto) = config.x_content_type_options {
         if let Ok(value) = HeaderValue::from_str(xcto) {
-            headers.insert(
-                HeaderName::from_static("x-content-type-options"),
-                value,
-            );
+            headers.insert(HeaderName::from_static("x-content-type-options"), value);
         }
     }
 
     if let Some(ref xxp) = config.x_xss_protection {
         if let Ok(value) = HeaderValue::from_str(xxp) {
-            headers.insert(
-                HeaderName::from_static("x-xss-protection"),
-                value,
-            );
+            headers.insert(HeaderName::from_static("x-xss-protection"), value);
         }
     }
 
     if let Some(ref hsts) = config.strict_transport_security {
         if let Ok(value) = HeaderValue::from_str(hsts) {
-            headers.insert(
-                HeaderName::from_static("strict-transport-security"),
-                value,
-            );
+            headers.insert(HeaderName::from_static("strict-transport-security"), value);
         }
     }
 
     if let Some(ref rp) = config.referrer_policy {
         if let Ok(value) = HeaderValue::from_str(rp) {
-            headers.insert(
-                HeaderName::from_static("referrer-policy"),
-                value,
-            );
+            headers.insert(HeaderName::from_static("referrer-policy"), value);
         }
     }
 
     if let Some(ref pp) = config.permissions_policy {
         if let Ok(value) = HeaderValue::from_str(pp) {
-            headers.insert(
-                HeaderName::from_static("permissions-policy"),
-                value,
-            );
+            headers.insert(HeaderName::from_static("permissions-policy"), value);
         }
     }
 
     if let Some(ref cc) = config.cache_control {
         if let Ok(value) = HeaderValue::from_str(cc) {
-            headers.insert(
-                HeaderName::from_static("cache-control"),
-                value,
-            );
+            headers.insert(HeaderName::from_static("cache-control"), value);
         }
     }
 

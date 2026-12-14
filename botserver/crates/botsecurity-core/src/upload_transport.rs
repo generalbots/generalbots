@@ -36,4 +36,3 @@ pub fn check_declared_length(class: UploadClass, headers: &HeaderMap) -> Result<
         _ => Ok(()),
     }
 }
-

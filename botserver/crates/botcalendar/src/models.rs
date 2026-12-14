@@ -125,6 +125,11 @@ pub struct CalendarEventInput {
     pub recurrence: Option<String>,
     #[serde(default)]
     pub all_day: bool,
+    /// iMIP delivery before/after a change (#3463). `"always"` sends after the
+    /// write; any other value (including absent) performs the change with zero
+    /// e-mail. The UI asks the organizer first and is the authority.
+    #[serde(default)]
+    pub notify: Option<String>,
 }
 
 /// Result of `POST /api/calendar/events/:id/notify` — what the Calendar app
@@ -167,6 +172,13 @@ pub struct EventQuery {
     pub end: Option<DateTime<Utc>>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+}
+
+/// `DELETE /api/calendar/events/:id?notify=always` — the console's answer to
+/// "send cancellation to N guests?". Absent means no e-mail (#3463).
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct DeleteQuery {
+    pub notify: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -35,7 +35,8 @@
         if (!settled && typeof result === "boolean") resolve(result);
         return;
       }
-      resolve(window.confirm(message));
+      if (window.gbLogError) window.gbLogError(new Error("GBModal unavailable"), "goals-confirm");
+      resolve(false);
     });
   }
 

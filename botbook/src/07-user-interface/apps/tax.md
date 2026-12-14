@@ -46,11 +46,9 @@ Tax provides comprehensive Brazilian fiscal document management, handling NFe (e
 
 | Capability | Description |
 |------------|-------------|
-| SPED Fiscal | Fiscal bookkeeping files |
-| SPED Contribuições | PIS/COFINS contribution files |
-| ECD | Contabilidade digital |
-| ECF | Escrituração fiscal |
-| Validation | Pre-submission validation checks |
+| Recorded periods | `GET /api/tax/sped` lists recorded SPED periods per branch |
+| SPED Fiscal / Contribuições | Read-only status: the server has no route to generate, validate or download a SPED file, so both actions stay disabled with that reason |
+| ECD / ECF | Not implemented in this interface |
 
 ### Status Tracking
 

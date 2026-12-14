@@ -184,9 +184,9 @@ pub struct MetricsCollector {
 }
 
 mod evaluate;
+mod start_background_collection;
 mod subscribe;
 mod update_system_health;
-mod start_background_collection;
 
 #[cfg(test)]
 #[path = "collector_tests.rs"]

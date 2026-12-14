@@ -35,9 +35,13 @@
     var rail = sidebar();
     var shade = overlay();
     var toggle = toggleButton();
+    var compact = mediaCompact();
     if (rail) {
       rail.classList.toggle("open", open);
-      rail.setAttribute("aria-hidden", open || !mediaCompact() ? "false" : "true");
+      // Desktop keeps the rail in the accessibility tree; compact keeps it
+      // hidden from assistive tech until the drawer is opened.
+      if (!compact) rail.removeAttribute("aria-hidden");
+      else rail.setAttribute("aria-hidden", open ? "false" : "true");
     }
     if (shade) shade.classList.toggle("show", open);
     if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -79,12 +83,15 @@
 
   function activate(section, anchor) {
     if (!section) return;
+    var target = document.getElementById(section + "-section");
+    // #3363 — entries that open a window (About) have no section; never blank
+    // the panel or move the active marker for a target that is not mounted.
+    if (!target) return;
     var sections = document.querySelectorAll(".settings-section");
     for (var i = 0; i < sections.length; i++) {
       sections[i].classList.remove("active");
     }
-    var target = document.getElementById(section + "-section");
-    if (target) target.classList.add("active");
+    target.classList.add("active");
     var items = document.querySelectorAll(".settings-nav .nav-item");
     for (var j = 0; j < items.length; j++) {
       items[j].classList.remove("active");
@@ -112,9 +119,37 @@
     if (typeof window.GBSettingsOnSection === "function") {
       try { window.GBSettingsOnSection(section); } catch (e) {   }
     }
+    runSectionLoader(section);
     if (mediaCompact()) {
       close(false);
       focusSection(section);
+    }
+  }
+
+  // #3363 — the capture listener above stops the inline onclick, so the extra
+  // loader each nav item used to call (Site Builder, OS pages, Updates, Network,
+  // Shared Links) never ran and the panel stayed on its placeholder. Run the
+  // same entry points from the one navigation path.
+  function runSectionLoader(section) {
+    var byName = {
+      network: "loadNetworkSettings",
+      "shared-links": "loadSharedLinks"
+    };
+    var loader = byName[section];
+    if (loader && typeof window[loader] === "function") {
+      try { window[loader](); } catch (e) {   }
+    }
+    if (section === "weba" && window.GBWebaBuilder &&
+        typeof window.GBWebaBuilder.refresh === "function") {
+      try { window.GBWebaBuilder.refresh(); } catch (e) {   }
+    }
+    if (section === "updates" && window.GBUpdate &&
+        typeof window.GBUpdate.renderSettings === "function") {
+      try { window.GBUpdate.renderSettings(); } catch (e) {   }
+    }
+    if (section.indexOf("os-") === 0 &&
+        typeof window.loadOsAppliancePage === "function") {
+      try { window.loadOsAppliancePage(section); } catch (e) {   }
     }
   }
 
@@ -125,6 +160,13 @@
     if (!anchor) return;
     var section = (anchor.getAttribute("href") || "").slice(1);
     if (!section) return;
+    // #3363 — About opens its own window instead of a settings section. Let the
+    // anchor's inline handler run (no preventDefault) and only close the
+    // compact drawer, otherwise the capture handler swallowed the click.
+    if (anchor.hasAttribute("data-nav-window")) {
+      if (mediaCompact() && isOpen()) close(false);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     activate(section, anchor);
@@ -159,14 +201,28 @@
   if (window.matchMedia) {
     var query = window.matchMedia(COMPACT);
     var onChange = function () {
-      if (!mediaCompact()) {
-        setState(false);
-        var rail = sidebar();
-        if (rail) rail.removeAttribute("aria-hidden");
-      }
+      // Entering compact must start closed and hidden from assistive tech;
+      // leaving compact restores the rail with no aria-hidden attribute.
+      setState(false);
     };
     if (typeof query.addEventListener === "function") query.addEventListener("change", onChange);
     else if (typeof query.addListener === "function") query.addListener(onChange);
+  }
+
+  // The settings sidebar is swapped in by htmx after this module runs, so the
+  // compact aria-hidden/aria-expanded pair is applied when the rail appears.
+  function syncDrawerState() {
+    var rail = sidebar();
+    if (!rail || rail.dataset.gbDrawerReady === "1") return;
+    rail.dataset.gbDrawerReady = "1";
+    setState(false);
+  }
+
+  document.addEventListener("htmx:afterSwap", syncDrawerState);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncDrawerState);
+  } else {
+    syncDrawerState();
   }
 
   function initFromHash() {

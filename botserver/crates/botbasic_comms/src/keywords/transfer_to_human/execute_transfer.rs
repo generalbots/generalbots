@@ -9,18 +9,6 @@ pub async fn execute_transfer(
     let bot_id = session.bot_id;
 
     let attendants = read_attendants(bot_id, work_path);
-    if attendants.is_empty() {
-        return TransferResult {
-            success: false,
-            status: TransferStatus::NoAttendants,
-            queue_position: None,
-            assigned_to: None,
-            assigned_to_name: None,
-            estimated_wait_seconds: None,
-            message: "No attendants configured. Create attendant.csv in your .gbai folder"
-                .to_string(),
-        };
-    }
 
     let attendant = find_attendant(
         &attendants,
@@ -49,18 +37,56 @@ pub async fn execute_transfer(
     }
 
     let priority = priority_to_int(request.priority.as_deref());
-    let transfer_context = serde_json::json!({
-        "transfer_requested_at": Utc::now().to_rfc3339(),
-        "transfer_priority": priority,
-        "transfer_reason": request.reason.clone().unwrap_or_else(String::new),
-        "transfer_context": request.context.clone().unwrap_or_else(String::new),
-        "transfer_to_name": request.name.clone(),
-        "transfer_to_department": request.department.clone(),
-        "needs_human": true,
-        "assigned_to": attendant.as_ref().map(|a| a.id.clone()),
-        "assigned_to_name": attendant.as_ref().map(|a| a.name.clone()),
-        "status": if attendant.is_some() { "assigned" } else { "queued" },
-    });
+    // Merge into the session context instead of replacing it: the channel,
+    // customer name and every other key the chat pipeline stored must survive
+    // the transfer, and the console reads them back.
+    let mut transfer_context = match session.context_data.clone() {
+        serde_json::Value::Object(map) => serde_json::Value::Object(map),
+        _ => serde_json::json!({}),
+    };
+    if let Some(map) = transfer_context.as_object_mut() {
+        map.insert(
+            "transfer_requested_at".to_string(),
+            serde_json::json!(Utc::now().to_rfc3339()),
+        );
+        map.insert(
+            "transfer_priority".to_string(),
+            serde_json::json!(priority),
+        );
+        map.insert(
+            "transfer_reason".to_string(),
+            serde_json::json!(request.reason.clone().unwrap_or_else(String::new)),
+        );
+        map.insert(
+            "transfer_context".to_string(),
+            serde_json::json!(request.context.clone().unwrap_or_else(String::new)),
+        );
+        map.insert(
+            "transfer_to_name".to_string(),
+            serde_json::json!(request.name.clone()),
+        );
+        map.insert(
+            "transfer_to_department".to_string(),
+            serde_json::json!(request.department.clone()),
+        );
+        map.insert("needs_human".to_string(), serde_json::json!(true));
+        map.insert(
+            "assigned_to".to_string(),
+            serde_json::json!(attendant.as_ref().map(|a| a.id.clone())),
+        );
+        map.insert(
+            "assigned_to_name".to_string(),
+            serde_json::json!(attendant.as_ref().map(|a| a.name.clone())),
+        );
+        map.insert(
+            "status".to_string(),
+            serde_json::json!(if attendant.is_some() {
+                "assigned"
+            } else {
+                "queued"
+            }),
+        );
+    }
 
     let session_id = session.id;
     let conn = state.db_pool().clone();

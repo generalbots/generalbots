@@ -46,9 +46,7 @@ impl LlmErrorCode {
             Self::LocalBusy => {
                 "The local model is busy with other requests. Wait a moment and try again."
             }
-            Self::LocalNotReady => {
-                "The local model is not ready. Wait a moment and try again."
-            }
+            Self::LocalNotReady => "The local model is not ready. Wait a moment and try again.",
         }
     }
 

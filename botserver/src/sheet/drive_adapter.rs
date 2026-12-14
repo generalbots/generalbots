@@ -41,6 +41,17 @@ impl DriveOps for DriveOpsAdapter {
         self.0.get_object(bucket, key).await
     }
 
+    async fn get_object_metadata(
+        &self,
+        bucket: &str,
+        key: &str,
+    ) -> Result<Option<u64>, String> {
+        self.0
+            .get_object_metadata(bucket, key)
+            .await
+            .map(|metadata| metadata.map(|metadata| metadata.size))
+    }
+
     async fn list_objects(
         &self,
         bucket: &str,

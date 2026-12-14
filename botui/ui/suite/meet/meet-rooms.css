@@ -199,3 +199,59 @@
     padding: 4px 8px;
     font-size: var(--id-text-sm);
 }
+
+/* #3351 — invite dialog: policy fields, inline failure and pending invites.
+   The created link is repeated under the participants actions so it stays
+   visible after the dialog closes. */
+.meet-invite-status {
+    margin: var(--id-space-2) 0 0;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.meet-invite-status:empty {
+    display: none;
+}
+
+.meet-invite-status.is-error {
+    color: var(--id-danger-line);
+}
+
+.meet-invite-list,
+.meet-invite-created {
+    margin-top: var(--id-space-2);
+    font-size: var(--id-text-sm);
+}
+
+.meet-invite-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    padding: 4px 0;
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.meet-invite-empty {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.meet-last-invite {
+    display: none;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    align-items: center;
+    padding-top: var(--id-space-2);
+    font-size: var(--id-text-sm);
+}
+
+.meet-last-invite:not(:empty) {
+    display: flex;
+}
+
+.meet-last-invite input {
+    flex: 1;
+    min-width: 0;
+}

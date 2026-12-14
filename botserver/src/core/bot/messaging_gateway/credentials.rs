@@ -72,7 +72,9 @@ impl ChannelCredentialReader {
     /// the same source the adapter sends with.
     pub fn read(&self, bot_id: &Uuid, field: &str) -> Option<String> {
         if botintegrations::runtime_credentials::is_provider_credential(field) {
-            return botintegrations::runtime_credentials::read_legacy_key(&self.pool, bot_id, field);
+            return botintegrations::runtime_credentials::read_legacy_key(
+                &self.pool, bot_id, field,
+            );
         }
         match self.manager.get_config(bot_id, field, None) {
             Ok(value) => {

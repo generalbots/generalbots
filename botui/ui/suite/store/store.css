@@ -169,3 +169,134 @@
     color: var(--id-muted);
     padding: 40px 0;
 }
+
+/* #3541 — categories/search stay visible beside the detail sheet. */
+.store-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--id-space-3);
+  align-items: start;
+}
+
+.store-body:has(.store-detail:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+}
+
+.store-detail {
+  position: sticky;
+  top: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  padding: var(--id-space-3);
+  box-shadow: var(--id-shadow-float);
+}
+
+.store-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+}
+
+.store-detail-head h2 {
+  margin: 0;
+  font-size: var(--id-text-md);
+}
+
+.store-detail-close {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-ink);
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.store-detail-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--id-space-2);
+  margin: var(--id-space-2) 0;
+  font-size: var(--id-text-sm);
+}
+
+.store-detail-meta dt {
+  color: var(--id-muted);
+}
+
+.store-detail-meta dd {
+  margin: 0;
+}
+
+.store-detail-sub {
+  margin: var(--id-space-3) 0 var(--id-space-1);
+  font-size: var(--id-text-sm);
+}
+
+.store-detail-commands {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  font-size: var(--text-2xs);
+}
+
+.store-detail-commands li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.store-detail-commands span,
+.store-detail-muted,
+.store-detail-req {
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+}
+
+.store-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin-top: var(--id-space-3);
+}
+
+.store-detail-status {
+  min-height: 1.2em;
+  margin: var(--id-space-2) 0 0;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+
+.store-install-btn.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* #3541 — a preview states whether the app can actually be opened. */
+.store-app-blocked {
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+  color: var(--id-danger-text);
+}
+
+.store-detail-openable.is-open {
+  color: var(--id-success-text);
+}
+
+.store-detail-openable.is-blocked {
+  color: var(--id-danger-text);
+}
+
+@media (max-width: 720px) {
+  .store-body:has(.store-detail:not([hidden])) {
+    grid-template-columns: 1fr;
+  }
+  .store-detail {
+    position: static;
+  }
+}

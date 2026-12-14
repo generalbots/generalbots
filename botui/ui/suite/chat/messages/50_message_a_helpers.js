@@ -52,17 +52,24 @@ function gbChatConfirm(message, title, onConfirm) {
 function attachMessageActions(div, sender, content) {
   if (!div || !div.classList || !div.classList.contains("message")) return;
   if (div.querySelector(".message-actions")) return;
+  if (!div.hasAttribute("tabindex")) div.tabIndex = 0;
   var text = (typeof content === "string" && content.trim()) ? content : getChatMessageText(div);
   var bar = document.createElement("div");
   bar.className = "message-actions";
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", gbChatText("chat-message-actions", "Message actions"));
 
-  function makeBtn(action, label, handler) {
+  function makeBtn(action, label, handler, icon) {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "message-action-btn message-action-" + action;
-    b.textContent = label;
+    if (icon && window.GBIcons && typeof window.GBIcons.html === "function") {
+      b.innerHTML = window.GBIcons.html(icon, 12) + " " +
+        '<span class="message-action-label"></span>';
+      b.querySelector(".message-action-label").textContent = label;
+    } else {
+      b.textContent = label;
+    }
     b.title = label;
     b.setAttribute("aria-label", label);
     b.addEventListener("click", function (e) {
@@ -73,6 +80,22 @@ function attachMessageActions(div, sender, content) {
     bar.appendChild(b);
     return b;
   }
+
+  makeBtn("reply", gbChatText("chat-reply", "Reply"), function () {
+    if (window.GBChatAskAbout && typeof window.GBChatAskAbout.replyTo === "function") {
+      window.GBChatAskAbout.replyTo(div, sender);
+    } else {
+      chatNotice(gbChatText("chat-ask-about-unavailable", "Reply is unavailable here"), "warning");
+    }
+  }, "chat");
+
+  makeBtn("ask", gbChatText("chat-ask-about", "Ask about this"), function () {
+    if (window.GBChatAskAbout && typeof window.GBChatAskAbout.askAbout === "function") {
+      window.GBChatAskAbout.askAbout(div, sender);
+    } else {
+      chatNotice(gbChatText("chat-ask-about-unavailable", "Quote is unavailable here"), "warning");
+    }
+  }, "message");
 
   makeBtn("copy", gbChatText("chat-copy", "Copy"), function (btn) {
     var t = getChatMessageText(div) || text || "";
@@ -236,6 +259,8 @@ function renderChatEmptyState() {
   );
   card.appendChild(title);
   card.appendChild(hint);
+  var actions = document.createElement("div");
+  actions.className = "gb-chat-empty-actions";
   var action = document.createElement("button");
   action.type = "button";
   action.className = "gb-chat-empty-action";
@@ -244,7 +269,48 @@ function renderChatEmptyState() {
     var input = document.getElementById("messageInput");
     if (input && typeof input.focus === "function") input.focus();
   });
-  card.appendChild(action);
+  actions.appendChild(action);
+  // #3542 — goal planning is discoverable even though its launcher is gone.
+  var plan = document.createElement("button");
+  plan.type = "button";
+  plan.id = "gb-chat-empty-plan";
+  plan.className = "gb-chat-empty-action gb-chat-empty-plan";
+  plan.textContent = tr("chat-empty-plan", "Plan a goal");
+  plan.setAttribute("aria-expanded", "false");
+  plan.setAttribute("aria-controls", "gb-chat-empty-goal");
+  var goalPanel = document.createElement("div");
+  goalPanel.id = "gb-chat-empty-goal";
+  goalPanel.className = "gb-chat-empty-goal";
+  goalPanel.hidden = true;
+  plan.addEventListener("click", function () {
+    var open = goalPanel.hidden;
+    goalPanel.hidden = !open;
+    plan.setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open) {
+      goalPanel.innerHTML = "";
+      delete goalPanel.dataset.gbPlanReady;
+      goalPanel.hidden = true;
+      return;
+    }
+    if (!goalPanel.dataset.gbPlanReady) {
+      goalPanel.dataset.gbPlanReady = "1";
+      var handle = window.GBEntityChat &&
+        typeof window.GBEntityChat.attachGoal === "function"
+        ? window.GBEntityChat.attachGoal(goalPanel, {
+          title: tr("chat-plan-goal-title", "Plan a goal")
+        })
+        : null;
+      if (!handle) {
+        goalPanel.textContent = tr("chat-plan-goal-unavailable",
+          "Goal planning is unavailable in Chat right now. Your draft was kept.");
+      }
+    }
+    var question = goalPanel.querySelector(".gb-entity-question");
+    if (question && typeof question.focus === "function") question.focus();
+  });
+  actions.appendChild(plan);
+  card.appendChild(actions);
+  card.appendChild(goalPanel);
   messages.appendChild(card);
 }
 

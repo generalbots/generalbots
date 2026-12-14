@@ -132,10 +132,9 @@
 .browser-tab {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
+    gap: 2px;
+    padding: 0 4px 0 0;
     font-size: var(--text-2xs);
-    cursor: pointer;
     border-bottom: 2px solid transparent;
     color: var(--b-dim);
     white-space: nowrap;
@@ -153,16 +152,47 @@
     background: var(--b-field);
 }
 
+.browser-tab-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 30px;
+    padding: 5px 4px 5px 12px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
+}
+.browser-tab-select:focus-visible,
+.browser-tab-close:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
 .browser-tab-title {
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .browser-tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     font-size: var(--text-sm);
     opacity: 0.4;
     cursor: pointer;
     line-height: 1;
+    border-radius: var(--id-radius-sm);
 }
 .browser-tab-close:hover {
     opacity: 1;
@@ -356,7 +386,7 @@
 .browser-agentic-plan h5 { margin: 0.5rem 0 0.25rem; font-size: var(--id-text-sm); }
 .browser-agentic-btn:hover { background: var(--id-accent-hover); }
 .browser-agentic-input:focus { border-color: var(--id-accent); }
-.browser-nav-btn:focus-visible, .browser-tab:focus-visible, .browser-tab-add:focus-visible, .browser-go-btn:focus-visible, .browser-search-btn:focus-visible, .browser-quick-link:focus-visible, .browser-agentic-tab:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.browser-nav-btn:focus-visible, .browser-tab-select:focus-visible, .browser-tab-close:focus-visible, .browser-tab-add:focus-visible, .browser-go-btn:focus-visible, .browser-search-btn:focus-visible, .browser-quick-link:focus-visible, .browser-agentic-tab:focus-visible { outline: none; box-shadow: var(--id-focus); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

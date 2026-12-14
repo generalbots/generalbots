@@ -81,3 +81,21 @@ photos-wallpaper-mint = Menta
 photos-wallpaper-graphite = Grafite
 photos-wallpaper-nebula = Nebulosa
 photos-wallpaper-coral = Coral
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = Pré-visualização da área de trabalho
+photos-lb-tools = Ajuste e posição do papel de parede
+photos-lb-position = Posição
+photos-lb-center = Centro
+photos-lb-top = Topo
+photos-lb-bottom = Base
+photos-lb-left = Esquerda
+photos-lb-right = Direita
+photos-lb-preview-hint = Somente pré-visualização. A área de trabalho não muda até você escolher Definir como plano de fundo.
+photos-lb-applied = Plano de fundo aplicado. A imagem original não foi alterada.
+photos-wallpaper-fill = Preencher
+photos-wallpaper-undone = O plano de fundo anterior foi restaurado.
+photos-wallpaper-photo-applied = Sua foto agora é o plano de fundo da área de trabalho.
+photos-wallpaper-photo-missing = Sua foto salva não está disponível. Escolha outra imagem.

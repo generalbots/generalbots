@@ -39,6 +39,18 @@
 .gb-weather .weather-search button:hover { background: var(--id-accent-hover); border-color: var(--id-accent-hover); }
 .gb-weather .weather-search button:focus-visible { box-shadow: var(--id-focus); }
 .gb-weather .weather-search button:disabled { opacity: .5; cursor: not-allowed; }
+/* #3548 — search progress/errors live above the forecast so a failed search
+   never replaces the last confirmed place. */
+.gb-weather .weather-status {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+    font-size: var(--text-2xs);
+    color: var(--id-muted);
+}
+.gb-weather .weather-status:empty { display: none; }
+.gb-weather .weather-status-error { color: var(--id-warn-text); }
 .gb-weather .weather-current { text-align: center; padding: var(--id-space-4) 0; }
 .gb-weather .weather-temp { font-size: var(--text-6xl); font-weight: 200; color: var(--id-ink); }
 .gb-weather .weather-desc { font-size: var(--id-text-md); text-transform: capitalize; color: var(--id-text); }

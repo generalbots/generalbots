@@ -8,7 +8,9 @@ const APPS_REGISTRY = [
   { id: "vibe", title: "Vibe", category: "ai", color: "#84d669", hxGet: "/suite/partials/vibe.html", icon: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' },
   { id: "xrm", title: "XRM", category: "business", color: "#3b82f6", hxGet: "/suite/xrm/xrm.html", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { id: "campaigns", title: "Campaigns", category: "business", color: "#f59e0b", hxGet: "/suite/campaigns/campaigns.html", icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
-  { id: "events", title: "Events", category: "business", color: "#0ea5e9", hxGet: "/suite/events/events.html", icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
+  // #3436 — this is the admin event stream (dead letters, replay, publish),
+  // not a calendar. Only an administrator launcher lists it.
+  { id: "events", title: "Event stream (Admin)", category: "system", color: "#0ea5e9", hxGet: "/suite/events/events.html", admin: true, icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
   { id: "approvals", title: "Approvals", category: "office", color: "#f59e0b", hxGet: "/suite/approvals/approvals.html", icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
   { id: "analytics", title: "Analytics", category: "business", color: "#0ea5e9", hxGet: "/suite/analytics/analytics.html", icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>' },
   { id: "attendant", title: "Attendant", category: "business", color: "#22c55e", hxGet: "/suite/attendant/index.html", icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="9" cy="10" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>' },
@@ -17,7 +19,8 @@ const APPS_REGISTRY = [
   { id: "automations", title: "Automations", category: "system", color: "#8b5cf6", hxGet: "/suite/automations/automations.html", icon: '<path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/><circle cx="12" cy="12" r="3"/>' },
   { id: "chat", title: "Chat", category: "ai", color: "#84d669", hxGet: "/suite/partials/chat.html?v=89", icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' },
   { id: "terminal", title: "Terminal", category: "dev", color: "#64748b", hxGet: "/suite/partials/terminal.html", icon: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
-  { id: "preview", title: "Preview", category: "tools", color: "#0ea5e9", hxGet: "/suite/partials/preview.html", width: 780, height: 640, icon: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>' },
+  // #3378 — contextual file viewer only; never a launcher, search or pin.
+  { id: "preview", title: "Preview", category: "tools", color: "#0ea5e9", hxGet: "/suite/partials/preview.html", width: 780, height: 640, internal: true, icon: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>' },
   { id: "memory", title: "Memory", category: "ai", color: "#8b5cf6", hxGet: "/suite/memory/memory.html", icon: '<path d="M12 2a7 7 0 0 0-7 7c0 2 1 3 2 4v3a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3c1-1 2-2 2-4a7 7 0 0 0-7-7z"/><line x1="9" y1="21" x2="15" y2="21"/>' },
   { id: "drive", title: "Explorer", category: "system", color: "#f59e0b", hxGet: "/suite/drive/drive.html", icon: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
   { id: "editor", title: "Editor", category: "dev", color: "#3b82f6", hxGet: "/suite/editor.html", icon: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>' },
@@ -42,7 +45,7 @@ const APPS_REGISTRY = [
   { id: "people", title: "People", category: "business", color: "#3b82f6", hxGet: "/suite/people/people.html", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { id: "tickets", title: "Tickets", category: "business", color: "#ef4444", hxGet: "/suite/tickets/tickets.html", icon: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/>' },
   { id: "social", title: "Social", category: "business", color: "#ec4899", hxGet: "/suite/social/social.html", icon: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>' },
-  { id: "compliance", title: "Compliance", category: "business", color: "#64748b", hxGet: "/suite/compliance/compliance.html", icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>' },
+
   { id: "tax", title: "Tax", category: "business", color: "#f59e0b", hxGet: "/suite/tax/tax.html", icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>' },
   { id: "video", title: "Video AI", category: "ai", color: "#ef4444", hxGet: "/suite/video/video.html", icon: '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>' },
   { id: "jukebox", title: "JukeBox", category: "ai", color: "#f59e0b", hxGet: "/suite/jukebox/jukebox.html", icon: '<path d="M3 12h2l2-7 4 14 4-14 2 7h4"/>' },
@@ -57,17 +60,19 @@ const APPS_REGISTRY = [
   { id: "retail", title: "Retail", category: "business", color: "#ec4899", hxGet: "/suite/retail/retail.html", icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
   { id: "handoff", title: "Handoff", category: "business", color: "#06b6d4", hxGet: "/suite/handoff/handoff.html", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { id: "kyc", title: "KYC", category: "business", color: "#64748b", hxGet: "/suite/kyc/kyc.html", icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 20l1-4h8l1 4"/>' },
+  // #3424 — one Clock app and widget; `clock-widget` is only an alias.
   { id: "clock", title: "Clock", category: "office", color: "#06b6d4", hxGet: "/suite/clock/clock.html", icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
-  { id: "clock-widget", title: "Clock Widget", category: "system", color: "#06b6d4", hxGet: "/suite/widgets/clock.html", icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="4"/><polyline points="12 10 12 12 13.5 13"/>' },
   { id: "timeclock", title: "Time Clock", category: "office", color: "#f59e0b", hxGet: "/suite/timeclock/timeclock.html", icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
   { id: "o365", title: "o365", category: "office", color: "#3b82f6", hxGet: "/suite/o365/o365.html", icon: '<rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9"/><rect x="2" y="13" width="9" height="9"/><rect x="13" y="13" width="9" height="9"/>' },
   { id: "learn", title: "Learn", category: "ai", color: "#84d669", hxGet: "/suite/learn/learn-app.html", icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
-  { id: "minutes", title: "Minutes", category: "office", color: "#8b5cf6", hxGet: "/suite/minutes/minutes.html", icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>' },
+  // #3377 — Minutes opens from Meet's meeting details and from its deep link;
+  // it is no longer a standalone launcher tile.
+  { id: "minutes", title: "Minutes", category: "office", color: "#8b5cf6", hxGet: "/suite/minutes/minutes.html", internal: true, icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>' },
   { id: "sheet", title: "Sheets", category: "office", color: "#0f9d58", hxGet: "/suite/sheet/sheet.html", icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>' },
   { id: "calculator", title: "Calculator", category: "system", color: "#0ea5e9", hxGet: "/suite/calculator/calculator.html", icon: '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8.01" y1="11" x2="8" y2="11"/><line x1="12.01" y1="11" x2="12" y2="11"/><line x1="16.01" y1="11" x2="16" y2="11"/><line x1="8.01" y1="15" x2="8" y2="15"/><line x1="12.01" y1="15" x2="12" y2="15"/><line x1="16.01" y1="15" x2="16" y2="15"/><line x1="8.01" y1="19" x2="8" y2="19"/><line x1="12.01" y1="19" x2="12" y2="19"/><line x1="16.01" y1="19" x2="16" y2="19"/>' },
   { id: "notepad", title: "Notepad", category: "office", color: "#f59e0b", hxGet: "/suite/notepad/notepad.html", icon: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>' },
   { id: "store", title: "App Store", category: "system", color: "#3b82f6", hxGet: "/suite/store/store.html", icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>' },
-  { id: "concierge", title: "Concierge", category: "ai", color: "#84d669", hxGet: "/suite/concierge/concierge.html", icon: '<path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/>' },
+
   { id: "notes", title: "Sticky Notes", category: "office", color: "#f59e0b", hxGet: "/suite/notes/notes.html", icon: '<path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>' },
   { id: "translation", title: "Translation", category: "office", color: "#0ea5e9", hxGet: "/suite/translation/translation.html", icon: '<path d="M5 8l6 6"/><path d="M4 14h6"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/>' },
   { id: "migration", title: "Migration", category: "system", color: "#64748b", hxGet: "/suite/migration/migration.html", icon: '<path d="M3 7h13l-3-3M21 17H8l3 3"/><path d="M3 7v4h18v4"/>' },
@@ -78,6 +83,44 @@ const APPS_REGISTRY = [
   { id: "workspace", title: "Workspaces", category: "system", color: "#64748b", hxGet: "/suite/workspace/workspace.html", icon: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>' },
   { id: "monitoring", title: "Monitoring", category: "system", color: "#ef4444", hxGet: "/suite/monitoring/monitoring.html", icon: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' },
 ];
+// Registry ids removed from the product keep working as aliases (#3377,
+// #3378, #3424, #3430, #3432). `APP_ALIASES` maps an old id to the surface
+// that replaced it; `REMOVED_APPS` lists ids with no replacement, so a deep
+// link explains the removal instead of opening a broken window.
+var APP_ALIASES = {
+  clockapp: "clock",
+  "clock-widget": "clock",
+  // #3327 — the pre-#3329 CRM id (stored launcher ids and `app://crm` links).
+  crm: "xrm",
+  sales: "xrm",
+  admin: "settings",
+  // #3376 — Message Templates live in Campaigns now. Both legacy spellings
+  // resolve to that tab, including the `/templates-app` route from old links.
+  templates: "campaigns",
+  "templates-app": "campaigns",
+};
+var APP_ALIAS_PARAMS = {
+  crm: { view: "pipeline" },
+  sales: { view: "quotes" },
+  admin: { view: "admin" },
+  templates: { tab: "templates" },
+  "templates-app": { tab: "templates" },
+};
+// Old launcher/id → the surface that now owns it (pin migration).
+var PIN_ALIASES = {
+  "clock-widget": "clock",
+  crm: "xrm",
+  minutes: "meet",
+  templates: "campaigns",
+};
+var REMOVED_APPS = {
+  // #3555/#3542 — a removed app offers its authorized destination next to the
+  // dismissible explanation. Concierge's destination is the reviewed goal
+  // handoff in Chat, never the retired planner endpoint.
+  concierge: { key: "app-removed-concierge", fallback: "Concierge was removed. Ask the assistant in Chat to plan a goal.", destination: { app: "chat", params: {}, titleKey: "app-chat-name", handoff: "goal", actionKey: "chat-plan-goal-open" } },
+  compliance: { key: "app-removed-compliance", fallback: "Compliance was removed. Audit data is still available to the server features that use it.", destination: { app: "settings", params: { view: "admin" }, titleKey: "app-settings-name" } },
+};
+
 var PREVIEW_KEY = "gb-preview-mode";
 var PREVIEW_ALL_KEY = "gb-preview-all";
 function readPreviewAllFlag() {
@@ -136,11 +179,50 @@ function isPreviewId(id) {
       if (catalogApps[i].id !== id) continue;
       if (catalogApps[i].launcher_visibility === "always") return false;
       if (catalogApps[i].launcher_visibility === "preview") return true;
+      // #3377/#3378/#3436 — internal and admin entries are never Preview-mode
+      // discoveries, whatever the compatibility list says.
+      if (catalogApps[i].launcher_visibility === "internal" ||
+          catalogApps[i].launcher_visibility === "admin") return false;
       if (catalogApps[i].preview) return true;
     }
   }
-  if (productPreviewIds[id]) return true;
+  if (productPreviewIds[id] && !isInternalAppId(id)) return true;
   return false;
+}
+function embeddedEntry(id) {
+  for (var i = 0; i < embeddedApps.length; i++) {
+    if (embeddedApps[i].id === id) return embeddedApps[i];
+  }
+  return null;
+}
+function isInternalAppId(id) {
+  var entry = embeddedEntry(id);
+  if (entry && entry.internal === true) return true;
+  if (catalogApps) {
+    for (var i = 0; i < catalogApps.length; i++) {
+      if (catalogApps[i].id === id && catalogApps[i].launcher_visibility === "internal") return true;
+    }
+  }
+  return false;
+}
+function isAdminAppId(id) {
+  var entry = embeddedEntry(id);
+  if (entry && entry.admin === true) return true;
+  if (catalogApps) {
+    for (var i = 0; i < catalogApps.length; i++) {
+      if (catalogApps[i].id === id && catalogApps[i].launcher_visibility === "admin") return true;
+    }
+  }
+  return false;
+}
+/** #3436 — the current account may list administrator-only apps. */
+function canSeeAdminApps() {
+  try {
+    if (window.GBAuth && typeof window.GBAuth.isAdmin === "function" && window.GBAuth.isAdmin()) return true;
+  } catch (e) {
+    window.gbLogError ? gbLogError(e, "canSeeAdminApps") : console.error("canSeeAdminApps", e);
+  }
+  return !!(document.body && document.body.classList.contains("is-admin"));
 }
 function toRegistryApp(a) {
   if (a.hxGet !== undefined) return a;
@@ -155,6 +237,8 @@ function toRegistryApp(a) {
     launcher_default: a.launcher_default !== false,
     enabled: a.enabled !== false,
     hidden: a.hidden === true,
+    internal: a.launcher_visibility === "internal",
+    admin: a.launcher_visibility === "admin",
     deep_link_params: a.deep_link_params || null,
     launcher_visibility: a.launcher_visibility || null,
   };
@@ -228,6 +312,8 @@ function rebuildAppsRegistry() {
     merged = merged.filter(function (app) {
       if (typeof window.isPreviewId === "function" && window.isPreviewId(app.id)) return false;
       return isCoreAppId(app.id) ||
+        app.internal === true ||
+        app.admin === true ||
         productAppIds[app.id] === true ||
         app.enabled === true;
     });
@@ -292,4 +378,18 @@ const CATEGORY_LABELS = {
   WM.isCoreAppId = isCoreAppId;
   WM.isPreviewId = isPreviewId;
   WM.isAuthWithheldApp = function (id) { return anonymousGate && AUTH_GATED_IDS.indexOf(id) !== -1; };
+  // #3377/#3378/#3424/#3430/#3432/#3436 — shared launcher contracts.
+  WM.APP_ALIASES = APP_ALIASES;
+  WM.APP_ALIAS_PARAMS = APP_ALIAS_PARAMS;
+  WM.PIN_ALIASES = PIN_ALIASES;
+  WM.REMOVED_APPS = REMOVED_APPS;
+  WM.canSeeAdminApps = canSeeAdminApps;
+  WM.isInternalAppId = isInternalAppId;
+  WM.isAdminAppId = isAdminAppId;
+  // #3436 — the admin role arrives with the auth probe; re-render the
+  // launchers when it lands so an administrator sees the event stream.
+  window.addEventListener("gb:session:ready", function () {
+    if (!window.GBPreviewMode || typeof refreshAppsCatalog !== "function") return;
+    refreshAppsCatalog();
+  });
 })(window);

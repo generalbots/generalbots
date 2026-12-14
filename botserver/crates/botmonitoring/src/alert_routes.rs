@@ -35,7 +35,10 @@ pub async fn list_alerts<S: MonitoringState>(State(state): State<Arc<S>>) -> Jso
     Json(collector.get_active_alerts().await)
 }
 
-pub async fn get_alert<S: MonitoringState>(Path(id): Path<Uuid>, State(state): State<Arc<S>>) -> Result<Json<Alert>, StatusCode> {
+pub async fn get_alert<S: MonitoringState>(
+    Path(id): Path<Uuid>,
+    State(state): State<Arc<S>>,
+) -> Result<Json<Alert>, StatusCode> {
     let collector = state.metrics_collector();
     let recent = collector.get_recent_alerts(500).await;
     recent
@@ -45,7 +48,10 @@ pub async fn get_alert<S: MonitoringState>(Path(id): Path<Uuid>, State(state): S
         .ok_or(StatusCode::NOT_FOUND)
 }
 
-pub async fn acknowledge_alert<S: MonitoringState>(Path(id): Path<Uuid>, State(state): State<Arc<S>>) -> StatusCode {
+pub async fn acknowledge_alert<S: MonitoringState>(
+    Path(id): Path<Uuid>,
+    State(state): State<Arc<S>>,
+) -> StatusCode {
     let collector = state.metrics_collector();
     if collector.acknowledge_alert(id, "admin").await {
         StatusCode::OK
@@ -54,7 +60,11 @@ pub async fn acknowledge_alert<S: MonitoringState>(Path(id): Path<Uuid>, State(s
     }
 }
 
-pub async fn silence_alert<S: MonitoringState>(Path(id): Path<Uuid>, Query(_query): Query<SilenceQuery>, State(state): State<Arc<S>>) -> StatusCode {
+pub async fn silence_alert<S: MonitoringState>(
+    Path(id): Path<Uuid>,
+    Query(_query): Query<SilenceQuery>,
+    State(state): State<Arc<S>>,
+) -> StatusCode {
     let collector = state.metrics_collector();
     if collector.acknowledge_alert(id, "silenced").await {
         StatusCode::OK
@@ -77,13 +87,24 @@ pub async fn list_rules<S: MonitoringState>(State(state): State<Arc<S>>) -> Json
     Json(collector.get_alert_rules().await)
 }
 
-pub async fn get_rule<S: MonitoringState>(Path(id): Path<Uuid>, State(state): State<Arc<S>>) -> Result<Json<AlertRule>, StatusCode> {
+pub async fn get_rule<S: MonitoringState>(
+    Path(id): Path<Uuid>,
+    State(state): State<Arc<S>>,
+) -> Result<Json<AlertRule>, StatusCode> {
     let collector = state.metrics_collector();
     let rules = collector.get_alert_rules().await;
-    rules.into_iter().find(|r| r.id == id).map(Json).ok_or(StatusCode::NOT_FOUND)
+    rules
+        .into_iter()
+        .find(|r| r.id == id)
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
 }
 
-pub async fn update_rule<S: MonitoringState>(Path(id): Path<Uuid>, State(state): State<Arc<S>>, Json(payload): Json<AlertRulePayload>) -> Result<StatusCode, StatusCode> {
+pub async fn update_rule<S: MonitoringState>(
+    Path(id): Path<Uuid>,
+    State(state): State<Arc<S>>,
+    Json(payload): Json<AlertRulePayload>,
+) -> Result<StatusCode, StatusCode> {
     let collector = state.metrics_collector();
     let mut rule = collector
         .get_alert_rules()
@@ -120,7 +141,10 @@ pub async fn update_rule<S: MonitoringState>(Path(id): Path<Uuid>, State(state):
     Ok(StatusCode::OK)
 }
 
-pub async fn delete_rule<S: MonitoringState>(Path(id): Path<Uuid>, State(state): State<Arc<S>>) -> StatusCode {
+pub async fn delete_rule<S: MonitoringState>(
+    Path(id): Path<Uuid>,
+    State(state): State<Arc<S>>,
+) -> StatusCode {
     let collector = state.metrics_collector();
     if collector.remove_alert_rule(id).await {
         StatusCode::OK
@@ -129,12 +153,18 @@ pub async fn delete_rule<S: MonitoringState>(Path(id): Path<Uuid>, State(state):
     }
 }
 
-pub async fn export_history<S: MonitoringState>(Query(_query): Query<ExportQuery>, State(state): State<Arc<S>>) -> Json<Vec<Alert>> {
+pub async fn export_history<S: MonitoringState>(
+    Query(_query): Query<ExportQuery>,
+    State(state): State<Arc<S>>,
+) -> Json<Vec<Alert>> {
     let collector = state.metrics_collector();
     Json(collector.get_recent_alerts(500).await)
 }
 
-pub async fn export_monitoring_data<S: MonitoringState>(Query(query): Query<ExportQuery>, State(state): State<Arc<S>>) -> Json<serde_json::Value> {
+pub async fn export_monitoring_data<S: MonitoringState>(
+    Query(query): Query<ExportQuery>,
+    State(state): State<Arc<S>>,
+) -> Json<serde_json::Value> {
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;
     let alerts = collector.get_recent_alerts(500).await;

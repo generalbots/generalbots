@@ -60,8 +60,14 @@ slides-anim-reduce-deck = 이 프레젠테이션의 모션 줄이기
 slides-anim-status-ready = 준비됨
 slides-anim-status-added = { $name } 추가됨
 slides-anim-status-removed = 효과가 제거되었습니다
+slides-anim-status-undone = 애니메이션 변경 실행 취소됨
+slides-anim-status-redone = 애니메이션 변경 복원됨
+slides-anim-status-saving = 프레젠테이션에 저장 중…
+slides-anim-status-saved = 프레젠테이션에 저장됨
+slides-anim-status-save-failed = 저장 실패 — 초안은 이 브라우저에 남아 있습니다
+slides-anim-status-local-draft = 저장되지 않은 애니메이션 초안을 이 브라우저에서 복원했습니다
+slides-anim-status-reduce-local = 모션 줄이기는 이 기기에만 저장됩니다
 slides-anim-status-moved = 효과가 이동되었습니다
-slides-anim-status-local-only = 로컬에 저장됨 — 서버 저장은 아직 사용할 수 없습니다
 slides-anim-status-reduced = 모션 줄이기 — 최종 상태를 즉시 표시
 slides-anim-status-error = 애니메이션이 실패했습니다 — 콘텐츠가 최종 상태로 표시됨
 slides-anim-status-preview = 시퀀스 미리 보기 중
@@ -82,3 +88,7 @@ slides-trans-preview = 전환 효과 미리 보기
 slides-trans-status-applied = 이 슬라이드에 전환 효과를 적용했습니다
 slides-trans-status-all = 모든 슬라이드에 전환 효과를 적용했습니다
 slides-trans-status-preview = 전환 효과 미리 보기 중
+slides-export-animations-omitted = 애니메이션 타이밍과 화면 전환은 프레젠테이션에 남으며 이 내보내기에는 포함되지 않습니다.
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+slides-anim-save-failed = Could not save to the deck

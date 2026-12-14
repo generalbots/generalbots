@@ -14,11 +14,12 @@ use crate::canvases::VibeCanvas;
 use crate::issues::{IssueState, VibeIssue};
 use crate::sessions::VibeSession;
 use crate::teams::{TeamMember, VibeTeam};
-use crate::types::{
-    DbPool, VibeRun, VibeTelemetryEvent, VibeTelemetryEventType, VibeUseCase,
-};
+use crate::types::{DbPool, VibeRun, VibeTelemetryEvent, VibeTelemetryEventType, VibeUseCase};
 use diesel::prelude::*;
 use uuid::Uuid;
 
-pub use load::{load_canvases, load_issues, load_sessions, load_teams, load_telemetry_events, save_telemetry_event};
+pub use load::{
+    load_canvases, load_issues, load_sessions, load_teams, load_telemetry_events,
+    save_telemetry_event,
+};
 pub use save::{delete_canvas, save_canvas, save_issue, save_session, save_team};

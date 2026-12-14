@@ -2,17 +2,18 @@
 
 > **Pre-built bot and app starter templates in `bottemplates/`**
 
-> **Not a launcher app.** The launcher entry for templates is `Message Templates`
-> (`templates`); this page documents the separate starter catalog
+> **Not a launcher app.** Message Templates moved into the Campaigns Templates
+> tab (#3376); this page documents the separate starter catalog
 > (`app_templates`) under `bottemplates/`, which does not appear in the app menu
 > and has no [stability](./) classification.
-<!-- botbook:not-an-app reason="not in the catalogue — the launcher entry for templates is `templates`" -->
+<!-- botbook:not-an-app reason="not in the catalogue — Message Templates moved into Campaigns' Templates tab" -->
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/templates-app-screen.svg" alt="Message Templates app" width="960" height="600"></div></figure>
 
 > **Artwork source.** The starter catalog has no window of its own; the screen
-> shown is the **Message Templates** app (`suite/templates/templates.html`),
-> whose *All / Email / WhatsApp / Social* tabs the catalog feeds.
+> shown is the **Campaigns Templates tab** (`suite/campaigns/campaigns.html`
+> hosting the shared `suite/templates/` editor), whose *All / Email / WhatsApp /
+> Social* channel filters the catalog feeds.
 
 ---
 

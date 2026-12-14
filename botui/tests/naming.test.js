@@ -33,7 +33,14 @@ for (const file of files.filter((f) => f.startsWith(ui) && f.endsWith(".html")))
   const text = fs.readFileSync(file, "utf8");
   for (const m of text.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))(?:\?[^"]*)?"/g)) {
     const rel = m[1].replace(/^\//, "");
-    if (!fs.existsSync(path.join(ui, rel))) missing.push(file + " -> " + m[1]);
+    let target = path.join(ui, rel);
+    // Port 5000 (the login app) serves /js and /css from the cloud bundle via
+    // its proxy, so those absolute paths resolve outside ui/login on disk.
+    if (!fs.existsSync(target) && file.includes(path.sep + "login" + path.sep) && /^(js|css)\//.test(rel)) {
+      const local = path.join(ui, "login", rel);
+      target = fs.existsSync(local) ? local : path.join(ui, "cloud", rel);
+    }
+    if (!fs.existsSync(target)) missing.push(file + " -> " + m[1]);
   }
 }
 const unexpected = missing.filter((m) => !/cloud-auth\.js$/.test(m));

@@ -204,6 +204,14 @@ chat-empty-title = Start the conversation
 chat-empty-desc = Type a message below, or pick a suggestion when your bot offers one.
 chat-empty-action = Write the first message
 
+chat-empty-plan = Plan a goal
+chat-plan-goal-title = Plan a goal
+chat-plan-goal-context = Goal planning
+chat-plan-goal-prompt = Help me break down a goal
+chat-plan-goal-question = What goal should we break down?
+chat-plan-goal-open = Plan in Chat
+chat-plan-goal-unavailable = Goal planning is unavailable in Chat right now. Your draft was kept.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -560,3 +568,30 @@ chat-drive-parity-copy-link = Copy link
 chat-oauth-connected = Provider connected successfully.
 chat-oauth-not-completed = Provider connection was not completed.
 chat-oauth-retry = Try again
+
+# #3465 — active selection handed to Chat without sending or losing the draft
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Remove context
+selection-context-announce = Context added: { $title }. Your draft was kept.
+selection-context-cleared = Context removed.
+selection-prefill-line = [Context: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = text
+selection-type-item = item
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = Ask about this
+chat-ask-about-context = About {author}: “{excerpt}”
+chat-ask-about-unavailable = This message is no longer available.
+chat-ask-about-audience = Audience: {audience}
+chat-ask-about-jump = Jump back
+chat-ask-about-remove = Remove quote
+chat-ask-about-insert = Insert question
+chat-ask-about-removed = Quote removed.
+chat-ask-about-added = Quote added. Your draft was kept.
+chat-ask-about-reply = Reply quote added. Your draft was kept.
+chat-ask-about-question = What does this message mean?
+chat-reply = Reply
+chat-you = You
+chat-assistant = Assistant
+chat-this-conversation = This conversation
+chat-message = message

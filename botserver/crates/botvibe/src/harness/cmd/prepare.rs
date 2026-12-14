@@ -111,7 +111,11 @@ mod allowlist_tests {
     #[test]
     fn builds_only_allowlisted_commands() {
         for program in ["node", "npm", "npx"] {
-            let command = prepare_command(program, &["--version".to_string()], std::path::Path::new("/tmp"));
+            let command = prepare_command(
+                program,
+                &["--version".to_string()],
+                std::path::Path::new("/tmp"),
+            );
             assert!(command.is_ok(), "{program} must be allowed");
         }
     }

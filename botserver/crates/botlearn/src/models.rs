@@ -179,9 +179,13 @@ pub struct EnrollRequest {
     pub course_id: Uuid,
 }
 
+/// #3536 — a progress update names a lesson and whether it is finished. The
+/// percentage is derived on the server from the course outline.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProgressUpdateRequest {
-    pub progress_percent: f32,
+    pub lesson_id: Uuid,
+    #[serde(default)]
+    pub completed: bool,
 }
 
 fn xp_for_level(level: i32) -> i32 {

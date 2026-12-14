@@ -49,31 +49,55 @@ fn default_env() -> String {
 
 pub fn ops_router(routes: OpsRoutes) -> Router {
     Router::new()
-        .route("/api/vibe/projects/:project_id/envs/:env/probe", post(probe))
-        .route("/api/vibe/projects/:project_id/envs/:env/restart", post(restart))
+        .route(
+            "/api/vibe/projects/:project_id/envs/:env/probe",
+            post(probe),
+        )
+        .route(
+            "/api/vibe/projects/:project_id/envs/:env/restart",
+            post(restart),
+        )
         .route("/api/vibe/projects/:project_id/preview", get(preview))
         .route("/api/vibe/projects/:project_id/deployments", get(history))
-        .route("/api/vibe/projects/:project_id/deployments/:index/rollback", post(rollback))
+        .route(
+            "/api/vibe/projects/:project_id/deployments/:index/rollback",
+            post(rollback),
+        )
         .route("/api/vibe/projects/:project_id/backups", get(list_backups))
-        .route("/api/vibe/projects/:project_id/backups", post(create_backup))
-        .route("/api/vibe/projects/:project_id/backups/:backup_id/restore", post(restore_backup))
+        .route(
+            "/api/vibe/projects/:project_id/backups",
+            post(create_backup),
+        )
+        .route(
+            "/api/vibe/projects/:project_id/backups/:backup_id/restore",
+            post(restore_backup),
+        )
         .layer(Extension(routes))
 }
 
 type ApiResult = (StatusCode, Json<Value>);
 
 fn ok(data: Value) -> ApiResult {
-    (StatusCode::OK, Json(json!({ "success": true, "data": data })))
+    (
+        StatusCode::OK,
+        Json(json!({ "success": true, "data": data })),
+    )
 }
 
 fn err(e: String) -> ApiResult {
     log::error!("Vibe ops API error: {e}");
-    (StatusCode::OK, Json(json!({ "success": false, "error": e })))
+    (
+        StatusCode::OK,
+        Json(json!({ "success": false, "error": e })),
+    )
 }
 
 fn forbidden(e: String) -> ApiResult {
     log::warn!("Vibe ops API forbidden: {e}");
-    (StatusCode::FORBIDDEN, Json(json!({ "success": false, "error": e })))
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({ "success": false, "error": e })),
+    )
 }
 
 fn parse_project_id(project_id: &str) -> Result<Uuid, ApiResult> {
@@ -91,7 +115,10 @@ async fn probe(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Viewer) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Viewer)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
@@ -117,7 +144,10 @@ async fn preview(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Viewer) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Viewer)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
@@ -169,7 +199,10 @@ async fn preview(
             }));
         }
     }
-    let probe = routes.vm_ops.probe_and_recover(pid, &query.env, false).await;
+    let probe = routes
+        .vm_ops
+        .probe_and_recover(pid, &query.env, false)
+        .await;
     match probe {
         Ok(report) => ok(json!({
             "preview_url": deployed_url.clone().or_else(|| report.url.clone()),
@@ -197,7 +230,10 @@ async fn restart(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Admin) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Admin)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
@@ -217,12 +253,18 @@ async fn history(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Viewer) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Viewer)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
     match routes.registry.list_deployments(pid, None) {
-        Ok(rows) => ok(json!({ "deployments": rows })),
+        Ok(rows) => {
+            let provenance = crate::change_trace::validate_trace(&rows);
+            ok(json!({ "deployments": rows, "provenance": provenance }))
+        }
         Err(e) => err(e),
     }
 }
@@ -238,7 +280,10 @@ async fn rollback(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Admin) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Admin)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
@@ -246,28 +291,58 @@ async fn rollback(
         Ok(i) => i,
         Err(_) => return err(format!("invalid deployment index '{index}'")),
     };
-    let rows = match routes.registry.list_deployments(pid, None) {
+    let rows = match routes.registry.list_deployments(pid, Some("production")) {
         Ok(rows) => rows,
         Err(e) => return err(e),
     };
     let target = match rows.get(idx) {
         Some(t) => t.clone(),
-        None => return err(format!("deployment index {idx} not found (have {})", rows.len())),
+        None => {
+            return err(format!(
+                "deployment index {idx} not found (have {})",
+                rows.len()
+            ))
+        }
     };
-    let domain = target.get("domain").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    // #3588 — the HTTP rollback path must apply the same provenance gate as
+    // the `publish/rollback` tool: a recorded deploy for production, never a
+    // rollback record (which does not name a revision).
+    if let Err(e) = crate::change_trace::validate_rollback_target(&target, "production") {
+        return err(e);
+    }
+    let domain = target
+        .get("domain")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     // Admin-gated revert of a recorded deployment: an explicit operator
     // action, so it may write a site project's public slug. The stamp is
     // added server-side here (never taken from the client payload).
-    let mut args = json!({ "project_id": project_id, "env": "production", "domain": domain });
+    let mut args = json!({
+        "project_id": project_id,
+        "env": "production",
+        "domain": domain,
+        // #3588 — a rollback must redeploy the recorded revision, not HEAD.
+        "deploy_rev": target.get("deploy_rev").and_then(serde_json::Value::as_str).unwrap_or(""),
+    });
     if let Some(obj) = args.as_object_mut() {
         obj.insert(
             crate::publish::PUBLISH_PRODUCTION_STAMP.to_string(),
             serde_json::Value::Bool(true),
         );
     }
-    match crate::publish::do_publish(args, routes.pool.clone()).await
-    {
-        Ok(published) => ok(json!({ "rolled_back": true, "to_index": idx, "published": published })),
+    match crate::publish::do_publish(args, routes.pool.clone()).await {
+        Ok(published) => {
+            // #3588 — a production rollback is itself a change: record it so
+            // the history shows request → deploy → rollback on this path too.
+            let note = crate::change_trace::rollback_record("production", &target, idx);
+            if let Err(e) = routes.registry.append_deployment(pid, &note) {
+                return err(format!("record rollback: {e}"));
+            }
+            ok(
+                json!({ "rolled_back": true, "to_index": idx, "published": published, "rollback": note }),
+            )
+        }
         Err(e) => err(e),
     }
 }
@@ -281,7 +356,10 @@ async fn list_backups(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Viewer) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Viewer)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
@@ -301,13 +379,21 @@ async fn create_backup(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Admin) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Admin)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
     match routes.backups.create_snapshot(pid, &req.env) {
         Ok(rec) => {
-            if let Err(e) = routes.metering.add_for_project(pid, &rec.env, crate::metering::MeterKind::SnapshotCount, 1.0) {
+            if let Err(e) = routes.metering.add_for_project(
+                pid,
+                &rec.env,
+                crate::metering::MeterKind::SnapshotCount,
+                1.0,
+            ) {
                 log::warn!("Vibe ops_api: metering snapshot count for {pid} failed: {e}");
             }
             ok(json!({ "backup": rec }))
@@ -325,7 +411,10 @@ async fn restore_backup(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match routes.rbac.require_role(user.user_id, pid, ProjectRole::Admin) {
+    match routes
+        .rbac
+        .require_role(user.user_id, pid, ProjectRole::Admin)
+    {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
@@ -338,7 +427,9 @@ async fn restore_backup(
         Err(e) => return err(e),
     };
     if record.project_id != pid {
-        return err(format!("backup {backup_id} does not belong to project {project_id}"));
+        return err(format!(
+            "backup {backup_id} does not belong to project {project_id}"
+        ));
     }
     match routes.backups.restore(bid, &routes.vm_ops).await {
         Ok((rec, probe)) => ok(json!({ "backup": rec, "probe_after_restore": probe })),

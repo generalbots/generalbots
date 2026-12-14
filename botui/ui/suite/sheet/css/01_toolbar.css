@@ -359,6 +359,24 @@
     margin: 2px 0;
 }
 
+/* #3613 — the chevron is pinned to the right edge while the commands scroll
+   beneath it, so its width is reserved in the scroll padding. A command that
+   cannot clear the chevron moves into the labelled overflow menu instead of
+   sitting under it and swallowing the tap. */
+.sheet-toolbar-row,
+.sheet-toolbar-row .toolbar-center {
+    scroll-padding-inline-end: 44px;
+}
+
+/* A coarse pointer gets the 44px class at any width; desktop density is
+   untouched. */
+@media (pointer: coarse) {
+    .sheet-toolbar .btn-icon,
+    .sheet-toolbar .gb-cp-trigger,
+    .toolbar-overflow-btn { min-width: 44px; min-height: 44px; touch-action: manipulation; }
+    .sheet-toolbar .btn-icon { height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;

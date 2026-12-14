@@ -7,7 +7,8 @@ use crate::types::Presentation;
 use crate::utils::{create_default_theme, slides_from_markdown};
 use crate::SlidesState;
 use axum::{extract::State, http::StatusCode, Json};
-use botcore::{ImportSize, WorkClass};
+use botcore::WorkClass;
+use botdrive::document_import::{DocumentImportKind, ImportGuard};
 use botsecurity_core::error_sanitizer::log_and_sanitize_json;
 use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
 use botsecurity_core::upload_policy::{self, UploadClass};
@@ -29,8 +30,7 @@ fn audit_hostile_upload(
     context: &str,
     policy: &upload_policy::HostileFilePolicy,
 ) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    // Mirror `validate_upload`: only a zip package has OOXML parts. Markdown
-    // and JSON decks are plain text and must not be parsed as a zip.
+    // Mirror `validate_upload`: only a zip package has OOXML parts.
     let is_package = filename
         .rsplit('.')
         .next()
@@ -110,29 +110,55 @@ fn storage_rejection(error: &str, context: &str) -> (StatusCode, Json<serde_json
 /// the presentation metadata row on some paths (or with the failure only
 /// logged), so `/api/slides/list` stayed empty and no notice reached the
 /// caller. Both the new-deck path and the re-opened-Drive-source path now call
-/// this function, which writes the JSON row first, then the sanitized PPTX,
-/// and attaches the security notice to the returned presentation.
+/// this function. #3576 — on a new deck the package is written first and the
+/// metadata row second; if the row fails, the package is removed so a failed
+/// import leaves nothing behind. A re-opened deck keeps its existing row.
 async fn persist_import<D: DriveOps>(
     drive: Option<&D>,
     user_id: &str,
     presentation: &Presentation,
     pptx_bytes: Option<&[u8]>,
     notices: Vec<crate::import_notice::SecurityNotice>,
+    create: bool,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     if let Some(drive) = drive {
-        save_presentation_to_drive(drive, user_id, presentation)
-            .await
-            .map_err(|error| {
+        if create {
+            if let Some(bytes) = pptx_bytes {
+                save_presentation_pptx(drive, user_id, &presentation.id, bytes)
+                    .await
+                    .map_err(|error| {
+                        log::error!("botslides::import: package save failed: {error}");
+                        storage_rejection(&error, "botslides::handlers::import::package")
+                    })?;
+            }
+            if let Err(error) = save_presentation_to_drive(drive, user_id, presentation).await {
+                if pptx_bytes.is_some() {
+                    let path = crate::storage::get_presentation_pptx_path(user_id, &presentation.id);
+                    if let Err(cleanup) = drive.delete_object("gbo", &path).await {
+                        log::warn!("botslides::import: could not remove partial {path}: {cleanup}");
+                    }
+                }
                 log::error!("botslides::import: metadata save failed: {error}");
-                storage_rejection(&error, "botslides::handlers::import::metadata")
-            })?;
-        if let Some(bytes) = pptx_bytes {
-            save_presentation_pptx(drive, user_id, &presentation.id, bytes)
+                return Err(storage_rejection(
+                    &error,
+                    "botslides::handlers::import::metadata",
+                ));
+            }
+        } else {
+            save_presentation_to_drive(drive, user_id, presentation)
                 .await
                 .map_err(|error| {
-                    log::error!("botslides::import: package save failed: {error}");
-                    storage_rejection(&error, "botslides::handlers::import::package")
+                    log::error!("botslides::import: metadata save failed: {error}");
+                    storage_rejection(&error, "botslides::handlers::import::metadata")
                 })?;
+            if let Some(bytes) = pptx_bytes {
+                save_presentation_pptx(drive, user_id, &presentation.id, bytes)
+                    .await
+                    .map_err(|error| {
+                        log::error!("botslides::import: package save failed: {error}");
+                        storage_rejection(&error, "botslides::handlers::import::package")
+                    })?;
+            }
         }
     }
     crate::import_notice::with_notices(presentation, notices)
@@ -202,16 +228,10 @@ pub async fn handle_import_presentation<D: DriveOps>(
         )
     })?;
 
-    // #2530 — pure, env-configurable budget check before any converter
-    // materialises the deck. Only the byte length is known at this point; the
-    // slide count is checked again inside `load_pptx` once the package order
-    // has been read.
-    let budget = crate::handlers::admission::import_budget(WorkClass::SlidesImport);
-    if let Err(error) = budget.check(ImportSize {
-        bytes: bytes.len() as u64,
-        ..ImportSize::default()
-    }) {
-        log::warn!("botslides::import: budget refused: {}", error.code());
+    // #3576 — shared size/count/time gate; `load_pptx` re-checks the slide count.
+    let guard = ImportGuard::new(DocumentImportKind::Slides);
+    if let Err(error) = guard.check_bytes(bytes.len() as u64) {
+        log::warn!("botslides::import: import gate refused: {}", error.code());
         return Err((error.status_code(), Json(error.json_body())));
     }
 
@@ -384,23 +404,42 @@ pub async fn handle_import_presentation<D: DriveOps>(
                 _ => None,
             };
             presentation = existing;
+            if let Err(error) = guard.check_time() {
+                log::warn!(
+                    "botslides::import: time budget refused after {} ms: {}",
+                    guard.elapsed_ms(),
+                    error.code()
+                );
+                return Err((error.status_code(), Json(error.json_body())));
+            }
             return persist_import(
                 state.drive.as_ref(),
                 &user_id,
                 &presentation,
                 stored_pptx,
                 notices,
+                false,
             )
             .await;
         }
     }
 
+    // #3576 — fail closed when the parse overran its budget.
+    if let Err(error) = guard.check_time() {
+        log::warn!(
+            "botslides::import: time budget refused after {} ms: {}",
+            guard.elapsed_ms(),
+            error.code()
+        );
+        return Err((error.status_code(), Json(error.json_body())));
+    }
     persist_import(
         state.drive.as_ref(),
         &user_id,
         &presentation,
         pptx_bytes,
         notices,
+        true,
     )
     .await
 }

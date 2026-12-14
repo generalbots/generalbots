@@ -19,4 +19,3 @@ pub const MAX_ARCHIVE_UNCOMPRESSED_BYTES: u64 = 1024 * 1024 * 1024;
 pub fn inspect_archive(data: &[u8]) -> Result<(), UploadError> {
     crate::upload_hostile::inspect_hostile_upload(data).map(|_| ())
 }
-

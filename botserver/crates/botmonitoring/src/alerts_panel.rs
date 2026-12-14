@@ -14,9 +14,18 @@ pub async fn alert_summary<S: MonitoringState>(State(state): State<Arc<S>>) -> H
     let collector = state.metrics_collector();
     let alerts = collector.get_active_alerts().await;
 
-    let critical = alerts.iter().filter(|a| a.severity == AlertSeverity::Critical).count();
-    let warning = alerts.iter().filter(|a| a.severity == AlertSeverity::Warning).count();
-    let info = alerts.iter().filter(|a| a.severity == AlertSeverity::Info).count();
+    let critical = alerts
+        .iter()
+        .filter(|a| a.severity == AlertSeverity::Critical)
+        .count();
+    let warning = alerts
+        .iter()
+        .filter(|a| a.severity == AlertSeverity::Warning)
+        .count();
+    let info = alerts
+        .iter()
+        .filter(|a| a.severity == AlertSeverity::Info)
+        .count();
 
     Html(format!(
         r##"<span class="summary-item critical">{critical} Critical</span>

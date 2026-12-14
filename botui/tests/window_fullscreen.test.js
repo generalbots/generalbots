@@ -111,6 +111,7 @@ wm.activeWindowId = "chat";
 wm.focus = (id) => { wm.activeWindowId = id; };
 
 function apiPath() {
+  delete sandbox.window.GBTAURI;
   delete sandbox.window.__TAURI__;
 }
 
@@ -152,7 +153,7 @@ wm.toggleFullscreen("chat");
 
 
 const osCalls = [];
-sandbox.window.__TAURI__ = {
+sandbox.window.GBTAURI = {
   window: {
     getCurrentWindow: () => ({
       setFullscreen: (value) => { osCalls.push(value); return Promise.resolve(); },

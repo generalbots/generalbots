@@ -118,6 +118,10 @@
         <div class="gb-mig-actions">
           <button class="gb-mig-btn" type="button" data-action="map-selected" data-i18n="migration-map-selected">Map selected</button>
           <button class="gb-mig-btn" type="button" data-action="skip-selected" data-i18n="migration-skip-selected">Skip selected</button>
+          <button class="gb-mig-btn" type="button" data-action="review-changes" aria-keyshortcuts="R">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h7"/></svg>
+            <span data-i18n="migration-review-changes">Review changes</span>
+          </button>
           <button class="gb-mig-btn" type="button" data-action="export-map" data-i18n="migration-export-map">Export map</button>
           <button class="gb-mig-btn" type="button" data-action="save-map" data-i18n="migration-save-map">Save map</button>
         </div>
@@ -135,6 +139,38 @@
       </div>
 
       <div class="gb-mig-banner" data-import-summary role="status" aria-live="polite" hidden></div>
+      <div class="gb-mig-banner" data-map-summary role="status" aria-live="polite"></div>
+
+      <div class="gb-mig-card gb-mig-plan-review" data-plan-review tabindex="-1">
+        <div class="gb-mig-card-head">
+          <h2 data-i18n="migration-plan-review-title">Plan review</h2>
+          <span class="gb-mig-pill" data-plan-validation data-i18n="migration-plan-validation-none">Not validated</span>
+        </div>
+        <div class="gb-mig-stats">
+          <div class="gb-mig-stat">
+            <span class="gb-mig-stat-label" data-i18n="migration-plan-source">Source inventory</span>
+            <span class="gb-mig-stat-value" data-plan-source data-i18n="migration-plan-source-empty">No inventory snapshot loaded.</span>
+          </div>
+          <div class="gb-mig-stat">
+            <span class="gb-mig-stat-label" data-i18n="migration-plan-mapping">Destination mapping</span>
+            <span class="gb-mig-stat-value" data-plan-mapping>—</span>
+          </div>
+          <div class="gb-mig-stat">
+            <span class="gb-mig-stat-label" data-i18n="migration-plan-revision">Plan revision</span>
+            <span class="gb-mig-stat-value" data-plan-revision>—</span>
+          </div>
+          <div class="gb-mig-stat">
+            <span class="gb-mig-stat-label" data-i18n="migration-plan-scope">Scope</span>
+            <span class="gb-mig-stat-value" data-plan-scope>—</span>
+          </div>
+        </div>
+        <p class="gb-mig-note" data-plan-changes data-i18n="migration-plan-no-changes">No mapping change since the last save.</p>
+        <p class="gb-mig-note" data-plan-unresolved role="status" aria-live="polite"></p>
+        <div class="gb-mig-actions">
+          <button class="gb-mig-btn" type="button" data-action="plan-explain"
+            data-i18n="migration-chat-explain">Explain this mapping warning</button>
+        </div>
+      </div>
 
       <div class="gb-mig-split">
         <div class="gb-mig-card">
@@ -180,6 +216,14 @@
 
       <div class="gb-mig-card">
         <div class="gb-mig-card-head">
+          <h2 data-i18n="migration-plan-changes">Change summary</h2>
+          <span class="gb-mig-pill" data-dryrun-mode data-i18n="migration-dryrun-mode">Dry run — nothing is written</span>
+        </div>
+        <p class="gb-mig-note" data-dryrun-changes></p>
+      </div>
+
+      <div class="gb-mig-card">
+        <div class="gb-mig-card-head">
           <h2 data-i18n="migration-dryrun-estimate">Estimate</h2>
           <span data-report-signature class="gb-mig-mono"></span>
         </div>
@@ -215,6 +259,7 @@
 <script src="/suite/migration/modules/03b_inventory_export.js"></script>
 <script src="/suite/migration/modules/04_mapping.js"></script>
 <script src="/suite/migration/modules/04b_mapping_actions.js"></script>
+<script src="/suite/migration/modules/04c_mapping_review.js"></script>
 <script src="/suite/migration/modules/05_dryrun.js"></script>
 <script src="/suite/migration/modules/06_events.js"></script>
 <script src="/suite/migration/modules/07_exec_preview.js"></script>

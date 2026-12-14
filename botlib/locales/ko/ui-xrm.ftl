@@ -365,3 +365,48 @@ xrm-task-open-failed = 브라우저를 열 수 없습니다
 xrm-task-no-url = 이 작업에는 URL이 없습니다
 xrm-task-no-run = 이 작업에는 채우기 실행이 없습니다
 xrm-task-record-failed = 결과를 기록할 수 없습니다
+xrm-task-fill-submit = 작성 후 제출
+xrm-task-submit-confirm = 페이지를 작성하고 브라우저에서 제출할까요? 먼저 동의를 확인하세요.
+xrm-task-submit-blocked = 이 양식은 아직 제출할 수 없습니다
+xrm-task-no-submit-control = 제출 버튼을 찾을 수 없습니다
+xrm-task-fill-failed = 양식을 작성하지 못했습니다
+xrm-task-submit-failed = 양식을 제출하지 못했습니다
+xrm-task-no-session = 먼저 브라우저에서 양식을 여세요
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = 스테이지로 이동
+xrm-move-from = 이동 전
+xrm-move-to = 이동 후
+xrm-move-value = 거래 금액
+xrm-move-probability = 성사 확률
+xrm-move-expected-close = 예상 종료
+xrm-move-forecast-change = 예측 변화
+xrm-move-no-date = 설정 안 됨
+xrm-move-email = 이메일
+xrm-move-email-subject = {$deal} 후속 조치
+xrm-move-confirm = 거래 이동
+xrm-move-moving = 이동 중…
+xrm-move-saved = {$stage}(으)로 이동됨
+xrm-move-failed = 이동이 저장되지 않았습니다. 권한을 확인하고 다시 시도하세요.
+xrm-move-required = 필수 항목
+xrm-move-missing = 필수 항목 누락: {$fields}
+xrm-move-preview-failed = 미리보기를 사용할 수 없습니다. 다시 시도하세요.
+xrm-move-same-stage = 이미 이 스테이지에 있습니다
+
+# #3604 — 일괄 선택 범위를 명시
+bulk-select-page = 이 페이지 선택
+bulk-clear-selection = 선택 지우기
+bulk-scope-none = 선택된 행 없음
+bulk-scope-page = 이 페이지에서 {$count}개 선택됨
+bulk-scope-mixed = {$count}개 선택됨, 이 페이지 밖 {$offPage}개
+bulk-selected-page = 이 페이지에서 {$count}개 행 선택됨
+bulk-cleared = 선택을 지웠습니다
+bulk-scope-filter-cleared = 필터가 변경되었습니다. 선택을 지웠습니다 — 작업 전에 새 행을 검토하세요.
+bulk-preview-delete = 선택한 {$count}개 레코드를 삭제할까요? {$offPage}개는 현재 페이지 밖에 있습니다. 이 작업은 되돌릴 수 없습니다.
+bulk-result-summary = 성공 {$succeeded}, 건너뜀 {$skipped}, 실패 {$failed}.
+bulk-retry-failed = 실패한 {$count}개 다시 시도
+xrm-move-chat = 최근 활동을 요약하고 다음 후속 조치를 제안하세요.
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

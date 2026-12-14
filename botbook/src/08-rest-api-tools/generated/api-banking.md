@@ -2,7 +2,7 @@
 
 # API / banking
 
-26 routes in the `banking` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+27 routes in the `banking` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -23,6 +23,7 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/banking/platforms/:param/sync` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | POST | `/api/banking/reconcile` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | POST | `/api/banking/reconcile/match` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
+| GET | `/api/banking/reconcile/matches` | schema not modeled | no | `botserver/crates/botbanking/src/routes.rs` |
 | GET | `/api/banking/reconcile/pairs` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | GET | `/api/banking/reports` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | POST | `/api/banking/reports/generate` | schema not modeled | no | `botserver/crates/botbanking/src/routes.rs` |

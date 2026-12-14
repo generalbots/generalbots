@@ -22,7 +22,11 @@ impl PathGuard {
         }
 
         if path_str.len() > self.config.max_path_length {
-            warn!(path_len = path_str.len(), max = self.config.max_path_length, "Path too long");
+            warn!(
+                path_len = path_str.len(),
+                max = self.config.max_path_length,
+                "Path too long"
+            );
             return Err(PathGuardError::PathTooLong);
         }
 
@@ -100,7 +104,12 @@ impl PathGuard {
                 }
             }
 
-            if self.config.denied_extensions.iter().any(|e| e.to_lowercase() == ext_str) {
+            if self
+                .config
+                .denied_extensions
+                .iter()
+                .any(|e| e.to_lowercase() == ext_str)
+            {
                 warn!(path = %path_str, extension = %ext_str, "Extension is denied");
                 return Err(PathGuardError::InvalidExtension);
             }
@@ -183,14 +192,20 @@ impl PathGuard {
         Ok(full_path)
     }
 
-    pub fn validate_and_resolve(&self, base: &Path, path: &Path) -> Result<PathBuf, PathGuardError> {
+    pub fn validate_and_resolve(
+        &self,
+        base: &Path,
+        path: &Path,
+    ) -> Result<PathBuf, PathGuardError> {
         let validated = self.validate(path)?;
         let full_path = base.join(&validated);
 
         if !self.config.allowed_roots.is_empty() {
-            let is_within_root = self.config.allowed_roots.iter().any(|root| {
-                full_path.starts_with(root)
-            });
+            let is_within_root = self
+                .config
+                .allowed_roots
+                .iter()
+                .any(|root| full_path.starts_with(root));
             if !is_within_root {
                 warn!(
                     path = %full_path.display(),
@@ -243,24 +258,8 @@ pub fn is_rooted(path: &Path) -> bool {
 }
 pub(super) fn has_dangerous_patterns(name: &str) -> bool {
     let dangerous = [
-        "..",
-        "...",
-        "~",
-        "$",
-        "`",
-        "|",
-        ";",
-        "&",
-        "<",
-        ">",
-        "\\",
-        "%00",
-        "%2e",
-        "%2f",
-        "%5c",
-        "\r",
-        "\n",
-        "\t",
+        "..", "...", "~", "$", "`", "|", ";", "&", "<", ">", "\\", "%00", "%2e", "%2f", "%5c",
+        "\r", "\n", "\t",
     ];
 
     for pattern in &dangerous {
@@ -296,9 +295,8 @@ pub fn sanitize_filename(name: &str) -> String {
     }
 
     let reserved = [
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
 
     let upper = sanitized.to_uppercase();

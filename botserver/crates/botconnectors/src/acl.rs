@@ -62,6 +62,7 @@ fn acl_allows(acl: &Value, principals: &[String]) -> bool {
 pub fn search_visible(
     conn: &mut PgConnection,
     user_id: Uuid,
+    org_id: Uuid,
     q: &str,
     sources: Option<Vec<String>>,
     limit: i64,
@@ -76,7 +77,8 @@ pub fn search_visible(
     let sql = build_search_sql(&kinds);
     let query = diesel::sql_query(sql)
         .bind::<diesel::sql_types::Text, _>(&pattern)
-        .bind::<diesel::sql_types::BigInt, _>(prefilter_limit);
+        .bind::<diesel::sql_types::BigInt, _>(prefilter_limit)
+        .bind::<diesel::sql_types::Uuid, _>(org_id);
 
     let candidates: Vec<ItemRow> = query
         .load(conn)
@@ -112,7 +114,8 @@ fn build_search_sql(kinds: &[String]) -> String {
     format!(
         "SELECT i.* FROM indexed_items i \
          JOIN connector_connections c ON c.id = i.connection_id \
-         WHERE i.deleted_at IS NULL AND c.status = 'connected'{kind_filters} \
+         WHERE i.deleted_at IS NULL AND c.status = 'connected' \
+           AND c.org_id = $3{kind_filters} \
            AND (i.title ILIKE $1 OR i.body_tsv ILIKE $1) \
          ORDER BY i.updated_at DESC LIMIT $2"
     )
@@ -145,7 +148,19 @@ mod tests {
     fn denies_empty_acl_by_default() {
         assert!(!acl_allows(&serde_json::json!([]), &principals()));
         assert!(!acl_allows(&serde_json::json!(null), &principals()));
-        assert!(!acl_allows(&serde_json::Value::String("user:x".to_string()), &principals()));
+        assert!(!acl_allows(
+            &serde_json::Value::String("user:x".to_string()),
+            &principals()
+        ));
+    }
+
+    #[test]
+    fn search_sql_is_bound_to_the_caller_workspace() {
+        // #3580 — the indexed item inherits the connection's workspace, so the
+        // prefilter must carry the caller's org instead of searching every
+        // tenant's connectors.
+        let sql = build_search_sql(&[]);
+        assert!(sql.contains("c.org_id = $3"), "got: {sql}");
     }
 
     #[test]

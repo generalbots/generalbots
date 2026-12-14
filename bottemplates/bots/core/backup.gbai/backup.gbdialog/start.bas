@@ -1,7 +1,7 @@
-ADD TOOL "backup-to-server"
-ADD TOOL "restore-file"
-ADD TOOL "list-archived"
-ADD TOOL "cleanup-old"
+USE TOOL "backup-to-server"
+USE TOOL "restore-file"
+USE TOOL "list-archived"
+USE TOOL "cleanup-old"
 
 CLEAR SUGGESTIONS
 

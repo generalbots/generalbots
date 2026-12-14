@@ -56,19 +56,28 @@
     };
 
     function showSection(sectionId, element) {
+        var targetSection = document.getElementById(sectionId + '-section');
+        // #3363 — a nav entry that opens a window (About) has no section; do
+        // not throw or blank the panel when a caller still invokes this.
+        if (!targetSection) return false;
         document.querySelectorAll('.settings-section').forEach(section => {
             section.classList.remove('active');
         });
 
-        document.getElementById(sectionId + '-section').classList.add('active');
+        targetSection.classList.add('active');
 
         document.querySelectorAll('.nav-item').forEach(item => {
             item.classList.remove('active');
         });
         element.classList.add('active');
 
+        // #3363 — settings-nav.js already closes the drawer from its capture
+        // listener and moves focus to the section heading. Toggling here ran
+        // after that and reopened the drawer, covering the panel the user had
+        // just chosen. On compact layouts ask the owner module to close.
         if (window.innerWidth <= 768) {
-            toggleSettingsSidebar();
+            if (window.GBSettingsDrawer) window.GBSettingsDrawer.close(false);
+            else toggleSettingsSidebar();
         }
 
         return false;

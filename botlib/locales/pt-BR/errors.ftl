@@ -410,3 +410,12 @@ error-goals-automation-forbidden = Apenas o responsável por este resultado-chav
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = Não existe uma conta com esse e-mail neste espaço de trabalho.
 error-collab-recipient-outside-workspace = Essa conta pertence a outro espaço de trabalho.
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = Esta conversa não está aguardando um atendente.
+error-attendance-already-claimed = Outro atendente já assumiu esta conversa.
+error-attendance-queue-empty = Não há conversas aguardando na fila.
+error-attendance-unavailable = A fila de atendimento está indisponível no momento. Tente novamente.
+error-attendance-join-required = Entre como atendente antes de assumir esta conversa.
+error-attendance-not-owner = Esta conversa pertence a outro atendente.
+error-attendance-agent-not-found = Esse atendente não entrou no console.

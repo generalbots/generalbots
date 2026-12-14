@@ -37,6 +37,7 @@ const Spotlight = (() => {
       setTimeout(() => input.focus(), 30);
       input.addEventListener("input", () => search(input.value));
       input.addEventListener("keydown", (e) => {
+        if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { dialog: true, editor: true })) return;
         if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
         else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
         else if (e.key === "Enter") { e.preventDefault(); run(); }
@@ -74,7 +75,13 @@ const Spotlight = (() => {
     index = 0;
 
     const apps = window.APPS_REGISTRY || [];
+    const WM = window.__GBWindowManager || {};
     apps.forEach((a) => {
+      // #3377/#3378/#3436 — spotlight is app discovery.
+      if (a.internal === true || a.launcher_visibility === "internal") return;
+      if (a.admin === true || a.launcher_visibility === "admin") {
+        if (!(WM.canSeeAdminApps && WM.canSeeAdminApps())) return;
+      }
       const title = window.gbAppTitle ? window.gbAppTitle(a) : a.title;
       const desc = window.gbAppDesc ? window.gbAppDesc(a) : a.description || "";
       const haystack = title + " " + a.title + " " + a.category + " " + desc;
@@ -87,8 +94,8 @@ const Spotlight = (() => {
       results.push({
         kind: "goal",
         id: "goal",
-        title: tr("spotlight-goal", "Run goal: “{goal}”", { goal: q.trim().substring(0, 60) }),
-        subtitle: tr("spotlight-goal-subtitle", "Concierge · plan & execute across apps"),
+        title: tr("spotlight-goal", "Plan goal in Chat: “{goal}”", { goal: q.trim().substring(0, 60) }),
+        subtitle: tr("spotlight-goal-subtitle", "Concierge · plan a goal in Chat"),
         icon: '<path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/>',
         color: "#84d669",
         goal: q.trim(),
@@ -127,10 +134,26 @@ const Spotlight = (() => {
     if (!r) return;
     close();
     if (r.kind === "goal") {
-      if (window.AgentExecutor && r.goal) window.AgentExecutor.execute(r.goal);
+      // #3542 — the retired endpoint is never called. The goal becomes a
+      // reviewed Chat draft; nothing is sent or executed from search.
+      if (r.goal && window.GBEntityChat && typeof window.GBEntityChat.planGoal === "function") {
+        window.GBEntityChat.planGoal(r.goal);
+        return;
+      }
+      if (window.GBToasts) {
+        window.GBToasts.show(tr("chat-title", "Chat"), tr("chat-plan-goal-unavailable",
+          "Goal planning is unavailable in Chat right now. Your draft was kept."), "warning");
+      }
       return;
     }
     if (window.WindowManager) {
+      // #3555 — search results use the same resolver as the launcher, so a
+      // compatibility id (aliases, removed, host-only) reaches its surviving
+      // surface instead of a raw partial request.
+      if (typeof window.WindowManager.openDeepLink === "function") {
+        window.WindowManager.openDeepLink(r.id, {});
+        return;
+      }
       window.WindowManager.open(r.id, r.title, "");
       const sep = r.url.indexOf("?") === -1 ? "?" : "&";
       fetch(r.url + sep + "_=" + Date.now())

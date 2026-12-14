@@ -1,10 +1,11 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/integrations/integrations.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-controls.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-catalog.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-panel.css">
-<link rel="stylesheet" href="/suite/integrations/integrations-detail-content.css">
-<link rel="stylesheet" href="/suite/integrations/integrations-responsive.css">
+<link rel="stylesheet" href="/suite/integrations/integrations-detail-content.css?v=2">
+<link rel="stylesheet" href="/suite/integrations/integrations-responsive.css?v=2">
 <link rel="stylesheet" href="/suite/integrations/integrations-sources.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-files.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-jobs.css"><link rel="stylesheet" href="/suite/integrations/integrations-jobs-form.css">
@@ -27,33 +28,45 @@
                     <span class="integrations-health-dot" aria-hidden="true"></span>
                     <span data-catalog-health-text data-i18n="integrations-loading-catalog">Loading catalog</span>
                 </span>
+                <button class="integrations-button integrations-button-subtle gb-entity-chat-trigger" type="button" id="integrations-ask-chat"
+                        data-i18n="integrations-ask-chat" data-i18n-aria-label="integrations-ask-chat">What does this connector need?</button>
                 <button class="integrations-button integrations-button-subtle" type="button" data-action="refresh" data-i18n="action-refresh">
                     Refresh
                 </button>
             </div>
         </header>
 
+        <p class="integrations-oauth-notice" data-oauth-notice hidden role="status" aria-live="polite"></p>
+
         <nav class="integrations-navigation" data-tour="integrations.tabs" aria-label="Integration views" data-i18n-aria-label="integrations-integration-views-aria-label">
             <div class="integrations-tabs" role="tablist" aria-label="Integration views" data-i18n-aria-label="integrations-integration-views-aria-label">
                 <button class="integrations-tab" type="button" role="tab" data-tab="explore"
+                    id="integrations-tab-explore" aria-controls="integrations-panel-explore"
                     aria-selected="true" tabindex="0" data-i18n="integrations-explore-tab">Explore</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="connected"
+                    id="integrations-tab-connected" aria-controls="integrations-panel-connected"
                     aria-selected="false" tabindex="-1" data-i18n="status-connected">Connected</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="files"
+                    id="integrations-tab-files" aria-controls="integrations-panel-files"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-files-tab">Files</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="automations"
+                    id="integrations-tab-automations" aria-controls="integrations-panel-automations"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-automations-tab">Automations</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="jobs"
+                    id="integrations-tab-jobs" aria-controls="integrations-panel-jobs"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-jobs-tab">Jobs</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="sources"
+                    id="integrations-tab-sources" aria-controls="integrations-panel-sources"
                     aria-selected="false" tabindex="-1" data-i18n="dashboards-data-sources">Data Sources</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="provider-source"
+                    id="integrations-tab-provider-source" aria-controls="integrations-panel-provider-source"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-catalog-source-tab">Catalog source</button>
             </div>
         </nav>
 
         <main class="integrations-main">
-            <section class="integrations-panel" role="tabpanel" data-panel="explore">
+            <section class="integrations-panel" role="tabpanel" data-panel="explore"
+                id="integrations-panel-explore" aria-labelledby="integrations-tab-explore" tabindex="0">
                 <div class="integrations-toolbar">
                     <label class="integrations-search">
                         <span class="integrations-control-label" data-i18n="integrations-search-providers-actions">Search providers and actions</span>
@@ -71,14 +84,17 @@
                             <button type="button" data-status="all" aria-pressed="true" data-i18n="label-all">All</button>
                             <button type="button" data-status="must" aria-pressed="false" data-i18n="integrations-availability-must">Must</button>
                             <button type="button" data-status="available" aria-pressed="false" data-i18n="status-available">Available</button>
+                            <button type="button" data-status="connected" aria-pressed="false" data-i18n="status-connected">Connected</button>
                         </div>
                     </fieldset>
                 </div>
 
                 <div class="integrations-category-row" data-category-filters role="tablist"
+                    id="integrations-category-tabs"
                     aria-label="Integration categories" data-i18n-aria-label="integrations-integration-categories-aria-label" aria-busy="true"></div>
 
-                <div data-category-panel role="tabpanel">
+                <div data-category-panel role="tabpanel" id="integrations-category-panel" tabindex="0"
+                    aria-label="Integration categories" data-i18n-aria-label="integrations-integration-categories-aria-label">
                     <div class="integrations-results-bar">
                         <p class="integrations-result-status" data-result-status role="status" aria-live="polite" data-i18n="integrations-loading-providers">
                             Loading providers
@@ -94,7 +110,8 @@
                 </div>
             </section>
 
-            <section class="integrations-panel" role="tabpanel" data-panel="connected" hidden>
+            <section class="integrations-panel" role="tabpanel" data-panel="connected" hidden
+                id="integrations-panel-connected" aria-labelledby="integrations-tab-connected" tabindex="0">
                 <div class="integrations-section-heading">
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-runtime-inventory-eyebrow">Runtime inventory</p>
@@ -128,7 +145,8 @@
                 </p>
                 <div class="integrations-connected" data-connected-view aria-busy="true"></div>
             </section>
-            <section class="integrations-panel" role="tabpanel" data-panel="automations" hidden>
+            <section class="integrations-panel" role="tabpanel" data-panel="automations" hidden
+                id="integrations-panel-automations" aria-labelledby="integrations-tab-automations" tabindex="0">
                 <div class="integrations-section-heading">
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-scheduled-execution-eyebrow">Scheduled execution</p>
@@ -165,7 +183,8 @@
                 <div data-automations-view aria-busy="true"></div>
             </section>
 
-            <section class="integrations-panel" role="tabpanel" data-panel="files" hidden>
+            <section class="integrations-panel" role="tabpanel" data-panel="files" hidden
+                id="integrations-panel-files" aria-labelledby="integrations-tab-files" tabindex="0">
                 <div class="integrations-section-heading">
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-files-eyebrow">Provider files</p>
@@ -289,7 +308,8 @@
                 <div class="integrations-files-jobs" data-files-jobs role="status" aria-live="polite" hidden></div>
             </section>
 
-            <section class="integrations-panel" role="tabpanel" data-panel="jobs" hidden>
+            <section class="integrations-panel" role="tabpanel" data-panel="jobs" hidden
+                id="integrations-panel-jobs" aria-labelledby="integrations-tab-jobs" tabindex="0">
                 <div class="integrations-section-heading">
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-jobs-eyebrow">Bridge jobs</p>
@@ -383,7 +403,8 @@
                 </form>
             </section>
 
-            <section class="integrations-panel" role="tabpanel" data-panel="sources" hidden>
+            <section class="integrations-panel" role="tabpanel" data-panel="sources" hidden
+                id="integrations-panel-sources" aria-labelledby="integrations-tab-sources" tabindex="0">
                 <div class="integrations-section-heading">
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-inbound-ingestion-eyebrow">Inbound ingestion</p>
@@ -399,7 +420,8 @@
                 <div data-sources-view aria-busy="true"></div>
             </section>
 
-            <section class="integrations-panel" role="tabpanel" data-panel="provider-source" hidden>
+            <section class="integrations-panel" role="tabpanel" data-panel="provider-source" hidden
+                id="integrations-panel-provider-source" aria-labelledby="integrations-tab-provider-source" tabindex="0">
                 <div class="integrations-section-heading">
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-catalog-source-eyebrow">Catalog provenance</p>
@@ -420,11 +442,12 @@
     <div class="integrations-detail-layer" data-detail-layer hidden aria-hidden="true">
         <button class="integrations-detail-backdrop" type="button" data-action="close-details"
             tabindex="-1" aria-hidden="true"></button>
-        <aside class="integrations-detail-panel" data-detail-panel role="dialog" aria-modal="true" tabindex="-1">
+        <aside class="integrations-detail-panel" data-detail-panel role="dialog"
+            id="integrations-detail-panel" aria-labelledby="integrations-detail-title" tabindex="-1">
             <header class="integrations-detail-header">
                 <div>
                     <p class="integrations-eyebrow" data-i18n="integrations-provider-detail-eyebrow">Provider detail</p>
-                    <h2 data-detail-title data-i18n="integrations-integration-details-title">Integration details</h2>
+                    <h2 data-detail-title id="integrations-detail-title" data-i18n="integrations-integration-details-title">Integration details</h2>
                 </div>
                 <button class="integrations-close-button" type="button" data-action="close-details"
                     aria-label="Close integration details" data-i18n-aria-label="integrations-close-details-aria-label" data-i18n="action-close">Close</button>
@@ -438,16 +461,19 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<div id="integrations-chat-host" class="integrations-chat-host" aria-live="polite"></div>
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/integrations/modules/02_source_kind.js"></script>
-<script src="/suite/integrations/modules/01_state.js?v=2"></script>
+<script src="/suite/integrations/modules/01_state.js?v=3"></script>
 <script src="/suite/integrations/modules/01b_clipboard.js"></script>
-<script src="/suite/integrations/modules/02_render.js?v=3"></script>
+<script src="/suite/integrations/modules/02_render.js?v=4"></script>
 <script src="/suite/integrations/modules/02a_render_test_cell.js?v=1"></script>
 <script src="/suite/integrations/modules/03_details_fields.js?v=4"></script>
 <script src="/suite/integrations/modules/03b_connect_form.js?v=2"></script>
-<script src="/suite/integrations/modules/03_details_panel.js?v=3"></script>
-<script src="/suite/integrations/modules/04_events_a.js?v=9"></script>
-<script src="/suite/integrations/modules/04_events_b.js?v=7"></script>
+<script src="/suite/integrations/modules/03c_setup_guide.js?v=2"></script>
+<script src="/suite/integrations/modules/03_details_panel.js?v=4"></script>
+<script src="/suite/integrations/modules/04_events_a.js?v=11"></script>
+<script src="/suite/integrations/modules/04_events_b.js?v=8"></script>
 <script src="/suite/integrations/modules/05_runner.js?v=2"></script>
 <script src="/suite/integrations/modules/05b_runner_execute.js?v=1"></script>
 <script src="/suite/integrations/modules/06_automations.js?v=2"></script>
@@ -461,7 +487,7 @@
 <script src="/suite/integrations/modules/09_connected_controls.js"></script>
 <script src="/suite/integrations/modules/09_sources_trust.js"></script>
 <script src="/suite/integrations/modules/10_files_state.js?v=3"></script>
-<script src="/suite/integrations/modules/10b_files_tree.js?v=2"></script>
+<script src="/suite/integrations/modules/10b_files_tree.js?v=3"></script>
 <script src="/suite/integrations/modules/10c_files_list.js?v=2"></script>
 <script src="/suite/integrations/modules/10d_files_preview.js?v=1"></script>
 <script src="/suite/integrations/modules/10e_files_destination.js?v=1"></script>

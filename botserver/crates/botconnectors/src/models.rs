@@ -12,6 +12,8 @@ pub struct ConnectionRow {
     pub id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub org_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    pub user_id: Option<Uuid>,
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub kind: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]

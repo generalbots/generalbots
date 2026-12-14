@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = Время
-app-clock-widget-desc = Настольные часы показывают местное время и дату.
 app-vibe-name = Вибрация
 app-vibe-desc = Генерационные агентские рабочие места для строителей и помощников.
 app-automations-name = Автоматизация
@@ -66,8 +64,6 @@ app-kyc-name = КИ
 app-kyc-desc = Знайте, что вы проверяете клиентов.
 app-fraud-name = Противоядие
 app-fraud-desc = Выявление мошенничества и управление им.
-app-compliance-name = Соблюдение
-app-compliance-desc = Сканирование соблюдения требований, журнал ревизии и доказательства.
 app-tax-name = Налог
 app-tax-desc = Бразильские налоговые документы: NF-e, NFS-e и CT-e.
 app-social-name = Социальные
@@ -108,8 +104,6 @@ app-clock-name = Часы
 app-clock-desc = Местное время и дата с показом часового пояса.
 app-calculator-name = Калькулятор
 app-calculator-desc = Базовый и научный калькулятор с преобразованием единиц и историей.
-app-concierge-name = Консьерж
-app-concierge-desc = ИИ консьерж: выполнение цели на естественном языке по каждому приложению.
 app-notes-name = Заметки
 app-notes-desc = Цветные липкие заметки, которые сохраняются на рабочем столе.
 app-photos-name = Фотографии
@@ -125,6 +119,11 @@ app-recycle-desc = Возвращать или постоянно удалять
 timer-mode-focus = Сфокусировать
 timer-mode-short-break = Короткий перерыв
 timer-mode-long-break = Долгий перерыв
+
+# Timer transitions (#3547)
+timer-transition-complete = {from} завершён — {to} готов
+timer-transition-away = {from} завершился, пока вас не было — {to} готов
+timer-ready-hint = Нажмите «Старт», когда будете готовы.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Научные
@@ -172,6 +171,24 @@ clock-tab-stopwatch = Стоп-кадр
 clock-tab-timer = Таймер
 weather-search-prompt = Ищите город, чтобы увидеть текущие условия.
 
+# weather search failure states (#3548)
+weather-searching = Поиск…
+weather-locating = Определение местоположения…
+weather-search-failed = Не удалось найти «{ $city }».
+weather-keeping-last = Показан последний подтверждённый прогноз для { $city }.
+weather-keeping-last-plain = Показан последний подтверждённый прогноз.
+weather-stale-notice = По состоянию на { $time } — не удалось обновить.
+weather-time-earlier = предыдущего посещения
+weather-offline-hint = Повторите попытку позже или найдите другой город.
+weather-location-unavailable = Местоположение недоступно — { $reason }.
+weather-location-timeout = время поиска местоположения истекло
+weather-location-denied = браузер отклонил запрос или не смог определить ваше местоположение
+weather-location-hint = введите название города
+weather-week-empty = Прогноз на неделю недоступен.
+weather-day-fallback = День { $day }
+weather-conditions-fallback = Текущие условия
+weather-current-location = Текущее местоположение
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Загрузка целей...
 
@@ -215,13 +232,10 @@ canvas-loading = Загрузка холста...
 canvas-unavailable = Недоступные консервы
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = Соблюдение стандарта ISO 27001
 
 # semantic i18n key (#2542)
-concierge-title = Консьерж
 
 # semantic i18n key (#2542)
-concierge-description = Опишите, что вы хотите — я спланирую и открою правильные приложения.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = Сохранить для управления
@@ -1216,7 +1230,6 @@ retail-placeholder-branch-name = В центре города
 retail-placeholder-discount = например 10% или 20 реалов
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = Например, подготовить отчет по МРС, запланировать встречу, проверить погоду...
 
 # semantic i18n key (#2542)
 browser-url-placeholder = Введите URL или поиск...
@@ -1320,8 +1333,8 @@ notes-empty-action = Создать первую ноту
 timer-time-up = Время вышло!
 app-preview-name = Просмотр
 app-preview-desc = Просмотр содержания перед публикацией.
-app-events-name = Мероприятия
-app-events-desc = Управление мероприятиями и расписанием.
+app-events-name = Поток событий (админ)
+app-events-desc = Административный поток событий: очередь недоставленных событий, результаты повтора и публикация событий.
 app-notepad-name = Примечание
 app-notepad-desc = Записи хранятся на месте на каждого пользователя.
 
@@ -1553,6 +1566,9 @@ timeclock-request-failed = Не удалось отправить запрос: 
 # #3362 — audit fixes
 plan-status-sync-failed = Синхронизация не удалась — сохранено только на этом устройстве
 o365-connect = Подключить
+o365-connecting = Подключение к o365…
+o365-redirecting = Перенаправление в Microsoft для авторизации…
+o365-not-configured = Microsoft 365 ещё не настроен для этого развёртывания.
 o365-disconnect = Отключить
 pos-tax-rate = Ставка налога (%)
 
@@ -1570,3 +1586,345 @@ brazil-validator-nfe-key = Ключ NFe
 brazil-service-unavailable = Налоговая служба не ответила. Ничего не отправлено.
 canvas-boot-error = Не удалось запустить холст.
 canvas-retry = Повторить
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = Приложение удалено
+app-removed-concierge = Concierge удалён. Попросите ассистента в Чате спланировать цель.
+app-removed-compliance = Compliance удалён. Данные аудита остаются доступны серверным функциям, которые их используют.
+app-admin-only-title = Только для администратора
+app-admin-only-body = Эта консоль доступна только учётным записям администратора.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Помощь с часовыми поясами
+clock-ask-title = Помощь с часовыми поясами
+clock-ask-question = Как изменить часовой пояс в Часах и как понять смещение относительно моего местного времени?
+clock-ask-context = Часы · {mode}
+clock-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спросить о часовых поясах.
+clock-lap = Круг {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Назначение: подпишите показанный документ, подтверждая, что вы его проверили.
+kyc-signature-instructions = Нарисуйте подпись в поле или используйте клавиатуру. Подпись привязывается только к той версии документа, которая показана на шаге проверки.
+kyc-signature-status-label = Статус подписи
+kyc-signature-status-ready = Готово — подпись ещё не записана.
+kyc-signature-status-drawing = Черновик создаётся — ничего не отправлено.
+kyc-signature-status-review = Требуется проверка — подтвердите точную версию документа перед подписанием.
+kyc-signature-status-submitting = Отправка подписи…
+kyc-signature-status-submitted = Подпись успешно отправлена.
+kyc-signature-status-error = Ничего не отправлено. Черновик сохранён; проверьте соединение и повторите попытку.
+kyc-signature-status-restored = Черновик восстановлен для этого документа — ничего не отправлено.
+kyc-signature-keyboard-help = Подпись с клавиатуры: установите фокус на поле, перемещайтесь стрелками, нажимайте пробел или Enter для добавления точки, Escape для завершения штриха и Backspace для отмены.
+kyc-signature-alt-summary = Одобренная альтернатива или подпись с помощью сотрудника
+kyc-signature-alt-body = Если политика допускает одобренную альтернативу, используйте метод, предоставленный вашей службой комплаенса. Ввод имени здесь не является подписью и никогда не снижает гарантии идентичности. Если вы не можете рисовать или использовать клавиатуру, запросите подпись с помощью сотрудника; документ остаётся неподписанным до завершения одобренного метода.
+kyc-signature-review-title = Проверка перед подписанием
+kyc-signature-review-hint = Подтвердите, что это именно та версия, которую вы собираетесь подписать. При отправке подпись будет привязана к этой версии.
+kyc-signature-review-document = Документ
+kyc-signature-review-revision = Версия
+kyc-signature-review-signer = Подписант
+kyc-signature-review-method = Метод
+kyc-signature-review-confirm = Я проверил эту точную версию документа и подтверждаю свою подпись.
+kyc-signature-review-back = Вернуться к подписанию
+kyc-signature-review-submit = Подтвердить и подписать
+kyc-signature-clear-confirm = Удалить черновик подписи? Он не был отправлен.
+kyc-signature-leave-confirm = Закрыть поле подписи? Черновик сохранится, ничего не будет отправлено.
+kyc-signature-draw-required = Добавьте подпись, прежде чем перейти к проверке.
+kyc-signature-no-document = Документ не выбран. Выберите документ, ожидающий подписи.
+kyc-signature-method-draw = Нарисована
+kyc-signature-method-keyboard = Клавиатура
+kyc-signature-method-mixed = Нарисована и клавиатура
+kyc-action-undo-signature = Отменить
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = Вычислений пока нет.
+calculator-edit-expression = Изменить это выражение
+calculator-insert-result = Вставить результат в позицию курсора
+calculator-clear-entry = Очистить ввод
+calculator-invalid = Это выражение нельзя вычислить. Измените его и попробуйте снова.
+calculator-explain = Объяснить
+calculator-explain-title = Объяснить это вычисление
+calculator-explain-question = Можете объяснить, как выполняется это вычисление?
+calculator-explain-context = Вычисление: {label}
+calculator-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы объяснить вычисление.
+
+# #3491-#3495: terminal find/tabs, preview siblings, memory review,
+# explorer destination preview/undo and editor change navigation.
+preview-toolbar-label = Навигация предпросмотра
+preview-previous = Назад
+preview-next = Далее
+preview-fit = Вписать
+preview-zoom-out = Уменьшить
+preview-zoom-in = Увеличить
+preview-open-in-app = Открыть в приложении
+preview-position = { $index } из { $total }
+preview-single-file = 1 файл
+preview-context-file = Файл: { $name }
+preview-ask-question = Что можно сделать с этим файлом?
+preview-stopped-watching = Наблюдение остановлено
+preview-up-to-date = Актуально
+preview-updated-watching = Обновлено · отслеживание изменений
+preview-failed = Ошибка предпросмотра: { $error }
+preview-saving = Сохранение в Drive…
+preview-saved = Сохранено в Drive
+preview-save-failed = Ошибка сохранения: { $error }
+preview-creating-link = Создание ссылки…
+preview-link-copied = Ссылка скопирована
+preview-link-manual = Ссылка готова — скопируйте вручную
+preview-link-ready = Ссылка готова
+preview-share-failed = Ошибка общего доступа: { $error }
+preview-download-failed = Ошибка загрузки: { $error }
+preview-open-app-failed = Не удалось открыть в приложении.
+preview-open-app-unavailable = Ни одно приложение не открывает файл; скачайте его.
+preview-loading = Загрузка…
+preview-load-failed = Не удалось загрузить файл. Данные предыдущего файла не показаны.
+preview-fallback-open-after-download = Предпросмотр недоступен; скачайте или откройте в приложении.
+preview-no-link = нет ссылки
+memory-filter-source = Источник
+memory-filter-all-sources = Все источники
+memory-filter-date = Дата
+memory-filter-any-date = Любая дата
+memory-filter-today = Сегодня
+memory-filter-7d = Последние 7 дней
+memory-filter-30d = Последние 30 дней
+memory-filter-all-kinds = Все
+memory-count-label = воспоминания
+memory-load-failed = Не удалось загрузить воспоминания. Это не пустой список; повторите попытку.
+memory-empty-filtered = Нет воспоминаний по этим фильтрам.
+memory-detail-empty = Выберите воспоминание для просмотра.
+memory-detail-content-label = Содержание воспоминания
+memory-before = До
+memory-after = После
+memory-forget-explain = «Забыть» удаляет воспоминание навсегда. Другие воспоминания и файлы не затрагиваются.
+memory-forget-confirm = Забыть это воспоминание
+memory-load-error = Ошибка загрузки воспоминаний: { $error }
+memory-content-required = Требуется содержание.
+memory-saved = Воспоминание сохранено.
+memory-save-failed = Ошибка сохранения: { $error }
+memory-saving = Сохранение…
+memory-export-failed = Не удалось экспортировать: { $error }
+memory-import-select-file = Сначала выберите файл JSON.
+memory-import-invalid-shape = Ожидался массив JSON или объект с массивом items.
+memory-import-invalid-file = Недопустимый файл: { $error }
+memory-import-failed = Не удалось импортировать: { $error }
+memory-forgetting = Удаление…
+memory-forgotten = Воспоминание забыто.
+memory-forget-failed = Не удалось забыть воспоминание: { $error }
+memory-pin = Закрепить
+memory-unpin = Открепить
+memory-pin-failed = Ошибка закрепления: { $error }
+memory-ask-question = Что можно делать с управлением воспоминаниями?
+memory-use-item-context = Использовать выбранное воспоминание как контекст
+memory-list-label = Список воспоминаний
+memory-detail-label = Детали воспоминания
+memory-privacy-body = воспоминания относятся к ветке рабочего пространства. Личные элементы видите только вы; общие — участники пространства.
+memory-import-file-label = JSON-файл (массив объектов с kind и content)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = Загрузка…
+o365-status-connected = Подключено
+o365-status-empty = Подключено · нет результатов
+o365-status-denied = Доступ запрещён
+o365-status-error = Не удалось загрузить
+o365-status-uninitialized = Ещё не проверено
+o365-refresh-scope = Обновить эту вкладку
+o365-permission-hint = Проверьте, что подключение рабочей области даёт доступ к этой службе, и повторите попытку.
+o365-stat-files-folder = Файлы в этой папке
+o365-help-setup = Помогите настроить эту службу
+o365-setup-title = Помогите настроить эту службу
+o365-setup-question = Помогите настроить эту службу и разобраться в её разрешениях.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе для помощи с настройкой.
+o365-status-not-connected = Не подключено
+o365-status-not-configured = Не настроено в этом развёртывании
+o365-status-reconnect = Требуется повторное подключение
+o365-status-not-synced = Не синхронизируется этим развёртыванием
+o365-status-unavailable = Недоступно
+o365-status-unknown = Статус недоступен
+o365-items-count = { $count } элементов
+o365-services-title = Сервисы
+o365-connect-hint = Подключите учётную запись Microsoft в настройках, чтобы синхронизировать этот сервис.
+o365-connect-hint-sharepoint = Подключите SharePoint в Drive › Внешние; разрешение на чтение сайтов запрашивается там.
+o365-reconnect-hint = Разрешение Microsoft истекло или отозвано. Подключите учётную запись заново.
+o365-not-configured-hint = В этом развёртывании не зарегистрирован клиент OAuth Microsoft. Обратитесь к администратору.
+o365-sync-error-hint = Последняя синхронизация не завершилась. Повторите попытку или подключите учётную запись заново.
+o365-sync-not-supported = Это развёртывание не синхронизирует этот сервис. Показаны только импортированные или созданные здесь элементы.
+o365-syncing = Синхронизация…
+o365-sync-failed = Синхронизация не завершилась. Проверьте подключение и повторите попытку.
+o365-sync-complete = Синхронизация завершена.
+o365-sync-frequency-updated = Частота синхронизации обновлена.
+o365-sync-setting-not-applied = Этот параметр недоступен для этого сервиса.
+
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = Заполнить
+sheet-fill-copy = Копировать
+sheet-fill-series = Ряд
+sheet-fill-protected = {count} защищённых
+sheet-fill-empty = Сначала выберите диапазон.
+sheet-fill-preview = {mode} до {range}
+sheet-fill-cells = {count} ячеек
+sheet-fill-applied = Заполнено: {range}.
+sheet-fill-down-copy = Заполнить вниз · копия
+sheet-fill-down-series = Заполнить вниз · ряд
+sheet-fill-right-copy = Заполнить вправо · копия
+sheet-fill-right-series = Заполнить вправо · ряд
+sheet-fill-hint = Выберите вариант, чтобы увидеть диапазон назначения.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Открыть
+store-action-enable = Включить
+store-action-request = Запросить доступ
+store-action-unavailable = Недоступно
+store-action-details = Подробнее
+store-installs = {count} установок
+store-request-hint = Это приложение доступно по запросу. Попросите администратора включить его для этой учётной записи.
+store-unavailable-hint = Это приложение не может работать в текущей конфигурации.
+store-detail-category = Категория
+store-detail-state = Состояние
+store-detail-openable = Можно открыть
+store-action-preview = Предпросмотр
+store-open-not-compiled = Эта сборка не включает приложение.
+store-open-missing-component = Эта установка не содержит компонент, необходимый приложению.
+store-preview-opening = Открытие предпросмотра {name}…
+store-detail-requires = Требуется: {name}
+store-detail-commands = Доступные команды
+store-detail-no-commands = Для этого приложения не опубликовано команд.
+store-detail-ask = Что можно делать в этом приложении?
+store-detail-ask-question = Что можно делать в этом приложении и какие команды оно предоставляет?
+store-detail-context = Приложение: {name}
+store-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спросить об этом приложении.
+store-open-unavailable = У этого приложения нет маршрута запуска в текущей конфигурации.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = Продолжить обучение
+learn-app-resume = Продолжить
+learn-app-continue = Продолжить
+learn-app-start-course = Начать курс
+learn-app-review = Повторить
+learn-app-completed = Завершено
+learn-app-enrolled = Записан
+learn-app-continue-meta = {pct}% пройдено · {lessons} уроков · одно следующее действие
+learn-app-lessons = уроков
+learn-app-enrolled-count = записано
+learn-app-state-completed = Завершено
+learn-app-state-enrolled = Записан
+learn-app-state-not-enrolled = Не записан
+learn-app-enroll-idempotent = Вы уже записаны. Этот урок сохраняет подтверждённый прогресс.
+learn-app-enrolling = Запись…
+learn-app-enrolled-ok = Запись выполнена. Прогресс сохраняется по мере прохождения уроков.
+learn-app-enroll-failed = Запись не сохранена. Проверьте сеанс и повторите попытку.
+learn-app-retry = Повторить запись
+learn-app-explain-section = Объяснить этот раздел
+learn-app-explain-question = Можете объяснить главную мысль этого раздела?
+learn-app-explain-context = Урок: {course} · обзор
+learn-app-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы объяснить раздел урока.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-days = дн.
+learn-app-minutes = мин
+learn-app-no-courses = Нет доступных курсов
+learn-app-check-back = Зайдите позже, чтобы увидеть новые материалы
+learn-app-no-certifications = Нет сертификатов
+learn-app-complete-to-earn = Завершите курсы, чтобы получить сертификаты
+learn-app-earned = Получен
+learn-app-available = Доступен
+learn-app-earned-date = Получен: {date}
+learn-app-courses-in-progress = Курсы в процессе
+learn-app-current-streak = Текущая серия
+learn-app-longest-streak = Самая длинная серия
+learn-app-avg-session = Средняя сессия
+learn-app-continue-meta-lesson = {pct}% завершено · урок {lesson} из {lessons}
+learn-app-no-lessons = В этом курсе пока нет уроков.
+learn-app-course-outline = Программа курса
+learn-app-lesson-of = Урок {current} из {total}
+learn-app-features = Возможности
+learn-app-resume-lesson = Продолжить урок {order}
+learn-app-enroll-first = Запишитесь, чтобы открыть урок и сохранить прогресс.
+learn-app-opening-lesson = Открытие урока…
+learn-app-progress-error = Прогресс не сохранён. Проверьте сессию и повторите попытку.
+learn-app-progress-saved = Прогресс сохранён.
+learn-app-saving-progress = Сохранение прогресса…
+learn-app-lesson-done = Урок завершён
+learn-app-mark-complete = Отметить урок как завершённый
+learn-app-back-outline = Вернуться к программе
+learn-app-course-completed = Курс завершён.
+learn-app-lesson-completed = Урок завершён. Прогресс: {pct}%.
+learn-app-explain-lesson-context = Урок: {course} · {lesson}
+learn-app-draft-already = Этот черновик уже открыт в редакторе.
+learn-app-draft-open = Черновик открыт: { $type }. Проверьте текст перед сохранением.
+learn-app-draft-choose = Выберите шаблон, чтобы начать черновик.
+learn-app-draft-canceled = Черновик отменён. Предыдущее содержимое редактора восстановлено.
+learn-app-title-required = Введите заголовок перед сохранением, публикацией или запросом к ИИ.
+learn-app-ai-working = Создание предложения ИИ…
+learn-app-ai-review = Проверьте предложение и примените его, если оно полезно.
+learn-app-ai-applied = Предложение применено к черновику. Проверьте его перед сохранением.
+learn-app-saved-already = Этот черновик уже сохранён.
+learn-app-draft-saved = Черновик сохранён. Вы можете продолжить редактирование.
+learn-app-published = Материал опубликован.
+learn-app-error-signin = Войдите, чтобы создавать или сохранять учебные материалы.
+learn-app-error-restricted = У вас нет разрешения создавать учебные материалы. Запросите доступ у администратора.
+learn-app-error-request = Не удалось выполнить запрос. Повторите попытку.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Упорядочить
+notes-list-view = Список
+notes-hide-board = Скрыть доску
+notes-show-board = Показать доску
+notes-board-hidden = Доска скрыта. Ваши заметки по-прежнему сохранены.
+notes-chat-task = Превратить заметку в черновик задачи
+notes-chat-question = Превратите эту заметку в черновик задачи. Покажите черновик и спросите перед созданием.
+notes-chat-context = Заметка: {text}
+notes-save-failed-note = Не удалось сохранить заметку, начинающуюся с «{text}».
+notes-save-failed-more = {count} заметок требуют внимания.
+notes-board-view = Доска
+notes-undo-ready = Изменение применено. Отмена доступна.
+notes-undo-done = Изменение отменено.
+notes-undo-empty = Нечего отменять.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = Помогите разбить цель на конкретные шаги.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = Применить предложение
+learn-app-ai-assist-desc = Открывает черновик для проверки. Ничего не отправляется, пока вы не выберете ИИ-помощника.
+learn-app-document-desc = Открывает пустой черновик документа в редакторе.
+learn-app-interactive-desc = Открывает черновик интерактивного задания в редакторе.
+learn-app-lesson-desc = Открывает пустой черновик урока в редакторе.
+learn-app-quiz-desc = Открывает пустой черновик теста в редакторе.
+learn-app-template-group = Шаблоны контента
+learn-app-video-desc = Открывает пустой черновик видео в редакторе.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Продолжить
+timer-skip = Пропустить
+timer-skip-title = Перейти к следующему интервалу
+timer-phase-active = Активный этап: {mode}
+timer-expected-finish = Ожидаемое окончание в {time}
+timer-paused-at = Пауза, осталось {time}
+timer-next-interval = Следующий интервал: {mode} ({minutes} мин)
+timer-mode-keep = Оставить
+timer-mode-switch = Переключить
+timer-mode-switch-question = Переключиться на {mode}? Текущий сеанс {current} продолжится, пока вы не выберете «Переключить».
+timer-skipped = Пропущено. Активный этап: {mode}
+timer-plan-block = Спланировать блок концентрации
+timer-plan-title = Спланировать блок концентрации
+timer-plan-question = Помогите спланировать блок концентрации и перерывы вокруг него.
+timer-plan-context = {mode} · {minutes} мин
+timer-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спланировать блок концентрации.

@@ -27,7 +27,10 @@ pub(crate) const RESERVED_SLUGS: [&str; 10] = [
 
 /// `incus` runs on the host (or WSL); every proxy interaction is
 /// `incus exec proxy -- <argv>` or `incus file push|pull`.
-pub(crate) fn proxy_exec(args: &[String], timeout: u64) -> Result<crate::harness::cmd::RunOutput, String> {
+pub(crate) fn proxy_exec(
+    args: &[String],
+    timeout: u64,
+) -> Result<crate::harness::cmd::RunOutput, String> {
     let mut full = vec!["exec".to_string(), "proxy".to_string(), "--".to_string()];
     full.extend_from_slice(args);
     crate::harness::cmd::run("incus", &full, Path::new("."), timeout)
@@ -65,10 +68,14 @@ pub fn validate_slug(slug: &str) -> Result<(), String> {
         ));
     }
     if slug.starts_with('-') || slug.ends_with('-') {
-        return Err(format!("site name '{slug}' may not start or end with a hyphen"));
+        return Err(format!(
+            "site name '{slug}' may not start or end with a hyphen"
+        ));
     }
     if RESERVED_SLUGS.contains(&slug) {
-        return Err(format!("site name '{slug}' is reserved for platform infrastructure"));
+        return Err(format!(
+            "site name '{slug}' is reserved for platform infrastructure"
+        ));
     }
     Ok(())
 }
@@ -92,9 +99,9 @@ pub(crate) fn validate_project_site_name(project_name: &str) -> Result<(), Strin
 /// hashes a DIFFERENT string (`{slug}-test`) so production and test services
 /// of the same site never share a port.
 pub fn python_port(slug: &str) -> u16 {
-    let hash: u32 = slug
-        .bytes()
-        .fold(5381u32, |acc, b| acc.wrapping_mul(33).wrapping_add(b as u32));
+    let hash: u32 = slug.bytes().fold(5381u32, |acc, b| {
+        acc.wrapping_mul(33).wrapping_add(b as u32)
+    });
     (20000 + (hash % 9999)) as u16
 }
 
@@ -117,7 +124,11 @@ pub(crate) fn dir_is_vibe_owned(dir: &str) -> Result<bool, String> {
         return Ok(true);
     }
     let marker = proxy_exec(
-        &["test".to_string(), "-f".to_string(), format!("{dir}/{MARKER_FILE}")],
+        &[
+            "test".to_string(),
+            "-f".to_string(),
+            format!("{dir}/{MARKER_FILE}"),
+        ],
         20,
     )?;
     Ok(marker.exit_code == Some(0))
@@ -296,10 +307,18 @@ pub(crate) fn stage_payload(
 
     let new_dir = format!("{site_dir}.new");
     let old_dir = format!("{site_dir}.old");
-    if let Err(e) = must_run("cleanup staging", &["rm".to_string(), "-rf".to_string(), new_dir.clone()], 30) {
+    if let Err(e) = must_run(
+        "cleanup staging",
+        &["rm".to_string(), "-rf".to_string(), new_dir.clone()],
+        30,
+    ) {
         log::warn!("Vibe caddy deploy: clean staging dir failed: {e}");
     }
-    must_run("mkdir staging", &["mkdir".to_string(), "-p".to_string(), new_dir.clone()], 20)?;
+    must_run(
+        "mkdir staging",
+        &["mkdir".to_string(), "-p".to_string(), new_dir.clone()],
+        20,
+    )?;
     must_run(
         "tar extract",
         &[
@@ -333,7 +352,13 @@ pub(crate) fn stage_payload(
         ],
         30,
     )?;
-    if count.stdout.lines().filter(|l| !l.trim().is_empty()).count() < 2 {
+    if count
+        .stdout
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .count()
+        < 2
+    {
         // less than marker + at least one payload file
         if let Err(e) = proxy_exec(&["rm".to_string(), "-rf".to_string(), new_dir.clone()], 30) {
             log::warn!("Vibe caddy deploy: remove empty staging dir failed: {e}");
@@ -369,7 +394,10 @@ pub(crate) fn stage_payload(
 /// Rotate the live payload dir into the `.prev-N` ring before a new release
 /// replaces it. `.prev-1` is the most recent previous release.
 pub(crate) fn rotate_release(site_dir: &str) -> Result<(), String> {
-    let exists = proxy_exec(&["test".to_string(), "-d".to_string(), site_dir.to_string()], 15)?;
+    let exists = proxy_exec(
+        &["test".to_string(), "-d".to_string(), site_dir.to_string()],
+        15,
+    )?;
     if exists.exit_code != Some(0) {
         return Ok(()); // first publish — nothing to retain
     }

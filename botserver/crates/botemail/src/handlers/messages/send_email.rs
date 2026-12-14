@@ -6,65 +6,10 @@
 //! gap by field name instead of the old generic connection message.
 
 use super::reply_headers::{reply_headers, resolve_thread};
+use super::send_delivery::{deliver_with_retry, mail_domain};
 use super::*;
 use lettre::message::header::ContentType;
 use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
-
-/// Domain used to mint the `Message-ID` of an outbound message (#3075).
-fn mail_domain(from_email: &str) -> String {
-    from_email
-        .rsplit_once('@')
-        .map(|(_, domain)| domain.trim().to_string())
-        .filter(|domain| !domain.is_empty())
-        .unwrap_or_else(|| "generalbots.local".to_string())
-}
-
-// SMTP submission is occasionally transient (the mail server restarts or
-// rate-limits a burst). Retrying a bounded number of times keeps a single
-// hiccup from becoming an HTTP 500 the user has to notice and retype.
-// NOTE: not gated on `mail` — `send_email` itself is always compiled and
-// calls this helper, so gating it broke the default-feature build.
-//
-// #3163 — the outcome is a classified failure, not a string: a `5xx` refusal is
-// final (retrying it hammers a server that already said no) while a `4xx`, a
-// refused connection or a timeout is what the spool waits out.
-async fn deliver_with_retry(
-    mailer: &SmtpTransport,
-    email: &Message,
-) -> Result<(), crate::delivery::DeliveryFailure> {
-    use crate::delivery::DeliveryFailure;
-
-    let mut last = DeliveryFailure::Transient("the SMTP relay did not answer".to_string());
-    for attempt in 0..3 {
-        match mailer.send(email) {
-            Ok(_) => return Ok(()),
-            Err(error) => {
-                last = DeliveryFailure::classify_lettre(&error);
-                log::warn!(
-                    "SMTP attempt {} failed ({}): {}",
-                    attempt + 1,
-                    if last.is_permanent() {
-                        "permanent"
-                    } else {
-                        "transient"
-                    },
-                    last.reason()
-                );
-                if last.is_permanent() {
-                    return Err(last);
-                }
-                if attempt < 2 {
-                    // Stalwart closes the submission socket when a burst trips
-                    // its rate limit (10 senders/60 s); a sub-second retry just
-                    // burns the next slot, so back off past the window instead.
-                    let delay_ms = if attempt == 0 { 2_000 } else { 8_000 };
-                    tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
-                }
-            }
-        }
-    }
-    Err(last)
-}
 
 pub async fn send_email(
     State(state): State<Arc<AppState>>,
@@ -245,14 +190,43 @@ pub async fn send_email(
     // A stable Message-ID makes the local Sent copy and the IMAP append the
     // same message, and lets the recipient thread the reply (#3075 D1).
     let message_id = format!("<{tracking_id}@{}>", mail_domain(&from_email));
-    let pixel_enabled = (state.secrets_provider)("email-read-pixel")
-        .map(|v| v.to_lowercase() == "true")
-        .unwrap_or(false);
-
-    let final_body = if pixel_enabled && request.is_html {
-        tracking::inject_tracking_pixel(&request.body, &tracking_id.to_string(), &state)
+    // #3468 — tracking is off unless the deployment allows it, the public
+    // origin is a usable HTTPS origin, the message is HTML and the sender
+    // explicitly opted in and acknowledged the uncertainty.
+    let mut pixel_enabled = tracking::tracking_allowed(
+        &state,
+        None,
+        request.track_opens,
+        request.tracking_disclosure,
+        request.is_html,
+        &request.body,
+    );
+    let final_body = if pixel_enabled {
+        match tracking::inject_tracking_pixel(&request.body, &tracking_id.to_string(), &state) {
+            Some(html) => html,
+            None => {
+                pixel_enabled = false;
+                request.body.clone()
+            }
+        }
     } else {
         request.body.clone()
+    };
+    // #3484 — the delivered signature is appended once and travels as an
+    // inline JPEG; the editable vector is never sent.
+    let signature = crate::signature_delivery::for_send(
+        &state,
+        user_id,
+        account_uuid,
+        request.in_reply_to.is_some(),
+        &final_body,
+    );
+    let final_body = match &signature {
+        Some(signature) if request.is_html => {
+            crate::signature_delivery::append_once(&final_body, signature)
+        }
+        Some(signature) => crate::signature_delivery::append_plain_once(&final_body, signature),
+        None => final_body,
     };
     let stored_body = final_body.clone();
 
@@ -284,17 +258,41 @@ pub async fn send_email(
         email_builder = email_builder.references(references.to_string());
     }
 
-    let email = if request.attachments.is_empty() {
+    let body_part = |body: &str| {
+        if request.is_html {
+            SinglePart::html(body.to_string())
+        } else {
+            SinglePart::plain(body.to_string())
+        }
+    };
+    // The inline part is only useful when the body actually references its
+    // Content-ID. A composer-inserted signature (or a replaced one) may carry
+    // a different cid, so the image must not be attached blindly.
+    let has_inline = request.is_html
+        && signature
+            .as_ref()
+            .map(|signature| {
+                !signature.jpeg.is_empty()
+                    && final_body.contains(&format!("cid:{}", signature.content_id))
+            })
+            .unwrap_or(false);
+    let email = if request.attachments.is_empty() && !has_inline {
         email_builder
             .body(final_body)
             .map_err(|e| EmailError(format!("Failed to build email: {e}")))?
     } else {
-        let body_part = if request.is_html {
-            SinglePart::html(final_body.clone())
+        let content = if has_inline {
+            let mut related = MultiPart::related().singlepart(body_part(&final_body));
+            if let Some(signature) = signature.as_ref() {
+                if let Some(part) = crate::signature_delivery::inline_attachment(signature) {
+                    related = related.singlepart(part);
+                }
+            }
+            related.build()
         } else {
-            SinglePart::plain(final_body.clone())
+            MultiPart::mixed().singlepart(body_part(&final_body))
         };
-        let mut mixed = MultiPart::mixed().singlepart(body_part);
+        let mut mixed = MultiPart::mixed().multipart(content);
         for attachment in &request.attachments {
             let bytes = general_purpose::STANDARD
                 .decode(attachment.content_base64.trim())
@@ -306,8 +304,20 @@ pub async fn send_email(
                 .as_deref()
                 .unwrap_or("application/octet-stream");
             let content_type = ContentType::parse(mime).unwrap_or(ContentType::TEXT_PLAIN);
-            mixed = mixed
-                .singlepart(Attachment::new(attachment.filename.clone()).body(bytes, content_type));
+            let inline_id = attachment
+                .content_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|cid| {
+                    !cid.is_empty() && attachment.disposition.as_deref() == Some("inline")
+                });
+            mixed = match inline_id {
+                Some(cid) => mixed
+                    .singlepart(Attachment::new_inline(cid.to_string()).body(bytes, content_type)),
+                None => mixed.singlepart(
+                    Attachment::new(attachment.filename.clone()).body(bytes, content_type),
+                ),
+            };
         }
         email_builder
             .multipart(mixed)
@@ -317,16 +327,11 @@ pub async fn send_email(
     // #3298 — the composer and the spool drain build the transport the same
     // way, so a queued message is retried against the settings it was accepted
     // with.
-    let mailer = crate::smtp_transport::build(
-        &smtp_server,
-        smtp_port,
-        credentials,
-        oauth2,
-    )
-    .map_err(|error| {
-        log::warn!("Mail send: {error}");
-        super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error)
-    })?;
+    let mailer = crate::smtp_transport::build(&smtp_server, smtp_port, credentials, oauth2)
+        .map_err(|error| {
+            log::warn!("Mail send: {error}");
+            super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error)
+        })?;
 
     // #3163 — a relay that is not reachable must not lose the message and must
     // not fail the turn. A transient failure stores the exact bytes in the

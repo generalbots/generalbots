@@ -31,7 +31,7 @@ ADD SUGGESTION "auxiliom" AS "Auxiliom services"
 ADD SUGGESTION "toolbix" AS "Toolbix features"
 ADD SUGGESTION "toolbix" AS "Toolbix for business"
 
-ADD TOOL "change-subject"
+USE TOOL "change-subject"
 
 TALK resume1
 TALK "Ask me about any announcement or circular."
@@ -192,7 +192,7 @@ These conversations show how the announcements template works in real-world scen
 | `SET CONTEXT` | Define contexts for different topics |
 | `CLEAR SUGGESTIONS` | Reset quick reply options |
 | `ADD SUGGESTION` | Create topic-based quick replies |
-| `ADD TOOL` | Register topic switching tool |
+| `USE TOOL` | Register topic switching tool |
 | `TALK` | Display announcements to user |
 
 ## How It Works
@@ -300,7 +300,7 @@ RETURN topic_lower
 ### Add Email Distribution
 
 ```basic
-ADD TOOL "send-announcement"
+USE TOOL "send-announcement"
 
 PARAM announcement AS STRING DESCRIPTION "Announcement to distribute"
 PARAM recipients AS STRING LIKE "all" DESCRIPTION "Recipients: all, managers, department name"

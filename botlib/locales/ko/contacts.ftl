@@ -450,3 +450,16 @@ people-created = 연락처가 추가되었습니다.
 people-deleted = 연락처가 삭제되었습니다.
 people-activity = 활동
 people-email-disabled = 이메일 작업이 비활성화되었습니다
+
+# #3511-#3514 contextual handoff and app review panes
+people-kind-employee = 직원
+people-kind-candidate = 후보자
+people-kind-directory = 디렉터리 연락처
+people-message-contact = 연락처에 메시지
+people-ask-profile = 프로필에 대해 질문
+people-missing-email = 이 프로필에 이메일 주소가 없습니다. 추가하거나 승인된 프로필에 대해 어시스턴트에게 질문하세요.
+people-add-email = 이메일 추가
+people-ask-destination = 대상: Chat — 승인된 프로필에 대한 도움이며 본인에게 보내는 메시지가 아닙니다.
+people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
+people-chat-profile-question = 이 프로필에서 그 사람의 역할과 조직에 대해 무엇을 알 수 있나요?
+people-message-draft = {name}에게 보낼 메시지를 검토용으로 작성하세요. 보내지 마세요.

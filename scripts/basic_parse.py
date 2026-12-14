@@ -19,12 +19,16 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from basic_catalog import parse_advertised, parse_unavailable
+from basic_statements import parse_directives, template_usage
+
 REPO = Path(__file__).resolve().parent.parent
 BOTSERVER = REPO / "botserver"
 CRATES = BOTSERVER / "crates"
 LOCAL_KEYWORDS = BOTSERVER / "src" / "basic" / "keywords"
 KEYWORDS_MOD = LOCAL_KEYWORDS / "mod.rs"
 ALIASES = CRATES / "botbasic_compiler" / "src" / "syntax_transforms" / "convert_multiword_keywords.rs"
+UNSUPPORTED = CRATES / "botbasic_compiler" / "src" / "unsupported_syntax.rs"
 DOCS = REPO / "botbook" / "src" / "04-basic-scripting"
 TEMPLATES = REPO / "bottemplates"
 
@@ -205,6 +209,23 @@ def parse_registrations() -> list[dict]:
                 "docs": doc_page(name, existing),
                 "block": "$block$" in parts,
             })
+        # Same registration through the shared body-request helper: the runtime
+        # array's first element is a parameter, so the scanner reads the literal
+        # keyword from the call instead (`register_body_request(engine, "POST", …)`).
+        for m in re.finditer(r'register_body_request\(\s*engine\s*,\s*"(?P<kw>[A-Z]+)"\s*,', text):
+            parts = [m.group("kw"), "$expr$", ",", "$expr$"]
+            name, signature = form_name(parts)
+            idx = text[:m.start()].count("\n")
+            purpose = first_sentence(enclosing_doc(lines, idx) or mod_doc)
+            found.append({
+                "name": name, "signature": signature, "parts": parts,
+                "crate": next((p.removeprefix("botbasic_") for p in path.parts if p.startswith("botbasic_")), "botserver"),
+                "category": categorize(path),
+                "source": path.relative_to(REPO).as_posix(),
+                "line": idx + 1, "purpose": purpose,
+                "docs": doc_page(name, existing),
+                "block": False,
+            })
     return found
 
 
@@ -258,18 +279,6 @@ def parse_aliases() -> list[dict]:
     return sorted(out, key=lambda a: a["name"])
 
 
-def parse_advertised() -> list[str]:
-    if not KEYWORDS_MOD.is_file():
-        return []
-    text = read(KEYWORDS_MOD)
-    m = re.search(r"fn get_all_keywords\(\)[^{]*\{", text)
-    if not m:
-        return []
-    end = text.find("\n}", m.end())
-    body = text[m.end():end if end > 0 else len(text)]
-    return sorted({" ".join(s.split()) for s in re.findall(r'"([^"]+)"', body)})
-
-
 def parse_builtins() -> list[str]:
     """Rhai engine keywords: provided by the engine, not registered by us."""
     path = CRATES / "botbasic_compiler" / "src" / "syntax_transforms" / "convert_while_wend_syntax.rs"
@@ -282,45 +291,22 @@ def parse_builtins() -> list[str]:
     return sorted(set(re.findall(r'"([^"]+)"', m.group(1))))
 
 
-def parse_directives() -> list[dict]:
-    """Compiler directives: consumed by preprocess_basic.rs, not the Rhai engine."""
-    out = []
-    for name in ("directive_conflicts.rs", "basic_errors.rs"):
-        path = CRATES / "botbasic_compiler" / "src" / name
-        if not path.is_file():
-            continue
-        for m in re.finditer(r'Directive::\w+\s*=>\s*"([^"]+)"', read(path)):
-            out.append({"name": m.group(1),
-                        "source": path.relative_to(REPO).as_posix()})
-    unique: dict[str, dict] = {}
-    for entry in out:
-        unique.setdefault(entry["name"], entry)
-    return [unique[name] for name in sorted(unique)]
 
 
-def template_usage(names: set[str]) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    if not TEMPLATES.is_dir():
-        return counts
-    for path in sorted(TEMPLATES.rglob("*.bas")):
-        body = read(path).upper()
-        for name in names:
-            if name in body:
-                counts[name] = counts.get(name, 0) + 1
-    return counts
 
+def maximal_prefix(parts: list[str]) -> str:
+    """The exact literal head of a registration, stopping at the first argument.
 
-def form_prefixes(parts: list[str]) -> set[str]:
-    """Literal prefixes of a registration array (`FOR EACH $x$ IN $y$` -> FOR, FOR EACH, ...)."""
-    out, words = set(), []
+    `FOR EACH $x$ IN $y$` -> `FOR EACH`, but `GET FROM $x$ WHERE $y$` -> `GET
+    FROM`. Only this head is an advertised spelling; treating every shorter
+    prefix as implemented is what let `GET` look bound to `GET FROM`.
+    """
+    literal: list[str] = []
     for part in parts:
         if PLACEHOLDER.match(part):
-            if words:
-                out.add(" ".join(words))
-            continue
-        words.extend(w.upper() for w in part.split())
-        out.add(" ".join(words))
-    return out
+            break
+        literal.extend(w.upper() for w in part.split() if w)
+    return " ".join(literal)
 
 
 def signature_matches(signature: str, words: list[str]) -> bool:
@@ -356,8 +342,7 @@ def build_inventory() -> dict:
 
     for entry in keywords:
         add(entry["name"])
-        for prefix in form_prefixes(entry["parts"]):
-            add(prefix)
+        add(maximal_prefix(entry["parts"]))
     for entry in functions:
         add(entry["name"])
         for alias in entry["aliases"]:
@@ -367,7 +352,7 @@ def build_inventory() -> dict:
         add(entry["function"])
     signatures = [k["signature"] for k in keywords]
     signatures += [f["name"].replace("_", " ") for f in functions]
-    advertised = parse_advertised()
+    advertised = parse_advertised(KEYWORDS_MOD)
     missing = []
     for name in advertised:
         normalized = " ".join(name.replace("_", " ").upper().split())
@@ -376,13 +361,14 @@ def build_inventory() -> dict:
         if any(signature_matches(sig, normalized.split()) for sig in signatures):
             continue
         missing.append(name)
-    usage = template_usage(set(missing))
+    unavailable = parse_unavailable(KEYWORDS_MOD, UNSUPPORTED)
+    usage = template_usage(TEMPLATES, set(missing) | {e["name"] for e in unavailable})
     for entry in keywords:
         entry["status"] = "registered"
     alias_targets = {a["function"] for a in aliases}
     for entry in functions:
         entry["status"] = "alias-of-rewrite" if entry["name"].lower() in alias_targets else "registered"
-    directives = parse_directives()
+    directives = parse_directives(CRATES / "botbasic_compiler" / "src", REPO)
     existing = {p.name for p in DOCS.glob("keyword-*.md")}
     for directive in directives:
         add(directive["name"])
@@ -398,6 +384,18 @@ def build_inventory() -> dict:
         })
     missing = [a for a in missing
                if " ".join(a.replace("_", " ").upper().split()) not in implemented]
+    reactivated = []
+    for entry in unavailable:
+        normalized = " ".join(entry["name"].replace("_", " ").upper().split())
+        if normalized in implemented or any(
+                signature_matches(sig, normalized.split()) for sig in signatures):
+            reactivated.append(entry["name"])
+    advertised_unavailable = [
+        entry["name"] for entry in unavailable
+        if any(" ".join(name.replace("_", " ").upper().split())
+               == " ".join(entry["name"].replace("_", " ").upper().split())
+               for name in advertised)
+    ]
     titles: dict[str, str] = {}
     for page in sorted(DOCS.glob("keyword-*.md")):
         body = read(page)
@@ -425,5 +423,8 @@ def build_inventory() -> dict:
         "doc_claims": claims,
         "advertised": advertised,
         "documented_only": missing,
+        "unavailable": unavailable,
+        "reactivated": reactivated,
+        "advertised_unavailable": advertised_unavailable,
         "template_usage": usage,
     }

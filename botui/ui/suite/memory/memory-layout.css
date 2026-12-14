@@ -20,9 +20,12 @@
 .mem-title-group { display: flex; align-items: baseline; gap: .6rem; }
 .mem-title { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; }
 .mem-subtitle { font-size: var(--text-2xs); color: var(--id-muted); }
-.mem-header-actions { display: flex; gap: .5rem; }
+.mem-header-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 
 .mem-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: inherit;
   font-size: var(--id-text-sm);
   font-weight: 600;
@@ -53,6 +56,8 @@
   background: var(--id-danger-soft);
 }
 .mem-btn.danger:hover { background: color-mix(in srgb, var(--id-danger) 12%, transparent); }
+.mem-btn-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.mem-btn-icon svg { display: block; }
 .mem-btn[disabled] { opacity: .4; cursor: not-allowed; }
 .hidden { display: none !important; }
 .mem-spacer { flex: 1; }

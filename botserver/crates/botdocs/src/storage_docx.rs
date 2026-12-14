@@ -251,6 +251,7 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
 pub fn convert_html_to_docx(title: &str, html_content: &str) -> Result<Vec<u8>, String> {
     let (body, header_text, footer_text) =
         crate::storage_docx_hf::extract_header_footer_zones(html_content);
+    let page_start = crate::storage_docx_hf::extract_page_start(html_content);
     let mut docx = Docx::new();
 
     if !title.is_empty() {
@@ -320,7 +321,12 @@ pub fn convert_html_to_docx(title: &str, html_content: &str) -> Result<Vec<u8>, 
         docx = docx.add_paragraph(paragraph);
     }
 
-    docx = crate::storage_docx_hf::apply_docx_header_footer(docx, header_text, footer_text);
+    docx = crate::storage_docx_hf::apply_docx_header_footer(
+        docx,
+        header_text,
+        footer_text,
+        page_start,
+    );
 
     let mut buf = Cursor::new(Vec::new());
     docx.build()

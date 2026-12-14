@@ -72,7 +72,9 @@ for (const relative of PROTECTED) {
   if (!fs.existsSync(file)) continue;
   const keys = keysIn(file);
   for (const key of keys) {
-    check(catalog.has(key), relative + ": catalog exposes " + key);
+    // #2921: the API catalogue is the union of the Rust lists and every key
+    // embedded in the .ftl bundles. A key authored only in FTL is served.
+    check(catalog.has(key) || english.has(key), relative + ": catalog exposes " + key);
     check(english.has(key), relative + ": English translates " + key);
   }
 }

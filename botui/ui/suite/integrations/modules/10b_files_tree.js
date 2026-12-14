@@ -382,6 +382,9 @@
         files.sharepointLists = [];
         files.sharepointStatus = "idle";
         files.sharepointError = "";
+        files.sharepointColumns = [];
+        files.sharepointColumnsStatus = "idle";
+        files.sharepointColumnsError = "";
         files.openDriveUrl = "";
         var search = root.querySelector("[data-files-search]");
         if (search) {

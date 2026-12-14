@@ -291,3 +291,50 @@
   outline: 2px solid var(--id-success-line);
   outline-offset: -2px;
 }
+
+/* #3538 — Fill menu next to the toolbar range controls. */
+#fillMenuBtn {
+  width: auto;
+  padding: 0 var(--id-space-2);
+  font-size: var(--id-text-xs);
+}
+
+.ss-fill-menu {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  min-width: 220px;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ss-fill-menu-item {
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+
+.ss-fill-menu-item:hover,
+.ss-fill-menu-item:focus-visible {
+  background: var(--id-hover-bg);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.ss-fill-menu-hint {
+  margin: var(--id-space-1) 0 0;
+  padding: 4px 8px;
+  border-top: 1px solid var(--id-line);
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}

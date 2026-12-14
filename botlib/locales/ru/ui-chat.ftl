@@ -204,6 +204,14 @@ chat-empty-title = Начинайте разговор.
 chat-empty-desc = Наберите сообщение внизу или выберите предложение, когда ваш бобот предлагает его.
 chat-empty-action = Написать первое сообщение
 
+chat-empty-plan = Спланировать цель
+chat-plan-goal-title = Спланировать цель
+chat-plan-goal-context = Планирование цели
+chat-plan-goal-prompt = Помогите разбить цель
+chat-plan-goal-question = Какую цель разбить?
+chat-plan-goal-open = Спланировать в Чате
+chat-plan-goal-unavailable = Планирование целей сейчас недоступно в Чате. Ваш черновик сохранён.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -560,3 +568,30 @@ chat-drive-parity-copy-link = Скопировать ссылку
 chat-oauth-connected = Поставщик успешно подключён.
 chat-oauth-not-completed = Подключение поставщика не было завершено.
 chat-oauth-retry = Повторить попытку
+
+# #3465 — активное выделение передаётся в чат без отправки и без потери черновика
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Удалить контекст
+selection-context-announce = Контекст добавлен: { $title }. Ваш черновик сохранён.
+selection-context-cleared = Контекст удалён.
+selection-prefill-line = [Контекст: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = текст
+selection-type-item = элемент
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = Спросить об этом
+chat-ask-about-context = О {author}: «{excerpt}»
+chat-ask-about-unavailable = Это сообщение больше недоступно.
+chat-ask-about-audience = Аудитория: {audience}
+chat-ask-about-jump = Вернуться
+chat-ask-about-remove = Убрать цитату
+chat-ask-about-insert = Вставить вопрос
+chat-ask-about-removed = Цитата удалена.
+chat-ask-about-added = Цитата добавлена. Черновик сохранён.
+chat-ask-about-reply = Цитата ответа добавлена. Черновик сохранён.
+chat-ask-about-question = Что значит это сообщение?
+chat-reply = Ответить
+chat-you = Вы
+chat-assistant = Ассистент
+chat-this-conversation = Этот разговор
+chat-message = сообщение

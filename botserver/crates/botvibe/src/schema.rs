@@ -7,8 +7,8 @@
 //! sequentially, making `ensure_schema` work on a fresh database.
 
 use diesel::r2d2::{ConnectionManager, PooledConnection};
-use diesel::RunQueryDsl;
 use diesel::PgConnection;
+use diesel::RunQueryDsl;
 
 pub type PgConn = PooledConnection<ConnectionManager<PgConnection>>;
 

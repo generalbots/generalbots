@@ -5,6 +5,34 @@
                 <p class="subtitle" data-i18n="settings-appearance-desc">Customize how the application looks</p>
             </div>
 
+            <!-- #3470 — compact preview of the appearance and density choices.
+                 Changes preview immediately; the sticky footer decides whether
+                 they are kept (Apply), restored (Revert) or discarded (Cancel). -->
+            <div class="setting-card settings-preview-card" id="settings-preview-card" data-density="comfortable">
+                <div class="card-header">
+                    <div>
+                        <h2 data-i18n="settings-preview-title">Preview</h2>
+                        <p data-i18n="settings-preview-desc">A compact preview of the theme and density you are choosing.</p>
+                    </div>
+                </div>
+                <div class="settings-preview-window" aria-hidden="true">
+                    <div class="settings-preview-top">
+                        <span class="settings-preview-accent" data-preview-accent></span>
+                        <span data-i18n="settings-preview-appearance">Appearance</span>
+                        <span class="settings-preview-name" data-i18n="settings-theme-default" data-preview-theme>default</span>
+                    </div>
+                    <div class="settings-preview-lines">
+                        <div class="settings-preview-line" data-preview-line><span></span><span></span></div>
+                        <div class="settings-preview-line" data-preview-line><span></span><span></span></div>
+                        <div class="settings-preview-line" data-preview-line><span></span><span></span></div>
+                    </div>
+                </div>
+                <div class="settings-preview-meta">
+                    <span data-i18n="settings-preview-density">Density</span>
+                    <span data-preview-density data-i18n="settings-preview-comfortable">Comfortable</span>
+                </div>
+            </div>
+
             <!-- Theme Selection — driven by the shared ThemeManager (#1304).
                  Settings must not carry its own palette: the sidebar combobox
                  and this card both read ThemeManager.getAvailableThemes() and

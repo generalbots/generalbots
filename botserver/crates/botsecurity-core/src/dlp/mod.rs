@@ -132,18 +132,18 @@ pub enum ScanDirection {
     Outbound,
 }
 
-mod dlp_config;
-mod severity;
-mod score;
-mod dlp_action;
-mod with_confidence;
-mod clean;
-mod with_description;
 mod build_detection_patterns;
-mod redact_content;
+mod clean;
+mod dlp_action;
+mod dlp_config;
 mod email_tokens;
 mod extract_context;
+mod redact_content;
+mod score;
+mod severity;
 mod shared;
+mod with_confidence;
+mod with_description;
 
 pub use email_tokens::{EmailTokenMap, EMAIL_TOKEN_CLOSE, EMAIL_TOKEN_OPEN};
 pub use extract_context::*;

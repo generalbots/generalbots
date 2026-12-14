@@ -3,8 +3,14 @@
     {
       "package": "example-only",
       "advisory": "CVE-2026-0000",
-      "approver": "security-owner",
+      "scope": "advisory-drafter",
+      "category": "false-positive",
+      "reviewed": "2026-12-13",
       "expires": "2026-12-31",
+      "evidence": "SECURITY.md#accepted-residual-risk",
+      "ticket": "#3579",
+      "decision": "remove",
+      "approver": "security-owner",
       "reason": "Example waiver: remove before production use"
     }
   ]

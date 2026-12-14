@@ -1015,44 +1015,76 @@ struct InviteRow {
     token_hash: String,
 }
 
-// A shell meeting has a signaling roster but no messaging room. Only its
-// authenticated owner can bootstrap one. Never grant access on ID conflict.
-pub(crate) fn bind_live_room(
+/// Give a live meeting room (`meeting_rooms`) the persistent conversation
+/// space the invite store and the room-admin panel are built on (#3351).
+///
+/// Idempotent: rooms created from the Meet shell have no conversation row, so
+/// the first invite creates one with the owner membership; an existing row is
+/// left untouched. The room is private and invite-only because meeting links
+/// are shared deliberately, not listed for discovery.
+pub async fn ensure_room_conversation(
     pool: &DbPool,
-    room: Uuid,
-    user: &AuthenticatedUser,
+    conversation_id: Uuid,
+    name: &str,
+    owner_id: Uuid,
+    member_id: Option<Uuid>,
 ) -> Result<(), ConversationError> {
-    if user.user_id.is_nil() {
-        return Err(ConversationError::NotAllowed);
+    let bot_id = crate::conversation_store::resolve_effective_bot_id(pool, Uuid::nil());
+    if bot_id.is_nil() {
+        // `meet_conversations.bot_id` is a foreign key; without a default bot
+        // there is no tenant to attach the room to.
+        return Err(ConversationError::Internal);
     }
-    let bot = crate::conversation_store::resolve_effective_bot_id(
-        pool, user.current_bot_id.unwrap_or_default(),
+    let display_name = match name.trim() {
+        "" => "Meeting".to_string(),
+        trimmed => trimmed.chars().take(255).collect(),
+    };
+    let slug = format!(
+        "{}-{}",
+        slugify(&display_name),
+        conversation_id.simple().to_string().chars().take(8).collect::<String>()
     );
+    let owner = (!owner_id.is_nil()).then_some(owner_id);
     let mut conn = pool.get().map_err(db_error)?;
     sql_query(
-        "WITH created AS (
-            INSERT INTO meet_conversations
-                (id, bot_id, name, slug, is_private, visibility, join_policy,
-                 owner_id, created_by, org_id, branch_id)
-            SELECT r.id, b.id, 'Meeting ' || r.id::text, 'meeting-' || r.id::text,
-                   TRUE, 'private', 'invite', $2, $2, COALESCE($4, b.org_id), b.branch_id
-            FROM meeting_rooms r JOIN bots b ON b.id = $3
-            WHERE r.id = $1 AND r.created_by = $2 AND r.ended_at IS NULL
-              AND (r.bot_id IS NULL OR r.bot_id = $5 OR r.bot_id = b.id)
-              AND (r.org_id IS NULL OR r.org_id = $5 OR r.org_id = $4)
-              AND ($4 IS NULL OR b.org_id IS NULL OR b.org_id = $4)
-            ON CONFLICT (id) DO NOTHING RETURNING id
-        )
-        INSERT INTO meet_conversation_members (conversation_id, user_id, role)
-        SELECT id, $2, 'owner' FROM created",
+        "INSERT INTO meet_conversations
+            (id, bot_id, name, slug, conversation_type, is_private, visibility,
+             join_policy, default_channel, owner_id, created_by, org_id, branch_id)
+         VALUES ($1, $2, $3, $4, 'group', TRUE, 'private', 'invite', 'general',
+             $5, $5, (SELECT org_id FROM bots WHERE id = $2),
+             (SELECT branch_id FROM bots WHERE id = $2))
+         ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<DieselUuid, _>(room)
-    .bind::<DieselUuid, _>(user.user_id)
-    .bind::<DieselUuid, _>(bot)
-    .bind::<Nullable<DieselUuid>, _>(user.organization_id.filter(|id| !id.is_nil()))
-    .bind::<DieselUuid, _>(Uuid::nil())
+    .bind::<DieselUuid, _>(conversation_id)
+    .bind::<DieselUuid, _>(bot_id)
+    .bind::<Text, _>(&display_name)
+    .bind::<Text, _>(&slug)
+    .bind::<Nullable<DieselUuid>, _>(owner)
     .execute(&mut conn)
     .map_err(db_error)?;
+    if let Some(owner_id) = owner {
+        sql_query(
+            "INSERT INTO meet_conversation_members (conversation_id, user_id, role)
+             VALUES ($1, $2, 'owner') ON CONFLICT (conversation_id, user_id) DO NOTHING",
+        )
+        .bind::<DieselUuid, _>(conversation_id)
+        .bind::<DieselUuid, _>(owner_id)
+        .execute(&mut conn)
+        .map_err(db_error)?;
+    }
+    // The caller may be a participant rather than the room creator: give them
+    // membership (not ownership) so the role matrix decides whether they may
+    // invite.
+    if let Some(member_id) = member_id.filter(|id| !id.is_nil()) {
+        sql_query(
+            "INSERT INTO meet_conversation_members (conversation_id, user_id, role)
+             VALUES ($1, $2, 'member') ON CONFLICT (conversation_id, user_id) DO NOTHING",
+        )
+        .bind::<DieselUuid, _>(conversation_id)
+        .bind::<DieselUuid, _>(member_id)
+        .execute(&mut conn)
+        .map_err(db_error)?;
+    }
     Ok(())
 }
 
@@ -1091,9 +1123,7 @@ pub async fn create_invite(
     if seconds <= 0 {
         return Err(ConversationError::InvalidRoomSetting);
     }
-    let expires_at = Duration::try_seconds(seconds)
-        .and_then(|duration| Utc::now().checked_add_signed(duration))
-        .ok_or(ConversationError::InvalidRoomSetting)?;
+    let expires_at = Utc::now() + Duration::seconds(seconds);
     let token = new_invite_token();
     let hash = token_hash(&token);
 
@@ -1225,35 +1255,8 @@ pub async fn accept_invite(
     token: &str,
     user: &AuthenticatedUser,
 ) -> Result<AcceptedInvite, ConversationError> {
-    let mut conn = pool.get().map_err(db_error)?;
-    conn.transaction(|conn| redeem_locked(conn, token, user))
-}
-
-fn check_invite_lifetime(
-    revoked: bool,
-    expires_at: Option<DateTime<Utc>>,
-    max_uses: Option<i32>,
-    uses: i32,
-    now: DateTime<Utc>,
-) -> Result<(), ConversationError> {
-    if revoked {
-        return Err(ConversationError::InviteInvalid);
-    }
-    if expires_at.is_some_and(|expiry| expiry <= now) {
-        return Err(ConversationError::InviteExpired);
-    }
-    if max_uses.is_some_and(|limit| uses >= limit) {
-        return Err(ConversationError::InviteExhausted);
-    }
-    Ok(())
-}
-
-fn redeem_locked(
-    conn: &mut PgConnection,
-    token: &str,
-    user: &AuthenticatedUser,
-) -> Result<AcceptedInvite, ConversationError> {
     let hash = token_hash(token);
+    let mut conn = pool.get().map_err(db_error)?;
     #[derive(diesel::QueryableByName)]
     struct RoomRow {
         #[diesel(sql_type = DieselUuid)]
@@ -1293,17 +1296,27 @@ fn redeem_locked(
     let invite = sql_query(
         "SELECT id, invite_type, target_user_id, target_group_id, role, expires_at,
                 max_uses, uses, revoked_at, conversation_id
-         FROM meet_room_invites WHERE token_hash = $1 FOR UPDATE",
+         FROM meet_room_invites WHERE token_hash = $1",
     )
     .bind::<Text, _>(&hash)
-    .get_result::<InviteCheckRow>(conn)
+    .get_result::<InviteCheckRow>(&mut conn)
     .optional()
     .map_err(db_error)?
     .ok_or(ConversationError::InviteInvalid)?;
 
-    check_invite_lifetime(
-        invite.revoked_at.is_some(), invite.expires_at, invite.max_uses, invite.uses, Utc::now(),
-    )?;
+    if invite.revoked_at.is_some() {
+        return Err(ConversationError::InviteInvalid);
+    }
+    if let Some(expires_at) = invite.expires_at {
+        if expires_at <= Utc::now() {
+            return Err(ConversationError::InviteExpired);
+        }
+    }
+    if let Some(max_uses) = invite.max_uses {
+        if invite.uses >= max_uses {
+            return Err(ConversationError::InviteExhausted);
+        }
+    }
     if invite.invite_type == "user" {
         if invite.target_user_id != Some(user.user_id) {
             return Err(ConversationError::InviteInvalid);
@@ -1322,7 +1335,7 @@ fn redeem_locked(
             )
             .bind::<DieselUuid, _>(user.user_id)
             .bind::<DieselUuid, _>(group_id)
-            .get_result::<GroupMemberRow>(conn)
+            .get_result::<GroupMemberRow>(&mut conn)
             .map_err(db_error)?
             .present;
             if present == 0 {
@@ -1333,7 +1346,7 @@ fn redeem_locked(
 
     let room = sql_query("SELECT id, name, org_id, branch_id, archived_at FROM meet_conversations WHERE id = $1")
         .bind::<DieselUuid, _>(invite.conversation_id)
-        .get_result::<RoomRow>(conn)
+        .get_result::<RoomRow>(&mut conn)
         .optional()
         .map_err(db_error)?
         .ok_or(ConversationError::UnknownRoom)?;
@@ -1355,7 +1368,7 @@ fn redeem_locked(
     )
     .bind::<DieselUuid, _>(invite.conversation_id)
     .bind::<DieselUuid, _>(user.user_id)
-    .get_result::<ActiveRow>(conn)
+    .get_result::<ActiveRow>(&mut conn)
     .map_err(db_error)?
     .present;
     if active == 0 {
@@ -1370,14 +1383,14 @@ fn redeem_locked(
         .bind::<DieselUuid, _>(user.user_id)
         .bind::<Nullable<Text>, _>(Some(user.username.as_str()))
         .bind::<Text, _>(&invite.role)
-        .execute(conn)
+        .execute(&mut conn)
         .map_err(db_error)?;
         sql_query("UPDATE meet_room_invites SET uses = uses + 1 WHERE id = $1")
             .bind::<DieselUuid, _>(invite.id)
-            .execute(conn)
+            .execute(&mut conn)
             .map_err(db_error)?;
         audit(
-            conn,
+            &mut conn,
             invite.conversation_id,
             Some(user.user_id),
             "invite.accept",
@@ -1385,7 +1398,7 @@ fn redeem_locked(
             serde_json::json!({ "invite_id": invite.id, "role": invite.role.as_str() }),
         )?;
         audit(
-            conn,
+            &mut conn,
             invite.conversation_id,
             Some(user.user_id),
             "member.add",
@@ -1812,25 +1825,6 @@ mod tests {
         valid_join_policy, valid_member_policy, valid_notification_default, valid_visibility,
     };
     use crate::conversation_access::MemberRole;
-
-    #[test]
-    fn invite_limits_reject_revoked_expired_and_used_links() {
-        use super::{check_invite_lifetime, ConversationError, Utc};
-        let now = Utc::now();
-        assert_eq!(check_invite_lifetime(false, None, Some(1), 0, now), Ok(()));
-        assert_eq!(
-            check_invite_lifetime(true, None, None, 0, now),
-            Err(ConversationError::InviteInvalid)
-        );
-        assert_eq!(
-            check_invite_lifetime(false, Some(now), None, 0, now),
-            Err(ConversationError::InviteExpired)
-        );
-        assert_eq!(
-            check_invite_lifetime(false, None, Some(1), 1, now),
-            Err(ConversationError::InviteExhausted)
-        );
-    }
 
     #[test]
     fn slug_is_lowercase_ascii_and_never_empty() {

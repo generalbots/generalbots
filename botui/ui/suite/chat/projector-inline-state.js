@@ -33,6 +33,22 @@
         loading.classList.remove('hidden');
         hideAllControls();
         overlay.classList.remove('hidden');
+        if (window.GBInputMode) {
+            window.GBInputMode.enter({
+                name: 'projector',
+                labelKey: 'input-mode-destination-projector',
+                labelFallback: 'Content viewer',
+                destination: window.gbT ? window.gbT('projector-input-destination', 'the content viewer')
+                    : 'the content viewer',
+                keyboard: true,
+                escape: true,
+                fullscreenElement: document.querySelector('.projector-container'),
+                exitOnFullscreenLoss: false,
+                exitLabelKey: 'action-close',
+                exitFallback: 'Close',
+                onExit: closeProjector
+            });
+        }
         loadContent(data);
     }
 

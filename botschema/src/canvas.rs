@@ -24,7 +24,7 @@ diesel::table! {
     canvas_elements (id) {
         id -> Uuid,
         canvas_id -> Uuid,
-        element_type -> Varchar,
+        element_type -> Int2,
         x -> Float8,
         y -> Float8,
         width -> Float8,

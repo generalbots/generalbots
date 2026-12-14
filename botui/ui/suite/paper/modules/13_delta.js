@@ -64,7 +64,16 @@
     }
     if (!titleEl.innerText.trim() && title) titleEl.textContent = title;
     var noteId = appRoot.getAttribute("data-note-id");
-    if (!noteId) {
+    if (!noteId && root && root.getAttribute) {
+      noteId = root.getAttribute("data-note-id") || "";
+    }
+    if (!noteId && root && root.closest) {
+      var owner = root.closest("[data-note-id]");
+      noteId = owner ? owner.getAttribute("data-note-id") || "" : "";
+    }
+    if (noteId) {
+      appRoot.setAttribute("data-note-id", noteId);
+    } else {
       noteId = "note-" + Date.now().toString(36) + "-" +
         Math.random().toString(36).slice(2, 8);
       appRoot.setAttribute("data-note-id", noteId);

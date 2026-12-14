@@ -40,15 +40,36 @@ pub(crate) fn configure_appliance_routes() -> Router<Arc<AppState>> {
         .route("/api/os/diagnostics/bundle", get(diagnostics_bundle))
         .route("/api/os/removable", get(removable_devices))
         .route("/api/os/removable/eject", post(eject_removable))
-        .route("/api/os/network/lan-exposure", get(lan_exposure_status).post(lan_exposure_set))
-        .route("/api/os/display/controls", get(display_controls).post(display_control_set))
+        .route(
+            "/api/os/network/lan-exposure",
+            get(lan_exposure_status).post(lan_exposure_set),
+        )
+        .route(
+            "/api/os/display/controls",
+            get(display_controls).post(display_control_set),
+        )
         .route("/api/os/time", get(os_time_status).post(os_time_set))
-        .route("/api/os/firmware", get(os_firmware_status).post(os_firmware_action))
-        .route("/api/os/power-profile", get(os_power_profile).post(os_power_profile_set))
-        .route("/api/os/sound/controls", get(os_sound_controls).post(os_sound_control_set))
-        .route("/api/os/network/wifi", get(os_wifi_status).post(os_wifi_action))
+        .route(
+            "/api/os/firmware",
+            get(os_firmware_status).post(os_firmware_action),
+        )
+        .route(
+            "/api/os/power-profile",
+            get(os_power_profile).post(os_power_profile_set),
+        )
+        .route(
+            "/api/os/sound/controls",
+            get(os_sound_controls).post(os_sound_control_set),
+        )
+        .route(
+            "/api/os/network/wifi",
+            get(os_wifi_status).post(os_wifi_action),
+        )
         .route("/api/os/update/status", get(os_update_status))
-        .route("/api/os/peripherals", get(os_peripherals_status).post(os_peripherals_set))
+        .route(
+            "/api/os/peripherals",
+            get(os_peripherals_status).post(os_peripherals_set),
+        )
         .route("/api/os/session", get(os_session_status))
 }
 
@@ -86,21 +107,20 @@ fn gated(
     authorize(&user, &headers)
 }
 
-async fn network(
-    user: Option<Extension<AuthenticatedUser>>,
-    headers: HeaderMap,
-) -> ApiResult {
+async fn network(user: Option<Extension<AuthenticatedUser>>, headers: HeaderMap) -> ApiResult {
     gated(user, headers)?;
-    Ok(Json(match probe("nmcli", &["-t", "-f", "DEVICE,TYPE,STATE", "device", "status"]) {
-        Some(status) => json!({ "status": "ok", "message": status }),
-        None => unavailable("NetworkManager (nmcli)"),
-    }))
+    Ok(Json(
+        match probe(
+            "nmcli",
+            &["-t", "-f", "DEVICE,TYPE,STATE", "device", "status"],
+        ) {
+            Some(status) => json!({ "status": "ok", "message": status }),
+            None => unavailable("NetworkManager (nmcli)"),
+        },
+    ))
 }
 
-async fn display(
-    user: Option<Extension<AuthenticatedUser>>,
-    headers: HeaderMap,
-) -> ApiResult {
+async fn display(user: Option<Extension<AuthenticatedUser>>, headers: HeaderMap) -> ApiResult {
     gated(user, headers)?;
     let backlight = std::fs::read_dir("/sys/class/backlight")
         .ok()
@@ -117,10 +137,7 @@ async fn display(
     }))
 }
 
-async fn sound(
-    user: Option<Extension<AuthenticatedUser>>,
-    headers: HeaderMap,
-) -> ApiResult {
+async fn sound(user: Option<Extension<AuthenticatedUser>>, headers: HeaderMap) -> ApiResult {
     gated(user, headers)?;
     Ok(Json(match probe("pactl", &["info"]) {
         Some(info) => json!({ "status": "ok", "message": info }),
@@ -128,10 +145,7 @@ async fn sound(
     }))
 }
 
-async fn input(
-    user: Option<Extension<AuthenticatedUser>>,
-    headers: HeaderMap,
-) -> ApiResult {
+async fn input(user: Option<Extension<AuthenticatedUser>>, headers: HeaderMap) -> ApiResult {
     gated(user, headers)?;
     Ok(Json(match probe("localectl", &["status"]) {
         Some(info) => json!({ "status": "ok", "message": info }),
@@ -139,10 +153,7 @@ async fn input(
     }))
 }
 
-async fn storage(
-    user: Option<Extension<AuthenticatedUser>>,
-    headers: HeaderMap,
-) -> ApiResult {
+async fn storage(user: Option<Extension<AuthenticatedUser>>, headers: HeaderMap) -> ApiResult {
     gated(user, headers)?;
     let disks = read_disks();
     Ok(Json(json!({
@@ -152,10 +163,7 @@ async fn storage(
     })))
 }
 
-async fn users(
-    user: Option<Extension<AuthenticatedUser>>,
-    headers: HeaderMap,
-) -> ApiResult {
+async fn users(user: Option<Extension<AuthenticatedUser>>, headers: HeaderMap) -> ApiResult {
     gated(user, headers)?;
     Ok(Json(json!({
         "status": "ok",
@@ -163,10 +171,7 @@ async fn users(
     })))
 }
 
-async fn diagnostics(
-    user: Option<Extension<AuthenticatedUser>>,
-    headers: HeaderMap,
-) -> ApiResult {
+async fn diagnostics(user: Option<Extension<AuthenticatedUser>>, headers: HeaderMap) -> ApiResult {
     gated(user, headers)?;
     Ok(Json(json!({
         "status": "ok",
@@ -188,12 +193,22 @@ async fn run_display_command(program: &str, args: &[&str]) -> bool {
     let owned: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let program = program.to_string();
     let result = tokio::task::spawn_blocking(move || {
-        let mut cmd = match SafeCommand::new(&program) { Ok(c) => c, Err(_) => return false };
+        let mut cmd = match SafeCommand::new(&program) {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
         for a in &owned {
-            cmd = match cmd.arg(a) { Ok(c) => c, Err(_) => return false };
+            cmd = match cmd.arg(a) {
+                Ok(c) => c,
+                Err(_) => return false,
+            };
         }
-        match cmd.execute() { Ok(o) => o.status.success(), Err(_) => false }
-    }).await;
+        match cmd.execute() {
+            Ok(o) => o.status.success(),
+            Err(_) => false,
+        }
+    })
+    .await;
     result.unwrap_or(false)
 }
 
@@ -220,17 +235,32 @@ async fn display_control_set(
 ) -> ApiResult {
     gated(user, headers)?;
     let ok = match req.setting.as_str() {
-        "brightness" if req.value.chars().all(|c| c.is_ascii_digit()) =>
-            run_display_command("brightnessctl", &["set", &format!("{}%", req.value)]).await,
-        "night_light" if req.value == "on" || req.value == "off" =>
-            run_display_command("gsettings", &["set", "org.gnome.settings-daemon.plugins.color", "night-light-enabled", &req.value]).await,
-        "rotation" if ["normal", "left", "right", "inverted"].contains(&req.value.as_str()) =>
-            run_display_command("xrandr", &["-o", &req.value]).await,
-        "layout" if ["mirror", "extend", "single"].contains(&req.value.as_str()) =>
-            run_display_command("xrandr", &["--output", "eDP-1", "--auto"]).await,
+        "brightness" if req.value.chars().all(|c| c.is_ascii_digit()) => {
+            run_display_command("brightnessctl", &["set", &format!("{}%", req.value)]).await
+        }
+        "night_light" if req.value == "on" || req.value == "off" => {
+            run_display_command(
+                "gsettings",
+                &[
+                    "set",
+                    "org.gnome.settings-daemon.plugins.color",
+                    "night-light-enabled",
+                    &req.value,
+                ],
+            )
+            .await
+        }
+        "rotation" if ["normal", "left", "right", "inverted"].contains(&req.value.as_str()) => {
+            run_display_command("xrandr", &["-o", &req.value]).await
+        }
+        "layout" if ["mirror", "extend", "single"].contains(&req.value.as_str()) => {
+            run_display_command("xrandr", &["--output", "eDP-1", "--auto"]).await
+        }
         _ => false,
     };
-    Ok(Json(json!({ "ok": ok, "setting": req.setting, "value": req.value })))
+    Ok(Json(
+        json!({ "ok": ok, "setting": req.setting, "value": req.value }),
+    ))
 }
 
 /// #2477 — opt-in LAN exposure. Off by default, time-boxed, and enforced by
@@ -245,10 +275,20 @@ async fn nft_lan(enabled: bool) -> bool {
         action
     );
     let result = tokio::task::spawn_blocking(move || {
-        let cmd = match SafeCommand::new("nft") { Ok(c) => c, Err(_) => return false };
-        let cmd = match cmd.arg("-c").and_then(|c| c.arg(&script)) { Ok(c) => c, Err(_) => return false };
-        match cmd.execute() { Ok(o) => o.status.success(), Err(_) => false }
-    }).await;
+        let cmd = match SafeCommand::new("nft") {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+        let cmd = match cmd.arg("-c").and_then(|c| c.arg(&script)) {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+        match cmd.execute() {
+            Ok(o) => o.status.success(),
+            Err(_) => false,
+        }
+    })
+    .await;
     result.unwrap_or(false)
 }
 
@@ -258,9 +298,8 @@ async fn lan_exposure_status(
 ) -> ApiResult {
     gated(user, headers)?;
     let guard = LAN_EXPOSURE.lock().unwrap_or_else(|e| e.into_inner());
-    let remaining = (*guard).map(|start| {
-        LAN_EXPOSURE_SECS.saturating_sub(start.elapsed().as_secs())
-    });
+    let remaining =
+        (*guard).map(|start| LAN_EXPOSURE_SECS.saturating_sub(start.elapsed().as_secs()));
     Ok(Json(json!({
         "enabled": remaining.is_some(),
         "remaining_seconds": remaining.unwrap_or(0),
@@ -300,11 +339,16 @@ async fn removable_devices(
     headers: HeaderMap,
 ) -> ApiResult {
     gated(user, headers)?;
-    let mounts = probe("lsblk", &["-J", "-o", "NAME,LABEL,FSTYPE,SIZE,MOUNTPOINT,TRAN"]);
+    let mounts = probe(
+        "lsblk",
+        &["-J", "-o", "NAME,LABEL,FSTYPE,SIZE,MOUNTPOINT,TRAN"],
+    );
     let devices: Value = mounts
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_else(|| json!({ "blockdevices": [] }));
-    Ok(Json(json!({ "status": "ok", "devices": devices, "mount_root": "/media/gbdesk" })))
+    Ok(Json(
+        json!({ "status": "ok", "devices": devices, "mount_root": "/media/gbdesk" }),
+    ))
 }
 
 #[derive(serde::Deserialize)]
@@ -321,7 +365,8 @@ async fn eject_removable(
     gated(user, headers)?;
     // Only simple /dev/sdX1-style names are accepted: no paths, no traversal.
     let name = req.device.trim().to_string();
-    let valid = name.starts_with("/dev/sd") || name.starts_with("/dev/nvme")
+    let valid = name.starts_with("/dev/sd")
+        || name.starts_with("/dev/nvme")
         || name.starts_with("/dev/mmcblk");
     if !valid || name.contains("..") {
         return Err(deny("invalid_device"));
@@ -333,10 +378,13 @@ async fn eject_removable(
         let cmd = cmd.arg("-b").map_err(|_| ())?;
         let cmd = cmd.arg(&dev_name).map_err(|_| ())?;
         cmd.execute().map_err(|_| ())
-    }).await;
+    })
+    .await;
     match result {
         Ok(Ok(out)) if out.status.success() => Ok(Json(json!({ "ok": true, "device": name }))),
-        _ => Ok(Json(json!({ "ok": false, "error": "in_use_or_failed", "device": name }))),
+        _ => Ok(Json(
+            json!({ "ok": false, "error": "in_use_or_failed", "device": name }),
+        )),
     }
 }
 
@@ -347,7 +395,9 @@ async fn eject_removable(
 fn graphics_support_status(gpu: Option<&str>, vaapi: Option<&str>, glx: Option<&str>) -> Value {
     let software_markers = ["llvmpipe", "softpipe", "swrast", "software rasterizer"];
     let lower_glx = glx.unwrap_or("").to_ascii_lowercase();
-    let software = software_markers.iter().any(|marker| lower_glx.contains(marker));
+    let software = software_markers
+        .iter()
+        .any(|marker| lower_glx.contains(marker));
     let compositing = if glx.map_or(true, str::is_empty) {
         "unknown"
     } else if software {
@@ -359,7 +409,9 @@ fn graphics_support_status(gpu: Option<&str>, vaapi: Option<&str>, glx: Option<&
     let mut decode: Vec<String> = Vec::new();
     let mut encode: Vec<String> = Vec::new();
     for line in vaapi.unwrap_or("").lines() {
-        let Some((profile, entrypoint)) = line.split_once(':') else { continue };
+        let Some((profile, entrypoint)) = line.split_once(':') else {
+            continue;
+        };
         let profile = profile.trim();
         if !profile.starts_with("VAProfile") {
             continue;
@@ -392,36 +444,10 @@ fn graphics_support_status(gpu: Option<&str>, vaapi: Option<&str>, glx: Option<&
 }
 
 /// Redact common secret shapes before a diagnostics bundle leaves the host.
-/// Deliberately conservative: it is better to over-redact than to leak.
+/// #3575 — delegates to the shared rule set used by errors and exports, so a
+/// shape masked in one surface cannot leak through another.
 fn redact(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut skip = false;
-    let lower = text.to_ascii_lowercase();
-    for (i, ch) in text.char_indices() {
-        if !skip {
-            let tail = &lower[i..];
-            if tail.starts_with("token") || tail.starts_with("password") ||
-               tail.starts_with("secret") || tail.starts_with("api_key") ||
-               tail.starts_with("apikey") || tail.starts_with("authorization") {
-                skip = true;
-                out.push_str("[REDACTED]");
-                continue;
-            }
-        }
-        if ch == '\n' { skip = false; }
-        if skip { continue; }
-        out.push(ch);
-    }
-    // Bearer tokens and JWTs anywhere in the text.
-    let mut result = out;
-    for marker in ["Bearer ", "gb_", "eyJ"] {
-        if let Some(pos) = result.find(marker) {
-            let end = result[pos..].find(char::is_whitespace)
-                .map(|n| pos + n).unwrap_or(result.len());
-            result.replace_range(pos..end, "[REDACTED]");
-        }
-    }
-    result
+    botsecurity_core::redaction::redact_secrets(text)
 }
 
 /// #2468 — one-click, downloadable diagnostics bundle with secrets redacted.
@@ -433,12 +459,21 @@ async fn diagnostics_bundle(
     let log = read_log_tail();
     // #2481 — collect the three probe strings once: raw text for support and a
     // pure classification of that same text for the graphics_support fields.
-    let gpu = probe("lspci", &["-nn"]).map(|s| redact(&s.lines()
-        .filter(|l| l.contains("VGA") || l.contains("Display") || l.contains("3D"))
-        .take(8).collect::<Vec<_>>().join("\n")));
-    let vaapi = probe("vainfo", &[]).map(|s| redact(&s.lines().take(20).collect::<Vec<_>>().join("\n")));
-    let glx = probe("glxinfo", &["-B"]).map(|s| redact(&s.lines().take(12).collect::<Vec<_>>().join("\n")));
-    let graphics_support = graphics_support_status(gpu.as_deref(), vaapi.as_deref(), glx.as_deref());
+    let gpu = probe("lspci", &["-nn"]).map(|s| {
+        redact(
+            &s.lines()
+                .filter(|l| l.contains("VGA") || l.contains("Display") || l.contains("3D"))
+                .take(8)
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+    });
+    let vaapi =
+        probe("vainfo", &[]).map(|s| redact(&s.lines().take(20).collect::<Vec<_>>().join("\n")));
+    let glx = probe("glxinfo", &["-B"])
+        .map(|s| redact(&s.lines().take(12).collect::<Vec<_>>().join("\n")));
+    let graphics_support =
+        graphics_support_status(gpu.as_deref(), vaapi.as_deref(), glx.as_deref());
     let bundle = json!({
         "generated_at": chrono::Utc::now().to_rfc3339(),
         "os": redact(&format!("{} · {} · {}", read_hostname(), read_os(), read_kernel())),
@@ -473,7 +508,15 @@ async fn diagnostics_bundle(
 fn read_log_tail() -> String {
     let path = std::path::Path::new("/opt/gbo/logs/stdout.log");
     match std::fs::read_to_string(path) {
-        Ok(text) => text.lines().rev().take(200).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n"),
+        Ok(text) => text
+            .lines()
+            .rev()
+            .take(200)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join("\n"),
         Err(_) => "No host log available in this build.".to_string(),
     }
 }
@@ -514,7 +557,11 @@ mod tests {
         for result in cases {
             let json = result.expect("gated appliance endpoint must succeed for loopback admin");
             assert!(json.get("status").is_some(), "missing status in {:?}", json);
-            assert!(json.get("message").is_some(), "missing message in {:?}", json);
+            assert!(
+                json.get("message").is_some(),
+                "missing message in {:?}",
+                json
+            );
         }
         // Non-loopback requests are refused by the shared os.rs gate.
         let mut remote = HeaderMap::new();
@@ -530,23 +577,69 @@ mod tests {
     fn redaction_removes_tokens_and_passwords() {
         let sample = "api_key=supersecret\npassword = hunter2\nAuthorization: Bearer gb_abc_123\nbearer eyJhbGciOiJIUzI1NiJ9.payload\nnormal line stays\n";
         let redacted = redact(sample);
-        assert!(!redacted.contains("supersecret"), "api_key leaked: {redacted}");
+        assert!(
+            !redacted.contains("supersecret"),
+            "api_key leaked: {redacted}"
+        );
         assert!(!redacted.contains("hunter2"), "password leaked: {redacted}");
-        assert!(!redacted.contains("gb_abc_123"), "bearer token leaked: {redacted}");
-        assert!(!redacted.contains("eyJhbGciOiJIUzI1NiJ9"), "JWT leaked: {redacted}");
-        assert!(redacted.contains("normal line stays"), "ordinary text was removed");
-        assert!(redacted.matches("[REDACTED]").count() >= 4, "expected redaction markers");
+        assert!(
+            !redacted.contains("gb_abc_123"),
+            "bearer token leaked: {redacted}"
+        );
+        assert!(
+            !redacted.contains("eyJhbGciOiJIUzI1NiJ9"),
+            "JWT leaked: {redacted}"
+        );
+        assert!(
+            redacted.contains("normal line stays"),
+            "ordinary text was removed"
+        );
+        assert!(
+            redacted.matches("[REDACTED]").count() >= 4,
+            "expected redaction markers"
+        );
+    }
+
+    #[test]
+    fn shared_redaction_covers_diagnostics_exports_and_errors() {
+        // #3575 — one rule set for the three support surfaces.
+        let diagnostics = "kernel=6.8\ntoken=diag-secret\nhostname=node-1";
+        let export_csv = "name,note\nana,token=export-secret\nbob,ok";
+        let error = "provider 401: Authorization: Bearer err-secret postgres://u:pw-secret@db/x";
+        for (surface, text, leaked) in [
+            ("diagnostics", diagnostics, &["diag-secret"][..]),
+            ("export", export_csv, &["export-secret"][..]),
+            ("error", error, &["err-secret", "pw-secret"][..]),
+        ] {
+            let redacted = redact(text);
+            for secret in leaked {
+                assert!(
+                    !redacted.contains(*secret),
+                    "{surface} leaked <{secret}>: {redacted}"
+                );
+            }
+            assert!(
+                redacted.contains("[REDACTED]"),
+                "{surface} must carry a redaction marker: {redacted}"
+            );
+        }
     }
 
     #[test]
     fn graphics_support_classifies_compositing() {
-        let sw = graphics_support_status(None, None, Some(
-            "OpenGL renderer string: llvmpipe (LLVM 17.0, 256 bits)"));
+        let sw = graphics_support_status(
+            None,
+            None,
+            Some("OpenGL renderer string: llvmpipe (LLVM 17.0, 256 bits)"),
+        );
         assert_eq!(sw["compositing"].as_str(), Some("software"));
         assert_eq!(sw["software_rendering"].as_bool(), Some(true));
 
-        let hw = graphics_support_status(None, None, Some(
-            "OpenGL renderer string: Mesa Intel(R) UHD Graphics 620 (KBL GT2)"));
+        let hw = graphics_support_status(
+            None,
+            None,
+            Some("OpenGL renderer string: Mesa Intel(R) UHD Graphics 620 (KBL GT2)"),
+        );
         assert_eq!(hw["compositing"].as_str(), Some("hardware"));
         assert_eq!(hw["software_rendering"].as_bool(), Some(false));
 
@@ -564,7 +657,10 @@ mod tests {
             VAProfileH264Main : VAEntrypointVLD\n\
             VAProfileNone : VAEntrypointVideoProc";
         let status = graphics_support_status(
-            Some("00:02.0 VGA compatible controller"), Some(vainfo), None);
+            Some("00:02.0 VGA compatible controller"),
+            Some(vainfo),
+            None,
+        );
         assert_eq!(status["vaapi"]["available"].as_bool(), Some(true));
         assert_eq!(status["gpu_detected"].as_bool(), Some(true));
 
@@ -587,7 +683,8 @@ mod tests {
         let status = graphics_support_status(None, None, None);
         assert_eq!(status["vaapi"]["available"].as_bool(), Some(false));
         assert_eq!(status["gpu_detected"].as_bool(), Some(false));
-        assert!(status["vaapi"]["decode_profiles"].as_array()
+        assert!(status["vaapi"]["decode_profiles"]
+            .as_array()
             .map_or(false, Vec::is_empty));
     }
 }
@@ -622,17 +719,42 @@ async fn os_time_set(
 ) -> ApiResult {
     gated(user, headers)?;
     let ok = match req.setting.as_str() {
-        "timezone" if req.value.chars().all(|c| c.is_ascii_alphanumeric() || "/-_+".contains(c)) =>
-            run_display_command("timedatectl", &["set-timezone", &req.value]).await,
-        "ntp" if req.value == "on" || req.value == "off" =>
-            run_display_command("timedatectl", &["set-ntp", &req.value]).await,
-        "keyboard_layout" if req.value.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) =>
-            run_display_command("localectl", &["set-keymap", &req.value]).await,
-        "clock_24h" if req.value == "24h" || req.value == "12h" =>
-            run_display_command("gsettings", &["set", "org.gnome.desktop.interface", "clock-format", &req.value]).await,
+        "timezone"
+            if req
+                .value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "/-_+".contains(c)) =>
+        {
+            run_display_command("timedatectl", &["set-timezone", &req.value]).await
+        }
+        "ntp" if req.value == "on" || req.value == "off" => {
+            run_display_command("timedatectl", &["set-ntp", &req.value]).await
+        }
+        "keyboard_layout"
+            if req
+                .value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) =>
+        {
+            run_display_command("localectl", &["set-keymap", &req.value]).await
+        }
+        "clock_24h" if req.value == "24h" || req.value == "12h" => {
+            run_display_command(
+                "gsettings",
+                &[
+                    "set",
+                    "org.gnome.desktop.interface",
+                    "clock-format",
+                    &req.value,
+                ],
+            )
+            .await
+        }
         _ => false,
     };
-    Ok(Json(json!({ "ok": ok, "setting": req.setting, "value": req.value })))
+    Ok(Json(
+        json!({ "ok": ok, "setting": req.setting, "value": req.value }),
+    ))
 }
 
 /// #2464 — firmware device list and update actions via fwupd.
@@ -647,7 +769,10 @@ async fn os_firmware_status(
 }
 
 #[derive(serde::Deserialize)]
-struct FirmwareActionRequest { action: String, device: Option<String> }
+struct FirmwareActionRequest {
+    action: String,
+    device: Option<String>,
+}
 
 async fn os_firmware_action(
     user: Option<Extension<AuthenticatedUser>>,
@@ -662,17 +787,33 @@ async fn os_firmware_action(
     };
     let owned: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let result = tokio::task::spawn_blocking(move || {
-        let mut cmd = match SafeCommand::new("fwupdmgr") { Ok(c) => c, Err(_) => return false };
-        for a in &owned { cmd = match cmd.arg(a) { Ok(c) => c, Err(_) => return false }; }
-        match cmd.execute() { Ok(o) => o.status.success(), Err(_) => false }
-    }).await;
-    Ok(Json(json!({ "ok": result.unwrap_or(false), "action": req.action,
-        "restart_required": req.action == "install" })))
+        let mut cmd = match SafeCommand::new("fwupdmgr") {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+        for a in &owned {
+            cmd = match cmd.arg(a) {
+                Ok(c) => c,
+                Err(_) => return false,
+            };
+        }
+        match cmd.execute() {
+            Ok(o) => o.status.success(),
+            Err(_) => false,
+        }
+    })
+    .await;
+    Ok(Json(
+        json!({ "ok": result.unwrap_or(false), "action": req.action,
+        "restart_required": req.action == "install" }),
+    ))
 }
 
 /// #2464 — power profile via power-profiles-daemon.
 #[derive(serde::Deserialize)]
-struct PowerProfileRequest { profile: String }
+struct PowerProfileRequest {
+    profile: String,
+}
 
 async fn os_power_profile(
     user: Option<Extension<AuthenticatedUser>>,
@@ -713,7 +854,10 @@ async fn os_sound_controls(
 }
 
 #[derive(serde::Deserialize)]
-struct SoundControlRequest { setting: String, value: String }
+struct SoundControlRequest {
+    setting: String,
+    value: String,
+}
 
 async fn os_sound_control_set(
     user: Option<Extension<AuthenticatedUser>>,
@@ -726,15 +870,30 @@ async fn os_sound_control_set(
             let v = format!("{}%", req.value);
             run_display_command("pactl", &["set-sink-volume", "@DEFAULT_SINK@", &v]).await
         }
-        "mute" if req.value == "on" || req.value == "off" =>
-            run_display_command("pactl", &["set-sink-mute", "@DEFAULT_SINK@", &req.value]).await,
-        "output" if req.value.chars().all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)) =>
-            run_display_command("pactl", &["set-default-sink", &req.value]).await,
-        "input" if req.value.chars().all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)) =>
-            run_display_command("pactl", &["set-default-source", &req.value]).await,
+        "mute" if req.value == "on" || req.value == "off" => {
+            run_display_command("pactl", &["set-sink-mute", "@DEFAULT_SINK@", &req.value]).await
+        }
+        "output"
+            if req
+                .value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)) =>
+        {
+            run_display_command("pactl", &["set-default-sink", &req.value]).await
+        }
+        "input"
+            if req
+                .value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)) =>
+        {
+            run_display_command("pactl", &["set-default-source", &req.value]).await
+        }
         _ => false,
     };
-    Ok(Json(json!({ "ok": ok, "setting": req.setting, "value": req.value })))
+    Ok(Json(
+        json!({ "ok": ok, "setting": req.setting, "value": req.value }),
+    ))
 }
 
 /// #2453 — Wi-Fi scan/join and wired network status via NetworkManager.
@@ -753,7 +912,13 @@ async fn os_wifi_status(
 }
 
 #[derive(serde::Deserialize)]
-struct WifiActionRequest { action: String, ssid: String, password: Option<String>, hidden: Option<bool>, priority: Option<i32> }
+struct WifiActionRequest {
+    action: String,
+    ssid: String,
+    password: Option<String>,
+    hidden: Option<bool>,
+    priority: Option<i32>,
+}
 
 async fn os_wifi_action(
     user: Option<Extension<AuthenticatedUser>>,
@@ -762,7 +927,11 @@ async fn os_wifi_action(
 ) -> ApiResult {
     gated(user, headers)?;
     let ssid = req.ssid.clone();
-    if !ssid.chars().all(|c| c.is_ascii_alphanumeric() || " -_.@#".contains(c)) || ssid.len() > 32 {
+    if !ssid
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || " -_.@#".contains(c))
+        || ssid.len() > 32
+    {
         return Ok(Json(json!({ "ok": false, "error": "invalid_ssid" })));
     }
     let ok = match req.action.as_str() {
@@ -778,9 +947,20 @@ async fn os_wifi_action(
             if !pwd.is_empty() && (pwd.len() < 8 || pwd.len() > 63) {
                 return Ok(Json(json!({ "ok": false, "error": "invalid_passphrase" })));
             }
-            let mut args = vec!["device".to_string(), "wifi".to_string(), "connect".to_string(), ssid.clone()];
-            if !pwd.is_empty() { args.push("password".to_string()); args.push(pwd); }
-            if hidden { args.push("hidden".to_string()); args.push("yes".to_string()); }
+            let mut args = vec![
+                "device".to_string(),
+                "wifi".to_string(),
+                "connect".to_string(),
+                ssid.clone(),
+            ];
+            if !pwd.is_empty() {
+                args.push("password".to_string());
+                args.push(pwd);
+            }
+            if hidden {
+                args.push("hidden".to_string());
+                args.push("yes".to_string());
+            }
             let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
             run_display_command("nmcli", &refs).await
         }
@@ -791,14 +971,21 @@ async fn os_wifi_action(
         }
         "priority" => {
             let p = req.priority.unwrap_or(0).to_string();
-            let a = vec!["connection".to_string(), "modify".to_string(), ssid.clone(),
-                "connection.autoconnect-priority".to_string(), p];
+            let a = vec![
+                "connection".to_string(),
+                "modify".to_string(),
+                ssid.clone(),
+                "connection.autoconnect-priority".to_string(),
+                p,
+            ];
             let refs: Vec<&str> = a.iter().map(|s| s.as_str()).collect();
             run_display_command("nmcli", &refs).await
         }
         _ => false,
     };
-    Ok(Json(json!({ "ok": ok, "action": req.action, "ssid": ssid })))
+    Ok(Json(
+        json!({ "ok": ok, "action": req.action, "ssid": ssid }),
+    ))
 }
 
 /// #2443 — A/B slot update status, channel and offline media detection.
@@ -807,7 +994,8 @@ async fn os_update_status(
     headers: HeaderMap,
 ) -> ApiResult {
     gated(user, headers)?;
-    let active = std::fs::read_link("/opt/general-bots").ok()
+    let active = std::fs::read_link("/opt/general-bots")
+        .ok()
         .and_then(|p| p.to_str().map(|s| s.to_string()))
         .unwrap_or_else(|| "unversioned".to_string());
     let offline = std::path::Path::new("/media/gbdesk/gb-update.tar.zst").exists();
@@ -845,7 +1033,10 @@ async fn os_peripherals_status(
 }
 
 #[derive(serde::Deserialize)]
-struct PeripheralRequest { setting: String, value: String }
+struct PeripheralRequest {
+    setting: String,
+    value: String,
+}
 
 async fn os_peripherals_set(
     user: Option<Extension<AuthenticatedUser>>,
@@ -855,17 +1046,57 @@ async fn os_peripherals_set(
     gated(user, headers)?;
     let ok = match req.setting.as_str() {
         "tap_to_click" | "natural_scroll" | "disable_while_typing"
-            if req.value == "true" || req.value == "false" => {
+            if req.value == "true" || req.value == "false" =>
+        {
             let key = req.setting.replace('_', "-");
-            run_display_command("gsettings", &["set", "org.gnome.desktop.peripherals.touchpad", &key, &req.value]).await
+            run_display_command(
+                "gsettings",
+                &[
+                    "set",
+                    "org.gnome.desktop.peripherals.touchpad",
+                    &key,
+                    &req.value,
+                ],
+            )
+            .await
         }
-        "speed" if req.value.parse::<f64>().map(|v| (0.0..=1.0).contains(&v)).unwrap_or(false) =>
-            run_display_command("gsettings", &["set", "org.gnome.desktop.peripherals.touchpad", "speed", &req.value]).await,
-        "bluetooth" if req.value == "on" || req.value == "off" =>
-            run_display_command("rfkill", &[if req.value == "on" { "unblock" } else { "block" }, "bluetooth"]).await,
+        "speed"
+            if req
+                .value
+                .parse::<f64>()
+                .map(|v| (0.0..=1.0).contains(&v))
+                .unwrap_or(false) =>
+        {
+            run_display_command(
+                "gsettings",
+                &[
+                    "set",
+                    "org.gnome.desktop.peripherals.touchpad",
+                    "speed",
+                    &req.value,
+                ],
+            )
+            .await
+        }
+        "bluetooth" if req.value == "on" || req.value == "off" => {
+            run_display_command(
+                "rfkill",
+                &[
+                    if req.value == "on" {
+                        "unblock"
+                    } else {
+                        "block"
+                    },
+                    "bluetooth",
+                ],
+            )
+            .await
+        }
         _ => false,
     };
-    Ok(Json(json!({ "ok": ok, "setting": req.setting, "value": req.value })))
+    Ok(Json(
+        json!({ "ok": ok, "setting": req.setting, "value": req.value }),
+    ))
 }
 
 /// #2449 — real user-manager session status for the kiosk.
@@ -889,11 +1120,17 @@ async fn os_session_status(
             String::new()
         }
     };
-    let services = ["pipewire.socket", "wireplumber.service", "xdg-desktop-portal.service"]
-        .iter().map(|name| {
-            let active = probe("systemctl", &["--user", "is-active", name]);
-            json!({ "unit": name, "active": active })
-        }).collect::<Vec<_>>();
+    let services = [
+        "pipewire.socket",
+        "wireplumber.service",
+        "xdg-desktop-portal.service",
+    ]
+    .iter()
+    .map(|name| {
+        let active = probe("systemctl", &["--user", "is-active", name]);
+        json!({ "unit": name, "active": active })
+    })
+    .collect::<Vec<_>>();
     Ok(Json(json!({
         "status": "ok",
         "user_manager": unit,

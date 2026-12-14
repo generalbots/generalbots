@@ -332,18 +332,33 @@
     return keyResults
       .map(
         (kr) => `
-      <div class="key-result-item" role="listitem" data-kr-id="${escapeHtml(kr.id)}">
+      <div class="key-result-item" role="listitem" data-kr-id="${escapeHtml(kr.id)}" aria-selected="false" tabindex="0">
         <div class="kr-header">
           <span class="kr-title">${escapeHtml(humanizeText(kr.title))}</span>
-          <span class="kr-progress">${escapeHtml(humanizeText(kr.current_value) || "0")} / ${escapeHtml(humanizeText(kr.target_value) || "100")}</span>
+          <span class="kr-progress">${escapeHtml(humanizeText(kr.current_value) || "0")} / ${escapeHtml(humanizeText(kr.target_value) || "100")}${kr.unit ? " " + escapeHtml(kr.unit) : ""}</span>
+        </div>
+        <div class="kr-facts-inline">
+          <span>${escapeHtml(t("goals-review-baseline", "Baseline"))}: ${escapeHtml(humanizeText(kr.start_value) || "0")}</span>
+          <span>${escapeHtml(t("goals-review-target", "Target"))}: ${escapeHtml(humanizeText(kr.target_value) || "100")}${kr.unit ? " " + escapeHtml(kr.unit) : ""}</span>
+          <span>${escapeHtml(t("goals-kr-due", "Due"))}: ${kr.due_date ? escapeHtml(app.formatDate(kr.due_date)) : "—"}</span>
         </div>
         ${typeof app.renderKrAutopilot === "function" ? app.renderKrAutopilot(kr) : ""}
         <div class="progress-bar small" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(((kr.current_value || 0) / (kr.target_value || 100)) * 100)}">
           <div class="progress-fill" style="width: ${((kr.current_value || 0) / (kr.target_value || 100)) * 100}%"></div>
         </div>
-        <button class="kr-check-in" type="button" onclick="checkIn('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-check-in-label", "Check in"))}">
-          ${escapeHtml(t("goals-check-in-label", "Check in"))}
-        </button>
+        <div class="kr-actions">
+          <button class="kr-check-in" type="button" onclick="checkIn('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-check-in-label", "Check in"))}">
+            ${escapeHtml(t("goals-check-in-label", "Check in"))}
+          </button>
+          <!-- #3375 — the bound task, last run, evidence and proposal of this
+               key result, with the audited apply/reverse actions. -->
+          <button class="kr-outcome" type="button" onclick="window.openAutotaskOutcome && window.openAutotaskOutcome('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-outcome-open", "AutoTask outcome"))}">
+            ${escapeHtml(t("goals-outcome-open", "Outcome"))}
+          </button>
+          <button class="kr-suggest" type="button" onclick="window.GBGoalsKeyResultPanel && window.GBGoalsKeyResultPanel.chat('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-kr-suggest", "Suggest one next action"))}">
+            ${escapeHtml(t("goals-kr-suggest", "Suggest one next action"))}
+          </button>
+        </div>
       </div>
     `,
       )

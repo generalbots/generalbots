@@ -365,3 +365,48 @@ xrm-task-open-failed = ブラウザを開けませんでした
 xrm-task-no-url = このタスクには URL がありません
 xrm-task-no-run = このタスクには入力実行がありません
 xrm-task-record-failed = 結果を記録できませんでした
+xrm-task-fill-submit = 入力して送信
+xrm-task-submit-confirm = ページを入力してブラウザで送信しますか？先に同意を確認してください。
+xrm-task-submit-blocked = このフォームはまだ送信できません
+xrm-task-no-submit-control = 送信ボタンが見つかりません
+xrm-task-fill-failed = フォームに入力できませんでした
+xrm-task-submit-failed = フォームを送信できませんでした
+xrm-task-no-session = 先にブラウザでフォームを開いてください
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = ステージへ移動
+xrm-move-from = 移動元
+xrm-move-to = 移動先
+xrm-move-value = 案件金額
+xrm-move-probability = 受注確度
+xrm-move-expected-close = 完了予定
+xrm-move-forecast-change = 予測の変化
+xrm-move-no-date = 未設定
+xrm-move-email = メール
+xrm-move-email-subject = {$deal} のフォローアップ
+xrm-move-confirm = 案件を移動
+xrm-move-moving = 移動中…
+xrm-move-saved = {$stage} へ移動しました
+xrm-move-failed = 移動は保存されませんでした。権限を確認して再試行してください。
+xrm-move-required = 必須項目
+xrm-move-missing = 必須項目が不足しています: {$fields}
+xrm-move-preview-failed = プレビューを利用できません。再試行してください。
+xrm-move-same-stage = すでにこのステージにあります
+
+# #3604 — 一括選択の対象範囲を明示
+bulk-select-page = このページを選択
+bulk-clear-selection = 選択をクリア
+bulk-scope-none = 行が選択されていません
+bulk-scope-page = このページで {$count} 件選択中
+bulk-scope-mixed = {$count} 件選択中、このページ外に {$offPage} 件
+bulk-selected-page = このページで {$count} 行を選択しました
+bulk-cleared = 選択をクリアしました
+bulk-scope-filter-cleared = フィルターが変更されました。選択をクリアしました — 操作前に新しい行を確認してください。
+bulk-preview-delete = 選択した {$count} 件を削除しますか？{$offPage} 件は現在のページ外です。この操作は元に戻せません。
+bulk-result-summary = 成功 {$succeeded}、スキップ {$skipped}、失敗 {$failed}。
+bulk-retry-failed = 失敗した {$count} 件を再試行
+xrm-move-chat = 最近のアクティビティを要約し、次のフォローアップを提案する。
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

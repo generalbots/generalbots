@@ -51,11 +51,24 @@ The About page provides comprehensive product information for General Bots Suite
 | **Storage** | OtterIO bucket configuration |
 | **Runtime** | Rust version and build info |
 
+### Product summary, updates and help
+
+The header carries a **Check for updates** action, a **Release notes** link, a
+**Help & documentation** link and **Copy diagnostics**. Update checks come from
+the desktop app's `GBUpdate` module; when the page cannot read them it shows an
+inline explanation and keeps the help links reachable. **Copy diagnostics**
+first shows the exact text that will be copied: product, version, build date and
+commit only. It never copies device identifiers or logs.
+
+The **Components** section lists the compiled features and enabled apps from
+`/api/product` as expandable entries. A build lookup failure stays in the
+summary card with a **Retry** button and does not replace the help links.
+
 ### Third-party licenses
 
 The **Third-party licenses** control opens a panel with the installed license
-directory, the NOTICE text and a component record. `?tab=licenses` opens it
-directly. The build-time license check is in
+directory, a searchable component list, the NOTICE text and a raw component
+record. `?tab=licenses` opens it directly. The build-time license check is in
 `scripts/check_third_party_licenses.py`.
 
 ### Copyright
@@ -74,4 +87,3 @@ directly. The build-time license check is in
 
 - [Suite](suite.md) — Suite overview and navigation
 - [Admin](admin.md) — System administration
-- [Compliance](compliance.md) — Compliance information

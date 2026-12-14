@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("GB_APP_SMOKE_ROOT") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from product_matrix import CORE_APPS, PRODUCT_FILES, parse_product  # noqa: E402
+from app_styles import StyleError, check_styles  # noqa: E402
 
 REGISTRY = ROOT / "botserver" / "src" / "apps" / "registry"
 UI = ROOT / "botui" / "ui"
@@ -229,8 +230,9 @@ def run_check(base: str | None) -> int:
             path = path_for(surfaces[app])
             try:
                 check_fragment(base, app, path, manifest[app])
+                check_styles(UI, app, path)
                 print(f"ok   {app:<16} {path}")
-            except SmokeError as error:
+            except (SmokeError, StyleError) as error:
                 errors.append(f"{app}: {error}")
     finally:
         if server is not None:
@@ -256,6 +258,7 @@ def self_test() -> int:
             "apps=demo\npreview_apps=settings\nhidden_apps=\n", encoding="utf-8"
         )
         fragment = (
+            '<link rel="stylesheet" href="/suite/demo/demo.css" />'
             '<div class="gb-app" data-gb-app="demo">'
             + ("<p>demo body</p>" * 40)
             + "</div>"
@@ -263,16 +266,29 @@ def self_test() -> int:
         (root / "botui" / "ui" / "suite" / "demo" / "demo.html").write_text(
             fragment, encoding="utf-8"
         )
+        demo_css = root / "botui" / "ui" / "suite" / "demo" / "demo.css"
+        demo_css.write_text(".gb-app { color: var(--id-ink); }\n", encoding="utf-8")
         (root / "botui" / "ui" / "suite" / "settings").mkdir(parents=True)
+        (root / "botui" / "ui" / "suite" / "settings" / "settings.css").write_text(
+            '[data-gb-app="settings"] { color: var(--id-ink); }\n', encoding="utf-8"
+        )
         (root / "botui" / "ui" / "suite" / "settings" / "index.html").write_text(
+            '<link rel="stylesheet" href="/suite/settings/settings.css" />'
             '<div data-gb-app="settings">' + ("<p>settings</p>" * 40) + "</div>",
             encoding="utf-8",
         )
         (root / "botui" / "ui" / "suite" / "about").mkdir(parents=True)
+        (root / "botui" / "ui" / "suite" / "about" / "about.css").write_text(
+            ".about-container { color: var(--id-ink); }\n", encoding="utf-8"
+        )
         (root / "botui" / "ui" / "suite" / "about" / "about.html").write_text(
+            '<link rel="stylesheet" href="/suite/about/about.css" />'
             '<div class="about-container">' + ("<p>about</p>" * 40) + "</div>",
             encoding="utf-8",
         )
+        token_file = root / "botui" / "ui" / "suite" / "css" / "identity-tokens.css"
+        token_file.parent.mkdir(parents=True, exist_ok=True)
+        token_file.write_text(":root { --id-ink: #2c2c2c; }\n", encoding="utf-8")
         (root / "botserver" / "src" / "apps" / "registry" / "entries.rs").write_text(
             'app(AppSpec { id: "demo", url: "/suite/demo/demo.html" });\n'
             'app(AppSpec { id: "settings", url: "/suite/settings/index.html" });\n'
@@ -295,6 +311,18 @@ def self_test() -> int:
         if clean.returncode != 0:
             print(f"self-test: clean fixture failed:\n{clean.stdout}\n{clean.stderr}")
             return 1
+
+        demo_css.write_text(
+            '@import url("missing.css");\n.gb-app { color: var(--id-ink); }\n',
+            encoding="utf-8",
+        )
+        broken_style = subprocess.run(
+            [sys.executable, str(script)], env=env, capture_output=True, text=True
+        )
+        if broken_style.returncode == 0:
+            print("self-test: missing CSS import did not fail")
+            return 1
+        demo_css.write_text(".gb-app { color: var(--id-ink); }\n", encoding="utf-8")
 
         (root / "botui" / "ui" / "suite" / "demo" / "demo.html").write_text(
             '<div class="gb-state gb-state-error">' + ("<p>error</p>" * 40) + "</div>",

@@ -24,8 +24,9 @@ SAVE "enrollments", record
 RETURN "Enrolled " + name + " in " + course
 ```
 
-Activate it once in `start.bas` with `USE TOOL "enrollment"`. `ADD TOOL` has no
-registration; `USE TOOL` is the implemented form.
+Activate it once in `start.bas` with `USE TOOL "enrollment"`. There is no
+`ADD TOOL` form; the compiler rejects that pre-release spelling with
+`E-BAS-0002` and names `USE TOOL` as the replacement.
 
 ## A scheduled summary
 

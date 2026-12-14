@@ -3,7 +3,12 @@
 use super::*;
 
 impl AgentLoop {
-    pub(crate) async fn run_loop(&self, run: &mut VibeRun, max_steps: u32, deadline: tokio::time::Instant) {
+    pub(crate) async fn run_loop(
+        &self,
+        run: &mut VibeRun,
+        max_steps: u32,
+        deadline: tokio::time::Instant,
+    ) {
         let mut context =
             self.prompt_manager
                 .build_context(run.use_case, &run.config.lang, &run.intent, &[]);
@@ -49,11 +54,9 @@ impl AgentLoop {
 
         // #3246 — the unknown-model price fallback comes from the project
         // record / branch policy; read once per run, not once per LLM call.
-        let cost_fallback_per_1m = crate::policy::for_run(
-            self.state.db_pool(),
-            run.config.project_id.as_deref(),
-        )
-        .llm_cost_per_1m_tokens;
+        let cost_fallback_per_1m =
+            crate::policy::for_run(self.state.db_pool(), run.config.project_id.as_deref())
+                .llm_cost_per_1m_tokens;
 
         let mut empty_parse_rounds: u32 = 0;
         let mut verify_failures: u32 = 0;
@@ -91,23 +94,25 @@ impl AgentLoop {
                 refs
             };
 
-            let (llm_response, llm_usage) =
-                match self.call_llm_with_retry(&context, run, &run.intent, deadline).await {
-                    Ok((response, usage)) => (response, usage),
-                    Err(e) => {
-                        error!("LLM call failed at step {}: {}", step, e);
-                        run.transition(VibeRunState::Failed);
-                        run.error = Some(format!(
-                            "LLM call failed at step {step} after {} attempts: {e}",
-                            MAX_LLM_RETRIES + 1
-                        ));
-                        self.sync_active_run(run).await;
-                        self.telemetry
-                            .record_run_completion(run, 0, None, 0.0)
-                            .await;
-                        return;
-                    }
-                };
+            let (llm_response, llm_usage) = match self
+                .call_llm_with_retry(&context, run, &run.intent, deadline)
+                .await
+            {
+                Ok((response, usage)) => (response, usage),
+                Err(e) => {
+                    error!("LLM call failed at step {}: {}", step, e);
+                    run.transition(VibeRunState::Failed);
+                    run.error = Some(format!(
+                        "LLM call failed at step {step} after {} attempts: {e}",
+                        MAX_LLM_RETRIES + 1
+                    ));
+                    self.sync_active_run(run).await;
+                    self.telemetry
+                        .record_run_completion(run, 0, None, 0.0)
+                        .await;
+                    return;
+                }
+            };
 
             // #923 — record real provider usage so the budget meter and cost
             // accounting reflect actual spend instead of a hardcoded 0.0.
@@ -121,7 +126,10 @@ impl AgentLoop {
                 );
                 let mut meta = std::collections::HashMap::new();
                 meta.insert("input_tokens".to_string(), usage.prompt_tokens.to_string());
-                meta.insert("output_tokens".to_string(), usage.completion_tokens.to_string());
+                meta.insert(
+                    "output_tokens".to_string(),
+                    usage.completion_tokens.to_string(),
+                );
                 self.telemetry
                     .record_tool_call(ToolCallRecord {
                         run_id: run.run_id,
@@ -159,8 +167,7 @@ impl AgentLoop {
                                 | "publish/project"
                         ) && call.result.as_ref().is_some_and(|result| result.success)
                     });
-                if !looks_like_tool_intent(&llm_response)
-                    && !mutation_pending
+                if !looks_like_tool_intent(&llm_response) && !mutation_pending
                     || empty_parse_rounds + 1 >= MAX_EMPTY_PARSE_RETRIES
                 {
                     run.final_response = Some(llm_response.clone());
@@ -176,23 +183,21 @@ impl AgentLoop {
                 // narration and keep producing prose (observed on dev with
                 // six consecutive prose rounds while the file was never
                 // written). As a user turn it is an authoritative demand.
-                context.add_user_message(
-                    if mutation_pending {
-                        "The requested change has NOT been applied yet. Reply with tool_calls \
+                context.add_user_message(if mutation_pending {
+                    "The requested change has NOT been applied yet. Reply with tool_calls \
                          now — for example {\"tool_calls\":[{\"tool_name\":\"file/replace\",\
                          \"arguments\":{\"project\":\"…\",\"path\":\"…\",\"old\":\"…\",\
                          \"new\":\"…\"}}]} — do not describe the change in prose.\
                          If the task is truly complete, answer plainly without any \
                          tool_calls key."
                         .to_string()
-                    } else {
-                        "Your previous response could not be parsed into tool calls. \
+                } else {
+                    "Your previous response could not be parsed into tool calls. \
                          Return a JSON object exactly like: \
                          {\"tool_calls\": [{\"tool_name\": \"example_tool\", \"arguments\": {}}]} \
                          — or, if the task is complete, answer plainly without any tool_calls key."
-                            .to_string()
-                    },
-                );
+                        .to_string()
+                });
                 continue;
             }
             empty_parse_rounds = 0;
@@ -220,8 +225,8 @@ impl AgentLoop {
                     // models answer FAILED, which ended the run through
                     // MAX_VERIFY_FAILURES before the first write.
                     ToolStep::Executed => {
-                        step_mutated = step_mutated
-                            || crate::permissions::is_mutating_tool(&tc.tool_name);
+                        step_mutated =
+                            step_mutated || crate::permissions::is_mutating_tool(&tc.tool_name);
                     }
                     ToolStep::Skipped => {}
                 }
@@ -303,14 +308,11 @@ impl AgentLoop {
         // loop still sees one OpenAI-compatible endpoint. It never falls back
         // to another user's bot/global key. `agentic` is the default slot.
         let agent = run.config.agent.as_deref().unwrap_or("agentic");
-        if let Some(llm) = self.state.subscription_llm(
-            &run.bot_id, agent, run.user_id, run.session_id,
-        ) {
-            let model = run
-                .config
-                .model
-                .clone()
-                .unwrap_or(llm.model);
+        if let Some(llm) =
+            self.state
+                .subscription_llm(&run.bot_id, agent, run.user_id, run.session_id)
+        {
+            let model = run.config.model.clone().unwrap_or(llm.model);
             return (model, llm.key, llm.url);
         }
         let llm = run
@@ -357,7 +359,11 @@ impl AgentLoop {
     /// the steps as guidance into the system prompt. Resilient by design:
     /// any failure (no LLM, timeout, unparsable JSON) is logged and the
     /// normal loop path continues unchanged.
-    pub(crate) async fn inject_planner_guidance(&self, run: &VibeRun, context: &mut crate::types::VibeContext) {
+    pub(crate) async fn inject_planner_guidance(
+        &self,
+        run: &VibeRun,
+        context: &mut crate::types::VibeContext,
+    ) {
         let (model, api_key, api_url) = self.resolve_llm(run);
         let settings = crate::llm_client::LlmSettings {
             url: api_url,
@@ -376,7 +382,10 @@ impl AgentLoop {
                 serde_json::from_str::<Vec<String>>(&json).ok()
             }
             Ok(Err(e)) => {
-                log::debug!("Vibe run {}: planner decomposition skipped: {e}", run.run_id);
+                log::debug!(
+                    "Vibe run {}: planner decomposition skipped: {e}",
+                    run.run_id
+                );
                 None
             }
             Err(_) => {
@@ -396,11 +405,6 @@ impl AgentLoop {
             guidance.push_str(&format!("{}. {step}\n", i + 1));
         }
         context.system_prompt.push_str(&guidance);
-        self.broadcast_event(
-            run,
-            "planning",
-            &format!("Plan: {} steps", plan.len()),
-            15,
-        );
+        self.broadcast_event(run, "planning", &format!("Plan: {} steps", plan.len()), 15);
     }
 }

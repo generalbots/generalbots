@@ -5,7 +5,8 @@ const API_BASE = '/api/tax';
 const state = {
   nfe: [],
   nfse: [],
-  cte: []
+  cte: [],
+  drafts: {}
 };
 
 document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
@@ -15,11 +16,21 @@ document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { 
 function activateTab(name) {
   const tab = document.querySelector(`.tab[data-tab="${name}"]`);
   if (!tab) return false;
+  const previousPanel = document.querySelector('.tab-panel.active');
+  const previous = previousPanel ? previousPanel.id.replace('panel-', '') : null;
+  if (previous && window.GBTaxValidation) {
+    state.drafts[previous] = window.GBTaxValidation.snapshot(previous);
+  }
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   tab.classList.add('active');
   const panel = document.getElementById(`panel-${name}`);
   if (panel) panel.classList.add('active');
+  if (window.GBTaxValidation) {
+    if (state.drafts[name]) window.GBTaxValidation.restore(name, state.drafts[name]);
+    window.GBTaxValidation.activate(name);
+    window.GBTaxValidation.clearErrors();
+  }
   return true;
 }
 
@@ -58,15 +69,41 @@ function t(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
 
+var TaxValidation = window.GBTaxValidation || {};
+
+// The shared validation module owns the messages, but tax.js is also loaded on
+// its own by the offline checks. Fall back to the same catalog keys instead of
+// calling a member that may not be there.
+function spedFallback(name, key, fallback, status) {
+  if (typeof TaxValidation[name] === 'function') {
+    return status === undefined ? TaxValidation[name]() : TaxValidation[name](status);
+  }
+  return t(key, fallback, status === undefined ? undefined : { status: String(status) });
+}
+
+function spedUnavailableReason() {
+  return spedFallback('spedUnavailableReason', 'tax-sped-readonly-reason',
+    'This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.');
+}
+
+function spedNoPeriods() {
+  return spedFallback('spedNoPeriods', 'tax-sped-no-periods',
+    'No SPED period recorded — this server cannot generate the file.');
+}
+
+function spedRequestError(status) {
+  const denied = status === 401 || status === 403;
+  return spedFallback('spedRequestError',
+    denied ? 'tax-sped-auth-error' : 'tax-sped-endpoint-error',
+    denied ? 'SPED records unavailable: sign in with permission to read tax data (HTTP {status}).'
+      : 'SPED records unavailable: the server has no working SPED list route (HTTP {status}).',
+    status);
+}
+
 // The server exposes exactly one SPED route: `GET /api/tax/sped` lists the
 // recorded periods. There is no generation route and no file to download, so
 // both actions stay disabled instead of promising a save that cannot happen.
 var SPED_SUPPORT = { generate: false, download: false, listRoute: '/api/tax/sped' };
-
-function spedUnavailableReason() {
-  return t('tax-sped-readonly-reason',
-    'This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.');
-}
 
 function showToast(message, type = 'success') {
   const toast = document.getElementById('toast');
@@ -95,102 +132,39 @@ function getStatusBadge(status) {
   return `<span class="badge ${cls}">${status}</span>`;
 }
 
-function renderNfeTable(data) {
-  const container = document.getElementById('nfeTableContainer');
-  if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("file", 16) : "") + '</span><span>' + escapeHtml(t('tax-empty-nfe', 'No NF-e found')) + '</span></div>';
+function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) {
+  const container = document.getElementById(containerId);
+  if (!rows.length) {
+    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' +
+      (window.GBIcons ? window.GBIcons.html(icon, 16) : '') + '</span><span>' +
+      escapeHtml(t(emptyKey, emptyFallback)) + '</span></div>';
     return;
   }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Número</th>
-          <th>Destinatário</th>
-          <th>Valor</th>
-          <th>Data</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(n => `
-          <tr>
-            <td>${n.numero || '-'}</td>
-            <td>${n.destinatario || '-'}</td>
-            <td>${formatCurrency(n.valor)}</td>
-            <td>${formatDateTime(n.data_emissao)}</td>
-            <td>${getStatusBadge(n.status)}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  container.innerHTML = '<table><thead><tr>' + columns.map(c => `<th>${c}</th>`).join('') +
+    '</tr></thead><tbody>' + rows.map(cells => '<tr>' + cells.map(cell => `<td>${cell}</td>`).join('') +
+      '</tr>').join('') + '</tbody></table>';
+}
+
+function renderNfeTable(data) {
+  renderTable('nfeTableContainer', 'tax-empty-nfe', 'No NF-e found', 'file',
+    ['Número', 'Destinatário', 'Valor', 'Data', 'Status'],
+    data.map(n => [n.numero || '-', n.destinatario || '-', formatCurrency(n.valor),
+      formatDateTime(n.data_emissao), getStatusBadge(n.status)]));
 }
 
 function renderNfseTable(data) {
-  const container = document.getElementById('nfseTableContainer');
-  if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("clipboard", 16) : "") + '</span><span>' + escapeHtml(t('tax-empty-nfse', 'No NFS-e found')) + '</span></div>';
-    return;
-  }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Número</th>
-          <th>Tomador</th>
-          <th>Descrição</th>
-          <th>Valor</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(n => `
-          <tr>
-            <td>${n.numero || '-'}</td>
-            <td>${n.tomador || '-'}</td>
-            <td>${n.descricao || '-'}</td>
-            <td>${formatCurrency(n.valor)}</td>
-            <td>${getStatusBadge(n.status)}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  renderTable('nfseTableContainer', 'tax-empty-nfse', 'No NFS-e found', 'clipboard',
+    ['Número', 'Tomador', 'Descrição', 'Valor', 'Status'],
+    data.map(n => [n.numero || '-', n.tomador || '-', n.descricao || '-',
+      formatCurrency(n.valor), getStatusBadge(n.status)]));
 }
 
 function renderCteTable(data) {
-  const container = document.getElementById('cteTableContainer');
-  if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("truck", 16) : "") + '</span><span>' + escapeHtml(t('tax-empty-cte', 'No CT-e found')) + '</span></div>';
-    return;
-  }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Número</th>
-          <th>Remetente</th>
-          <th>Destinatário</th>
-          <th>Rota</th>
-          <th>Valor Frete</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(c => `
-          <tr>
-            <td>${c.numero || '-'}</td>
-            <td>${c.remetente || '-'}</td>
-            <td>${c.destinatario || '-'}</td>
-            <td>${c.cidade_origem || ''} → ${c.cidade_destino || ''}</td>
-            <td>${formatCurrency(c.valor_frete)}</td>
-            <td>${getStatusBadge(c.status)}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  renderTable('cteTableContainer', 'tax-empty-cte', 'No CT-e found', 'truck',
+    ['Número', 'Remetente', 'Destinatário', 'Rota', 'Valor Frete', 'Status'],
+    data.map(c => [c.numero || '-', c.remetente || '-', c.destinatario || '-',
+      `${c.cidade_origem || ''} → ${c.cidade_destino || ''}`, formatCurrency(c.valor_frete),
+      getStatusBadge(c.status)]));
 }
 
 function updateStats() {
@@ -243,22 +217,6 @@ function setSpedStatus(node, text, state) {
   node.dataset.gbSpedState = state;
 }
 
-function spedNoPeriods() {
-  return t('tax-sped-no-periods',
-    'No SPED period recorded — this server cannot generate the file.');
-}
-
-function spedRequestError(status) {
-  if (status === 401 || status === 403) {
-    return t('tax-sped-auth-error',
-      'SPED records unavailable: sign in with permission to read tax data (HTTP {status}).',
-      { status: String(status) });
-  }
-  return t('tax-sped-endpoint-error',
-    'SPED records unavailable: the server has no working SPED list route (HTTP {status}).',
-    { status: String(status) });
-}
-
 async function loadSpedStatus() {
   const contribStatus = document.getElementById('spedContribStatus');
   const fiscalStatus = document.getElementById('spedFiscalStatus');
@@ -289,6 +247,11 @@ async function loadSpedStatus() {
   }
 }
 
+function setSubmitState(state, detail) {
+  if (!window.GBTaxValidation) return;
+  TaxValidation.setState(state, detail || '');
+}
+
 async function postNfe() {
   const produtos = [];
   document.querySelectorAll('#nfeProdutos .form-row').forEach(row => {
@@ -309,17 +272,23 @@ async function postNfe() {
     }
   };
 
+  if (!TaxValidation.guard('nfe')) return;
   try {
+    setSubmitState('checking');
+    setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/nfe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    setSubmitState('accepted', t('tax-nfe-issued', 'NF-e issued successfully'));
     showToast(t('tax-nfe-issued', 'NF-e issued successfully'));
     document.getElementById('nfeModal').classList.remove('active');
     loadAll();
   } catch (err) {
+    setSubmitState('rejected');
+    if (window.GBTaxValidation) window.GBTaxValidation.offerStatusCheck(loadAll);
     showToast(t('tax-error-emit-nfe', 'Error issuing NF-e') + ': ' + err.message, 'error');
   }
 }
@@ -334,16 +303,22 @@ async function postNfse() {
   };
 
   try {
+    if (!TaxValidation.guard('nfse')) return;
+    setSubmitState('checking');
+    setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/nfse`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    setSubmitState('accepted', t('tax-nfse-issued', 'NFS-e issued successfully'));
     showToast(t('tax-nfse-issued', 'NFS-e issued successfully'));
     document.getElementById('nfseModal').classList.remove('active');
     loadAll();
   } catch (err) {
+    setSubmitState('rejected');
+    if (window.GBTaxValidation) window.GBTaxValidation.offerStatusCheck(loadAll);
     showToast(t('tax-error-emit-nfse', 'Error issuing NFS-e') + ': ' + err.message, 'error');
   }
 }
@@ -360,16 +335,22 @@ async function postCte() {
   };
 
   try {
+    if (!TaxValidation.guard('cte')) return;
+    setSubmitState('checking');
+    setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/cte`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    setSubmitState('accepted', t('tax-cte-issued', 'CT-e issued successfully'));
     showToast(t('tax-cte-issued', 'CT-e issued successfully'));
     document.getElementById('cteModal').classList.remove('active');
     loadAll();
   } catch (err) {
+    setSubmitState('rejected');
+    if (window.GBTaxValidation) window.GBTaxValidation.offerStatusCheck(loadAll);
     showToast(t('tax-error-emit-cte', 'Error issuing CT-e') + ': ' + err.message, 'error');
   }
 }
@@ -396,10 +377,18 @@ document.getElementById('btnAddProduto').addEventListener('click', () => {
   row.className = 'form-row';
   row.style.marginBottom = '8px';
   row.innerHTML = `
-    <input type="text" placeholder="Descrição" class="produto-desc">
-    <input type="number" placeholder="Valor (R$)" class="produto-valor">
+    <div class="form-group">
+      <label data-i18n="tax-placeholder-description"></label>
+      <input type="text" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
+    </div>
+    <div class="form-group">
+      <label data-i18n="tax-placeholder-value-brl"></label>
+      <input type="number" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
+    </div>
   `;
   container.appendChild(row);
+  if (window.i18n && window.i18n.translatePage) window.i18n.translatePage(row);
+  if (window.GBFormFields) window.GBFormFields.scan(row);
 });
 
 loadAll();
@@ -416,4 +405,9 @@ window.GBTax = {
 
 const deepTab = tabFromDeepLink();
 if (deepTab) activateTab(deepTab);
+else if (window.GBTaxValidation) window.GBTaxValidation.activate('nfe');
+
+if (window.GBTaxValidation) {
+  window.__taxAssistant = window.GBTaxValidation.mountAssistant(document.getElementById('taxAssistant'));
+}
 })();

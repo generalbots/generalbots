@@ -71,3 +71,31 @@ approvals-label-due = Vencimiento
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = No autorizado: { $error }. La aprobación sigue pendiente; no se cambió nada.
+
+approvals-due-overdue = Vencidas
+approvals-due-today = Vence hoy
+approvals-due-week = Vence esta semana
+approvals-due-later = Vence más tarde
+approvals-due-none = Sin fecha límite
+approvals-revision-title = Revisión del documento
+approvals-route-title = Ruta de aprobación
+approvals-route-empty = Esta aprobación aún no tiene ruta.
+approvals-revision-loading = Comparando la revisión del documento…
+approvals-revision-no-document = Esta solicitud no tiene referencia de documento para comparar.
+approvals-revision-no-selection = Seleccione una aprobación para comparar su revisión del documento.
+approvals-revision-denied = Sin autorización para leer esta revisión del documento.
+approvals-revision-unavailable = No se pudo leer la revisión. La aprobación sigue disponible, pero compárela primero.
+approvals-revision-match = La revisión coincide
+approvals-revision-mismatch = La revisión cambió
+approvals-revision-current = Actual
+approvals-revision-blocked = El documento cambió después de crear esta ruta. Aprobar, solicitar cambios y firmar siguen bloqueados; solicite una comparación nueva.
+approvals-revision-first = Primera comparación de esta sesión. El próximo cambio externo aparecerá aquí.
+approvals-revision-diff = Cambios desde su última comparación
+approvals-revision-refresh = Actualizar comparación
+approvals-revision-reviewed = He revisado esta revisión
+approvals-revision-marked = Base de comparación actualizada a la revisión que acaba de revisar.
+approvals-revision-fetched = Comparado {time}
+approvals-stale-blocked = La revisión del documento cambió. Compare la revisión nueva antes de aprobar, firmar o publicar.
+approvals-chat-question = Resuma los cambios y las condiciones pendientes.
+approvals-chat-context = Aprobación {title} ({id}), documento {doc}, revisión {revision}, estado {status}. La autoridad para firmar o decidir permanece en la app.
+approvals-impact = Aprobar avanza la ruta; Solicitar cambios la devuelve al propietario; Delegar reasigna el paso actual. Toda decisión se firma.

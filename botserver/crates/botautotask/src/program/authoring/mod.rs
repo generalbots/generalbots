@@ -2,9 +2,9 @@
 //!
 //! A chat turn (or the Goals › Runs wizard) produces a **draft**: the rendered
 //! BASIC program — generated header plus body — with the exact code the consent
-//! card shows and a stable fingerprint of that code. [`draft`] is pure: it
-//! touches no repository, no database and no Drive, so an abandoned
-//! conversation leaves nothing behind.
+//! card shows and a stable fingerprint of that code plus the key result it was
+//! drafted for. [`draft`] is pure: it touches no repository, no database and no
+//! Drive, so an abandoned conversation leaves nothing behind.
 //!
 //! Approval is the only write path. [`approve`] demands the hash the card
 //! showed (approving a different revision is
@@ -127,13 +127,16 @@ impl ProgramDraft {
         &self.code
     }
 
-    /// Fingerprint of [`Self::code`], the value the approval must repeat.
+    /// Fingerprint of [`Self::code`] **and** the selected key result, the value
+    /// the approval must repeat. Two key results that share a title still get
+    /// different fingerprints, so a card drafted for one can never approve the
+    /// other (#3372).
     #[must_use]
     pub fn hash(&self) -> &str {
         &self.hash
     }
 
-    /// True when `approved` names this exact revision.
+    /// True when `approved` names this exact revision **and** target.
     #[must_use]
     pub fn hash_matches(&self, approved: &str) -> bool {
         approved.trim() == self.hash
@@ -214,7 +217,7 @@ pub fn draft(request: &AuthoringRequest<'_>, body: &str) -> Result<ProgramDraft,
         key_result: request.key_result,
         body,
     });
-    let hash = content_hash(&code);
+    let hash = consent_hash(&code, request.key_result_id);
     Ok(ProgramDraft {
         name,
         objective: header.objective().to_string(),
@@ -247,6 +250,17 @@ pub fn restore(
             approved: content_hash(card_code),
             expected: restored.hash,
         })
+    }
+}
+
+/// Fingerprint of the consent card: the rendered source plus the key result the
+/// user selected when it was drafted. The source alone is not enough — two key
+/// results can share a title (and therefore the same generated header), so
+/// without the id a card for one would approve the other (#3372).
+fn consent_hash(code: &str, key_result_id: Option<Uuid>) -> String {
+    match key_result_id {
+        Some(id) => content_hash(&format!("key-result:{id}\n{code}")),
+        None => content_hash(code),
     }
 }
 
@@ -323,6 +337,29 @@ mod tests {
         let second = drafted(&text, "TALK \"b\"\n");
         assert_ne!(first.hash(), second.hash());
         assert_eq!(first.relative_path(), second.relative_path());
+    }
+
+    #[test]
+    fn key_results_with_the_same_title_are_different_consents() {
+        let objective = "Grow repeat sales";
+        let title = Some("Restock low SKUs");
+        let first = AuthoringRequest {
+            objective,
+            key_result: title,
+            key_result_id: Some(Uuid::from_u128(1)),
+            description: "every Monday 8am",
+        };
+        let second = AuthoringRequest {
+            key_result_id: Some(Uuid::from_u128(2)),
+            ..first
+        };
+        let first = drafted(&first, "TALK \"restock\"\n");
+        let second = drafted(&second, "TALK \"restock\"\n");
+        // Same title and body render the same source; only the selected key
+        // result keeps the two consents apart.
+        assert_eq!(first.code(), second.code());
+        assert_ne!(first.hash(), second.hash());
+        assert!(!second.hash_matches(first.hash()));
     }
 
     #[test]

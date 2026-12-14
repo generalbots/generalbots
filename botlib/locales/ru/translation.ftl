@@ -114,3 +114,20 @@ translation-error-generic = Не удалось выполнить этот за
 translation-error-no-provider = Для этого бота не настроен поставщик перевода.
 translation-error-budget = Бюджет перевода для этого запуска исчерпан.
 translation-error-nothing-pending = Все фрагменты этого черновика уже переведены.
+
+# -----------------------------------------------------------------------------
+# Проверка глоссария (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = Расхождения с глоссарием
+translation-glossary-difference = { $source } должно быть { $target }
+translation-action-resolve = Применить термин
+translation-notice-resolved = Термин глоссария применён.
+translation-error-difference = Это расхождение с глоссарием больше не актуально.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+translation-next-unreviewed = Следующий непроверенный
+translation-direction = {source} → {target}
+translation-estimate-done = Платных операций не ожидается.
+translation-estimate-usage = Ожидаемый расход: ~{tokens} токенов на {count} сегмент(ов)

@@ -54,6 +54,30 @@ diesel::table! {
     }
 }
 
+// #3344 — one confirmed hunt apply. Stores the reviewed proposal and the
+// evidence behind the write (see migration `6.9.47-xrm-harvest-runs`).
+diesel::table! {
+    xrm_harvest_runs (id) {
+        id -> Uuid,
+        org_id -> Uuid,
+        branch_id -> Uuid,
+        url -> Text,
+        #[max_length = 20]
+        status -> Varchar,
+        #[max_length = 60]
+        lane -> Nullable<Varchar>,
+        #[max_length = 64]
+        fingerprint -> Varchar,
+        proposal -> Jsonb,
+        evidence -> Jsonb,
+        programme_form_id -> Nullable<Uuid>,
+        contact_id -> Nullable<Uuid>,
+        task_id -> Nullable<Uuid>,
+        actor -> Nullable<Text>,
+        created_at -> Timestamptz,
+    }
+}
+
 diesel::table! {
     xrm_tasks (id) {
         id -> Uuid,

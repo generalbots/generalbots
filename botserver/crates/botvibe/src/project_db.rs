@@ -23,8 +23,7 @@ use diesel::prelude::*;
 use uuid::Uuid;
 
 pub use botcore::project_db::{
-    database_url_for, is_production_env, project_database_name, validate_db_name,
-    MAX_DB_NAME_LEN,
+    database_url_for, is_production_env, project_database_name, validate_db_name, MAX_DB_NAME_LEN,
 };
 
 #[derive(diesel::QueryableByName)]

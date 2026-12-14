@@ -182,6 +182,14 @@ chat-empty-title = Empieza la conversación
 chat-empty-desc = Escribe un mensaje abajo o elige una sugerencia cuando el bot la ofrezca.
 chat-empty-action = Escribir el primer mensaje
 
+chat-empty-plan = Planificar un objetivo
+chat-plan-goal-title = Planificar un objetivo
+chat-plan-goal-context = Planificación de objetivos
+chat-plan-goal-prompt = Ayúdame a desglosar un objetivo
+chat-plan-goal-question = ¿Qué objetivo debemos desglosar?
+chat-plan-goal-open = Planificar en Chat
+chat-plan-goal-unavailable = La planificación de objetivos no está disponible en Chat ahora. Tu borrador se conservó.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -538,3 +546,30 @@ chat-drive-parity-copy-link = Copiar enlace
 chat-oauth-connected = Proveedor conectado correctamente.
 chat-oauth-not-completed = La conexión con el proveedor no se completó.
 chat-oauth-retry = Intentar de nuevo
+
+# #3465 — selección activa entregada al chat sin enviar ni perder el borrador
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Quitar contexto
+selection-context-announce = Contexto añadido: { $title }. Tu borrador se mantuvo.
+selection-context-cleared = Contexto eliminado.
+selection-prefill-line = [Contexto: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = texto
+selection-type-item = elemento
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = Preguntar sobre esto
+chat-ask-about-context = Acerca de {author}: «{excerpt}»
+chat-ask-about-unavailable = Este mensaje ya no está disponible.
+chat-ask-about-audience = Audiencia: {audience}
+chat-ask-about-jump = Volver al mensaje
+chat-ask-about-remove = Quitar cita
+chat-ask-about-insert = Insertar pregunta
+chat-ask-about-removed = Cita eliminada.
+chat-ask-about-added = Cita añadida. Tu borrador se ha conservado.
+chat-ask-about-reply = Cita de respuesta añadida. Tu borrador se ha conservado.
+chat-ask-about-question = ¿Qué significa este mensaje?
+chat-reply = Responder
+chat-you = Tú
+chat-assistant = Asistente
+chat-this-conversation = Esta conversación
+chat-message = mensaje

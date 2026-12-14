@@ -3,9 +3,43 @@
 window.CampStudio = window.CampStudio || {};
 
 function campaignsT(key, fallback, params) {
-  return typeof window.gbT === "function"
+  var text = typeof window.gbT === "function"
     ? window.gbT(key, fallback, params)
     : fallback;
+  Object.keys(params || {}).forEach(function (name) {
+    text = text.split("{" + name + "}").join(String(params[name]));
+  });
+  return text;
+}
+
+/* Inline guidance replaces blocking browser alerts inside the workspace. */
+function campaignsModalStatus(message, isError) {
+  var form = document.getElementById("campaign-form");
+  if (!form) return;
+  var el = document.getElementById("campaign-modal-status");
+  if (!el) {
+    el = document.createElement("p");
+    el.id = "campaign-modal-status";
+    el.className = "studio-modal-status";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    var actions = form.querySelector(".xrm-form-actions");
+    if (actions) form.insertBefore(el, actions);
+    else form.appendChild(el);
+  }
+  el.textContent = message || "";
+  el.classList.toggle("is-error", !!isError);
+}
+
+function campaignsNotify(message, isError) {
+  var el = document.getElementById("campaigns-status");
+  if (el) {
+    el.textContent = message || "";
+    el.classList.toggle("is-error", !!isError);
+  }
+  if (isError && window.GBToasts && typeof window.GBToasts.show === "function") {
+    window.GBToasts.show(campaignsT("campaigns-title", "Campaign Studio"), message, "error");
+  }
 }
 
 window.CampStudio.actions = {
@@ -14,6 +48,7 @@ window.CampStudio.actions = {
     var st = window.CampStudio.state;
     var modal = document.getElementById("campaign-modal");
     if (!modal) return;
+    this.lastFocus = document.activeElement;
     var title = document.getElementById("campaign-modal-title");
     st.editingId = id || null;
     st.templateId = null;
@@ -24,6 +59,9 @@ window.CampStudio.actions = {
     }
     modal.style.display = "flex";
     document.body.style.overflow = "hidden";
+    campaignsModalStatus("");
+    if (window.CampStudio.audience) window.CampStudio.audience.mount();
+    if (window.CampStudio.chat) window.CampStudio.chat.init();
 
     if (id) {
       window.CampStudio.api.get(decodeURIComponent(id)).then(function (c) {
@@ -49,8 +87,17 @@ window.CampStudio.actions = {
           });
         }
         window.CampStudio.events.emit("channel-changed", st.channel);
+        if (window.CampStudio.audience) window.CampStudio.audience.openFromCampaign(c);
+        if (window.CampStudio.chat) {
+          window.CampStudio.chat.update({
+            id: c.id, name: c.name, status: c.status || "draft",
+            approval: (metrics.approval && metrics.approval.state) || "none"
+          });
+        }
       }).catch(function (err) {
         console.error("Failed to load campaign for edit:", err);
+        campaignsModalStatus(campaignsT("campaigns-load-failed",
+          "This campaign could not be loaded. The draft is unchanged."), true);
       });
     } else {
       var form = document.getElementById("campaign-form");
@@ -60,6 +107,8 @@ window.CampStudio.actions = {
       var ch = document.getElementById("campaign-channel");
       if (ch) ch.value = "email";
       window.CampStudio.events.emit("channel-changed", "email");
+      if (window.CampStudio.audience) window.CampStudio.audience.openFromCampaign(null);
+      if (window.CampStudio.chat) window.CampStudio.chat.update(null);
     }
   },
 
@@ -72,6 +121,19 @@ window.CampStudio.actions = {
     if (form) form.reset();
     window.CampStudio.state.editingId = null;
     window.CampStudio.state.templateId = null;
+    campaignsModalStatus("");
+    if (window.CampStudio.audience) {
+      window.CampStudio.audience.approvalState = "none";
+      window.CampStudio.audience.approvalStale = false;
+      window.CampStudio.audience.preview = null;
+      window.CampStudio.audience.previewState = "idle";
+      window.CampStudio.audience.selected = "";
+    }
+    if (window.CampStudio.chat) window.CampStudio.chat.update(null);
+    if (this.lastFocus && typeof this.lastFocus.focus === "function") {
+      this.lastFocus.focus({ preventScroll: true });
+    }
+    this.lastFocus = null;
   },
 
   async save(e) {
@@ -83,21 +145,44 @@ window.CampStudio.actions = {
     var scheduled = document.getElementById("campaign-schedule").value;
     var subject = document.getElementById("campaign-subject").value.trim();
     var body = window.CampStudio.editor.getContent();
+    var audience = window.CampStudio.audience;
+
+    if (!name) {
+      campaignsModalStatus(campaignsT("campaigns-validation-name",
+        "Give the campaign a name before saving."), true);
+      document.getElementById("campaign-name").focus();
+      return;
+    }
+    if (scheduled) {
+      var check = audience ? audience.validate() : { ok: true, problems: [] };
+      if (!check.ok) {
+        campaignsModalStatus(check.problems.join(" "), true);
+        document.getElementById("campaign-schedule").focus();
+        return;
+      }
+    }
 
     var payload = {
       name: name,
       campaign_type: channel,
       metrics: { subject: subject, body: body },
     };
-    var st = window.CampStudio.state;
     if (st.channelImages) payload.metrics.images = st.channelImages;
     if (st.templateId) payload.metrics.template_id = st.templateId;
+    if (audience && audience.selected) payload.metrics.list_id = audience.selected;
+    if (audience && audience.preview) {
+      payload.metrics.audience = {
+        eligible: audience.preview.matched_count || 0,
+        excluded: audience.preview.suppressed_count || 0
+      };
+    }
     if (budget) payload.budget = parseFloat(budget);
     if (scheduled) {
       var d = new Date(scheduled);
       payload.scheduled_at = d.toISOString();
     }
 
+    campaignsModalStatus(campaignsT("campaigns-saving", "Saving…"));
     try {
       if (st.editingId) {
         await window.CampStudio.api.update(decodeURIComponent(st.editingId), payload);
@@ -107,21 +192,25 @@ window.CampStudio.actions = {
       this.hideModal();
       window.CampStudio.monitor.load();
     } catch (err) {
-      GBModal.alert("Failed to save campaign: " + err.message);
+      campaignsModalStatus(campaignsT("campaigns-save-failed",
+        "Could not save this campaign: {message}. Your draft is still here.",
+        { message: err.message }), true);
     }
   },
 
   run(id) {
-    GBModal.confirm("Run this campaign now?", function () { this.runConfirmed(id); }.bind(this));
+    GBModal.confirm(campaignsT("campaigns-run-confirm", "Run this campaign now?"),
+      function () { this.runConfirmed(id); }.bind(this));
   },
 
   async runConfirmed(id) {
     try {
       await window.CampStudio.api.update(decodeURIComponent(id), { status: "running" });
-      GBModal.alert("Campaign is now running!");
+      campaignsModalStatus(campaignsT("campaigns-run-started", "Campaign is now running."));
       window.CampStudio.monitor.load();
     } catch (err) {
-      GBModal.alert("Failed to run campaign: " + err.message);
+      campaignsModalStatus(campaignsT("campaigns-run-failed",
+        "Could not start this campaign: {message}.", { message: err.message }), true);
     }
   },
 
@@ -134,20 +223,22 @@ window.CampStudio.actions = {
     if (!dialog || !listSel) return;
 
     try {
-      var resp = await fetch("/api/xrm/lists", { headers: window.CampStudio.authHeaders() });
-      if (!resp.ok) throw new Error("Failed to load lists: " + resp.status);
-      var lists = await resp.json();
+      var lists = await window.CampStudio.api.lists();
       listSel.innerHTML = lists.map(function (l) {
         return '<option value="' + l.id + '">' + escapeHtml(l.name) + " (" + (l.member_count || l.contact_count || 0) + ")</option>";
-      }).join("") || '<option value="">No lists</option>';
+      }).join("") || '<option value="">' + escapeHtml(campaignsT("campaigns-no-lists", "No lists")) + "</option>";
     } catch (err) {
-      listSel.innerHTML = '<option value="">Error loading lists</option>';
+      listSel.innerHTML = '<option value="">' + escapeHtml(campaignsT("campaigns-lists-error", "Lists unavailable")) + "</option>";
       console.error("openPublish lists error:", err);
     }
 
     var campaign = st.campaigns.find(function (c) { return c.id === decodeURIComponent(id); });
+    var savedList = campaign && campaign.metrics && campaign.metrics.list_id;
+    if (savedList) listSel.value = savedList;
     var channel = campaign ? (campaign.campaign_type || campaign.channel || "email") : "email";
-    if (desc) desc.textContent = "Fan-out of " + (campaign ? campaign.name : "campaign") + " (" + channel + ")";
+    if (desc) desc.textContent = campaignsT("campaigns-publish-desc",
+      "Fan-out of {name} ({channel}). Test and live delivery stay separate.",
+      { name: campaign ? campaign.name : "campaign", channel: channel });
 
     var chk = document.querySelectorAll('[data-publish-channel]');
     if (channel === "multi") {
@@ -155,6 +246,11 @@ window.CampStudio.actions = {
     } else {
       chk.forEach(function (x) { x.checked = x.dataset.publishChannel === channel; });
     }
+
+    var ack = document.getElementById("studio-publish-live-ack");
+    if (ack) ack.checked = false;
+    var publishStatus = document.getElementById("studio-publish-status");
+    if (publishStatus) { publishStatus.style.display = "none"; publishStatus.textContent = ""; }
 
     dialog.style.display = "flex";
   },
@@ -167,15 +263,30 @@ window.CampStudio.actions = {
   async doPublish() {
     var st = window.CampStudio.state;
     var listId = document.getElementById("studio-publish-list").value;
-    if (!listId) { GBModal.alert("Pick a recipient list."); return; }
+    var status = document.getElementById("studio-publish-status");
+    function say(message) {
+      if (!status) return;
+      status.style.display = "block";
+      status.textContent = message;
+    }
+    if (!listId) { say(campaignsT("campaigns-pick-list", "Pick a recipient list.")); return; }
     var channels = [];
     document.querySelectorAll('[data-publish-channel]:checked').forEach(function (x) {
       channels.push(x.dataset.publishChannel);
     });
-    if (channels.length === 0) { GBModal.alert("Pick at least one channel."); return; }
+    if (channels.length === 0) {
+      say(campaignsT("campaigns-pick-channel", "Pick at least one channel."));
+      return;
+    }
+    var ack = document.getElementById("studio-publish-live-ack");
+    if (ack && !ack.checked) {
+      say(campaignsT("campaigns-live-ack-required",
+        "Confirm this is a live delivery before publishing."));
+      ack.focus();
+      return;
+    }
 
-    var status = document.getElementById("studio-publish-status");
-    if (status) { status.style.display = "block"; status.textContent = "Publishing…"; }
+    say(campaignsT("campaigns-publishing", "Publishing…"));
     try {
       var resp = await fetch("/api/xrm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
         method: "POST",
@@ -206,42 +317,53 @@ window.CampStudio.actions = {
           { channels: failedChannels.join(", ") }
         );
       }
-      GBModal.alert(summary);
+      campaignsNotify(summary);
       window.CampStudio.monitor.load();
     } catch (err) {
       console.error("Publish error:", err);
-      if (status) { status.style.display = "block"; status.textContent = "Error: " + err.message; }
+      if (status) {
+        status.style.display = "block";
+        status.textContent = campaignsT("campaigns-publish-failed",
+          "Publish failed: {message}. Nothing was sent.", { message: err.message });
+      }
     }
   },
 
   async requestApproval(id) {
     try {
       await window.CampStudio.api.approval(decodeURIComponent(id), "request");
+      campaignsNotify(campaignsT("campaigns-review-requested", "Review requested."));
       window.CampStudio.monitor.load();
     } catch (err) {
-      GBModal.alert(campaignsT("campaigns-failed-request-review", "Failed to request review: " + err.message, { message: err.message }));
+      campaignsNotify(campaignsT("campaigns-failed-request-review",
+        "Failed to request review: {message}", { message: err.message }), true);
     }
   },
 
   async decideApproval(id, action) {
     try {
       await window.CampStudio.api.approval(decodeURIComponent(id), action);
+      campaignsNotify(campaignsT("campaigns-approval-recorded", "Approval decision recorded."));
       window.CampStudio.monitor.load();
     } catch (err) {
-      GBModal.alert(campaignsT("campaigns-failed-record-approval", "Failed to record approval: " + err.message, { message: err.message }));
+      campaignsNotify(campaignsT("campaigns-failed-record-approval",
+        "Failed to record approval: {message}", { message: err.message }), true);
     }
   },
 
   remove(id) {
-    GBModal.confirm("Delete this campaign permanently?", function () { this.removeConfirmed(id); }.bind(this));
+    GBModal.confirm(campaignsT("campaigns-delete-confirm",
+      "Delete this campaign permanently?"), function () { this.removeConfirmed(id); }.bind(this));
   },
 
   async removeConfirmed(id) {
     try {
       await window.CampStudio.api.remove(decodeURIComponent(id));
+      campaignsNotify(campaignsT("campaigns-deleted", "Campaign deleted."));
       window.CampStudio.monitor.load();
     } catch (err) {
-      GBModal.alert("Failed to delete campaign: " + err.message);
+      campaignsNotify(campaignsT("campaigns-delete-failed",
+        "Failed to delete campaign: {message}", { message: err.message }), true);
     }
   },
 };

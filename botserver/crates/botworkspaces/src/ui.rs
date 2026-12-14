@@ -117,6 +117,11 @@ pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> Stri
         .unwrap_or_else(|| "📄".to_string());
     let id = page.id;
     let workspace_id = page.workspace_id;
+    let parent_id = page
+        .parent_id
+        .map(|parent| parent.to_string())
+        .unwrap_or_default();
+    let position = page.position;
     let updated = page.updated_at.format("%Y-%m-%d %H:%M").to_string();
     let has_children = if child_count > 0 {
         format!(
@@ -129,8 +134,8 @@ pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> Stri
     };
 
     format!(
-        r##"<div class="page-item" data-id="{id}">
-<div class="page-row">
+        r##"<div class="page-item" data-id="{id}" data-page-id="{id}" data-parent-id="{parent_id}" data-position="{position}">
+<div class="page-row" draggable="true" data-page-id="{id}" data-parent-id="{parent_id}" data-position="{position}">
 {has_children}
 <span class="page-icon">{icon_escaped}</span>
 <a class="page-title" href="#" data-page-id="{id}">{title}</a>

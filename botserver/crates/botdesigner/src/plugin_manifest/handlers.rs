@@ -69,9 +69,14 @@ fn signing_key() -> Result<String, String> {
         .ok_or_else(|| "plugin signing key is not configured".to_string())
 }
 
-pub async fn handle_list_plugins(
-    State(state): State<Arc<DesignerState>>,
-) -> Html<String> {
+pub async fn handle_list_plugins(State(state): State<Arc<DesignerState>>) -> Html<String> {
+    Html(render_listing(&state, None).await)
+}
+
+/// One renderer for GET and for the POST /upload response. `upload` carries
+/// the installation marker so the client never treats an error panel as an
+/// installed plugin (#3525).
+async fn render_listing(state: &Arc<DesignerState>, upload: Option<&str>) -> String {
     let bucket = &state.bucket_name;
     let plugins = match load_manifests_from_drive(bucket, &state.load_from_drive) {
         Ok(plugins) => plugins,
@@ -102,7 +107,7 @@ pub async fn handle_list_plugins(
         registered: &registered,
     };
 
-    Html(render::render_list(&plugins, &context))
+    render::render_list(&plugins, &context, upload)
 }
 
 pub async fn handle_toggle_plugin(
@@ -114,7 +119,7 @@ pub async fn handle_toggle_plugin(
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for toggle: {error}");
-            return handle_list_plugins(State(state)).await;
+            return handle_list_plugins(State(state.clone())).await;
         }
     };
 
@@ -138,7 +143,7 @@ pub async fn handle_toggle_plugin(
                     "warning",
                     "Plugin signing is not configured on the server",
                 );
-                let view = handle_list_plugins(State(state)).await.0;
+                let view = handle_list_plugins(State(state.clone())).await.0;
                 return Html(format!("{notice}{view}"));
             }
         };
@@ -147,7 +152,7 @@ pub async fn handle_toggle_plugin(
             Err(error) => {
                 log::error!("Refusing to save plugin manifest with unsafe name: {error}");
                 audit::record("denied", &updated.name, "unsafe manifest name");
-                let view = handle_list_plugins(State(state)).await.0;
+                let view = handle_list_plugins(State(state.clone())).await.0;
                 return Html(view);
             }
         };
@@ -163,7 +168,7 @@ pub async fn handle_toggle_plugin(
                 "warning",
                 "Could not change the plugin state",
             );
-            let view = handle_list_plugins(State(state)).await.0;
+            let view = handle_list_plugins(State(state.clone())).await.0;
             return Html(format!("{notice}{view}"));
         }
 
@@ -207,7 +212,7 @@ pub async fn handle_toggle_plugin(
         }
     }
 
-    let view = handle_list_plugins(State(state)).await.0;
+    let view = handle_list_plugins(State(state.clone())).await.0;
     Html(format!("{notice}{view}"))
 }
 
@@ -220,7 +225,7 @@ pub async fn handle_remove_plugin(
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for removal: {error}");
-            return handle_list_plugins(State(state)).await;
+            return handle_list_plugins(State(state.clone())).await;
         }
     };
 
@@ -271,7 +276,7 @@ pub async fn handle_remove_plugin(
         }
     }
 
-    let view = handle_list_plugins(State(state)).await.0;
+    let view = handle_list_plugins(State(state.clone())).await.0;
     Html(format!("{notice}{view}"))
 }
 
@@ -352,12 +357,17 @@ pub async fn handle_upload_manifest(
         manifest.version
     );
     audit::record("install", &manifest.name, &manifest.version);
-    handle_list_plugins(State(state)).await
+    let view = render_listing(&state, Some("installed")).await;
+    Html(format!(
+        "{}{}",
+        render::oob_status("plugins-install-done", "success", "Plugin installed"),
+        view
+    ))
 }
 
 fn upload_error(message: &str) -> String {
     format!(
-        r##"<div id="plugin-list"><div class="alert alert-error" role="alert">{}</div></div>"##,
+        r##"<div id="plugin-list" data-plugin-upload="denied"><div class="alert alert-error" role="alert">{}</div></div>"##,
         html_escape(message)
     )
 }

@@ -1,0 +1,119 @@
+{
+  "organization": "Example Org",
+  "framework": "ISO/IEC 27001:2022",
+  "risks": [
+    {
+      "id": "R-SD-01",
+      "title": "Unsigned release artifact reaches production",
+      "description": "A build artifact is promoted without matching the approved source revision, so customers run code that was never reviewed.",
+      "category": "security",
+      "domain": "software_delivery",
+      "asset_or_process": "Release pipeline and deployment credentials",
+      "business_consequence": "Customers run untrusted code; contractual integrity commitments are breached and trust is lost.",
+      "likelihood_score": 4,
+      "impact_score": 5,
+      "treatment": "mitigate",
+      "lifecycle": "in_progress",
+      "owner": "Release Manager",
+      "due_date": "2027-02-28",
+      "action": "Verify provenance and signature match before promotion; block the release on any mismatch.",
+      "current_controls": ["A.8.32", "A.8.31"],
+      "residual_likelihood_score": 2,
+      "residual_impact_score": 4,
+      "next_review": "2027-06-30",
+      "evidence_reference": "evidence://restricted/risk-treatment/R-SD-01",
+      "control_links": [
+        {
+          "control_id": "A.8.32",
+          "policy": "SECURITY.md",
+          "procedure": ".github/workflows/release.yml",
+          "evidence_reference": "evidence://restricted/release-verification/2026-11"
+        },
+        {
+          "control_id": "A.8.31",
+          "policy": "SECURITY.md",
+          "procedure": "INFRA.md",
+          "evidence_reference": "evidence://restricted/environment-separation/2026-10"
+        }
+      ]
+    },
+    {
+      "id": "R-DH-01",
+      "title": "Audit evidence deleted before the retention period ends",
+      "description": "Log rotation or a cleanup job removes records while a contractual or legal retention obligation is still active.",
+      "category": "compliance",
+      "domain": "data_handling",
+      "asset_or_process": "Audit log store and retention jobs",
+      "business_consequence": "The organization cannot evidence past processing, weakening incident review and breaching retention duties.",
+      "likelihood_score": 3,
+      "impact_score": 4,
+      "treatment": "mitigate",
+      "lifecycle": "open",
+      "owner": "Compliance Manager",
+      "due_date": "2027-03-31",
+      "action": "Pin retention windows to the approved schedule and alert when a deletion job would cross them.",
+      "current_controls": ["A.8.15", "A.5.33", "ORG-AI-01"],
+      "residual_likelihood_score": 1,
+      "residual_impact_score": 4,
+      "next_review": "2027-09-30",
+      "evidence_reference": "evidence://restricted/risk-treatment/R-DH-01",
+      "control_links": [
+        {
+          "control_id": "A.8.15",
+          "policy": "SECURITY.md",
+          "procedure": "botbook/src/09-security/compliance-requirements.md",
+          "evidence_reference": "evidence://restricted/audit-log-retention/2026-11"
+        },
+        {
+          "control_id": "A.5.33",
+          "policy": "PRIVACY.md",
+          "procedure": "security/policy/REPORTER-DATA-POLICY.md",
+          "evidence_reference": "evidence://restricted/records-retention/2026-10"
+        },
+        {
+          "control_id": "ORG-AI-01",
+          "policy": "PRIVACY.md",
+          "procedure": "botbook/src/13-ai-os/skills-catalog.md",
+          "evidence_reference": "evidence://restricted/ai-output-review/2026-11",
+          "organization_specific": true
+        }
+      ]
+    },
+    {
+      "id": "R-OPS-01",
+      "title": "Critical supplier outage exceeds the recovery objective",
+      "description": "Accepted for the current contract year: the supplier's published recovery objective is inside the agreed tolerance and the fallback path is exercised quarterly.",
+      "category": "operational",
+      "domain": "operations",
+      "asset_or_process": "Supplier-hosted messaging dependency",
+      "business_consequence": "Delayed customer notifications during the outage window, recoverable within the stated objective.",
+      "likelihood_score": 3,
+      "impact_score": 3,
+      "treatment": "accept",
+      "lifecycle": "accepted",
+      "owner": "Head of Operations",
+      "due_date": "2027-04-30",
+      "action": "Keep the contractual recovery objective, review the supplier report and re-test the fallback each quarter.",
+      "current_controls": ["A.5.19", "A.5.29"],
+      "residual_likelihood_score": 2,
+      "residual_impact_score": 3,
+      "accepting_authority": "domain_lead",
+      "next_review": "2027-05-31",
+      "evidence_reference": "evidence://restricted/risk-treatment/R-OPS-01",
+      "control_links": [
+        {
+          "control_id": "A.5.19",
+          "policy": "INFRA.md",
+          "procedure": "SECURITY.md",
+          "evidence_reference": "evidence://restricted/supplier-review/2026-09"
+        },
+        {
+          "control_id": "A.5.29",
+          "policy": "INFRA.md",
+          "procedure": "botbook/src/09-security/production-verification.md",
+          "evidence_reference": "evidence://restricted/recovery-test/2026-11"
+        }
+      ]
+    }
+  ]
+}

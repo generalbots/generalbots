@@ -11,6 +11,7 @@ var repo = h.readRepo;
 
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 var PALETTE = "js/command-palette.js";
+var RANK = "js/command-palette-rank.js";
 var SEARCH = "js/gb-search.js";
 var ENDPOINT = "botserver/src/main_module/routes/unified_search.rs";
 var SEARCH_RS = "botserver/crates/botsearch/src/search/search.rs";
@@ -27,12 +28,16 @@ function lacks(text, token, msg) {
 staticTest("#2505: both shipped browser surfaces are wired into the desktop shell", function () {
   var desktop = read("desktop.html");
   contains(desktop, "/suite/js/command-palette.js", "palette script tag");
+  contains(desktop, "/suite/js/command-palette-rank.js", "ranking module script tag");
+  assert(desktop.indexOf("/suite/js/command-palette-rank.js") <
+    desktop.indexOf("/suite/js/command-palette.js"), "ranking loads before the overlay");
   contains(desktop, "/suite/js/gb-search.js", "search script tag");
   contains(read("desktop-inline/06_taskbar_search.js"), "GBUniversalSearch.mount",
     "taskbar mounts the universal search bar");
   var palette = read(PALETTE);
   contains(palette, "e.stopImmediatePropagation()", "Ctrl+K owns the shortcut");
-  contains(palette, "results.sort(", "results are ranked before display");
+  contains(palette, "api.rank({", "palette delegates ordering to the rank module");
+  contains(read(RANK), "rows.sort(", "results are ranked before display");
   contains(palette, "function escapeHtml(s)", "rendered titles are escaped");
 });
 
@@ -118,9 +123,9 @@ staticTest("#2505 GAP: shipped deep links stop at app landing pages", function (
   contains(search, "r.type === \"person\" || r.type === \"contact\"",
     "only person/contact rows deep-link");
   contains(search, "person_id: r.id", "person deep link carries the record id");
-  var palette = read(PALETTE);
-  contains(palette, "r.deepLink.match(", "palette commands support link templates");
-  contains(palette, "{key?}", "optional placeholders are documented in source");
+  var ranking = read(RANK);
+  contains(ranking, "deep_link.match(", "palette commands support link templates");
+  contains(ranking, "{key?}", "optional placeholders are documented in source");
   h.note("GAP (not shipped): 'deep links open the exact page/slide/cell' has no producer — /api/ui/search emits an app landing URL and the bar deep-links people only. CDP verification is deferred. [STATIC] only.");
 });
 

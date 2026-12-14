@@ -181,7 +181,12 @@
                             var startInput = modal.querySelector('input[name="start"]');
                             var endInput = modal.querySelector('input[name="end"]');
                             if (startInput && endInput) {
-                                var dateStr = CS.selectedDate.toISOString().slice(0, 10);
+                                var dateStr = window.GBDateTime && window.GBDateTime.dateOnly
+                                    ? window.GBDateTime.dateOnly(CS.selectedDate)
+                                    : (function () {
+                                        var pad = function (n) { return String(n).padStart(2, '0'); };
+                                        return CS.selectedDate.getFullYear() + '-' + pad(CS.selectedDate.getMonth() + 1) + '-' + pad(CS.selectedDate.getDate());
+                                    })();
                                 startInput.value = dateStr + 'T09:00';
                                 endInput.value = dateStr + 'T10:00';
                             }
@@ -226,10 +231,14 @@
                 // (`CalendarEventInput.calendar_id: Option<Uuid>`). A friendly
                 // "personal/work/family" string is never sent.
                 var calendarId = (calendarSelect && calendarSelect.value) || null;
+                var allDayInstant = function (value) {
+                    var day = String(value || "").slice(0, 10);
+                    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day + "T00:00:00.000Z" : "";
+                };
                 var body = {
                     title: title,
-                    start_time: new Date(startVal).toISOString(),
-                    end_time: new Date(endVal).toISOString(),
+                    start_time: allDay ? allDayInstant(startVal) : new Date(startVal).toISOString(),
+                    end_time: allDay ? allDayInstant(endVal) : new Date(endVal).toISOString(),
                     all_day: allDay,
                     location: location,
                     description: description,
@@ -263,42 +272,51 @@
                 }
 
                 function sendEventSave() {
-                    fetch('/api/calendar/events', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(body)
-                    })
-                        .then(function (r) {
-                            if (!r.ok) return Promise.reject(new Error('save failed: ' + r.status));
-                            return r.json();
+                    // #3463 — ask before invitations leave the server; the
+                    // backend sends only when the answer is "always".
+                    var post = function (choice) {
+                        if (choice === 'cancel') return;
+                        body.notify = choice === 'always' ? 'always' : 'never';
+                        fetch('/api/calendar/events', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(body)
                         })
-                        .then(function (event) {
-                            var modal = document.getElementById('event-modal');
-                            if (modal) modal.classList.add('hidden');
-                            eventForm.reset();
-                            loadEvents();
-                            if (window.CalendarInvites && attendeeList.length) {
-                                window.CalendarInvites.sendInvites(event, attendeesRaw).then(function (result) {
+                            .then(function (r) {
+                                if (!r.ok) return Promise.reject(new Error('save failed: ' + r.status));
+                                return r.json();
+                            })
+                            .then(function (event) {
+                                var modal = document.getElementById('event-modal');
+                                if (modal) modal.classList.add('hidden');
+                                eventForm.reset();
+                                loadEvents();
+                                if (event && event.delivery && window.GBToasts && window.GBToasts.show) {
+                                    var sent = event.delivery.sent || 0;
+                                    var failed = event.delivery.failed || 0;
                                     var title = window.gbT ? window.gbT('nav-calendar', 'Calendar') : 'Calendar';
                                     var message = window.gbT
-                                        ? window.gbT('calendar-invites-sent', 'Invitations sent: ' + result.sent, { sent: result.sent, failed: result.failed })
-                                        : 'Invitations sent: ' + result.sent;
-                                    if (window.GBToasts && window.GBToasts.show) {
-                                        window.GBToasts.show(title, message, result.failed ? 'warning' : 'success');
-                                    }
-                                });
-                            }
-                        })
-                        .catch(function (err) {
-                            console.error('Failed to save event:', err);
-                            if (window.GBToasts && window.GBToasts.show) {
-                                window.GBToasts.show(
-                                    window.gbT ? window.gbT('nav-calendar', 'Calendar') : 'Calendar',
-                                    window.gbT ? window.gbT('calendar-save-failed', 'Failed to save event') : 'Failed to save event',
-                                    'error'
-                                );
-                            }
-                        });
+                                        ? window.gbT('calendar-delivery-result', 'Sent {sent}, failed {failed}', { sent: sent, failed: failed })
+                                        : 'Sent ' + sent + ', failed ' + failed;
+                                    window.GBToasts.show(title, message, failed ? 'warning' : 'success');
+                                }
+                            })
+                            .catch(function (err) {
+                                console.error('Failed to save event:', err);
+                                if (window.GBToasts && window.GBToasts.show) {
+                                    window.GBToasts.show(
+                                        window.gbT ? window.gbT('nav-calendar', 'Calendar') : 'Calendar',
+                                        window.gbT ? window.gbT('calendar-save-failed', 'Failed to save event') : 'Failed to save event',
+                                        'error'
+                                    );
+                                }
+                            });
+                    };
+                    if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== 'function') {
+                        post('never');
+                        return;
+                    }
+                    window.CalendarDirect.confirmNotify('invitation', attendeeList.length).then(post);
                 }
 
                 function proceedAfterLocalCheck() {

@@ -11,7 +11,10 @@ Sticky Notes puts short notes on your desktop where you will actually see them, 
 |---|---|
 | **Quick capture** | Write a note and it stays on the desktop |
 | **Colour coding** | Notes are visually distinct, so categories can be told apart at a glance |
-| **Delete** | Remove a note when it is done |
+| **Arrange** | Drag a note to place it; it snaps to a 20 px grid, the board edges and the edges or centre of another note, with a guide while it is aligned. **Arrange** lays every editable note out on a tidy grid, and Alt+Arrow nudges the focused note (Alt+Shift+Arrow by 1 px) |
+| **Board and list** | **List view** drops the free positions and shows the notes in reading order; **Hide board** hides the surface without deleting anything and leaves a **Show board** control |
+| **Undo** | The last moves, edits and deletions stay in a short undo stack. Use **Undo** on the toolbar or Ctrl/Cmd+Z outside a text field to restore the previous position, text or note |
+| **Delete** | Remove a note when it is done; an accidental deletion can be undone |
 | **Persistence** | Notes survive reloads; they are stored, not held in the page |
 
 ## When to use it

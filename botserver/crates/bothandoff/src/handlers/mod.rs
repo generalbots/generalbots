@@ -21,14 +21,16 @@ mod analytics;
 mod conversation;
 mod queue;
 mod transcripts;
+mod transfer;
 
 pub use agents::{create_agent, ensure_self_agent, list_agents};
 pub use analytics::{
     get_analytics, get_sla, list_channels, list_csat, list_deflection, rate_session,
 };
 pub use conversation::{list_messages, post_message};
-pub use queue::{claim_item, list_queue, resolve_item, transfer_item};
+pub use queue::{claim_item, list_queue, resolve_item};
 pub use transcripts::{get_transcript, list_transcripts};
+pub use transfer::transfer_item;
 
 pub(crate) type ApiError = (StatusCode, String);
 
@@ -59,6 +61,8 @@ pub(crate) struct QueueRow {
     pub agent_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<Text>)]
     pub agent_name: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub agent_status: Option<String>,
     #[diesel(sql_type = Text)]
     pub topic: String,
     #[diesel(sql_type = Nullable<Text>)]
@@ -136,7 +140,7 @@ pub(crate) const QUEUE_SELECT: &str = "\
     q.id, q.session_id, q.user_id, q.bot_id, \
     COALESCE(NULLIF(q.user_name, ''), u.email, u.username, '') AS user_name, \
     COALESCE(NULLIF(q.channel, ''), 'chat') AS channel, \
-    q.priority, q.status, q.agent_id, a.name AS agent_name, \
+    q.priority, q.status, q.agent_id, a.name AS agent_name, a.status AS agent_status, \
     COALESCE(q.topic, '') AS topic, q.reason, q.waiting_since, q.created_at, \
     q.first_response_seconds, q.metadata \
     FROM handoff_queue q \
@@ -184,19 +188,21 @@ pub(crate) fn append_event(
     kind: &str,
     payload: &serde_json::Value,
     actor_id: Option<Uuid>,
-) -> Result<(), ApiError> {
+) -> Result<Uuid, ApiError> {
+    let body = serde_json::to_string(payload).unwrap_or_else(|_| "{}".to_string());
+    let id = Uuid::new_v4();
     diesel::sql_query(
         "INSERT INTO handoff_events (id, handoff_id, kind, payload, actor_id) \
-         VALUES ($1, $2, $3, $4, $5)",
+         VALUES ($1, $2, $3, $4::jsonb, $5)",
     )
-    .bind::<SqlUuid, _>(Uuid::new_v4())
+    .bind::<SqlUuid, _>(id)
     .bind::<SqlUuid, _>(handoff_id)
     .bind::<Text, _>(kind)
-    .bind::<Jsonb, _>(payload)
+    .bind::<Text, _>(body.as_str())
     .bind::<Nullable<SqlUuid>, _>(actor_id)
     .execute(conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("record event: {e}")))?;
-    Ok(())
+    Ok(id)
 }
 
 /// Finds (or creates) the seat that belongs to the signed-in account.
@@ -249,6 +255,30 @@ pub(crate) fn self_agent(
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("reload agent: {e}")))
 }
 
+/// Resolves an existing seat for the caller without creating one on a GET.
+pub(crate) fn self_agent_id(
+    conn: &mut diesel::PgConnection,
+    actor: &Actor,
+) -> Result<Option<Uuid>, ApiError> {
+    let Some(email) = actor.email.as_deref().filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+    }
+    let row = diesel::sql_query(
+        "SELECT id FROM handoff_agents WHERE branch_id = $1 AND lower(email) = lower($2) LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(actor.branch_id)
+    .bind::<Text, _>(email)
+    .get_result::<Row>(conn)
+    .optional()
+    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load agent seat: {e}")))?;
+    Ok(row.map(|row| row.id))
+}
+
 /// Adjusts the agent load without ever going negative.
 pub(crate) fn set_agent_load(
     conn: &mut diesel::PgConnection,
@@ -278,6 +308,9 @@ pub(crate) struct QueueEntry {
     pub status: String,
     pub agent_id: Option<Uuid>,
     pub agent_name: Option<String>,
+    pub agent_status: Option<String>,
+    #[serde(default)]
+    pub owned_by_me: bool,
     pub topic: String,
     pub reason: Option<String>,
     pub waiting_since: DateTime<Utc>,
@@ -306,6 +339,8 @@ impl QueueEntry {
             status: row.status,
             agent_id: row.agent_id,
             agent_name: row.agent_name,
+            agent_status: row.agent_status,
+            owned_by_me: false,
             topic: row.topic,
             reason: row.reason,
             waiting_since: row.waiting_since,
@@ -317,6 +352,16 @@ impl QueueEntry {
     }
 }
 
+pub(crate) fn owned_entry(
+    row: QueueRow,
+    now: DateTime<Utc>,
+    owned_by_me: bool,
+) -> QueueEntry {
+    let mut entry = QueueEntry::from_row(row, now);
+    entry.owned_by_me = owned_by_me;
+    entry
+}
+
 /// Request bodies used by more than one handler.
 #[derive(Debug, Deserialize)]
 pub struct ResolveRequest {
@@ -326,6 +371,49 @@ pub struct ResolveRequest {
     pub notes: Option<String>,
     #[serde(default)]
     pub rating: Option<i32>,
+}
+
+/// The handoff audit trail (claim/transfer/reply/resolve). The conversation
+/// timeline and the transcript detail share this projection so a transfer keeps
+/// its place after a reload instead of only living in the open tab.
+pub(crate) fn events_for(
+    conn: &mut diesel::PgConnection,
+    handoff_id: Option<Uuid>,
+    branch: Uuid,
+) -> Result<serde_json::Value, ApiError> {
+    let Some(handoff_id) = handoff_id else {
+        return Ok(serde_json::json!([]));
+    };
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+        #[diesel(sql_type = Text)]
+        kind: String,
+        #[diesel(sql_type = Jsonb)]
+        payload: serde_json::Value,
+        #[diesel(sql_type = Timestamptz)]
+        created_at: DateTime<Utc>,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT e.id, e.kind, e.payload, e.created_at FROM handoff_events e \
+         JOIN handoff_queue q ON q.id = e.handoff_id \
+         WHERE e.handoff_id = $1 AND q.branch_id = $2 \
+         ORDER BY e.created_at ASC LIMIT 200",
+    )
+    .bind::<SqlUuid, _>(handoff_id)
+    .bind::<SqlUuid, _>(branch)
+    .load(conn)
+    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load events: {e}")))?;
+    Ok(serde_json::json!(rows
+        .into_iter()
+        .map(|row| serde_json::json!({
+            "id": row.id,
+            "kind": row.kind,
+            "payload": row.payload,
+            "created_at": row.created_at,
+        }))
+        .collect::<Vec<_>>()))
 }
 
 /// Serializes a transcript row for the console and the resolve response.
@@ -342,7 +430,7 @@ pub(crate) fn transcript_json(row: &TranscriptRow) -> serde_json::Value {
         "messages": row.messages,
         "outcome": row.outcome,
         "notes": row.notes,
-        "messages_json": row.messages_json,
+        "messages_json": row.messages_json.clone(),
         "created_at": row.created_at,
     })
 }

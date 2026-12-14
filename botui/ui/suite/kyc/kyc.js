@@ -36,6 +36,9 @@ function updateStats(){
 }
 
 function renderVerifications(){
+    if (window.GBKycReview && typeof window.GBKycReview.render === 'function') {
+        return window.GBKycReview.render(verifications);
+    }
     var grid=document.getElementById('verifications-grid');
     if(!grid)return;
     if(verifications.length===0){grid.innerHTML='<div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("search", 34) : "") + '</div><h3>No Verifications</h3><p>No pending verifications at this time</p></div>';return}
@@ -104,6 +107,9 @@ function renderCertificates(){
 }
 
 async function showDecisionHistory(id){
+    if (window.GBKycReview && typeof window.GBKycReview.history === 'function') {
+        return window.GBKycReview.history(id, apiCall);
+    }
     var data=await apiCall('/api/kyc/verifications/'+encodeURIComponent(id)+'/decisions');
     if(!data) return;
     var list=Array.isArray(data)?data:[];
@@ -116,8 +122,10 @@ async function showDecisionHistory(id){
     var body=lines.length?lines.join('\n'):gbT('xrm-kyc-history-empty','No decisions recorded for this case.');
     if(window.GBModal && typeof window.GBModal.alert==='function'){
         window.GBModal.alert(body, gbT('xrm-kyc-history','Decision history'));
+    } else if(window.GBToasts && typeof window.GBToasts.show==='function'){
+        window.GBToasts.show(gbT('xrm-kyc-history','Decision history'), body, 'info');
     } else {
-        window.alert(body);
+        showFeedback(body,'info');
     }
 }
 
@@ -138,7 +146,7 @@ async function loadCertificates(){
 
 function confirmDecision(message, onConfirm){
     if(window.GBModal && typeof window.GBModal.confirm==='function'){ window.GBModal.confirm(message, onConfirm); return; }
-    if(window.confirm(message)) onConfirm();
+    showFeedback(gbT('app-service-unavailable','Service unavailable'),'error');
 }
 
 async function verifyUser(id){
@@ -164,42 +172,75 @@ async function rejectUser(id){
         }).then(function(data){ if(data){showFeedback(gbT('xrm-kyc-rejected','User rejected'),'success');loadVerifications();} });
     }
     if(window.GBModal && typeof window.GBModal.prompt==='function'){ window.GBModal.prompt(message,'',submit); return; }
-    submit(window.prompt(message,''));
+    showFeedback(gbT('app-service-unavailable','Service unavailable'),'error');
+}
+
+var signaturePad=null;
+
+function getSignaturePad(){
+    if(signaturePad) return signaturePad;
+    if(!window.KYCSignature) return null;
+    signaturePad=window.KYCSignature.init({
+        feedback:showFeedback,
+        submit:function(payload){
+            return apiCall('/api/kyc/signatures/'+encodeURIComponent(String(payload.id))+'/sign',{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({
+                    signature:payload.signature,
+                    method:payload.method,
+                    document_revision:payload.revision,
+                    reviewed:payload.reviewed===true
+                })
+            });
+        },
+        onSigned:function(){
+            showFeedback(gbT('kyc-signature-status-submitted','Signature submitted successfully.'),'success');
+            selectedSignDoc=null;
+            loadSignatures();
+        }
+    });
+    return signaturePad;
+}
+
+function findSignature(docId){
+    var wanted=String(docId);
+    for(var i=0;i<signatures.length;i+=1){
+        var candidate=signatures[i];
+        if(candidate && String(candidate.id)===wanted) return candidate;
+    }
+    return null;
 }
 
 function openSignaturePad(docId){
     selectedSignDoc=docId;
-    var area=document.getElementById('kyc-signature-pad-area');
-    if(area)area.style.display='block';
-    var canvas=document.getElementById('kyc-signature-canvas');
-    if(!canvas)return;
-    kit.mountSignaturePad(canvas);
+    var pad=getSignaturePad();
+    if(!pad){
+        showFeedback(gbT('kyc-signature-no-document','No document is selected. Choose a document awaiting signature.'),'error');
+        return;
+    }
+    pad.open(findSignature(docId)||{id:docId});
 }
 
 function clearSignature(){
-    var canvas=document.getElementById('kyc-signature-canvas');
-    if(!canvas)return;
-    kit.clearSignatureCanvas(canvas);
+    var pad=getSignaturePad();
+    if(pad) pad.clear();
 }
 
-async function submitSignature(){
-    if(!selectedSignDoc){ showFeedback('No document selected','error'); return; }
-    var canvas=document.getElementById('kyc-signature-canvas');
-    if(!canvas){ showFeedback('Signature pad not ready','error'); return; }
-    if(!canvas.hasDrawn){ showFeedback('Please draw your signature before submitting','error'); return; }
-    var signatureData=canvas.toDataURL('image/png');
-    var data=await apiCall('/api/kyc/signatures/'+selectedSignDoc+'/sign',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({signature:signatureData})
-    });
-    if(data){
-        showFeedback('Document signed','success');
-        selectedSignDoc=null;
-        var area=document.getElementById('kyc-signature-pad-area');
-        if(area)area.style.display='none';
-        loadSignatures();
-    }
+function undoSignature(){
+    var pad=getSignaturePad();
+    if(pad) pad.undo();
+}
+
+function cancelSigning(){
+    var pad=getSignaturePad();
+    if(pad) pad.cancel();
+}
+
+function submitSignature(){
+    var pad=getSignaturePad();
+    if(!pad){ showFeedback(gbT('kyc-signature-no-document','No document is selected. Choose a document awaiting signature.'),'error'); return; }
+    pad.requestReview();
 }
 
 function showRenewModal(certId){
@@ -240,7 +281,9 @@ function bindDelegated(){
         else if (action === 'renew-modal') showRenewModal(id);
         else if (action === 'refresh-all') loadAll();
         else if (action === 'refresh-signatures') loadSignatures();
+        else if (action === 'undo-signature') undoSignature();
         else if (action === 'clear-signature') clearSignature();
+        else if (action === 'cancel-signing') cancelSigning();
         else if (action === 'submit-signature') submitSignature();
         else if (action === 'hide-modal') hideModal(btn.getAttribute('data-kyc-modal') || 'renew-modal');
         else if (action === 'renew-cert') renewCertificate();
@@ -269,12 +312,13 @@ function loadAll(){loadVerifications();loadSignatures();loadCertificates()}
 
 function init(){
     bindDelegated();
+    getSignaturePad();
     var tabs = Array.prototype.slice.call(document.querySelectorAll('.kyc-tabs [role="tab"]'));
     var active = tabs.filter(function(t){ return t.classList.contains('active') || t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
     if (active) switchTab(active.getAttribute('data-tab') || 'verifications', active);
     loadAll();
 }
 
-window._kyc={switchTab:switchTab,verifyUser:verifyUser,rejectUser:rejectUser,openSignaturePad:openSignaturePad,clearSignature:clearSignature,submitSignature:submitSignature,showRenewModal:showRenewModal,renewCertificate:renewCertificate,showModal:showModal,hideModal:hideModal,loadVerifications:loadVerifications,loadSignatures:loadSignatures,loadCertificates:loadCertificates,loadAll:loadAll};
+window._kyc={switchTab:switchTab,verifyUser:verifyUser,rejectUser:rejectUser,openSignaturePad:openSignaturePad,clearSignature:clearSignature,undoSignature:undoSignature,cancelSigning:cancelSigning,submitSignature:submitSignature,showRenewModal:showRenewModal,renewCertificate:renewCertificate,showModal:showModal,hideModal:hideModal,loadVerifications:loadVerifications,loadSignatures:loadSignatures,loadCertificates:loadCertificates,loadAll:loadAll,getVerifications:function(){return verifications;},apiCall:apiCall,showFeedback:showFeedback};
 init();
 })();

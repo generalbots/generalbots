@@ -28,3 +28,18 @@ timeclock-employee-placeholder = 员工 UUID
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = 还没有记录
 timeclock-state-empty-desc = 打卡后，此面板会显示当天工时、加班和审批。
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = 下一次打卡
+timeclock-punch-in = 上班打卡
+timeclock-punch-out = 下班打卡
+timeclock-break-start = 开始休息
+timeclock-break-end = 结束休息
+timeclock-worked-today = 今日工作时长
+timeclock-break-today = 今日休息时长
+timeclock-day-state = 今日状态
+timeclock-day-open = 上班中
+timeclock-day-closed = 已完成
+timeclock-timeline-title = 工作日时间线
+timeclock-timeline-empty = 今天还没有打卡记录。
+timeclock-select-employee = 选择员工以查看下一次打卡。

@@ -45,7 +45,10 @@ pub fn validate_url_ssrf(url: &str) -> Result<(), ValidationError> {
         Ok(_) => Ok(()),
         Err(err) => Err(ValidationError::Forbidden {
             field: "url".to_string(),
-            reason: format!("URL rejected by the outbound request policy ({})", err.kind().as_str()),
+            reason: format!(
+                "URL rejected by the outbound request policy ({})",
+                err.kind().as_str()
+            ),
         }),
     }
 }

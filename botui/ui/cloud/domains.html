@@ -217,7 +217,11 @@
   };
 
   window.deleteDomain = async function(id) {
-    if (!confirm(gbT('cloud-domains-delete-confirm', 'Delete this domain mapping?'))) return;
+    var question = gbT('cloud-domains-delete-confirm', 'Delete this domain mapping?');
+    var confirmed = (window.GBModal && typeof window.GBModal.confirm === 'function')
+      ? await window.GBModal.confirm(question, { destructive: true })
+      : false;
+    if (!confirmed) return;
     try {
       const res = await fetch(`/api/cloud/domains/${id}`, {
         method: 'DELETE',

@@ -383,7 +383,7 @@ column or handler in the crate.
 | join answers `token`, `url`, `participant_id`, `ice_servers` | HTML fragment; tokens come from `POST /api/meet/token` |
 | `POST /rooms/:id/transcription` with `{action, language}` → `stream_url` | `start` only, no body, answer `{status:"transcription_started"}` |
 | token body `{room_id, identity, ttl, role}` | `{room_id}`; TTL fixed at 900 s |
-| invite `{recipients, message, scheduled_at}` → `invitations_sent` count | `{room_id, emails}` → `{status, recipients}`; nothing is sent |
+| invite `{recipients, message, scheduled_at}` → `invitations_sent` count | `{room_id, role?, expires_in_seconds?, max_uses?}` → `{status, link, join_url, invite}`; creates a persisted expiring link in `meet_room_invites`, sends no email |
 | WS events `participant_joined` / `room_ended` | `user_joined` / `user_left` / `participant_list` / relays; no `room_ended` |
 | TURN answer `ttl: 86400` | 300 s, encoded in the username |
 | schedule `recurrence`, `recurrence_end`, `agenda`, `calendar_links` | none; and the insert names columns the table lacks |

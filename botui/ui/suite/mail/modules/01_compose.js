@@ -8,7 +8,6 @@
 
   function openCompose() {
     var modal = document.getElementById("compose-modal");
-    if (modal && modal.open) return;
     if (modal && modal.showModal) {
       modal.showModal();
     }
@@ -16,24 +15,34 @@
     if (status) status.textContent = "";
     // A reply or forward fills these right after this call; clearing first
     // stops the previous draft's body/recipient from leaking into the new one.
-    ["compose-to", "compose-subject", "compose-in-reply-to"].forEach(function (id) {
+    ["compose-to", "compose-cc", "compose-bcc", "compose-subject", "compose-in-reply-to"].forEach(function (id) {
       var field = document.getElementById(id);
       if (field) field.value = "";
     });
-    var ccField = document.querySelector('#compose-form input[name="cc"]');
-    if (ccField) ccField.value = "";
+    if (window.GBRecipientChips && typeof window.GBRecipientChips.reset === "function") {
+      window.GBRecipientChips.reset();
+    }
+    var form = document.getElementById("compose-form");
+    if (form) form.removeAttribute("data-draft-id");
     var hiddenBody = document.getElementById("compose-body-hidden");
     if (hiddenBody) hiddenBody.value = "";
     var visibleBody = document.getElementById("compose-body");
     if (visibleBody) visibleBody.innerHTML = "";
-    var form = document.getElementById("compose-form");
-    if (form && form.elements.bcc) form.elements.bcc.value = "";
-    if (window.GBMailDrafts && form) GBMailDrafts.start(form, modal);
-    else loadMailAccounts();
+    // #3468/#3485 — a new message starts with tracking and notifications off;
+    // the previous draft's choice must never leak into the next send.
+    ["compose-track-opens", "compose-tracking-disclosure", "compose-notify-opens"].forEach(
+      function (id) {
+        var input = document.getElementById(id);
+        if (input) input.checked = false;
+      },
+    );
+    if (window.GBMailDrafts && typeof window.GBMailDrafts.begin === "function") {
+      window.GBMailDrafts.begin();
+    }
+    loadMailAccounts();
   }
 
-  function closeCompose(sent) {
-    if (sent !== true && window.GBMailDrafts && !GBMailDrafts.allowClose()) return;
+  function closeCompose() {
     var modal = document.getElementById("compose-modal");
     if (modal && modal.close) {
       modal.close();
@@ -41,6 +50,18 @@
   }
 
   function minimizeCompose() {
+    if (window.GBMailDrafts && typeof window.GBMailDrafts.minimize === "function") {
+      window.GBMailDrafts.minimize();
+      return;
+    }
+    closeCompose();
+  }
+
+  function discardCompose() {
+    if (window.GBMailDrafts && typeof window.GBMailDrafts.discard === "function") {
+      window.GBMailDrafts.discard();
+      return;
+    }
     closeCompose();
   }
 
@@ -50,91 +71,7 @@
     });
   }
 
-  function toggleScheduleMenu() {
-    var menu = document.getElementById("schedule-menu");
-    if (menu) {
-      menu.classList.toggle("show");
-    }
-  }
-
-  function scheduleSend(option) {
-    var date = new Date();
-    switch (option) {
-      case "tomorrow-morning":
-        date.setDate(date.getDate() + 1);
-        date.setHours(8, 0, 0, 0);
-        break;
-      case "tomorrow-afternoon":
-        date.setDate(date.getDate() + 1);
-        date.setHours(13, 0, 0, 0);
-        break;
-      case "monday":
-        var daysUntilMonday = (8 - date.getDay()) % 7 || 7;
-        date.setDate(date.getDate() + daysUntilMonday);
-        date.setHours(8, 0, 0, 0);
-        break;
-    }
-    confirmScheduleSend(date);
-    toggleScheduleMenu();
-  }
-
-  function openCustomSchedule() {
-    toggleScheduleMenu();
-    var today = new Date().toISOString().split("T")[0];
-    var dateInput = document.getElementById("schedule-date");
-    if (dateInput) {
-      dateInput.min = today;
-      dateInput.value = today;
-    }
-    var modal = document.getElementById("schedule-modal");
-    if (modal && modal.showModal) {
-      modal.showModal();
-    }
-  }
-
-  function closeScheduleModal() {
-    var modal = document.getElementById("schedule-modal");
-    if (modal && modal.close) {
-      modal.close();
-    }
-  }
-
-  function confirmSchedule() {
-    var dateInput = document.getElementById("schedule-date");
-    var timeInput = document.getElementById("schedule-time");
-    if (dateInput && timeInput && dateInput.value && timeInput.value) {
-      var scheduledDate = new Date(dateInput.value + "T" + timeInput.value);
-      if (isNaN(scheduledDate.getTime())) {
-        if (typeof window.showNotification === "function") {
-          window.showNotification(
-            "Please select a valid date and time",
-            "error",
-          );
-        }
-        return;
-      }
-      confirmScheduleSend(scheduledDate);
-    } else {
-      if (typeof window.showNotification === "function") {
-        window.showNotification("Please select a date and time", "error");
-      }
-      return;
-    }
-    closeScheduleModal();
-  }
-
-  function confirmScheduleSend(date) {
-    var form = document.getElementById("compose-form");
-    if (form) {
-      var input = document.createElement("input");
-      input.type = "hidden";
-      input.name = "scheduled_at";
-      input.value = date.toISOString();
-      form.appendChild(input);
-      prepareSubmit();
-      form.requestSubmit();
-    }
-  }
+  // Schedule helpers live in 01b_compose_schedule.js (#3483 split).
 
   function prepareSubmit() {
     var body = document.getElementById("compose-body");
@@ -310,11 +247,17 @@
       : [];
     return Promise.all(files.map(function (file) {
       return fileToBase64(file).then(function (content) {
-        return {
+        var payload = {
           filename: file.name,
           mime: file.type || "application/octet-stream",
           content_base64: content,
         };
+        // #3483 — an image the body references with cid: travels inline.
+        if (file.__inlineCid) {
+          payload.content_id = file.__inlineCid;
+          payload.disposition = "inline";
+        }
+        return payload;
       });
     }));
   }
@@ -331,17 +274,50 @@
       notifySendFailure(mailT("mail-ui-no-account", "No mail account is selected: set up an account (smtp_server, smtp_port, username, password) in Settings › Mail."));
       return;
     }
+    var chips = window.GBRecipientChips;
+    if (chips && typeof chips.hasInvalid === "function") {
+      var invalid = chips.hasInvalid();
+      if (invalid.length) {
+        var region = document.getElementById("compose-recipient-status");
+        if (region) {
+          region.textContent = mailT("mail-recipient-fix-invalid", "Fix the highlighted address before sending: {address}", {
+            address: invalid[0].email,
+          });
+        }
+        var field = document.getElementById(invalid[0].field === "to" ? "compose-to" : "compose-" + invalid[0].field);
+        if (field) field.focus();
+        return;
+      }
+    }
+    var recipientsFor = function (name, inputId) {
+      if (chips && typeof chips.valueFor === "function") {
+        var value = chips.valueFor(name);
+        if (value) return value;
+      }
+      var input = document.getElementById(inputId);
+      return input ? String(input.value || "").trim() : "";
+    };
+    var toValue = recipientsFor("to", "compose-to");
+    if (!toValue) {
+      mailStatus(mailT("mail-recipient-required", "Add at least one recipient."), "error");
+      return;
+    }
     var hiddenBody = document.getElementById("compose-body-hidden");
     var scheduled = form.querySelector('input[name="scheduled_at"]');
     var payload = {
       account_id: accountId,
-      to: (document.getElementById("compose-to") || {}).value || "",
+      to: toValue,
       subject: (document.getElementById("compose-subject") || {}).value || "",
       body: hiddenBody ? hiddenBody.value || "" : "",
       is_html: true,
+      // #3468/#3469 — explicit per-message choice, off by default. The server
+      // still requires the deployment flag, an HTTPS origin and disclosure.
+      track_opens: !!(document.getElementById("compose-track-opens") || {}).checked,
+      tracking_disclosure: !!(document.getElementById("compose-tracking-disclosure") || {}).checked,
+      notify_opens: !!(document.getElementById("compose-notify-opens") || {}).checked,
     };
-    var cc = (form.querySelector('input[name="cc"]') || {}).value || "";
-    var bcc = (form.querySelector('input[name="bcc"]') || {}).value || "";
+    var cc = recipientsFor("cc", "compose-cc");
+    var bcc = recipientsFor("bcc", "compose-bcc");
     if (cc.trim()) payload.cc = cc.trim();
     if (bcc.trim()) payload.bcc = bcc.trim();
     if (scheduled && scheduled.value) payload.scheduled_at = scheduled.value;
@@ -351,6 +327,7 @@
     var suiteToken = mailSuiteToken();
 
     pendingAttachmentPayload()
+      .catch(function () { return []; })
       .then(function (attachments) {
         if (attachments.length) payload.attachments = attachments;
         return connectAccountOAuth(accountId, oauthToken);
@@ -384,6 +361,11 @@
           return;
         }
         window.__mailPendingAttachments = [];
+        if (window.GBMailDrafts && typeof window.GBMailDrafts.forget === "function") {
+          window.GBMailDrafts.forget();
+        } else if (window.GBMailDrafts && typeof window.GBMailDrafts.clear === "function") {
+          window.GBMailDrafts.clear();
+        }
         mailStatus(mailT("mail-sent", "Email sent"), "success");
         // #3298 — a spooled message is accepted, not failed. Refresh the outbox
         // strip so a message the relay could not take shows its waiting time
@@ -391,7 +373,7 @@
         if (window.GBMailQueue && typeof window.GBMailQueue.refresh === "function") {
           window.GBMailQueue.refresh();
         }
-        closeCompose(true);
+        closeCompose();
         if (typeof refreshMailList === "function") refreshMailList();
       })
       .catch(function () { notifySendFailure(); });

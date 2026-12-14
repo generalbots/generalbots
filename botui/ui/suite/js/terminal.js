@@ -1,299 +1,376 @@
-const botCoderTerminal = {
-    term: null,
-    ws: null,
-    sessionId: null,
-    reconnectAttempts: 0,
-    maxReconnectAttempts: 5,
-    connectionGeneration: 0,
+"use strict";
+/* Desktop terminal: keyboard-first tabs, find, live-output return and an
+ * explicit disconnect that is separate from closing a tab (#3491). */
+(function (window, document) {
+  var MAX_TABS = 10;
+  var SCROLLBACK = 10000;
 
-    init: function() {
-        const container = document.getElementById('xtermContainer');
-        if (!container) return;
-        if (!window.Terminal) {
-            console.error('xterm.js not loaded. Cannot init terminal.');
-            container.innerHTML = '<div class="botcoder-error">Terminal library not found. Run "npm install xterm" to install it.</div>';
-            return;
-        }
-
-        this.term = new Terminal(Object.assign({
-            fontSize: 13,
-            cursorBlink: true,
-            cursorStyle: 'block',
-            allowProposedApi: true,
-            scrollback: 10000
-        }, window.GBTerminalTheme
-            ? { theme: window.GBTerminalTheme.theme(), fontFamily: window.GBTerminalTheme.fontFamily() }
-            : { fontFamily: 'ui-monospace, Consolas, monospace' }));
-
-        if (window.GBTerminalTheme) {
-            window.GBTerminalTheme.observe(function (nextTheme) {
-                if (botCoderTerminal.term) botCoderTerminal.term.options.theme = nextTheme;
-            });
-        }
-
-        this.term.open(container);
-
-        if (window.FitAddon) {
-            this.fitAddon = new window.FitAddon.FitAddon();
-            this.term.loadAddon(this.fitAddon);
-            setTimeout(() => { try { this.fitAddon.fit(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "init") : console.error("init", ignore); } }, 100);
-        }
-        window.addEventListener('resize', () => {
-            if (this.fitAddon) { try { this.fitAddon.fit(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "init") : console.error("init", ignore); } }
-        });
-        
-        this.term.onData(data => {
-            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-                this.ws.send(data);
-            }
-        });
-
-        this.term.onResize(({ cols, rows }) => {
-            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-                this.ws.send(`resize ${cols} ${rows}`);
-            }
-        });
-
-        this.connect();
-    },
-
-    generateSessionId: function() {
-        return 'term-' + Date.now() + '-' + Math.random().toString(36).slice(2, 11);
-    },
-
-    token: function() {
-        return (
-            localStorage.getItem('gb-access-token') ||
-            sessionStorage.getItem('gb-access-token') ||
-            localStorage.getItem('gb_token') ||
-            sessionStorage.getItem('gb_token') ||
-            ''
-        );
-    },
-
-    errorMessage: function(data, status) {
-        var code = (data && (data.error || data.code)) || '';
-        var detail = data && (data.message || data.error);
-        if (code === 'agent_vm_unavailable') {
-            return 'Terminal requires the agent VM, which is not available in this build.';
-        }
-        if (code === 'no_workspace_vm') {
-            return 'No workspace VM is running. Send a message in chat to start your workspace, then reopen the terminal.';
-        }
-        if (code === 'vm_not_found' || code === 'vm_stopped') {
-            return 'Your workspace VM is not running. Send a message in chat to start it, then reopen the terminal.';
-        }
-        if (code === 'incus_unavailable') {
-            return 'Terminal needs Incus, but it is not installed or not available on this machine.';
-        }
-        if (code === 'terminal_forbidden') {
-            return 'The terminal cannot access the workspace VM. Check the Incus permissions.';
-        }
-        if (code === 'terminal_unavailable') {
-            return detail || 'Terminal is not available in this build.';
-        }
-        if (code === 'not_found') {
-            return 'Terminal is not available in this build (the terminal API is not compiled).';
-        }
-        if (status === 404) {
-            return 'Terminal is not available in this build.';
-        }
-        return detail || ('HTTP ' + status);
-    },
-
-    capabilityMessage: function() {
-        var cfg = window.productConfig;
-        if (cfg && cfg.terminal_available === false) {
-            return 'Terminal requires the agent VM, which is not available in this desktop build.';
-        }
-        return '';
-    },
-
-    async resolveUserVm() {
-        const headers = { 'Content-Type': 'application/json' };
-        const tok = this.token();
-        if (tok) headers['Authorization'] = 'Bearer ' + tok;
-        const api = async (url) => {
-            const r = await fetch(url, { headers });
-            return r.ok ? r.json() : null;
-        };
-        try {
-            const projects = await api('/api/vibe/projects');
-            const list = (projects && projects.projects) || [];
-            const vms = [];
-            for (const p of list.slice(0, 20)) {
-                if (!p || !p.id) continue;
-                const data = await api('/api/vibe/projects/' + encodeURIComponent(p.id) + '/vms');
-                const rows = (data && data.vms) || [];
-                rows.forEach((vm) => { if (vm && vm.container_name) vms.push(vm); });
-            }
-            if (!vms.length) return null;
-            const running = vms.filter((v) => String(v.status || '').indexOf('run') !== -1);
-            const preferred =
-                running.find((v) => String(v.env || '').indexOf('development') !== -1) ||
-                running[0] || vms[0];
-            return preferred.container_name;
-        } catch (e) {
-            console.error('resolveUserVm failed:', e);
-            return null;
-        }
-    },
-
-    async resolveAgentVm() {
-        const headers = {};
-        const tok = this.token();
-        if (tok) headers['Authorization'] = 'Bearer ' + tok;
-        try {
-            const r = await fetch('/api/agent/vm/status', { headers });
-            if (!r.ok) return null;
-            const data = await r.json();
-            return data && data.has_vm && data.vm_name ? data.vm_name : null;
-        } catch (e) {
-            return null;
-        }
-    },
-
-    connect: function() {
-        var unavailable = this.capabilityMessage();
-        if (unavailable) {
-            this.term.write('\r\n\x1b[31m' + unavailable + '\x1b[0m\r\n');
-            this.term.write('\x1b[33mChat and file output keep working; the terminal needs the desktop edition\'s agent VM.\x1b[0m\r\n');
-            return;
-        }
-        this.sessionId = this.generateSessionId();
-        this.term.write('\x1b[36mResolving your workspace VM…\x1b[0m\r\n');
-
-        this.resolveAgentVm().then((agentVm) => agentVm || this.resolveUserVm()).then((container) => {
-            if (!container) {
-                this.term.write('\r\n\x1b[31mNo workspace VM found for your account.\x1b[0m\r\n');
-                this.term.write('\x1b[33mSend a message in chat to start your workspace, then reopen this terminal.\x1b[0m\r\n');
-                return;
-            }
-            this.createSession(container);
-        }).catch(() => {
-            this.term.write('\r\n\x1b[31mCould not resolve your VM. Please try again.\x1b[0m\r\n');
-        });
-    },
-
-    createSession: function(container) {
-        var self = this;
-        var generation = this.connectionGeneration;
-        var tok = this.token();
-        var headers = { 'Content-Type': 'application/json' };
-        if (tok) headers['Authorization'] = 'Bearer ' + tok;
-        this.term.write('\x1b[36mConnecting to VM ' + container + '…\x1b[0m\r\n');
-        fetch('/api/terminal/create', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({ container: container }),
-        }).then((r) => {
-            return r.text().then((text) => {
-                var data = {};
-                try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { error: text }; }
-                return { ok: r.ok, status: r.status, data: data };
-            });
-        }).then((result) => {
-            if (generation !== self.connectionGeneration) return;
-            var data = result.data;
-            if (!result.ok || !data || !data.id) {
-                console.error('Terminal create failed:', result.status, data);
-                const errCode = data && (data.error || data.detail);
-                let errMsg;
-                if (errCode === 'not_found' || errCode === 'no_workspace') {
-                    errMsg = 'No workspace VM found. Send a message in Chat first to start your workspace, then retry.';
-                } else if (errCode === 'forbidden' || (typeof errCode === 'string' && errCode.startsWith('Host shell denied'))) {
-                    errMsg = 'Terminal access requires an active workspace. Open Chat and start a task first.';
-                } else {
-                    errMsg = self.errorMessage(data, result.status);
-                }
-                this.term.write('\r\n\x1b[31mTerminal session failed — ' + errMsg + '\x1b[0m\r\n');
-                return;
-            }
-            this.sessionId = data.id;
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsUrl = protocol + '//' + window.location.host + '/api/terminal/ws?id=' +
-                encodeURIComponent(data.id) + '&capability=' + encodeURIComponent(data.capability || '');
-            this.ws = new WebSocket(wsUrl);
-            this.ws.onopen = () => {
-                this.reconnectAttempts = 0;
-                this.term.write('\x1b[32m✓ Connected to VM terminal (' + container + ')\x1b[0m\r\n\r\n');
-                if (this.term) this.term.focus();
-            };
-            this.ws.onmessage = (event) => {
-                try {
-                    const msg = JSON.parse(event.data);
-                    if (msg.type === 'connected') {
-                        this.term.write('\x1b[33mContainer: ' + (msg.container || container) + '\x1b[0m\r\n');
-                    } else if (msg.type === 'system') {
-                        this.term.write('\x1b[90m' + msg.message + '\x1b[0m');
-                    } else if (msg.type === 'error') {
-                        this.term.write('\x1b[31mError: ' + msg.message + '\x1b[0m\r\n');
-                    } else if (msg.data != null) {
-                        this.term.write(msg.data);
-                    }
-                } catch (e) {
-                    this.term.write(event.data);
-                }
-            };
-            this.ws.onerror = () => {
-                console.error('Terminal WebSocket error');
-                this.term.write('\x1b[31mConnection error. Attempting to reconnect...\x1b[0m\r\n');
-            };
-            this.ws.onclose = () => {
-                if (generation !== self.connectionGeneration) return;
-                this.term.write('\x1b[33m\x1b[1mDisconnected from terminal.\x1b[0m\r\n');
-                if (this.reconnectAttempts < this.maxReconnectAttempts) {
-                    this.reconnectAttempts++;
-                    setTimeout(() => {
-                        if (generation !== self.connectionGeneration) return;
-                        self.createSession(container);
-                    }, 2000 * this.reconnectAttempts);
-                }
-            };
-        }).catch((err) => {
-            console.error('Terminal create request failed:', err);
-            this.term.write('\r\n\x1b[31mTerminal unavailable: ' + String(err) + '\x1b[0m\r\n');
-        });
-    },
-
-    newTerminal: function() {
-        this.connectionGeneration++;
-        this.reconnectAttempts = 0;
-        if (this.ws) {
-            this.ws.close();
-            this.ws = null;
-        }
-        this.connect();
-    },
-
-    closeTerminal: function() {
-        // Invalidates every pending reconnect from the previous session.
-        this.connectionGeneration++;
-        this.reconnectAttempts = this.maxReconnectAttempts;
-        if (this.ws) {
-            try { this.ws.send('\\exit'); } catch (e) { /* already closed */ }
-            this.ws.close();
-            this.ws = null;
-        }
-    },
-
-    clearTerminal: function() {
-        if (this.term) {
-            this.term.clear();
-        }
-    },
-
-    reconnect: function() {
-        this.connectionGeneration++;
-        this.reconnectAttempts = 0;
-        if (this.ws) {
-            this.ws.close();
-            this.ws = null;
-        }
-        this.connect();
+  function t(key, fallback, params) {
+    var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    text = text == null ? "" : String(text);
+    if (params && typeof params === "object") {
+      Object.keys(params).forEach(function (name) {
+        text = text.split("{" + name + "}").join(String(params[name]));
+      });
     }
-};
+    return text;
+  }
 
-(function(){ var __cb = () => botCoderTerminal.init(); if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
+  function logError(err, where) {
+    if (window.gbLogError) window.gbLogError(err, where);
+    else console.error(where, err);
+  }
 
-window.botCoderTerminal = botCoderTerminal;
+  function newLineCount(text) {
+    var value = text == null ? "" : String(text);
+    if (!value) return 0;
+    var breaks = value.split("\n").length - 1;
+    return breaks > 0 ? breaks : 1;
+  }
+
+  var termApp = {
+    tabs: [],
+    active: -1,
+    labelSeq: 0,
+    maxTabs: 10,
+    container: null,
+    root: null,
+    panes: null,
+    tabsEl: null,
+    findBar: null,
+    findInput: null,
+    findCount: null,
+    liveBtn: null,
+    liveCount: null,
+    disconnectBtn: null,
+    reconnectBtn: null,
+
+    init: function () {
+      this.root = document.querySelector(".botcoder-terminal-container");
+      this.panes = document.getElementById("xtermContainer");
+      this.tabsEl = document.getElementById("botcoderTerminalTabs");
+      this.findBar = document.getElementById("termFindBar");
+      this.findInput = document.getElementById("termFindInput");
+      this.findCount = document.getElementById("termFindCount");
+      this.liveBtn = document.getElementById("termReturnLive");
+      this.liveCount = document.getElementById("termLiveCount");
+      this.disconnectBtn = document.getElementById("termDisconnect");
+      this.reconnectBtn = document.getElementById("termReconnect");
+      if (!this.panes || !this.tabsEl || !this.root) return;
+      if (!window.Terminal) {
+        this.panes.innerHTML = '<div class="botcoder-error">' + t("terminal-library-missing", "Terminal library not found.") + "</div>";
+        return;
+      }
+      if (window.GBTerminalToolbar) window.GBTerminalToolbar.bind(this);
+      this.addTab();
+      window.addEventListener("resize", function () {
+        termApp.activeTab() && termApp.activeTab().fit.fit();
+      });
+    },
+
+    activeTab: function () {
+      return this.tabs[this.active] || null;
+    },
+
+    addTab: function () {
+      if (this.tabs.length >= MAX_TABS) return;
+      var index = this.tabs.length;
+      this.labelSeq += 1;
+      var pane = document.createElement("div");
+      pane.className = "botcoder-term-pane";
+      pane.dataset.pane = String(index);
+      this.panes.appendChild(pane);
+      var term = new window.Terminal(Object.assign({
+        fontSize: 13,
+        cursorBlink: true,
+        cursorStyle: "block",
+        allowProposedApi: true,
+        scrollback: SCROLLBACK
+      }, window.GBTerminalTheme
+        ? { theme: window.GBTerminalTheme.theme(), fontFamily: window.GBTerminalTheme.fontFamily() }
+        : { fontFamily: "ui-monospace, Consolas, monospace" }));
+      term.open(pane);
+      var fit = null;
+      if (window.FitAddon) {
+        fit = new window.FitAddon.FitAddon();
+        term.loadAddon(fit);
+      }
+      var tab = {
+        id: "term-" + Date.now() + "-" + Math.random().toString(36).slice(2, 9),
+        label: t("terminal-tab-label", "Terminal {number}", { number: this.labelSeq }),
+        term: term,
+        fit: fit,
+        pane: pane,
+        ws: null,
+        sessionId: null,
+        containerName: "",
+        state: "connecting",
+        generation: 0,
+        attempts: 0,
+        reconnectTimer: null,
+        pending: 0,
+        search: { query: "", matches: [], index: -1 }
+      };
+      this.wireTab(tab);
+      this.tabs.push(tab);
+      this.switchTab(index);
+      this.connect(tab);
+      if (window.GBTerminalTheme) {
+        window.GBTerminalTheme.observe(function (nextTheme) {
+          tab.term.options.theme = nextTheme;
+        });
+      }
+      return tab;
+    },
+
+    wireTab: function (tab) {
+      tab.term.onData(function (data) {
+        if (tab.ws && tab.ws.readyState === WebSocket.OPEN && tab.state === "connected") {
+          tab.ws.send(data);
+        }
+      });
+      tab.term.onResize(function (size) {
+        if (tab.ws && tab.ws.readyState === WebSocket.OPEN) {
+          tab.ws.send("resize " + size.cols + " " + size.rows);
+        }
+        if (tab === termApp.activeTab()) termApp.updateStatus(size);
+      });
+      tab.term.onScroll(function () {
+        var buffer = tab.term.buffer.active;
+        if (buffer.viewportY >= buffer.baseY && tab.pending) {
+          tab.pending = 0;
+          termApp.updateLive();
+        }
+      });
+    },
+
+    focusTab: function (index) {
+      var select = this.tabsEl && this.tabsEl.querySelector('.botcoder-term-tab-select[data-select="' + index + '"]');
+      if (select) select.focus();
+    },
+
+    switchTab: function (index, focusTerminal) {
+      if (index < 0 || index >= this.tabs.length) return;
+      this.tabs.forEach(function (tab, i) {
+        tab.pane.classList.toggle("active", i === index);
+      });
+      this.active = index;
+      var tab = this.tabs[index];
+      if (tab.fit) {
+        try { tab.fit.fit(); } catch (e) { logError(e, "terminal.fit"); }
+      }
+      this.renderTabs();
+      this.syncFind();
+      this.updateToolbar();
+      if (focusTerminal !== false) tab.term.focus();
+      this.updateStatus();
+    },
+
+    switchRelativeTab: function (delta) {
+      if (!this.tabs.length) return;
+      var next = (this.active + delta) % this.tabs.length;
+      if (next < 0) next += this.tabs.length;
+      this.switchTab(next);
+    },
+
+    /* #3597 — closing an active session is guarded; cancel keeps the tab,
+     * its scrollback and focus untouched. Disconnect remains a separate action. */
+    closeTab: function (index, options) {
+      var tab = this.tabs[index];
+      if (!tab) return;
+      var force = !!(options && options.force);
+      var guarded = !force && (tab.state === "connected" || tab.state === "connecting");
+      if (guarded && window.GBModal && typeof window.GBModal.confirm === "function") {
+        var self = this;
+        window.GBModal.confirm(
+          t("terminal-close-tab-confirm", "Close this tab and end its shell session? Its output will be discarded."),
+          {
+            title: t("terminal-close-tab-confirm-title", "Close terminal tab"),
+            confirmLabel: t("terminal-close-tab", "Close tab"),
+            cancelLabel: t("modal-cancel", "Cancel"),
+            destructive: true
+          }
+        ).then(function (ok) {
+          if (!ok) return;
+          var current = self.tabs.indexOf(tab);
+          if (current !== -1) self.closeTab(current, { force: true });
+        });
+        return;
+      }
+      tab.generation += 1;
+      if (tab.reconnectTimer) clearTimeout(tab.reconnectTimer);
+      if (tab.ws) {
+        tab.intentional = true;
+        try { tab.ws.close(); } catch (e) { logError(e, "terminal.close"); }
+      }
+      try { tab.term.dispose(); } catch (e) { logError(e, "terminal.dispose"); }
+      tab.pane.remove();
+      this.tabs.splice(index, 1);
+      if (!this.tabs.length) {
+        this.active = -1;
+        this.addTab();
+        this.focusTab(0);
+        return;
+      }
+      if (index < this.active) this.active -= 1;
+      if (this.active >= this.tabs.length) this.active = this.tabs.length - 1;
+      if (this.active < 0) this.active = 0;
+      this.tabs.forEach(function (item, i) { item.pane.dataset.pane = String(i); });
+      this.switchTab(this.active, false);
+      this.focusTab(Math.min(index, this.tabs.length - 1));
+    },
+
+    connect: function (tab) {
+        return window.GBTerminalSession.connect(this, tab);
+    },
+
+    writeOutput: function (tab, text) {
+      var buffer = tab.term.buffer.active;
+      var atBottom = buffer.viewportY >= buffer.baseY;
+      tab.term.write(text == null ? "" : String(text));
+      if (!atBottom) {
+        tab.pending += newLineCount(text);
+        this.updateLive();
+      } else if (tab.pending) {
+        tab.pending = 0;
+        this.updateLive();
+      }
+    },
+
+    renderTabs: function () {
+      window.GBTerminalTabsView.render(this);
+    },
+
+    stateText: function (state) {
+      return window.GBTerminalTabsView.stateText(state);
+    },
+
+    updateToolbar: function () {
+      var tab = this.activeTab();
+      var canDisconnect = !!tab && (tab.state === "connected" || tab.state === "connecting");
+      var canReconnect = !!tab && (tab.state === "disconnected" || tab.state === "error" || tab.state === "unavailable");
+      if (this.disconnectBtn) this.disconnectBtn.hidden = !canDisconnect;
+      if (this.reconnectBtn) this.reconnectBtn.hidden = !canReconnect;
+      this.updateLive();
+      this.updateStatus();
+    },
+
+    updateLive: function () {
+      var tab = this.activeTab();
+      var pending = tab ? tab.pending : 0;
+      if (this.liveCount) {
+        this.liveCount.textContent = pending
+          ? t("terminal-new-lines", "{count} new", { count: pending })
+          : "";
+        this.liveCount.hidden = !pending;
+      }
+      if (this.liveBtn) this.liveBtn.disabled = !pending;
+    },
+
+    updateStatus: function (size) {
+      var el = document.getElementById("termDimensions");
+      if (el && size) el.textContent = size.cols + "x" + size.rows;
+      var state = document.getElementById("termConnectionState");
+      var tab = this.activeTab();
+      if (state && tab) state.textContent = this.stateText(tab.state);
+    },
+
+    openFind: function () {
+      window.GBTerminalFind.open(this);
+    },
+
+    closeFind: function () {
+      window.GBTerminalFind.close(this);
+    },
+
+    syncFind: function () {
+      window.GBTerminalFind.sync(this);
+    },
+
+    findMatches: function (tab, query) {
+      return window.GBTerminalFind.matches(this, tab, query);
+    },
+
+    runSearch: function () {
+      window.GBTerminalFind.run(this);
+    },
+
+    stepMatch: function (delta) {
+      window.GBTerminalFind.step(this, delta);
+    },
+
+    gotoMatch: function (tab, index) {
+      window.GBTerminalFind.goto(this, tab, index);
+    },
+
+    updateFindCount: function () {
+      window.GBTerminalFind.updateCount(this);
+    },
+
+    returnToLive: function () {
+      var tab = this.activeTab();
+      if (!tab) return;
+      tab.pending = 0;
+      tab.term.scrollToBottom();
+      tab.term.focus();
+      this.updateLive();
+    },
+
+    disconnect: function (index) {
+      var tab = typeof index === "number" ? this.tabs[index] : this.activeTab();
+      if (!tab) return;
+      tab.generation += 1;
+      tab.intentional = true;
+      tab.state = "disconnected";
+      if (tab.reconnectTimer) clearTimeout(tab.reconnectTimer);
+      tab.reconnectTimer = null;
+      if (tab.ws) {
+        try { tab.ws.close(); } catch (e) { logError(e, "terminal.disconnect"); }
+      }
+      tab.ws = null;
+      tab.term.options.disableStdin = true;
+      tab.term.write("\x1b[33m" + t("terminal-disconnected-hint", "Disconnected. Input is disabled; choose Reconnect to start a new shell.") + "\x1b[0m\r\n");
+      this.renderTabs();
+      this.updateToolbar();
+      if (tab === this.activeTab() && this.reconnectBtn && !this.reconnectBtn.hidden) {
+        this.reconnectBtn.focus();
+      }
+    },
+
+    reconnect: function () {
+      var tab = this.activeTab();
+      if (!tab) return;
+      if (tab.reconnectTimer) clearTimeout(tab.reconnectTimer);
+      tab.reconnectTimer = null;
+      tab.intentional = false;
+      tab.attempts = 0;
+      tab.term.options.disableStdin = false;
+      tab.term.write("\x1b[36m" + t("terminal-reconnect-new-shell", "Starting a new shell — previous commands are not resent.") + "\x1b[0m\r\n");
+      this.connect(tab);
+    },
+
+    clear: function () {
+      var tab = this.activeTab();
+      if (!tab) return;
+      tab.term.clear();
+      tab.term.focus();
+    }
+  };
+
+  window.botCoderTerminal = {
+    newTerminal: function () { termApp.addTab(); },
+    closeTerminal: function () { termApp.closeTab(termApp.active); },
+    clearTerminal: function () { termApp.clear(); },
+    reconnect: function () { termApp.reconnect(); },
+    disconnect: function () { termApp.disconnect(); },
+    find: function () { termApp.openFind(); },
+    addTab: function () { termApp.addTab(); },
+    switchTab: function (index) { termApp.switchTab(index); },
+    closeTab: function (index) { termApp.closeTab(index); }
+  };
+  window.GBTerminalTabs = termApp;
+
+  function boot() { termApp.init(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})(window, document);

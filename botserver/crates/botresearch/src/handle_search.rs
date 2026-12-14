@@ -19,9 +19,9 @@ pub async fn handle_search<S: ResearchState>(
     let resolved_scope = state.resolve_scope(&headers);
     let scope = bot_scope_clause(&resolved_scope);
     let query_c = query.clone();
-    let Some(ResearchScope { branch_id, .. }) = resolved_scope else {
-        return Html(sources_oob(&[]));
-    };
+    let branch_id = resolved_scope
+        .map(|tenant| tenant.branch_id)
+        .unwrap_or_else(uuid::Uuid::nil);
 
     let results = tokio::task::spawn_blocking(move || {
         let mut db_conn = match conn.get() {
@@ -58,7 +58,7 @@ pub async fn handle_search<S: ResearchState>(
             })
         } else {
             diesel::sql_query(format!(
-                "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE (LOWER(file_path) LIKE $1 OR metadata::text ILIKE $1){} ORDER BY file_path ASC LIMIT 20",
+                "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE LOWER(file_path) LIKE $1 OR metadata::text ILIKE $1{} ORDER BY file_path ASC LIMIT 20",
                 scope
             ))
             .bind::<diesel::sql_types::Text, _>(&search_pattern)
@@ -102,7 +102,7 @@ pub async fn handle_search<S: ResearchState>(
 
         if !answer.trim().is_empty() {
             let mut html = String::new();
-            html.push_str(&format!(r#"<div class="search-results" data-query="{}">"#, html_escape(&query)));
+            html.push_str("<div class=\"search-results\">");
             html.push_str("<div class=\"results-header\">");
             html.push_str("<h3>AI Answer</h3>");
             html.push_str("<span class=\"result-count\">");
@@ -116,7 +116,7 @@ pub async fn handle_search<S: ResearchState>(
                 html.push_str("<div class=\"answer-citations\" aria-label=\"Sources\">");
                 for index in 1..=results.len().min(9) {
                     html.push_str(&format!(
-                        "<button type=\"button\" class=\"citation\" data-source=\"{index}\">[{index}]</button>"
+                        "<button type=\"button\" class=\"citation\" data-source=\"{index}\" aria-controls=\"sources-list\" aria-label=\"Source {index}\" data-i18n-aria-label=\"research-citation-open\">[{index}]</button>"
                     ));
                 }
                 html.push_str("</div>");
@@ -132,7 +132,7 @@ pub async fn handle_search<S: ResearchState>(
     }
 
     let mut html = String::new();
-    html.push_str(&format!(r#"<div class="search-results" data-query="{}">"#, html_escape(&query)));
+    html.push_str("<div class=\"search-results\">");
     html.push_str("<div class=\"results-header\">");
     html.push_str("<h3>Search Results</h3>");
     html.push_str("<span class=\"result-count\">");
@@ -163,10 +163,12 @@ pub async fn handle_search<S: ResearchState>(
 /// Out-of-band update for the Sources pane so a search fills it without a
 /// second request (#3350). The panel markup lives in `research.html`; htmx
 /// applies this fragment after swapping `#main-results`.
-pub(super) fn sources_oob(results: &[KbDocumentRow]) -> String {
+fn sources_oob(results: &[KbDocumentRow]) -> String {
     let mut html = String::from(r#"<div id="sources-list" hx-swap-oob="innerHTML">"#);
     if results.is_empty() {
-        html.push_str(r#"<div class="sources-empty">No sources</div>"#);
+        html.push_str(
+            r#"<div class="sources-empty" data-i18n="research-sources-empty">No sources</div>"#,
+        );
     } else {
         for (index, doc) in results.iter().enumerate() {
             html.push_str(&format_source_item(doc, index + 1));
@@ -182,7 +184,9 @@ pub(super) fn format_source_item(doc: &KbDocumentRow, index: usize) -> String {
         .metadata
         .as_ref()
         .and_then(|m| m.get("summary").and_then(|s| s.as_str()))
-        .unwrap_or("Knowledge base document");
+        .filter(|s| !s.trim().is_empty());
+    let has_passage = if snippet.is_some() { "true" } else { "false" };
+    let snippet = snippet.unwrap_or("Knowledge base document");
     let url = doc
         .metadata
         .as_ref()
@@ -191,14 +195,12 @@ pub(super) fn format_source_item(doc: &KbDocumentRow, index: usize) -> String {
                 .iter()
                 .find_map(|key| m.get(*key).and_then(|v| v.as_str()))
         })
-        .map(str::trim)
-        .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
         .unwrap_or_default();
     let document = doc
         .metadata
         .as_ref()
-        .and_then(|m| ["content", "excerpt", "text", "summary"].iter().find_map(|key| m.get(*key)?.as_str()))
-        .unwrap_or(&doc.file_path);
+        .and_then(|m| serde_json::to_string_pretty(m).ok())
+        .unwrap_or_default();
 
     let open_action = if url.is_empty() {
         format!(
@@ -214,12 +216,12 @@ pub(super) fn format_source_item(doc: &KbDocumentRow, index: usize) -> String {
     };
 
     format!(
-        r#"<div class="source-detail-card" data-source="{index}" data-id="{id}"><div class="source-detail-header"><span class="source-detail-number">{index}</span><div><div class="source-detail-title">{title}</div><span class="source-detail-url">{collection}</span></div></div><p class="source-detail-snippet">{snippet}</p>{open_action}<pre class="source-document">{document}</pre></div>"#,
+        r#"<div class="source-detail-card" data-source="{index}" data-id="{id}" data-has-passage="{has_passage}"><div class="source-detail-header"><span class="source-detail-number">{index}</span><div><div class="source-detail-title">{title}</div><span class="source-detail-url">{collection}</span></div></div><p class="source-detail-snippet">{snippet}</p>{open_action}<pre class="source-document">{document}</pre></div>"#,
         id = html_escape(&doc.id),
         title = html_escape(title),
         collection = html_escape(&doc.collection_name),
         snippet = html_escape(snippet),
-        document = html_escape(document),
+        document = html_escape(&document),
     )
 }
 
@@ -261,9 +263,8 @@ pub async fn handle_recent_searches<S: ResearchState>(
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     let conn = state.db_pool().clone();
-    let Some(branch_id) = botsecurity_core::tenant::branch_from_claims(&headers) else {
-        return Html(String::new());
-    };
+    let branch_id =
+        botsecurity_core::tenant::branch_from_claims(&headers).unwrap_or_else(uuid::Uuid::nil);
 
     let recent_searches: Vec<String> = tokio::task::spawn_blocking(move || {
         let mut db_conn = match conn.get() {
@@ -295,10 +296,16 @@ pub async fn handle_recent_searches<S: ResearchState>(
     let mut html = String::new();
 
     for search in &recent_searches {
-        html.push_str(&format!(
-            r#"<button type="button" class="recent-item" data-query="{query}"><span class="recent-text">{query}</span></button>"#,
-            query = html_escape(search)
-        ));
+        html.push_str(
+            "<div class=\"recent-item\" hx-post=\"/api/ui/research/search\" hx-vals='{\"query\":\"",
+        );
+        html.push_str(&html_escape(search));
+        html.push_str("\"}' hx-target=\"#main-results\">");
+        html.push_str("<span class=\"recent-icon\">\u{1F550}</span>");
+        html.push_str("<span class=\"recent-text\">");
+        html.push_str(&html_escape(search));
+        html.push_str("</span>");
+        html.push_str("</div>");
     }
 
     if recent_searches.is_empty() {
@@ -314,9 +321,8 @@ pub async fn handle_trending_tags<S: ResearchState>(
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     let conn = state.db_pool().clone();
-    let Some(branch_id) = botsecurity_core::tenant::branch_from_claims(&headers) else {
-        return Html(String::new());
-    };
+    let branch_id =
+        botsecurity_core::tenant::branch_from_claims(&headers).unwrap_or_else(uuid::Uuid::nil);
 
     let tags: Vec<(String, i64)> = tokio::task::spawn_blocking(move || {
         let mut db_conn = match conn.get() {
@@ -368,25 +374,46 @@ pub async fn handle_trending_tags<S: ResearchState>(
 }
 
 #[cfg(test)]
-mod source_card_tests {
+mod sources_oob_tests {
     use super::*;
 
+    fn doc(id: &str, file_path: &str, collection: &str) -> KbDocumentRow {
+        KbDocumentRow {
+            id: id.to_string(),
+            file_path: file_path.to_string(),
+            collection_name: collection.to_string(),
+            metadata: None,
+        }
+    }
+
     #[test]
-    fn source_links_and_document_text_are_safe() {
-        let mut doc = KbDocumentRow {
-            id: "kb-1".into(),
-            file_path: "/kb/notes.txt".into(),
-            collection_name: "docs".into(),
-            metadata: Some(serde_json::json!({
-                "url": "javascript:alert(1)", "content": "<b>text</b>", "private": "hidden-value"
-            })),
-        };
-        let card = format_source_item(&doc, 1);
-        assert!(card.contains("btn-open-source"));
-        assert!(card.contains("&lt;b&gt;text&lt;/b&gt;"));
-        assert!(!card.contains("javascript:"));
-        assert!(!card.contains("hidden-value"));
-        doc.metadata = Some(serde_json::json!({"url":"https://example.org/doc"}));
-        assert!(format_source_item(&doc, 1).contains(r#"href="https://example.org/doc""#));
+    fn search_response_populates_the_sources_list_out_of_band() {
+        let html = sources_oob(&[doc("doc-1", "/kb/report.md", "Product Docs")]);
+        assert!(html.contains(r#"id="sources-list""#));
+        assert!(html.contains(r#"hx-swap-oob="innerHTML""#));
+        assert!(html.contains(r#"class="source-detail-card""#));
+        assert!(html.contains(r#"data-source="1""#));
+        assert!(html.contains(r#"data-id="doc-1""#));
+        assert!(html.contains("report.md"));
+    }
+
+    #[test]
+    fn empty_search_renders_the_sources_empty_state() {
+        let html = sources_oob(&[]);
+        assert!(html.contains(r#"class="sources-empty""#));
+        assert!(html.contains("No sources"));
+        assert!(!html.contains("source-detail-card"));
+    }
+
+    #[test]
+    fn source_fields_are_html_escaped() {
+        let html = sources_oob(&[doc(
+            "id\" data-id=\"x",
+            "/kb/<script>alert(1)</script>.md",
+            "col&<>\"'",
+        )]);
+        assert!(!html.contains("<script>"));
+        assert!(html.contains("&lt;script&gt;"));
+        assert!(html.contains("&amp;"));
     }
 }

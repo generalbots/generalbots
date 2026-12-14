@@ -1,0 +1,184 @@
+/* #3503 — device check before joining and pinned in-room actions.
+   Tokens only: colours, radii, spacing and focus come from the identity set. */
+
+.meet-device-check {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    margin: var(--id-space-3) 0;
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+}
+
+.meet-device-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+}
+
+.meet-device-head h4 {
+    margin: 0;
+    font-size: var(--id-text-base);
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.meet-device-preview {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    max-height: 180px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+}
+
+.meet-device-preview video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.meet-device-level {
+    position: absolute;
+    left: var(--id-space-2);
+    right: var(--id-space-2);
+    bottom: var(--id-space-2);
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-overlay);
+}
+
+.meet-device-level span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--id-accent);
+    transition: width var(--id-dur-fast) linear;
+}
+
+.meet-device-grid {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: var(--id-space-1) var(--id-space-2);
+}
+
+.meet-device-field {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.meet-device-grid select {
+    min-height: 34px;
+    padding: 4px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    font: inherit;
+    font-size: var(--id-text-sm);
+}
+
+.meet-device-grid select:focus-visible,
+.meet-device-head .mm-btn:focus-visible,
+.meet-device-actions .btn-secondary:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.meet-device-status {
+    margin: 0;
+    min-height: 1.2em;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.meet-device-status[data-tone="error"] {
+    color: var(--id-danger-text);
+}
+
+.meet-device-status[data-tone="ok"] {
+    color: var(--id-success-text);
+}
+
+.meet-device-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.meet-device-actions [hidden] {
+    display: none;
+}
+
+/* In-room: the footer with mute, camera, share and Leave stays pinned. */
+.meeting-room .room-controls {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    flex-wrap: wrap;
+    gap: var(--id-space-3);
+    padding: var(--id-space-3) var(--id-space-4);
+    border-top: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+}
+
+.meeting-room .room-sidebar {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100% - 150px);
+    overflow: hidden;
+    z-index: 20;
+}
+
+.meeting-room.room-sidebar-open .video-grid {
+    padding-right: calc(320px + var(--id-space-2));
+}
+
+.meeting-room .control-btn-lg:focus-visible,
+.meeting-room .control-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+#meet-room-help {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    font-weight: 700;
+}
+
+@media (max-width: 900px) {
+    .meeting-room.room-sidebar-open .video-grid {
+        padding-right: var(--id-space-2);
+    }
+
+    .meeting-room .room-sidebar {
+        width: min(320px, 92vw);
+    }
+
+    .meeting-room .room-controls {
+        justify-content: space-between;
+    }
+}
+
+@media (max-width: 480px) {
+    .meet-device-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .meeting-room .room-controls {
+        gap: var(--id-space-1);
+        padding: var(--id-space-2);
+    }
+
+    .meeting-room .control-btn-lg {
+        min-width: 52px;
+        padding: var(--id-space-2);
+    }
+}

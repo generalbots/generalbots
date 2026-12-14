@@ -1,67 +1,111 @@
-/* Unified command palette (Ctrl+K) overlay */
+/* Unified command palette (Ctrl+K) overlay (#3599).
+   Identity tokens only: the palette follows the active theme's accent and the
+   shared surface/line/text scale instead of carrying its own palette. */
 .gb-palette {
   position: fixed;
   top: 12vh;
   left: 50%;
   transform: translateX(-50%);
-  width: min(640px, 92vw);
+  width: min(680px, 94vw);
   max-height: 70vh;
   display: flex;
   flex-direction: column;
-  background: rgba(18, 22, 34, 0.96);
-  border: 1px solid rgba(132, 214, 105, 0.4);
-  border-radius: 14px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+  color: var(--id-text);
+  font-family: var(--id-font);
   z-index: var(--z-top);
   overflow: hidden;
-  backdrop-filter: blur(14px);
 }
 
 .gb-palette-head {
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border-bottom: var(--id-stroke) solid var(--id-line);
 }
 
 .gb-palette-head input {
-  width: 100%;
-  padding: 10px 12px;
-  font-size: var(--text-md);
-  border-radius: 10px;
-  border: 1px solid rgba(132, 214, 105, 0.35);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text);
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  font-size: var(--id-text-md);
+  font-family: var(--id-font);
+  border-radius: var(--id-radius-control);
+  border: var(--id-stroke) solid var(--id-line);
+  background: var(--id-paper);
+  color: var(--id-ink);
+}
+
+.gb-palette-head input:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
   outline: none;
 }
 
-.gb-palette-head input:focus {
-  border-color: rgba(132, 214, 105, 0.8);
+.gb-palette-filter {
+  flex: 0 1 180px;
+  padding: var(--id-space-2);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-paper);
+  color: var(--id-ink);
+}
+
+.gb-palette-filter:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
 }
 
 .gb-palette-body {
-  flex: 1;
+  flex: 1 1 auto;
   overflow-y: auto;
-  padding: 6px;
+  overscroll-behavior: contain;
+  padding: var(--id-space-1);
+}
+
+.gb-palette-group {
+  padding: var(--id-space-2) var(--id-space-2) var(--id-space-1);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .gb-palette-item {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: 10px;
+  align-items: baseline;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  border-radius: var(--id-radius-control);
   cursor: pointer;
-  color: var(--text);
+  color: var(--id-text);
 }
 
 .gb-palette-item-active,
 .gb-palette-item:hover {
-  background: rgba(132, 214, 105, 0.14);
+  background: var(--id-accent-soft);
+}
+
+.gb-palette-item-active {
+  box-shadow: inset 2px 0 0 var(--id-accent);
+}
+
+.gb-palette-item:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
 }
 
 .gb-palette-icon {
   display: inline-flex;
-  width: 22px;
-  height: 22px;
+  align-self: center;
+  width: 20px;
+  height: 20px;
   flex: 0 0 auto;
 }
 
@@ -71,37 +115,97 @@
 }
 
 .gb-palette-label {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
 }
 
 .gb-palette-app {
-  font-size: var(--text-2xs);
-  opacity: 0.65;
-  margin-left: 6px;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  margin-left: var(--id-space-2);
 }
 
 .gb-palette-kind {
-  font-size: var(--text-2xs);
-  font-family: "Fira Code", monospace;
-  opacity: 0.6;
+  flex: 0 0 auto;
+  font-size: var(--id-text-xs);
+  font-family: var(--id-font-mono);
+  color: var(--id-muted);
+  white-space: nowrap;
+}
+
+.gb-palette-needs {
+  flex: 0 0 auto;
+  padding: 0 var(--id-space-1);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  color: var(--id-warn-text);
+  background: var(--id-warn-soft);
+  font-size: var(--id-text-xs);
   white-space: nowrap;
 }
 
 .gb-palette-empty {
-  padding: 24px;
+  padding: var(--id-space-6);
   text-align: center;
-  opacity: 0.6;
-  font-size: var(--text-xs);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
 }
 
 .gb-palette-footer {
-  padding: 8px 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: var(--text-2xs);
-  opacity: 0.6;
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  border-top: var(--id-stroke) solid var(--id-line);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.gb-palette-more {
+  padding: 0 var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-fill);
+  color: var(--id-ink);
+  font-family: var(--id-font);
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.gb-palette-more:hover {
+  border-color: var(--id-accent);
+}
+
+.gb-palette-more:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-palette-count {
+  color: var(--id-text);
+}
+
+.gb-palette-hint {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .gb-palette {
+    top: 6vh;
+    width: 96vw;
+    max-height: 80vh;
+  }
+
+  .gb-palette-filter {
+    flex: 1 1 100%;
+  }
+
+  .gb-palette-hint {
+    display: none;
+  }
 }

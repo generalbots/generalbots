@@ -16,12 +16,15 @@ mod reap;
 #[cfg(test)]
 mod tests;
 
+use crate::schema::ensure_schema_sql;
+use crate::types::DbPool;
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use crate::schema::ensure_schema_sql;
-use crate::types::DbPool;
 
-pub use lifecycle::{CreateVmRequest, VALID_ENVS, VALID_TIERS, VM_INSTANCES_SCHEMA, VmInstance, VmLifecycle, VmResult};
-pub(crate) use lifecycle::{VmRow};
+pub(crate) use lifecycle::VmRow;
+pub use lifecycle::{
+    CreateVmRequest, VmInstance, VmLifecycle, VmResult, VALID_ENVS, VALID_TIERS,
+    VM_INSTANCES_SCHEMA,
+};

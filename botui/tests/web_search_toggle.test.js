@@ -112,6 +112,7 @@ function loadModule(options) {
     document: {
       readyState: "complete",
       dataset: {},
+      documentElement: { dataset: {} },
       getElementById: function (id) {
         return id === "webSearchBtn" ? button : null;
       },

@@ -84,13 +84,16 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
             let core = CORE_APPS.contains(&id);
             let compiled = core || is_app_compiled(id);
             let available = registry::is_available(a.requires, provisioned.as_ref());
+            // #3541 — one launch verdict for the launcher and the App Store:
+            // whether a window can actually load this app, and the first reason
+            // it cannot (a missing build, a missing component or no route).
+            let open_blocker = registry::launch_blocker(compiled, available, &a.url);
             let is_hidden = hidden.contains(id) || !available;
             let always = a.is_always_visible();
             // #3377/#3378/#3436 — internal and admin entries stay enabled (a
             // deep link must open them) but are never pinned by a launcher;
             // the admin gate itself is enforced client-side per account.
-            let is_internal_or_admin = a.is_internal()
-                || a.launcher_visibility == registry::LauncherVisibility::Admin;
+            let is_internal_or_admin = !a.is_discoverable();
             let is_enabled = !is_hidden && (core || always || enabled.contains(id));
             let is_preview =
                 !core && !is_hidden && !is_enabled && !is_internal_or_admin;
@@ -129,6 +132,11 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
                 "widget": a.widget,
                 // #2097 — the launcher split, straight from the registry.
                 "launcher_visibility": a.launcher_visibility,
+                // #3555 — one discoverability verdict for the launcher,
+                // search, restored sessions and the App Store. Internal and
+                // admin-only entries keep their route (deep links must still
+                // open them) but are not advertised as applications.
+                "discoverable": a.is_discoverable(),
                 // Core surfaces stay pinned so about/admin/settings are
                 // reachable even though they are not in `apps=`. An app the
                 // registry marks always visible (or the product lists under
@@ -150,6 +158,11 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
                     .requires
                     .filter(|_| !available)
                     .map(registry::unavailable_reason),
+                // #3541 — previewing an app must say whether opening it will
+                // work, not only whether it is installable. `open_blocker` is
+                // machine-readable so the UI translates it.
+                "openable": open_blocker.is_none(),
+                "open_blocker": open_blocker.map(registry::OpenBlocker::code),
                 "commands": commands,
                 "deep_link_params": commands::deep_link_params_for_app(id),
             })

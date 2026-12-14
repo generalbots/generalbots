@@ -26,7 +26,11 @@ pub(super) async fn quick_memory<S: MonitoringState>(_state: State<Arc<S>>) -> H
         sys.refresh_all();
         let total = sys.total_memory();
         let used = sys.used_memory();
-        if total > 0 { (used as f64 / total as f64) * 100.0 } else { 0.0 }
+        if total > 0 {
+            (used as f64 / total as f64) * 100.0
+        } else {
+            0.0
+        }
     };
     #[cfg(not(feature = "monitoring"))]
     let memory_percent = 0.0f64;
@@ -45,7 +49,11 @@ pub(super) async fn quick_disk<S: MonitoringState>(_state: State<Arc<S>>) -> Htm
         let total: u64 = disks.list().iter().map(|d| d.total_space()).sum();
         let available: u64 = disks.list().iter().map(|d| d.available_space()).sum();
         let used = total.saturating_sub(available);
-        if total > 0 { (used as f64 / total as f64) * 100.0 } else { 0.0 }
+        if total > 0 {
+            (used as f64 / total as f64) * 100.0
+        } else {
+            0.0
+        }
     };
     #[cfg(not(feature = "monitoring"))]
     let disk_percent = 0.0f64;

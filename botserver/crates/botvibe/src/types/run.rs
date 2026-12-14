@@ -222,7 +222,12 @@ impl VibeContext {
 }
 
 impl VibeToolCall {
-    pub fn new(run_id: Uuid, tool_name: String, arguments: serde_json::Value, requires_approval: bool) -> Self {
+    pub fn new(
+        run_id: Uuid,
+        tool_name: String,
+        arguments: serde_json::Value,
+        requires_approval: bool,
+    ) -> Self {
         Self {
             call_id: Uuid::new_v4(),
             run_id,

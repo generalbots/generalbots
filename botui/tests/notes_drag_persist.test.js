@@ -28,7 +28,7 @@ function assertTrue(cond, label) {
   }
 }
 
-function makeCard(index, ts, html) {
+function makeCard(index, ts, html, key) {
   const listeners = {};
   const left = /left:(-?\d+)px/.exec(html || "");
   const top = /top:(-?\d+)px/.exec(html || "");
@@ -36,10 +36,13 @@ function makeCard(index, ts, html) {
     index: index,
     ts: ts,
     style: { left: left ? left[1] + "px" : "", top: top ? top[1] + "px" : "" },
-    attributes: { "data-i": String(index), "data-ts": String(ts) },
+    attributes: { "data-i": String(index), "data-ts": String(ts), "data-key": key || String(ts) },
     getAttribute: function (name) { return this.attributes[name]; },
+    querySelector: function () { return null; },
     getBoundingClientRect: function () {
-      return { left: 100, top: 200, width: 220, height: 120 };
+      const left = parseFloat(this.style.left) || 100;
+      const top = parseFloat(this.style.top) || 200;
+      return { left: left, top: top, width: 220, height: 120 };
     },
     setPointerCapture: function () {},
     addEventListener: function (name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
@@ -79,11 +82,13 @@ function load() {
     set: function (value) {
       this._html = value;
       cards = [];
-      const re = /data-i="(\d+)" data-ts="(\d+)"/g;
+      const re = /data-key="([^"]*)" data-ts="(\d+)"/g;
       let m = re.exec(value);
+      let index = 0;
       while (m) {
         const fragment = value.slice(m.index, value.indexOf("</div>", m.index));
-        cards.push(makeCard(parseInt(m[1], 10), m[2], fragment));
+        cards.push(makeCard(index, m[2], fragment, m[1]));
+        index += 1;
         m = re.exec(value);
       }
     },
@@ -106,6 +111,18 @@ function load() {
       setItem: function (k, v) { store[k] = String(v); },
       removeItem: function (k) { delete store[k]; },
     },
+    sessionStorage: {
+      getItem: function () { return null; },
+      setItem: function () {},
+      removeItem: function () {},
+    },
+    gbStoreGet: function (key, fallback) {
+      const raw = store[key];
+      if (raw == null) return fallback;
+      try { return JSON.parse(raw); } catch (error) { return fallback; }
+    },
+    gbFormatDateTime: function () { return "now"; },
+    fetch: function () { return Promise.reject(new Error("offline test")); },
     console: console,
     Math: Math,
     String: String,
@@ -116,6 +133,8 @@ function load() {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(SRC, "utf8"), sandbox, { filename: SRC });
+  const arrange = path.join(__dirname, "..", "ui", "suite", "notes", "modules", "20_arrange.js");
+  vm.runInContext(fs.readFileSync(arrange, "utf8"), sandbox, { filename: arrange });
   return { notes: sandbox.GBNotes, store: store, board: board, cards: function () { return cards; } };
 }
 

@@ -11,11 +11,11 @@
             </button>
         </div>
         <div class="form-group">
-            <label data-i18n="mail-label-name">Label Name</label>
+            <label for="new-label-name" data-i18n="mail-label-name">Label Name</label>
             <input type="text" id="new-label-name" data-i18n-placeholder="mail-placeholder-label-name" style="width:100%; box-sizing:border-box; padding:8px;" required />
         </div>
         <div class="form-group" style="margin-top:1rem;">
-            <label data-i18n="mail-label-color">Color</label>
+            <label for="new-label-color" data-i18n="mail-label-color">Color</label>
             <input type="color" id="new-label-color" value="#3b82f6" style="width:100%; height:40px; padding:0; cursor:pointer;" />
         </div>
         <div class="modal-footer" style="margin-top:1.5rem;">
@@ -119,7 +119,7 @@
 </dialog>
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/mail/mail.css?v=3" />
+<link rel="stylesheet" href="/suite/mail/mail.css?v=4" />
 
 <div id="mailTplSlot1"></div>
 
@@ -363,6 +363,7 @@
 <!-- Add Account Modal -->
 <dialog id="add-account-modal" class="modal">
 <div id="mailTplSlot3"></div>
+<div id="mailTplSlot4"></div>
 </dialog>
 
 <dialog id="schedule-modal" class="modal">
@@ -404,23 +405,75 @@
     </div>
 </dialog>
 
+<!-- #3485 — before/after review; nothing is written until Apply. -->
+<dialog id="tone-review-modal" class="modal">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <h2 data-i18n="mail-tone-review-title">Review the rewrite</h2>
+            <button class="icon-btn" data-i18n-title="action-close" data-i18n-aria-label="action-close" onclick="MailTone.discard()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            </button>
+        </div>
+        <p class="tone-review-note" data-i18n="mail-tone-review-note">Quoted replies, links, addresses, values and your signature stay exactly as they are.</p>
+        <div class="tone-review-grid">
+            <section class="tone-review-before"><h3 data-i18n="mail-tone-before">Before</h3><div class="tone-review-text" id="tone-review-before"></div></section>
+            <section class="tone-review-after"><h3 data-i18n="mail-tone-after">After</h3><div class="tone-review-text" id="tone-review-after"></div></section>
+        </div>
+        <p class="tone-review-protected" id="tone-review-protected"></p>
+        <p class="tone-review-source" id="tone-review-source"></p>
+        <p class="tone-review-notice" id="tone-review-notice" role="status" aria-live="polite"></p>
+        <label class="tone-review-confirm" id="tone-review-confirm" hidden>
+            <input type="checkbox" id="tone-review-confirm-input" />
+            <span data-i18n="mail-tone-sensitive-confirm">This draft may contain sensitive material. I agree to send it to the AI provider for this rewrite.</span>
+        </label>
+        <button type="button" class="btn-secondary" id="tone-confirm-sensitive-btn" hidden onclick="MailTone.confirmSensitive()" data-i18n="mail-tone-continue">Continue</button>
+        <div class="modal-footer">
+            <button type="button" class="btn-secondary" onclick="MailTone.discard()" data-i18n="mail-tone-discard">Discard</button>
+            <button type="button" class="btn-secondary" id="tone-review-undo" onclick="MailTone.undo()" disabled data-i18n="mail-tone-undo">Undo previous apply</button>
+            <button type="button" class="btn-primary" id="tone-review-apply" onclick="MailTone.apply()" data-i18n="mail-tone-apply">Apply</button>
+        </div>
+    </div>
+</dialog>
+
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=1" />
-<script src="/suite/js/panes/01_contract.js?v=1"></script>
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" /><script src="/suite/js/panes/01_contract.js?v=1"></script>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-modal.js?v=2"></script>
-<script src="/suite/js/gb-toasts.js?v=4"></script>
+<script src="/suite/js/gb-toasts.js?v=5"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/js/gb-notification-center.js?v=1"></script>
 <!-- #2953: local sanitizers must be present before any HTML is inserted. -->
 <script src="/suite/chat/chat-sanitize.js?v=2"></script>
-<script src="/suite/mail/modules/00_mail_sanitize.js?v=2"></script>
+<script src="/suite/mail/modules/00_mail_sanitize.js?v=1"></script>
 <script src="/suite/mail/modules/00b_mail_session.js?v=3"></script>
-<script src="/suite/mail/mail-templates.js?v=2"></script>
+<script src="/suite/mail/mail-templates.js?v=3"></script>
+<script src="/suite/mail/mail-layout.js?v=1"></script>
 <script src="/suite/mail/modules/01_compose.js?v=6"></script>
-<script src="/suite/mail/modules/06_recipient_suggest.js?v=2"></script>
-<script src="/suite/mail/modules/02_panels_compose.js?v=4"></script>
-<script src="/suite/mail/modules/02b_drafts.js?v=1"></script>
+<script src="/suite/mail/modules/01b_compose_schedule.js?v=1"></script>
+<script src="/suite/mail/modules/02_panels_compose.js?v=5"></script>
+<script src="/suite/mail/modules/02a_drafts_attachments.js?v=1"></script>
+<script src="/suite/mail/modules/02b_drafts.js?v=3"></script>
+<script src="/suite/mail/modules/02d_drafts_server.js?v=1"></script>
+<script src="/suite/mail/modules/06_recipient_suggest.js?v=4"></script>
+<script src="/suite/mail/modules/06b_recipient_chips.js?v=2"></script>
+<script src="/suite/mail/modules/08a_signature_vector.js?v=1"></script>
+<script src="/suite/mail/modules/08b_signature_preview.js?v=1"></script>
+<script src="/suite/mail/modules/08_signatures.js?v=1"></script>
 <script src="/suite/mail/modules/02c_mail_queue.js?v=1"></script>
 <script src="/suite/mail/modules/03_bulk_actions.js?v=2"></script>
 <script src="/suite/mail/modules/04_search_accounts.js?v=3"></script>
-<script src="/suite/mail/modules/05_init_extras.js?v=6"></script>
+<script src="/suite/mail/modules/05_init_extras.js?v=7"></script>
 <script src="/suite/mail/modules/07_attachments.js?v=2"></script>
+<script src="/suite/mail/modules/08_record_draft.js?v=1"></script>
+<script src="/suite/mail/modules/09_mail_archive.js?v=1"></script>
+<script src="/suite/mail/modules/09b_mail_keys.js?v=1"></script>
+<script src="/suite/mail/modules/09c_mail_swipe.js?v=1"></script>
+<script src="/suite/mail/modules/10_mail_folders.js?v=1"></script>
+<script src="/suite/mail/modules/10b_mail_categories.js?v=1"></script>
+<script src="/suite/mail/modules/11_mail_reader.js?v=1"></script>
+<script src="/suite/mail/modules/12_mail_ui.js?v=1"></script>
+<script src="/suite/mail/modules/12b_mail_view.js?v=1"></script>
+<!-- #3485 reviewable tone edits; #3486/#3468 context, follow-ups, tracking -->
+<script src="/suite/mail/modules/08_tone_review.js?v=1"></script>
+<script src="/suite/mail/modules/09_thread_context.js?v=1"></script>

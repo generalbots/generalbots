@@ -150,9 +150,6 @@ pub const APP_INVENTORY: &[AppPack] = &[
         "chat is user conversation, never demo"
     ),
     pack!("clock", "", Unsupported, "pure client-side clock"),
-    pack!("clock-widget", "", Unsupported, "pure client-side widget"),
-    pack!("compliance", "", Unsupported, "audit evidence must be real"),
-    pack!("concierge", "", Unsupported, "agent plans are user-owned"),
     pack!(
         "database",
         "",

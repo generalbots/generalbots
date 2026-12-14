@@ -411,3 +411,12 @@ modal-cancel = Abbrechen
 # #3370/#3371 share notifications
 share-notify-failed = Die Freigabe wurde gespeichert, aber die In-App-Benachrichtigung konnte nicht gesendet werden.
 share-email-failed = Die Freigabe wurde gespeichert, aber die E-Mail konnte nicht gesendet werden.
+
+# #3464/#3465 — gemeinsamer Auswahlvertrag und kontextueller Chat-Übergang
+ctxmenu-cut = Ausschneiden
+ctxmenu-ask-chat = Im Chat danach fragen
+selection-pill-ask = Chat fragen
+selection-pill-dismiss = Auswahl verwerfen
+selection-pill-label = Ausgewählt: { $title }
+selection-opened-chat = Auswahl zum Chat hinzugefügt. Es wurde nichts an den Bot gesendet.
+selection-unavailable = Öffne den Chat, um diese Auswahl zu verwenden.

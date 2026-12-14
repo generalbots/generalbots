@@ -5,7 +5,8 @@
 //! an `installed` flag; `POST /api/vibe/skills/marketplace/install` pulls a
 //! catalog skill into the local SkillStore (register/install).
 
-use crate::skills::{SkillResponse, SkillStore};use axum::{Extension, Json};
+use crate::skills::{SkillResponse, SkillStore};
+use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -74,13 +75,15 @@ pub async fn list_marketplace(Extension(store): Extension<Arc<SkillStore>>) -> J
     let installed = store.list().await;
     let items: Vec<MarketplaceItem> = MARKETPLACE
         .iter()
-        .map(|(name, description, _, triggers, version)| MarketplaceItem {
-            name: name.to_string(),
-            description: description.to_string(),
-            triggers: triggers.iter().map(|t| t.to_string()).collect(),
-            version: version.to_string(),
-            installed: installed.iter().any(|s| &s.name == name),
-        })
+        .map(
+            |(name, description, _, triggers, version)| MarketplaceItem {
+                name: name.to_string(),
+                description: description.to_string(),
+                triggers: triggers.iter().map(|t| t.to_string()).collect(),
+                version: version.to_string(),
+                installed: installed.iter().any(|s| &s.name == name),
+            },
+        )
         .collect();
     Json(json!({ "success": true, "items": items }))
 }

@@ -34,11 +34,11 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "create-ticket"
-ADD TOOL "check-ticket-status"
-ADD TOOL "my-tickets"
-ADD TOOL "update-ticket"
-ADD TOOL "close-ticket"
+USE TOOL "create-ticket"
+USE TOOL "check-ticket-status"
+USE TOOL "my-tickets"
+USE TOOL "update-ticket"
+USE TOOL "close-ticket"
 
 USE KB "helpdesk.gbkb"
 
@@ -333,7 +333,7 @@ These conversations show how the IT Helpdesk template works in real-world scenar
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register ticket management tools |
+| `USE TOOL` | Register ticket management tools |
 | `USE KB` | Load helpdesk knowledge base for troubleshooting |
 | `SET CONTEXT` | Define IT support assistant behavior |
 | `ADD SUGGESTION` | Create common issue shortcuts |

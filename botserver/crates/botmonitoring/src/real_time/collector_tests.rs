@@ -41,14 +41,19 @@ async fn record_metric_appends_a_data_point_and_updates_the_current_value() {
         .register_metric("cpu", MetricType::Gauge, "cpu load", Some("%".to_string()))
         .await;
 
-    collector.record_metric("cpu", 10.0, labels(&[("host", "a")])).await;
+    collector
+        .record_metric("cpu", 10.0, labels(&[("host", "a")]))
+        .await;
     collector.record_metric("cpu", 20.0, HashMap::new()).await;
 
     let metric = collector.get_metric("cpu").await.expect("registered");
     assert_eq!(metric.current_value, 20.0);
     assert_eq!(metric.data_points.len(), 2);
     assert_eq!(metric.data_points[0].value, 10.0);
-    assert_eq!(metric.data_points[0].labels.get("host"), Some(&"a".to_string()));
+    assert_eq!(
+        metric.data_points[0].labels.get("host"),
+        Some(&"a".to_string())
+    );
     assert_eq!(metric.metric_type, MetricType::Gauge);
     assert_eq!(metric.unit.as_deref(), Some("%"));
 }
@@ -83,15 +88,25 @@ async fn register_metric_replaces_the_previous_definition() {
 #[tokio::test]
 async fn increment_counter_starts_a_missing_metric_at_one() {
     let collector = MetricsCollector::new();
-    collector.increment_counter("requests", HashMap::new()).await;
+    collector
+        .increment_counter("requests", HashMap::new())
+        .await;
     assert_eq!(
-        collector.get_metric("requests").await.map(|m| m.current_value),
+        collector
+            .get_metric("requests")
+            .await
+            .map(|m| m.current_value),
         Some(1.0)
     );
 
-    collector.increment_counter("requests", HashMap::new()).await;
+    collector
+        .increment_counter("requests", HashMap::new())
+        .await;
     assert_eq!(
-        collector.get_metric("requests").await.map(|m| m.current_value),
+        collector
+            .get_metric("requests")
+            .await
+            .map(|m| m.current_value),
         Some(2.0)
     );
 }
@@ -100,16 +115,18 @@ async fn increment_counter_starts_a_missing_metric_at_one() {
 async fn metric_history_filters_inclusively_on_both_bounds() {
     let collector = MetricsCollector::new();
     collector.record_metric("m", 1.0, HashMap::new()).await;
-    let first = collector.get_metric("m").await.expect("present").data_points[0].timestamp;
+    let first = collector
+        .get_metric("m")
+        .await
+        .expect("present")
+        .data_points[0]
+        .timestamp;
 
     let from = first - Duration::seconds(1);
     let to = first + Duration::seconds(1);
     assert_eq!(collector.get_metric_history("m", from, to).await.len(), 1);
     assert_eq!(
-        collector
-            .get_metric_history("m", first, first)
-            .await
-            .len(),
+        collector.get_metric_history("m", first, first).await.len(),
         1
     );
     assert!(collector
@@ -142,13 +159,23 @@ async fn subscribers_receive_metric_and_alert_messages() {
     let collector = MetricsCollector::new();
     let mut rx = collector.subscribe();
 
-    collector.add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0))).await;
-    collector.record_metric("test_metric", 9.0, HashMap::new()).await;
+    collector
+        .add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0)))
+        .await;
+    collector
+        .record_metric("test_metric", 9.0, HashMap::new())
+        .await;
 
     let first = rx.try_recv().expect("metric update");
-    assert!(matches!(first, super::MonitoringMessage::MetricUpdate { .. }));
+    assert!(matches!(
+        first,
+        super::MonitoringMessage::MetricUpdate { .. }
+    ));
     let second = rx.try_recv().expect("alert fired");
-    assert!(matches!(second, super::MonitoringMessage::AlertFired { .. }));
+    assert!(matches!(
+        second,
+        super::MonitoringMessage::AlertFired { .. }
+    ));
 }
 
 #[tokio::test]
@@ -157,7 +184,9 @@ async fn a_breach_fires_exactly_one_alert_until_it_recovers() {
     let rule = rule("hot", AlertCondition::GreaterThan(5.0));
     collector.add_alert_rule(rule.clone()).await;
 
-    collector.record_metric("test_metric", 9.0, HashMap::new()).await;
+    collector
+        .record_metric("test_metric", 9.0, HashMap::new())
+        .await;
     let active = collector.get_active_alerts().await;
     assert_eq!(active.len(), 1);
     assert_eq!(active[0].status, AlertStatus::Firing);
@@ -169,11 +198,15 @@ async fn a_breach_fires_exactly_one_alert_until_it_recovers() {
     assert!(active[0].message.contains("test_metric is 9"));
 
     // A second breach while firing must not open a duplicate.
-    collector.record_metric("test_metric", 12.0, HashMap::new()).await;
+    collector
+        .record_metric("test_metric", 12.0, HashMap::new())
+        .await;
     assert_eq!(collector.get_active_alerts().await.len(), 1);
 
     // Recovery resolves it.
-    collector.record_metric("test_metric", 1.0, HashMap::new()).await;
+    collector
+        .record_metric("test_metric", 1.0, HashMap::new())
+        .await;
     assert!(collector.get_active_alerts().await.is_empty());
     let recent = collector.get_recent_alerts(10).await;
     assert_eq!(recent.len(), 1);
@@ -188,7 +221,9 @@ async fn a_disabled_rule_never_fires() {
     disabled.enabled = false;
     collector.add_alert_rule(disabled).await;
 
-    collector.record_metric("test_metric", 100.0, HashMap::new()).await;
+    collector
+        .record_metric("test_metric", 100.0, HashMap::new())
+        .await;
     assert!(collector.get_active_alerts().await.is_empty());
     assert!(collector.get_recent_alerts(10).await.is_empty());
 }
@@ -196,9 +231,13 @@ async fn a_disabled_rule_never_fires() {
 #[tokio::test]
 async fn a_rule_only_watches_its_own_metric() {
     let collector = MetricsCollector::new();
-    collector.add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0))).await;
+    collector
+        .add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0)))
+        .await;
 
-    collector.record_metric("other_metric", 100.0, HashMap::new()).await;
+    collector
+        .record_metric("other_metric", 100.0, HashMap::new())
+        .await;
     assert!(collector.get_active_alerts().await.is_empty());
 }
 
@@ -243,16 +282,27 @@ async fn replace_alert_rule_keeps_the_id_and_the_slot() {
 #[tokio::test]
 async fn acknowledging_moves_the_alert_out_of_active_and_stamps_the_user() {
     let collector = MetricsCollector::new();
-    collector.add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0))).await;
-    collector.record_metric("test_metric", 9.0, HashMap::new()).await;
+    collector
+        .add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0)))
+        .await;
+    collector
+        .record_metric("test_metric", 9.0, HashMap::new())
+        .await;
 
     let alert_id = collector.get_active_alerts().await[0].id;
-    assert!(collector.acknowledge_alert(alert_id, "ops@example.com").await);
+    assert!(
+        collector
+            .acknowledge_alert(alert_id, "ops@example.com")
+            .await
+    );
 
     let active = collector.get_active_alerts().await;
     assert_eq!(active.len(), 1, "acknowledged alerts stay active");
     assert_eq!(active[0].status, AlertStatus::Acknowledged);
-    assert_eq!(active[0].acknowledged_by.as_deref(), Some("ops@example.com"));
+    assert_eq!(
+        active[0].acknowledged_by.as_deref(),
+        Some("ops@example.com")
+    );
     assert!(active[0].acknowledged_at.is_some());
 
     // Acknowledging twice is a no-op: only Firing can be acknowledged.
@@ -263,12 +313,18 @@ async fn acknowledging_moves_the_alert_out_of_active_and_stamps_the_user() {
 #[tokio::test]
 async fn an_acknowledged_alert_does_not_refire_on_the_next_breach() {
     let collector = MetricsCollector::new();
-    collector.add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0))).await;
-    collector.record_metric("test_metric", 9.0, HashMap::new()).await;
+    collector
+        .add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0)))
+        .await;
+    collector
+        .record_metric("test_metric", 9.0, HashMap::new())
+        .await;
     let alert_id = collector.get_active_alerts().await[0].id;
     assert!(collector.acknowledge_alert(alert_id, "ops").await);
 
-    collector.record_metric("test_metric", 11.0, HashMap::new()).await;
+    collector
+        .record_metric("test_metric", 11.0, HashMap::new())
+        .await;
     assert_eq!(collector.get_active_alerts().await.len(), 1);
 }
 
@@ -301,7 +357,10 @@ async fn record_request_feeds_the_counters_behind_request_stats() {
     collector.record_request(20, true);
     collector.record_request(30, false);
 
-    assert_eq!(collector.get_health().await.status, super::HealthStatus::Unknown);
+    assert_eq!(
+        collector.get_health().await.status,
+        super::HealthStatus::Unknown
+    );
     // The counters are private; the arithmetic they feed is asserted through
     // `policy::request_stats` in `policy_tests.rs`. Here we only prove the
     // recorder does not panic and leaves the collector usable.
@@ -312,8 +371,12 @@ async fn record_request_feeds_the_counters_behind_request_stats() {
 #[tokio::test]
 async fn dashboard_composes_metrics_health_and_alerts() {
     let collector = MetricsCollector::new();
-    collector.add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0))).await;
-    collector.record_metric("test_metric", 9.0, HashMap::new()).await;
+    collector
+        .add_alert_rule(rule("hot", AlertCondition::GreaterThan(5.0)))
+        .await;
+    collector
+        .record_metric("test_metric", 9.0, HashMap::new())
+        .await;
 
     let dashboard = collector.get_dashboard().await;
     assert_eq!(dashboard.metrics.len(), 1);

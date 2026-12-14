@@ -4,7 +4,8 @@
 <link rel="stylesheet" href="/suite/research/research-responsive.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-sidebar.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-results.css?v=1" />
-<link rel="stylesheet" href="/suite/research/research-inline-responsive.css?v=2" />
+<link rel="stylesheet" href="/suite/research/research-inline-responsive.css?v=1" />
+<link rel="stylesheet" href="/suite/research/research-pins.css?v=1" />
 
 <!-- Research - AI-Powered Search & Discovery -->
 <div class="research-container gb-app" id="research-app" data-gb-app="research">
@@ -20,6 +21,7 @@
                 id="research-form"
                 hx-post="/api/ui/research/search"
                 hx-target="#main-results"
+                hx-sync="this:replace"
                 hx-indicator="#search-indicator"
             >
                 <div class="search-input-wrapper">
@@ -37,7 +39,7 @@
                     </svg>
                     <textarea
                         name="query"
-                        id="search-input" required
+                        id="search-input"
                         data-i18n-placeholder="research-search-placeholder"
                         rows="1"
                         autofocus
@@ -57,8 +59,6 @@
                 </div>
 
                 <div class="search-options">
-                    <button type="button" id="research-menu" class="btn-text" aria-controls="research-sidebar" data-i18n="nav-research">Research</button>
-                    <button type="button" id="toggle-sources" class="btn-text" aria-expanded="true" aria-controls="sources-panel" data-i18n="research-sources">Sources</button>
                     <label class="option-toggle">
                         <input type="checkbox" id="pro-search-toggle" />
                         <span class="toggle-label">
@@ -192,6 +192,39 @@
             <div class="sources-actions">
                 <button
                     class="btn-icon-sm"
+                    id="view-all-sources"
+                    type="button"
+                    title="View All Sources"
+                    data-i18n-title="research-view-all-sources"
+                    aria-label="View All Sources"
+                    data-i18n-aria-label="research-view-all-sources"
+                    aria-controls="sources-list"
+                    aria-expanded="false">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                        <line x1="8" y1="12" x2="21" y2="12"></line>
+                        <line x1="8" y1="18" x2="21" y2="18"></line>
+                        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                    </svg>
+                </button>
+                <button
+                    class="btn-icon-sm"
+                    id="research-return"
+                    type="button"
+                    title="Return to reading"
+                    data-i18n-title="research-return-reading"
+                    aria-label="Return to reading"
+                    data-i18n-aria-label="research-return-reading"
+                    hidden>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="9 14 4 9 9 4"></polyline>
+                        <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+                    </svg>
+                </button>
+                <button
+                    class="btn-icon-sm"
                     id="export-citations"
                     type="button"
                     title="Export Citations"
@@ -228,10 +261,18 @@
                 </button>
             </div>
         </div>
-        <div class="sources-list" id="sources-list" aria-live="polite" role="region">
-            <div class="sources-empty">Run a search to see its sources</div>
+        <div class="sources-pinned" id="research-pinned" hidden>
+            <div class="sources-pinned-head">
+                <h4 data-i18n="research-pinned">Pinned sources</h4>
+                <button type="button" class="btn-text" id="research-compare-pinned" data-i18n="research-compare-pinned">Compare pinned</button>
+                <button type="button" class="btn-text" id="research-clear-pinned" data-i18n="research-clear-pinned">Clear</button>
+            </div>
+            <ul class="sources-pinned-list" id="research-pinned-list" role="list"></ul>
+            <div id="research-pinned-chat" hidden></div>
         </div>
-        <div class="sources-list" id="category-sources" hidden role="region" aria-live="polite"></div>
+        <div class="sources-list" id="sources-list">
+            <div class="sources-empty" data-i18n="research-sources-empty-initial">Run a search to see its sources</div>
+        </div>
     </aside>
 </div>
 
@@ -324,16 +365,6 @@
             </div>
         </div>
 
-        <!-- Sources Preview -->
-        <div class="sources-preview">
-            <div class="sources-preview-header">
-                <h4 data-i18n="research-sources">Sources</h4>
-                <button class="btn-text" id="view-all-sources" data-i18n="research-view-all-sources">View all</button>
-            </div>
-            <div class="sources-preview-list" id="sources-preview">
-                <!-- Top sources shown here -->
-            </div>
-        </div>
     </div>
 </template>
 
@@ -342,4 +373,6 @@
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="research-loading">Loading Research…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="research-service-unavailable">Research service unavailable</span></div>
 <script src="/suite/research/research-templates.js?v=1"></script>
-<script src="/suite/research/research-inline.js?v=2"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/research/research-inline.js?v=1"></script>
+<script src="/suite/research/research-pins.js?v=1"></script>

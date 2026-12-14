@@ -56,6 +56,8 @@ issue = 2119
 routes = ["/api/calendar", "/api/calendar/calendars", "/api/calendar/conflicts"]
 
 [app.campaigns]
+# #3327 — the /api/crm/* campaign surface was renamed to /api/xrm/* (#3329);
+# the old prefix now answers 410 with this canonical path.
 routes = ["/api/xrm/campaigns", "/api/instagram/campaigns"]
 
 [app.canvas]
@@ -66,6 +68,10 @@ routes = ["/api/chat", "/api/chat/context", "/api/chat/attachments/preview"]
 
 [app.clock]
 routes = ["/api/timeclock/clock", "/api/timeclock/forms/clock-in", "/api/timeclock/forms/clock-out"]
+
+[app.xrm]
+# #3327 — the app id and its API were renamed from CRM to XRM (#3329).
+routes = ["/api/xrm/contacts", "/api/xrm/accounts", "/api/xrm/accounts/search"]
 
 [app.database]
 routes = ["/api/database", "/api/database/query", "/api/database/schema"]
@@ -210,9 +216,6 @@ routes = ["/api/tasks", "/api/ui/tasks/stats"]
 [app.tax]
 routes = ["/api/tax", "/api/tax/calculate", "/api/billing/tax-rates"]
 
-[app.templates]
-routes = ["/api/templates", "/api/templates/list"]
-
 [app.terminal]
 routes = ["/api/terminal/exec", "/api/terminal/audit", "/api/terminal/create"]
 
@@ -231,7 +234,9 @@ reason = "countdown widget driven entirely by the browser event loop, no persist
 issue = 2119
 
 [app.vault]
-routes = ["/api/vault/health", "/api/vault/items"]
+# #3321 — legacy credential metadata imported by scripts/vault/import_credentials.py
+# (#3327 parity); reveal/rotate/share stay audited server-side.
+routes = ["/api/vault/items", "/api/vault/import"]
 
 [app.vibe]
 routes = ["/api/vibe", "/api/vibe/agents", "/api/vibe/browser-driver/runs"]
@@ -247,6 +252,3 @@ routes = ["/api/weather"]
 
 [app.workspace]
 routes = ["/api/ui/workspaces", "/api/ui/workspaces/cards", "/api/ui/workspaces/count"]
-
-[app.xrm]
-routes = ["/api/xrm/accounts", "/api/xrm/contacts", "/api/xrm/deals"]

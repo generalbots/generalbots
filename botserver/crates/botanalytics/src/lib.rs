@@ -3,6 +3,7 @@ pub mod handlers;
 pub mod handlers_activity;
 pub mod handlers_charts;
 pub mod handlers_dashboard;
+pub mod handlers_drilldown;
 pub mod handlers_ops;
 pub mod handlers_ops_cost;
 pub mod handlers_ops_endpoints;
@@ -16,6 +17,7 @@ pub mod ops_slo_windows;
 pub mod reports;
 pub mod routes;
 pub mod schema;
+pub mod series_payload;
 
 #[cfg(feature = "goals")]
 pub mod business_plan;

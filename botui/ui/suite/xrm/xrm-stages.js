@@ -37,7 +37,7 @@
         var content = document.getElementById('xrm-modal-content');
         if (!modal || !content) return;
         content.innerHTML =
-            '<h3>Add stage</h3>' +
+            '<h3>' + (window.gbT ? window.gbT('xrm-add-stage', 'Add stage') : 'Add stage') + '</h3>' +
             '<div class="xrm-form-group"><label class="xrm-form-label">Name</label>' +
             '<input id="stage-name-input" class="xrm-form-input" maxlength="60" placeholder="e.g. Contract review"></div>' +
             '<div class="xrm-form-group"><label class="xrm-form-label">Probability %</label>' +
@@ -109,7 +109,11 @@
             }
         } else if (btn.dataset.action === 'delete') {
             if (window.GBModal && typeof window.GBModal.confirm === 'function') {
-                window.GBModal.confirm('Delete stage "' + stageName + '"? Blocked while leads still use it.', 'Confirm', function() {
+                window.GBModal.confirm(
+                    window.gbT
+                        ? window.gbT('xrm-delete-stage-confirm', 'Delete stage "{name}"? Blocked while leads still use it.', { name: stageName })
+                        : 'Delete stage "' + stageName + '"? Blocked while leads still use it.',
+                    'Confirm', function() {
                     api('/api/xrm/pipeline/stages/' + stageId, { method: 'DELETE' }).then(function(resp) {
                         if (resp.ok) {
                             showStageResult('Stage deleted');

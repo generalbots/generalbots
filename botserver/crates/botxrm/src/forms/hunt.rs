@@ -7,11 +7,13 @@ use std::collections::BTreeMap;
 use diesel::prelude::*;
 use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::schema::{xrm_contacts, xrm_programme_forms};
 
 use super::classify;
+use super::harvest_runs::{self, HarvestRunInput};
 use super::tasks::{self, TaskInput};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -65,10 +67,35 @@ pub struct HuntProposal {
 
 #[derive(Debug, Clone)]
 pub struct HuntApplyResult {
+    pub run_id: Uuid,
     pub programme_form_id: Uuid,
     pub contact_id: Option<Uuid>,
     pub task_id: Uuid,
     pub evidence: serde_json::Value,
+}
+
+/// Lanes a reviewed harvest may be routed to. `auto` is resolved by the client
+/// to one of these values before apply, so it is never a stored lane.
+pub const LANES: &[&str] = &[
+    "capital",
+    "grant",
+    "credit",
+    "programme",
+    "perk",
+    "media",
+    "distribution",
+    "lead",
+];
+
+/// Accepts a known lane and returns its storage spelling. Unknown or empty
+/// values are rejected so an API caller cannot persist a lane the queue,
+/// priority table and review UI do not understand.
+pub fn normalize_lane(raw: &str) -> Option<&'static str> {
+    let value = raw.trim().to_ascii_lowercase();
+    LANES
+        .iter()
+        .copied()
+        .find(|lane| *lane == value.as_str())
 }
 
 fn host_of(url: &str) -> String {
@@ -76,7 +103,20 @@ fn host_of(url: &str) -> String {
     without_scheme.split('/').next().unwrap_or(url).to_string()
 }
 
-fn page_title(html: &str, url: &str) -> String {
+/// Stable idempotency key for a harvest source.
+///
+/// The task key used to include the raw page fingerprint, so a rotating page
+/// nonce produced a new key and a repeated reviewed save queued duplicate
+/// follow-up tasks. The source URL is the stable identity: normalize the
+/// fragment and hash it, keeping the key short and independent of page HTML.
+pub fn task_key_for(url: &str) -> String {
+    let canonical = url.trim().split('#').next().unwrap_or(url);
+    let digest = Sha256::digest(canonical.as_bytes());
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("form:{hex}")
+}
+
+pub(super) fn page_title(html: &str, url: &str) -> String {
     let document = Html::parse_document(html);
     if let Ok(selector) = Selector::parse("title") {
         if let Some(title) = document.select(&selector).next() {
@@ -178,7 +218,7 @@ pub fn analyze(url: &str, html: &str) -> HuntProposal {
         }
     });
     let task = ProposedTask {
-        task_key: format!("form:{fingerprint}"),
+        task_key: task_key_for(url),
         task_type: "form".to_string(),
         title: format!("Apply: {title}"),
         lane: lane.clone(),
@@ -289,14 +329,17 @@ fn save_contact(
     Ok(Some(id))
 }
 
-/// Explicit write path. The caller must pass `confirm=true` first.
+/// Explicit write path. The caller must pass `confirm=true` and the reviewed
+/// proposal first. The run row makes the applied result verifiable later.
 pub fn apply(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Uuid,
     bot_id: Uuid,
     proposal: &HuntProposal,
+    actor: Option<&str>,
 ) -> QueryResult<HuntApplyResult> {
+    let run_id = Uuid::new_v4();
     let programme_form_id = upsert_programme_form(conn, org_id, branch_id, proposal)?;
     let contact_id = save_contact(conn, org_id, branch_id, bot_id, proposal)?;
     if let Some(contact_id) = contact_id {
@@ -323,23 +366,81 @@ pub fn apply(
         "vendor": proposal.vendor.clone(),
         "fingerprint": proposal.fingerprint.clone(),
         "programme_form_id": programme_form_id,
+        "run_id": run_id,
     });
     let task = tasks::create(conn, org_id, branch_id, task_input)?;
+    let evidence = serde_json::json!({
+        "run_id": run_id,
+        "url": proposal.url,
+        "kind": proposal.kind,
+        "vendor": proposal.vendor,
+        "lane": proposal.lane,
+        "emails": proposal.emails.iter().map(|item| item.email.clone()).collect::<Vec<_>>(),
+        "socials": proposal.socials,
+        "programme_form_id": programme_form_id,
+        "contact_id": contact_id,
+        "task_id": task.id,
+    });
+    diesel::update(
+        crate::schema::xrm_tasks::table
+            .filter(crate::schema::xrm_tasks::id.eq(task.id))
+            .filter(crate::schema::xrm_tasks::org_id.eq(org_id))
+            .filter(crate::schema::xrm_tasks::branch_id.eq(branch_id)),
+    )
+    .set(crate::schema::xrm_tasks::evidence.eq(evidence.clone()))
+    .execute(conn)?;
+
+    let proposal_json = serde_json::to_value(proposal)
+        .map_err(|error| diesel::result::Error::SerializationError(Box::new(error)))?;
+    harvest_runs::record(
+        conn,
+        org_id,
+        branch_id,
+        HarvestRunInput {
+            id: run_id,
+            url: &proposal.url,
+            lane: &proposal.lane,
+            fingerprint: &proposal.fingerprint,
+            proposal: &proposal_json,
+            evidence: &evidence,
+            programme_form_id,
+            contact_id,
+            task_id: task.id,
+            actor,
+        },
+    )?;
 
     Ok(HuntApplyResult {
+        run_id,
         programme_form_id,
         contact_id,
         task_id: task.id,
-        evidence: serde_json::json!({
-            "url": proposal.url,
-            "kind": proposal.kind,
-            "vendor": proposal.vendor,
-            "lane": proposal.lane,
-            "emails": proposal.emails.iter().map(|item| item.email.clone()).collect::<Vec<_>>(),
-            "socials": proposal.socials,
-            "programme_form_id": programme_form_id,
-            "contact_id": contact_id,
-            "task_id": task.id,
-        }),
+        evidence,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn task_key_is_stable_when_the_page_nonce_changes() {
+        let first = analyze("https://example.org/grants", "<title>A</title><p>one</p>");
+        let second = analyze("https://example.org/grants", "<title>A</title><p>two</p>");
+        assert_ne!(first.fingerprint, second.fingerprint);
+        assert_eq!(first.task.task_key, second.task.task_key);
+        assert_eq!(
+            first.task.task_key,
+            task_key_for("https://example.org/grants#apply")
+        );
+    }
+
+    #[test]
+    fn only_review_lanes_are_accepted() {
+        assert_eq!(normalize_lane(" Grant "), Some("grant"));
+        assert_eq!(normalize_lane("capital"), Some("capital"));
+        assert_eq!(normalize_lane("auto"), None);
+        assert_eq!(normalize_lane("other:branch"), None);
+        assert_eq!(normalize_lane(""), None);
+    }
 }

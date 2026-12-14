@@ -411,3 +411,12 @@ modal-cancel = キャンセル
 # #3370/#3371 share notifications
 share-notify-failed = 共有は保存されましたが、アプリ内通知を送信できませんでした。
 share-email-failed = 共有は保存されましたが、メールを送信できませんでした。
+
+# #3464/#3465 — 共有の選択契約と文脈付きチャット引き継ぎ
+ctxmenu-cut = 切り取り
+ctxmenu-ask-chat = チャットに聞く
+selection-pill-ask = チャットに聞く
+selection-pill-dismiss = 選択を解除
+selection-pill-label = 選択中: { $title }
+selection-opened-chat = 選択内容をチャットに追加しました。ボットには何も送信されていません。
+selection-unavailable = この選択を使うにはチャットを開いてください。

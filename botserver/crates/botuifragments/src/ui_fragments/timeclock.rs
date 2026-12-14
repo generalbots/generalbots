@@ -2,6 +2,7 @@
  * ui_fragments/timeclock.rs — clock in/out, overtime, justifications
  * =============================================================================*/
 use super::*;
+use super::timeclock_workday::{dashboard_markup, today_markup, PunchQuery};
 use axum::Json;
 use axum::http::HeaderMap;
 use bottimeclock::handlers as timeclock;
@@ -26,34 +27,18 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/timeclock/forms/overtime/:id/approve", post(approve_overtime))
 }
 
-async fn dashboard() -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(r##"<section class="tc-dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-trigger="every 30s" hx-swap="outerHTML">
-  <div class="tc-kpi-grid">
-<article class="tc-kpi"><span class="tc-kpi-label">Horas hoje</span><span class="tc-kpi-value blue">7h 32m</span></article>
-<article class="tc-kpi"><span class="tc-kpi-label">Saldo banco</span><span class="tc-kpi-value green">+12h 15m</span></article>
-<article class="tc-kpi"><span class="tc-kpi-label">Férias disponíveis</span><span class="tc-kpi-value orange">22 dias</span></article>
-<article class="tc-kpi"><span class="tc-kpi-label">Pendências</span><span class="tc-kpi-value red">2</span></article>
-  </div>
-  <div class="tc-quick-actions">
-<button class="tc-btn tc-btn-success" hx-post="/api/timeclock/forms/clock-in" hx-swap="none">Registrar entrada</button>
-<button class="tc-btn tc-btn-warn" hx-post="/api/timeclock/forms/break-start" hx-swap="none">Iniciar pausa</button>
-<button class="tc-btn tc-btn-secondary" hx-post="/api/timeclock/forms/break-end" hx-swap="none">Encerrar pausa</button>
-<button class="tc-btn tc-btn-danger" hx-post="/api/timeclock/forms/clock-out" hx-swap="none">Registrar saída</button>
-  </div>
-  <section class="tc-today-events" hx-get="/suite/timeclock/fragments/today" hx-trigger="load delay:200ms" hx-swap="innerHTML">
-<h3>Eventos de hoje</h3>
-<p class="tc-loading">Carregando…</p>
-  </section>
-</section>"##.to_string()))
+async fn dashboard(Query(q): Query<PunchQuery>) -> Result<Html<String>, (StatusCode, String)> {
+    match dashboard_markup(&q) {
+        Ok(html) => Ok(Html(html)),
+        Err((_, e)) => Ok(Html(err_fragment(&format!("dashboard: {e}")))),
+    }
 }
 
-async fn today() -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(r#"<ol class="tc-timeline">
-<li class="tc-tl-in"><time>08:02</time> Entrada — <span class="tc-ok">no horário</span></li>
-<li class="tc-tl-break"><time>12:15</time> Início pausa — almoço</li>
-<li class="tc-tl-break-end"><time>13:08</time> Retorno — 53 min de pausa</li>
-<li class="tc-tl-pending">… próximo: saída prevista às 17:30</li>
-</ol>"#.to_string()))
+async fn today(Query(q): Query<PunchQuery>) -> Result<Html<String>, (StatusCode, String)> {
+    match today_markup(&q) {
+        Ok(html) => Ok(Html(html)),
+        Err((_, e)) => Ok(Html(err_fragment(&format!("timeline: {e}")))),
+    }
 }
 
 async fn records() -> Result<Html<String>, (StatusCode, String)> {

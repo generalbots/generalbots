@@ -71,7 +71,7 @@ Add your BASIC scripts to `your-template.gbdialog/`:
 
 ```basic
 ' start.bas - Main entry point
-ADD TOOL "your-tool"
+USE TOOL "your-tool"
 
 USE KB "your-template.gbkb"
 
@@ -186,7 +186,7 @@ Admin Email,admin@company.com
 
 ```basic
 ' Register tools
-ADD TOOL "tool-name"
+USE TOOL "tool-name"
 
 ' Load knowledge base
 USE KB "your-template.gbkb"
@@ -234,7 +234,7 @@ END IF
 ### Dialog Scripts
 
 1. **Clear entry point** - `start.bas` should be the main entry
-2. **Register tools** - Use `ADD TOOL` for LLM-callable functions
+2. **Register tools** - Use `USE TOOL` for LLM-callable functions
 3. **Set context** - Use `SET CONTEXT` and `BEGIN SYSTEM PROMPT`
 4. **Add suggestions** - Guide users with quick actions
 5. **Welcome message** - Use `BEGIN TALK` for introduction
@@ -306,7 +306,7 @@ Bot:  To add a tool, create a .bas file in your .gbdialog folder:
       
       Then register it in start.bas:
       
-      ADD TOOL "my-tool"
+      USE TOOL "my-tool"
       
       The LLM will automatically call your tool when appropriate
       based on the DESCRIPTION you provided.
@@ -318,7 +318,7 @@ Bot:  To add a tool, create a .bas file in your .gbdialog folder:
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
-| Tool not found | Not registered | Add `ADD TOOL "name"` in start.bas |
+| Tool not found | Not registered | Add `USE TOOL "name"` in start.bas |
 | Tool not called | Poor description | Improve DESCRIPTION text |
 | Wrong folder structure | Names don't match | Ensure all folders use same prefix |
 | Config not loading | Wrong format | Check CSV syntax |

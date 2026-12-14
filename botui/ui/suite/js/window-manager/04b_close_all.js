@@ -145,7 +145,8 @@
       if (window.GBModal && typeof window.GBModal.confirm === "function") {
         asked = window.GBModal.confirm(message, options);
       } else {
-        asked = Promise.resolve(globalThis.confirm(message));
+        // Keep the window open rather than blocking on a native dialog.
+        asked = Promise.resolve(false);
       }
       this._pendingCloseConfirm = Promise.resolve(asked).then(function (ok) {
         self._pendingCloseConfirm = null;

@@ -3,7 +3,7 @@
 
 <div class="about-container">
     <!-- Header with Logo and Branding -->
-    <header class="about-header">
+    <header class="about-header" data-tour="about.header">
         <div class="about-logo">
             <img src="/logo.svg" alt="General Bots" class="about-logo-img"
                  onerror="this.onerror=null;this.src='/suite/about/logo.svg'" />
@@ -19,7 +19,64 @@
             <span id="about-version" class="version-number" role="status" aria-live="polite" aria-atomic="true">—</span>
         </div>
         <p class="tagline" id="about-build" hidden></p>
+        <div class="about-summary-actions">
+            <button type="button" class="btn-secondary btn-sm" id="about-check-update"
+                    data-i18n="about-check-update">Check for updates</button>
+            <a class="btn-secondary btn-sm" id="about-releases-link"
+               href="https://github.com/generalbots/generalbots/releases" target="_blank"
+               rel="noopener noreferrer" data-i18n="about-release-notes">Release notes</a>
+            <a class="btn-secondary btn-sm" id="about-help-link"
+               href="https://docs.generalbots.org" target="_blank" rel="noopener noreferrer"
+               data-i18n="about-help-docs">Help &amp; documentation</a>
+            <button type="button" class="btn-secondary btn-sm" id="about-copy-diagnostics"
+                    data-i18n="about-copy-diagnostics">Copy diagnostics</button>
+        </div>
+        <p class="about-update-status" id="about-update-status" role="status"
+           aria-live="polite" aria-atomic="true"></p>
+        <p class="about-build-status" id="about-build-status" role="status"
+           aria-live="polite" aria-atomic="true" hidden></p>
     </header>
+
+    <!-- #3471 — compact product summary: what this build is, whether an update
+         is known, and the support entry points. A failed build lookup stays
+         here (with Retry) while Help remains available below. -->
+    <section class="about-summary" aria-labelledby="about-summary-title">
+        <div class="about-summary-head">
+            <h2 id="about-summary-title" data-i18n="about-summary-title">Product summary</h2>
+            <button type="button" class="btn-secondary btn-sm" id="about-summary-retry"
+                    data-i18n="action-retry" hidden>Retry</button>
+        </div>
+        <dl class="about-summary-grid">
+            <div>
+                <dt data-i18n="about-summary-product">Product</dt>
+                <dd id="about-summary-product">General Bots</dd>
+            </div>
+            <div>
+                <dt data-i18n="about-version">Version</dt>
+                <dd id="about-summary-version">—</dd>
+            </div>
+            <div>
+                <dt data-i18n="about-summary-build">Build</dt>
+                <dd id="about-summary-build">—</dd>
+            </div>
+            <div>
+                <dt data-i18n="about-summary-edition">Edition</dt>
+                <dd id="about-summary-edition">—</dd>
+            </div>
+        </dl>
+        <div class="about-diagnostics" id="about-diagnostics" hidden>
+            <h3 data-i18n="about-diagnostics-title">Exact text to copy</h3>
+            <pre id="about-diagnostics-text" tabindex="0"></pre>
+            <div class="about-diagnostics-actions">
+                <button type="button" class="btn-primary btn-sm" id="about-diagnostics-copy"
+                        data-i18n="action-copy">Copy</button>
+                <button type="button" class="btn-secondary btn-sm" id="about-diagnostics-close"
+                        data-i18n="action-close">Close</button>
+            </div>
+            <p class="about-diagnostics-status" id="about-diagnostics-status"
+               role="status" aria-live="polite"></p>
+        </div>
+    </section>
 
     <!-- Key Information Cards -->
     <div class="about-cards">
@@ -78,7 +135,7 @@
     </div>
 
     <!-- Feature Matrix Section -->
-    <section class="feature-matrix">
+    <section class="feature-matrix" data-tour="about.features">
         <h2 data-i18n="about-feature-matrix">Feature Matrix</h2>
         
         <div class="feature-section">
@@ -131,7 +188,15 @@
         </div>
     </section>
 
-    <!-- Feature Dependency Tree -->
+    <!-- #3471 — expandable component list. Each entry keeps the section
+         context so Chat can explain that component without any device data. -->
+    <section class="about-components" aria-labelledby="about-components-title">
+        <h2 id="about-components-title" data-i18n="about-components-title">Components</h2>
+        <p class="section-description" data-i18n="about-components-desc">Included capabilities and enabled apps. Expand one to see its type and ask about it.</p>
+        <div id="about-components-list" class="about-components-list">
+            <span class="text-muted" data-i18n="label-loading">Loading...</span>
+        </div>
+    </section>
     <section class="dependency-tree-section">
         <h2 data-i18n="about-dependency-tree">Feature Dependency Tree</h2>
         <p class="section-description" data-i18n="about-dependency-tree-desc">How features relate to each other</p>
@@ -214,17 +279,32 @@
     <!-- #2480 — the notice and component record shipped with the appliance,
          reachable without a terminal. ?tab=licenses opens it directly. -->
     <section class="gb-licenses" id="gb-licenses-panel" hidden aria-labelledby="gb-licenses-heading">
-        <h2 id="gb-licenses-heading" data-i18n="about-licenses-title">Third-party licenses</h2>
+        <div class="gb-licenses-head">
+            <h2 id="gb-licenses-heading" data-i18n="about-licenses-title">Third-party licenses</h2>
+            <button type="button" class="btn-secondary btn-sm" id="gb-licenses-close"
+                    data-i18n="action-close">Close</button>
+        </div>
         <p class="section-description" data-i18n="about-licenses-desc">Licenses and source pointers for every component bundled with General Bots.</p>
         <p class="gb-licenses-path">
             <span data-i18n="about-licenses-path">Installed at</span>
             <code>/usr/share/doc/general-bots/licenses/</code>
         </p>
         <div id="gb-licenses-status" class="gb-licenses-status" role="status" aria-live="polite"></div>
-        <h3 data-i18n="about-licenses-notice-title">Notice</h3>
-        <pre id="gb-licenses-notice" class="gb-licenses-text" tabindex="0"></pre>
-        <h3 data-i18n="about-licenses-record-title">Component record</h3>
-        <pre id="gb-licenses-record" class="gb-licenses-text" tabindex="0"></pre>
+        <div class="gb-licenses-search">
+            <label for="gb-licenses-search" data-i18n="about-licenses-search">Search licenses</label>
+            <input type="search" id="gb-licenses-search" autocomplete="off"
+                   data-i18n-placeholder="about-licenses-search-placeholder"
+                   placeholder="Component or license…" />
+        </div>
+        <div id="gb-licenses-list" class="gb-licenses-list"></div>
+        <p id="gb-licenses-empty" class="text-muted" hidden data-i18n="about-licenses-empty">No license entry matches that search.</p>
+        <details class="gb-licenses-raw">
+            <summary data-i18n="about-licenses-raw">Raw license record</summary>
+            <h3 data-i18n="about-licenses-notice-title">Notice</h3>
+            <pre id="gb-licenses-notice" class="gb-licenses-text" tabindex="0"></pre>
+            <h3 data-i18n="about-licenses-record-title">Component record</h3>
+            <pre id="gb-licenses-record" class="gb-licenses-text" tabindex="0"></pre>
+        </details>
     </section>
 
     <!-- Footer -->
@@ -236,3 +316,10 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/about/about-inline.css">
+<link rel="stylesheet" href="/suite/about/about-update.css?v=1">
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1">
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/settings/context-chat.js?v=1"></script>
+<script src="/suite/about/about-licenses-search.js?v=1"></script>
+<script src="/suite/about/about-update.js?v=1"></script>
+<script src="/suite/about/tour.js?v=1"></script>

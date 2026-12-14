@@ -1,5 +1,5 @@
-events-title = イベント
-events-subtitle = Office イベントストリーム、配信台帳、ネイティブ自動化
+events-title = イベントストリーム（管理者）
+events-subtitle = 管理者コンソール：配信不能イベントのリプレイ、イベント発行、イベントカタログ
 events-replay-title = デッドレター
 events-replay-desc = 配信失敗を再実行します。冪等キーにより二重送信を防ぎます
 events-col-event = イベント
@@ -32,3 +32,34 @@ events-state-unavailable = イベントサービスを利用できません。�
 events-replay-empty = 再配信する配信失敗イベントはありません。
 events-replay-denied = イベントの再配信権限がありません。管理者に問い合わせてください。
 events-replay-unavailable = 再配信サービスが応答しませんでした。何も配信されていません。もう一度お試しください。
+
+events-stream-title = イベントストリーム検査
+events-stream-desc = 相関参照でグループ化されたイベント。発生時刻と配信状態は別々に表示されます。
+events-pause = 一時停止
+events-resume = 再開
+events-unread = 一時停止中に {count} 件
+events-filter-label = フィルター
+events-filter-all = すべてのイベント
+events-timeline-aria = イベントタイムライン
+events-timeline-empty = イベントはまだありません。公開するか配信を待ってください。
+events-occurred = {time} に発生
+events-occurs = 発生時刻
+events-enqueued = キュー投入時刻
+events-delivery-queued = 購読者向けにキュー済み
+events-delivery-dead = デッドレター
+events-correlation = 相関参照
+events-inspector-empty = イベントを選択して検査します。
+events-subscription = 購読
+events-replay-now = この配信を再送
+events-replay-scope = 範囲: このテナントのデッドレター1件、最大1回。選択では再送されません。
+events-replay-scope-live = このイベントはデッドレターではないため、再送はありません。
+events-chat-question = 配信失敗と安全な次の確認を説明してください。
+events-chat-context = イベント {type}（{id}）、状態 {status}。payload・ヘッダー・アドレスは含みません。
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = イベントストリームに接続中…
+events-stream-unavailable = イベントストリームを利用できません。再試行するか、イベントを公開して再接続してください。
+events-stream-retry = 再試行
+events-stream-retry-aria = イベントストリームを再試行
+events-chat-denied = このイベントの Chat には管理者セッションが必要です。
+events-chat-gone = このイベントはタイムラインにありません。もう一度選択して質問してください。

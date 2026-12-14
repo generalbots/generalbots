@@ -3,7 +3,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{header, HeaderValue, StatusCode},
     response::Response,
-    routing::{get, post},
+    routing::{delete, get, post},
     Router,
 };
 use chrono::Utc;
@@ -314,8 +314,16 @@ pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
         .route("/api/xrm/lists/:id", get(crate::lists::get_list).put(crate::lists::update_list).delete(crate::lists::delete_list))
         .route("/api/xrm/lists/:id/preview", post(crate::lists::preview_list))
         .route("/api/xrm/lists/:id/refresh", post(crate::lists::refresh_marketing_list))
+        // #3479 — audience membership editing. Membership rows are separate
+        // from contacts: removing somebody from a list never deletes them.
+        .route("/api/xrm/lists/contacts/search", get(crate::list_members::search_contacts))
+        .route("/api/xrm/lists/:id/members", get(crate::list_members::list_members).post(crate::list_members::add_member))
+        .route("/api/xrm/lists/:id/members/:contact_id", delete(crate::list_members::remove_member))
 
         .route("/api/xrm/templates", get(crate::templates::list_templates).post(crate::templates::create_template))
+        // #3614 — impact preview must be registered next to the template
+        // routes so the editor can list scheduled messages before saving.
+        .route("/api/xrm/templates/:id/impact", get(crate::template_impact::template_impact))
         .route("/api/xrm/templates/:id", get(crate::templates::get_template).put(crate::templates::update_template).delete(crate::templates::delete_template))
 
         .route("/api/xrm/email/track/open", post(crate::triggers::track_email_open))

@@ -2,7 +2,9 @@
 <link rel="stylesheet" href="/suite/learn/learn-app.css">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="learn-app-loading">Loading Learn…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="learn-app-unavailable">Learn content unavailable</span></div>
-<script src="/suite/learn/learn-app.js?v=2"></script>
+<script src="/suite/learn/learn-creator.js?v=1"></script>
+<script src="/suite/learn/learn-enroll.js?v=2"></script>
+<script src="/suite/learn/learn-app.js?v=5"></script>
 
 <div class="learn-app-container gb-app" data-gb-app="learn">
     <header class="learn-app-header">
@@ -15,14 +17,24 @@
         </div>
     </header>
 
-    <div class="learn-app-stats">
+    <div class="learn-app-stats" data-tour="learn.stats">
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-hours-learned">Hours Learned</span><span class="learn-app-stat-value blue" id="la-stat-hours">0</span></div>
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-courses-done">Courses Done</span><span class="learn-app-stat-value green" id="la-stat-completed">0</span></div>
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-streak">Streak</span><span class="learn-app-stat-value orange" id="la-stat-streak">0 days</span></div>
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-badges">Badges</span><span class="learn-app-stat-value purple" id="la-stat-badges">0</span></div>
     </div>
 
-    <nav class="learn-app-tabs">
+    <section class="learn-app-continue" id="la-continue" hidden aria-labelledby="la-continue-title">
+        <div class="learn-app-continue-body">
+            <p class="learn-app-continue-eyebrow" data-i18n="learn-app-continue-eyebrow">Continue learning</p>
+            <h2 id="la-continue-title"></h2>
+            <p class="learn-app-continue-meta" id="la-continue-meta"></p>
+            <div class="learn-app-progress" id="la-continue-progress" hidden><div class="learn-app-progress-fill" id="la-continue-fill" style="width:0%"></div></div>
+        </div>
+        <button type="button" class="learn-app-btn learn-app-btn-primary" id="la-continue-run" data-i18n="learn-app-resume">Resume</button>
+    </section>
+
+    <nav class="learn-app-tabs" data-tour="learn.tabs">
         <button class="learn-app-tab active" data-tab="courses" onclick="window._learnApp.switchTab('courses',this)" data-i18n="learn-app-tab-courses">Courses</button>
         <button class="learn-app-tab" data-tab="certifications" onclick="window._learnApp.switchTab('certifications',this)" data-i18n="learn-app-tab-certifications">Certifications</button>
         <button class="learn-app-tab" data-tab="creator" onclick="window._learnApp.switchTab('creator',this)" data-i18n="learn-app-tab-creator">Creator</button>
@@ -31,7 +43,7 @@
 
     <div class="learn-app-content">
         <div class="learn-app-panel active" id="la-panel-courses">
-            <div class="learn-app-grid" id="la-courses-grid" aria-live="polite">
+            <div class="learn-app-grid" id="la-courses-grid" data-tour="learn.preview" aria-live="polite">
                 <div class="learn-app-empty" role="status"><div class="learn-app-empty-icon" aria-hidden="true" data-icon="book" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="learn-app-fetching-courses">Fetching courses</p></div>
             </div>
         </div>
@@ -45,32 +57,39 @@
         <div class="learn-app-panel" id="la-panel-creator">
             <div class="learn-app-creator">
                 <h3 data-i18n="learn-app-content-creation">Content Creation</h3>
-                <div class="learn-app-creator-grid" id="la-creator-templates">
-                    <div class="learn-app-template-card" onclick="window._learnApp.createContent('lesson')">
-                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="note" data-icon-size="24"></div>
-                        <div class="learn-app-template-name" data-i18n="learn-app-lesson">Lesson</div>
-                    </div>
-                    <div class="learn-app-template-card" onclick="window._learnApp.createContent('quiz')">
-                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="help" data-icon-size="24"></div>
-                        <div class="learn-app-template-name" data-i18n="learn-app-quiz">Quiz</div>
-                    </div>
-                    <div class="learn-app-template-card" onclick="window._learnApp.createContent('video')">
-                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="film" data-icon-size="24"></div>
-                        <div class="learn-app-template-name" data-i18n="nav-video">Video</div>
-                    </div>
-                    <div class="learn-app-template-card" onclick="window._learnApp.createContent('document')">
-                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="file" data-icon-size="24"></div>
-                        <div class="learn-app-template-name" data-i18n="learn-app-document">Document</div>
-                    </div>
-                    <div class="learn-app-template-card" onclick="window._learnApp.createContent('interactive')">
-                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="gamepad" data-icon-size="24"></div>
-                        <div class="learn-app-template-name" data-i18n="learn-app-interactive">Interactive</div>
-                    </div>
-                    <div class="learn-app-template-card" onclick="window._learnApp.aiAssist()">
-                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="robot" data-icon-size="24"></div>
-                        <div class="learn-app-template-name" data-i18n="learn-app-ai-assist">AI Assist</div>
-                    </div>
+                <div class="learn-app-creator-grid" id="la-creator-templates" role="group" aria-label="Content templates" data-i18n-aria-label="learn-app-template-group">
+                    <button type="button" class="learn-app-template-card" data-template="lesson" aria-pressed="false" onclick="window._learnApp.createContent('lesson', this)">
+                        <span class="learn-app-template-icon" aria-hidden="true" data-icon="note" data-icon-size="24"></span>
+                        <span class="learn-app-template-name" data-i18n="learn-app-lesson">Lesson</span>
+                        <span class="learn-app-template-desc" data-i18n="learn-app-lesson-desc">Opens a blank lesson draft in the editor.</span>
+                    </button>
+                    <button type="button" class="learn-app-template-card" data-template="quiz" aria-pressed="false" onclick="window._learnApp.createContent('quiz', this)">
+                        <span class="learn-app-template-icon" aria-hidden="true" data-icon="help" data-icon-size="24"></span>
+                        <span class="learn-app-template-name" data-i18n="learn-app-quiz">Quiz</span>
+                        <span class="learn-app-template-desc" data-i18n="learn-app-quiz-desc">Opens a blank quiz draft in the editor.</span>
+                    </button>
+                    <button type="button" class="learn-app-template-card" data-template="video" aria-pressed="false" onclick="window._learnApp.createContent('video', this)">
+                        <span class="learn-app-template-icon" aria-hidden="true" data-icon="film" data-icon-size="24"></span>
+                        <span class="learn-app-template-name" data-i18n="nav-video">Video</span>
+                        <span class="learn-app-template-desc" data-i18n="learn-app-video-desc">Opens a blank video draft in the editor.</span>
+                    </button>
+                    <button type="button" class="learn-app-template-card" data-template="document" aria-pressed="false" onclick="window._learnApp.createContent('document', this)">
+                        <span class="learn-app-template-icon" aria-hidden="true" data-icon="file" data-icon-size="24"></span>
+                        <span class="learn-app-template-name" data-i18n="learn-app-document">Document</span>
+                        <span class="learn-app-template-desc" data-i18n="learn-app-document-desc">Opens a blank document draft in the editor.</span>
+                    </button>
+                    <button type="button" class="learn-app-template-card" data-template="interactive" aria-pressed="false" onclick="window._learnApp.createContent('interactive', this)">
+                        <span class="learn-app-template-icon" aria-hidden="true" data-icon="gamepad" data-icon-size="24"></span>
+                        <span class="learn-app-template-name" data-i18n="learn-app-interactive">Interactive</span>
+                        <span class="learn-app-template-desc" data-i18n="learn-app-interactive-desc">Opens an interactive activity draft in the editor.</span>
+                    </button>
+                    <button type="button" class="learn-app-template-card" data-template="assistant" aria-pressed="false" onclick="window._learnApp.createContent('assistant', this)">
+                        <span class="learn-app-template-icon" aria-hidden="true" data-icon="robot" data-icon-size="24"></span>
+                        <span class="learn-app-template-name" data-i18n="learn-app-ai-assist">AI Assist</span>
+                        <span class="learn-app-template-desc" data-i18n="learn-app-ai-assist-desc">Opens a reviewable draft. Nothing is sent until you choose AI Assist.</span>
+                    </button>
                 </div>
+                <p class="learn-app-creator-status" id="la-creator-status" role="status" aria-live="polite" data-i18n="learn-app-draft-choose">Choose a template to start a draft.</p>
             </div>
             <div style="margin-top:16px">
                 <div class="learn-app-creator">
@@ -90,11 +109,21 @@
                             <option value="quiz" data-i18n="learn-app-quiz">Quiz</option>
                             <option value="video" data-i18n="nav-video">Video</option>
                             <option value="document" data-i18n="learn-app-document">Document</option>
+                            <option value="interactive" data-i18n="learn-app-interactive">Interactive</option>
                         </select>
                     </div>
-                    <div style="display:flex;gap:8px;justify-content:flex-end">
-                        <button class="learn-app-btn" onclick="window._learnApp.saveDraft()" data-i18n="mail-save-draft">Save Draft</button>
-                        <button class="learn-app-btn learn-app-btn-primary" onclick="window._learnApp.publishContent()" data-i18n="learn-app-publish">Publish</button>
+                    <div class="learn-app-form-group learn-app-ai-review" id="la-ai-review" hidden>
+                        <label for="la-ai-suggestion" data-i18n="learn-app-ai-review">Review the suggestion, then apply it if it helps.</label>
+                        <textarea id="la-ai-suggestion" rows="3" readonly></textarea>
+                        <div class="learn-app-ai-actions">
+                            <button type="button" class="learn-app-btn" id="la-ai-apply" onclick="window._learnApp.applyAiSuggestion()" data-i18n="learn-app-ai-apply">Use suggestion</button>
+                        </div>
+                    </div>
+                    <div class="learn-app-editor-actions">
+                        <button type="button" class="learn-app-btn" id="la-cancel-draft" onclick="window._learnApp.cancelDraft()" data-i18n="action-cancel">Cancel</button>
+                        <button type="button" class="learn-app-btn" id="la-ai-draft" onclick="window._learnApp.requestAiSuggestion()" data-i18n="learn-app-ai-assist" hidden>AI Assist</button>
+                        <button type="button" class="learn-app-btn" id="la-save-draft" onclick="window._learnApp.saveDraft()" data-i18n="mail-save-draft">Save Draft</button>
+                        <button type="button" class="learn-app-btn learn-app-btn-primary" id="la-publish-content" onclick="window._learnApp.publishContent()" data-i18n="learn-app-publish">Publish</button>
                     </div>
                 </div>
             </div>
@@ -124,9 +153,12 @@
             <button style="background:none;border:none;color:var(--text-secondary,var(--id-muted));cursor:pointer;font-size: var(--id-text-lg)" onclick="window._learnApp.hideModal('la-preview-modal')">&times;</button>
         </div>
         <div style="padding:16px;overflow-y:auto;max-height:60vh" id="la-preview-body"></div>
+        <p class="learn-app-preview-status" id="la-preview-status" role="status" aria-live="polite" aria-atomic="true"></p>
         <div style="padding:14px 16px;border-top:1px solid var(--id-line);display:flex;justify-content:flex-end;gap:8px">
             <button class="learn-app-btn" onclick="window._learnApp.hideModal('la-preview-modal')" data-i18n="action-close">Close</button>
-            <button class="learn-app-btn learn-app-btn-primary" onclick="window._learnApp.enrollCourse()" data-i18n="learn-app-enroll">Enroll</button>
+            <button class="learn-app-btn" id="la-explain-btn" onclick="window._learnApp.explainLesson()" data-i18n="learn-app-explain-section">Explain this section</button>
+            <button class="learn-app-btn learn-app-btn-primary" id="la-enroll-btn" onclick="window._learnApp.enrollCourse()" data-i18n="learn-app-enroll">Enroll</button>
         </div>
     </div>
 </div>
+<script src="/suite/learn/tour.js?v=1"></script>

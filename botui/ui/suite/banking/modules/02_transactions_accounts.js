@@ -16,10 +16,19 @@ Object.assign(app, {
 
     renderSummary() {
         const txs = this.state.transactions;
-        const total = txs.reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+        const amountOf = value => {
+            if (value === null || value === undefined || value === '') return null;
+            const n = Number(value);
+            return Number.isFinite(n) ? n : null;
+        };
+        const amounts = txs.map(t => amountOf(t.amount));
+        const platformAmounts = txs.map(t => amountOf(t.platform_amount));
+        const total = txs.length === 0 ? 0 : amounts.every(value => value !== null)
+            ? amounts.reduce((sum, value) => sum + value, 0) : null;
         const matched = txs.filter(t => t.matched).length;
         const unmatched = txs.length - matched;
-        const platformTotal = txs.reduce((s, t) => s + (parseFloat(t.platform_amount) || 0), 0);
+        const platformTotal = txs.length === 0 ? 0 : platformAmounts.every(value => value !== null)
+            ? platformAmounts.reduce((sum, value) => sum + value, 0) : null;
         const el = document.getElementById('tx-summary');
         if (!el) return;
         el.innerHTML = `
@@ -41,7 +50,7 @@ Object.assign(app, {
                 <td><input type="checkbox" class="tx-check" value="${this.esc(t.id)}"></td>
                 <td>${this.esc(t.date || '-')}</td>
                 <td>${this.esc(t.description || '-')}</td>
-                <td style="font-weight:600;color:${(parseFloat(t.amount)||0)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(parseFloat(t.amount)||0)}</td>
+                <td style="font-weight:600;color:${Number(t.amount)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(t.amount)}</td>
                 <td>${this.esc(t.platform || '-')}</td>
                 <td><span class="badge ${t.matched?'matched':'unmatched'}">${t.matched?'Matched':'Unmatched'}</span></td>
                 <td><span class="badge ${(t.status||'').toLowerCase()==='reconciled'?'matched':'pending'}">${this.esc(t.status||'pending')}</span></td>
@@ -65,7 +74,7 @@ Object.assign(app, {
                 <td><input type="checkbox" class="tx-check" value="${this.esc(t.id)}"></td>
                 <td>${this.esc(t.date || '-')}</td>
                 <td>${this.esc(t.description || '-')}</td>
-                <td style="font-weight:600;color:${(parseFloat(t.amount)||0)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(parseFloat(t.amount)||0)}</td>
+                <td style="font-weight:600;color:${Number(t.amount)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(t.amount)}</td>
                 <td>${this.esc(t.platform || '-')}</td>
                 <td><span class="badge ${t.matched?'matched':'unmatched'}">${t.matched?'Matched':'Unmatched'}</span></td>
                 <td><span class="badge ${(t.status||'').toLowerCase()==='reconciled'?'matched':'pending'}">${this.esc(t.status||'pending')}</span></td>
@@ -75,15 +84,19 @@ Object.assign(app, {
     },
 
     async loadStats() {
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         try {
             const s = await this.api('/api/banking/stats');
-            const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             set('stat-total-in', this.fmtBRL(s.total_in));
             set('stat-total-out', this.fmtBRL(s.total_out));
             set('stat-net', this.fmtBRL(s.net));
-            set('stat-pending', s.pending);
-            set('stat-match-rate', (s.match_rate || 0).toFixed(1) + '%');
-        } catch (e) {   }
+            set('stat-pending', s.pending === null || s.pending === undefined ? '—' : String(s.pending));
+            const rate = Number(s.match_rate);
+            set('stat-match-rate', Number.isFinite(rate) ? rate.toFixed(1) + '%' : '—');
+        } catch (e) {
+            ['stat-total-in', 'stat-total-out', 'stat-net', 'stat-pending', 'stat-match-rate']
+                .forEach(id => set(id, '—'));
+        }
     },
 
     async loadAccounts() {
@@ -106,7 +119,7 @@ Object.assign(app, {
                 <td>${this.esc(a.agency)}</td>
                 <td>${this.esc(a.account_number)}</td>
                 <td>${this.esc(a.account_type)}</td>
-                <td>${this.fmtBRL(parseFloat(a.balance)||0)}</td>
+                <td>${this.fmtBRL(a.balance)}</td>
                 <td>${this.esc(a.last_sync ? this.fmtDate(a.last_sync) : '-')}</td>
                 <td><span class="badge ${a.status==='active'?'matched':'unmatched'}">${this.esc(a.status||'active')}</span></td>
                 <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.syncAccount('${a.id}')">Sync</button></td>

@@ -1,18 +1,36 @@
+//! Optional read tracking (#3468/#3469).
+//!
+//! Two facts drive this module:
+//!
+//! * A remote image request does not prove that a person read the message. The
+//!   pixel is off unless an administrator configured an HTTPS public origin and
+//!   the sender explicitly opted in for that message.
+//! * A tracking token is a revocable capability. Status, list, stats, revoke and
+//!   delete are scoped to the authenticated sender, the mailbox and the tenant.
+//!
+//! Raw requests are recorded as classifications with no IP and no user agent;
+//! only an eligible class advances the estimated-open counter. Everything else
+//! is shown to the sender as unknown activity, never as a read.
+
 use axum::{
     extract::{Path, Query, State},
-    http::StatusCode,
-    response::IntoResponse,
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use log::{debug, info, warn};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::models::{AppState, EmailError};
+use crate::models::{extract_user_from_session, AppState, EmailError};
+use crate::tracking_guard::{
+    classify, estimate, is_duplicate, is_signed_or_encrypted, pixel_url, token_state,
+    validate_public_origin, LoadClass, TokenState, TOKEN_TTL_DAYS,
+};
+use crate::tracking_notify::{notify_possible_open, NotifyOutcome};
 use crate::types::{
-    ApiResponse, EmailTrackingParams, ListTrackingQuery, TrackingPixelQuery,
+    ApiResponse, EmailTrackingParams, ListTrackingQuery, TrackingPreviewResponse,
     TrackingStatsResponse, TrackingStatusResponse,
 };
 
@@ -22,163 +40,339 @@ const TRACKING_PIXEL: [u8; 43] = [
     0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3B,
 ];
 
-pub fn is_tracking_pixel_enabled(state: &Arc<AppState>, bot_id: Option<Uuid>) -> bool {
-    let key = match bot_id {
-        Some(id) => format!("email-read-pixel:{}", id),
-        None => "email-read-pixel".to_string(),
-    };
-    (state.secrets_provider)(&key).map(|v| v.to_lowercase() == "true").unwrap_or(false)
+pub struct TrackingError(pub StatusCode, pub &'static str);
+
+impl IntoResponse for TrackingError {
+    fn into_response(self) -> Response {
+        (self.0, self.1).into_response()
+    }
 }
 
-pub fn inject_tracking_pixel(html_body: &str, tracking_id: &str, state: &Arc<AppState>) -> String {
-    let base_url = (state.secrets_provider)("server-url").unwrap_or_else(|_| "".to_string());
+fn unauthenticated() -> TrackingError {
+    TrackingError(StatusCode::UNAUTHORIZED, "Authentication required")
+}
 
-    let pixel_url = format!("{}/api/email/tracking/pixel/{}", base_url, tracking_id);
-    let pixel_html = format!(
+fn forbidden() -> TrackingError {
+    TrackingError(StatusCode::NOT_FOUND, "Tracking record not found")
+}
+
+/// Administrator-controlled public origin. `email-tracking-origin` wins; an
+/// older deployment that only has `server-url` is accepted when it is a clean
+/// HTTPS origin. Anything else disables tracking instead of producing a URL a
+/// recipient cannot load or a plain-text link.
+pub fn configured_origin(state: &Arc<AppState>) -> Option<String> {
+    for key in ["email-tracking-origin", "server-url"] {
+        if let Ok(raw) = (state.secrets_provider)(key) {
+            match validate_public_origin(&raw) {
+                Ok(origin) => return Some(origin),
+                Err(error) => log::warn!("Mail tracking origin from {key} unusable: {error}"),
+            }
+        }
+    }
+    None
+}
+
+fn tracking_enabled(state: &Arc<AppState>, bot_id: Option<Uuid>) -> bool {
+    let key = match bot_id {
+        Some(id) => format!("email-read-pixel:{id}"),
+        None => "email-read-pixel".to_string(),
+    };
+    (state.secrets_provider)(&key).map(|value| value.to_lowercase() == "true").unwrap_or(false)
+}
+
+/// `off` (default) or `opt-in`: with `off`, even a master-enabled deployment
+/// does not inject a pixel; the sender's per-message choice is the only switch.
+fn tracking_mode_allows_choice(state: &Arc<AppState>) -> bool {
+    (state.secrets_provider)("email-tracking-mode")
+        .map(|value| value.trim().eq_ignore_ascii_case("opt-in"))
+        .unwrap_or(false)
+}
+
+/// Whether this send may carry a pixel at all.
+pub fn tracking_allowed(
+    state: &Arc<AppState>,
+    bot_id: Option<Uuid>,
+    requested: bool,
+    disclosed: bool,
+    is_html: bool,
+    body: &str,
+) -> bool {
+    requested
+        && disclosed
+        && is_html
+        && !body.trim().is_empty()
+        && !is_signed_or_encrypted(body)
+        && tracking_enabled(state, bot_id)
+        && tracking_mode_allows_choice(state)
+        && configured_origin(state).is_some()
+}
+
+/// Returns the body with the pixel appended, or `None` when tracking is not
+/// usable — a misconfigured origin, a plain-text message or a signed payload.
+pub fn inject_tracking_pixel(
+    html_body: &str,
+    tracking_id: &str,
+    state: &Arc<AppState>,
+) -> Option<String> {
+    let origin = configured_origin(state)?;
+    if is_signed_or_encrypted(html_body) {
+        return None;
+    }
+    let image = format!(
         r#"<img src="{}" width="1" height="1" style="display:none;visibility:hidden;width:1px;height:1px;border:0;" alt="" />"#,
-        pixel_url
+        pixel_url(&origin, tracking_id)
     );
-
-    // The closing tag is matched case-insensitively: HTML mail commonly ships
-    // `</BODY>`, and a case-sensitive `replace` silently dropped the pixel, so
-    // reads of those messages were never counted.
-    match closing_body_offset(html_body) {
+    Some(match closing_body_offset(html_body) {
         Some(index) => {
-            let mut out = String::with_capacity(html_body.len() + pixel_html.len());
+            let mut out = String::with_capacity(html_body.len() + image.len());
             out.push_str(&html_body[..index]);
-            out.push_str(&pixel_html);
+            out.push_str(&image);
             out.push_str(&html_body[index..]);
             out
         }
-        None => format!("{html_body}{pixel_html}"),
-    }
+        None => format!("{html_body}{image}"),
+    })
 }
 
 /// Byte offset of the first `</body>` tag, matched case-insensitively.
 fn closing_body_offset(html: &str) -> Option<usize> {
-    // `to_ascii_lowercase` only rewrites ASCII bytes, so offsets stay valid.
     html.to_ascii_lowercase().find("</body>")
 }
 
 pub fn save_email_tracking_record(
-    pool: std::sync::Arc<crate::models::DbPool>,
+    pool: Arc<crate::models::DbPool>,
     params: EmailTrackingParams,
 ) -> Result<(), String> {
-    let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-    let id = Uuid::new_v4();
+    let mut db_conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
     let now = Utc::now();
-
     diesel::sql_query(
         "INSERT INTO sent_email_tracking
-        (id, tracking_id, bot_id, account_id, from_email, to_email, cc, bcc, subject, sent_at, read_count, is_read)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, false)"
+        (id, tracking_id, bot_id, account_id, from_email, to_email, cc, bcc, subject, sent_at, read_count, is_read, notify_opens, public_origin)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9, 0, false, $10, $11)",
     )
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Uuid, _>(params.tracking_id)
-        .bind::<diesel::sql_types::Uuid, _>(params.bot_id)
-        .bind::<diesel::sql_types::Uuid, _>(params.account_id)
-        .bind::<diesel::sql_types::Text, _>(params.from_email)
-        .bind::<diesel::sql_types::Text, _>(params.to_email)
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(params.cc)
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(params.bcc)
-        .bind::<diesel::sql_types::Text, _>(params.subject)
-        .bind::<diesel::sql_types::Timestamptz, _>(now)
-        .execute(&mut db_conn)
-        .map_err(|e| format!("Failed to save tracking record: {}", e))?;
+    .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+    .bind::<diesel::sql_types::Uuid, _>(params.tracking_id)
+    .bind::<diesel::sql_types::Uuid, _>(params.bot_id)
+    .bind::<diesel::sql_types::Uuid, _>(params.account_id)
+    .bind::<diesel::sql_types::Text, _>(params.from_email)
+    .bind::<diesel::sql_types::Text, _>(params.to_email)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(params.cc)
+    .bind::<diesel::sql_types::Text, _>(params.subject)
+    .bind::<diesel::sql_types::Timestamptz, _>(now)
+    .bind::<diesel::sql_types::Bool, _>(params.notify_opens)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(params.public_origin)
+    .execute(&mut db_conn)
+    .map_err(|error| format!("Failed to save tracking record: {error}"))?;
+    // Bcc is intentionally not stored: it is private to the sender and is not
+    // needed to estimate opens.
+    Ok(())
+}
 
-    debug!("Saved email tracking record: tracking_id={}", params.tracking_id);
+#[derive(QueryableByName)]
+struct TokenRow {
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    sent_at: DateTime<Utc>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    revoked_at: Option<DateTime<Utc>>,
+}
+
+fn token_row(
+    conn: &mut PgConnection,
+    tracking_id: Uuid,
+) -> Result<Option<TokenRow>, diesel::result::Error> {
+    diesel::sql_query("SELECT sent_at, revoked_at FROM sent_email_tracking WHERE tracking_id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+        .get_result(conn)
+        .optional()
+}
+
+#[derive(QueryableByName)]
+struct LastEventRow {
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    received_at: DateTime<Utc>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    classification: String,
+}
+
+fn last_event(
+    conn: &mut PgConnection,
+    tracking_id: Uuid,
+) -> Option<(DateTime<Utc>, LoadClass)> {
+    let row: LastEventRow = diesel::sql_query(
+        "SELECT received_at, classification FROM sent_email_tracking_events \
+         WHERE tracking_id = $1 ORDER BY received_at DESC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+    .get_result(conn)
+    .optional()
+    .ok()??;
+    let class = match row.classification.as_str() {
+        "human" => LoadClass::Human,
+        "automated" => LoadClass::Automated,
+        "preview" => LoadClass::Preview,
+        "proxy" => LoadClass::Proxy,
+        _ => LoadClass::Unknown,
+    };
+    Some((row.received_at, class))
+}
+
+fn record_event(
+    conn: &mut PgConnection,
+    tracking_id: Uuid,
+    class: LoadClass,
+    eligible: bool,
+    duplicate: bool,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
+    diesel::sql_query(
+        "INSERT INTO sent_email_tracking_events \
+         (tracking_id, received_at, classification, eligible) VALUES ($1, $2, $3, $4)",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+    .bind::<diesel::sql_types::Timestamptz, _>(now)
+    .bind::<diesel::sql_types::Text, _>(class.as_str())
+    .bind::<diesel::sql_types::Bool, _>(eligible)
+    .execute(conn)
+    .map_err(|error| format!("tracking event insert failed: {error}"))?;
+    if duplicate {
+        return Ok(());
+    }
+    if eligible {
+        diesel::sql_query(
+            "UPDATE sent_email_tracking SET \
+             is_read = true, read_count = read_count + 1, eligible_read_count = eligible_read_count + 1, \
+             read_at = COALESCE(read_at, $2), last_activity_at = $2, updated_at = $2 \
+             WHERE tracking_id = $1 AND revoked_at IS NULL",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .execute(conn)
+        .map_err(|error| format!("tracking update failed: {error}"))?;
+    } else {
+        diesel::sql_query(
+            "UPDATE sent_email_tracking SET \
+             read_count = read_count + 1, last_activity_at = $2, updated_at = $2 \
+             WHERE tracking_id = $1 AND revoked_at IS NULL",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .execute(conn)
+        .map_err(|error| format!("tracking activity update failed: {error}"))?;
+    }
     Ok(())
 }
 
 pub async fn serve_tracking_pixel(
     Path(tracking_id): Path<String>,
     State(state): State<Arc<AppState>>,
-    Query(_query): Query<TrackingPixelQuery>,
-    headers: axum::http::HeaderMap,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
-    let client_ip = headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.split(',').next().unwrap_or(s).trim().to_string())
-        .or_else(|| headers.get("x-real-ip").and_then(|v| v.to_str().ok()).map(|s| s.to_string()));
+    let parsed = Uuid::parse_str(&tracking_id).ok();
+    let user_agent = headers.get("user-agent").and_then(|value| value.to_str().ok());
+    let purpose = headers
+        .get("purpose")
+        .or_else(|| headers.get("sec-purpose"))
+        .and_then(|value| value.to_str().ok());
+    let accepts_images = headers
+        .get("accept")
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.contains("image/"))
+        .unwrap_or(false);
+    let class = classify(user_agent, purpose, accepts_images);
 
-    let user_agent = headers.get("user-agent").and_then(|v| v.to_str().ok()).map(|s| s.to_string());
-
-    if let Ok(tracking_uuid) = Uuid::parse_str(&tracking_id) {
+    if let Some(tracking_uuid) = parsed {
         let pool = state.pool.clone();
-        let ip_clone = client_ip.clone();
-        let ua_clone = user_agent.clone();
-
-        if let Err(e) = tokio::task::spawn_blocking(move || {
-            update_email_read_status(pool, tracking_uuid, ip_clone, ua_clone)
+        match tokio::task::spawn_blocking(move || -> Result<bool, String> {
+            let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
+            let row = match token_row(&mut conn, tracking_uuid) {
+                Ok(Some(row)) => row,
+                Ok(None) => return Ok(false),
+                Err(error) => return Err(format!("token lookup failed: {error}")),
+            };
+            let now = Utc::now();
+            // A revoked or expired token is answered with the same image and no
+            // event: the sender gets no signal and an attacker learns nothing.
+            if matches!(
+                token_state(row.sent_at, row.revoked_at, now),
+                TokenState::Revoked | TokenState::Expired
+            ) {
+                return Ok(false);
+            }
+            let duplicate = is_duplicate(last_event(&mut conn, tracking_uuid), now, class);
+            let eligible = class.is_eligible() && !duplicate;
+            record_event(&mut conn, tracking_uuid, class, eligible, duplicate, now)?;
+            Ok(eligible)
         })
         .await
         {
-            log::warn!("Tracking status update task failed for {tracking_id}: {e}");
+            Ok(Ok(eligible)) => {
+                if eligible {
+                    let pool = state.pool.clone();
+                    let notified = tokio::task::spawn_blocking(move || {
+                        notify_possible_open(&pool, tracking_uuid)
+                    })
+                    .await;
+                    match notified {
+                        Ok(NotifyOutcome::Delivered) => {
+                            botlog::safe_info!("Possible-open notification delivered")
+                        }
+                        Ok(_) => {}
+                        Err(error) => log::warn!("Possible-open notification task failed: {error}"),
+                    }
+                }
+                botlog::safe_info!(
+                    "Mail tracking load recorded (eligible: {eligible}, class: {})",
+                    class.as_str()
+                );
+            }
+            Ok(Err(error)) => log::warn!("Mail tracking load skipped: {error}"),
+            Err(error) => log::warn!("Mail tracking task failed: {error}"),
         }
-
-        // The reader's IP is stored with the receipt but never logged: logs
-        // must not contain internal addresses (AGENTS.md, Secrets & IPs).
-        info!("Email read tracked: tracking_id={tracking_id}");
-    } else {
-        warn!("Invalid tracking ID received: {}", tracking_id);
     }
 
     (
         StatusCode::OK,
-        [("content-type", "image/gif"), ("cache-control", "no-store, no-cache, must-revalidate, max-age=0"), ("pragma", "no-cache"), ("expires", "0")],
+        [
+            ("content-type", "image/gif"),
+            ("cache-control", "no-store, no-cache, must-revalidate, max-age=0"),
+            ("pragma", "no-cache"),
+            ("expires", "0"),
+        ],
         TRACKING_PIXEL.to_vec(),
     )
 }
 
-fn update_email_read_status(
-    pool: Arc<crate::models::DbPool>,
-    tracking_id: Uuid,
-    client_ip: Option<String>,
-    user_agent: Option<String>,
-) -> Result<(), String> {
-    let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-    let now = Utc::now();
-
-    diesel::sql_query(
-        r"UPDATE sent_email_tracking SET
-        is_read = true, read_count = read_count + 1,
-        read_at = COALESCE(read_at, $2),
-        first_read_ip = COALESCE(first_read_ip, $3),
-        last_read_ip = $3, user_agent = COALESCE(user_agent, $4),
-        updated_at = $2 WHERE tracking_id = $1"
-    )
-        .bind::<diesel::sql_types::Uuid, _>(tracking_id)
-        .bind::<diesel::sql_types::Timestamptz, _>(now)
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(client_ip.as_deref())
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(user_agent.as_deref())
-        .execute(&mut db_conn)
-        .map_err(|e| format!("Failed to update tracking record: {}", e))?;
-
-    debug!("Updated email read status: tracking_id={}", tracking_id);
-    Ok(())
-}
-
 pub async fn get_tracking_status(
-    Path(tracking_id): Path<String>,
     State(state): State<Arc<AppState>>,
-) -> Result<Json<ApiResponse<TrackingStatusResponse>>, EmailError> {
-    let tracking_uuid = Uuid::parse_str(&tracking_id).map_err(|_| EmailError("Invalid tracking ID".to_string()))?;
-
+    headers: HeaderMap,
+    Path(tracking_id): Path<String>,
+) -> Result<Json<ApiResponse<TrackingStatusResponse>>, TrackingError> {
+    let user_id = extract_user_from_session(&headers).map_err(|_| unauthenticated())?;
+    let tracking_uuid =
+        Uuid::parse_str(&tracking_id).map_err(|_| forbidden())?;
     let pool = state.pool.clone();
-    let result = tokio::task::spawn_blocking(move || get_tracking_record(pool, tracking_uuid))
+    let record = tokio::task::spawn_blocking(move || get_tracking_record(pool, user_id, tracking_uuid))
         .await
-        .map_err(|e| EmailError(format!("Task join error: {}", e)))?
-        .map_err(EmailError)?;
-
-    Ok(Json(ApiResponse { success: true, data: Some(result), message: None }))
+        .map_err(|error| {
+            log::warn!("Tracking status task failed: {error}");
+            TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking lookup failed")
+        })?
+        .map_err(|error| {
+            log::warn!("Tracking status query failed: {error}");
+            forbidden()
+        })?;
+    botlog::safe_info!("Mail tracking status lookup authorised");
+    Ok(Json(ApiResponse { success: true, data: Some(record), message: None }))
 }
 
-fn get_tracking_record(pool: Arc<crate::models::DbPool>, tracking_id: Uuid) -> Result<TrackingStatusResponse, String> {
-    let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-
+pub(crate) fn get_tracking_record(
+    pool: Arc<crate::models::DbPool>,
+    user_id: Uuid,
+    tracking_id: Uuid,
+) -> Result<TrackingStatusResponse, String> {
+    let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
     #[derive(QueryableByName)]
-    struct TrackingRow {
+    struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         tracking_id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -187,64 +381,125 @@ fn get_tracking_record(pool: Arc<crate::models::DbPool>, tracking_id: Uuid) -> R
         subject: String,
         #[diesel(sql_type = diesel::sql_types::Timestamptz)]
         sent_at: DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Bool)]
-        is_read: bool,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
         read_at: Option<DateTime<Utc>>,
         #[diesel(sql_type = diesel::sql_types::Integer)]
         read_count: i32,
+        #[diesel(sql_type = diesel::sql_types::Integer)]
+        eligible_read_count: i32,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+        last_activity_at: Option<DateTime<Utc>>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+        revoked_at: Option<DateTime<Utc>>,
     }
-
-    let row: TrackingRow = diesel::sql_query(
-        r"SELECT tracking_id, to_email, subject, sent_at, is_read, read_at, read_count
-        FROM sent_email_tracking WHERE tracking_id = $1"
+    let row: Row = diesel::sql_query(
+        "SELECT t.tracking_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
+                t.eligible_read_count, t.last_activity_at, t.revoked_at \
+         FROM sent_email_tracking t \
+         JOIN user_email_accounts a ON a.id = t.account_id \
+         WHERE t.tracking_id = $1 AND a.user_id = $2 AND a.is_active = true",
     )
-        .bind::<diesel::sql_types::Uuid, _>(tracking_id)
-        .get_result(&mut db_conn)
-        .map_err(|e| format!("Tracking record not found: {}", e))?;
-
-    Ok(TrackingStatusResponse {
-        tracking_id: row.tracking_id.to_string(), to_email: row.to_email,
-        subject: row.subject, sent_at: row.sent_at.to_rfc3339(),
-        is_read: row.is_read, read_at: row.read_at.map(|dt| dt.to_rfc3339()),
+    .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .get_result(&mut conn)
+    .map_err(|error| format!("Tracking record not found: {error}"))?;
+    Ok(status_from_row(TrackingFacts {
+        tracking_id: row.tracking_id,
+        to_email: row.to_email,
+        subject: row.subject,
+        sent_at: row.sent_at,
+        read_at: row.read_at,
         read_count: row.read_count,
-    })
+        eligible_read_count: row.eligible_read_count,
+        last_activity_at: row.last_activity_at,
+        revoked_at: row.revoked_at,
+    }))
+}
+
+struct TrackingFacts {
+    tracking_id: Uuid,
+    to_email: String,
+    subject: String,
+    sent_at: DateTime<Utc>,
+    read_at: Option<DateTime<Utc>>,
+    read_count: i32,
+    eligible_read_count: i32,
+    last_activity_at: Option<DateTime<Utc>>,
+    revoked_at: Option<DateTime<Utc>>,
+}
+
+fn status_from_row(facts: TrackingFacts) -> TrackingStatusResponse {
+    let summary = estimate(i64::from(facts.read_count), i64::from(facts.eligible_read_count));
+    TrackingStatusResponse {
+        tracking_id: facts.tracking_id.to_string(),
+        to_email: facts.to_email,
+        subject: facts.subject,
+        sent_at: facts.sent_at.to_rfc3339(),
+        is_read: facts.eligible_read_count > 0,
+        read_at: facts.read_at.map(|at| at.to_rfc3339()),
+        read_count: facts.read_count,
+        eligible_read_count: facts.eligible_read_count,
+        estimated_opens: summary.estimated_opens,
+        unknown_loads: summary.unknown_loads,
+        confidence: summary.confidence,
+        uncertain: summary.uncertain,
+        last_activity_at: facts.last_activity_at.map(|at| at.to_rfc3339()),
+        expires_at: Some(
+            (facts.sent_at + chrono::Duration::days(TOKEN_TTL_DAYS)).to_rfc3339(),
+        ),
+        revoked_at: facts.revoked_at.map(|at| at.to_rfc3339()),
+    }
 }
 
 pub async fn list_sent_emails_tracking(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Query(query): Query<ListTrackingQuery>,
-) -> Result<Json<ApiResponse<Vec<TrackingStatusResponse>>>, EmailError> {
+) -> Result<Json<ApiResponse<Vec<TrackingStatusResponse>>>, TrackingError> {
+    let user_id = extract_user_from_session(&headers).map_err(|_| unauthenticated())?;
     let pool = state.pool.clone();
-    let result = tokio::task::spawn_blocking(move || list_tracking_records(pool, query))
+    let records = tokio::task::spawn_blocking(move || list_tracking_records(pool, user_id, query))
         .await
-        .map_err(|e| EmailError(format!("Task join error: {}", e)))?
-        .map_err(EmailError)?;
-
-    Ok(Json(ApiResponse { success: true, data: Some(result), message: None }))
+        .map_err(|error| {
+            log::warn!("Tracking list task failed: {error}");
+            TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking list failed")
+        })?
+        .map_err(|error| {
+            log::warn!("Tracking list query failed: {error}");
+            TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking list failed")
+        })?;
+    botlog::safe_info!("Mail tracking list lookup authorised");
+    Ok(Json(ApiResponse { success: true, data: Some(records), message: None }))
 }
 
-/// The account filter, LIMIT and OFFSET are bound in that order. Keeping the
-/// SQL in one place lets the offline guard verify the placeholder count.
+/// Kept as one string so the offline guard can verify the bind order (#3029).
 pub(crate) fn tracking_list_sql(read_filter: &str) -> String {
     format!(
-        "SELECT tracking_id, to_email, subject, sent_at, is_read, read_at, read_count \
-         FROM sent_email_tracking \
-         WHERE (account_id = $1 OR $1 = '00000000-0000-0000-0000-000000000000'::uuid){read_filter} \
-         ORDER BY sent_at DESC LIMIT $2 OFFSET $3"
+        "SELECT t.tracking_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
+                t.eligible_read_count, t.last_activity_at, t.revoked_at \
+         FROM sent_email_tracking t \
+         JOIN user_email_accounts a ON a.id = t.account_id \
+         WHERE a.user_id = $1 AND a.is_active = true{read_filter} \
+         ORDER BY t.sent_at DESC LIMIT $2 OFFSET $3"
     )
 }
 
-fn list_tracking_records(
+pub(crate) fn list_tracking_records(
     pool: Arc<crate::models::DbPool>,
+    user_id: Uuid,
     query: ListTrackingQuery,
 ) -> Result<Vec<TrackingStatusResponse>, String> {
-    let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-    let limit = query.limit.unwrap_or(50);
-    let offset = query.offset.unwrap_or(0);
-
+    let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
+    let limit = query.limit.unwrap_or(50).clamp(1, 200);
+    let offset = query.offset.unwrap_or(0).max(0);
+    let read_filter = match query.filter.as_deref() {
+        Some("read") => " AND t.is_read = true",
+        Some("unread") => " AND t.is_read = false",
+        Some("unknown") => " AND t.eligible_read_count = 0 AND t.read_count > 0",
+        _ => "",
+    };
     #[derive(QueryableByName)]
-    struct TrackingRow {
+    struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         tracking_id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -253,85 +508,219 @@ fn list_tracking_records(
         subject: String,
         #[diesel(sql_type = diesel::sql_types::Timestamptz)]
         sent_at: DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Bool)]
-        is_read: bool,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
         read_at: Option<DateTime<Utc>>,
         #[diesel(sql_type = diesel::sql_types::Integer)]
         read_count: i32,
+        #[diesel(sql_type = diesel::sql_types::Integer)]
+        eligible_read_count: i32,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+        last_activity_at: Option<DateTime<Utc>>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+        revoked_at: Option<DateTime<Utc>>,
     }
-
-    // The query has three placeholders: $1 is the account filter, $2/$3 are
-    // LIMIT/OFFSET. Binding only two values made Postgres compare the LIMIT
-    // bigint with `account_id` and answer HTTP 500 (#3029). A nil UUID is the
-    // explicit "no account filter" sentinel instead of an extra SQL variant.
-    let account_id = query
-        .account_id
-        .as_deref()
-        .and_then(|value| Uuid::parse_str(value).ok())
-        .unwrap_or_else(Uuid::nil);
-    let read_filter = match query.filter.as_deref() {
-        Some("read") => " AND is_read = true",
-        Some("unread") => " AND is_read = false",
-        _ => "",
-    };
-    let base_query = tracking_list_sql(read_filter);
-
-    let rows: Vec<TrackingRow> = diesel::sql_query(base_query)
-        .bind::<diesel::sql_types::Uuid, _>(account_id)
+    let rows: Vec<Row> = diesel::sql_query(tracking_list_sql(read_filter))
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
         .bind::<diesel::sql_types::BigInt, _>(limit)
         .bind::<diesel::sql_types::BigInt, _>(offset)
-        .load(&mut db_conn)
-        .map_err(|e| format!("Query failed: {}", e))?;
-
-    Ok(rows.into_iter().map(|row| TrackingStatusResponse {
-        tracking_id: row.tracking_id.to_string(), to_email: row.to_email,
-        subject: row.subject, sent_at: row.sent_at.to_rfc3339(),
-        is_read: row.is_read, read_at: row.read_at.map(|dt| dt.to_rfc3339()),
-        read_count: row.read_count,
-    }).collect())
+        .load(&mut conn)
+        .map_err(|error| format!("Query failed: {error}"))?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            status_from_row(TrackingFacts {
+                tracking_id: row.tracking_id,
+                to_email: row.to_email,
+                subject: row.subject,
+                sent_at: row.sent_at,
+                read_at: row.read_at,
+                read_count: row.read_count,
+                eligible_read_count: row.eligible_read_count,
+                last_activity_at: row.last_activity_at,
+                revoked_at: row.revoked_at,
+            })
+        })
+        .collect())
 }
 
 pub async fn get_tracking_stats(
     State(state): State<Arc<AppState>>,
-) -> Result<Json<ApiResponse<TrackingStatsResponse>>, EmailError> {
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<TrackingStatsResponse>>, TrackingError> {
+    let user_id = extract_user_from_session(&headers).map_err(|_| unauthenticated())?;
     let pool = state.pool.clone();
-    let result = tokio::task::spawn_blocking(move || calculate_tracking_stats(pool))
+    let stats = tokio::task::spawn_blocking(move || calculate_tracking_stats(pool, user_id))
         .await
-        .map_err(|e| EmailError(format!("Task join error: {}", e)))?
-        .map_err(EmailError)?;
-
-    Ok(Json(ApiResponse { success: true, data: Some(result), message: None }))
+        .map_err(|error| {
+            log::warn!("Tracking stats task failed: {error}");
+            TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking stats failed")
+        })?
+        .map_err(|error| {
+            log::warn!("Tracking stats query failed: {error}");
+            TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking stats failed")
+        })?;
+    Ok(Json(ApiResponse { success: true, data: Some(stats), message: None }))
 }
 
-fn calculate_tracking_stats(pool: Arc<crate::models::DbPool>) -> Result<TrackingStatsResponse, String> {
-    let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-
+fn calculate_tracking_stats(
+    pool: Arc<crate::models::DbPool>,
+    user_id: Uuid,
+) -> Result<TrackingStatsResponse, String> {
+    let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
     #[derive(QueryableByName)]
     struct StatsRow {
         #[diesel(sql_type = diesel::sql_types::BigInt)]
         total_sent: i64,
         #[diesel(sql_type = diesel::sql_types::BigInt)]
         total_read: i64,
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        total_estimated: i64,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
         avg_time_hours: Option<f64>,
     }
-
     let stats: StatsRow = diesel::sql_query(
-        r"SELECT COUNT(*) as total_sent,
-        COUNT(*) FILTER (WHERE is_read = true) as total_read,
-        AVG(EXTRACT(EPOCH FROM (read_at - sent_at)) / 3600) FILTER (WHERE is_read = true) as avg_time_hours
-        FROM sent_email_tracking"
+        "SELECT COUNT(*) AS total_sent, \
+                COUNT(*) FILTER (WHERE t.is_read = true) AS total_read, \
+                COALESCE(SUM(t.eligible_read_count), 0) AS total_estimated, \
+                AVG(EXTRACT(EPOCH FROM (t.read_at - t.sent_at)) / 3600) \
+                    FILTER (WHERE t.is_read = true) AS avg_time_hours \
+         FROM sent_email_tracking t \
+         JOIN user_email_accounts a ON a.id = t.account_id \
+         WHERE a.user_id = $1 AND a.is_active = true",
     )
-        .get_result(&mut db_conn)
-        .map_err(|e| format!("Stats query failed: {}", e))?;
-
-    let read_rate = if stats.total_sent > 0 { (stats.total_read as f64 / stats.total_sent as f64) * 100.0 } else { 0.0 };
-
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .get_result(&mut conn)
+    .map_err(|error| format!("Stats query failed: {error}"))?;
+    let read_rate = if stats.total_sent > 0 {
+        (stats.total_read as f64 / stats.total_sent as f64) * 100.0
+    } else {
+        0.0
+    };
     Ok(TrackingStatsResponse {
-        total_sent: stats.total_sent, total_read: stats.total_read,
-        read_rate, avg_time_to_read_hours: stats.avg_time_hours,
+        total_sent: stats.total_sent,
+        total_read: stats.total_read,
+        read_rate,
+        avg_time_to_read_hours: stats.avg_time_hours,
+        estimated_opens: stats.total_estimated,
+        uncertain: true,
     })
+}
+
+/// Administrator preview: says whether the origin is usable and shows the
+/// shape of the URL with a placeholder token, never a real one.
+pub async fn preview_tracking(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<TrackingPreviewResponse>>, TrackingError> {
+    extract_user_from_session(&headers).map_err(|_| unauthenticated())?;
+    let origin = configured_origin(&state);
+    let mode = (state.secrets_provider)("email-tracking-mode")
+        .unwrap_or_else(|_| "off".to_string());
+    let mut blockers: Vec<String> = Vec::new();
+    if origin.is_none() {
+        blockers.push("The public HTTPS origin is not configured.".to_string());
+    }
+    if !tracking_enabled(&state, None) {
+        blockers.push("The read-tracking feature is switched off.".to_string());
+    }
+    if !mode.trim().eq_ignore_ascii_case("opt-in") {
+        blockers.push("The deployment does not allow the per-message choice.".to_string());
+    }
+    let sample = origin.as_deref().map(|value| {
+        pixel_url(value, "00000000-0000-0000-0000-000000000000")
+    });
+    Ok(Json(ApiResponse {
+        success: true,
+        data: Some(TrackingPreviewResponse {
+            enabled: blockers.is_empty(),
+            origin,
+            mode,
+            sample_url: sample,
+            blockers,
+        }),
+        message: None,
+    }))
+}
+
+pub async fn revoke_tracking(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(tracking_id): Path<String>,
+) -> Result<Json<ApiResponse<()>>, TrackingError> {
+    let user_id = extract_user_from_session(&headers).map_err(|_| unauthenticated())?;
+    let tracking_uuid = Uuid::parse_str(&tracking_id).map_err(|_| forbidden())?;
+    let pool = state.pool.clone();
+    let affected = tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
+        diesel::sql_query(
+            "UPDATE sent_email_tracking t SET revoked_at = NOW(), updated_at = NOW() \
+             FROM user_email_accounts a \
+             WHERE t.tracking_id = $1 AND a.id = t.account_id AND a.user_id = $2 \
+               AND t.revoked_at IS NULL",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(tracking_uuid)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .execute(&mut conn)
+        .map_err(|error| format!("revoke failed: {error}"))
+    })
+    .await
+    .map_err(|error| {
+        log::warn!("Tracking revoke task failed: {error}");
+        TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking revoke failed")
+    })?
+    .map_err(|error| {
+        log::warn!("Tracking revoke query failed: {error}");
+        TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking revoke failed")
+    })?;
+    if affected == 0 {
+        return Err(forbidden());
+    }
+    botlog::safe_info!("Mail tracking token revoked");
+    Ok(Json(ApiResponse { success: true, data: None, message: None }))
+}
+
+pub async fn delete_tracking(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(tracking_id): Path<String>,
+) -> Result<Json<ApiResponse<()>>, TrackingError> {
+    let user_id = extract_user_from_session(&headers).map_err(|_| unauthenticated())?;
+    let tracking_uuid = Uuid::parse_str(&tracking_id).map_err(|_| forbidden())?;
+    let pool = state.pool.clone();
+    let affected = tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
+        let deleted = diesel::sql_query(
+            "DELETE FROM sent_email_tracking t USING user_email_accounts a \
+             WHERE t.tracking_id = $1 AND a.id = t.account_id AND a.user_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(tracking_uuid)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .execute(&mut conn)
+        .map_err(|error| format!("delete failed: {error}"))?;
+        if deleted > 0 {
+            // The retained events go with the record; nothing survives a
+            // deletion the sender asked for.
+            diesel::sql_query("DELETE FROM sent_email_tracking_events WHERE tracking_id = $1")
+                .bind::<diesel::sql_types::Uuid, _>(tracking_uuid)
+                .execute(&mut conn)
+                .map_err(|error| format!("event delete failed: {error}"))?;
+        }
+        Ok::<_, String>(deleted)
+    })
+    .await
+    .map_err(|error| {
+        log::warn!("Tracking delete task failed: {error}");
+        TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking delete failed")
+    })?
+    .map_err(|error| {
+        log::warn!("Tracking delete query failed: {error}");
+        TrackingError(StatusCode::INTERNAL_SERVER_ERROR, "Tracking delete failed")
+    })?;
+    if affected == 0 {
+        return Err(forbidden());
+    }
+    botlog::safe_info!("Mail tracking record deleted");
+    Ok(Json(ApiResponse { success: true, data: None, message: None }))
 }
 
 pub async fn get_latest_email(State(_state): State<Arc<AppState>>) -> Result<Json<serde_json::Value>, EmailError> {
@@ -346,7 +735,14 @@ pub async fn track_click(
     Path((campaign_id, email)): Path<(String, String)>,
     State(_state): State<Arc<AppState>>,
 ) -> Result<Json<serde_json::Value>, EmailError> {
-    info!("Click tracked - Campaign: {}, Email: {}", campaign_id, email);
+    // Campaign clicks are not read receipts; keep the endpoint but do not log
+    // the address or link it to an open (#3468). Only the path lengths are
+    // recorded so a malformed route stays diagnosable.
+    log::debug!(
+        "Campaign click recorded (campaign={} chars, address={} chars)",
+        campaign_id.len(),
+        email.len()
+    );
     Ok(Json(serde_json::json!({ "success": true, "message": "Click tracked successfully" })))
 }
 

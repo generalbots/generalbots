@@ -198,8 +198,7 @@ fn a_redirect_to_a_private_target_is_refused() {
         "gopher://example.com/",
         "//localhost/secret",
     ] {
-        let err = validate_redirect_target(&base, location)
-            .expect_err("redirect must be refused");
+        let err = validate_redirect_target(&base, location).expect_err("redirect must be refused");
         assert!(
             matches!(
                 err.kind(),
@@ -218,7 +217,8 @@ fn a_redirect_to_another_public_url_is_allowed() {
     let base = url("https://example.com/start");
     let next = validate_redirect_target(&base, "/moved?x=1").expect("relative redirect");
     assert_eq!(next.as_str(), "https://example.com/moved?x=1");
-    let absolute = validate_redirect_target(&base, "https://cdn.example.net/asset").expect("absolute");
+    let absolute =
+        validate_redirect_target(&base, "https://cdn.example.net/asset").expect("absolute");
     assert_eq!(absolute.host_str(), Some("cdn.example.net"));
 }
 
@@ -252,9 +252,12 @@ async fn fetch_refuses_a_loopback_target_before_connecting() {
 
 #[tokio::test]
 async fn fetch_refuses_a_metadata_target() {
-    let err = fetch_user_url("http://169.254.169.254/latest/meta-data/", &FetchPolicy::default())
-        .await
-        .expect_err("metadata must be refused");
+    let err = fetch_user_url(
+        "http://169.254.169.254/latest/meta-data/",
+        &FetchPolicy::default(),
+    )
+    .await
+    .expect_err("metadata must be refused");
     assert_eq!(err.kind(), SsrfErrorKind::BlockedAddress);
 }
 

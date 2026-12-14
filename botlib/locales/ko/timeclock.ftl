@@ -28,3 +28,18 @@ timeclock-employee-placeholder = 직원 UUID
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = 아직 기록이 없습니다
 timeclock-state-empty-desc = 출근을 기록하면 이 대시보드에 하루 근무, 초과 근무, 승인이 표시됩니다.
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = 다음 출퇴근 기록
+timeclock-punch-in = 출근 기록
+timeclock-punch-out = 퇴근 기록
+timeclock-break-start = 휴게 시작
+timeclock-break-end = 휴게 종료
+timeclock-worked-today = 오늘 근무 시간
+timeclock-break-today = 오늘 휴게 시간
+timeclock-day-state = 오늘 상태
+timeclock-day-open = 근무 중
+timeclock-day-closed = 퇴근 완료
+timeclock-timeline-title = 하루 타임라인
+timeclock-timeline-empty = 오늘 기록이 아직 없습니다.
+timeclock-select-employee = 다음 기록을 보려면 직원을 선택하세요.

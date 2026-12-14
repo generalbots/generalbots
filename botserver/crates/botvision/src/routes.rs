@@ -7,8 +7,13 @@ use botsecurity_core::upload_policy::{body_limit, UploadClass};
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     // A scan is a large payload, so the layout routes carry the shared
     // knowledge-base budget (50 MB) instead of the default 2 MB body limit.
+    // `analyze` receives the image base64-encoded in a JSON body, so the
+    // decoded 10 MiB ceiling needs the knowledge-base body budget.
     Router::new()
-        .route("/api/vision/analyze", post(handlers::analyze_image))
+        .route(
+            "/api/vision/analyze",
+            post(handlers::analyze_image).layer(body_limit(UploadClass::KnowledgeBase)),
+        )
         .route("/api/vision/history", get(handlers::list_history))
         .route(
             "/api/vision/layout",

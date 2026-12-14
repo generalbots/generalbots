@@ -1,4 +1,3 @@
-
 use axum::extract::{Extension, Path, Query};
 use axum::http::StatusCode;
 use axum::routing::get;
@@ -10,7 +9,6 @@ use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 use crate::metering::{LimitRow, UsageSummary, VMeteringRef};
 use crate::rbac::ProjectRbac;
-
 
 #[derive(Debug, Serialize)]
 pub struct MeteringResponse {

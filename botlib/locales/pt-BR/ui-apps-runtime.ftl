@@ -978,3 +978,167 @@ hr-review-reason-required = Informe um motivo antes de salvar.
 hr-review-vacancy-required = Escolha uma vaga para avançar este candidato.
 hr-review-saved = Revisão salva.
 hr-review-failed = Não foi possível salvar a revisão.
+
+# #3376 — Message Templates moved into Campaigns.
+templates-edit = Editar modelo
+templates-save-changes = Salvar alterações
+templates-use-in-campaign = Usar na campanha
+templates-loading = Carregando modelos…
+templates-load-failed = Não foi possível carregar os modelos de mensagem. Verifique a conexão e tente novamente.
+templates-no-match = Nenhum modelo corresponde a este filtro ou pesquisa.
+templates-clear-search-hint = Limpe a pesquisa ou escolha outro canal.
+templates-name-required = O nome do modelo é obrigatório
+templates-saving = Salvando…
+templates-save-failed = Não foi possível salvar o modelo: { $reason }
+templates-delete-failed = Não foi possível excluir o modelo: { $reason }
+templates-delete-confirm = Excluir este modelo?
+templates-copy-suffix = (Cópia)
+templates-duplicate-failed = Não foi possível duplicar o modelo: { $reason }
+templates-invalid-json = Arquivo JSON inválido
+templates-import-failed = Não foi possível importar o arquivo: { $reason }
+templates-body-label = Corpo
+templates-variable-hint = Use {{variable}} para personalização
+templates-unnamed = Sem nome
+templates-moved-to-campaigns = Os modelos de mensagem foram movidos para Campanhas.
+templates-open-in-campaigns = Abrir em Campanhas
+templates-channel-email = E-mail
+templates-channel-whatsapp = WhatsApp
+templates-channel-social = Social
+templates-empty-catalog = Nenhum modelo de mensagem ainda — crie o primeiro.
+templates-unknown-variable = [variável]
+
+# #3614 — prévia do impacto antes que uma alteração de modelo alcance mensagens agendadas.
+templates-impact-title = Mensagens agendadas afetadas
+templates-impact-summary = { $count } mensagem(ns) agendada(s) ainda usa(m) este modelo. Salvar a alteração atualiza o que elas enviarão.
+templates-impact-checking = Verificando mensagens agendadas afetadas…
+templates-impact-failed = Não foi possível verificar as mensagens agendadas afetadas: { $reason }
+templates-impact-confirm = Salvar e atualizar { $count } mensagem(ns)
+templates-impact-cancel = Continuar editando
+templates-impact-unscheduled = Sem data de envio definida
+templates-impact-status = Status
+templates-impact-channel = Canal
+templates-impact-scheduled-for = Agendada para
+
+# #3593 — nomes de grade, contagem de resultados e direção da ordenação
+table-result-count = { $count } resultados
+table-result-count-one = 1 resultado
+table-no-results = Nenhum resultado
+table-sort-ascending = Classificado por { $column }, crescente
+table-sort-descending = Classificado por { $column }, decrescente
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.
+
+# #3474 — campaign audience, validation and contextual Chat.
+campaigns-audience-title = Público
+campaigns-audience-all = Todos os contatos elegíveis
+campaigns-audience-all-source = Todos os contatos
+campaigns-audience-eligible = elegíveis
+campaigns-audience-suppressed = excluídos por consentimento
+campaigns-audience-sample = Prévia de destinatários
+campaigns-audience-pick-list = Escolha uma lista para calcular as exclusões com exatidão.
+campaigns-audience-calculating = Calculando público…
+campaigns-audience-ready = Elegibilidade recalculada: {eligible} elegíveis, {excluded} excluídos.
+campaigns-audience-denied = Sem autorização para pré-visualizar este público. O agendamento continua bloqueado.
+campaigns-audience-unavailable = A prévia do público não está disponível. O agendamento continua bloqueado até voltar.
+campaigns-audience-load-failed = As listas não estão disponíveis. Não é possível mostrar as contagens.
+campaigns-audience-no-matches = Nenhum destinatário elegível corresponde a este público.
+campaigns-validation-content = Adicione conteúdo à mensagem antes de agendar.
+campaigns-validation-denied = Prévia do público negada; o agendamento não é permitido.
+campaigns-validation-unavailable = Não foi possível verificar a elegibilidade; o agendamento não é permitido.
+campaigns-validation-approval = A aprovação está desatualizada para esta revisão.
+campaigns-validation-name = Dê um nome à campanha antes de salvar.
+campaigns-approval-stale = Esta revisão não corresponde mais à aprovação registrada. Solicite uma nova revisão antes de agendar.
+campaigns-chat-question = Explique as exclusões e sugira um assunto mais claro.
+campaigns-chat-save-first = Salve a campanha uma vez para que o Chat receba uma referência de revisão.
+campaigns-chat-campaign = Campanha
+campaigns-chat-audience = Público: {eligible} elegíveis, {excluded} excluídos por consentimento.
+campaigns-saving = Salvando…
+campaigns-save-failed = Não foi possível salvar a campanha: {message}. Seu rascunho continua aqui.
+campaigns-load-failed = Não foi possível carregar esta campanha. O rascunho não mudou.
+campaigns-run-confirm = Executar esta campanha agora?
+campaigns-run-started = A campanha está em execução.
+campaigns-run-failed = Não foi possível iniciar a campanha: {message}.
+campaigns-publish-desc = Disparo de {name} ({channel}). Teste e envio real permanecem separados.
+campaigns-no-lists = Sem listas
+campaigns-lists-error = Listas indisponíveis
+campaigns-pick-list = Escolha uma lista de destinatários.
+campaigns-pick-channel = Escolha pelo menos um canal.
+campaigns-live-ack = Este é um envio real, não um teste.
+campaigns-live-note = A prévia no editor é a única superfície de teste; publicar envia para a lista selecionada.
+campaigns-live-ack-required = Confirme que é um envio real antes de publicar.
+campaigns-review-requested = Revisão solicitada.
+campaigns-approval-recorded = Decisão de aprovação registrada.
+campaigns-delete-confirm = Excluir esta campanha permanentemente?
+campaigns-deleted = Campanha excluída.
+campaigns-delete-failed = Falha ao excluir a campanha: {message}
+campaigns-list-created = Lista criada.
+campaigns-list-deleted = Lista excluída.
+campaigns-delete-list-hint = Confirme na área de trabalho.
+campaigns-preview-subject-empty = Assunto não definido
+campaigns-preview-message-empty = Sua mensagem aparecerá aqui
+campaigns-preview-caption-empty = Sua legenda aparecerá aqui
+campaigns-preview-post-empty = Sua publicação aparecerá aqui
+campaigns-preview-sms-empty = Seu SMS aparecerá aqui
+campaigns-preview-brand = @sua.marca
+campaigns-preview-page = Sua página
+campaigns-preview-generated-image = Imagem gerada
+campaigns-sms-chars = caracteres
+campaigns-sms-split = caracteres — será dividido
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.
+campaigns-image-need-prompt = Descreva a imagem primeiro.
+campaigns-image-applied = Imagem gerada — aplicada automaticamente à prévia de {channel}.
+campaigns-image-regenerate-prompt = Novo prompt para esta imagem (regenerar)?
+campaigns-ai-need-input = Descreva o objetivo e o público primeiro.
+campaigns-ai-draft-ready = Rascunho de IA pronto — confira assunto e corpo, depois salve.
+campaigns-instagram-scheduled = Campanha do Instagram agendada (pipeline de conteúdo com IA).
+campaigns-instagram-failed = Falha na campanha do Instagram: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = Prévia ao vivo
+templates-sample-values = Valores sintéticos — nada é enviado
+templates-insert-at-caret = Inserir no cursor
+templates-ask = Perguntar por quê
+templates-ask-question = Sugira uma versão mais curta preservando todas as variáveis.
+templates-unresolved = Campos não resolvidos: {fields}
+templates-missing-count = {count} não resolvidos
+templates-dirty = Alterações não salvas
+templates-revision = Revisão {revision}
+templates-preview-empty = Nada para visualizar ainda.
+templates-context-revision = Revisão: {revision}
+templates-context-unresolved = Campos não resolvidos: {fields}
+templates-context-body = Corpo atual: {body}
+templates-access = Você não tem mais acesso a este modelo.
+templates-import-title = Importar
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

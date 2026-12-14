@@ -1,5 +1,5 @@
-events-title = Eventos
-events-subtitle = Flujo de eventos de Office, registro de entregas y automatizaciones nativas
+events-title = Flujo de eventos (Admin)
+events-subtitle = Consola de administrador: replay de mensajes no entregados, publicación de eventos y catálogo de eventos
 events-replay-title = Cartas muertas
 events-replay-desc = Repita una entrega fallida; la clave de idempotencia evita un segundo envío
 events-col-event = Evento
@@ -32,3 +32,34 @@ events-state-unavailable = El servicio de eventos no está disponible. La reentr
 events-replay-empty = No hay mensajes no entregados para reenviar.
 events-replay-denied = No autorizado para reenviar eventos. Consulta a un administrador.
 events-replay-unavailable = El servicio de reentrega no respondió. No se entregó nada; inténtalo de nuevo.
+
+events-stream-title = Inspector del flujo de eventos
+events-stream-desc = Eventos agrupados por referencia de correlación. La hora de ocurrencia y el estado de entrega se muestran por separado.
+events-pause = Pausar
+events-resume = Reanudar
+events-unread = {count} nuevos en pausa
+events-filter-label = Filtro
+events-filter-all = Todos los eventos
+events-timeline-aria = Línea de tiempo de eventos
+events-timeline-empty = Aún no hay eventos. Publique uno o espere una entrega.
+events-occurred = Ocurrió {time}
+events-occurs = Ocurrió a las
+events-enqueued = Entregado a la cola a las
+events-delivery-queued = En cola para suscriptores
+events-delivery-dead = Marcado como no entregable
+events-correlation = Referencia de correlación
+events-inspector-empty = Seleccione un evento para inspeccionarlo.
+events-subscription = Suscripción
+events-replay-now = Reenviar esta entrega
+events-replay-scope = Alcance: una entrega fallida de este inquilino, como máximo una vez. Seleccionar nunca reenvía.
+events-replay-scope-live = Este evento no falló, no hay nada que reenviar.
+events-chat-question = Explique el fallo de entrega y las siguientes comprobaciones seguras.
+events-chat-context = Evento {type} ({id}), estado {status}. Sin payload, cabeceras ni direcciones.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Conectando al flujo de eventos…
+events-stream-unavailable = El flujo de eventos no está disponible. Reintenta o publica un evento para reconectar.
+events-stream-retry = Reintentar
+events-stream-retry-aria = Reintentar el flujo de eventos
+events-chat-denied = Chat necesita una sesión de administrador para este evento.
+events-chat-gone = Este evento ya no está en la línea de tiempo. Selecciónalo de nuevo para preguntar.

@@ -42,7 +42,9 @@ impl DlpManager {
     }
 
     pub fn redact_content(&self, content: &str, matches: &[DlpMatch]) -> String {
-        Self::redact_with(content, matches, |m| m.data_type.redaction_pattern().to_string())
+        Self::redact_with(content, matches, |m| {
+            m.data_type.redaction_pattern().to_string()
+        })
     }
 
     pub fn partial_redact_content(&self, content: &str, matches: &[DlpMatch]) -> String {
@@ -72,8 +74,8 @@ impl DlpManager {
         pattern: &str,
         data_type: SensitiveDataType,
     ) -> Result<()> {
-        let regex = crate::re_cache::dynamic(pattern)
-            .ok_or_else(|| anyhow!("Invalid regex pattern"))?;
+        let regex =
+            crate::re_cache::dynamic(pattern).ok_or_else(|| anyhow!("Invalid regex pattern"))?;
 
         let mut patterns = self.custom_patterns.write().await;
         patterns.push((name.to_string(), regex, data_type));
@@ -113,11 +115,7 @@ impl DlpManager {
         violations.push(violation);
     }
 
-    pub async fn get_violations(
-        &self,
-        limit: usize,
-        user_id: Option<Uuid>,
-    ) -> Vec<DlpViolation> {
+    pub async fn get_violations(&self, limit: usize, user_id: Option<Uuid>) -> Vec<DlpViolation> {
         let violations = self.violations.read().await;
 
         let filtered: Vec<DlpViolation> = if let Some(uid) = user_id {

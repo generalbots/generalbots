@@ -156,10 +156,7 @@ pub(super) fn llm_error(
 /// #3279 — queued / admitted status while the local engine's admission gate
 /// holds this turn. A turn that is only waiting for a slot is never shown as
 /// generating.
-pub(super) fn queue_status(
-    turn: &LlmTurn<'_>,
-    notice: &botllm::admission::QueueNotice,
-) -> Value {
+pub(super) fn queue_status(turn: &LlmTurn<'_>, notice: &botllm::admission::QueueNotice) -> Value {
     let (queued, depth, waited_ms) = match notice {
         botllm::admission::QueueNotice::Waiting { depth, .. } => (true, *depth, 0),
         botllm::admission::QueueNotice::Admitted { waited_ms, .. } => (false, 0, *waited_ms),

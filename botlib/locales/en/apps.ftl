@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = Clock Widget
-app-clock-widget-desc = Desktop clock widget showing local time and date.
 app-vibe-name = Vibe
 app-vibe-desc = Generative agentic workspace for building and running assistants.
 app-automations-name = Automations
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = Know your customer verification workflows.
 app-fraud-name = Anti-Fraud
 app-fraud-desc = Fraud detection and governance.
-app-compliance-name = Compliance
-app-compliance-desc = Compliance scanning, audit log and evidence.
 app-tax-name = Tax
 app-tax-desc = Brazilian tax documents: NF-e, NFS-e and CT-e.
 app-social-name = Social
@@ -108,8 +104,6 @@ app-clock-name = Clock
 app-clock-desc = Local time and date with timezone-aware display.
 app-calculator-name = Calculator
 app-calculator-desc = Basic and scientific calculator with unit conversion and history.
-app-concierge-name = Concierge
-app-concierge-desc = AI concierge: natural-language goal execution across every app.
 app-notes-name = Sticky Notes
 app-notes-desc = Colorful sticky notes that persist on the desktop.
 app-photos-name = Photos
@@ -125,6 +119,11 @@ app-recycle-desc = Restore or permanently delete trashed files from Drive.
 timer-mode-focus = Focus
 timer-mode-short-break = Short Break
 timer-mode-long-break = Long Break
+
+# Timer transitions (#3547)
+timer-transition-complete = {from} complete — {to} is ready
+timer-transition-away = {from} finished while you were away — {to} is ready
+timer-ready-hint = Tap Start when you are ready.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Scientific
@@ -172,6 +171,24 @@ clock-tab-stopwatch = Stopwatch
 clock-tab-timer = Timer
 weather-search-prompt = Search for a city to see current conditions.
 
+# weather search failure states (#3548)
+weather-searching = Searching…
+weather-locating = Locating…
+weather-search-failed = Couldn't find “{ $city }”.
+weather-keeping-last = Still showing the last confirmed forecast for { $city }.
+weather-keeping-last-plain = Still showing the last confirmed forecast.
+weather-stale-notice = As of { $time } — couldn't refresh.
+weather-time-earlier = an earlier visit
+weather-offline-hint = Try again later or search another city.
+weather-location-unavailable = Location unavailable — { $reason }.
+weather-location-timeout = location lookup timed out
+weather-location-denied = the browser denied or could not find your location
+weather-location-hint = type a city name
+weather-week-empty = No week forecast available.
+weather-day-fallback = Day { $day }
+weather-conditions-fallback = Current conditions
+weather-current-location = Current location
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Loading objectives...
 
@@ -215,13 +232,10 @@ canvas-loading = Loading canvas…
 canvas-unavailable = Canvas unavailable
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 Compliance
 
 # semantic i18n key (#2542)
-concierge-title = Concierge
 
 # semantic i18n key (#2542)
-concierge-description = Describe what you want — I'll plan it and open the right apps.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = Save to Drive
@@ -1216,7 +1230,6 @@ retail-placeholder-branch-name = Downtown
 retail-placeholder-discount = e.g. 10% or R$20
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = e.g. prepare a XRM report, schedule a meeting, check the weather…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = Enter URL or search...
@@ -1320,8 +1333,8 @@ notes-empty-action = Create your first note
 timer-time-up = Time's up! Take a break.
 app-preview-name = Preview
 app-preview-desc = Preview content before publishing.
-app-events-name = Events
-app-events-desc = Manage events and schedules.
+app-events-name = Event stream (Admin)
+app-events-desc = Admin event stream: dead-letter queue, replay results and event publishing.
 app-notepad-name = Notepad
 app-notepad-desc = Take notes stored locally per user.
 
@@ -1553,6 +1566,9 @@ timeclock-request-failed = Could not send the request: {error}
 # #3362 — audit fixes
 plan-status-sync-failed = Sync failed — kept on this device only
 o365-connect = Connect
+o365-connecting = Connecting to o365...
+o365-redirecting = Redirecting to Microsoft to authorize…
+o365-not-configured = Microsoft 365 is not configured for this deployment yet.
 o365-disconnect = Disconnect
 pos-tax-rate = Tax rate (%)
 
@@ -1570,3 +1586,345 @@ brazil-validator-nfe-key = NFe key
 brazil-service-unavailable = The tax service did not answer. Nothing was submitted.
 canvas-boot-error = Canvas could not start.
 canvas-retry = Retry
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = App removed
+app-removed-concierge = Concierge was removed. Ask the assistant in Chat to plan a goal.
+app-removed-compliance = Compliance was removed. Audit data stays available to the server features that use it.
+app-admin-only-title = Administrator only
+app-admin-only-body = This console is available to administrator accounts only.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Time zone help
+clock-ask-title = Time zone help
+clock-ask-question = How do I change the time zone shown in Clock, and how do I read the offset versus my local time?
+clock-ask-context = Clock · {mode}
+clock-chat-unavailable = Chat is not available here. Open Chat from the desktop to ask about time zones.
+clock-lap = Lap {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Purpose: sign the document shown here to confirm you have reviewed it.
+kyc-signature-instructions = Draw your signature inside the box or use the keyboard. Your signature is attached only to the document revision shown in the review step.
+kyc-signature-status-label = Signing status
+kyc-signature-status-ready = Ready — no signature recorded yet.
+kyc-signature-status-drawing = Draft in progress — nothing submitted.
+kyc-signature-status-review = Review required — confirm the exact document revision before signing.
+kyc-signature-status-submitting = Submitting signature…
+kyc-signature-status-submitted = Signature submitted successfully.
+kyc-signature-status-error = Nothing was submitted. Your draft is preserved; check the connection and try again.
+kyc-signature-status-restored = Draft restored for this document — nothing submitted.
+kyc-signature-keyboard-help = Keyboard signing: focus the pad, move with the arrow keys, press Space or Enter to add a point, Escape to end a stroke, and Backspace to undo.
+kyc-signature-alt-summary = Approved alternative or assisted signing
+kyc-signature-alt-body = If policy permits an approved alternative, use the method your compliance team provides. Typing a name here is not a signature and never lowers identity assurance. If you cannot draw or use the keyboard, request assisted signing; the document stays unsigned until the approved method is completed.
+kyc-signature-review-title = Review before signing
+kyc-signature-review-hint = Confirm that this is the exact revision you intend to sign. Submitting records your signature against this revision.
+kyc-signature-review-document = Document
+kyc-signature-review-revision = Revision
+kyc-signature-review-signer = Signer
+kyc-signature-review-method = Method
+kyc-signature-review-confirm = I reviewed this exact document revision and confirm my signature.
+kyc-signature-review-back = Back to signing
+kyc-signature-review-submit = Confirm and sign
+kyc-signature-clear-confirm = Discard this signature draft? It has not been submitted.
+kyc-signature-leave-confirm = Close the signature pad? Your draft is kept and nothing is submitted.
+kyc-signature-draw-required = Add your signature before continuing to review.
+kyc-signature-no-document = No document is selected. Choose a document awaiting signature.
+kyc-signature-method-draw = Drawn
+kyc-signature-method-keyboard = Keyboard
+kyc-signature-method-mixed = Drawn and keyboard
+kyc-action-undo-signature = Undo
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = No calculations yet.
+calculator-edit-expression = Edit this expression
+calculator-insert-result = Insert result at the caret
+calculator-clear-entry = Clear entry
+calculator-invalid = That expression cannot be evaluated. Edit it and try again.
+calculator-explain = Explain
+calculator-explain-title = Explain this calculation
+calculator-explain-question = Can you explain how this calculation works?
+calculator-explain-context = Calculation: {label}
+calculator-chat-unavailable = Chat is not available here. Open Chat from the desktop to explain a calculation.
+
+# #3491-#3495: terminal find/tabs, preview siblings, memory review,
+# explorer destination preview/undo and editor change navigation.
+preview-toolbar-label = Preview navigation
+preview-previous = Previous
+preview-next = Next
+preview-fit = Fit
+preview-zoom-out = Zoom out
+preview-zoom-in = Zoom in
+preview-open-in-app = Open in app
+preview-position = { $index } of { $total }
+preview-single-file = 1 file
+preview-context-file = File: { $name }
+preview-ask-question = What can I do with this file?
+preview-stopped-watching = Stopped watching
+preview-up-to-date = Up to date
+preview-updated-watching = Updated · watching for changes
+preview-failed = Preview failed: { $error }
+preview-saving = Saving to Drive…
+preview-saved = Saved to Drive
+preview-save-failed = Save failed: { $error }
+preview-creating-link = Creating share link…
+preview-link-copied = Share link copied
+preview-link-manual = Link ready — copy it manually
+preview-link-ready = Link ready
+preview-share-failed = Share failed: { $error }
+preview-download-failed = Download failed: { $error }
+preview-open-app-failed = Could not open in an app.
+preview-open-app-unavailable = No app can open this file; download it instead.
+preview-loading = Loading…
+preview-load-failed = Could not load this file. Nothing from the previous file is shown.
+preview-fallback-open-after-download = Preview is not available for this type; download or open in an app.
+preview-no-link = no link
+memory-filter-source = Source
+memory-filter-all-sources = All sources
+memory-filter-date = Date
+memory-filter-any-date = Any date
+memory-filter-today = Today
+memory-filter-7d = Last 7 days
+memory-filter-30d = Last 30 days
+memory-filter-all-kinds = All
+memory-count-label = memories
+memory-load-failed = Could not load memories. This is not an empty list; try again.
+memory-empty-filtered = No memories match these filters.
+memory-detail-empty = Select a memory to review it.
+memory-detail-content-label = Memory content
+memory-before = Before
+memory-after = After
+memory-forget-explain = Forget removes this memory permanently. Other memories and your files are not affected.
+memory-forget-confirm = Forget this memory
+memory-load-error = Failed to load memories: { $error }
+memory-content-required = Content is required.
+memory-saved = Memory saved.
+memory-save-failed = Save failed: { $error }
+memory-saving = Saving…
+memory-export-failed = Export failed: { $error }
+memory-import-select-file = Select a JSON file first.
+memory-import-invalid-shape = Expected a JSON array or an object with an items array.
+memory-import-invalid-file = Invalid file: { $error }
+memory-import-failed = Import failed: { $error }
+memory-forgetting = Removing…
+memory-forgotten = Memory forgotten.
+memory-forget-failed = Could not forget this memory: { $error }
+memory-pin = Pin memory
+memory-unpin = Unpin memory
+memory-pin-failed = Pin failed: { $error }
+memory-ask-question = What can I do with the memory controls?
+memory-use-item-context = Use the selected memory as context
+memory-list-label = Memory list
+memory-detail-label = Memory detail
+memory-privacy-body = memories are scoped to your workspace branch. Private items are visible only to you; shared branch items are visible to members of the same workspace.
+memory-import-file-label = JSON file (array of objects with kind and content)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = Loading…
+o365-status-connected = Connected
+o365-status-empty = Connected · no results
+o365-status-denied = Permission denied
+o365-status-error = Could not load
+o365-status-uninitialized = Not checked yet
+o365-refresh-scope = Refresh this tab
+o365-permission-hint = Check that the workspace connection grants access to this service, then try again.
+o365-stat-files-folder = Files in this folder
+o365-help-setup = Help me set up this service
+o365-setup-title = Help me set up this service
+o365-setup-question = Help me set up this service and understand its permissions.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = Chat is not available here. Open Chat from the desktop for setup help.
+o365-status-not-connected = Not connected
+o365-status-not-configured = Not configured on this deployment
+o365-status-reconnect = Reconnect required
+o365-status-not-synced = Not synced by this deployment
+o365-status-unavailable = Unavailable
+o365-status-unknown = Status unavailable
+o365-items-count = { $count } items
+o365-services-title = Services
+o365-connect-hint = Connect the Microsoft account in Settings to sync this service.
+o365-connect-hint-sharepoint = Connect SharePoint from Drive › External; the Sites read grant is requested there.
+o365-reconnect-hint = The Microsoft grant expired or was revoked. Reconnect the account to resume syncing.
+o365-not-configured-hint = No Microsoft OAuth client is registered for this deployment. Ask an administrator.
+o365-sync-error-hint = The last sync did not finish. Try again, or reconnect the account.
+o365-sync-not-supported = This deployment does not sync this service. Only rows imported or created here are shown.
+o365-syncing = Syncing…
+o365-sync-failed = Sync did not complete. Check the connection and try again.
+o365-sync-complete = Sync complete.
+o365-sync-frequency-updated = Sync frequency updated.
+o365-sync-setting-not-applied = This setting is not available for this service.
+
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = Fill
+sheet-fill-copy = Copy
+sheet-fill-series = Series
+sheet-fill-protected = {count} protected
+sheet-fill-empty = Select a range first.
+sheet-fill-preview = {mode} to {range}
+sheet-fill-cells = {count} cells
+sheet-fill-applied = Filled {range}.
+sheet-fill-down-copy = Fill down · copy
+sheet-fill-down-series = Fill down · series
+sheet-fill-right-copy = Fill right · copy
+sheet-fill-right-series = Fill right · series
+sheet-fill-hint = Choose an option to preview the destination range.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Open
+store-action-enable = Enable
+store-action-request = Request access
+store-action-unavailable = Unavailable
+store-action-details = Details
+store-installs = {count} installs
+store-request-hint = This app is available on request. Ask an administrator to enable it for this account.
+store-unavailable-hint = This app cannot run in the current deployment.
+store-detail-category = Category
+store-detail-state = State
+store-detail-openable = Can open
+store-action-preview = Preview
+store-open-not-compiled = This build does not include the app.
+store-open-missing-component = This deployment installs no component the app needs.
+store-preview-opening = Opening a preview of {name}…
+store-detail-requires = Requires: {name}
+store-detail-commands = Available commands
+store-detail-no-commands = No command is published for this app.
+store-detail-ask = What can I do with this app?
+store-detail-ask-question = What can I do with this app, and which commands does it provide?
+store-detail-context = App: {name}
+store-chat-unavailable = Chat is not available here. Open Chat from the desktop to ask about this app.
+store-open-unavailable = This app has no launch route in the current deployment.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = Continue learning
+learn-app-resume = Resume
+learn-app-continue = Continue
+learn-app-start-course = Start Course
+learn-app-review = Review
+learn-app-completed = Completed
+learn-app-enrolled = Enrolled
+learn-app-continue-meta = {pct}% complete · {lessons} lessons · one next action
+learn-app-lessons = lessons
+learn-app-enrolled-count = enrolled
+learn-app-state-completed = Completed
+learn-app-state-enrolled = Enrolled
+learn-app-state-not-enrolled = Not enrolled
+learn-app-enroll-idempotent = You are already enrolled. This lesson keeps your confirmed progress.
+learn-app-enrolling = Enrolling…
+learn-app-enrolled-ok = Enrolled. Your progress will be saved as you complete lessons.
+learn-app-enroll-failed = Enrollment was not saved. Check your session and try again.
+learn-app-retry = Retry enrollment
+learn-app-explain-section = Explain this section
+learn-app-explain-question = Can you explain the main idea of this section?
+learn-app-explain-context = Lesson: {course} · overview
+learn-app-chat-unavailable = Chat is not available here. Open Chat from the desktop to explain a lesson section.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-days = days
+learn-app-minutes = min
+learn-app-no-courses = No Courses Available
+learn-app-check-back = Check back later for new content
+learn-app-no-certifications = No Certifications
+learn-app-complete-to-earn = Complete courses to earn certifications
+learn-app-earned = Earned
+learn-app-available = Available
+learn-app-earned-date = Earned: {date}
+learn-app-courses-in-progress = Courses In Progress
+learn-app-current-streak = Current Streak
+learn-app-longest-streak = Longest Streak
+learn-app-avg-session = Avg Session
+learn-app-continue-meta-lesson = {pct}% complete · lesson {lesson} of {lessons}
+learn-app-no-lessons = This course has no lessons yet.
+learn-app-course-outline = Course outline
+learn-app-lesson-of = Lesson {current} of {total}
+learn-app-features = Features
+learn-app-resume-lesson = Resume lesson {order}
+learn-app-enroll-first = Enroll to open a lesson and keep your progress.
+learn-app-opening-lesson = Opening lesson…
+learn-app-progress-error = Progress was not saved. Check your session and try again.
+learn-app-progress-saved = Progress saved.
+learn-app-saving-progress = Saving progress…
+learn-app-lesson-done = Lesson completed
+learn-app-mark-complete = Mark lesson complete
+learn-app-back-outline = Back to outline
+learn-app-course-completed = Course completed.
+learn-app-lesson-completed = Lesson completed. Progress: {pct}%.
+learn-app-explain-lesson-context = Lesson: {course} · {lesson}
+learn-app-draft-already = This draft is already open in the editor.
+learn-app-draft-open = Draft open: { $type }. Review the text before saving.
+learn-app-draft-choose = Choose a template to start a draft.
+learn-app-draft-canceled = Draft canceled. Your previous editor content was restored.
+learn-app-title-required = Enter a title before saving, publishing or asking AI.
+learn-app-ai-working = Creating an AI suggestion…
+learn-app-ai-review = Review the suggestion, then apply it if it helps.
+learn-app-ai-applied = Suggestion applied to the draft. Review it before saving.
+learn-app-saved-already = This draft was already saved.
+learn-app-draft-saved = Draft saved. You can continue editing.
+learn-app-published = Content published.
+learn-app-error-signin = Sign in to create or save learning content.
+learn-app-error-restricted = You do not have permission to author learning content. Ask an administrator for access.
+learn-app-error-request = The request could not be completed. Please try again.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Arrange
+notes-list-view = List view
+notes-hide-board = Hide board
+notes-show-board = Show board
+notes-board-hidden = The board is hidden. Your notes are still saved.
+notes-chat-task = Turn this note into a task draft
+notes-chat-question = Turn this note into a task draft. Show me the draft and ask before creating anything.
+notes-chat-context = Note: {text}
+notes-save-failed-note = Could not save the note starting “{text}”.
+notes-save-failed-more = {count} notes need attention.
+notes-board-view = Board view
+notes-undo-ready = Change applied. Undo is available.
+notes-undo-done = Change undone.
+notes-undo-empty = Nothing to undo.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = Help me break down a goal into concrete steps.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = Use suggestion
+learn-app-ai-assist-desc = Opens a reviewable draft. Nothing is sent until you choose AI Assist.
+learn-app-document-desc = Opens a blank document draft in the editor.
+learn-app-interactive-desc = Opens an interactive activity draft in the editor.
+learn-app-lesson-desc = Opens a blank lesson draft in the editor.
+learn-app-quiz-desc = Opens a blank quiz draft in the editor.
+learn-app-template-group = Content templates
+learn-app-video-desc = Opens a blank video draft in the editor.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Resume
+timer-skip = Skip
+timer-skip-title = Skip to the next interval
+timer-phase-active = Active phase: {mode}
+timer-expected-finish = Expected to finish at {time}
+timer-paused-at = Paused with {time} left
+timer-next-interval = Next interval: {mode} ({minutes} min)
+timer-mode-keep = Keep running
+timer-mode-switch = Switch
+timer-mode-switch-question = Switch to {mode}? The current {current} session will keep running until you choose Switch.
+timer-skipped = Skipped. Active phase: {mode}
+timer-plan-block = Plan a focus block
+timer-plan-title = Plan a focus block
+timer-plan-question = Help me plan a focus block and the breaks around it.
+timer-plan-context = {mode} · {minutes} min
+timer-chat-unavailable = Chat is not available here. Open Chat from the desktop to plan a focus block.

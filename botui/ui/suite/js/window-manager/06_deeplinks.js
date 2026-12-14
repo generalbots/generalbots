@@ -6,19 +6,81 @@
   var APPS_REGISTRY = WM.APPS_REGISTRY;
   var isPreviewId = WM.isPreviewId;
 
+  // #3378 — Preview is internal and contextual: the caller hands it the
+  // conversation and the file path it must render. The context aliases are
+  // normalized here so every caller (chat link, server command, stored pin
+  // migration or another app's file association) reaches the same window.
+  function isInternalSurface(appId) {
+    return !!(WM.isInternalAppId && WM.isInternalAppId(appId));
+  }
+  function normalizeContextParams(appId, params) {
+    if (appId !== "preview") return params || {};
+    var next = Object.assign({}, params || {});
+    if (!next.path && next.file) next.path = next.file;
+    if (!next.conversation && next.conversation_id) {
+      next.conversation = next.conversation_id;
+    }
+    return next;
+  }
+
   WM.defineMethods(WindowManager.prototype, {
   openDeepLink(appId, params, opts) {
     opts = opts || {};
-    if (appId === "admin") {
-      params = Object.assign({ view: "admin" }, params || {});
-      appId = "settings";
+    // #3555 — every entry point (deep link, restored `?app=` session, pinned
+    // item, search result) resolves through the one compatibility table
+    // before any window is opened or any request is issued.
+    const resolved = WM.resolveAppId ? WM.resolveAppId(appId, params, "deep-link") : null;
+    if (resolved) {
+      appId = resolved.id;
+      params = resolved.params;
     }
-    if (appId === "clockapp") {
-      appId = "clock";
+    // #3377/#3378/#3424/#3430/#3432 — removed registry ids keep resolving:
+    // aliases open the surface that replaced them, and an id with no
+    // replacement explains the removal in a normal window.
+    const removed = WM.REMOVED_APPS && WM.REMOVED_APPS[appId];
+    if (removed) {
+      const t = window.gbT ? window.gbT : function (k, f) { return f; };
+      this.closeStartMenu();
+      this.open(appId, t("app-removed-title", "App removed"), "", { ownerId: opts.ownerId || null });
+      const body = document.getElementById(`window-body-${appId}`);
+      if (body) {
+        this._injectBodyContent(appId,
+          '<div class="gb-state gb-state-empty" role="status" aria-live="polite"><p>' +
+          t(removed.key, removed.fallback) + "</p>" +
+          this._removedActionsHtml(removed, t) + "</div>");
+        this._bindRemovedActions(appId, removed, opts);
+      }
+      return;
     }
-    if (appId === "sales") {
-      params = Object.assign({ view: "quotes" }, params || {});
-      appId = "xrm";
+    const alias = WM.APP_ALIASES && WM.APP_ALIASES[appId];
+    if (alias) {
+      const aliasParams = WM.APP_ALIAS_PARAMS && WM.APP_ALIAS_PARAMS[appId];
+      params = Object.assign({}, aliasParams || {}, params || {});
+      appId = alias;
+    }
+    params = normalizeContextParams(appId, params);
+    // #3378 — an internal surface belongs to the window the user came from.
+    // Callers that do not name an owner (toast actions, server links) inherit
+    // the active window, so closing Preview returns focus to Chat/Drive/Mail.
+    if (isInternalSurface(appId) && (!opts.ownerId || opts.ownerId === appId)) {
+      const caller = this.activeWindowId;
+      if (caller && caller !== appId) {
+        opts = Object.assign({}, opts, { ownerId: caller });
+      }
+    }
+    // #3436 — administrator-only surfaces never open for another account.
+    if (typeof WM.isAdminAppId === "function" && WM.isAdminAppId(appId) &&
+        !(typeof WM.canSeeAdminApps === "function" && WM.canSeeAdminApps())) {
+      this.closeStartMenu();
+      this.open(appId, window.gbT ? window.gbT("app-admin-only-title", "Administrator only") : "Administrator only", "", { ownerId: opts.ownerId || null });
+      const deniedBody = document.getElementById(`window-body-${appId}`);
+      if (deniedBody) {
+        const t = window.gbT ? window.gbT : function (k, f) { return f; };
+        this._injectBodyContent(appId,
+          '<div class="gb-state gb-state-error" role="status" aria-live="polite"><p>' +
+          t("app-admin-only-body", "This console is available to administrator accounts only.") + "</p></div>");
+      }
+      return;
     }
     if (!window.GBPreviewMode.isOn() && isPreviewId(appId)) {
       this.offerPreviewApp(appId, params, opts);
@@ -35,7 +97,11 @@
         ? window.gbAppTitle(app)
         : app.title
       : appId;
-    const hxGet = app ? app.hxGet : `/suite/partials/${appId}.html`;
+    const hxGet = app
+      ? app.hxGet
+      : resolved && resolved.url
+        ? resolved.url
+        : `/suite/partials/${appId}.html`;
     this.closeStartMenu();
     const forceNew = opts.new === true;
     const targetId = forceNew ? `${appId}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}` : appId;
@@ -84,7 +150,58 @@
       t("auth-go-to-login", "Go to Login") + '</a></div>');
   },
 
+  // #3555 — a removed app offers a permitted destination (when one exists) and
+  // a dismissible explanation. No blank shell, no second request.
+  _removedActionsHtml(removed, t) {
+    t = t || function (k, f) { return f; };
+    const parts = [];
+    const target = removed && removed.destination;
+    if (target && target.app) {
+      const appTitle = t(target.titleKey || "app-chat-name", "Chat");
+      const label = target.actionKey
+        ? t(target.actionKey, "Plan in Chat")
+        : window["gbT"]
+          ? window["gbT"]("palette-open-app", "Open {app}", { app: appTitle })
+          : "Open " + appTitle;
+      parts.push('<button type="button" class="gb-btn gb-btn-primary" data-gb-removed-open="1">' +
+        label + "</button>");
+    }
+    parts.push('<button type="button" class="gb-btn" data-gb-removed-close="1">' +
+      t("action-close", "Close") + "</button>");
+    return '<p class="gb-state-actions">' + parts.join(" ") + "</p>";
+  },
+
+  _bindRemovedActions(appId, removed, opts) {
+    const body = document.getElementById(`window-body-${appId}`);
+    if (!body || typeof body.querySelector !== "function") return;
+    const closeBtn = body.querySelector("[data-gb-removed-close]");
+    if (closeBtn) closeBtn.addEventListener("click", () => this.close(appId));
+    const target = removed && removed.destination;
+    const openBtn = body.querySelector("[data-gb-removed-open]");
+    if (openBtn && target && target.app) {
+      openBtn.addEventListener("click", (event) => {
+        if (event && event.preventDefault) event.preventDefault();
+        this.close(appId);
+        if (target.handoff === "goal" && window.GBEntityChat &&
+            typeof window.GBEntityChat.planGoal === "function") {
+          // #3542 — the shared handoff inserts an editable draft, keeps the
+          // existing one and never calls the retired planner or sends a turn.
+          window.GBEntityChat.planGoal();
+          return;
+        }
+        this.openDeepLink(target.app, target.params || {}, { ownerId: opts.ownerId || null });
+      });
+    }
+  },
+
   offerPreviewApp(appId, params, opts) {
+    // #3378 — an internal surface (Preview) is contextual, never a
+    // Preview-mode discovery: a stale catalog entry must not turn its deep
+    // link into a modal that asks the user to enable Preview mode.
+    if (isInternalSurface(appId)) {
+      this.openDeepLink(appId, params, opts);
+      return;
+    }
     const openIt = () => {
       window.GBPreviewMode.set(true);
       if (window.WindowManager && typeof window.WindowManager.refreshAppsCatalog === "function") {
@@ -160,10 +277,9 @@
         onNo: onNo,
       });
     }
-    const ok = globalThis.confirm(String(message == null ? "" : message));
-    if (ok && onYes) onYes();
-    else if (!ok && onNo) onNo();
-    return Promise.resolve(ok);
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "deeplinks:confirm") : null;
+    if (onNo) onNo();
+    return Promise.resolve(false);
   },
 
   promptFloating(title, message, defaultValue, onOk) {
@@ -173,9 +289,9 @@
         onOk: onOk,
       });
     }
-    const value = globalThis.prompt(String(message || ""), String(defaultValue == null ? "" : defaultValue));
-    if (onOk) onOk(value == null ? null : String(value).trim());
-    return Promise.resolve(value);
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "deeplinks:prompt") : null;
+    if (onOk) onOk(null);
+    return Promise.resolve(null);
   },
 
   openIsolated(appId, params) {
@@ -226,6 +342,8 @@
         delete obj.snapLayout;
       }
     }
+    this._ensureWindowStyles(id);
+    this._syncWindowWidthState(id);
     this.focus(id);
   },
 

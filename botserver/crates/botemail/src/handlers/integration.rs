@@ -248,14 +248,15 @@ async fn call_llm_suggest_reply(_email_id: Uuid, context: Option<&str>) -> Resul
 }
 
 pub async fn handle_refine_draft(
-    State(_state): State<Arc<AppState>>,
+    State(state): State<Arc<AppState>>,
     Json(req): Json<RefineDraftRequest>,
 ) -> Result<Json<RefineDraftResponse>, StatusCode> {
-    let refined = match call_llm_refine(&req.draft, &req.instruction).await {
-        Ok(r) => r,
-        Err(_) => format!("{}\n\n[AI refinement unavailable: {}]", req.draft, req.instruction),
-    };
-    Ok(Json(RefineDraftResponse { draft: refined }))
+    // #3485 — the reviewable tone edit lives in its own service so quoted
+    // replies, signatures, links and facts are masked before the model call.
+    let refined = crate::tone_service::rewrite(&state, req)
+        .await
+        .map_err(|refusal| refusal.status())?;
+    Ok(Json(refined))
 }
 
 #[derive(Debug, Deserialize)]
@@ -356,34 +357,6 @@ fn generate_meeting_reply_draft(
             req.subject
         )
     }
-}
-
-async fn call_llm_refine(draft: &str, instruction: &str) -> Result<String, String> {
-    let llm_url = match std::env::var("BOT_EMAIL_LLM_URL") {
-        Ok(u) if !u.is_empty() => u,
-        _ => return Err("no LLM URL".into()),
-    };
-
-    let prompt = format!(
-        "Refine o seguinte rascunho de email conforme a instrucao.\n\
-         Instrucao: {}\nRascunho:\n{}\n\nResponda apenas com o rascunho refinado, sem explicacoes.",
-        instruction, draft
-    );
-
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build().map_err(|e| e.to_string())?;
-
-    let resp = client.post(&llm_url)
-        .header("Content-Type", "application/json")
-        .json(&serde_json::json!({
-            "model": std::env::var("BOT_EMAIL_LLM_MODEL").unwrap_or_else(|_| "default".into()),
-            "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": 500,
-        }))
-        .send().await.map_err(|e| e.to_string())?;
-
-    resp.text().await.map_err(|e| e.to_string())
 }
 
 fn capitalize(s: &str) -> String {

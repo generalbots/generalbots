@@ -15,6 +15,7 @@ async function init() {
     bindNavigation();
     bindViewToggle();
     bindDragAndDrop();
+    bindDriveMove();
     bindContextMenu();
     bindKeyboardShortcuts();
     bindUploadButton();
@@ -133,6 +134,12 @@ window.DriveModule = {
     deleteItem: deleteItem,
     deleteSelected: deleteSelected,
     renameItem: renameItem,
+    moveSelected: moveSelected,
+    moveItem: moveItem,
+    getCurrentPath: function () { return currentPath; },
+    getCurrentBucket: function () { return currentBucket; },
+    getCurrentScope: function () { return currentScope; },
+    getEffectiveBucket: getEffectiveBucket,
     createFolder: createFolder,
     copyToClipboard: copyToClipboard,
     cutToClipboard: cutToClipboard,

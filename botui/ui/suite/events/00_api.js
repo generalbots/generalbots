@@ -2,6 +2,9 @@
 (function (window) {
   "use strict";
   var NS = (window.GBEvents = window.GBEvents || {});
+  // Wire status values, never rendered text.
+  var STATUS_LIVE = "live";
+  var STATUS_UNAVAILABLE = "unavailable";
 
   function token() {
     if (typeof window.getGBAccessToken === "function") {
@@ -63,27 +66,41 @@
   function streamUrl(types) {
     var scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     var host = window.location.port === "3000" ? "localhost:8080" : window.location.host;
-    var query = "?types=" + encodeURIComponent(types || "sheets.exported");
+    // #3475 — "" subscribes to every type (the admin timeline); an omitted
+    // argument keeps the historical sheet.exported default.
+    var selected = types === undefined ? "sheets.exported" : types;
+    var query = "?types=" + encodeURIComponent(selected);
     var bearer = token();
     if (bearer) query += "&access_token=" + encodeURIComponent(bearer);
     return scheme + "//" + host + "/ws/events" + query;
   }
 
-  function openStream(types, onEnvelope) {
+  // #3475 — the administrator inspector reports its own connection state, so
+  // the socket exposes an optional status callback. Filtered consumers
+  // (ApiQueue) keep the #2503 automation-status fallback.
+  function openStream(types, onEnvelope, options) {
+    var opts = options || {};
     var socket;
     try {
       socket = new WebSocket(streamUrl(types));
     } catch (error) {
+      if (typeof opts.onStatus === "function") opts.onStatus(STATUS_UNAVAILABLE);
       return function () {};
     }
     var streamFailed = false;
     var intentionalClose = false;
     var fallback = "An unexpected error occurred. Please try again.";
+    function notify(status) {
+      if (intentionalClose) return;
+      if (typeof opts.onStatus === "function") opts.onStatus(status);
+    }
     function reportStreamFailure() {
       if (streamFailed || intentionalClose) return;
       streamFailed = true;
       var app = document.getElementById("events-app");
       if (app) app.dataset.source = "stream-error";
+      notify(STATUS_UNAVAILABLE);
+      if (typeof opts.onStatus === "function") return;
       var status = document.getElementById("events-automation-status");
       if (status) {
         status.textContent = typeof window.gbT === "function"
@@ -91,6 +108,7 @@
           : fallback;
       }
     }
+    socket.onopen = function () { notify(STATUS_LIVE); };
     socket.onmessage = function (message) {
       var envelope;
       try {
@@ -188,6 +206,9 @@
     publish: publish,
     streamUrl: streamUrl,
     openStream: openStream,
+    openAllStream: function (onEnvelope, onStatus) {
+      return openStream("", onEnvelope, { onStatus: onStatus });
+    },
     ApiDelivery: ApiDelivery,
     ApiQueue: ApiQueue
   };

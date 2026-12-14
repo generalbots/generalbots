@@ -24,8 +24,8 @@ pub struct OriginValidator {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::allow_origin::*;
+    use super::*;
 
     #[test]
     fn test_default_config() {
@@ -81,7 +81,9 @@ mod tests {
     #[test]
     fn test_add_header() {
         let config = CorsConfig::new().add_header("X-Custom-Header");
-        assert!(config.allowed_headers.contains(&"X-Custom-Header".to_string()));
+        assert!(config
+            .allowed_headers
+            .contains(&"X-Custom-Header".to_string()));
     }
 
     #[test]
@@ -128,7 +130,10 @@ mod tests {
     #[test]
     fn test_extract_host() {
         assert_eq!(extract_host("https://example.com"), Some("example.com"));
-        assert_eq!(extract_host("https://example.com:8443"), Some("example.com"));
+        assert_eq!(
+            extract_host("https://example.com:8443"),
+            Some("example.com")
+        );
         assert_eq!(extract_host(""), Some("localhost"));
         assert_eq!(extract_host("invalid"), None);
     }

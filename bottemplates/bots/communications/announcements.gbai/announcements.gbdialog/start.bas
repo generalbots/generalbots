@@ -15,7 +15,7 @@ ADD SUGGESTION "auxiliom" AS "bot-suggest-auxiliom-services"
 ADD SUGGESTION "toolbix" AS "bot-suggest-toolbix-features"
 ADD SUGGESTION "toolbix" AS "bot-suggest-toolbix-for-business"
 
-ADD TOOL "change-subject"
+USE TOOL "change-subject"
 
 TALK resume1
 TALK "Ask me about any announcement or circular."

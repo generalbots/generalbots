@@ -117,6 +117,9 @@ pub fn configure_collab_routes() -> Router<Arc<AppState>> {
         // subscription routes from `api::push` keep their own namespace.
         .route("/api/notifications", get(list_notifications))
         .route("/api/notifications/read", post(mark_notifications_read))
+        .route("/api/notifications/unread", post(mark_notifications_unread))
+        .route("/api/notifications/acted", post(mark_notifications_acted))
+        .route("/api/notifications/clear", post(clear_notifications))
         .route("/api/collab/links", get(list_links).post(create_link))
         // #2452 — registration order matters: axum matches paths in insertion
         // order, so the static inventory path must precede `/:token` or "all"

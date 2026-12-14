@@ -9,15 +9,17 @@
 //!
 //! Idempotency has two halves:
 //!   * the ledger slot is unique, so a replayed checkpoint can never become a
-//!     second proposal;
-//!   * every applied check-in carries `goal-run:<run>:<slot>` in its note and
-//!     the apply transaction holds an advisory lock on that marker, so a
+//!     second proposal, and an applied slot also records its `checkin_source`
+//!     on the ledger row;
+//!   * every applied check-in starts with `goal-run:<run>:<slot>` and the apply
+//!     transaction holds an advisory lock on that whole-token marker, so a
 //!     retried or double-clicked approval answers `already_applied` instead of
 //!     moving the key result twice.
 //!
 //! Corrections and reversals are new rows, never edits: the history keeps the
 //! approval (`review`), the correction (`review_correction`) and the reversal
-//! (`review_reversal`) next to the original auto/manual check-ins.
+//! (`review_reversal`) next to the original auto/manual check-ins. A reviewed
+//! or corrected approval and an automatic check-in can all be reversed.
 //!
 //! Split so no file reaches the 450-line limit: `types` (rows and JSON),
 //! `scope` (reads that validate the tenant/branch), `apply` and `reverse`.
@@ -31,6 +33,7 @@ pub use apply::{apply_autotask_outcome, ApplyBody};
 pub use reverse::{reverse_autotask_outcome, ReverseBody};
 
 use super::*;
+use scope as outcome_scope;
 use serde_json::{json, Value};
 
 /// Source of an owner-approved AutoTask outcome.
@@ -43,6 +46,18 @@ pub const CHECKIN_SOURCE_REVERSAL: &str = "review_reversal";
 /// Stable marker that makes one ledger slot one applied check-in.
 pub(crate) fn marker(run_id: &str, slot: i64) -> String {
     format!("goal-run:{run_id}:{slot}")
+}
+
+/// Whether the applied check-ins already carry this ledger slot's marker.
+///
+/// A note starts with `goal-run:<run>:<slot>` and continues with prose, so the
+/// comparison uses the first whitespace-delimited token. An exact token also
+/// keeps slot `3` from matching slot `30` (#3375).
+fn note_has_marker(notes: &[String], run_id: &str, slot: i64) -> bool {
+    let marker_text = marker(run_id, slot);
+    notes
+        .iter()
+        .any(|note| note.split_whitespace().next() == Some(marker_text.as_str()))
 }
 
 /// `GET /api/goals/key-results/:id/autotask` — everything the review needs.
@@ -60,26 +75,31 @@ pub async fn get_autotask_outcome(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        let scope = scope::load_scope(&mut conn, org_id, branch_id, key_result)?
+        let scope = outcome_scope::load_scope(&mut conn, org_id, branch_id, key_result)?
             .ok_or_else(|| GoalsError::NotFound(key_result.to_string()))?;
-        let run = scope::load_run(&mut conn, key_result)?;
+        let run = outcome_scope::load_run(&mut conn, key_result)?;
         let checkpoints = match &run {
-            Some(run) => scope::load_checkpoints(&mut conn, &run.id)?,
+            Some(run) => outcome_scope::load_checkpoints(&mut conn, &run.id)?,
             None => Vec::new(),
         };
-        let history = scope::load_history(&mut conn, key_result)?;
-        let applied: Vec<String> = history
+        let history = outcome_scope::load_history(&mut conn, key_result)?;
+        let applied = outcome_scope::load_applied_notes(&mut conn, key_result)?;
+        let reversed: std::collections::HashSet<String> = history
             .iter()
-            .filter_map(|row| row.note.clone())
+            .filter(|row| row.source == CHECKIN_SOURCE_REVERSAL)
+            .filter_map(|row| row.note.as_deref())
+            .filter_map(|note| note.strip_prefix("reversal-of:"))
+            .filter_map(|rest| rest.split_whitespace().next())
+            .map(str::to_string)
             .collect();
         let proposal = checkpoints.iter().find(|checkpoint| {
             checkpoint.outcome == "succeeded"
                 && checkpoint.finished_at.is_some()
                 && checkpoint.value.is_some()
                 && checkpoint.checkin_source.is_none()
-                && run.as_ref().map_or(false, |run| {
-                    !applied.contains(&marker(&run.id, checkpoint.slot))
-                })
+                && run
+                    .as_ref()
+                    .map_or(false, |run| !note_has_marker(&applied, &run.id, checkpoint.slot))
         });
         let task = match &run {
             Some(run) if run.status == "paused" && run.reason.as_deref() == Some("failure_limit") => {
@@ -100,10 +120,11 @@ pub async fn get_autotask_outcome(
         let evidence: Vec<Value> = checkpoints
             .iter()
             .map(|checkpoint| {
-                let applied_marker = run
-                    .as_ref()
-                    .map(|run| applied.contains(&marker(&run.id, checkpoint.slot)))
-                    .unwrap_or(false);
+                let applied_marker = checkpoint.checkin_source.is_some()
+                    || run
+                        .as_ref()
+                        .map(|run| note_has_marker(&applied, &run.id, checkpoint.slot))
+                        .unwrap_or(false);
                 json!({
                     "slot": checkpoint.slot,
                     "started_at": checkpoint.started_at,
@@ -140,6 +161,7 @@ pub async fn get_autotask_outcome(
                     "new_value": row.new_value,
                     "note": row.note,
                     "source": row.source,
+                    "reversed": reversed.contains(&row.id.to_string()),
                     "created_at": row.created_at,
                 })
             })
@@ -177,4 +199,28 @@ pub async fn get_autotask_outcome(
     .map_err(|error| GoalsError::Database(error.to_string()))??;
 
     Ok(Json(payload))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replayed_ledger_slot_matches_the_marker_inside_the_note() {
+        let notes = vec![
+            "goal-run:run-1:3 reviewed AutoTask outcome: ok".to_string(),
+            "goal-run:run-1:4 auto check-in (restock)".to_string(),
+        ];
+        assert!(note_has_marker(&notes, "run-1", 3));
+        assert!(note_has_marker(&notes, "run-1", 4));
+        assert!(!note_has_marker(&notes, "run-1", 5));
+        assert!(!note_has_marker(&notes, "run-2", 3));
+    }
+
+    #[test]
+    fn slot_number_is_a_whole_token_not_a_prefix() {
+        let notes = vec!["goal-run:run-1:30 reviewed AutoTask outcome: ok".to_string()];
+        assert!(!note_has_marker(&notes, "run-1", 3));
+        assert!(note_has_marker(&notes, "run-1", 30));
+    }
 }

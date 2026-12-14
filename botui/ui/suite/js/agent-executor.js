@@ -1,67 +1,25 @@
 "use strict";
 
+/* #3542 — the Concierge wrapper and its retired planner call are gone. A goal
+ * is now handed to Chat as an editable draft; this module only keeps the old
+ * `gb-agent-execute` event and `openApp` entry point working. */
 const AgentExecutor = (() => {
-  let executing = false;
-
-  function init() {
-    window.addEventListener("gb-agent-execute", (e) => {
-      if (e.detail && e.detail.goal) execute(e.detail.goal);
-    });
-  }
-
   function execute(goal) {
-    if (!goal || executing) return;
-    executing = true;
-    notify("Concierge", "Planning: “" + goal.substring(0, 80) + "”…", "info");
-    fetch("/api/agent/plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ goal: goal }),
-    })
-      .then((r) => r.json())
-      .then((plan) => {
-        const steps = (plan && plan.steps) || [];
-        if (!steps.length) {
-          notify("Concierge", "No steps found for that goal.", "warning");
-          executing = false;
-          return;
-        }
-        notify("Concierge", "Executing " + steps.length + " step" + (steps.length > 1 ? "s" : "") + "…", "info");
-        runSteps(steps, 0);
-      })
-      .catch(() => {
-        notify("Concierge", "Planning failed — is the API reachable?", "error");
-        executing = false;
-      });
-  }
-
-  function runSteps(steps, i) {
-    if (i >= steps.length) {
-      notify("Concierge", "Goal complete.", "success");
-      executing = false;
+    if (!goal) return;
+    if (window.GBEntityChat && typeof window.GBEntityChat.planGoal === "function") {
+      window.GBEntityChat.planGoal(goal);
       return;
     }
-    const step = steps[i];
-    openApp(step.app, step.title || step.action || step.app, step.params || "");
-    setTimeout(() => runSteps(steps, i + 1), 700);
+    notify(t("chat-plan-goal-unavailable",
+      "Goal planning is unavailable in Chat right now. Your draft was kept."), "warning");
   }
 
   function openApp(appId, title, params) {
     const app = (window.APPS_REGISTRY || []).find((a) => a.id === appId);
     if (!app) {
-      notify("Concierge", "App “" + appId + "” is not installed.", "warning");
+      notify(t("app-not-installed", "That app is not installed."), "warning");
       return;
     }
-    if (window.AgentControl) {
-      window.AgentControl.gate(app.id, "open", title || app.title, function () {
-        doOpen(app, title, params);
-      });
-      return;
-    }
-    doOpen(app, title, params);
-  }
-
-  function doOpen(app, title, params) {
     if (window.WindowManager) {
       window.WindowManager.open(app.id, title || app.title, "");
       const qs = params ? encodeURIComponent(params) + "&" : "";
@@ -80,12 +38,19 @@ const AgentExecutor = (() => {
     }
   }
 
-  function notify(title, msg, kind) {
-    if (window.GBToasts) {
-      window.GBToasts.show(title, msg, kind);
-    } else {
-      gbLog.debug("[" + title + "] " + msg);
-    }
+  function t(key, fallback) {
+    return window.gbT ? window.gbT(key, fallback) : fallback;
+  }
+
+  function notify(message, kind) {
+    if (window.GBToasts) window.GBToasts.show(t("chat-title", "Chat"), message, kind);
+    else if (window.gbLogError) window.gbLogError(new Error(message), "agent-executor");
+  }
+
+  function init() {
+    window.addEventListener("gb-agent-execute", (event) => {
+      if (event.detail && event.detail.goal) execute(event.detail.goal);
+    });
   }
 
   return { init, execute, openApp };

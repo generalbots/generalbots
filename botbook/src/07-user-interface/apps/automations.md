@@ -16,6 +16,14 @@ Automations is the suite's scheduler. It runs an agent on a cron schedule and de
 | **Run dashboard** | Each schedule lists its runs and their outcomes, refreshed on demand |
 | **Delivery channels** | Results are delivered to a channel rather than only shown in the app |
 
+Selecting **Inspect** on a run opens its history beside the board: the run path
+highlights each step with its duration, skipped steps and a redacted error, and
+lists the tool and delivery steps whose side effects would repeat. **Preview
+this run** is local only — it sends nothing and records no external action.
+Targeted retry has no server endpoint, so the action is shown disabled with that
+explanation instead of starting a duplicate run. **Explain this failed step**
+opens Chat with a run-and-step context (`automations/automations-runs.js`).
+
 A typical entry is a recurring report — an inventory digest, a nightly summary, a periodic check — expressed once and then left to run.
 
 ## Opening it

@@ -182,6 +182,14 @@ chat-empty-title = 开始对话
 chat-empty-desc = 在下方输入消息，或选择机器人给出的建议。
 chat-empty-action = 写第一条消息
 
+chat-empty-plan = 规划目标
+chat-plan-goal-title = 规划目标
+chat-plan-goal-context = 目标规划
+chat-plan-goal-prompt = 帮我拆分一个目标
+chat-plan-goal-question = 我们要拆分哪个目标？
+chat-plan-goal-open = 在 Chat 中规划
+chat-plan-goal-unavailable = 目前无法在 Chat 中规划目标。草稿已保留.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -538,3 +546,30 @@ chat-drive-parity-copy-link = 复制链接
 chat-oauth-connected = 提供商已成功连接。
 chat-oauth-not-completed = 提供商连接未完成。
 chat-oauth-retry = 重试
+
+# #3465 — 将当前选择交给聊天，不自动发送，也不丢失草稿
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = 移除上下文
+selection-context-announce = 已添加上下文：{ $title }。你的草稿已保留。
+selection-context-cleared = 已移除上下文。
+selection-prefill-line = [上下文：{ $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = 文本
+selection-type-item = 项目
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = 询问此消息
+chat-ask-about-context = 关于 {author}：“{excerpt}”
+chat-ask-about-unavailable = 此消息已不可用。
+chat-ask-about-audience = 受众：{audience}
+chat-ask-about-jump = 跳回消息
+chat-ask-about-remove = 移除引用
+chat-ask-about-insert = 插入问题
+chat-ask-about-removed = 已移除引用。
+chat-ask-about-added = 已添加引用。你的草稿已保留。
+chat-ask-about-reply = 已添加回复引用。你的草稿已保留。
+chat-ask-about-question = 这条消息是什么意思？
+chat-reply = 回复
+chat-you = 你
+chat-assistant = 助手
+chat-this-conversation = 此对话
+chat-message = 消息

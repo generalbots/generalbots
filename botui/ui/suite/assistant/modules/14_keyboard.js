@@ -34,6 +34,8 @@
         var tag = (e.target.tagName || "").toLowerCase();
         var isInput = tag === "input" || tag === "textarea" || e.target.isContentEditable;
 
+        if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { dialog: true, editor: true })) { return; }
+
         if (isMod(e) && e.shiftKey && e.key.toUpperCase() === "O") {
             e.preventDefault();
             var btn = document.getElementById("gbNewChat");

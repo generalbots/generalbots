@@ -83,6 +83,18 @@
     banner.setAttribute("data-tone", "info");
   }
 
+  function renderChangeSummary() {
+    var host = document.querySelector("[data-dryrun-changes]");
+    if (!host) return;
+    var changes = M.mapping && typeof M.mapping.changes === "function"
+      ? M.mapping.changes()
+      : { added: [], changed: [], cleared: [], skipped: [], unresolved: [], total: 0 };
+    host.textContent = M.mappingReview && typeof M.mappingReview.changeText === "function"
+      ? M.mappingReview.changeText(changes)
+      : "";
+    host.setAttribute("data-tone", changes.total || changes.unresolved.length ? "warn" : "ok");
+  }
+
   function renderEstimate() {
     var host = document.querySelector("[data-dryrun-estimate]");
     var signature = document.querySelector("[data-report-signature]");
@@ -227,6 +239,9 @@
       accept.appendChild(button);
       action.appendChild(accept);
     }
+    if (M.mappingReview && typeof M.mappingReview.explainButton === "function") {
+      action.appendChild(M.mappingReview.explainButton(conflict, "dryrun"));
+    }
     row.appendChild(action);
     return row;
   }
@@ -279,6 +294,10 @@
         if (table.reason) {
           row.appendChild(M.el("span", "gb-mig-sub", table.reason));
         }
+        if (table.status !== "ok" && M.mappingReview &&
+            typeof M.mappingReview.explainButton === "function") {
+          row.appendChild(M.mappingReview.explainButton({ class: "warning" }, "dryrun"));
+        }
         host.appendChild(row);
       });
       return;
@@ -297,6 +316,7 @@
   function render() {
     setStatePill();
     setBanner();
+    renderChangeSummary();
     renderEstimate();
     renderConflicts();
   }
@@ -305,6 +325,9 @@
     state.dryRun.result = payload || null;
     var ready = payload && (payload.go === true || payload.status === "ready");
     state.dryRun.status = ready ? "ready" : "blocked";
+    state.dryRun.mode = "dry-run";
+    state.dryRun.kind = payload && payload.kind ? payload.kind : "dry-run";
+    state.dryRun.verified = false;
     state.dryRun.mapVersionAtRun = state.mapping.version;
     state.dryRun.snapshotIdAtRun = state.inventory.snapshotId;
     render();

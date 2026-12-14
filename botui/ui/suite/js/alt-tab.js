@@ -61,6 +61,7 @@ const AltTab = (() => {
 
   document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("keydown", (e) => {
+      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { editor: true })) return;
       if (e.altKey && e.key === "Tab") {
         e.preventDefault();
         if (!active) open(); else next();

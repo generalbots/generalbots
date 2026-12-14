@@ -66,7 +66,9 @@ fn extract_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
 /// Email allowed by the `rbac` policy? The allowlist is stored as a
 /// comma-separated list; entries are compared case-insensitively after trim.
 fn email_allowed(allowed: &str, email: &str) -> bool {
-    allowed.split(',').any(|e| e.trim().eq_ignore_ascii_case(email))
+    allowed
+        .split(',')
+        .any(|e| e.trim().eq_ignore_ascii_case(email))
 }
 
 async fn authorize(
@@ -101,7 +103,10 @@ pub async fn domain_auth(
     Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Response {
-    let domain = match params.get("domain").and_then(|d| ProjectDomains::validate_domain(d).ok()) {
+    let domain = match params
+        .get("domain")
+        .and_then(|d| ProjectDomains::validate_domain(d).ok())
+    {
         Some(d) => d,
         None => {
             return (StatusCode::BAD_REQUEST, "missing or invalid 'domain'").into_response();
@@ -135,11 +140,7 @@ pub async fn domain_auth(
 
     let Some(tok) = token else {
         let dest = format!("https://{domain}/");
-        let redirect = format!(
-            "{}/?redirect={}",
-            login_url(),
-            urlencode(&dest)
-        );
+        let redirect = format!("{}/?redirect={}", login_url(), urlencode(&dest));
         log::info!("domain-auth: {domain} unauthenticated → login");
         return Redirect::to(&redirect).into_response();
     };

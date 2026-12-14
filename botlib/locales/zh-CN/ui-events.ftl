@@ -1,5 +1,5 @@
-events-title = 事件
-events-subtitle = Office 事件流、投递台账与原生自动化
+events-title = 事件流（管理员）
+events-subtitle = 管理员控制台：死信重放、事件发布和事件目录
 events-replay-title = 死信
 events-replay-desc = 重放失败的投递；幂等键防止重复发送
 events-col-event = 事件
@@ -32,3 +32,34 @@ events-state-unavailable = 事件服务不可用，恢复前重放保持禁用�
 events-replay-empty = 没有可重放的死信事件。
 events-replay-denied = 无权重放事件，请联系管理员。
 events-replay-unavailable = 重放服务无响应，未投递任何内容 — 请重试。
+
+events-stream-title = 事件流检查器
+events-stream-desc = 按关联参考分组显示事件。发生时间与投递状态分开显示。
+events-pause = 暂停
+events-resume = 继续
+events-unread = 暂停期间新增 {count} 条
+events-filter-label = 筛选
+events-filter-all = 所有事件
+events-timeline-aria = 事件时间线
+events-timeline-empty = 尚无事件。发布一条或等待投递。
+events-occurred = 发生于 {time}
+events-occurs = 发生时间
+events-enqueued = 进入队列时间
+events-delivery-queued = 已为订阅者排队
+events-delivery-dead = 投递失败
+events-correlation = 关联参考
+events-inspector-empty = 选择一个事件进行检查。
+events-subscription = 订阅
+events-replay-now = 重放此投递
+events-replay-scope = 范围：本租户的一条失败投递，最多一次。选择事件不会触发重放。
+events-replay-scope-live = 此事件未失败，无需重放。
+events-chat-question = 解释投递失败及安全的后续检查。
+events-chat-context = 事件 {type}（{id}），状态 {status}。不包含载荷、标头或地址。
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = 正在连接事件流…
+events-stream-unavailable = 事件流不可用。请重试或发布事件以重新连接。
+events-stream-retry = 重试
+events-stream-retry-aria = 重试事件流
+events-chat-denied = 此事件的 Chat 需要管理员会话。
+events-chat-gone = 此事件已不在时间线中。请重新选择后再提问。

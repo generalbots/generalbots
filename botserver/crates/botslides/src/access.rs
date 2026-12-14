@@ -67,12 +67,36 @@ fn same_identity(grant: &str, user: &SlidesUser) -> bool {
 }
 
 fn owner_storage_id(conn: &mut PgConnection, grantee_id: &str) -> Option<String> {
-    diesel::sql_query("SELECT id::text AS id FROM users WHERE lower(email) = lower($1) LIMIT 1")
-        .bind::<SqlText, _>(grantee_id)
-        .load::<IdRow>(conn)
-        .ok()
-        .and_then(|mut rows| rows.pop())
-        .map(|row| row.id)
+    diesel::sql_query(
+        "SELECT id::text AS id FROM users \
+         WHERE lower(btrim(email)) = lower(btrim($1)) LIMIT 1",
+    )
+    .bind::<SqlText, _>(grantee_id)
+    .load::<IdRow>(conn)
+    .ok()
+    .and_then(|mut rows| rows.pop())
+    .map(|row| row.id)
+}
+
+/// Resolve the Drive storage prefix behind a persisted grantee id.
+///
+/// Grants are canonical lowercase emails (or a user UUID for local accounts);
+/// the storage namespace is always the directory user UUID. A grantee that is
+/// already a UUID is used as-is, and an email is mapped through `users` with a
+/// case-insensitive comparison, so a legacy mixed-case grant still redeems to
+/// the same folder (#3371).
+pub(crate) fn storage_owner_for_grantee(
+    conn: &mut PgConnection,
+    grantee_id: &str,
+) -> Option<String> {
+    let grantee = grantee_id.trim();
+    if grantee.is_empty() {
+        return None;
+    }
+    if let Ok(id) = uuid::Uuid::parse_str(grantee) {
+        return Some(id.to_string());
+    }
+    owner_storage_id(conn, grantee)
 }
 
 /// Resolves the storage owner and the caller's role for `deck_id`.
@@ -96,22 +120,25 @@ pub fn resolve_deck_scope<D: DriveOps>(
         Ok(grants) => grants,
         Err(_) => return own,
     };
-    let Some(owner_grant) = grants.iter().find(|grant| grant.role == "owner") else {
+    let Some(owner_grant) = grants
+        .iter()
+        .find(|grant| grant.role.trim().eq_ignore_ascii_case("owner"))
+    else {
         // Never shared: the deck belongs to the caller.
         return own;
     };
     if same_identity(&owner_grant.grantee_id, user) {
         return own;
     }
-    let storage_owner = owner_storage_id(&mut conn, &owner_grant.grantee_id)
-        .unwrap_or_else(|| owner_grant.grantee_id.clone());
-    match grants
-        .iter()
-        .find(|grant| grant.role != "owner" && same_identity(&grant.grantee_id, user))
-    {
+    let storage_owner = storage_owner_for_grantee(&mut conn, &owner_grant.grantee_id)
+        .unwrap_or_else(|| owner_grant.grantee_id.trim().to_ascii_lowercase());
+    match grants.iter().find(|grant| {
+        !grant.role.trim().eq_ignore_ascii_case("owner")
+            && same_identity(&grant.grantee_id, user)
+    }) {
         Some(grant) => DeckScope {
             storage_owner,
-            role: grant.role.clone(),
+            role: grant.role.trim().to_ascii_lowercase(),
         },
         None => DeckScope {
             storage_owner,
@@ -171,10 +198,11 @@ pub fn shared_deck_namespaces<D: DriveOps>(
          JOIN resource_permissions o \
            ON o.resource_type = m.resource_type \
           AND o.resource_id = m.resource_id \
-          AND o.role = 'owner' \
+          AND lower(btrim(o.role)) = 'owner' \
          WHERE m.resource_type = 'slides' \
-           AND m.role IN ('editor', 'commenter', 'viewer') \
-           AND (lower(m.grantee_id) = lower($1) OR lower(m.grantee_id) = lower($2))",
+           AND lower(btrim(m.role)) IN ('editor', 'commenter', 'viewer') \
+           AND (lower(btrim(m.grantee_id)) = lower(btrim($1)) \
+                OR lower(btrim(m.grantee_id)) = lower(btrim($2)))",
     )
     .bind::<SqlText, _>(&user.id)
     .bind::<SqlText, _>(&user.name)
@@ -185,8 +213,8 @@ pub fn shared_deck_namespaces<D: DriveOps>(
     grants
         .into_iter()
         .map(|grant| {
-            let owner = owner_storage_id(&mut conn, &grant.grantee_id)
-                .unwrap_or_else(|| grant.grantee_id.clone());
+            let owner = storage_owner_for_grantee(&mut conn, &grant.grantee_id)
+                .unwrap_or_else(|| grant.grantee_id.trim().to_ascii_lowercase());
             (owner, grant.id)
         })
         .collect()
@@ -199,9 +227,9 @@ pub fn shared_deck_namespaces<D: DriveOps>(
 /// shareable straight from a fresh save.
 pub fn ensure_deck_owner<D: DriveOps>(state: &SlidesState<D>, deck_id: &str, user: &SlidesUser) {
     let identity = if user.name.contains('@') {
-        user.name.clone()
+        user.name.trim().to_ascii_lowercase()
     } else {
-        user.id.clone()
+        user.id.trim().to_ascii_lowercase()
     };
     let Ok(mut conn) = state.conn.get() else {
         return;

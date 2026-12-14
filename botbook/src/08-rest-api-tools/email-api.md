@@ -239,19 +239,31 @@ Nothing is deleted and the id list is not scoped to the caller's accounts.
 
 | Method | Path | Body / answer |
 |---|---|---|
-| GET, POST | `/api/email/signatures` | `CreateSignatureRequest`: `name`, `content_html`, optional `content_plain`, `is_default` |
+| GET, POST | `/api/email/signatures` | `CreateSignatureRequest`: `name`, optional `content_html`/`content_plain`, `source_svg`, `design`, `account_scope`, `image_jpeg_base64`, `image_background`, `image_alt`, `is_default` |
 | GET | `/api/email/signatures/default` | default signature |
 | GET, PUT, DELETE | `/api/email/signatures/:id` | `UpdateSignatureRequest`: all fields optional |
+| POST | `/api/email/signatures/render` | validates the editable vector and the uploaded JPEG; answers the bounded inline part, nothing stored |
 | GET | `/api/ui/email/templates` | HTML fragment |
 | GET | `/api/ui/email/rules` | HTML fragment |
 | POST | `/api/ui/email/auto-responder` | form post; saves the autoresponder |
 | GET, POST | `/api/email/templates`, `/api/email/rules` | JSON create (no list route) |
 
 `EmailSignature` is `id`, `name`, `content_html`, `content_text`, `is_default`
-(`types.rs:242-249`). The Mail app loads templates, signatures and rules as
-fragments and saves the autoresponder with a form post
-(`botui/ui/suite/mail/mail.html:153-297`); the JSON `POST` routes exist for
-programmatic creation.
+(`types.rs:242-249`). A signature also keeps its editable vector (`source_svg`),
+the guided design (`design_json`) and the per-account scope (`account_scope`)
+apart from the delivered output (`content_html`/`content_plain`); only the
+bounded JPEG (`image_jpeg`, `image_cid`, `image_alt`) is sent, as a
+`multipart/related` inline part with a matching `Content-ID`
+(`signature_delivery.rs`, `signature_design.rs:273-350`). The vector sanitiser
+refuses scripting, external resource loading and dimensions above 4096 px
+(`signature_vector.rs:294-361`); the JPEG is flattened over an explicit
+background and bounded to 1600 px (`signature_design.rs:273-350`). The Mail app
+loads templates, signatures and rules as fragments and saves the autoresponder
+with a form post (`botui/ui/suite/mail/mail.html`); the JSON `POST` routes exist
+for programmatic creation. The signature designer lives in
+`botui/ui/suite/mail/modules/08_signatures.js` together with the vector
+rasteriser (`08a_signature_vector.js`) and the previews
+(`08b_signature_preview.js`).
 
 ## Follow-up tools
 

@@ -110,9 +110,14 @@ pub async fn search_emails(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<axum::response::Html<String>, SearchError> {
     let query = params.get("q").cloned().unwrap_or_else(String::new);
-    if query.trim().is_empty() {
+    // #3466 — the search chips (unread, attachment, date, folder) are useful
+    // on their own; only a search with no text and no chip asks for a term.
+    let has_chip = ["unread_only", "has_attachment", "date_from", "date_to", "folder", "account"]
+        .iter()
+        .any(|key| params.get(*key).is_some());
+    if query.trim().is_empty() && !has_chip {
         return Ok(axum::response::Html(
-            r#"<div class="empty-state"><p>Enter a search term to find emails</p></div>"#.into(),
+            r#"<div class="empty-state" role="status"><p data-i18n="mail-list-empty-search-title">No messages match this search</p><p data-i18n="mail-list-empty-search-desc">Clear a filter or try another sender, date or attachment.</p></div>"#.into(),
         ));
     }
 
@@ -174,12 +179,11 @@ pub async fn search_emails(
         .map_err(SearchError)?;
 
     if messages.is_empty() {
+        // #3466 — the empty search state names the query it escaped and offers
+        // the catalogue copy instead of an inline English sentence.
+        let escaped_query = botsecurity_core::validation::sanitize_html(&query);
         return Ok(axum::response::Html(format!(
-            r#"<div class="empty-state"><svg width="48" height="48" viewBox="0 0 24 24" \
-                fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/>\
-                <path d="m21 21-4.35-4.35"/></svg>\
-                <h3>No results for &quot;{query}&quot;</h3>\
-                <p>Try different keywords or adjust filters.</p></div>"#,
+            r#"<div class="empty-state" role="status"><h3 data-i18n="mail-list-empty-search-title">No messages match this search</h3><p data-i18n="mail-list-empty-search-desc">Clear a filter or try another sender, date or attachment.</p><p class="search-query">&quot;{escaped_query}&quot;</p></div>"#,
         )));
     }
 
@@ -187,9 +191,11 @@ pub async fn search_emails(
     use std::fmt::Write;
     if let Err(e) = write!(
         html,
-        r#"<div class="result-stats">Found {} results for &quot;{}&quot;</div>"#,
+        r#"<div class="result-stats" data-i18n="mail-search-results" data-i18n-params='{{"count":{},"query":"{}"}}'>{} results for &quot;{}&quot;</div>"#,
         messages.len(),
-        query
+        botsecurity_core::validation::sanitize_html(&query),
+        messages.len(),
+        botsecurity_core::validation::sanitize_html(&query)
     ) {
         log::warn!("Failed to render email search stats: {e}");
     }
@@ -207,9 +213,15 @@ pub async fn search_emails(
             ""
         };
 
+        // #3481 — a search result is a single message, not a conversation:
+        // the row says so, so Archive can label the scope correctly.
+        let from = botsecurity_core::validation::sanitize_html(&msg.from_address);
+        let acct = botsecurity_core::validation::sanitize_html(acct_email);
+        let subj = botsecurity_core::validation::sanitize_html(&msg.subject);
+        let preview = botsecurity_core::validation::sanitize_html(&preview);
         if let Err(e) = write!(
             html,
-            r##"<div class="mail-item" data-account-id="{aid}" \
+            r##"<div class="mail-item mail-item-single" data-account-id="{aid}" data-message-id="{id}" data-scope="message" tabindex="0" \
                 hx-get="/api/ui/email/content/{id}?account_id={aid}" \
                 hx-target="#mail-content" hx-swap="innerHTML">\
                 <div class="mail-header"><span class="mail-from">{from}</span>\
@@ -219,11 +231,8 @@ pub async fn search_emails(
                 <div class="mail-preview">{preview}</div></div>"##,
             aid = msg.account_id,
             id = msg.id,
-            from = msg.from_address,
-            acct = acct_email,
-            date = date,
-            subj = msg.subject,
-            preview = preview,
+            date = botsecurity_core::validation::sanitize_html(&date),
+            attach = attach,
         ) {
             log::warn!("Failed to render email search result row: {e}");
         }

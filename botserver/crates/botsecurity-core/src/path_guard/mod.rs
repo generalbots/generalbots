@@ -93,7 +93,7 @@ mod tests {
     #[test]
     fn test_allowed_extension() {
         let guard = PathGuard::new(
-            PathGuardConfig::default().with_allowed_extensions(vec!["txt".to_string()])
+            PathGuardConfig::default().with_allowed_extensions(vec!["txt".to_string()]),
         );
         assert!(guard.validate(Path::new("file.txt")).is_ok());
         assert_eq!(
@@ -126,7 +126,9 @@ mod tests {
         let guard = PathGuard::new(PathGuardConfig::default().with_max_length(10));
         assert!(guard.validate(Path::new("short.txt")).is_ok());
         assert_eq!(
-            guard.validate(Path::new("very_long_filename.txt")).unwrap_err(),
+            guard
+                .validate(Path::new("very_long_filename.txt"))
+                .unwrap_err(),
             PathGuardError::PathTooLong
         );
     }
@@ -206,10 +208,7 @@ mod tests {
     fn test_null_byte() {
         let guard = PathGuard::default();
         let path = Path::new("file\0.txt");
-        assert_eq!(
-            guard.validate(path).unwrap_err(),
-            PathGuardError::NullByte
-        );
+        assert_eq!(guard.validate(path).unwrap_err(), PathGuardError::NullByte);
     }
 
     #[test]
@@ -296,7 +295,9 @@ mod adversarial_tests {
     fn traversal_above_the_base_is_rejected_at_every_depth() {
         let guard = PathGuard::default();
         assert_eq!(
-            guard.validate(Path::new("a/b/../../../etc/passwd")).unwrap_err(),
+            guard
+                .validate(Path::new("a/b/../../../etc/passwd"))
+                .unwrap_err(),
             PathGuardError::PathTraversal
         );
         assert_eq!(
@@ -352,11 +353,7 @@ mod adversarial_tests {
 
     #[test]
     fn validate_relative_under_enforces_depth_and_symlinks() {
-        let guard = PathGuard::new(
-            PathGuardConfig::new()
-                .allow_hidden(true)
-                .with_max_depth(3),
-        );
+        let guard = PathGuard::new(PathGuardConfig::new().allow_hidden(true).with_max_depth(3));
         let base = Path::new("/data/workspace");
         assert!(guard
             .validate_relative_under(base, Path::new("a/b/c"))
@@ -398,9 +395,9 @@ mod adversarial_tests {
 
     #[test]
     fn denied_extensions_win_over_allowed_ones() {
-        let guard = PathGuard::new(PathGuardConfig::default().with_allowed_extensions(vec![
-            "exe".to_string(),
-        ]));
+        let guard = PathGuard::new(
+            PathGuardConfig::default().with_allowed_extensions(vec!["exe".to_string()]),
+        );
         assert_eq!(
             guard.validate(Path::new("payload.exe")).unwrap_err(),
             PathGuardError::InvalidExtension

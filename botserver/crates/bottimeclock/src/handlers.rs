@@ -1,4 +1,4 @@
-use axum::extract::{Json, Path};
+use axum::extract::{Json, Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use rust_decimal::prelude::ToPrimitive;
@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use diesel::RunQueryDsl;
 
+use botclock::punch::PunchKind;
+
 use crate::db;
+use crate::reconcile;
 use crate::storage::ensure_schema_sync;
 
 use botcore::shared::tenant::branch_from_claims;
@@ -98,25 +101,81 @@ pub struct NewClockEvent {
 pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) -> Result<Json<ClockEvent>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
+    let kind = PunchKind::from_kind_str(&req.kind).ok_or_else(|| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Invalid punch kind '{}'", req.kind),
+        )
+    })?;
+    // #3534 — recheck the server before retrying a punch, so a repeated
+    // submission (or a lost response) never creates two punches.
+    let now = Utc::now();
+    let events = reconcile::events_for_day(branch, req.employee_id, now.date_naive())?;
+    if let Some(last) = events.last() {
+        let duplicate = last.kind == kind
+            && now.signed_duration_since(last.at) <= chrono::Duration::seconds(120);
+        if duplicate {
+            return Ok(Json(ClockEvent {
+                id: last.id,
+                employee_id: req.employee_id,
+                kind: last.kind.as_str().to_string(),
+                timestamp: last.at,
+                notes: last.notes.clone(),
+            }));
+        }
+    }
+    reconcile::ensure_next_punch(branch, req.employee_id, kind)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
-    let now = Utc::now();
     diesel::sql_query(
         "INSERT INTO timeclock_events (id, employee_id, kind, ts, notes, branch_id)
          VALUES ($1, $2, $3, $4, $5, $6)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Uuid, _>(req.employee_id)
-    .bind::<diesel::sql_types::Text, _>(&req.kind)
+    .bind::<diesel::sql_types::Text, _>(kind.as_str())
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.notes.as_deref())
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
+    // Keep the Records tab in step with the event log (#3534).
+    reconcile::reconcile_record(branch, req.employee_id, now.date_naive())?;
     Ok(Json(ClockEvent {
-        id, employee_id: req.employee_id, kind: req.kind, timestamp: now, notes: req.notes,
+        id, employee_id: req.employee_id, kind: kind.as_str().to_string(), timestamp: now, notes: req.notes,
     }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EventQuery {
+    pub employee_id: Option<Uuid>,
+    pub date: Option<String>,
+}
+
+/// Lists the punches of one employee on one day (`YYYY-MM-DD`, default today).
+pub async fn list_events(
+    headers: HeaderMap,
+    Query(q): Query<EventQuery>,
+) -> Result<Json<Vec<ClockEvent>>, (StatusCode, String)> {
+    ensure_schema_sync()?;
+    let branch = resolve_branch(&headers);
+    let Some(employee_id) = q.employee_id else {
+        return Ok(Json(Vec::new()));
+    };
+    let date = match q.date.as_deref() {
+        Some(value) => chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid date: {e}")))?,
+        None => Utc::now().date_naive(),
+    };
+    let events = reconcile::events_for_day(branch, employee_id, date)?;
+    Ok(Json(events.into_iter().map(|event| ClockEvent {
+        id: event.id,
+        employee_id: event.employee_id,
+        kind: event.kind.as_str().to_string(),
+        timestamp: event.at,
+        notes: event.notes,
+    }).collect()))
 }
 
 pub async fn list_records(headers: HeaderMap) -> Result<Json<Vec<TimeRecord>>, (StatusCode, String)> {

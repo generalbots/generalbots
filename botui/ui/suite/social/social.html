@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/social/social-layout.css?v=1" />
 <link rel="stylesheet" href="/suite/social/social-composer.css?v=1" />
 
@@ -137,8 +138,8 @@
         </aside>
 
         <main class="social-main">
-            <div class="post-composer">
-                <div class="composer-avatar">
+            <div id="socialInlineComposer"></div>
+            <div class="post-composer">                <div class="composer-avatar">
                     <div class="avatar-placeholder"></div>
                 </div>
                 <div class="composer-input" onclick="showNewPostModal()">
@@ -271,4 +272,5 @@
 </div>
 </div>
 
+<script src="/suite/social/social-inline.js"></script>
 <script src="/suite/social/social.js"></script>

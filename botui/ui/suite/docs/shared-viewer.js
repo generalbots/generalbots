@@ -16,6 +16,13 @@
     var state = byId("sharedState");
     var pages = byId("sharedPages");
     var badge = byId("sharedBadge");
+    var article = byId("sharedDoc");
+    // #3571 — a revalidation failure must not leave the previously rendered
+    // document visible; a revoked link gets no bytes.
+    if (article) {
+      article.innerHTML = "";
+      article.removeAttribute("data-doc-id");
+    }
     if (pages) pages.hidden = true;
     if (badge) {
       badge.hidden = true;
@@ -28,6 +35,38 @@
       state.textContent = message;
     }
     text("sharedNotice", "This link grants no access.");
+  }
+
+  function showGone() {
+    showError(
+      typeof window.gbT === "function"
+        ? window.gbT("docs-share-unavailable", "This shared link is no longer available.")
+        : "This shared link is no longer available.",
+    );
+  }
+
+  function showUnavailable() {
+    showError(
+      typeof window.gbT === "function"
+        ? window.gbT("docs-share-open-failed", "The shared document could not be opened. Try again later.")
+        : "The shared document could not be opened. Try again later.",
+    );
+  }
+
+  var guardStarted = false;
+
+  function startGuard(token) {
+    // #3571 — revalidate when the reader returns to the tab; a revoked link
+    // must stop rendering its cached copy without a manual reload.
+    if (guardStarted || !window.GBSharedLink || !token) return;
+    guardStarted = true;
+    window.GBSharedLink.watch({
+      endpoint: ENDPOINT,
+      token: token,
+      onDocument: render,
+      onRevoked: showGone,
+      onError: showUnavailable,
+    });
   }
 
   function sanitize(html) {
@@ -87,13 +126,14 @@
       .then(function (doc) {
         if (!doc || typeof doc.content !== "string") throw new Error("shape");
         render(doc);
+        startGuard(token);
       })
       .catch(function (error) {
         if (error && error.message === "gone") {
-          showError((typeof window.gbT === "function" ? window.gbT("docs-share-unavailable", "This shared link is no longer available.") : "This shared link is no longer available."));
+          showGone();
           return;
         }
-        showError((typeof window.gbT === "function" ? window.gbT("docs-share-open-failed", "The shared document could not be opened. Try again later.") : "The shared document could not be opened. Try again later."));
+        showUnavailable();
       });
   }
 

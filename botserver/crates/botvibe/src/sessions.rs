@@ -86,7 +86,10 @@ impl SessionStore {
 
     pub async fn get(&self, session_id: Uuid) -> Option<VibeSession> {
         let sessions = self.sessions.read().await;
-        sessions.iter().find(|s| s.session_id == session_id).cloned()
+        sessions
+            .iter()
+            .find(|s| s.session_id == session_id)
+            .cloned()
     }
 
     pub async fn list(&self) -> Vec<VibeSession> {
@@ -109,7 +112,10 @@ impl SessionStore {
             .await;
         fork.run = original.run.clone();
         let mut sessions = self.sessions.write().await;
-        if let Some(existing) = sessions.iter_mut().find(|s| s.session_id == fork.session_id) {
+        if let Some(existing) = sessions
+            .iter_mut()
+            .find(|s| s.session_id == fork.session_id)
+        {
             *existing = fork.clone();
         }
         self.persist(&fork).await;
@@ -207,10 +213,22 @@ pub fn sessions_router(routes: SessionRoutes) -> Router {
     Router::new()
         .route("/api/vibe/sessions", axum::routing::get(list_sessions))
         .route("/api/vibe/sessions", axum::routing::post(create_session))
-        .route("/api/vibe/sessions/:session_id", axum::routing::get(get_session))
-        .route("/api/vibe/sessions/:session_id/fork", axum::routing::post(fork_session))
-        .route("/api/vibe/sessions/:session_id/rewind", axum::routing::post(rewind_session))
-        .route("/api/vibe/sessions/:session_id/resume", axum::routing::post(resume_session))
+        .route(
+            "/api/vibe/sessions/:session_id",
+            axum::routing::get(get_session),
+        )
+        .route(
+            "/api/vibe/sessions/:session_id/fork",
+            axum::routing::post(fork_session),
+        )
+        .route(
+            "/api/vibe/sessions/:session_id/rewind",
+            axum::routing::post(rewind_session),
+        )
+        .route(
+            "/api/vibe/sessions/:session_id/resume",
+            axum::routing::post(resume_session),
+        )
         .layer(Extension(routes))
 }
 
@@ -225,12 +243,27 @@ async fn create_session(
     Extension(routes): Extension<SessionRoutes>,
     Json(req): Json<CreateSessionRequest>,
 ) -> Json<SessionResponse> {
-    let use_case = req.use_case.as_deref().and_then(parse_use_case).unwrap_or(VibeUseCase::SoftwareDevelopment);
+    let use_case = req
+        .use_case
+        .as_deref()
+        .and_then(parse_use_case)
+        .unwrap_or(VibeUseCase::SoftwareDevelopment);
     let session = routes
         .sessions
-        .create(Uuid::nil(), Uuid::nil(), req.intent, use_case, req.budget_cents.unwrap_or(0), req.parent_session_id)
+        .create(
+            Uuid::nil(),
+            Uuid::nil(),
+            req.intent,
+            use_case,
+            req.budget_cents.unwrap_or(0),
+            req.parent_session_id,
+        )
         .await;
-    Json(SessionResponse { success: true, session: Some(session), error: None })
+    Json(SessionResponse {
+        success: true,
+        session: Some(session),
+        error: None,
+    })
 }
 
 async fn get_session(
@@ -238,8 +271,16 @@ async fn get_session(
     axum::extract::Path(session_id): axum::extract::Path<Uuid>,
 ) -> Json<SessionResponse> {
     match routes.sessions.get(session_id).await {
-        Some(session) => Json(SessionResponse { success: true, session: Some(session), error: None }),
-        None => Json(SessionResponse { success: false, session: None, error: Some("Session not found".into()) }),
+        Some(session) => Json(SessionResponse {
+            success: true,
+            session: Some(session),
+            error: None,
+        }),
+        None => Json(SessionResponse {
+            success: false,
+            session: None,
+            error: Some("Session not found".into()),
+        }),
     }
 }
 
@@ -248,8 +289,16 @@ async fn fork_session(
     axum::extract::Path(session_id): axum::extract::Path<Uuid>,
 ) -> Json<SessionResponse> {
     match routes.sessions.fork(session_id).await {
-        Some(session) => Json(SessionResponse { success: true, session: Some(session), error: None }),
-        None => Json(SessionResponse { success: false, session: None, error: Some("Session not found".into()) }),
+        Some(session) => Json(SessionResponse {
+            success: true,
+            session: Some(session),
+            error: None,
+        }),
+        None => Json(SessionResponse {
+            success: false,
+            session: None,
+            error: Some("Session not found".into()),
+        }),
     }
 }
 
@@ -259,8 +308,16 @@ async fn rewind_session(
     Json(req): Json<RewindRequest>,
 ) -> Json<SessionResponse> {
     match routes.sessions.rewind(session_id, req.to_tool_calls).await {
-        Some(session) => Json(SessionResponse { success: true, session: Some(session), error: None }),
-        None => Json(SessionResponse { success: false, session: None, error: Some("Session not found".into()) }),
+        Some(session) => Json(SessionResponse {
+            success: true,
+            session: Some(session),
+            error: None,
+        }),
+        None => Json(SessionResponse {
+            success: false,
+            session: None,
+            error: Some("Session not found".into()),
+        }),
     }
 }
 
@@ -270,7 +327,13 @@ async fn resume_session(
     Json(req): Json<ResumeRequest>,
 ) -> Json<ResumeResponse> {
     let Some(session) = routes.sessions.get(session_id).await else {
-        return Json(ResumeResponse { success: false, session_id, run_id: Uuid::nil(), state: "not_found".into(), error: Some("Session not found".into()) });
+        return Json(ResumeResponse {
+            success: false,
+            session_id,
+            run_id: Uuid::nil(),
+            state: "not_found".into(),
+            error: Some("Session not found".into()),
+        });
     };
 
     let config = VibeRunConfig {
@@ -279,7 +342,10 @@ async fn resume_session(
         auto_approve: req.auto_approve.unwrap_or(false),
         max_tool_calls: req.max_tool_calls.unwrap_or(50),
         timeout_seconds: req.timeout_seconds.unwrap_or(600),
-        llm_cost_per_1m_tokens: session.run.as_ref().map(|r| r.config.llm_cost_per_1m_tokens)
+        llm_cost_per_1m_tokens: session
+            .run
+            .as_ref()
+            .map(|r| r.config.llm_cost_per_1m_tokens)
             .unwrap_or(crate::settings::LLM_COST_PER_1M_TOKENS),
         model: req.model,
         llm_key: None,
@@ -291,10 +357,19 @@ async fn resume_session(
         // A resumed session continues the same pipeline the original run
         // used (deploy stays deploy) so the UI still distinguishes prod
         // runs from dev runs after resume.
-        pipeline_mode: session.run.as_ref().and_then(|r| r.config.pipeline_mode.clone()),
+        pipeline_mode: session
+            .run
+            .as_ref()
+            .and_then(|r| r.config.pipeline_mode.clone()),
     };
 
-    let mut run = VibeRun::new(session.bot_id, session.session_id, session.user_id, session.intent.clone(), config);
+    let mut run = VibeRun::new(
+        session.bot_id,
+        session.session_id,
+        session.user_id,
+        session.intent.clone(),
+        config,
+    );
     let run_id = run.run_id;
 
     {
@@ -360,9 +435,30 @@ mod tests {
     #[tokio::test]
     async fn create_get_list_sorted_by_updated() {
         let store = SessionStore::new();
-        let first = store.create(bot_id(), Uuid::nil(), "intent one".into(), VibeUseCase::SoftwareDevelopment, 0, None).await;
-        let second = store.create(bot_id(), Uuid::nil(), "intent two".into(), VibeUseCase::CustomerSupport, 100, None).await;
-        assert_eq!(store.get(first.session_id).await.unwrap().intent, "intent one");
+        let first = store
+            .create(
+                bot_id(),
+                Uuid::nil(),
+                "intent one".into(),
+                VibeUseCase::SoftwareDevelopment,
+                0,
+                None,
+            )
+            .await;
+        let second = store
+            .create(
+                bot_id(),
+                Uuid::nil(),
+                "intent two".into(),
+                VibeUseCase::CustomerSupport,
+                100,
+                None,
+            )
+            .await;
+        assert_eq!(
+            store.get(first.session_id).await.unwrap().intent,
+            "intent one"
+        );
         let list = store.list().await;
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].session_id, second.session_id);
@@ -372,12 +468,36 @@ mod tests {
     #[tokio::test]
     async fn fork_copies_run_and_links_parent() {
         let store = SessionStore::new();
-        let original = store.create(bot_id(), Uuid::nil(), "intent".into(), VibeUseCase::SoftwareDevelopment, 0, None).await;
-        let mut run = VibeRun::new(bot_id(), original.session_id, Uuid::nil(), "intent".into(), VibeRunConfig::default());
-        run.tool_calls.push(VibeToolCall::new(run.run_id, "web/search".into(), json!({}), false));
+        let original = store
+            .create(
+                bot_id(),
+                Uuid::nil(),
+                "intent".into(),
+                VibeUseCase::SoftwareDevelopment,
+                0,
+                None,
+            )
+            .await;
+        let mut run = VibeRun::new(
+            bot_id(),
+            original.session_id,
+            Uuid::nil(),
+            "intent".into(),
+            VibeRunConfig::default(),
+        );
+        run.tool_calls.push(VibeToolCall::new(
+            run.run_id,
+            "web/search".into(),
+            json!({}),
+            false,
+        ));
         {
             let mut sessions = store.sessions.write().await;
-            sessions.iter_mut().find(|s| s.session_id == original.session_id).unwrap().run = Some(run);
+            sessions
+                .iter_mut()
+                .find(|s| s.session_id == original.session_id)
+                .unwrap()
+                .run = Some(run);
         }
         let fork = store.fork(original.session_id).await.unwrap();
         assert_eq!(fork.parent_session_id, Some(original.session_id));
@@ -388,13 +508,34 @@ mod tests {
     #[tokio::test]
     async fn rewind_truncates_tool_calls() {
         let store = SessionStore::new();
-        let session = store.create(bot_id(), Uuid::nil(), "i".into(), VibeUseCase::SoftwareDevelopment, 0, None).await;
-        let mut run = VibeRun::new(bot_id(), session.session_id, Uuid::nil(), "i".into(), VibeRunConfig::default());
-        run.tool_calls.push(VibeToolCall::new(run.run_id, "a".into(), json!({}), false));
-        run.tool_calls.push(VibeToolCall::new(run.run_id, "b".into(), json!({}), false));
+        let session = store
+            .create(
+                bot_id(),
+                Uuid::nil(),
+                "i".into(),
+                VibeUseCase::SoftwareDevelopment,
+                0,
+                None,
+            )
+            .await;
+        let mut run = VibeRun::new(
+            bot_id(),
+            session.session_id,
+            Uuid::nil(),
+            "i".into(),
+            VibeRunConfig::default(),
+        );
+        run.tool_calls
+            .push(VibeToolCall::new(run.run_id, "a".into(), json!({}), false));
+        run.tool_calls
+            .push(VibeToolCall::new(run.run_id, "b".into(), json!({}), false));
         {
             let mut sessions = store.sessions.write().await;
-            sessions.iter_mut().find(|s| s.session_id == session.session_id).unwrap().run = Some(run);
+            sessions
+                .iter_mut()
+                .find(|s| s.session_id == session.session_id)
+                .unwrap()
+                .run = Some(run);
         }
         let rewound = store.rewind(session.session_id, 1).await.unwrap();
         assert_eq!(rewound.run.as_ref().unwrap().tool_calls.len(), 1);
@@ -404,9 +545,18 @@ mod tests {
 
     #[test]
     fn parse_use_case_mapping() {
-        assert_eq!(parse_use_case("software_development"), Some(VibeUseCase::SoftwareDevelopment));
-        assert_eq!(parse_use_case("customer_support"), Some(VibeUseCase::CustomerSupport));
-        assert_eq!(parse_use_case("financial_analysis"), Some(VibeUseCase::FinancialAnalysis));
+        assert_eq!(
+            parse_use_case("software_development"),
+            Some(VibeUseCase::SoftwareDevelopment)
+        );
+        assert_eq!(
+            parse_use_case("customer_support"),
+            Some(VibeUseCase::CustomerSupport)
+        );
+        assert_eq!(
+            parse_use_case("financial_analysis"),
+            Some(VibeUseCase::FinancialAnalysis)
+        );
         assert_eq!(parse_use_case("bogus"), None);
         assert_eq!(parse_use_case(""), None);
     }

@@ -450,3 +450,16 @@ people-created = 連絡先を追加しました。
 people-deleted = 連絡先を削除しました。
 people-activity = アクティビティ
 people-email-disabled = メール操作は無効です
+
+# #3511-#3514 contextual handoff and app review panes
+people-kind-employee = 従業員
+people-kind-candidate = 候補者
+people-kind-directory = ディレクトリ連絡先
+people-message-contact = 連絡先にメッセージ
+people-ask-profile = プロフィールについて質問
+people-missing-email = このプロフィールにメールアドレスがありません。追加するか、承認されたプロフィールについてアシスタントに質問してください。
+people-add-email = メールを追加
+people-ask-destination = 宛先: Chat — 承認されたプロフィールについての支援で、本人へのメッセージではありません。
+people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
+people-chat-profile-question = このプロフィールから、その人の役割と組織について何が分かりますか？
+people-message-draft = {name} へのメッセージを確認用に作成してください。送信しないでください。

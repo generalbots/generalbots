@@ -74,8 +74,36 @@
 .gb-nc-item { padding: 10px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .gb-nc-title { font-size: var(--text-xs); font-weight: 600; }
 .gb-nc-msg { font-size: var(--text-2xs); color: var(--id-muted); margin-top: 2px; }
-.gb-nc-time { font-size: var(--text-2xs); color: var(--id-muted); margin-top: 4px; }
+.gb-nc-time { font-size: var(--text-2xs); color: var(--id-muted); }
+.gb-nc-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.gb-nc-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--id-radius-sm, 6px);
+  border: 1px solid var(--id-line);
+  padding: 1px 6px;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+.gb-nc-state-delivered { border-color: var(--id-accent); color: var(--id-accent); }
+.gb-nc-state-acted { color: var(--id-muted); }
+.gb-nc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.gb-nc-actions button {
+  background: transparent;
+  border: 1px solid var(--id-line);
+  color: var(--id-ink);
+  border-radius: var(--id-radius-sm, 6px);
+  padding: 3px 9px;
+  font-family: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+.gb-nc-actions button:hover { background: var(--id-hover-bg); }
+.gb-nc-actions button:focus-visible { outline: none; box-shadow: var(--id-focus); }
 .gb-nc-empty { text-align: center; color: var(--id-muted); padding: 24px; font-size: var(--text-xs); }
+@media (max-width: 420px) {
+  .gb-notification-center { width: calc(100vw - 24px); max-height: 60vh; }
+}
 
 /* ── Control center ── */
 .gb-control-center {

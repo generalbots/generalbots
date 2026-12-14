@@ -93,7 +93,7 @@ pub async fn dispatch(
                 let email_subject = subject.clone();
                 let email_body = body.clone();
                 let to_addr = to.clone();
-            let result = tokio::task::spawn_blocking(move || {
+                let result = tokio::task::spawn_blocking(move || {
                     attempt_with_retries(&deliver, "email", &to_addr, &email_subject, &email_body)
                 })
                 .await;
@@ -117,11 +117,10 @@ pub async fn dispatch(
             let sms_subject = subject.clone();
             let sms_body = body.clone();
             let to_addr = to.clone();
-            let result =
-                tokio::task::spawn_blocking(move || {
-                    attempt_with_retries(&deliver, "sms", &to, &sms_subject, &sms_body)
-                })
-                .await;
+            let result = tokio::task::spawn_blocking(move || {
+                attempt_with_retries(&deliver, "sms", &to, &sms_subject, &sms_body)
+            })
+            .await;
             record_attempt(&mut attempts, "sms", &to_addr, result);
         }
     }

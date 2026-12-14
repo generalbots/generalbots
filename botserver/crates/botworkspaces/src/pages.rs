@@ -227,6 +227,67 @@ pub fn can_move_page(
     Ok(())
 }
 
+/// Why a tree move was refused. The handler maps these to API error codes;
+/// keeping them typed stops a caller from treating "parent vanished" as a
+/// cycle and lets the UI show the right message (#3550).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageMoveError {
+    SelfParent,
+    IntoDescendant,
+    ParentMissing,
+}
+
+/// The minimal parent links a move needs. Reading the whole `Page` tree would
+/// deserialize and clone every block body just to validate a drag, so the move
+/// path only ever touches ids and parent ids (#3550).
+pub fn parent_index(rows: &[DbWorkspacePage]) -> HashMap<Uuid, Option<Uuid>> {
+    rows.iter().map(|row| (row.id, row.parent_id)).collect()
+}
+
+pub fn is_descendant_in_tree(
+    page_id: Uuid,
+    potential_ancestor: Uuid,
+    parents: &HashMap<Uuid, Option<Uuid>>,
+) -> bool {
+    let mut visited = std::collections::HashSet::new();
+    let mut current = parents.get(&page_id).copied().flatten();
+
+    while let Some(id) = current {
+        if id == potential_ancestor {
+            return true;
+        }
+        // A corrupted parent link must terminate instead of looping forever.
+        if !visited.insert(id) {
+            return false;
+        }
+        current = parents.get(&id).copied().flatten();
+    }
+
+    false
+}
+
+pub fn can_move_page_in_tree(
+    page_id: Uuid,
+    new_parent_id: Option<Uuid>,
+    parents: &HashMap<Uuid, Option<Uuid>>,
+) -> Result<(), PageMoveError> {
+    let Some(new_pid) = new_parent_id else {
+        return Ok(());
+    };
+
+    if page_id == new_pid {
+        return Err(PageMoveError::SelfParent);
+    }
+    if !parents.contains_key(&new_pid) {
+        return Err(PageMoveError::ParentMissing);
+    }
+    if is_descendant_in_tree(new_pid, page_id, parents) {
+        return Err(PageMoveError::IntoDescendant);
+    }
+
+    Ok(())
+}
+
 pub fn check_page_permission(
     page: &Page,
     user_id: Uuid,

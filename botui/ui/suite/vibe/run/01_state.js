@@ -24,6 +24,110 @@
 
     var seenRunStates = {};
 
+    /* #3472 — a slow run keeps its output under its own project. Switching the
+       navigator snapshots the visible run, and restoring a project brings back
+       its last output (and resumes polling when that run is still active). */
+    var projectOutputs = {};
+
+    function activeProjectId() {
+        if (typeof currentProjectId !== "undefined" && currentProjectId) return String(currentProjectId);
+        if (window.currentProjectId) return String(window.currentProjectId);
+        try {
+            return String(sessionStorage.getItem("gb-vibe-project-id") ||
+                localStorage.getItem("gb-vibe-project-id") || "");
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function snapshotOutput(projectId) {
+        var key = String(projectId || activeProjectId() || "");
+        if (!key || !state.runId) return;
+        projectOutputs[key] = {
+            runId: state.runId,
+            run: state.run,
+            metrics: state.metrics,
+            events: state.events.slice(),
+            pipeline: state.pipeline,
+            progress: state.progress,
+            phase: state.phase,
+            stageDone: Object.assign({}, state.stageDone),
+            stageActive: state.stageActive,
+            paused: state.paused,
+        };
+    }
+
+    function resetView() {
+        stopPolling();
+        state.runId = null;
+        state.run = null;
+        state.metrics = null;
+        state.events = [];
+        state.progress = 0;
+        state.phase = "planning";
+        state.stageDone = {};
+        state.stageActive = null;
+        state.paused = false;
+        var card = q("vibeRunCard");
+        if (card) card.classList.remove("visible");
+        var log = q("vibeRunnerLogList");
+        if (log) {
+            var runEmpty = window.gbT
+                ? window.gbT("vibe-run-empty", "Run events appear here — use the Chat button to talk to the agent.")
+                : "Run events appear here — use the Chat button to talk to the agent.";
+            log.innerHTML = '<div class="vibe-rd-empty">' + runEmpty + '</div>';
+        }
+        var sources = q("vibeSourcesSection");
+        if (sources) sources.style.display = "none";
+        setText("vibeRunId", "—");
+        setText("vibeRunOutcome", "");
+        var dock = q("vibeRunDockState");
+        if (dock) {
+            dock.textContent = window.gbT ? window.gbT("vibe-run-state-idle", "IDLE") : "IDLE";
+            dock.className = "vibe-chip state-pending";
+        }
+    }
+
+    function restoreOutput(projectId) {
+        var saved = projectOutputs[String(projectId || "")];
+        if (!saved) {
+            resetView();
+            return false;
+        }
+        stopPolling();
+        state.runId = saved.runId;
+        state.run = saved.run;
+        state.metrics = saved.metrics;
+        state.events = saved.events.slice();
+        state.pipeline = saved.pipeline;
+        state.progress = saved.progress;
+        state.phase = saved.phase;
+        state.stageDone = Object.assign({}, saved.stageDone);
+        state.stageActive = saved.stageActive;
+        state.paused = saved.paused;
+        renderRunCard();
+        renderEventLog();
+        if (state.run && ["running", "pending", "awaiting_approval"].indexOf(String(state.run.state)) !== -1) {
+            startPolling();
+        }
+        return true;
+    }
+
+    document.addEventListener("gb:vibe-project", function (event) {
+        var detail = (event && event.detail) || {};
+        var previous = detail.previousId ? String(detail.previousId) : "";
+        var next = detail.id == null ? "" : String(detail.id);
+        if (!previous || previous === next) return;
+        snapshotOutput(previous);
+        if (!restoreOutput(next)) resetView();
+    });
+
+    window.VibeRunArchive = {
+        snapshot: snapshotOutput,
+        restore: restoreOutput,
+        activeProject: activeProjectId
+    };
+
     function announceRunFinished(run) {
         if (!run || !run.run_id) return;
         if (announcedFinished[String(run.run_id)]) return;

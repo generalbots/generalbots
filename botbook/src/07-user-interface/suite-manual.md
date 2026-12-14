@@ -89,7 +89,6 @@
   - [Installing a Template](#installing-a-template)
   - [Available Models](#available-models)
 - [Part XIII: Tools - System Utilities](#part-xiii-tools---system-utilities)
-  - [Compliance Scanner](#compliance-scanner)
 - [Part XIV: Settings](#part-xiv-settings)
   - [Accessing Settings](#accessing-settings)
   - [Setting Categories](#setting-categories)
@@ -839,16 +838,15 @@ Sources is your library of prompts, templates, tools, and AI models. Find and us
 
 ## Part XIII: Tools - System Utilities
 
-### Compliance Scanner
+### Code audit
 
-<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../assets/suite/compliance-screen.svg" alt="Compliance Interface Screen" width="960" height="600"></div></figure>
-
-**What It Checks:**
-- Hardcoded passwords
-- Exposed API keys
-- SQL injection risks
-- Deprecated keywords
-- Security best practices
+The standalone Compliance app was removed (#3432, #3517): its dashboard could
+not load real control/evidence data and its scan action was rejected on a
+cookie-only session. The audit log and the administrator tools stay under
+**Settings › Administration**; a saved `/compliance` link redirects there.
+Code auditing (hardcoded passwords, exposed keys, SQL injection risks,
+deprecated keywords) remains part of the server's audit surface and is reported
+to administrator tools; it is not a launcher app.
 
 ---
 
@@ -969,6 +967,29 @@ by `css/assistant-skin.css` and to chat by `chat/chat-assistant-look.css`.
 | `Escape` | Close dialog/menu |
 | `/` | Focus search |
 | `Ctrl+K` | Command palette |
+
+### Command palette and global search
+
+`Ctrl+K` opens the command palette (`botui/ui/suite/js/command-palette.js`, with
+the ordering rules in `command-palette-rank.js`). Results combine the authorized
+app catalog, its commands and the product tours. An exact command label or exact
+app title ranks first, followed by a prefix, a word start, a substring and
+finally a loose subsequence match; ties prefer the focused app, then the stable
+application → action → help order and the locale-aware title order, so two
+identically titled rows never swap. Rows are grouped and show their destination
+and, when a command needs a value, the required selection. Typing only narrows
+the list — nothing runs until Enter or a click — and a truncated list offers
+"show more". Unavailable, internal and admin-gated entries are filtered out
+before ranking.
+
+The search field (`/`, `js/gb-search.js`) queries `/api/ui/search` across every
+authorized app. Each result shows a distinction line (app · record type · folder
+or status, from the row's subtitle), and a preview button or the Space key
+reveals the full title without hovering. Opening a result keeps the query, the
+app filter, the selected row and the scroll position; returning revalidates the
+same search, and a result that disappeared is reported in the panel. The query
+is cleared only by an explicit dismissal or a change of identity, and it is
+never written to the URL, storage or telemetry.
 
 ### Common Shortcuts
 

@@ -49,7 +49,10 @@ fn parse_cidr(cidr: &str) -> Result<(Ipv4Addr, u8), String> {
     if prefix > 32 {
         return Err(format!("CIDR prefix {prefix} is out of range"));
     }
-    Ok((Ipv4Addr::from(u32::from(network) & mask_for(prefix)), prefix))
+    Ok((
+        Ipv4Addr::from(u32::from(network) & mask_for(prefix)),
+        prefix,
+    ))
 }
 
 /// Derive the gateway IP and the full bridge subnet CIDR from the Incus
@@ -140,7 +143,9 @@ pub(crate) fn tenant_blocks(subnet_cidr: &str, gateway_ip: &str) -> Result<Vec<S
         .map_err(|e| format!("gateway '{gateway_ip}' is invalid: {e}"))?;
     let gateway_bits = u32::from(gateway);
     if gateway_bits & mask_for(prefix) != u32::from(network) {
-        return Err(format!("gateway {gateway_ip} is outside subnet {subnet_cidr}"));
+        return Err(format!(
+            "gateway {gateway_ip} is outside subnet {subnet_cidr}"
+        ));
     }
     let mut blocks = Vec::new();
     cidr_excluding(u32::from(network), prefix, gateway_bits, &mut blocks);

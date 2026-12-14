@@ -12,15 +12,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::real_time::Metric;
-use super::{
-    check_llm, check_otterio, check_postgres, check_redis, MonitoringState,
-};
+use super::{check_llm, check_otterio, check_postgres, check_redis, MonitoringState};
 
 /// Background health collection runs every 30 s. Three missed rounds mean the
 /// tile is stale, not healthy.
 pub(super) const FRESHNESS_THRESHOLD_SECONDS: i64 = 90;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct LiveSample {
     pub id: &'static str,
     pub label: &'static str,
@@ -49,7 +47,14 @@ pub struct LiveSnapshot {
 pub(super) async fn snapshot<S: MonitoringState>(
     State(state): State<Arc<S>>,
 ) -> Json<LiveSnapshot> {
-    let now = Utc::now();
+    let live = build(&state, Utc::now()).await;
+    super::tile_history::record_snapshot(&live);
+    Json(live)
+}
+
+/// One assembled snapshot. The drilldown endpoint reuses this so the tile it
+/// opens is the same reading the dashboard shows, not a second sample.
+pub(super) async fn build<S: MonitoringState>(state: &S, now: DateTime<Utc>) -> LiveSnapshot {
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;
     let by_name: HashMap<&str, &Metric> = metrics
@@ -58,8 +63,15 @@ pub(super) async fn snapshot<S: MonitoringState>(
         .collect();
 
     let mut samples = Vec::new();
-    samples.push(session_sample(state.as_ref(), now));
-    samples.push(metric_sample(&by_name, "messages_total", "messages", "Messages", Some("count"), now));
+    samples.push(session_sample(state, now));
+    samples.push(metric_sample(
+        &by_name,
+        "messages_total",
+        "messages",
+        "Messages",
+        Some("count"),
+        now,
+    ));
     samples.push(metric_sample(
         &by_name,
         "system_average_latency_ms",
@@ -93,14 +105,14 @@ pub(super) async fn snapshot<S: MonitoringState>(
         now,
     ));
 
-    Json(LiveSnapshot {
+    LiveSnapshot {
         generated_at: now.to_rfc3339(),
         freshness_threshold_seconds: FRESHNESS_THRESHOLD_SECONDS,
         connection: "connected",
         activity: activity_text(&by_name, now),
         metrics: samples,
         services: service_samples(now),
-    })
+    }
 }
 
 fn session_sample<S: MonitoringState>(state: &S, now: DateTime<Utc>) -> LiveSample {
@@ -182,24 +194,33 @@ fn service_samples(now: DateTime<Utc>) -> Vec<LiveSample> {
     ];
     checks
         .into_iter()
-        .map(|(id, label, running)| LiveSample {
-            id,
-            label,
-            value: None,
-            text: Some(if running { "running" } else { "stopped" }.to_string()),
-            unit: None,
-            source: "TCP probe",
-            scope: "host",
-            observed_at: Some(now.to_rfc3339()),
-            age_seconds: Some(0),
-            status: if running { "live" } else { "stale" },
-            error: if running {
-                None
-            } else {
-                Some("connection refused".to_string())
-            },
-        })
+        .map(|(id, label, running)| service_sample(id, label, running, now))
         .collect()
+}
+
+fn service_sample(
+    id: &'static str,
+    label: &'static str,
+    running: bool,
+    now: DateTime<Utc>,
+) -> LiveSample {
+    LiveSample {
+        id,
+        label,
+        value: None,
+        text: Some(if running { "running" } else { "stopped" }.to_string()),
+        unit: None,
+        source: "TCP probe",
+        scope: "host",
+        observed_at: Some(now.to_rfc3339()),
+        age_seconds: Some(0),
+        status: if running { "live" } else { "offline" },
+        error: if running {
+            None
+        } else {
+            Some("connection refused".to_string())
+        },
+    }
 }
 
 fn activity_text(metrics: &HashMap<&str, &Metric>, now: DateTime<Utc>) -> Option<String> {
@@ -247,11 +268,17 @@ mod tests {
         let now = Utc::now();
         assert_eq!(classify(Some(now), now), "live");
         assert_eq!(
-            classify(Some(now - Duration::seconds(FRESHNESS_THRESHOLD_SECONDS - 1)), now),
+            classify(
+                Some(now - Duration::seconds(FRESHNESS_THRESHOLD_SECONDS - 1)),
+                now
+            ),
             "live"
         );
         assert_eq!(
-            classify(Some(now - Duration::seconds(FRESHNESS_THRESHOLD_SECONDS + 1)), now),
+            classify(
+                Some(now - Duration::seconds(FRESHNESS_THRESHOLD_SECONDS + 1)),
+                now
+            ),
             "stale"
         );
         assert_eq!(classify(Some(now - Duration::hours(2)), now), "stale");
@@ -260,11 +287,12 @@ mod tests {
     #[test]
     fn service_failures_never_report_live() {
         let now = Utc::now();
-        let samples = service_samples(now);
-        for sample in &samples {
-            let running = sample.text.as_deref() == Some("running");
-            assert_eq!(sample.status == "live", running, "{} status", sample.id);
-            assert_eq!(sample.error.is_some(), !running, "{} error", sample.id);
+        for (id, running) in [("postgresql", true), ("llm", false)] {
+            let sample = service_sample(id, id, running, now);
+            assert_eq!(sample.status == "live", running, "{id} status");
+            assert_eq!(sample.error.is_some(), !running, "{id} error");
+            assert_eq!(sample.source, "TCP probe");
+            assert!(sample.observed_at.is_some());
         }
     }
 }

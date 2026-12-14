@@ -1,0 +1,27 @@
+/* #3507 — shared selection and move preview across board, Gantt and list. */
+.plan-card.is-selected,
+.plan-gantt-bar.is-selected,
+.plan-list-table tr.is-selected {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 1px;
+  box-shadow: var(--id-focus);
+}
+.plan-move-preview {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: var(--id-space-2) var(--id-space-3);
+  padding: var(--id-space-3);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-left: 3px solid var(--id-accent);
+  border-radius: var(--id-radius-control);
+  box-shadow: var(--id-shadow-card);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+.plan-move-title { margin: 0 0 var(--id-space-1); font-weight: 600; }
+.plan-move-detail,
+.plan-move-deps { margin: 0 0 var(--id-space-1); color: var(--id-muted); }
+.plan-move-actions { display: flex; gap: var(--id-space-2); }
+.plan-move-status { margin: var(--id-space-1) 0 0; color: var(--id-muted); font-size: var(--id-text-xs); }

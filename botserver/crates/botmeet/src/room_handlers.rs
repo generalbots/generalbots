@@ -238,15 +238,11 @@ pub async fn create_invite(
     Path(conversation_id): Path<Uuid>,
     Json(req): Json<room_store::CreateInviteRequest>,
 ) -> Result<Json<room_store::InviteCreated>, ApiError> {
-    let scope = scope_for(&state.conn, &user).await;
-    let member = match require_member(&state.conn, conversation_id, scope).await {
-        Err(ConversationError::UnknownRoom) if user.is_authenticated() => {
-            room_store::bind_live_room(&state.conn, conversation_id, &user)
-                .map_err(|error| error_response(&error))?;
-            member_for(&state, &user, conversation_id).await?
-        }
-        result => result.map_err(|error| error_response(&error))?,
-    };
+    // #3351 — a meeting room created from the Meet shell has no conversation
+    // row yet; give it one on the first invite so the same store serves the
+    // participants dialog and this route.
+    crate::invite_flow::ensure_invitable_room(&state, &user, conversation_id).await?;
+    let member = member_for(&state, &user, conversation_id).await?;
     room_store::create_invite(&state.conn, conversation_id, &req, &member)
         .await
         .map(Json)
@@ -277,20 +273,6 @@ pub async fn revoke_invite(
         .await
         .map(Json)
         .map_err(|error| error_response(&error))
-}
-
-#[derive(Deserialize)]
-pub struct InviteRedemption {
-    token: String,
-}
-
-// Keep the bearer capability out of access logs and browser history.
-pub async fn redeem_invite(
-    state: State<Arc<AppState>>,
-    user: Extension<AuthenticatedUser>,
-    Json(payload): Json<InviteRedemption>,
-) -> Result<Json<room_store::AcceptedInvite>, ApiError> {
-    accept_invite(state, user, Path(payload.token)).await
 }
 
 pub async fn accept_invite(

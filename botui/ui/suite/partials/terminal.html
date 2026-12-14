@@ -1,27 +1,141 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/terminal.css" />
 <link rel="stylesheet" href="/suite/css/vendor/xterm.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
-<div class="botcoder-terminal-container">
+<div class="botcoder-terminal-container" data-gb-app="terminal">
     <div class="botcoder-terminal-header">
-        <div class="botcoder-terminal-tabs" id="botcoderTerminalTabs">
-            <div class="botcoder-term-tab active">
-                <span data-i18n="terminal-tab-1">Terminal 1</span>
-                <span class="close-tab" onclick="botCoderTerminal.closeTerminal()">×</span>
-            </div>
-        </div>
+        <div class="botcoder-terminal-tabs" id="botcoderTerminalTabs" role="tablist"
+             aria-label="Terminal sessions" data-i18n-aria-label="terminal-tabs-label"></div>
         <div class="botcoder-terminal-actions">
-            <button class="botcoder-btn-icon" onclick="botCoderTerminal.newTerminal()" title="New Terminal"><span data-icon="plus" aria-hidden="true"></span></button>
-            <button class="botcoder-btn-icon" onclick="botCoderTerminal.clearTerminal()" title="Clear" data-i18n-title="action-clear" aria-label="Clear" data-i18n-aria-label="action-clear"><span data-icon="trash" aria-hidden="true"></span></button>
+            <button class="botcoder-btn-icon" data-entity-chat-trigger type="button" id="termAskAssistant"
+                    title="Ask assistant" data-i18n-title="terminal-ask-assistant"
+                    aria-label="Ask assistant" data-i18n-aria-label="terminal-ask-assistant">
+                <span data-icon="message" aria-hidden="true"></span>
+            </button>
         </div>
     </div>
-    
+
+    <div class="botcoder-terminal-toolbar" role="toolbar" aria-label="Terminal actions"
+         data-i18n-aria-label="terminal-toolbar-label">
+        <button class="term-toolbar-btn" id="termFindToggle" type="button"
+                title="Find output (Ctrl+F)" data-i18n-title="terminal-find-title"
+                aria-keyshortcuts="Control+F"
+                data-term-action="terminal-find">
+            <span data-icon="search" aria-hidden="true"></span>
+            <span data-i18n="terminal-find">Find</span>
+        </button>
+        <div class="term-findbar" id="termFindBar" hidden>
+            <input type="search" id="termFindInput" autocomplete="off" spellcheck="false"
+                   placeholder="Find in output" data-i18n-placeholder="terminal-find-placeholder"
+                   aria-label="Find in output" data-i18n-aria-label="terminal-find-placeholder" />
+            <span class="term-find-count" id="termFindCount" role="status" aria-live="polite">0 / 0</span>
+            <button class="term-toolbar-btn icon" id="termFindPrev" type="button"
+                    title="Previous match (Shift+F3)" data-i18n-title="terminal-find-prev"
+                    aria-keyshortcuts="Shift+F3"
+                    aria-label="Previous match" data-i18n-aria-label="terminal-find-prev">
+                <span data-icon="arrowUp" aria-hidden="true"></span>
+            </button>
+            <button class="term-toolbar-btn icon" id="termFindNext" type="button"
+                    title="Next match (F3)" data-i18n-title="terminal-find-next"
+                    aria-keyshortcuts="F3"
+                    aria-label="Next match" data-i18n-aria-label="terminal-find-next">
+                <span data-icon="arrowDown" aria-hidden="true"></span>
+            </button>
+            <button class="term-toolbar-btn icon" id="termFindClose" type="button"
+                    title="Close find (Esc)" data-i18n-title="terminal-find-close"
+                    aria-keyshortcuts="Escape"
+                    aria-label="Close find" data-i18n-aria-label="terminal-find-close">
+                <span data-icon="close" aria-hidden="true"></span>
+            </button>
+        </div>
+        <button class="term-toolbar-btn term-live-btn" id="termReturnLive" type="button"
+                title="Return to live output" data-i18n-title="terminal-return-live"
+                aria-keyshortcuts="Control+Shift+E"
+                data-term-action="terminal-return-live">
+            <span data-icon="skipForward" aria-hidden="true"></span>
+            <span data-i18n="terminal-return-live">Return to live output</span>
+            <span class="term-live-count" id="termLiveCount" hidden></span>
+        </button>
+        <span class="term-toolbar-spacer"></span>
+        <button class="term-toolbar-btn" id="termClear" type="button"
+                title="Clear screen" data-i18n-title="terminal-clear"
+                aria-keyshortcuts="Control+Shift+K"
+                data-term-action="terminal-clear">
+            <span data-icon="eraser" aria-hidden="true"></span>
+            <span data-i18n="terminal-clear">Clear</span>
+        </button>
+        <button class="term-toolbar-btn" id="termDisconnect" type="button"
+                title="Disconnect this tab (Ctrl+Shift+D)" data-i18n-title="terminal-disconnect-shortcut"
+                aria-keyshortcuts="Control+Shift+D"
+                data-term-action="terminal-disconnect">
+            <span data-icon="ban" aria-hidden="true"></span>
+            <span data-i18n="terminal-disconnect">Disconnect</span>
+        </button>
+        <button class="term-toolbar-btn primary" id="termReconnect" type="button" hidden
+                title="Start a new shell" data-i18n-title="terminal-reconnect"
+                data-term-action="terminal-reconnect">
+            <span data-icon="refresh" aria-hidden="true"></span>
+            <span data-i18n="terminal-reconnect">Reconnect</span>
+        </button>
+    </div>
+
     <div class="botcoder-terminal-body">
         <div id="xtermContainer" class="xterm-container"></div>
+    </div>
+
+    <div class="botcoder-terminal-status" role="status" aria-live="polite">
+        <span id="termConnectionState" data-i18n="terminal-connecting">Connecting...</span>
+        <span class="term-status-sep" aria-hidden="true">|</span>
+        <span id="termDimensions">80x24</span>
+        <span class="term-status-note" data-i18n="terminal-toolbar-hint">Ctrl+T new · Ctrl+F find · Esc closes find</span>
     </div>
 </div>
 
 <script src="/suite/js/vendor/xterm/xterm.js"></script>
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
 <script src="/suite/terminal/modules/00_terminal_theme.js?v=2"></script>
-<script src="/suite/js/terminal.js?v=5"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/js/entity-chat-app.js?v=1"></script>
+<script src="/suite/js/terminal-session.js?v=1"></script>
+<script src="/suite/js/terminal-find.js?v=1"></script>
+<script src="/suite/js/terminal-tabs-view.js?v=1"></script>
+<script src="/suite/js/terminal-toolbar.js?v=1"></script>
+<script src="/suite/js/terminal.js?v=9"></script>
+<script>
+(function () {
+    "use strict";
+    function t(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    }
+    var root = document.querySelector(".botcoder-terminal-container");
+    var button = document.getElementById("termAskAssistant");
+    if (!root || !button || !window.GBAppAssist) return;
+    var assist = window.GBAppAssist.mount(root, {
+        app: "terminal-help",
+        appName: t("terminal-title", "Terminal"),
+        button: button,
+        context: "",
+        question: t("terminal-ask-question", "What does this terminal toolbar do?"),
+        optIn: false,
+        recheck: function () {
+            return Promise.resolve(!!root.isConnected &&
+                !!root.querySelector(".botcoder-terminal-toolbar"));
+        }
+    });
+    var toolbar = root.querySelector(".botcoder-terminal-toolbar");
+    if (toolbar) {
+        toolbar.addEventListener("click", function (event) {
+            var action = event.target.closest("[data-term-action]");
+            if (!action || !assist) return;
+            var key = action.getAttribute("data-term-action");
+            var label = t(key, action.textContent.trim());
+            assist.setContext(t("terminal-help-action", "{action} terminal", { action: label }));
+            assist.setQuestion(t("terminal-ask-action-question", "What does {action} do?", {
+                action: label
+            }));
+        });
+    }
+})();
+</script>

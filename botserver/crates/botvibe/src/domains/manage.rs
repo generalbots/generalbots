@@ -18,19 +18,49 @@ pub struct DomainResult {
 
 impl DomainResult {
     pub fn ok(bind: DomainBind) -> Self {
-        Self { success: true, bind: Some(bind), binds: None, verify: None, error: None }
+        Self {
+            success: true,
+            bind: Some(bind),
+            binds: None,
+            verify: None,
+            error: None,
+        }
     }
     pub fn ok_list(binds: Vec<DomainBind>) -> Self {
-        Self { success: true, bind: None, binds: Some(binds), verify: None, error: None }
+        Self {
+            success: true,
+            bind: None,
+            binds: Some(binds),
+            verify: None,
+            error: None,
+        }
     }
     pub fn ok_verify(v: serde_json::Value) -> Self {
-        Self { success: true, bind: None, binds: None, verify: Some(v), error: None }
+        Self {
+            success: true,
+            bind: None,
+            binds: None,
+            verify: Some(v),
+            error: None,
+        }
     }
     pub fn err(msg: String) -> Self {
-        Self { success: false, bind: None, binds: None, verify: None, error: Some(msg) }
+        Self {
+            success: false,
+            bind: None,
+            binds: None,
+            verify: None,
+            error: Some(msg),
+        }
     }
     pub fn deleted() -> Self {
-        Self { success: true, bind: None, binds: None, verify: None, error: None }
+        Self {
+            success: true,
+            bind: None,
+            binds: None,
+            verify: None,
+            error: None,
+        }
     }
 }
 
@@ -47,8 +77,10 @@ impl ProjectDomains {
 
     pub(crate) fn conn(
         &self,
-    ) -> Result<diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>, String>
-    {
+    ) -> Result<
+        diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
+        String,
+    > {
         self.pool.get().map_err(|e| format!("db pool: {e}"))
     }
 

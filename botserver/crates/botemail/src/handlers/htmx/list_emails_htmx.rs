@@ -7,12 +7,24 @@ pub async fn list_emails_htmx(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
     let folder = params.get("folder").cloned().unwrap_or_else(|| "inbox".to_string());
+    // #3482 — `label` filters by category without changing the folder.
+    let label = params.get("label").cloned().filter(|value| !value.trim().is_empty());
+    let account = params
+        .get("account")
+        .and_then(|value| Uuid::parse_str(value).ok());
     let user_id = match extract_user_from_session(&headers) {
         Ok(id) => id,
-        Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3>Authentication required</h3><p>Please sign in to view your emails</p></div>"#.to_string()),
+        Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3 data-i18n="mail-thread-signin-required">Sign in to change this conversation</h3></div>"#.to_string()),
     };
 
-    super::mail_list_render::render_mail_list(&state, user_id, &folder).await
+    super::mail_list_render::render_mail_list_filtered(
+        &state,
+        user_id,
+        &folder,
+        label.as_deref(),
+        account,
+    )
+    .await
 }
 #[cfg(not(feature = "mail"))]
 pub async fn list_emails_htmx(
@@ -20,66 +32,6 @@ pub async fn list_emails_htmx(
     axum::extract::Query(_params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
     axum::response::Html(r#"<div class="empty-state"><h3>Mail feature not enabled</h3></div>"#.to_string())
-}
-#[cfg(feature = "mail")]
-pub async fn list_folders_htmx(
-    State(state): State<Arc<AppState>>,
-    headers: axum::http::HeaderMap,
-) -> impl IntoResponse {
-    let user_id = match extract_user_from_session(&headers) {
-        Ok(id) => id,
-        Err(_) => return axum::response::Html(r#"<div class="nav-item">Please sign in</div>"#.to_string()),
-    };
-
-    let pool = state.pool.clone();
-    let counts_result = tokio::task::spawn_blocking(move || {
-        use diesel::sql_query;
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-        #[derive(diesel::QueryableByName)]
-        struct CountRow {
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            folder: String,
-            #[diesel(sql_type = diesel::sql_types::BigInt)]
-            count: i64,
-        }
-        let rows = sql_query(
-            "SELECT m.folder AS folder, COUNT(*) AS count \
-             FROM email_messages m \
-             JOIN user_email_accounts a ON a.id = m.account_id \
-             WHERE a.user_id = $1 \
-             GROUP BY m.folder",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .load::<CountRow>(&mut db_conn)
-        .map_err(|e| format!("Folder counts query failed: {e}"))?;
-        let mut counts = std::collections::HashMap::new();
-        for r in rows {
-            counts.insert(r.folder, r.count);
-        }
-        Ok::<_, String>(counts)
-    }).await;
-
-    let folder_counts = match counts_result {
-        Ok(Ok(c)) => c,
-        _ => return axum::response::Html(r#"<div class="nav-item">Error loading folders</div>"#.to_string()),
-    };
-
-    let mut html = String::new();
-    for (folder_name, count) in &[("inbox", folder_counts.get("INBOX").unwrap_or(&0)), ("sent", folder_counts.get("Sent").unwrap_or(&0)), ("drafts", folder_counts.get("Drafts").unwrap_or(&0)), ("trash", folder_counts.get("Trash").unwrap_or(&0))] {
-        let active = if *folder_name == "inbox" { "active" } else { "" };
-        let count_badge = if **count > 0 { format!(r#"<span style="margin-left: auto; font-size: 0.875rem; color: #64748b;">{}</span>"#, count) } else { String::new() };
-        let display: String = folder_name.chars().next().unwrap_or('?').to_uppercase().collect::<String>() + &folder_name[1..];
-        use std::fmt::Write;
-        if let Err(e) = write!(html, r##"<div class="nav-item {}" hx-get="/api/ui/email/list?folder={}" hx-target="#mail-list" hx-swap="innerHTML"><span></span> {} {}</div>"##, active, folder_name, display, count_badge) {
-            log::warn!("Failed to render folder navigation row: {e}");
-        }
-    }
-
-    axum::response::Html(html)
-}
-#[cfg(not(feature = "mail"))]
-pub async fn list_folders_htmx(State(_state): State<Arc<AppState>>) -> impl IntoResponse {
-    axum::response::Html(r#"<div class="nav-item">Mail feature not enabled</div>"#.to_string())
 }
 pub async fn compose_email_htmx(State(_state): State<Arc<AppState>>) -> Result<impl IntoResponse, EmailError> {
     Ok(axum::response::Html(r##"<div class="mail-content-view"><h2>Compose New Email</h2><form class="compose-form" hx-post="/api/email/send" hx-target="#mail-content" hx-swap="innerHTML"><div class="form-group"><label>To:</label><input type="email" name="to" required></div><div class="form-group"><label>Subject:</label><input type="text" name="subject" required></div><div class="form-group"><label>Message:</label><textarea name="body" rows="10" required></textarea></div><div class="compose-actions"><button type="submit" class="btn-primary">Send</button><button type="button" class="btn-secondary" hx-post="/api/email/draft" hx-include="closest form">Save Draft</button></div></form></div>"##))

@@ -36,10 +36,7 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
         .get("launcher")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let widget_requested = args
-        .get("widget")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
+    let widget_requested = args.get("widget").and_then(Value::as_bool).unwrap_or(false);
 
     let registry = ProjectRegistry::new(pool.clone());
     let project = registry
@@ -59,7 +56,11 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
         && project
             .framework
             .as_deref()
-            .map(|f| f.eq_ignore_ascii_case("python") || f.eq_ignore_ascii_case("python3") || f.eq_ignore_ascii_case("flask"))
+            .map(|f| {
+                f.eq_ignore_ascii_case("python")
+                    || f.eq_ignore_ascii_case("python3")
+                    || f.eq_ignore_ascii_case("flask")
+            })
             .unwrap_or(false);
     // #1290 — site publishes go to the proxy's targets instead of raising an
     // expensive per-site VM: the working copy at `{slug}-test.{domain}`
@@ -115,6 +116,20 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
 
     #[cfg(not(target_os = "windows"))]
     let repo_name = VmLifecycle::alm_repo(&project.name);
+    // #3588 — record the revision the request named (explicit revision, else
+    // HEAD) for git-mode projects. Non-git modes keep an empty value: there is
+    // no committed revision to trace.
+    let shipped_rev = if project.source_control == "git" {
+        crate::deploy_source::deploy_revision(&project, deploy_rev.as_deref()).unwrap_or_else(|e| {
+            log::warn!(
+                "Vibe publish {}: deploy revision unavailable: {e}",
+                project.name
+            );
+            None
+        })
+    } else {
+        None
+    };
     #[cfg(not(target_os = "windows"))]
     let org = VmLifecycle::alm_org(project.branch_id);
 
@@ -189,8 +204,17 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
     // production and the `_dev` twin in test/development; sites and bots
     // deploy without a DATABASE_URL.
     let deploy_db_url = if deployment_type.starts_with("app-") {
-        let db_env = if env == "production" { "production" } else { "dev" };
-        match crate::project_db::ensure_project_database(&pool, project.branch_id, &project.name, db_env) {
+        let db_env = if env == "production" {
+            "production"
+        } else {
+            "dev"
+        };
+        match crate::project_db::ensure_project_database(
+            &pool,
+            project.branch_id,
+            &project.name,
+            db_env,
+        ) {
             Ok(url) => Some(url),
             Err(e) => {
                 log::warn!(
@@ -323,7 +347,7 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
     #[cfg(target_os = "windows")]
     let public_url: Option<String> = None;
     let deployment = serde_json::json!({
-        "env": env,
+        "env": env.clone(),
         "at": chrono::Utc::now().to_rfc3339(),
         "url": public_url
             .clone()
@@ -332,6 +356,11 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
         "container": vm.container_name,
         "domain": domain.clone().unwrap_or_else(String::new),
         "track": "ok",
+        // #3588 — request provenance: what was asked for and which revision
+        // the deploy pipeline resolved.
+        "deploy_rev": shipped_rev.unwrap_or_default(),
+        "requested_env": env.clone(),
+        "approved": approved,
     });
     registry
         .append_deployment(project_id, &deployment)

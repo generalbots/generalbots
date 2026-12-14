@@ -121,11 +121,7 @@ pub(crate) async fn verify_and_repair(
 
         let repair_ids: Vec<String> = repairs
             .into_iter()
-            .filter(|id| {
-                outcomes
-                    .iter()
-                    .any(|o| &o.id == id && o.kind != "deliver")
-            })
+            .filter(|id| outcomes.iter().any(|o| &o.id == id && o.kind != "deliver"))
             .collect();
         if verdict == "pass" || repair_ids.is_empty() {
             return VerifyReport {
@@ -150,7 +146,10 @@ pub(crate) async fn verify_and_repair(
 
 async fn rerun_steps(ctx: &Arc<RunCtx>, repair_ids: &[String], outcomes: &mut [StepOutcome]) {
     let Some(plan_steps) = load_plan_steps(ctx).await else {
-        tracing::error!("automation run {}: repair skipped, plan unavailable", ctx.run_id);
+        tracing::error!(
+            "automation run {}: repair skipped, plan unavailable",
+            ctx.run_id
+        );
         return;
     };
     for id in repair_ids {
@@ -158,8 +157,7 @@ async fn rerun_steps(ctx: &Arc<RunCtx>, repair_ids: &[String], outcomes: &mut [S
             continue;
         };
         let dep_outputs = collect_dep_outputs(step, outcomes);
-        let fresh =
-            exec::execute_step_for_repair(ctx.clone(), step.clone(), dep_outputs).await;
+        let fresh = exec::execute_step_for_repair(ctx.clone(), step.clone(), dep_outputs).await;
         if let Some(slot) = outcomes.iter_mut().find(|o| &o.id == id) {
             *slot = fresh;
         }
@@ -172,10 +170,7 @@ async fn load_plan_steps(ctx: &Arc<RunCtx>) -> Option<Vec<PlanStep>> {
     serde_json::from_value(plan_value).ok()
 }
 
-fn collect_dep_outputs(
-    step: &PlanStep,
-    outcomes: &[StepOutcome],
-) -> HashMap<String, String> {
+fn collect_dep_outputs(step: &PlanStep, outcomes: &[StepOutcome]) -> HashMap<String, String> {
     let mut map = HashMap::new();
     for dep in &step.depends_on {
         if let Some(o) = outcomes.iter().find(|o| &o.id == dep) {

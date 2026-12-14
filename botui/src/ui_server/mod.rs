@@ -3,6 +3,7 @@ pub mod cloud;
 pub mod constants;
 pub mod html_login_url;
 pub mod js_escape;
+pub mod legacy_redirects;
 pub mod local_static;
 pub mod login;
 pub mod proxy;
@@ -65,6 +66,7 @@ pub use self::assets::{
 };
 pub use self::cloud::*;
 pub use self::constants::get_ui_root;
+pub use self::legacy_redirects::*;
 pub use self::login::{
     serve_login_cloud, serve_login_images, serve_login_index, serve_login_js, serve_login_signup,
     serve_login_suite,
@@ -160,6 +162,18 @@ async fn legacy_crm_redirect() -> Redirect {
     Redirect::permanent("/suite/xrm/xrm.html")
 }
 
+/// #3517 — the standalone Compliance app was retired. Old `/compliance` and
+/// `/suite/compliance` links land on administrator Settings, where the audit
+/// log that survived the removal is readable, instead of booting a removed app
+/// id (which resolved the path as a bot name and bounced to login).
+pub fn compliance_redirect_target() -> &'static str {
+    "/suite/settings/index.html?view=admin"
+}
+
+async fn legacy_compliance_redirect() -> Redirect {
+    Redirect::permanent(compliance_redirect_target())
+}
+
 fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<AppState> {
     #[cfg(feature = "embed-ui")]
     {
@@ -242,6 +256,18 @@ pub fn configure_router() -> Router {
             "/migration",
             get(|| async { Redirect::temporary("/suite/desktop.html?app=migration") }),
         )
+        // #3376 — Message Templates live in Campaigns' Templates tab; old
+        // `/templates` bookmarks redirect there with the template id intact.
+        .route("/templates", get(legacy_templates_redirect))
+        .route("/templates/", get(legacy_templates_redirect))
+        .route("/templates-app", get(legacy_templates_redirect))
+        .route("/templates-app/", get(legacy_templates_redirect))
+        // #3555 — `/suite/widgets/clock.html` was the retired duplicate Clock
+        // widget (#3424). Saved widget links land on the one Clock surface.
+        .route(
+            "/suite/widgets/clock.html",
+            get(|| async { Redirect::temporary("/suite/clock/clock.html?widget=1") }),
+        )
         .route("/suite", get(serve_suite));
 
     // Server-generated HTMX fragments live in botserver, not as static
@@ -305,6 +331,32 @@ pub fn configure_router() -> Router {
     router = router
         .route("/suite/crm", get(legacy_crm_redirect))
         .route("/suite/crm/*path", get(legacy_crm_redirect));
+    // #3327 — the same link at the host root (`/crm`), used by saved URLs and
+    // by the desktop shell's path-based app resolution.
+    router = router
+        .route("/crm", get(legacy_crm_redirect))
+        .route("/crm/*path", get(legacy_crm_redirect));
+
+    // #3517 — the retired Compliance app used both the host root and the
+    // `/suite/` spelling. Redirect before the desktop shell treats the segment
+    // as a bot name.
+    router = router
+        .route("/compliance", get(legacy_compliance_redirect))
+        .route("/compliance/", get(legacy_compliance_redirect))
+        .route("/compliance/*path", get(legacy_compliance_redirect))
+        .route("/suite/compliance", get(legacy_compliance_redirect))
+        .route("/suite/compliance/", get(legacy_compliance_redirect))
+        .route("/suite/compliance/*path", get(legacy_compliance_redirect));
+
+    // #3542 — the retired Concierge shortcut lands in Chat with the goal
+    // planning control instead of a removed app or a direct `/suite/` 404.
+    router = router
+        .route("/concierge", get(legacy_concierge_redirect))
+        .route("/concierge/", get(legacy_concierge_redirect))
+        .route("/concierge/*path", get(legacy_concierge_redirect))
+        .route("/suite/concierge", get(legacy_concierge_redirect))
+        .route("/suite/concierge/", get(legacy_concierge_redirect))
+        .route("/suite/concierge/*path", get(legacy_concierge_redirect));
 
     router = add_static_routes(router, &suite_path);
 

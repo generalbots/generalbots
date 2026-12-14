@@ -132,7 +132,13 @@ impl VibeTelemetry {
         self.record(event).await;
     }
 
-    pub async fn record_run_completion(&self, run: &VibeRun, latency_ms: u64, tokens: Option<u32>, cost: f64) {
+    pub async fn record_run_completion(
+        &self,
+        run: &VibeRun,
+        latency_ms: u64,
+        tokens: Option<u32>,
+        cost: f64,
+    ) {
         let event = VibeTelemetryEvent {
             event_id: Uuid::new_v4(),
             run_id: run.run_id,
@@ -178,7 +184,8 @@ impl VibeTelemetry {
 
     pub async fn get_run_metrics(&self, run_id: Uuid) -> Option<VibeRunMetricsSummary> {
         let events = self.events.read().await;
-        let run_events: Vec<&VibeTelemetryEvent> = events.iter().filter(|e| e.run_id == run_id).collect();
+        let run_events: Vec<&VibeTelemetryEvent> =
+            events.iter().filter(|e| e.run_id == run_id).collect();
         if run_events.is_empty() {
             return None;
         }
@@ -261,7 +268,8 @@ impl VibeTelemetry {
                     failed_runs += 1;
                     m.failed_runs += 1;
                 }
-                VibeTelemetryEventType::ToolCallCompleted | VibeTelemetryEventType::ToolCallFailed => {
+                VibeTelemetryEventType::ToolCallCompleted
+                | VibeTelemetryEventType::ToolCallFailed => {
                     total_tool_calls += 1;
                     m.total_tool_calls += 1;
                 }
@@ -287,13 +295,15 @@ impl VibeTelemetry {
         for (uc, m) in by_use_case.iter_mut() {
             m.avg_latency_ms = uc_latency
                 .get(uc)
-                .map(|(sum, n)| {
-                    if *n > 0 {
-                        *sum as f64 / *n as f64
-                    } else {
-                        0.0
-                    }
-                })
+                .map(
+                    |(sum, n)| {
+                        if *n > 0 {
+                            *sum as f64 / *n as f64
+                        } else {
+                            0.0
+                        }
+                    },
+                )
                 .unwrap_or(0.0);
         }
 
@@ -310,6 +320,12 @@ impl VibeTelemetry {
 
     pub async fn get_events_for_run(&self, run_id: Uuid, limit: usize) -> Vec<VibeTelemetryEvent> {
         let events = self.events.read().await;
-        events.iter().rev().filter(|e| e.run_id == run_id).take(limit).cloned().collect()
+        events
+            .iter()
+            .rev()
+            .filter(|e| e.run_id == run_id)
+            .take(limit)
+            .cloned()
+            .collect()
     }
 }

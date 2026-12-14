@@ -10,7 +10,11 @@ pub fn published_domain() -> String {
     std::env::var("GB_PLATFORM_DOMAIN")
         .ok()
         .filter(|d| !d.trim().is_empty())
-        .or_else(|| std::env::var("SITE_DOMAIN").ok().filter(|d| !d.trim().is_empty()))
+        .or_else(|| {
+            std::env::var("SITE_DOMAIN")
+                .ok()
+                .filter(|d| !d.trim().is_empty())
+        })
         .unwrap_or_else(|| "gb.solutions".to_string())
 }
 
@@ -18,8 +22,7 @@ pub fn published_domain() -> String {
 /// the project's published route (`{slug}.{domain}` or a bound custom
 /// domain), so Vibe artifacts are shareable without any auth.
 pub fn publish_router(pool: DbPool) -> Router {
-    Router::new()
-        .route("/r/:slug", get(resolve_slug).layer(Extension(pool)))
+    Router::new().route("/r/:slug", get(resolve_slug).layer(Extension(pool)))
 }
 
 #[derive(diesel::QueryableByName)]
@@ -40,17 +43,10 @@ pub(crate) async fn resolve_slug(
         Ok(c) => c,
         Err(e) => {
             log::error!("Publish /r/ resolve: db pool {e}");
-            return response_with_headers(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &[],
-                "internal error",
-            );
+            return response_with_headers(StatusCode::INTERNAL_SERVER_ERROR, &[], "internal error");
         }
     };
-    let candidates = [
-        format!("{slug}.{}", published_domain()),
-        slug.clone(),
-    ];
+    let candidates = [format!("{slug}.{}", published_domain()), slug.clone()];
     let mut found: Option<(String, String)> = None;
     for domain in candidates {
         let row = diesel::sql_query(

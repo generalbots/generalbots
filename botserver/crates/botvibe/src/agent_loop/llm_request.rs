@@ -395,7 +395,10 @@ impl AgentLoop {
     /// (`data: ...` lines, Issue #794) or a plain JSON completion payload.
     /// Bounded by `read_body_timeout()` so stalled provider streams fail
     /// fast instead of hanging the whole run until the run-level timeout.
-    pub(crate) async fn read_body(&self, mut resp: reqwest::Response) -> Result<serde_json::Value, String> {
+    pub(crate) async fn read_body(
+        &self,
+        mut resp: reqwest::Response,
+    ) -> Result<serde_json::Value, String> {
         let read_timeout = Duration::from_secs(120);
         let result = timeout(read_timeout, Self::read_body_inner(&mut resp))
             .await

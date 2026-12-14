@@ -1,5 +1,5 @@
-events-title = Мероприятия
-events-subtitle = Сервис мероприятий, бухгалтерский журнал доставки и автоматизация местных операций
+events-title = Поток событий (админ)
+events-subtitle = Консоль администратора: повтор недоставленных событий, публикация событий и каталог событий
 events-replay-title = Мертвые письма
 events-replay-desc = Повторить неудачную поставку; ключ не позволяет отправить второе сообщение
 events-col-event = Мероприятие
@@ -32,3 +32,34 @@ events-state-unavailable = Служба событий недоступна. П�
 events-replay-empty = Нет недоставленных событий для повтора.
 events-replay-denied = Нет прав на повтор событий. Обратитесь к администратору.
 events-replay-unavailable = Служба повтора не ответила. Ничего не доставлено — попробуйте снова.
+
+events-stream-title = Инспектор потока событий
+events-stream-desc = События сгруппированы по ссылке корреляции. Время возникновения и статус доставки показаны отдельно.
+events-pause = Пауза
+events-resume = Продолжить
+events-unread = {count} новых за паузу
+events-filter-label = Фильтр
+events-filter-all = Все события
+events-timeline-aria = Хронология событий
+events-timeline-empty = Событий пока нет. Опубликуйте одно или дождитесь доставки.
+events-occurred = Произошло {time}
+events-occurs = Произошло в
+events-enqueued = Передано в очередь в
+events-delivery-queued = В очереди для подписчиков
+events-delivery-dead = Не доставлено
+events-correlation = Ссылка корреляции
+events-inspector-empty = Выберите событие для проверки.
+events-subscription = Подписка
+events-replay-now = Повторить доставку
+events-replay-scope = Область: одно недоставленное событие этого тенанта, не более одного раза. Выбор не запускает повтор.
+events-replay-scope-live = Событие доставлено, повторять нечего.
+events-chat-question = Объясните сбой доставки и безопасные следующие проверки.
+events-chat-context = Событие {type} ({id}), статус {status}. Без полезной нагрузки, заголовков и адресов.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Подключение к потоку событий…
+events-stream-unavailable = Поток событий недоступен. Повторите попытку или опубликуйте событие для переподключения.
+events-stream-retry = Повторить
+events-stream-retry-aria = Повторить подключение к потоку событий
+events-chat-denied = Для этого события Chat требуется сеанс администратора.
+events-chat-gone = Это событие больше не в хронологии. Выберите его снова, чтобы задать вопрос.

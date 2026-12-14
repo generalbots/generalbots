@@ -17,7 +17,11 @@ impl ActiveSpan {
         });
     }
 
-    pub fn add_event_with_attributes(&mut self, name: &str, attributes: HashMap<String, AttributeValue>) {
+    pub fn add_event_with_attributes(
+        &mut self,
+        name: &str,
+        attributes: HashMap<String, AttributeValue>,
+    ) {
         self.span.events.push(SpanEvent {
             name: name.to_string(),
             timestamp: Utc::now(),
@@ -35,8 +39,14 @@ impl ActiveSpan {
         self.span.status_message = Some(error.to_string());
 
         let mut attrs = HashMap::new();
-        attrs.insert("exception.message".to_string(), AttributeValue::String(error.to_string()));
-        attrs.insert("exception.type".to_string(), AttributeValue::String("Error".to_string()));
+        attrs.insert(
+            "exception.message".to_string(),
+            AttributeValue::String(error.to_string()),
+        );
+        attrs.insert(
+            "exception.type".to_string(),
+            AttributeValue::String("Error".to_string()),
+        );
 
         self.span.events.push(SpanEvent {
             name: "exception".to_string(),
@@ -48,7 +58,11 @@ impl ActiveSpan {
     pub async fn end(mut self) {
         let end_time = Utc::now();
         self.span.end_time = Some(end_time);
-        self.span.duration_us = Some((end_time - self.span.start_time).num_microseconds().unwrap_or(0));
+        self.span.duration_us = Some(
+            (end_time - self.span.start_time)
+                .num_microseconds()
+                .unwrap_or(0),
+        );
 
         if self.span.status == SpanStatus::Unset {
             self.span.status = SpanStatus::Ok;

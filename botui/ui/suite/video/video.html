@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/video/video.css?v=3">
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
+<link rel="stylesheet" href="/suite/video/video.css?v=5">
 <div class="gb-app" data-gb-app="video">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="video-loading-cameras">Loading cameras…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="video-camera-service-unavailable">Camera service unavailable</span></div>
@@ -62,6 +63,20 @@
     </div>
   </div>
 
+  <section class="panel video-timeline" id="videoTimeline" hidden aria-labelledby="videoTimelineTitle">
+    <div class="panel-header">
+      <h3 id="videoTimelineTitle" data-i18n="video-event-timeline">Event timeline</h3>
+      <div class="video-timeline-actions">
+        <span id="videoTimelineCamera" class="video-timeline-camera"></span>
+        <button type="button" class="btn btn-sm" id="videoReturnLive" data-i18n="video-return-live">Return to live</button>
+      </div>
+    </div>
+    <div class="video-timeline-track" id="videoTimelineTrack" role="group" aria-label="Event timeline"></div>
+    <p class="video-timeline-status" id="videoTimelineStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <div id="videoAssistant"></div>
+
   <section class="panel image-to-video" aria-labelledby="imageToVideoTitle">
     <div class="panel-header">
       <h3 id="imageToVideoTitle" data-i18n="video-image-to-video-title">Image to video</h3>
@@ -122,6 +137,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </div>
+  <script src="/suite/js/entity-chat.js?v=1"></script>
   <script src="/suite/video/modules/10_image_to_video.js"></script>
-  <script src="/suite/video/video.js?v=2"></script>
+  <script src="/suite/video/modules/20_camera_review.js"></script>
+  <script src="/suite/video/video.js?v=4"></script>
 

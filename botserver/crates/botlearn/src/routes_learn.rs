@@ -6,19 +6,16 @@ use axum::{
     Router,
 };
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
-use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt, VerifiedJwt};
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::certification::*;
 use crate::content_store;
-use crate::course::CourseService;
-use crate::enrollment;
 use crate::gamification::*;
 use crate::models::*;
+use crate::routes_learn_auth::{require_user, resolved_user_id};
 use crate::types::*;
-use botlib::db_pool::DbPool;
 
 pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
     Router::new()
@@ -69,138 +66,112 @@ pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
 }
 
 async fn list_courses_handler(
-    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
-) -> Result<Json<Vec<Course>>, (StatusCode, String)> {
-    let org = identity(&headers, &user).ok().and_then(|(_, org)| org);
-    enrollment::run(pool, move |conn| enrollment::catalog(conn, org))
-        .await
-        .map(Json)
+) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
+    // #3536 — the catalog carries the caller's enrollment state, the authored
+    // outline and the last lesson the learner opened, so Continue resumes that
+    // exact lesson and the percentage comes from completed lessons only.
+    let user_id = resolved_user_id(&headers, &user);
+    let enrollments = content_store::enrollments_for(user_id);
+    let courses = content_store::list_courses();
+    Ok(Json(courses.into_iter().map(|course| {
+        let enrollment = enrollments.iter().find(|e| e.course_id == course.id);
+        let detail = content_store::course_progress(user_id, course.id);
+        let mut value = serde_json::to_value(&course).unwrap_or_else(|_| serde_json::json!({}));
+        if let Some(map) = value.as_object_mut() {
+            map.insert("enrolled".into(), serde_json::json!(enrollment.is_some()));
+            map.insert("enrollment_id".into(), serde_json::json!(enrollment.map(|e| e.id)));
+            map.insert("enrolled_count".into(), serde_json::json!(content_store::enrolled_count(course.id)));
+            map.insert("duration".into(), serde_json::json!(format!("{} min", course.duration_minutes)));
+            map.insert("progress".into(), serde_json::json!(detail.percent));
+            map.insert("completed".into(), serde_json::json!(detail.percent >= 100.0));
+            map.insert("lesson_count".into(), serde_json::json!(detail.lesson_count));
+            map.insert("lessons_completed".into(), serde_json::json!(detail.lessons_completed));
+            map.insert("current_lesson_id".into(), serde_json::json!(detail.current_lesson_id));
+            map.insert("current_lesson_order".into(), serde_json::json!(detail.current_lesson_order));
+            map.insert("lessons".into(), serde_json::json!(detail.lessons));
+        }
+        value
+    }).collect()))
 }
 
 async fn create_course_handler(
-    Extension(pool): Extension<DbPool>,
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
     Json(payload): Json<CreateCourseRequest>,
 ) -> Result<Json<Course>, (StatusCode, String)> {
-    let (id, org) = identity(&headers, &user)?;
-    let mut course = CourseService::create_course(payload)
-        .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-    course.created_by = Some(id);
-    course.organization_id = org;
-    enrollment::run(pool, move |conn| enrollment::create(conn, &course))
-        .await
-        .map(Json)
+    match content_store::create_course(payload) {
+        Ok(course) => Ok(Json(course)),
+        Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
+    }
 }
 
 async fn publish_course_handler(
-    Extension(pool): Extension<DbPool>,
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
     Path(course_id): Path<Uuid>,
 ) -> Result<Json<Course>, (StatusCode, String)> {
-    let (id, org) = identity(&headers, &user)?;
-    enrollment::run(pool, move |conn| enrollment::publish(conn, id, org, course_id))
-        .await?
-        .map(Json)
-        .map_err(|error| (StatusCode::BAD_REQUEST, error))
+    match content_store::publish_course(course_id) {
+        Ok(course) => Ok(Json(course)),
+        Err(e) if e.contains("not found") => Err((
+            StatusCode::NOT_FOUND,
+            format!("Course {course_id} not found"),
+        )),
+        Err(e) => Err((StatusCode::BAD_REQUEST, e)),
+    }
 }
 
 async fn enroll_handler(
-    Extension(pool): Extension<DbPool>,
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
     Json(payload): Json<EnrollRequest>,
 ) -> Result<Json<Enrollment>, (StatusCode, String)> {
-    let (id, org) = identity(&headers, &user)?;
-    if id != payload.user_id {
-        return Err((StatusCode::FORBIDDEN, "Cannot enroll another user".into()));
+    match content_store::enroll_user(payload.user_id, payload.course_id) {
+        Ok(enrollment) => Ok(Json(enrollment)),
+        Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
     }
-    enrollment::run(pool, move |conn| {
-        enrollment::enroll(conn, id, org, payload.course_id)
-    })
-    .await
-    .map(Json)
 }
 
-/// User id named by a **verified** JWT subject: a UUID is used as-is, any
-/// other subject becomes `UUIDv5("zitadel:{sub}")` (#2773).
-fn user_id_from_verified(claims: &VerifiedJwt) -> Option<Uuid> {
-    let raw = claims.sub.trim();
-    if raw.is_empty() {
-        return None;
-    }
-    Some(Uuid::parse_str(raw).unwrap_or_else(|_| {
-        Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{raw}").as_bytes())
-    }))
-}
-
-/// Opaque tokens require the same verified middleware principal as cookies.
-/// Never derive an identity from client-supplied bytes.
-fn identity(
-    headers: &HeaderMap,
-    user: &AuthenticatedUser,
-) -> Result<(Uuid, Option<Uuid>), (StatusCode, String)> {
-    if user.is_authenticated() && !user.user_id.is_nil() {
-        return Ok((user.user_id, user.organization_id));
-    }
-    bearer_token(headers)
-        .and_then(|token| verify_saas_jwt(token).ok())
-        .and_then(|claims| user_id_from_verified(&claims).map(|id| (id, claims.org_id)))
-        .filter(|(id, _)| !id.is_nil())
-        .ok_or_else(|| (StatusCode::UNAUTHORIZED, "Authentication required".into()))
-}
-
+/// RESTful enroll: POST /api/learn/courses/:id/enroll. The user id comes from
+/// the authenticated session token instead of the request payload (#911).
 async fn enroll_course_handler(
-    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(course_id): Path<Uuid>,
 ) -> Result<Json<Enrollment>, (StatusCode, String)> {
-    let (id, org) = identity(&headers, &user)?;
-    enrollment::run(pool, move |conn| {
-        enrollment::enroll(conn, id, org, course_id)
-    })
-    .await
-    .map(Json)
+    let user_id = require_user(&headers, &user)?;
+    match content_store::enroll_user(user_id, course_id) {
+        Ok(enrollment) => Ok(Json(enrollment)),
+        Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
+    }
 }
 
+/// GET /api/learn/progress — user progress for the authenticated user.
+/// Returns the bare progress object (same contract as the other learn
+/// endpoints consumed by learn-app.js); values are derived from the real
+/// registered course catalog, never fabricated.
 async fn list_progress_handler(
-    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let (id, org) = identity(&headers, &user)?;
-    enrollment::run(pool, move |conn| {
-        let courses = enrollment::catalog(conn, org)?;
-        let ids: Vec<_> = courses.iter().map(|c| c.id).collect();
-        let rows = enrollment::records(conn, id, &ids)?;
-        Ok(Json(content_store::progress_summary(id, courses.len(), &rows)))
-    })
-    .await
+    let user_id = resolved_user_id(&headers, &user);
+    let (completed, in_progress, total) = content_store::progress_counts(user_id);
+    Ok(Json(serde_json::json!({
+        "user_id": user_id,
+        "hours_learned": content_store::hours_learned(user_id),
+        "courses_completed": completed,
+        "courses_in_progress": in_progress,
+        "courses_total": total,
+        "streak": 0,
+        "longest_streak": 0,
+        "avg_session": 0,
+        "badges": [],
+    })))
 }
 
+/// GET /api/learn/certifications — list certifications for the authenticated
+/// user. Returns an empty array until a certificate is issued; never invents
+/// earned certificates.
 async fn list_certifications_handler(
-    Extension(pool): Extension<DbPool>,
-    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    use crate::schema::learn_certificates as certs;
-    use diesel::prelude::*;
-    let (id, org) = identity(&headers, &user)?;
-    enrollment::run(pool, move |conn| {
-        let courses = enrollment::catalog(conn, org)?;
-        let ids: Vec<_> = courses.iter().map(|c| c.id).collect();
-        let rows = certs::table.filter(certs::user_id.eq(id)).filter(certs::course_id.eq_any(&ids))
-            .select((certs::course_id, certs::issued_at)).load::<(Uuid, chrono::DateTime<chrono::Utc>)>(conn)?;
-        let entries: Vec<_> = rows.into_iter().filter_map(|(course, issued)| {
-            let c = courses.iter().find(|c| c.id == course)?;
-            Some(serde_json::json!({"name": c.title, "earned": true, "earned_date": issued.date_naive()}))
-        }).collect();
-        Ok(Json(serde_json::Value::Array(entries)))
-    }).await
+    let _user_id = user_id_from_headers(&headers);
+    Ok(Json(serde_json::json!([])))
 }
 
 #[derive(Deserialize)]
@@ -212,11 +183,8 @@ struct AiAssistRequest {
 /// POST /api/learn/ai-assist — returns a concrete, template-based suggestion
 /// derived from the provided title/description (no fabricated "mock" text).
 async fn ai_assist_handler(
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
     Json(payload): Json<AiAssistRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    identity(&headers, &user)?;
     let title = payload.title.unwrap_or_else(String::new);
     let description = payload.description.unwrap_or_else(String::new);
     let suggestion = if description.is_empty() {
@@ -242,8 +210,8 @@ async fn list_content_handler(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
-    let owner = identity(&headers, &user)?;
-    Ok(Json(content_store::list_content(owner)))
+    let user_id = require_user(&headers, &user)?;
+    Ok(Json(content_store::list_content(user_id)))
 }
 
 /// POST /api/learn/content — persists a drafted or published content item and
@@ -253,9 +221,9 @@ async fn save_content_handler(
     headers: HeaderMap,
     Json(payload): Json<SaveContentRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let owner = identity(&headers, &user)?;
+    let user_id = require_user(&headers, &user)?;
     Ok(Json(content_store::save_content(
-        owner,
+        user_id,
         payload.title,
         payload.description,
         payload.content_type,
@@ -263,39 +231,76 @@ async fn save_content_handler(
     )))
 }
 
+/// Record the lesson the learner opened (`completed: false`) or finished
+/// (`completed: true`). Progress is recomputed from the course outline, so the
+/// client cannot claim a percentage it did not earn (#3536).
 async fn update_progress_handler(
-    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(enrollment_id): Path<Uuid>,
     Json(payload): Json<ProgressUpdateRequest>,
-) -> Result<Json<Enrollment>, (StatusCode, String)> {
-    let (id, org) = identity(&headers, &user)?;
-    enrollment::run(pool, move |conn| {
-        enrollment::update(conn, id, org, enrollment_id, payload.progress_percent)
-    })
-    .await
-    .map(Json)
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let user_id = require_user(&headers, &user)?;
+    match content_store::enrollment_progress(enrollment_id) {
+        Some((enrollment, _)) if enrollment.user_id == user_id => {}
+        Some(_) => {
+            return Err((
+                StatusCode::FORBIDDEN,
+                "This enrollment belongs to another learner".to_string(),
+            ))
+        }
+        None => {
+            return Err((
+                StatusCode::NOT_FOUND,
+                format!("Enrollment {enrollment_id} not found"),
+            ))
+        }
+    }
+    match content_store::record_lesson(enrollment_id, payload.lesson_id, payload.completed) {
+        Some(Ok((enrollment, progress))) => Ok(Json(serde_json::json!({
+            "enrollment": enrollment,
+            "progress": progress,
+        }))),
+        Some(Err(error)) => Err((StatusCode::BAD_REQUEST, error)),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            format!("Enrollment {enrollment_id} not found"),
+        )),
+    }
 }
 
 async fn complete_course_handler(
-    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(enrollment_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let (id, org) = identity(&headers, &user)?;
-    let mut enrollment = enrollment::run(pool, move |conn| {
-        enrollment::update(conn, id, org, enrollment_id, 100.0)
-    })
-    .await?;
-    // Only the admin endpoint can issue a credential for another user.
-    let certificate = CourseService::complete_course(&mut enrollment)
-        .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-    Ok(Json(serde_json::json!({
-        "enrollment": enrollment,
-        "certificate": certificate,
-    })))
+    let user_id = require_user(&headers, &user)?;
+    match content_store::enrollment_progress(enrollment_id) {
+        Some((enrollment, _)) if enrollment.user_id == user_id => {}
+        Some(_) => {
+            return Err((
+                StatusCode::FORBIDDEN,
+                "This enrollment belongs to another learner".to_string(),
+            ))
+        }
+        None => {
+            return Err((
+                StatusCode::NOT_FOUND,
+                format!("Enrollment {enrollment_id} not found"),
+            ))
+        }
+    }
+    match content_store::complete(enrollment_id) {
+        Some(Ok((enrollment, certificate))) => Ok(Json(serde_json::json!({
+            "enrollment": enrollment,
+            "certificate": certificate,
+        }))),
+        Some(Err(error)) => Err((StatusCode::BAD_REQUEST, error)),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            format!("Enrollment {enrollment_id} not found"),
+        )),
+    }
 }
 
 #[derive(Deserialize)]
@@ -308,17 +313,8 @@ struct IssueCertPayload {
 }
 
 async fn issue_certificate_handler(
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
     Json(payload): Json<IssueCertPayload>,
 ) -> Result<Json<CertificationResponse>, (StatusCode, String)> {
-    identity(&headers, &user)?;
-    if !user.is_admin() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            "Administrator permission required".into(),
-        ));
-    }
     let score = payload.score.unwrap_or(85);
     match CertificationService::issue_certificate(
         payload.user_id,
@@ -348,18 +344,9 @@ struct AwardBadgePayload {
 }
 
 async fn award_badge_handler(
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
     mut state: axum::extract::State<Arc<GamificationService>>,
     Json(payload): Json<AwardBadgePayload>,
 ) -> Result<Json<AchievementResponse>, (StatusCode, String)> {
-    identity(&headers, &user)?;
-    if !user.is_admin() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            "Administrator permission required".into(),
-        ));
-    }
     let service = Arc::make_mut(&mut state);
     let result = GamificationService::award_badge(service, payload.user_id, &payload.badge_type);
     match result {

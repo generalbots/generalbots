@@ -54,7 +54,8 @@ impl TeamStore {
                     *m = member;
                 }
                 team.status = team_status(&team.members).to_string();
-                if team.members
+                if team
+                    .members
                     .iter()
                     .all(|m| m.state == "completed" || m.state == "failed")
                 {

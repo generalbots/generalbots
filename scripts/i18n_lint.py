@@ -191,9 +191,16 @@ def used_keys():
             except UnicodeDecodeError:
                 continue
             for match in DATA_I18N_RE.finditer(text):
-                used[match.group(1)].append(path.relative_to(ROOT).as_posix())
+                key = match.group(1)
+                # Runtime-composed attributes (`data-i18n="' + key + '"`) and
+                # keys ending in `-` are not literal catalogue keys; only a
+                # valid key can be MISSING (#cartesian: a prefix is not a key).
+                if KEY_RE.match(key):
+                    used[key].append(path.relative_to(ROOT).as_posix())
             for match in T_CALL_RE.finditer(text):
-                used[match.group(1)].append(path.relative_to(ROOT).as_posix())
+                key = match.group(1)
+                if KEY_RE.match(key):
+                    used[key].append(path.relative_to(ROOT).as_posix())
     return used
 
 

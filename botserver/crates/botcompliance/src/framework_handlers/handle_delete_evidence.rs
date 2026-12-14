@@ -1,4 +1,5 @@
 use super::*;
+use crate::assurance::{classify_control, AssurancePolicy, EvidenceItem};
 
 /// `DELETE /api/compliance/evidence/:evidence_id`
 pub async fn handle_delete_evidence(
@@ -89,9 +90,14 @@ pub async fn handle_export_framework_csv(
         csv.push_str(&Utc::now().to_rfc3339());
         csv.push('\n');
         csv.push('\n');
-        csv.push_str("control_id,title,category,mandatory,evidence_count,approved,status\n");
+        csv.push_str("control_id,title,category,mandatory,evidence_count,approved,status,documented,tested,operating,assurance_stage\n");
 
+        let policy = AssurancePolicy::default();
+        let as_of = Utc::now();
         let mut covered = 0usize;
+        let mut documented = 0usize;
+        let mut tested = 0usize;
+        let mut operating = 0usize;
         for c in &controls {
             let evs = evidence_by_control.get(&c.id).cloned().unwrap_or_else(Vec::new);
             let approved = evs.iter().filter(|e| e.status == "approved").count();
@@ -99,17 +105,38 @@ pub async fn handle_export_framework_csv(
             if has_evidence {
                 covered += 1;
             }
+            // #3583 — an approved policy is "documented", not "operating".
+            let items: Vec<EvidenceItem> = evs
+                .iter()
+                .map(|ev| EvidenceItem {
+                    evidence_type: ev.evidence_type.clone(),
+                    status: ev.status.clone(),
+                    approved_at: ev.approved_at,
+                    created_at: ev.created_at,
+                })
+                .collect();
+            let assurance = classify_control(&items, as_of, &policy);
+            match assurance.stage {
+                crate::assurance::AssuranceStage::Operating => operating += 1,
+                crate::assurance::AssuranceStage::Tested => tested += 1,
+                crate::assurance::AssuranceStage::Documented => documented += 1,
+                crate::assurance::AssuranceStage::None => {}
+            }
             let title = c.title.replace([',', '\n'], " ");
             let category = c.category.clone().unwrap_or_else(String::new).replace(',', " ");
             csv.push_str(&format!(
-                "{},{},{},{},{},{},{}\n",
+                "{},{},{},{},{},{},{},{},{},{},{}\n",
                 c.control_id,
                 title,
                 category,
                 c.is_mandatory,
                 evs.len(),
                 approved,
-                c.status
+                c.status,
+                assurance.documented,
+                assurance.tested,
+                assurance.operating,
+                assurance.stage.label(),
             ));
         }
 
@@ -122,6 +149,9 @@ pub async fn handle_export_framework_csv(
         csv.push('\n');
         csv.push_str(&format!("Total controls,{total}\n"));
         csv.push_str(&format!("Controls with approved evidence,{covered}\n"));
+        csv.push_str(&format!("Controls documented,{documented}\n"));
+        csv.push_str(&format!("Controls tested,{tested}\n"));
+        csv.push_str(&format!("Controls operating,{operating}\n"));
         csv.push_str(&format!("Coverage,{coverage}\n"));
 
         let fname = format!("compliance-{}-{}.csv", fw.framework_key, fw.version);

@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/collab.css" />
 <link rel="stylesheet" href="/suite/plan/plan.css" />
+<link rel="stylesheet" href="/suite/plan/plan-move.css?v=1" />
 
 <div class="gb-app plan-app" id="plan-app" data-touch-target="self" data-gb-app="plan">
     <div class="plan-toolbar">
@@ -51,8 +52,10 @@ if (typeof htmx === 'undefined') {
 <script src="/suite/js/auth-guard.js"></script>
 <script src="/suite/plan/modules/01_state_helpers.js"></script>
 <script src="/suite/plan/modules/02_render.js"></script>
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/plan/modules/03_editor_actions.js"></script>
 <script src="/suite/plan/modules/04_boot.js"></script>
+<script src="/suite/plan/modules/05_selection_move.js"></script>
 <script>
 /* Plan collab comments — open threaded comments for the active board/plan. */
 function getPlanId() {

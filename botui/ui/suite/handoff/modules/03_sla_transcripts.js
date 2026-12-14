@@ -1,161 +1,213 @@
 
 (function (app) {
 'use strict';
+const t = app.t;
+
 Object.assign(app, {
     async loadSLA() {
         try {
-            const data = await this.api('/api/handoff/sla');
-            this.renderSLA(data);
+            const sla = await this.api('/api/handoff/sla');
+            this.state.sla = sla || {};
+            this.renderSLA(this.state.sla);
+            this.renderStats();
         } catch (e) {
-            document.getElementById('sla-grid').innerHTML = '<div class="loading-row">Failed to load SLA</div>';
+            if (e.status === 401) return;
+            const grid = document.getElementById('sla-grid');
+            if (grid) {
+                grid.innerHTML = '<div class="empty-state" role="alert"><p>' +
+                    this.esc(t('handoff-sla-error', 'SLA unavailable: {error}', { error: e.message })) + '</p></div>';
+            }
         }
+    },
+
+    _slaCard(title, value, target, detail) {
+        if (value == null) {
+            return `<article class="handoff-sla-card handoff-sla-card--warn">
+                <h3>${this.esc(title)}</h3>
+                <p class="handoff-sla-percentage">—</p>
+                <small>${this.esc(t('handoff-sla-no-data', 'No resolved conversations yet'))}</small>
+            </article>`;
+        }
+        const ok = value >= target;
+        return `<article class="handoff-sla-card ${ok ? 'handoff-sla-card--ok' : 'handoff-sla-card--warn'}">
+            <h3>${this.esc(title)}</h3>
+            <p class="handoff-sla-percentage">${value}%</p>
+            <small>${this.esc(detail || '')}</small>
+        </article>`;
     },
 
     renderSLA(sla) {
         const grid = document.getElementById('sla-grid');
         if (!grid) return;
-        const fr = sla.first_response_pct || 0;
-        const res = sla.resolution_pct || 0;
-        const csat = sla.csat_pct || 0;
-        grid.innerHTML = `
-            <article class="handoff-sla-card ${fr >= 95 ? 'handoff-sla-card--ok' : 'handoff-sla-card--warn'}">
-                <h3>First response &lt; 30s</h3>
-                <p class="handoff-sla-percentage">${fr}%</p>
-                <small>Target 95%</small>
-            </article>
-            <article class="handoff-sla-card ${res >= 90 ? 'handoff-sla-card--ok' : 'handoff-sla-card--warn'}">
-                <h3>Resolution &lt; 4h</h3>
-                <p class="handoff-sla-percentage">${res}%</p>
-                <small>Target 90%</small>
-            </article>
-            <article class="handoff-sla-card ${csat >= 85 ? 'handoff-sla-card--ok' : 'handoff-sla-card--warn'}">
-                <h3>CSAT &gt; 4.0</h3>
-                <p class="handoff-sla-percentage">${csat}%</p>
-                <small>Target 85%</small>
-            </article>`;
-        const breachBody = document.getElementById('sla-breach-body');
-        if (breachBody) {
-            const breaches = sla.breaches || [];
-            breachBody.innerHTML = breaches.length ? breaches.map(b => `
-                <tr>
-                    <td>${b.id}</td>
-                    <td>${this.esc(b.user_name || '')}</td>
-                    <td>—</td>
-                    <td>${this.esc(b.channel || '')}</td>
-                    <td>${this.fmtTime(b.elapsed_seconds || 0)}</td>
-                    <td>First response</td>
-                    <td><span class="badge disconnected">Breached</span></td>
-                </tr>`).join('') : '<tr><td colspan="7" class="empty-state"><p>No active SLA breaches</p></td></tr>';
-        }
+        grid.innerHTML =
+            this._slaCard(t('handoff-sla-first-response', 'First response < 30s'), sla.first_response_pct, 95,
+                t('handoff-sla-target', 'Target {target}%', { target: 95 })) +
+            this._slaCard(t('handoff-sla-resolution', 'Resolution < 4h'), sla.resolution_pct, 90,
+                t('handoff-sla-target', 'Target {target}%', { target: 90 })) +
+            this._slaCard(t('handoff-sla-csat', 'CSAT > 4.0'), sla.csat_pct, 85,
+                t('handoff-sla-target', 'Target {target}%', { target: 85 }));
+
+        const body = document.getElementById('sla-breach-body');
+        if (!body) return;
+        const breaches = sla.breaches || [];
+        body.innerHTML = breaches.length ? breaches.map(row => `
+            <tr>
+                <td>${this.esc(String(row.id).slice(0, 8))}</td>
+                <td>${this.esc(row.user_name || '')}</td>
+                <td>—</td>
+                <td>${this.esc(row.channel || '')}</td>
+                <td>${this.fmtTime(row.elapsed_seconds || 0)}</td>
+                <td>${this.esc(t('handoff-sla-first-response-short', 'First response'))}</td>
+                <td><span class="badge disconnected">${this.esc(t('handoff-sla-breached', 'Breached'))}</span></td>
+            </tr>`).join('')
+            : '<tr><td colspan="7" class="empty-state"><p>' + this.esc(t('handoff-sla-no-breaches', 'No active SLA breaches')) + '</p></td></tr>';
     },
 
     async loadTranscripts() {
         try {
             const data = await this.api('/api/handoff/transcripts');
-            const items = Array.isArray(data) ? data : (data.items || []);
-            this.state.transcripts = items;
-            const tbody = document.getElementById('transcripts-body');
-            if (!tbody) return;
-            tbody.innerHTML = items.length ? items.map(t => `
-                <tr>
-                    <td>${this.esc((t.created_at || '').slice(0, 10))}</td>
-                    <td>${this.esc(t.customer || '')}</td>
-                    <td>${this.esc(t.agent || '')}</td>
-                    <td>${this.esc(t.channel || '')}</td>
-                    <td>${this.fmtTime(t.duration_seconds)}</td>
-                    <td>${t.messages || 0}</td>
-                    <td>${this.esc(t.outcome || '')}</td>
-                    <td><button class="btn-sm" data-transcript-id="${this.esc(t.id)}" onclick="HandoffApp.viewTranscript('${this.esc(t.id)}')">View</button></td>
-                </tr>`).join('') : '<tr><td colspan="8" class="empty-state"><p>No transcripts yet</p></td></tr>';
+            this.state.transcripts = Array.isArray(data) ? data : [];
+            this.renderTranscripts(this.state.transcripts);
         } catch (e) {
-            const tbody = document.getElementById('transcripts-body');
-            if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="loading-row">Failed to load transcripts</td></tr>';
+            if (e.status === 401) return;
+            this.state.transcripts = [];
+            const body = document.getElementById('transcripts-body');
+            if (body) {
+                body.innerHTML = '<tr><td colspan="8" class="empty-state" role="alert"><p>' +
+                    this.esc(t('handoff-transcripts-error', 'Transcripts unavailable: {error}', { error: e.message })) + '</p></td></tr>';
+            }
         }
     },
 
-    viewTranscript(id) {
-        const item = (this.state && this.state.transcripts || []).find(t => String(t.id) === String(id));
-        if (!item) {
-            this.showFeedback('Transcript not available for this account or it was removed.', 'error');
+    renderTranscripts(items) {
+        const body = document.getElementById('transcripts-body');
+        if (!body) return;
+        if (!items.length) {
+            body.innerHTML = '<tr><td colspan="8" class="empty-state"><p>' +
+                this.esc(t('handoff-transcripts-empty', 'No transcripts yet. Resolve a conversation to store one.')) + '</p></td></tr>';
             return;
         }
-        const lines = [
-            (item.customer || '-') + ' · ' + (item.channel || '-'),
-            'Agent: ' + (item.agent || '-'),
-            'Started: ' + (item.created_at || '-'),
-            'Duration: ' + this.fmtTime(item.duration_seconds),
-            'Messages: ' + (item.messages || 0),
-            'Outcome: ' + (item.outcome || '-'),
-            '',
-            'Message bodies are not retained for this transcript under the current retention policy.'
-        ];
-        if (window.GBModal && typeof window.GBModal.alert === 'function') {
-            window.GBModal.alert(lines.join('\n'), 'Transcript');
-        } else {
-            window.alert(lines.join('\n'));
+        body.innerHTML = items.map(row => `
+            <tr>
+                <td>${this.esc((row.created_at || '').slice(0, 10))}</td>
+                <td>${this.esc(row.customer || '')}</td>
+                <td>${this.esc(row.agent || '')}</td>
+                <td>${this.esc(row.channel || '')}</td>
+                <td>${this.fmtTime(row.duration_seconds)}</td>
+                <td>${row.messages || 0}</td>
+                <td>${this.esc(row.outcome || '')}</td>
+                <td><button class="btn-sm" data-transcript-view="${this.esc(row.id)}">${this.esc(t('action-view', 'View'))}</button></td>
+            </tr>`).join('');
+    },
+
+    applyTranscriptFilter() {
+        const term = ((document.getElementById('transcriptSearch') || {}).value || '').toLowerCase();
+        const list = (this.state.transcripts || []).filter(row =>
+            !term || [row.customer, row.agent, row.outcome, row.channel].join(' ').toLowerCase().includes(term));
+        this.renderTranscripts(list);
+    },
+
+    async viewTranscript(id) {
+        const modal = document.getElementById('handoffTranscriptModal');
+        const title = document.getElementById('transcript-title');
+        const meta = document.getElementById('transcript-meta');
+        const thread = document.getElementById('transcript-thread');
+        if (modal) modal.style.display = 'flex';
+        if (title) title.textContent = t('handoff-transcript', 'Transcript');
+        if (meta) meta.textContent = t('xrm-loading', 'Loading…');
+        if (thread) thread.innerHTML = '';
+        try {
+            const row = await this.api('/api/handoff/transcripts/' + encodeURIComponent(id));
+            if (meta) {
+                meta.textContent = [row.customer, row.agent, row.channel,
+                    this.fmtTime(row.duration_seconds), row.outcome].filter(Boolean).join(' · ');
+            }
+            const messages = Array.isArray(row.messages_json) ? row.messages_json : [];
+            if (!thread) return;
+            if (!messages.length) {
+                thread.innerHTML = '<div class="empty-state"><p>' +
+                    this.esc(t('handoff-transcript-empty', 'No message snapshot was stored for this transcript.')) + '</p></div>';
+            } else {
+                thread.innerHTML = messages.map(m => `
+                    <div class="handoff-message handoff-message--${m.role <= 1 ? 'customer' : 'agent'}">
+                        <span class="handoff-message-author">${this.esc(m.role <= 1 ? t('handoff-customer', 'Customer') : t('handoff-agent', 'Agent'))}</span>
+                        <div class="handoff-message-body">${this.esc(m.content)}</div>
+                        <span class="handoff-message-time">${this.esc((m.created_at || '').slice(11, 16))}</span>
+                    </div>`).join('');
+            }
+            const events = (Array.isArray(row.events) ? row.events : []).filter(function (event) {
+                return event && (event.kind === 'transferred' ||
+                    (event.kind === 'assigned' && event.payload &&
+                        Object.prototype.hasOwnProperty.call(event.payload, 'from_agent_id')));
+            });
+            events.forEach(function (event) {
+                const payload = event.payload || {};
+                const line = document.createElement('div');
+                line.className = 'handoff-message handoff-timeline-event';
+                line.setAttribute('data-transfer-event', String(event.id || ''));
+                line.innerHTML = '<span class="handoff-message-author">' +
+                    this.esc(t('handoff-timeline-transfer', 'Transfer event')) + '</span>' +
+                    '<div class="handoff-message-body">' + this.esc(t('handoff-state-accepted', 'Accepted')) +
+                    ' · ' + this.esc(payload.agent_name || payload.agent_id || '—') +
+                    ' · ' + this.esc(row.channel || '') +
+                    (payload.reason ? ' · ' + this.esc(payload.reason) : '') + '</div>' +
+                    '<span class="handoff-message-time">' +
+                    this.esc((event.created_at || '').slice(11, 16)) + '</span>';
+                if (thread) thread.appendChild(line);
+            }, this);
+            if (row.notes) {
+                const notes = document.createElement('p');
+                notes.className = 'transcript-notes';
+                notes.textContent = t('handoff-transcript-notes', 'Resolution notes') + ': ' + row.notes;
+                thread.appendChild(notes);
+            }
+        } catch (e) {
+            if (meta) meta.textContent = '';
+            if (thread) thread.innerHTML = '<div class="empty-state" role="alert"><p>' +
+                this.esc(t('handoff-transcript-error', 'Transcript unavailable: {error}', { error: e.message })) + '</p></div>';
         }
+    },
+
+    closeTranscript() {
+        const modal = document.getElementById('handoffTranscriptModal');
+        if (modal) modal.style.display = 'none';
     },
 
     async loadDeflection() {
         try {
             const data = await this.api('/api/handoff/deflection');
-            const items = Array.isArray(data) ? data : (data.items || []);
-            const tbody = document.getElementById('deflection-body');
-            if (!tbody) return;
-            tbody.innerHTML = items.length ? items.map(d => `
+            const items = Array.isArray(data) ? data : [];
+            const body = document.getElementById('deflection-body');
+            if (!body) return;
+            body.innerHTML = items.length ? items.map(row => `
                 <tr>
-                    <td>${this.esc(d.reason)}</td>
-                    <td>${d.count || 0}</td>
+                    <td>${this.esc(row.reason)}</td>
+                    <td>${row.count || 0}</td>
                     <td>—</td>
-                </tr>`).join('') : '<tr><td colspan="3" class="empty-state"><p>No deflection data</p></td></tr>';
+                </tr>`).join('')
+                : '<tr><td colspan="3" class="empty-state"><p>' + this.esc(t('handoff-deflection-empty', 'No deflection data')) + '</p></td></tr>';
         } catch (e) {
-            const tbody = document.getElementById('deflection-body');
-            if (tbody) tbody.innerHTML = '<tr><td colspan="3" class="loading-row">Failed to load</td></tr>';
+            if (e.status === 401) return;
+            const body = document.getElementById('deflection-body');
+            if (body) body.innerHTML = '<tr><td colspan="3" class="empty-state"><p>' + this.esc(t('handoff-deflection-error', 'Deflection data unavailable')) + '</p></td></tr>';
         }
-    },
+    }
+});
 
-    async loadCsatDetail() {
-        try {
-            const data = await this.api('/api/handoff/csat');
-            const items = Array.isArray(data) ? data : (data.items || []);
-            const tbody = document.getElementById('csat-body');
-            if (!tbody) return;
-            tbody.innerHTML = items.length ? items.map(r => `
-                <tr>
-                    <td>${this.esc((r.submitted_at || '').slice(0, 10))}</td>
-                    <td>—</td>
-                    <td>—</td>
-                    <td>—</td>
-                    <td>${r.rating || 0} / 5</td>
-                    <td>${this.esc(r.comment || 'No comment')}</td>
-                </tr>`).join('') : '<tr><td colspan="6" class="empty-state"><p>No CSAT responses</p></td></tr>';
-        } catch (e) {
-            const tbody = document.getElementById('csat-body');
-            if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="loading-row">Failed to load</td></tr>';
-        }
-    },
-
-    async loadAnalyticsCharts() {
-        try {
-            const data = await this.api('/api/handoff/analytics');
-            const analytics = Array.isArray(data) ? data : (data.items || []);
-            const el = document.getElementById('analytics-charts');
-            if (!el) return;
-            const total = analytics.reduce((s, a) => s + (a.total_transfers || 0), 0);
-            const avgWait = analytics.length ? analytics.reduce((s, a) => s + (a.avg_wait_seconds || 0), 0) / analytics.length : 0;
-            el.innerHTML = `
-                <div class="analytics-card">
-                    <span class="analytics-card-title">Total transfers (tracked)</span>
-                    <span class="analytics-card-value accent">${total}</span>
-                </div>
-                <div class="analytics-card">
-                    <span class="analytics-card-title">Avg wait (tracked)</span>
-                    <span class="analytics-card-value">${this.fmtTime(avgWait)}</span>
-                </div>`;
-        } catch (e) {
-            const el = document.getElementById('analytics-charts');
-            if (el) el.innerHTML = '<div class="loading-row">Failed to load charts</div>';
-        }
+// Transcript list and modal are rendered with innerHTML, so delegate the
+// clicks instead of re-binding after every refresh.
+document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!target || !target.closest) return;
+    const view = target.closest('[data-transcript-view]');
+    if (view) {
+        event.preventDefault();
+        app.viewTranscript(view.getAttribute('data-transcript-view'));
+        return;
+    }
+    if (target.closest('[data-transcript-close]')) {
+        event.preventDefault();
+        app.closeTranscript();
     }
 });
 })(window.HandoffApp);

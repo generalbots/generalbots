@@ -1,22 +1,62 @@
-//! Content drafts and exact partial percentages survive a console reload.
-//! The database remains authoritative for enrollment, status and completion.
-//! Its course progress rows do not have a fractional percentage column.
+//! In-memory persistence for the Learn console.
+//!
+//! The catalog, enrollments and drafted content used to be rebuilt on every
+//! request: a create echoed a fresh id that nothing could read back, and a
+//! progress update for an enrollment created a moment earlier answered 404.
+//! Keeping one store makes those responses survive a page reload. The store is
+//! process-scoped on purpose; durable course content belongs to the Learn
+//! database work tracked separately.
+//!
+//! #3536 — progress is derived from completed lessons, never from a percentage
+//! supplied by the browser. The store also remembers the lesson the learner
+//! opened last so "Continue" returns to that exact lesson.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::UserProgress;
+use crate::course::CourseService;
+use crate::models::{Certification, Enrollment};
+use crate::types::{CreateCourseRequest, LessonOutline};
+use crate::Course;
 
-type Owner = (Uuid, Option<Uuid>);
+#[derive(Clone, Default)]
+struct LessonState {
+    completed: HashSet<Uuid>,
+    current: Option<Uuid>,
+}
 
 #[derive(Default)]
 struct Store {
-    partial: HashMap<Uuid, f32>,
-    content: HashMap<Owner, Vec<Value>>,
+    courses: Vec<Course>,
+    enrollments: HashMap<Uuid, Enrollment>,
+    content: Vec<(Uuid, Value)>,
+    lessons: HashMap<Uuid, Vec<LessonOutline>>,
+    lesson_state: HashMap<Uuid, LessonState>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LessonProgressView {
+    pub id: Uuid,
+    pub title: String,
+    pub content: String,
+    pub lesson_order: i32,
+    pub duration_minutes: i32,
+    pub completed: bool,
+    pub current: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct CourseProgress {
+    pub lesson_count: usize,
+    pub lessons_completed: usize,
+    pub current_lesson_id: Option<Uuid>,
+    pub current_lesson_order: Option<i32>,
+    pub percent: f32,
+    pub lessons: Vec<LessonProgressView>,
 }
 
 static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
@@ -29,123 +69,354 @@ fn with_store<T>(work: impl FnOnce(&mut Store) -> T) -> T {
     }
 }
 
-pub(crate) fn remember_percentage(row: &UserProgress, percent: f32) {
-    with_store(|store| {
-        if row.status == "in_progress" {
-            store.partial.insert(row.id, percent);
-        } else {
-            store.partial.remove(&row.id);
-        }
-    });
+/// Lessons are materialised once per course so their ids stay stable for the
+/// life of the process.
+fn lessons_in(store: &mut Store, course_id: Uuid) -> Vec<LessonOutline> {
+    if let Some(lessons) = store.lessons.get(&course_id) {
+        return lessons.clone();
+    }
+    let lessons = store
+        .courses
+        .iter()
+        .find(|course| course.id == course_id)
+        .map(CourseService::course_lessons)
+        .unwrap_or_default();
+    store.lessons.insert(course_id, lessons.clone());
+    lessons
 }
 
-pub(crate) fn percentage(row: &UserProgress) -> f32 {
-    match row.status.as_str() {
-        "completed" => 100.0,
-        "in_progress" => with_store(|store| store.partial.get(&row.id).copied().unwrap_or(0.0)),
-        _ => 0.0,
+fn percent_for(completed: usize, total: usize) -> f32 {
+    if total == 0 {
+        return 0.0;
+    }
+    (completed as f32 * 100.0) / total as f32
+}
+
+fn current_id(state: &LessonState, lessons: &[LessonOutline]) -> Option<Uuid> {
+    if let Some(current) = state.current {
+        if lessons.iter().any(|lesson| lesson.id == current) {
+            return Some(current);
+        }
+    }
+    lessons
+        .iter()
+        .find(|lesson| !state.completed.contains(&lesson.id))
+        .map(|lesson| lesson.id)
+}
+
+fn progress_from(lessons: &[LessonOutline], state: &LessonState) -> CourseProgress {
+    let lessons_completed = lessons
+        .iter()
+        .filter(|lesson| state.completed.contains(&lesson.id))
+        .count();
+    let current = current_id(state, lessons);
+    let current_lesson_order = current.and_then(|id| {
+        lessons
+            .iter()
+            .find(|lesson| lesson.id == id)
+            .map(|lesson| lesson.lesson_order)
+    });
+    CourseProgress {
+        lesson_count: lessons.len(),
+        lessons_completed,
+        current_lesson_id: current,
+        current_lesson_order,
+        percent: percent_for(lessons_completed, lessons.len()),
+        lessons: lessons
+            .iter()
+            .map(|lesson| LessonProgressView {
+                id: lesson.id,
+                title: lesson.title.clone(),
+                content: lesson.content.clone(),
+                lesson_order: lesson.lesson_order,
+                duration_minutes: lesson.duration_minutes,
+                completed: state.completed.contains(&lesson.id),
+                current: current == Some(lesson.id),
+            })
+            .collect(),
     }
 }
 
-#[derive(Serialize)]
-struct ProgressEntry<'a> {
-    #[serde(flatten)]
-    row: &'a UserProgress,
-    progress_percent: f32,
-}
-
-pub(crate) fn progress_summary(user: Uuid, total: usize, rows: &[UserProgress]) -> Value {
-    let minutes: i64 = rows.iter().map(|row| i64::from(row.time_spent_minutes)).sum();
-    let entries: Vec<_> = rows
-        .iter()
-        .map(|row| ProgressEntry {
-            row,
-            progress_percent: percentage(row),
-        })
-        .collect();
-    json!({
-        "user_id": user,
-        "hours_learned": minutes as f64 / 60.0,
-        "courses_completed": rows.iter().filter(|r| r.status == "completed").count(),
-        "courses_in_progress": rows.iter().filter(|r| r.status == "in_progress").count(),
-        "courses_total": total,
-        "enrollments": entries,
-        "streak": 0,
-        "longest_streak": 0,
-        "avg_session": 0,
-        "badges": [],
+pub fn list_courses() -> Vec<Course> {
+    with_store(|store| {
+        if store.courses.is_empty() {
+            store.courses = CourseService::list_courses();
+        }
+        store.courses.clone()
     })
 }
 
-pub(crate) fn save_content(
-    owner: Owner,
+pub fn create_course(request: CreateCourseRequest) -> Result<Course, String> {
+    let course = CourseService::create_course(request)?;
+    with_store(|store| {
+        store.courses.push(course.clone());
+        lessons_in(store, course.id);
+    });
+    Ok(course)
+}
+
+pub fn publish_course(course_id: Uuid) -> Result<Course, String> {
+    with_store(|store| {
+        let Some(course) = store.courses.iter_mut().find(|course| course.id == course_id) else {
+            return Err(format!("Course {course_id} not found"));
+        };
+        CourseService::publish_course(&mut *course)?;
+        Ok(course.clone())
+    })
+}
+
+pub fn enroll_user(user_id: Uuid, course_id: Uuid) -> Result<Enrollment, String> {
+    // #3536 — a repeated click cannot enroll the same learner twice.
+    let existing = with_store(|store| {
+        store
+            .enrollments
+            .values()
+            .find(|enrollment| enrollment.user_id == user_id && enrollment.course_id == course_id)
+            .cloned()
+    });
+    if let Some(enrollment) = existing {
+        with_store(|store| {
+            let lessons = lessons_in(store, course_id);
+            let state = store.lesson_state.entry(enrollment.id).or_default();
+            if state.current.is_none() {
+                state.current = lessons.first().map(|lesson| lesson.id);
+            }
+        });
+        return Ok(enrollment);
+    }
+    let enrollment = CourseService::enroll_user(user_id, course_id)?;
+    with_store(|store| {
+        let lessons = lessons_in(store, course_id);
+        let mut state = LessonState::default();
+        state.current = lessons.first().map(|lesson| lesson.id);
+        store.enrollments.insert(enrollment.id, enrollment.clone());
+        store.lesson_state.insert(enrollment.id, state);
+    });
+    Ok(enrollment)
+}
+
+/// Enrollments owned by one learner, used to annotate the catalog (#3536).
+pub fn enrollments_for(user_id: Uuid) -> Vec<Enrollment> {
+    with_store(|store| {
+        store
+            .enrollments
+            .values()
+            .filter(|enrollment| enrollment.user_id == user_id)
+            .cloned()
+            .collect()
+    })
+}
+
+/// Number of learners enrolled in a course, shown on its catalog card.
+pub fn enrolled_count(course_id: Uuid) -> usize {
+    with_store(|store| {
+        store
+            .enrollments
+            .values()
+            .filter(|enrollment| enrollment.course_id == course_id)
+            .count()
+    })
+}
+
+/// Everything the console needs to render a course outline and resume it.
+pub fn course_progress(user_id: Uuid, course_id: Uuid) -> CourseProgress {
+    with_store(|store| {
+        let enrollment = store
+            .enrollments
+            .values()
+            .find(|enrollment| {
+                enrollment.user_id == user_id && enrollment.course_id == course_id
+            })
+            .cloned();
+        let lessons = lessons_in(store, course_id);
+        let state = enrollment
+            .as_ref()
+            .and_then(|enrollment| store.lesson_state.get(&enrollment.id))
+            .cloned()
+            .unwrap_or_default();
+        if enrollment.is_none() {
+            return progress_from(&lessons, &LessonState::default());
+        }
+        progress_from(&lessons, &state)
+    })
+}
+
+pub fn enrollment_progress(enrollment_id: Uuid) -> Option<(Enrollment, CourseProgress)> {
+    with_store(|store| {
+        let enrollment = store.enrollments.get(&enrollment_id)?.clone();
+        let lessons = lessons_in(store, enrollment.course_id);
+        let state = store
+            .lesson_state
+            .get(&enrollment_id)
+            .cloned()
+            .unwrap_or_default();
+        Some((enrollment, progress_from(&lessons, &state)))
+    })
+}
+
+/// Hours are the duration of lessons the learner actually completed, never a
+/// rounded-up estimate for time spent with the app open.
+pub fn hours_learned(user_id: Uuid) -> f32 {
+    with_store(|store| {
+        let entries: Vec<(Uuid, HashSet<Uuid>)> = store
+            .enrollments
+            .values()
+            .filter(|enrollment| enrollment.user_id == user_id)
+            .map(|enrollment| {
+                let completed = store
+                    .lesson_state
+                    .get(&enrollment.id)
+                    .map(|state| state.completed.clone())
+                    .unwrap_or_default();
+                (enrollment.course_id, completed)
+            })
+            .collect();
+        let mut minutes = 0_i64;
+        for (course_id, completed) in entries {
+            let lessons = lessons_in(store, course_id);
+            for lesson in lessons {
+                if completed.contains(&lesson.id) {
+                    minutes += i64::from(lesson.duration_minutes);
+                }
+            }
+        }
+        minutes as f32 / 60.0
+    })
+}
+
+pub fn progress_counts(user_id: Uuid) -> (usize, usize, usize) {
+    let total = list_courses().len();
+    with_store(|store| {
+        let mut completed = 0;
+        let mut in_progress = 0;
+        for enrollment in store.enrollments.values() {
+            if enrollment.user_id != user_id {
+                continue;
+            }
+            if enrollment.progress_percent >= 100.0 {
+                completed += 1;
+            } else {
+                // Enrolled and not finished is in progress even at zero percent:
+                // the learner already made the first decision.
+                in_progress += 1;
+            }
+        }
+        (completed, in_progress, total)
+    })
+}
+
+/// Record that the learner opened or completed one lesson. The percentage is
+/// recomputed from the lesson list; the browser cannot send its own value.
+pub fn record_lesson(
+    enrollment_id: Uuid,
+    lesson_id: Uuid,
+    completed: bool,
+) -> Option<Result<(Enrollment, CourseProgress), String>> {
+    with_store(|store| {
+        let enrollment = store.enrollments.get(&enrollment_id)?.clone();
+        let lessons = lessons_in(store, enrollment.course_id);
+        let Some(index) = lessons.iter().position(|lesson| lesson.id == lesson_id) else {
+            return Some(Err(
+                "That lesson does not belong to this course".to_string()
+            ));
+        };
+        let order = lessons[index].lesson_order;
+        let (state, percent) = {
+            let state = store.lesson_state.entry(enrollment_id).or_default();
+            if completed {
+                state.completed.insert(lesson_id);
+                state.current = lessons
+                    .iter()
+                    .find(|lesson| {
+                        lesson.lesson_order > order && !state.completed.contains(&lesson.id)
+                    })
+                    .map(|lesson| lesson.id)
+                    .or_else(|| {
+                        lessons
+                            .iter()
+                            .find(|lesson| !state.completed.contains(&lesson.id))
+                            .map(|lesson| lesson.id)
+                    });
+            } else {
+                state.current = Some(lesson_id);
+            }
+            let done = lessons
+                .iter()
+                .filter(|lesson| state.completed.contains(&lesson.id))
+                .count();
+            ((*state).clone(), percent_for(done, lessons.len()))
+        };
+        let Some(stored) = store.enrollments.get_mut(&enrollment_id) else {
+            return None;
+        };
+        if let Err(error) = CourseService::track_progress(&mut *stored, percent) {
+            return Some(Err(error));
+        }
+        let enrollment = (*stored).clone();
+        Some(Ok((enrollment, progress_from(&lessons, &state))))
+    })
+}
+
+pub fn complete(enrollment_id: Uuid) -> Option<Result<(Enrollment, Certification), String>> {
+    with_store(|store| {
+        let enrollment = store.enrollments.get(&enrollment_id)?.clone();
+        let lessons = lessons_in(store, enrollment.course_id);
+        let state = store
+            .lesson_state
+            .get(&enrollment_id)
+            .cloned()
+            .unwrap_or_default();
+        let done = lessons
+            .iter()
+            .filter(|lesson| state.completed.contains(&lesson.id))
+            .count();
+        if lessons.is_empty() {
+            return Some(Err("This course has no lessons yet".to_string()));
+        }
+        if done < lessons.len() {
+            return Some(Err(
+                "Complete every lesson before finishing this course".to_string()
+            ));
+        }
+        let stored = store.enrollments.get_mut(&enrollment_id)?;
+        match CourseService::complete_course(&mut *stored) {
+            Ok(certificate) => Some(Ok(((*stored).clone(), certificate))),
+            Err(error) => Some(Err(error)),
+        }
+    })
+}
+
+pub fn save_content(
+    user_id: Uuid,
     title: String,
     description: Option<String>,
     content_type: Option<String>,
     status: Option<String>,
 ) -> Value {
+    let id = Uuid::new_v4();
     let item = json!({
-        "id": Uuid::new_v4(),
+        "id": id,
         "title": title,
         "description": description,
         "type": content_type.unwrap_or_else(|| "lesson".to_string()),
         "status": status.unwrap_or_else(|| "draft".to_string()),
         "created_at": chrono::Utc::now(),
     });
-    with_store(|store| store.content.entry(owner).or_default().push(item.clone()));
+    with_store(|store| store.content.push((user_id, item.clone())));
     item
 }
 
-pub(crate) fn list_content(owner: Owner) -> Vec<Value> {
-    with_store(|store| store.content.get(&owner).cloned().unwrap_or_else(Vec::new))
+pub fn list_content(user_id: Uuid) -> Vec<Value> {
+    with_store(|store| {
+        store
+            .content
+            .iter()
+            .filter(|(owner, _)| *owner == user_id)
+            .map(|(_, item)| item.clone())
+            .collect()
+    })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn progress_counts_see_stored_enrollments() {
-        let user = Uuid::new_v4();
-        let mut row = UserProgress {
-            id: Uuid::new_v4(),
-            user_id: user,
-            course_id: Uuid::new_v4(),
-            lesson_id: None,
-            status: "in_progress".into(),
-            quiz_score: Some(87),
-            quiz_attempts: 1,
-            time_spent_minutes: 30,
-            started_at: chrono::Utc::now(),
-            completed_at: None,
-            last_accessed_at: chrono::Utc::now(),
-        };
-        remember_percentage(&row, 42.0);
-        let summary = progress_summary(user, 2, std::slice::from_ref(&row));
-        assert_eq!(summary["courses_in_progress"], 1);
-        assert_eq!(summary["hours_learned"], 0.5);
-        assert_eq!(summary["enrollments"][0]["progress_percent"], 42.0);
-        assert_eq!(summary["enrollments"][0]["quiz_score"], 87);
-        row.status = "completed".into();
-        let summary = progress_summary(user, 2, &[row]);
-        assert_eq!(summary["courses_completed"], 1);
-        assert_eq!(summary["courses_in_progress"], 0);
-        assert_eq!(summary["enrollments"][0]["progress_percent"], 100.0);
-    }
-
-    #[test]
-    fn saved_content_can_be_listed_for_its_owner() {
-        let owner = (Uuid::new_v4(), Some(Uuid::new_v4()));
-        let item = save_content(
-            owner,
-            "Draft".to_string(),
-            None,
-            None,
-            Some("published".to_string()),
-        );
-        assert!(item["id"].is_string());
-        assert_eq!(list_content(owner), vec![item]);
-        assert!(list_content((Uuid::new_v4(), owner.1)).is_empty());
-        assert!(list_content((owner.0, None)).is_empty());
-    }
-}
+#[path = "content_store_tests.rs"]
+mod tests;

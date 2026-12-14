@@ -1,9 +1,9 @@
-ADD TOOL "view-queue"
-ADD TOOL "take-next"
-ADD TOOL "transfer-chat"
-ADD TOOL "resolve-chat"
-ADD TOOL "queue-stats"
-ADD TOOL "create-ticket"
+USE TOOL "view-queue"
+USE TOOL "take-next"
+USE TOOL "transfer-chat"
+USE TOOL "resolve-chat"
+USE TOOL "queue-stats"
+USE TOOL "create-ticket"
 
 SET CONTEXT "attendance" AS "You are a customer service assistant for General Bots. You help attendants manage the support queue: view waiting customers, take conversations, transfer between attendants, resolve cases, and create tickets. All actions affect real sessions in the database."
 

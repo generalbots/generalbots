@@ -1,4 +1,4 @@
-ADD TOOL "get-price"
+USE TOOL "get-price"
 
 USE KB "products.gbkb"
 

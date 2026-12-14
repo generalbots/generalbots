@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
-use crate::browser_memory::{AskRequest, BrowserMemoryRef, CitedAnswer, MemoryEntry, RememberRequest};
+use crate::browser_memory::{
+    AskRequest, BrowserMemoryRef, CitedAnswer, MemoryEntry, RememberRequest,
+};
 
 #[derive(Debug, Serialize)]
 pub struct MemoryResponse {
@@ -24,21 +26,39 @@ type ApiResult = (StatusCode, Json<MemoryResponse>);
 fn ok_entry(entry: MemoryEntry) -> ApiResult {
     (
         StatusCode::OK,
-        Json(MemoryResponse { success: true, entry: Some(entry), chips: None, answer: None, error: None }),
+        Json(MemoryResponse {
+            success: true,
+            entry: Some(entry),
+            chips: None,
+            answer: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_chips(chips: Vec<MemoryEntry>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(MemoryResponse { success: true, entry: None, chips: Some(chips), answer: None, error: None }),
+        Json(MemoryResponse {
+            success: true,
+            entry: None,
+            chips: Some(chips),
+            answer: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_answer(answer: CitedAnswer) -> ApiResult {
     (
         StatusCode::OK,
-        Json(MemoryResponse { success: true, entry: None, chips: None, answer: Some(answer), error: None }),
+        Json(MemoryResponse {
+            success: true,
+            entry: None,
+            chips: None,
+            answer: Some(answer),
+            error: None,
+        }),
     )
 }
 
@@ -46,7 +66,13 @@ fn err(msg: String) -> ApiResult {
     log::error!("Vibe browser-memory API error: {msg}");
     (
         StatusCode::OK,
-        Json(MemoryResponse { success: false, entry: None, chips: None, answer: None, error: Some(msg) }),
+        Json(MemoryResponse {
+            success: false,
+            entry: None,
+            chips: None,
+            answer: None,
+            error: Some(msg),
+        }),
     )
 }
 
@@ -86,7 +112,11 @@ async fn chips(
     Extension(_user): Extension<AuthenticatedUser>,
     Query(q): Query<ChipsQuery>,
 ) -> ApiResult {
-    let domains = q.domain.as_ref().map(|d| vec![d.clone()]).unwrap_or_else(Vec::new);
+    let domains = q
+        .domain
+        .as_ref()
+        .map(|d| vec![d.clone()])
+        .unwrap_or_else(Vec::new);
     ok_chips(memory.chips(&domains).await)
 }
 
@@ -112,6 +142,12 @@ async fn clear(
     memory.clear(q.domain.as_deref()).await;
     (
         StatusCode::OK,
-        Json(MemoryResponse { success: true, entry: None, chips: None, answer: None, error: None }),
+        Json(MemoryResponse {
+            success: true,
+            entry: None,
+            chips: None,
+            answer: None,
+            error: None,
+        }),
     )
 }

@@ -1,9 +1,9 @@
-ADD TOOL "request-data"
-ADD TOOL "export-data"
-ADD TOOL "delete-data"
-ADD TOOL "manage-consents"
-ADD TOOL "rectify-data"
-ADD TOOL "object-processing"
+USE TOOL "request-data"
+USE TOOL "export-data"
+USE TOOL "delete-data"
+USE TOOL "manage-consents"
+USE TOOL "rectify-data"
+USE TOOL "object-processing"
 
 USE KB "privacy.gbkb"
 

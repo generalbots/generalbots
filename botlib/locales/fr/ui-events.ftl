@@ -1,5 +1,5 @@
-events-title = Événements
-events-subtitle = Flux d’événements Office, journal de livraison et automatisations natives
+events-title = Flux d'événements (Admin)
+events-subtitle = Console administrateur : rejeu des messages non distribués, publication d'événements et catalogue d'événements
 events-replay-title = Lettres mortes
 events-replay-desc = Rejouer un échec de livraison ; la clé d’idempotence évite un second envoi
 events-col-event = Événement
@@ -32,3 +32,34 @@ events-state-unavailable = Le service d’événements est indisponible. Le reje
 events-replay-empty = Aucun message non remis à rejouer.
 events-replay-denied = Non autorisé à rejouer des événements. Contactez un administrateur.
 events-replay-unavailable = Le service de rejeu n’a pas répondu. Rien n’a été livré — réessayez.
+
+events-stream-title = Inspecteur du flux d’événements
+events-stream-desc = Événements regroupés par référence de corrélation. L’heure d’occurrence et l’état de livraison sont séparés.
+events-pause = Pause
+events-resume = Reprendre
+events-unread = {count} nouveaux en pause
+events-filter-label = Filtre
+events-filter-all = Tous les événements
+events-timeline-aria = Chronologie des événements
+events-timeline-empty = Aucun événement. Publiez-en un ou attendez une livraison.
+events-occurred = Survenu {time}
+events-occurs = Survenu à
+events-enqueued = Remis à la file à
+events-delivery-queued = En file pour les abonnés
+events-delivery-dead = Lettre morte
+events-correlation = Référence de corrélation
+events-inspector-empty = Sélectionnez un événement pour l’inspecter.
+events-subscription = Abonnement
+events-replay-now = Rejouer cette livraison
+events-replay-scope = Portée : une lettre morte de ce locataire, livrée au plus une fois. La sélection ne rejoue jamais.
+events-replay-scope-live = Cet événement n’est pas une lettre morte, rien à rejouer.
+events-chat-question = Expliquez l’échec de livraison et les prochaines vérifications sûres.
+events-chat-context = Événement {type} ({id}), statut {status}. Aucune charge utile, aucun en-tête ni adresse.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Connexion au flux d’événements…
+events-stream-unavailable = Le flux d’événements est indisponible. Réessayez ou publiez un événement pour vous reconnecter.
+events-stream-retry = Réessayer
+events-stream-retry-aria = Réessayer le flux d’événements
+events-chat-denied = Chat nécessite une session administrateur pour cet événement.
+events-chat-gone = Cet événement n’est plus dans la chronologie. Sélectionnez-le à nouveau pour poser la question.

@@ -106,3 +106,13 @@ Uninstall deletes the manifest object from the bot bucket (`plugins/<name>.json`
 through the Drive repository, so the next list no longer shows the plugin.
 Enable/disable re-signs the manifest after flipping `enabled`, because that flag
 is covered by the signature.
+
+At boot, `botcorepkg::plugin::discover_from_drive` scans the same `plugins/`
+prefix for manifests in the **runtime** schema (`authentication` and
+`functions[].method/path`) and registers each one that passes the signature,
+host, bot-scope and work-dir gates. Manifests written by this manager use the
+designer schema (`auth_type`, `functions[].params`); they are installable but
+are not executable by `PLUGIN_CALL`, and the manager reports them as
+**unknown** rather than claiming they are used. The runtime registry section of
+the page lists every plugin this process can actually reach.
+

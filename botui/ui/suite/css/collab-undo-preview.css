@@ -1,0 +1,152 @@
+/*
+ * Review dialog for an undo/redo that a collaborator changed (#3607).
+ * Identity tokens only; no ad-hoc colours, radii or shadows.
+ */
+
+.gb-undo-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-system);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--id-space-4);
+  background: color-mix(in srgb, var(--id-ink) 38%, transparent);
+}
+
+.gb-undo-preview {
+  width: min(560px, 100%);
+  max-height: min(80vh, 640px);
+  overflow: auto;
+  padding: var(--id-space-5);
+  color: var(--id-ink);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+  font-family: var(--id-font);
+  font-size: var(--id-text-base);
+  outline: none;
+}
+
+.gb-undo-preview-title {
+  margin: 0 0 var(--id-space-2);
+  font-size: var(--id-text-2xl);
+  font-weight: 600;
+}
+
+.gb-undo-preview-summary,
+.gb-undo-preview-counts,
+.gb-undo-preview-status {
+  margin: 0 0 var(--id-space-2);
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+}
+
+.gb-undo-preview-items {
+  margin: var(--id-space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gb-undo-preview-item {
+  padding: var(--id-space-2) var(--id-space-3);
+  margin-bottom: var(--id-space-1);
+  border-left: 3px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  font-size: var(--id-text-sm);
+}
+
+.gb-undo-preview-item.is-conflict {
+  border-left-color: var(--id-warn);
+}
+
+.gb-undo-preview-item.is-gone,
+.gb-undo-preview-item.is-foreign {
+  border-left-color: var(--id-danger);
+}
+
+.gb-undo-preview-item.is-restorable {
+  border-left-color: var(--id-success);
+}
+
+.gb-undo-preview-compare {
+  margin: var(--id-space-3) 0;
+  padding: var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+}
+
+.gb-undo-preview-compare-head {
+  margin-bottom: var(--id-space-2);
+  color: var(--id-muted);
+  font-family: var(--id-font);
+}
+
+.gb-undo-preview-compare-row {
+  margin-bottom: var(--id-space-1);
+  overflow-wrap: anywhere;
+}
+
+.gb-undo-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  justify-content: flex-end;
+  margin-top: var(--id-space-4);
+}
+
+.gb-undo-preview-action {
+  padding: var(--id-space-2) var(--id-space-3);
+  color: var(--id-ink);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  box-shadow: var(--id-shadow-btn);
+  font: inherit;
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+
+.gb-undo-preview-action:hover {
+  background: var(--id-fill);
+}
+
+.gb-undo-preview-action:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-undo-preview-primary {
+  color: var(--id-on-accent);
+  background: var(--id-accent);
+  border-color: var(--id-accent);
+}
+
+.gb-undo-preview-primary:hover {
+  background: var(--id-accent-hover);
+}
+
+@media (max-width: 480px) {
+  .gb-undo-preview-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .gb-undo-preview {
+    width: 100%;
+    max-height: 88vh;
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+  }
+
+  .gb-undo-preview-actions {
+    justify-content: stretch;
+  }
+
+  .gb-undo-preview-action {
+    flex: 1 1 100%;
+  }
+}

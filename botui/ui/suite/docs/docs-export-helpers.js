@@ -135,6 +135,12 @@ function gbDocsSaveBlob(blob, name) {
 function GBDocsExport(format, id, opts) {
     var options = opts || {};
     function settle(outcome) { if (typeof options.onSettle === "function") options.onSettle(outcome); }
+    if (window.DocsPageNumbers && typeof window.DocsPageNumbers.prepareExport === "function") {
+        var pageNotice = window.DocsPageNumbers.prepareExport(format);
+        if (pageNotice && window.GBToasts) {
+            GBToasts.show(docsT("action-export", "Export"), pageNotice, "warn");
+        }
+    }
     var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
         window.localStorage.getItem("gb-access-token") ||
         window.sessionStorage.getItem("gb-access-token") || "";

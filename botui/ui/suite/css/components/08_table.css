@@ -36,3 +36,79 @@
 :where(.window-body, .window-body-glass) :where(table) :where(tbody tr:last-child) :where(td) {
     border-bottom: none;
 }
+
+/* #3593 — sortable headers are buttons, not clickable cells, so keyboard and
+ * pointer users get the same affordance and the sort direction is announced.
+ * The indicator is decorative; aria-sort carries the state. */
+:where(.window-body, .window-body-glass) :where(table) :where(th.sortable) {
+    padding: 0;
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(.gb-table-sort) {
+    display: flex;
+    align-items: center;
+    justify-content: inherit;
+    gap: var(--id-space-1);
+    width: 100%;
+    margin: 0;
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(.gb-table-sort:hover) {
+    color: var(--id-ink);
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(.gb-table-sort:focus-visible) {
+    outline: none;
+    box-shadow: var(--id-focus);
+    border-radius: var(--id-radius-sm);
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(.gb-table-sort-indicator) {
+    flex: none;
+    width: 1em;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    line-height: 1;
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(th[aria-sort="ascending"]) :where(.gb-table-sort-indicator)::after {
+    content: "▲";
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(th[aria-sort="descending"]) :where(.gb-table-sort-indicator)::after {
+    content: "▼";
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(th[aria-sort="none"]) :where(.gb-table-sort-indicator)::after {
+    content: "↕";
+    opacity: 0.45;
+}
+
+/* One shared status region per grid replaces per-row live regions: a filter or
+ * page change announces the new result count once instead of reading the body. */
+.gb-table-status,
+.gb-visually-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+:where(.window-body, .window-body-glass) :where(.gb-table-scroll) {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}

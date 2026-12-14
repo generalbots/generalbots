@@ -255,8 +255,24 @@
   transition: background 120ms;
 }
 
-.gb-calc-history-item:hover {
+.gb-calc-history-item:hover,
+.gb-calc-history-item.is-selected {
   background: var(--id-hover-bg);
+}
+
+.gb-calc-history-item.is-selected {
+  box-shadow: inset 3px 0 0 var(--id-accent);
+}
+
+.gb-calc-history-actions {
+  display: inline-flex;
+  gap: var(--id-space-1);
+}
+
+.gb-calc-history-item .h-meta {
+  display: block;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
 }
 
 .gb-calc-history-item .h-expr {
@@ -286,10 +302,51 @@
   .gb-calc-history { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  .gb-calc *, .gb-calc *::before, .gb-calc *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* #3539 — mode/units hint and inline validation beside the input. */
+.gb-calc-inputmeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  min-height: 1.2em;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+
+.gb-calc-modehint {
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-calc-status {
+  color: var(--id-muted);
+  text-align: right;
+}
+
+.gb-calc-status.is-error {
+  color: var(--id-danger-icon);
+}
+
+.gb-calc-history-item .h-expr,
+.gb-calc-history-item .h-result {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.gb-calc-history-item .h-expr:focus-visible,
+.gb-calc-history-item .h-result:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
 }

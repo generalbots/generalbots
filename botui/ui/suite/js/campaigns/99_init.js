@@ -30,10 +30,12 @@ function initCampStudio() {
         1,
         null
       ).then(function () {
-        GBModal.alert("Instagram campaign scheduled (AI content pipeline).");
+        campaignsNotify(campaignsT("campaigns-instagram-scheduled",
+          "Instagram campaign scheduled (AI content pipeline)."));
         window.CampStudio.monitor.load();
       }).catch(function (err) {
-        GBModal.alert("Instagram campaign failed: " + err.message);
+        campaignsNotify(campaignsT("campaigns-instagram-failed",
+          "Instagram campaign failed: {message}", { message: err.message }), true);
       });
     });
   }
@@ -42,6 +44,23 @@ function initCampStudio() {
   if (form) {
     form.addEventListener("submit", function (e) { window.CampStudio.actions.save(e); });
   }
+
+  // Keyboard equivalents for the frequent actions; Escape returns focus to the
+  // control that opened the workspace (no drag-only interaction exists).
+  document.addEventListener("keydown", function (event) {
+    var modal = document.getElementById("campaign-modal");
+    if (!modal || modal.style.display === "none") return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      hideCampaignModal();
+    } else if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      var formEl = document.getElementById("campaign-form");
+      if (!formEl) return;
+      event.preventDefault();
+      if (typeof formEl.requestSubmit === "function") formEl.requestSubmit();
+      else formEl.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    }
+  });
 
   var newBtn = document.getElementById("campaign-new-btn");
   if (newBtn) {

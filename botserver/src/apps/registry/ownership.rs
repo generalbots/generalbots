@@ -118,7 +118,6 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("store", "desktop", AppStatus::Preview),
     ("tasks", "office", AppStatus::Supported),
     ("tax", "business", AppStatus::Preview),
-    ("templates", "office", AppStatus::Preview),
     ("terminal", "platform", AppStatus::Preview),
     ("tickets", "business", AppStatus::Preview),
     ("timeclock", "office", AppStatus::Preview),

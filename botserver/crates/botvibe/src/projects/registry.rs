@@ -69,7 +69,12 @@ impl ProjectRegistry {
         &self.pool
     }
 
-    pub(crate) fn conn(&self) -> Result<diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>, String> {
+    pub(crate) fn conn(
+        &self,
+    ) -> Result<
+        diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
+        String,
+    > {
         self.pool.get().map_err(|e| format!("db pool: {e}"))
     }
 
@@ -79,7 +84,11 @@ impl ProjectRegistry {
         ensure_schema_sql(&mut conn, VIBE_PROJECTS_SCHEMA, "vibe_projects schema")?;
         // #3246 — the branch-scoped limits table travels with the projects
         // table: both are created here, so no Diesel migration is needed.
-        ensure_schema_sql(&mut conn, crate::policy::POLICY_SCHEMA, "vibe_policy schema")?;
+        ensure_schema_sql(
+            &mut conn,
+            crate::policy::POLICY_SCHEMA,
+            "vibe_policy schema",
+        )?;
         Ok(())
     }
 
@@ -111,9 +120,7 @@ impl ProjectRegistry {
 
         // #1372 — reject unknown kinds instead of silently coercing them to
         // `apps` (which provisions a VM on Run).
-        let project_type = ProjectKind::parse_strict(
-            req.project_type.as_deref().unwrap_or("bot"),
-        )?;
+        let project_type = ProjectKind::parse_strict(req.project_type.as_deref().unwrap_or("bot"))?;
         let repository = req.repository.clone().unwrap_or_else(|| req.name.clone());
         let framework = req.framework.clone().unwrap_or_else(String::new);
         let custom_domain = req.custom_domain.clone().unwrap_or_else(String::new);
@@ -127,7 +134,10 @@ impl ProjectRegistry {
             Some("import") => "import",
             _ => "git",
         };
-        let environment = req.environment.clone().unwrap_or_else(|| "development".to_string());
+        let environment = req
+            .environment
+            .clone()
+            .unwrap_or_else(|| "development".to_string());
         // #1271 — github-mode projects carry their clone URL in the payload
         // so the create handler can clone the external repository into the
         // workspace (instead of seeding the built-in template).
@@ -254,71 +264,6 @@ impl ProjectRegistry {
         Ok(row.map(ProjectRow::into_project))
     }
 
-    /// Append a deployment record to the project payload (deploy history;
-    /// consumed by #772 rollback and the UI deployment list).
-    pub fn append_deployment(&self, id: Uuid, record: &serde_json::Value) -> Result<(), String> {
-        let mut conn = self.conn()?;
-        diesel::sql_query(
-            "UPDATE vibe_projects
-             SET payload = jsonb_set(
-                   payload,
-                   '{deployments}',
-                   COALESCE(payload->'deployments', '[]'::jsonb) || $2::jsonb
-                 ),
-                 updated_at = NOW()
-             WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Jsonb, _>(record)
-        .execute(&mut conn)
-        .map_err(|e| format!("append deployment: {e}"))?;
-        Ok(())
-    }
-
-    /// #1160 — Records the desktop launch surface of a published project
-    /// (`{enabled, kind: app|widget, at, env}`) in `vibe_projects.payload`
-    /// under the `launcher` key. The desktop launcher reads it to auto-pin
-    /// apps published with `launcher: true`.
-    pub fn set_launcher(&self, id: Uuid, spec: &serde_json::Value) -> Result<(), String> {
-        let mut conn = self.conn()?;
-        diesel::sql_query(
-            "UPDATE vibe_projects
-             SET payload = jsonb_set(payload, '{launcher}', $2::jsonb),
-                 updated_at = NOW()
-             WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Jsonb, _>(spec)
-        .execute(&mut conn)
-        .map_err(|e| format!("set launcher: {e}"))?;
-        Ok(())
-    }
-
-    /// #772 — Deployment history for a project, newest first, optionally
-    /// filtered by environment. Reads the `deployments` jsonb array that
-    /// `append_deployment` accumulates in `vibe_projects.payload`.
-    pub fn list_deployments(
-        &self,
-        id: Uuid,
-        env: Option<&str>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        let project = self.get(id)?.ok_or_else(|| format!("project {id} not found"))?;
-        let arr = project
-            .payload
-            .get("deployments")
-            .and_then(|v| v.as_array())
-            .cloned().unwrap_or_else(Vec::new);
-        let mut rows: Vec<serde_json::Value> = arr
-            .into_iter()
-            .filter(|d| {
-                env.map(|e| d.get("env").and_then(|v| v.as_str()) == Some(e))
-                    .unwrap_or(true)
-            })
-            .collect();
-        rows.sort_by(|a, b| deploy_at(b).cmp(deploy_at(a)));
-        Ok(rows)
-    }
-
     pub fn update(&self, id: Uuid, req: &UpdateProjectRequest) -> Result<bool, String> {
         if let Some(limits) = req.limits.as_ref() {
             super::validate_project_limits(limits)?;
@@ -378,20 +323,28 @@ impl ProjectRegistry {
             return Ok(false);
         }
         if assignments.is_empty() {
-            let limits = req.limits.as_ref().ok_or_else(|| "project limits missing".to_string())?;
+            let limits = req
+                .limits
+                .as_ref()
+                .ok_or_else(|| "project limits missing".to_string())?;
             super::validate_project_limits(limits)?;
-            return diesel::sql_query("UPDATE vibe_projects SET limits = $2, updated_at = NOW() WHERE id = $1")
-                .bind::<diesel::sql_types::Uuid, _>(id)
-                .bind::<diesel::sql_types::Jsonb, _>(limits)
-                .execute(&mut conn)
-                .map(|n| n > 0)
-                .map_err(|e| format!("update project limits: {e}"));
+            return diesel::sql_query(
+                "UPDATE vibe_projects SET limits = $2, updated_at = NOW() WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .bind::<diesel::sql_types::Jsonb, _>(limits)
+            .execute(&mut conn)
+            .map(|n| n > 0)
+            .map_err(|e| format!("update project limits: {e}"));
         }
         assignments.push("updated_at = NOW()".to_string());
 
         let mut sql = String::from("UPDATE vibe_projects SET ");
         sql.push_str(&assignments.join(", "));
-        sql.push_str(&format!(" WHERE id = ${}", binds.len() + (payload_bind.is_some() as usize) + 1));
+        sql.push_str(&format!(
+            " WHERE id = ${}",
+            binds.len() + (payload_bind.is_some() as usize) + 1
+        ));
 
         let mut query_builder = diesel::sql_query(sql).into_boxed::<diesel::pg::Pg>();
         for b in &binds {
@@ -408,11 +361,14 @@ impl ProjectRegistry {
         let mut changed = affected > 0;
         if let Some(limits) = req.limits.as_ref() {
             super::validate_project_limits(limits)?;
-            changed |= diesel::sql_query("UPDATE vibe_projects SET limits = $2, updated_at = NOW() WHERE id = $1")
-                .bind::<diesel::sql_types::Uuid, _>(id)
-                .bind::<diesel::sql_types::Jsonb, _>(limits)
-                .execute(&mut conn)
-                .map_err(|e| format!("update project limits: {e}"))? > 0;
+            changed |= diesel::sql_query(
+                "UPDATE vibe_projects SET limits = $2, updated_at = NOW() WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .bind::<diesel::sql_types::Jsonb, _>(limits)
+            .execute(&mut conn)
+            .map_err(|e| format!("update project limits: {e}"))?
+                > 0;
         }
         Ok(changed)
     }
@@ -425,11 +381,6 @@ impl ProjectRegistry {
             .map_err(|e| format!("delete project: {e}"))?;
         Ok(affected > 0)
     }
-}
-
-/// Extract the deployment timestamp (`at` field) for history sorting.
-pub(crate) fn deploy_at(v: &serde_json::Value) -> &str {
-    v.get("at").and_then(|t| t.as_str()).unwrap_or("")
 }
 
 pub type ProjectRegistryRef = Arc<ProjectRegistry>;

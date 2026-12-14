@@ -22,6 +22,8 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/audit", get(handlers::csv_io::list_audit))
         .route("/api/xrm/leads/:id", get(handlers::deals::get_lead).put(handlers::lifecycle::update_lead).delete(handlers::lifecycle::delete_lead))
         .route("/api/xrm/leads/:id/stage", put(handlers::deals::update_lead_stage))
+        // #3473 — forecast preview for a pending stage move (read-only).
+        .route("/api/xrm/leads/:id/stage-preview", get(handlers::stage_preview::preview_lead_stage))
         .route("/api/xrm/leads/:id/convert", post(handlers::lifecycle::convert_lead_to_opportunity))
         .route("/api/xrm/contacts/bulk", post(handlers::bulk_csv::bulk_contacts))
         .route("/api/xrm/contacts/export", get(handlers::contacts_csv::export_contacts_csv))
@@ -63,6 +65,12 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
         .route(
             "/api/xrm/pipelines/:id/stages",
             put(crate::pipelines::update_pipeline_stages),
+        )
+        // #3343 — pipeline/portfolio integrity audit and deterministic repair.
+        .route("/api/xrm/integrity", get(crate::integrity::get_integrity))
+        .route(
+            "/api/xrm/integrity/repair",
+            post(crate::integrity::repair_integrity),
         )
         // #3328 — content entities.
         .route("/api/xrm/ideas", get(crate::content::list_ideas).post(crate::content::create_idea))
@@ -169,7 +177,9 @@ pub fn configure_all_routes() -> Router<Arc<CrateState>> {
         .merge(configure_xrm_api_routes())
         .merge(configure_xrm_ui_routes())
         // #2540 — tombstoned /api/sales/* routes; only 410 + migration hint.
-        .merge(configure_sales_routes());
+        .merge(configure_sales_routes())
+        // #3327 — pre-#3329 /api/crm/* callers get 410 + the /api/xrm/* hint.
+        .merge(crate::compat::configure_legacy_routes());
 
     #[cfg(feature = "calendar")]
     let router = router.merge(configure_calendar_routes());

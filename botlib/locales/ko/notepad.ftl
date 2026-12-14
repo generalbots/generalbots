@@ -7,3 +7,23 @@ notepad-placeholder = 로컬에 저장되는 간단한 메모…
 notepad-title = 메모장
 notepad-retry = 다시 시도
 notepad-new = 새로 만들기
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notepad-find = 찾기
+notepad-find-replace = 찾기 및 바꾸기
+notepad-find-placeholder = 찾기
+notepad-find-prev = 이전
+notepad-find-next = 다음
+notepad-find-count = {total}개 중 {index}개
+notepad-find-none = 일치 항목 없음
+notepad-replace-placeholder = 바꿀 내용
+notepad-replace-one = 바꾸기
+notepad-replace-all = 모두 바꾸기
+notepad-replaced-count = {count}개 바꿈
+notepad-rewrite-selection = 선택 항목 다시 쓰기
+notepad-rewrite-title = 이 선택 항목 다시 쓰기
+notepad-rewrite-question = 의미를 유지하면서 이 선택 항목을 더 명확하게 다시 써 주세요.
+notepad-rewrite-context = 선택 항목: {text}
+notepad-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 선택 항목을 다시 쓰세요.

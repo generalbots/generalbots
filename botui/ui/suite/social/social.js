@@ -373,6 +373,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         };
     })();
 
+(function () {
+  "use strict";
+  var host = document.getElementById("socialInlineComposer");
+  if (window.GBSocialInline && host) window.__socialInline = window.GBSocialInline.mount(host);
+})();
+
 
 (function () {
   "use strict";

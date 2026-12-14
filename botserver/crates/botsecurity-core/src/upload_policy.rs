@@ -47,13 +47,14 @@
 //! internal detail.
 
 use crate::file_validation::{blocked_extensions, detect_mime_type};
-pub use crate::upload_archive::{inspect_archive, MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNCOMPRESSED_BYTES};
+pub use crate::upload_archive::{
+    inspect_archive, MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNCOMPRESSED_BYTES,
+};
 pub use crate::upload_hostile::{
     inspect_hostile_upload, inspect_hostile_upload_named, inspect_hostile_upload_with,
     malware_decision, malware_scanner_installed, register_default_malware_scanner,
-    scan_for_malware, set_malware_scanner, validate_relationship_target,
-    HostileFilePolicy, HostileFileReport, MalwareScanDecision, MalwareScanner,
-    DEFAULT_MAX_COMPRESSED_BYTES,
+    scan_for_malware, set_malware_scanner, validate_relationship_target, HostileFilePolicy,
+    HostileFileReport, MalwareScanDecision, MalwareScanner, DEFAULT_MAX_COMPRESSED_BYTES,
     DEFAULT_MAX_COMPRESSION_RATIO, DEFAULT_MAX_ENTRIES, DEFAULT_MAX_UNCOMPRESSED_BYTES,
 };
 pub use crate::upload_transport::{body_limit, check_declared_length};
@@ -150,7 +151,9 @@ static DOC_IMPORT_LIMITS: UploadLimits = UploadLimits {
     // The document importer explicitly converts HTML to editor content, so it
     // is the one endpoint that accepts `.html`. It accepts `.pdf` too: the PDF
     // is read back into editable paragraphs (#2254).
-    extensions: &["docx", "odt", "rtf", "md", "markdown", "html", "htm", "txt", "pdf"],
+    extensions: &[
+        "docx", "odt", "rtf", "md", "markdown", "html", "htm", "txt", "pdf",
+    ],
 };
 
 static SHEET_IMPORT_LIMITS: UploadLimits = UploadLimits {
@@ -261,7 +264,9 @@ pub fn sanitize_upload_filename(raw: &str, max_len: usize) -> Result<String, Upl
     };
     let cleaned: String = base
         .chars()
-        .filter(|c| !c.is_control() && !matches!(c, '\0' | '"' | '\'' | '<' | '>' | '|' | '?' | '*'))
+        .filter(|c| {
+            !c.is_control() && !matches!(c, '\0' | '"' | '\'' | '<' | '>' | '|' | '?' | '*')
+        })
         .map(|c| {
             if c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ') {
                 c
@@ -322,7 +327,9 @@ pub fn validate_upload_with_policy(
         return Err(UploadError::Empty);
     }
     if data.len() > limits.max_bytes {
-        return Err(UploadError::TooLarge { max: limits.max_bytes });
+        return Err(UploadError::TooLarge {
+            max: limits.max_bytes,
+        });
     }
 
     let filename = sanitize_upload_filename(filename, limits.max_filename_len)?;
@@ -342,8 +349,9 @@ pub fn validate_upload_with_policy(
         }
         "text/plain"
     } else {
-        mime_for_extension(&extension)
-            .ok_or_else(|| UploadError::UnknownExtension { extension: extension.clone() })?
+        mime_for_extension(&extension).ok_or_else(|| UploadError::UnknownExtension {
+            extension: extension.clone(),
+        })?
     };
 
     // An extensionless Drive file is allowed (see above) and has nothing to
@@ -447,4 +455,3 @@ mod malware_coverage_tests {
         assert!(needs_standalone_malware_scan("application/msword"));
     }
 }
-

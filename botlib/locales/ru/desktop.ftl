@@ -415,3 +415,12 @@ modal-cancel = Отмена
 # #3370/#3371 share notifications
 share-notify-failed = Доступ сохранён, но уведомление в приложении отправить не удалось.
 share-email-failed = Доступ сохранён, но письмо отправить не удалось.
+
+# #3464/#3465 — общий контракт выделения и контекстная передача в чат
+ctxmenu-cut = Вырезать
+ctxmenu-ask-chat = Спросить чат об этом
+selection-pill-ask = Спросить чат
+selection-pill-dismiss = Снять выделение
+selection-pill-label = Выбрано: { $title }
+selection-opened-chat = Выделение добавлено в чат. Боту ничего не отправлено.
+selection-unavailable = Откройте чат, чтобы использовать это выделение.

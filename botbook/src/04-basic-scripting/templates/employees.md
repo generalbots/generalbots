@@ -35,12 +35,12 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "add-employee"
-ADD TOOL "update-employee"
-ADD TOOL "search-employee"
-ADD TOOL "employee-directory"
-ADD TOOL "org-chart"
-ADD TOOL "emergency-contacts"
+USE TOOL "add-employee"
+USE TOOL "update-employee"
+USE TOOL "search-employee"
+USE TOOL "employee-directory"
+USE TOOL "org-chart"
+USE TOOL "emergency-contacts"
 
 USE KB "employees.gbkb"
 
@@ -364,7 +364,7 @@ These conversations show how the HR Employees template works in real-world scena
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register employee management tools |
+| `USE TOOL` | Register employee management tools |
 | `USE KB` | Load HR knowledge base |
 | `SET CONTEXT` | Define HR assistant behavior |
 | `ADD SUGGESTION` | Create quick action buttons |
@@ -643,7 +643,7 @@ NEXT
 ### Add Department Reports
 
 ```basic
-ADD TOOL "department-report"
+USE TOOL "department-report"
 
 PARAM department AS STRING DESCRIPTION "Department to generate report for"
 

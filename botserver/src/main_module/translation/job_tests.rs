@@ -19,6 +19,7 @@ fn segment(position: i32, hits: &[&str]) -> Segment {
         target: "target".to_string(),
         status: "translated".to_string(),
         glossary_hits: hits.iter().map(|hit| (*hit).to_string()).collect(),
+        glossary_differences: Vec::new(),
     }
 }
 

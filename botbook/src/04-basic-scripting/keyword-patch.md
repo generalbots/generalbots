@@ -12,7 +12,7 @@ The body is serialized as JSON and sent with `application/json` unless a
 `Content-Type` header was staged. The call has a 60-second timeout.
 
 The result has `status`, `statusText`, `headers`, `data` and `truncated`, the
-same shape as `POST`, `PUT` and `GET HTTP`.
+same shape as `POST`, `PUT` and `DELETE HTTP`.
 
 ## Example
 

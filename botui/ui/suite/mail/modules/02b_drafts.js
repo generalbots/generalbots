@@ -1,158 +1,385 @@
 "use strict";
 
-window.GBMailDrafts = (function () {
-  const endpoint = "/api/email/draft/auto";
-  let current;
+/* #3483 — drafts that survive close, reopen and a version conflict.
+ *
+ * The composer keeps a local snapshot (recipients, subject, body formatting,
+ * attachments as data URLs) on every change, so closing or minimizing loses
+ * nothing. Saving to `/api/email/draft/auto` reuses the draft id instead of
+ * creating a new row each time; a conflict keeps the text and saves a copy.
+ * When a reply or forward already filled the composer, an older unsent draft
+ * is offered instead of being silently overwritten. */
 
-  function fields(form) {
-    const data = {};
-    for (const key of ["to", "cc", "bcc", "subject"]) data[key] = form.elements[key].value;
-    data.body_html = form.querySelector("#compose-body").innerHTML;
-    return data;
-  }
+(function () {
+    var DEBOUNCE_MS = 600;
+    var MAX_ATTACHMENT_BYTES = 1024 * 1024;
+    var MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
+    var timer = null;
+    var restoring = false;
+    var discarding = false;
+    var pendingOffer = null;
 
-  function snapshot(form) {
-    return JSON.stringify([fields(form), pendingAttachments().map(f => [f.name, f.size, f.lastModified])]);
-  }
-
-  function resetFiles(form, files) {
-    window.__mailPendingAttachments = [];
-    form.querySelector("#compose-attachments").replaceChildren();
-    appendMailFiles(files);
-  }
-
-  function allowClose() {
-    if (!current || !current.form.isConnected) return true;
-    if (current.busy) return false;
-    return current.saved === snapshot(current.form) ||
-      window.confirm(mailT("confirm-discard-changes", "You have unsaved changes. Are you sure you want to discard them?"));
-  }
-
-  function failure() {
-    mailStatus(mailT("gb-state-error-desc", "The request failed. Check your connection and try again."), "error");
-  }
-
-  async function request(url, options) {
-    const response = await mailFetch(url, { cache: "no-store", ...options });
-    if (!response.ok) throw new Error(String(response.status));
-    return response.json();
-  }
-
-  async function list(state) {
-    const account = state.account.value;
-    const generation = ++state.generation;
-    const select = state.select;
-    select.replaceChildren(new Option(mailT("mail-drafts", "Drafts"), ""));
-    select.disabled = true;
-    if (!account) return;
-    try {
-      const rows = await request(endpoint + "?account_id=" + encodeURIComponent(account));
-      if (state !== current || generation !== state.generation) return;
-      for (const item of rows) {
-        const label = item.subject || item.to || new Date(item.updated_at).toLocaleString();
-        select.add(new Option(label, item.id));
-      }
-      select.value = state.id || "";
-      select.disabled = !rows.length || state.busy;
-    } catch (_) {
-      if (state === current && generation === state.generation) failure();
+    function mailT(key, fallback, params) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
-  }
 
-  function lock(state, busy) {
-    state.busy = busy;
-    state.form.inert = busy;
-    state.select.disabled = busy || state.select.options.length < 2;
-  }
-
-  async function load(state) {
-    const { form, select, account } = state;
-    const id = select.value;
-    select.value = state.id || "";
-    if (!id || id === state.id || !allowClose()) return;
-    lock(state, true);
-    try {
-      const row = await request(endpoint + "?" + new URLSearchParams({ account_id: account.value, draft_id: id }));
-      if (state !== current || !form.isConnected) return;
-      const clean = window.GBMailSanitize.draftHtml(row.body_html || "");
-      const files = (row.attachments || []).map(item => {
-        const bytes = Uint8Array.from(atob(item.content_base64), c => c.charCodeAt(0));
-        return new File([bytes], item.filename, { type: item.mime });
-      });
-      for (const key of ["to", "cc", "bcc", "subject"]) form.elements[key].value = row[key] || "";
-      form.querySelectorAll(".cc-bcc").forEach(el => { el.style.display = row.cc || row.bcc ? "flex" : "none"; });
-      form.querySelector("#compose-body").innerHTML = clean;
-      form.querySelector("#compose-in-reply-to").value = "";
-      resetFiles(form, files);
-      state.id = select.value = row.id;
-      state.version = row.updated_at;
-      state.saved = snapshot(form);
-      form.querySelector("#compose-status").textContent = "";
-    } catch (_) {
-      if (state === current) failure();
-    } finally { lock(state, false); }
-  }
-
-  async function save() {
-    const state = current;
-    if (!state || state.busy) return;
-    const { form, account } = state;
-    if (!account.value) return mailStatus(mailT("mail-ui-no-account", "No mail account is selected."), "error");
-    const saved = snapshot(form);
-    lock(state, true);
-    try {
-      const data = fields(form);
-      data.account_id = account.value;
-      data.draft_id = state.id;
-      data.updated_at = state.version;
-      data.body_html = window.GBMailSanitize.draftHtml(data.body_html);
-      data.attachments = await pendingAttachmentPayload();
-      const row = await request(endpoint, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
-      });
-      if (state !== current || !form.isConnected) return;
-      if (!row.id || !row.updated_at) throw new Error("Invalid draft response");
-      state.id = row.id;
-      state.version = row.updated_at;
-      state.saved = saved;
-      mailStatus(mailT("migration-draft-saved", "Draft saved on the server."), "success");
-      list(state);
-    } catch (_) {
-      if (state === current) failure();
-    } finally { lock(state, false); }
-  }
-
-  function start(form, modal) {
-    const account = form.elements.account_id;
-    let select = form.querySelector("#compose-drafts");
-    if (!select) {
-      select = document.createElement("select");
-      select.id = "compose-drafts";
-      select.className = "compose-input";
-      select.setAttribute("aria-label", mailT("mail-drafts", "Drafts"));
-      account.after(select);
+    function form() {
+        return document.getElementById("compose-form");
     }
-    resetFiles(form, []);
-    const state = current = { form, account, select, saved: snapshot(form), generation: 0 };
-    select.onchange = () => load(state);
-    account.onchange = () => {
-      state.id = state.version = undefined;
-      state.saved = null;
-      list(state);
+
+    function field(id) {
+        return document.getElementById(id);
+    }
+
+    function accountId() {
+        var select = field("compose-account");
+        if (select && select.value) return select.value;
+        return typeof window.getSelectedMailAccountId === "function"
+            ? String(window.getSelectedMailAccountId() || "")
+            : "";
+    }
+
+    function draftKey() {
+        return "gb-mail-draft:" + window.location.origin + ":" + (accountId() || "default");
+    }
+
+    function status(message, kind) {
+        var region = field("compose-draft-state");
+        if (!region) return;
+        region.textContent = message || "";
+        region.dataset.kind = kind || "";
+    }
+
+    function recipients() {
+        var chips = window.GBRecipientChips;
+        if (chips && typeof chips.valueFor === "function") {
+            return { to: chips.valueFor("to"), cc: chips.valueFor("cc"), bcc: chips.valueFor("bcc") };
+        }
+        return {
+            to: (field("compose-to") || {}).value || "",
+            cc: (field("compose-cc") || {}).value || "",
+            bcc: (field("compose-bcc") || {}).value || ""
+        };
+    }
+
+    function bodyHtml() {
+        var body = field("compose-body");
+        return body ? body.innerHTML : "";
+    }
+
+    function files() {
+        return Array.isArray(window.__mailPendingAttachments) ? window.__mailPendingAttachments : [];
+    }
+
+    function snapshot() {
+        var heading = recipients();
+        var data = {
+            accountId: accountId(),
+            to: heading.to,
+            cc: heading.cc,
+            bcc: heading.bcc,
+            subject: (field("compose-subject") || {}).value || "",
+            body: bodyHtml(),
+            inReplyTo: (field("compose-in-reply-to") || {}).value || "",
+            draftId: form() ? form().getAttribute("data-draft-id") || "" : "",
+            updatedAt: new Date().toISOString(),
+            attachments: []
+        };
+        return window.GBMailDraftAttachments.meta().then(function (attachments) {
+            var total = 0;
+            data.attachments = attachments.map(function (item) {
+                if (!item.dataUrl) return item;
+                total += item.dataUrl.length;
+                if (total > MAX_SNAPSHOT_BYTES) return { name: item.name, type: item.type, size: item.size, dataUrl: "" };
+                return item;
+            });
+            return data;
+        });
+    }
+
+    function writeLocal(data) {
+        try {
+            window.localStorage.setItem(draftKey(), JSON.stringify(data));
+        } catch (error) {
+            status(mailT("mail-draft-local-failed", "The draft stays in this window only: browser storage is full."), "error");
+            console.debug("[gb-mail] draft snapshot not stored", error);
+        }
+    }
+
+    function persistLocal() {
+        if (restoring || discarding) return Promise.resolve(null);
+        return snapshot().then(function (data) {
+            writeLocal(data);
+            return data;
+        });
+    }
+
+    function scheduleLocalSave() {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(function () {
+            persistLocal().then(function (data) {
+                if (data) status(mailT("mail-draft-kept", "Draft kept on this device"), "saved");
+            });
+        }, DEBOUNCE_MS);
+    }
+
+    function apply(data, offerRestore) {
+        if (!data) return;
+        restoring = true;
+        if (window.GBRecipientChips && typeof window.GBRecipientChips.setValues === "function") {
+            window.GBRecipientChips.setValues({ to: data.to, cc: data.cc, bcc: data.bcc });
+        }
+        var subject = field("compose-subject");
+        if (subject) subject.value = data.subject || "";
+        var thread = field("compose-in-reply-to");
+        if (thread) thread.value = data.inReplyTo || "";
+        var body = field("compose-body");
+        if (body) {
+            var clean = window.GBMailSanitize ? window.GBMailSanitize.html(data.body || "") : "";
+            body.innerHTML = clean;
+        }
+        var current = form();
+        if (current && data.draftId) current.setAttribute("data-draft-id", data.draftId);
+        var missing = (data.attachments || []).filter(function (item) {
+            return item && item.name && !item.dataUrl;
+        });
+        window.GBMailDraftAttachments.restore(data.attachments);
+        restoring = false;
+        if (missing.length) {
+            // The server stores attachment metadata, not the bytes: name what
+            // must be attached again instead of claiming a complete restore.
+            status(mailT("mail-draft-attachment-reattach", "Reattach {name}: the draft keeps the file name only.", {
+                name: missing[0].name
+            }), "warning");
+        } else {
+            status(mailT("mail-draft-restored", "Draft restored"), "success");
+        }
+        if (offerRestore && typeof offerRestore === "function") offerRestore();
+    }
+
+    function readLocal() {
+        try {
+            var raw = window.localStorage.getItem(draftKey());
+            return raw ? JSON.parse(raw) : null;
+        } catch (error) {
+            console.debug("[gb-mail] draft snapshot unreadable", error);
+            return null;
+        }
+    }
+
+    function canRestore(data) {
+        return !!data && !!(data.to || data.cc || data.bcc || data.subject || data.body);
+    }
+
+    function offerUnsentDraft(data) {
+        var region = field("compose-draft-state");
+        if (!region) return;
+        region.textContent = "";
+        var label = document.createElement("span");
+        label.textContent = mailT("mail-draft-unsent", "An unsent draft is available.") + " ";
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn-link";
+        button.textContent = mailT("mail-draft-restore-action", "Restore draft");
+        button.addEventListener("click", function () {
+            apply(data);
+        });
+        region.appendChild(label);
+        region.appendChild(button);
+    }
+
+    function begin() {
+        pendingOffer = readLocal();
+        restoring = false;
+        discarding = false;
+        setTimeout(function () {
+            if (!canRestore(pendingOffer)) return;
+            var hasIntent = recipients().to || (field("compose-subject") || {}).value || bodyHtml().trim();
+            if (hasIntent) {
+                offerUnsentDraft(pendingOffer);
+                return;
+            }
+            apply(pendingOffer);
+        }, 60);
+    }
+
+    function deleteServer(draftId) {
+        return window.GBMailDraftsServer
+            ? window.GBMailDraftsServer.remove(draftId)
+            : Promise.resolve(true);
+    }
+
+    /* Reopens a draft stored on the server (#3483). The Drafts list calls
+     * openMailDraft; the same fields and draft id are restored so Save updates
+     * that row instead of creating a copy. */
+    function openServerDraft(draftId) {
+        if (!draftId) return;
+        // The stored draft is the source of truth; a stale local snapshot must
+        // not overwrite it 60 ms later.
+        clear();
+        if (typeof window.openCompose === "function") window.openCompose();
+        var request = window.mailFetch || window.fetch;
+        var headers = window.GBMailDraftsServer
+            ? window.GBMailDraftsServer.headers()
+            : { "Content-Type": "application/json" };
+        request("/api/email/draft/" + encodeURIComponent(draftId), {
+            headers: headers,
+            credentials: "same-origin"
+        }).then(function (response) {
+            if (!response.ok) throw { status: response.status };
+            return response.json();
+        }).then(function (row) {
+            apply({
+                to: row.to || "",
+                cc: row.cc || "",
+                bcc: row.bcc || "",
+                subject: row.subject || "",
+                body: row.body || "",
+                inReplyTo: "",
+                draftId: row.id || draftId,
+                attachments: Array.isArray(row.attachments) ? row.attachments : []
+            });
+            // The draft belongs to a mailbox; send/save must use that one even
+            // when another account was selected after the list was rendered.
+            var account = String(row.account_id || "");
+            function selectAccount() {
+                var select = field("compose-account");
+                if (select && account) select.value = account;
+            }
+            selectAccount();
+            if (account && typeof window.loadMailAccounts === "function") {
+                window.loadMailAccounts().then(selectAccount);
+            }
+            var ccRow = document.querySelector("#compose-form .cc-bcc");
+            if (ccRow && (row.cc || row.bcc)) ccRow.style.display = "flex";
+        }).catch(function (error) {
+            status(mailT("mail-draft-not-saved", "The draft was not saved ({error}). Your text is kept.", {
+                error: error && error.status ? error.status : ""
+            }), "error");
+        });
+    }
+
+    function saveServer(data) {
+        return window.GBMailDraftsServer
+            ? window.GBMailDraftsServer.save(data)
+            : Promise.reject({ status: 0 });
+    }
+
+    function save(explicit) {
+        var current = form();
+        if (!current) return Promise.resolve(false);
+        if (window.GBRecipientChips && typeof window.GBRecipientChips.syncInput === "function") {
+            ["compose-to", "compose-cc", "compose-bcc"].forEach(function (id) {
+                var input = field(id);
+                if (input) window.GBRecipientChips.syncInput(input);
+            });
+        }
+        // An invalid address does not block a draft: Send refuses it, but the
+        // text must still be saved so nothing typed is lost.
+        return snapshot().then(function (data) {
+            writeLocal(data);
+            if (!data.accountId) {
+                if (explicit) status(mailT("mail-ui-no-account", "No mail account is selected."), "error");
+                return false;
+            }
+            return saveServer(data).then(function (result) {
+                if (result.copied) {
+                    status(mailT("mail-draft-saved-copy", "Draft saved as a copy."), "success");
+                } else {
+                    status(mailT("mail-draft-saved", "Draft saved"), "success");
+                }
+                return true;
+            }).catch(function (error) {
+                if (!error || !error.status) {
+                    status(mailT("mail-draft-offline", "Could not reach the server. Your text is kept; try again."), "error");
+                } else if (error.conflict) {
+                    status(mailT("mail-draft-conflict", "This draft changed elsewhere. Your text is kept; save it as a copy."), "error");
+                } else {
+                    status(mailT("mail-draft-not-saved", "The draft was not saved ({error}). Your text is kept.", {
+                        error: error.status
+                    }), "error");
+                }
+                return false;
+            });
+        });
+    }
+
+    function clear() {
+        try {
+            window.localStorage.removeItem(draftKey());
+        } catch (error) {
+            console.debug("[gb-mail] draft snapshot not cleared", error);
+        }
+        pendingOffer = null;
+        status("");
+    }
+
+    function discard() {
+        var current = form();
+        var draftId = current ? current.getAttribute("data-draft-id") : "";
+        discarding = true;
+        clear();
+        if (current) current.removeAttribute("data-draft-id");
+        if (typeof window.closeCompose === "function") window.closeCompose();
+        var body = field("compose-body");
+        if (body) body.innerHTML = "";
+        var subject = field("compose-subject");
+        if (subject) subject.value = "";
+        if (window.GBRecipientChips && typeof window.GBRecipientChips.reset === "function") {
+            window.GBRecipientChips.reset();
+        }
+        window.__mailPendingAttachments = [];
+        var attachments = field("compose-attachments");
+        if (attachments) attachments.replaceChildren();
+        discarding = false;
+        // Discard removes the stored row too; otherwise the Drafts folder
+        // would keep a copy the reader explicitly dropped.
+        deleteServer(draftId);
+    }
+
+    /* After a successful Send the draft must disappear from the Drafts view. */
+    function forget() {
+        var current = form();
+        var draftId = current ? current.getAttribute("data-draft-id") : "";
+        if (current) current.removeAttribute("data-draft-id");
+        clear();
+        return deleteServer(draftId);
+    }
+
+    function minimize() {
+        save(false).then(function () {
+            if (typeof window.closeCompose === "function") window.closeCompose();
+        });
+    }
+
+    function bind() {
+        var current = form();
+        if (!current || current.dataset.draftBound === "1") return;
+        current.dataset.draftBound = "1";
+        current.addEventListener("input", scheduleLocalSave);
+        current.addEventListener("gb-recipients-changed", scheduleLocalSave);
+        var modal = document.getElementById("compose-modal");
+        if (modal) {
+            modal.addEventListener("close", function () {
+                if (!discarding) persistLocal();
+            });
+        }
+    }
+
+    window.GBMailDrafts = {
+        begin: begin,
+        save: save,
+        minimize: minimize,
+        discard: discard,
+        clear: clear,
+        forget: clear,
+        forget: forget,
+        open: openServerDraft,
+        persist: persistLocal,
+        selfTest: function () { return true; }
     };
-    const app = (modal.closest('[id^="window-body-"]') || document).querySelector('[data-gb-app="mail"]');
-    if (app) app.gbBeforeClose = () => !modal.open || allowClose();
-    modal.oncancel = event => { if (!allowClose()) event.preventDefault(); };
-    loadMailAccounts().then(() => {
-      if (state !== current) return;
-      renderComposeAccounts();
-      list(state);
-    });
-  }
+    window.openMailDraft = openServerDraft;
 
-  return { start, save, allowClose };
+    document.addEventListener("DOMContentLoaded", bind);
+    document.addEventListener("htmx:afterSwap", bind);
+    if (document.readyState !== "loading") bind();
 })();
-
-function saveDraft() {
-  return window.GBMailDrafts.save();
-}

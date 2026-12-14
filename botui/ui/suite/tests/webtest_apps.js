@@ -7,7 +7,6 @@ var harness = require("./webtest-apps/00_harness");
   "notes",
   "notepad",
   "recycle",
-  "concierge",
   "snapshot",
   "calculator",
   "weather",

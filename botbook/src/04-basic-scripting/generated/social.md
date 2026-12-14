@@ -24,8 +24,6 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 | `SEND MAIL USING` | `SEND MAIL $expr$ , $expr$ , $expr$ USING $expr$` | registered | `botserver/crates/botbasic_comms/src/keywords/send_mail/send_mail_keyword.rs` | — | — |
 | `SEND TO` | `SEND TO $expr$ , $expr$` | registered | `botserver/crates/botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs` | — | — |
 | `SEND_SMS` | `SEND_SMS $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_comms/src/keywords/sms/register_send_sms_full_keyword.rs` | — | — |
-| `SEND_SMS` | `SEND_SMS $expr$ , $expr$` | registered | `botserver/crates/botbasic_comms/src/keywords/sms/register_sms_keywords.rs` | — | — |
-| `SEND_SMS` | `SEND_SMS $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_comms/src/keywords/sms/register_sms_keywords.rs` | — | — |
 | `SEND_SMS` | `SEND_SMS $expr$ , $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_comms/src/keywords/sms/register_send_sms_full_keyword.rs` | — | — |
 | `SEND_TEMPLATE` | `SEND_TEMPLATE $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_comms/src/keywords/send_mail/send_mail_keyword.rs` | [page](../keyword-send-template.md) | — |
 
@@ -38,6 +36,7 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 | `GET_TEMPLATE` | `get_template` | registered | `botserver/crates/botbasic_comms/src/keywords/messaging/send_template/registration.rs` | — | — |
 | `LIST_TEMPLATES` | — | registered | `botserver/crates/botbasic_comms/src/keywords/messaging/send_template/registration.rs` | — | — |
 | `SEND_MAIL` | `send_mail` | alias-of-rewrite | `botserver/crates/botbasic_comms/src/keywords/send_mail/send_mail_keyword.rs` (+1) | [page](../keyword-send-mail.md) | — |
+| `SEND_SMS` | `send_sms` | alias-of-rewrite | `botserver/crates/botbasic_comms/src/keywords/sms/register_sms_keywords.rs` | — | — |
 | `SEND_TEMPLATE` | `send_template` | registered | `botserver/crates/botbasic_comms/src/keywords/messaging/send_template/registration.rs` | [page](../keyword-send-template.md) | — |
 | `SEND_TEMPLATE_TO` | — | registered | `botserver/crates/botbasic_comms/src/keywords/messaging/send_template/registration.rs` | — | — |
 | `SEND_TO` | `send_to` | alias-of-rewrite | `botserver/crates/botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs` | — | — |

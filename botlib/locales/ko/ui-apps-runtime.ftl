@@ -954,3 +954,167 @@ hr-review-reason-required = 저장하기 전에 사유를 입력하세요.
 hr-review-vacancy-required = 이 후보자를 진행할 채용 공고를 선택하세요.
 hr-review-saved = 검토가 저장되었습니다.
 hr-review-failed = 검토를 저장하지 못했습니다.
+
+# #3376 — Message Templates moved into Campaigns.
+templates-edit = 템플릿 편집
+templates-save-changes = 변경 사항 저장
+templates-use-in-campaign = 캠페인에 사용
+templates-loading = 템플릿 불러오는 중…
+templates-load-failed = 메시지 템플릿을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.
+templates-no-match = 이 필터나 검색과 일치하는 템플릿이 없습니다.
+templates-clear-search-hint = 검색을 지우거나 다른 채널을 선택하세요.
+templates-name-required = 템플릿 이름은 필수입니다
+templates-saving = 저장 중…
+templates-save-failed = 템플릿을 저장하지 못했습니다: { $reason }
+templates-delete-failed = 템플릿을 삭제하지 못했습니다: { $reason }
+templates-delete-confirm = 이 템플릿을 삭제할까요?
+templates-copy-suffix = (복사본)
+templates-duplicate-failed = 템플릿을 복제하지 못했습니다: { $reason }
+templates-invalid-json = 잘못된 JSON 파일
+templates-import-failed = 파일을 가져오지 못했습니다: { $reason }
+templates-body-label = 본문
+templates-variable-hint = 개인화에는 {{variable}}을 사용하세요
+templates-unnamed = 이름 없음
+templates-moved-to-campaigns = 메시지 템플릿이 캠페인으로 이동했습니다.
+templates-open-in-campaigns = 캠페인에서 열기
+templates-channel-email = 이메일
+templates-channel-whatsapp = WhatsApp
+templates-channel-social = 소셜
+templates-empty-catalog = 아직 메시지 템플릿이 없습니다 — 첫 템플릿을 만드세요.
+templates-unknown-variable = [변수]
+
+# #3614 — 템플릿 변경이 예약 메시지에 적용되기 전 영향 미리보기.
+templates-impact-title = 영향을 받는 예약 메시지
+templates-impact-summary = 예약 메시지 { $count }개가 아직 이 템플릿을 사용합니다. 저장하면 전송 내용이 업데이트됩니다.
+templates-impact-checking = 영향을 받는 예약 메시지를 확인하는 중…
+templates-impact-failed = 영향을 받는 예약 메시지를 확인할 수 없습니다: { $reason }
+templates-impact-confirm = 저장하고 메시지 { $count }개 업데이트
+templates-impact-cancel = 계속 편집
+templates-impact-unscheduled = 전송 날짜 없음
+templates-impact-status = 상태
+templates-impact-channel = 채널
+templates-impact-scheduled-for = 예약 시간
+
+# #3593 — 표 이름, 결과 수, 정렬 방향
+table-result-count = 결과 { $count }개
+table-result-count-one = 결과 1개
+table-no-results = 결과 없음
+table-sort-ascending = { $column } 기준 오름차순 정렬
+table-sort-descending = { $column } 기준 내림차순 정렬
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.
+
+# #3474 — campaign audience, validation and contextual Chat.
+campaigns-audience-title = 오디언스
+campaigns-audience-all = 대상 연락처 전체
+campaigns-audience-all-source = 모든 연락처
+campaigns-audience-eligible = 대상
+campaigns-audience-suppressed = 동의로 제외됨
+campaigns-audience-sample = 수신자 미리보기
+campaigns-audience-pick-list = 목록을 선택하면 제외 수를 정확히 계산합니다.
+campaigns-audience-calculating = 오디언스 계산 중…
+campaigns-audience-ready = 자격 재계산: {eligible}명 대상, {excluded}명 제외.
+campaigns-audience-denied = 이 오디언스를 미리 볼 권한이 없습니다. 예약이 차단됩니다.
+campaigns-audience-unavailable = 오디언스 미리보기를 사용할 수 없습니다. 복구될 때까지 예약이 차단됩니다.
+campaigns-audience-load-failed = 목록을 사용할 수 없습니다. 오디언스 수를 표시할 수 없습니다.
+campaigns-audience-no-matches = 이 오디언스에 해당하는 대상 수신자가 없습니다.
+campaigns-validation-content = 예약 전에 메시지 내용을 추가하세요.
+campaigns-validation-denied = 오디언스 미리보기가 거부되었습니다. 예약할 수 없습니다.
+campaigns-validation-unavailable = 오디언스 자격을 확인할 수 없습니다. 예약할 수 없습니다.
+campaigns-validation-approval = 이 리비전의 승인이 오래되었습니다.
+campaigns-validation-name = 저장 전에 캠페인 이름을 입력하세요.
+campaigns-approval-stale = 이 리비전은 기록된 승인과 일치하지 않습니다. 예약 전에 새 검토를 요청하세요.
+campaigns-chat-question = 제외 사유를 설명하고 더 명확한 제목을 제안하세요.
+campaigns-chat-save-first = Chat이 리비전 참조를 받도록 캠페인을 한 번 저장하세요.
+campaigns-chat-campaign = 캠페인
+campaigns-chat-audience = 오디언스: {eligible}명 대상, {excluded}명 동의로 제외.
+campaigns-saving = 저장 중…
+campaigns-save-failed = 캠페인을 저장할 수 없습니다: {message}. 초안은 남아 있습니다.
+campaigns-load-failed = 이 캠페인을 불러올 수 없습니다. 초안은 변경되지 않았습니다.
+campaigns-run-confirm = 이 캠페인을 지금 실행할까요?
+campaigns-run-started = 캠페인이 실행 중입니다.
+campaigns-run-failed = 캠페인을 시작할 수 없습니다: {message}.
+campaigns-publish-desc = {name}({channel}) 발송. 테스트와 실제 발송은 분리됩니다.
+campaigns-no-lists = 목록 없음
+campaigns-lists-error = 목록을 사용할 수 없음
+campaigns-pick-list = 수신자 목록을 선택하세요.
+campaigns-pick-channel = 채널을 하나 이상 선택하세요.
+campaigns-live-ack = 테스트가 아닌 실제 발송입니다.
+campaigns-live-note = 편집기 미리보기만 테스트 수단이며, 게시하면 선택한 목록으로 발송됩니다.
+campaigns-live-ack-required = 게시 전에 실제 발송임을 확인하세요.
+campaigns-review-requested = 검토를 요청했습니다.
+campaigns-approval-recorded = 승인 결정이 기록되었습니다.
+campaigns-delete-confirm = 이 캠페인을 영구 삭제할까요?
+campaigns-deleted = 캠페인이 삭제되었습니다.
+campaigns-delete-failed = 캠페인을 삭제할 수 없습니다: {message}
+campaigns-list-created = 목록이 생성되었습니다.
+campaigns-list-deleted = 목록이 삭제되었습니다.
+campaigns-delete-list-hint = 데스크톱 셸에서 확인하세요.
+campaigns-preview-subject-empty = 제목 미설정
+campaigns-preview-message-empty = 메시지가 여기에 표시됩니다
+campaigns-preview-caption-empty = 캡션이 여기에 표시됩니다
+campaigns-preview-post-empty = 게시물이 여기에 표시됩니다
+campaigns-preview-sms-empty = SMS가 여기에 표시됩니다
+campaigns-preview-brand = @your.brand
+campaigns-preview-page = 내 페이지
+campaigns-preview-generated-image = 생성된 이미지
+campaigns-sms-chars = 자
+campaigns-sms-split = 자 — 분할됩니다
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.
+campaigns-image-need-prompt = 먼저 이미지를 설명하세요.
+campaigns-image-applied = 이미지가 생성되어 {channel} 미리보기에 자동 적용됩니다.
+campaigns-image-regenerate-prompt = 이 이미지의 새 프롬프트(다시 생성)?
+campaigns-ai-need-input = 먼저 목표와 오디언스를 설명하세요.
+campaigns-ai-draft-ready = AI 초안이 준비되었습니다. 제목과 본문을 확인한 뒤 저장하세요.
+campaigns-instagram-scheduled = Instagram 캠페인이 예약되었습니다(AI 콘텐츠 파이프라인).
+campaigns-instagram-failed = Instagram 캠페인 실패: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = 실시간 미리보기
+templates-sample-values = 예시 값 — 전송되지 않습니다
+templates-insert-at-caret = 커서 위치에 삽입
+templates-ask = 이유 묻기
+templates-ask-question = 모든 변수를 유지한 더 짧은 버전을 제안해 주세요.
+templates-unresolved = 해결되지 않은 필드: {fields}
+templates-missing-count = 미해결 {count}개
+templates-dirty = 저장되지 않은 변경
+templates-revision = 리비전 {revision}
+templates-preview-empty = 아직 미리 볼 내용이 없습니다.
+templates-context-revision = 리비전: {revision}
+templates-context-unresolved = 해결되지 않은 필드: {fields}
+templates-context-body = 현재 본문: {body}
+templates-access = 더 이상 이 템플릿에 접근할 수 없습니다.
+templates-import-title = 가져오기
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

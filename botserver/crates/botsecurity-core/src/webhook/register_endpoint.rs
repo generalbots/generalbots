@@ -15,7 +15,11 @@ impl WebhookManager {
         Self::new(WebhookConfig::default())
     }
 
-    pub async fn register_endpoint(&self, url: &str, events: Vec<String>) -> Result<WebhookEndpoint> {
+    pub async fn register_endpoint(
+        &self,
+        url: &str,
+        events: Vec<String>,
+    ) -> Result<WebhookEndpoint> {
         self.security.validate_url(url)?;
 
         let endpoint = WebhookEndpoint::new(url, events);
@@ -33,7 +37,11 @@ impl WebhookManager {
         endpoints.get(&id).cloned()
     }
 
-    pub async fn update_endpoint(&self, id: Uuid, updates: WebhookEndpointUpdate) -> Result<WebhookEndpoint> {
+    pub async fn update_endpoint(
+        &self,
+        id: Uuid,
+        updates: WebhookEndpointUpdate,
+    ) -> Result<WebhookEndpoint> {
         let mut endpoints = self.endpoints.write().await;
         let endpoint = endpoints
             .get_mut(&id)
@@ -80,17 +88,24 @@ impl WebhookManager {
         let payload = WebhookPayload::new(event, data, endpoint.id);
         let payload_json = payload.to_json()?;
 
-        self.security.validate_payload_size(payload_json.as_bytes())?;
+        self.security
+            .validate_payload_size(payload_json.as_bytes())?;
 
-        let (header_name, signature, timestamp) =
-            self.security.create_signature_header(&payload_json, &endpoint.secret);
+        let (header_name, signature, timestamp) = self
+            .security
+            .create_signature_header(&payload_json, &endpoint.secret);
 
         let delivery = WebhookDelivery::new(endpoint, &payload);
 
         let mut deliveries = self.deliveries.write().await;
         deliveries.push(delivery.clone());
 
-        Ok((delivery, payload_json, format!("{header_name}: {signature}"), timestamp))
+        Ok((
+            delivery,
+            payload_json,
+            format!("{header_name}: {signature}"),
+            timestamp,
+        ))
     }
 
     pub async fn record_delivery_result(
@@ -147,7 +162,11 @@ impl WebhookManager {
             .collect()
     }
 
-    pub async fn get_delivery_history(&self, webhook_id: Uuid, limit: usize) -> Vec<WebhookDelivery> {
+    pub async fn get_delivery_history(
+        &self,
+        webhook_id: Uuid,
+        limit: usize,
+    ) -> Vec<WebhookDelivery> {
         let deliveries = self.deliveries.read().await;
 
         let mut history: Vec<WebhookDelivery> = deliveries

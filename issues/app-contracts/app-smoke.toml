@@ -184,9 +184,6 @@ selector = '[data-gb-app="tasks"]'
 [app.tax]
 selector = '[data-gb-app="tax"]'
 
-[app.templates]
-selector = '[data-gb-app="templates"]'
-
 [app.terminal]
 selector = '.botcoder-terminal-container'
 

@@ -11,8 +11,8 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/kyc/certificates` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/certificates/:param/renew` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
-| GET | `/api/kyc/contacts/:param` | registered in crates/botkyc/src/routes.rs; KYC pack of a CRM contact (risk score, reasons, documents, decision history) | yes | `botserver/crates/botkyc/src/routes.rs` |
-| POST | `/api/kyc/contacts/:param/request` | registered in crates/botkyc/src/routes.rs; admin-only; opens an identity/risk check for a CRM contact and records it on the timeline | yes | `botserver/crates/botkyc/src/routes.rs` |
+| GET | `/api/kyc/contacts/:param` | registered in crates/botkyc/src/routes.rs; KYC pack of a XRM contact (risk score, reasons, documents, decision history) | yes | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/contacts/:param/request` | registered in crates/botkyc/src/routes.rs; admin-only; opens an identity/risk check for a XRM contact and records it on the timeline | yes | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/signatures` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/signatures/:param/sign` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/verifications` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |

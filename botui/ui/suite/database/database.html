@@ -1,5 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/database.css">
+<link rel="stylesheet" href="/suite/database/database-row-editor.css?v=2">
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 
 <div class="gb-app db-root" data-gb-app="database">
     <div class="db-layout">
@@ -29,6 +31,7 @@
                     <span class="db-row-count" id="db-row-count"></span>
                 </div>
                 <div class="db-toolbar-right">
+                    <div id="db-chat-mount"></div>
                     <button class="db-btn" data-tool="sql" title="SQL Query" data-i18n-title="db-aria-sql-query" aria-label="SQL Query" data-i18n-aria-label="db-aria-sql-query">SQL</button>
                     <button class="db-btn" data-tool="export" title="Export CSV" data-i18n="action-export" data-i18n-title="compliance-export-csv" aria-label="Export CSV" data-i18n-aria-label="compliance-export-csv">Export</button>
                     <button class="db-btn" data-tool="import" title="Import CSV" data-i18n="action-import" data-i18n-title="db-import-csv" aria-label="Import CSV" data-i18n-aria-label="db-import-csv">Import</button>
@@ -145,12 +148,13 @@
 <!-- Row Editor Modal -->
 <div id="db-cell-edit-modal" class="db-modal" style="display:none">
     <div class="db-modal-overlay" onclick="DBApp.hideCellEdit()"></div>
-    <div class="db-modal-content" style="max-width:560px">
+    <div class="db-modal-content db-row-edit-modal" style="max-width:900px">
         <div class="db-modal-header">
             <h2 id="db-row-edit-title" data-i18n="db-edit-row">Edit Row</h2>
             <button class="db-btn-icon" onclick="DBApp.hideCellEdit()">&times;</button>
         </div>
-        <div style="padding:16px">
+        <div class="db-row-edit-body-wrap">
+            <div id="db-stale-banner" class="db-stale-banner" role="alert" aria-live="assertive" hidden></div>
             <div id="db-row-edit-body"></div>
             <div class="db-form-actions">
                 <button class="db-btn db-cancel-btn" onclick="DBApp.hideCellEdit()" data-i18n="action-cancel">Cancel</button>
@@ -183,6 +187,7 @@
 
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<script src="/suite/js/entity-chat.js?v=1"></script>
 <script>
 // Sequential module loader — ensures scripts execute in order
 (function() {
@@ -191,6 +196,9 @@
         '/suite/database/modules/02_render.js',
         '/suite/database/modules/03_actions.js',
         '/suite/database/modules/04_actions.js',
+        '/suite/database/modules/05a_row_editor_values.js',
+        '/suite/database/modules/05_row_editor.js',
+        '/suite/database/modules/05b_row_editor_save.js',
         '/suite/database/modules/99_init.js'
     ];
     var ts = Date.now();

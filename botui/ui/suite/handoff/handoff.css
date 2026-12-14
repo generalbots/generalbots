@@ -133,3 +133,50 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3438 — conversation + transcript surfaces. */
+.handoff-modal.hidden{display:none}
+.handoff-modal-dialog--wide{width:min(720px,96vw)}
+.handoff-thread{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px}
+.handoff-message{display:flex;flex-direction:column;gap:3px;max-width:86%;padding:8px 11px;border-radius:var(--id-radius-control);border:1px solid var(--id-line);background:var(--id-fill)}
+.handoff-message--agent{align-self:flex-end;background:var(--id-accent-soft);border-color:var(--id-accent-soft)}
+.handoff-message-author{font-size:var(--text-2xs);font-weight:600;color:var(--id-muted);text-transform:uppercase;letter-spacing:.03em}
+.handoff-message-body{font-size:var(--id-text-xs);color:var(--id-ink);white-space:pre-wrap;word-break:break-word}
+.handoff-message-time{font-size:var(--text-2xs);color:var(--id-muted);align-self:flex-end}
+.handoff-status{min-height:1.2em;font-size:var(--id-text-xs);color:var(--id-muted)}
+.handoff-reply{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.handoff-reply textarea{font-family:inherit;font-size:var(--id-text-xs);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:9px 11px;background:var(--id-surface-solid);color:var(--id-ink);resize:vertical}
+.handoff-resolve{display:grid;gap:8px;border-top:1px solid var(--id-line);padding-top:12px}
+.handoff-resolve h3{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+.handoff-resolve label{display:flex;flex-direction:column;gap:4px;font-size:var(--text-2xs);color:var(--id-muted)}
+.handoff-resolve select,.handoff-resolve textarea{border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:8px 10px;background:var(--id-surface-solid);color:var(--id-ink);font-family:inherit;font-size:var(--id-text-xs)}
+.handoff-resolve .btn-primary{justify-self:start}
+.handoff-section-title{margin:0 0 12px;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+.handoff-transcript-meta{margin:0 0 8px;font-size:var(--id-text-xs);color:var(--id-muted)}
+.transcript-notes{margin:8px 0 0;font-size:var(--id-text-xs);color:var(--id-muted)}
+.csat-ratings-title{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+@media(max-width:640px){.handoff-reply{grid-template-columns:1fr}.handoff-modal-dialog--wide{width:100%;max-height:94vh}.handoff-thread{max-height:38vh}}
+
+/* #3530 — ownership, transfer preview and timeline event. */
+.handoff-conversation-context{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0 10px;border-bottom:1px solid var(--id-line-soft);font-size:var(--text-2xs);color:var(--id-muted)}
+.handoff-conversation-context strong{color:var(--id-ink);font-weight:600}
+.handoff-context-control{flex-basis:100%;color:var(--id-accent-text)}
+.handoff-readonly-note{font-size:var(--text-2xs);color:var(--id-muted);flex:1 1 100%}
+.handoff-item[data-owner-state="other"] .handoff-item-actions{opacity:.8}
+.handoff-transfer-preview{margin-top:12px;padding:10px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-fill)}
+.handoff-transfer-preview h3{margin:0 0 8px;font-size:var(--id-text-xs);font-weight:600}
+.handoff-transfer-preview dl{display:grid;gap:6px;margin:0}
+.handoff-transfer-preview dl div{display:flex;justify-content:space-between;gap:12px;font-size:var(--text-2xs)}
+.handoff-transfer-preview dt{color:var(--id-muted)}
+.handoff-transfer-preview dd{margin:0;color:var(--id-ink);text-align:end}
+#transfer-preview-state[data-state="proposed"]{color:var(--id-warn-text)}
+#transfer-preview-state[data-state="pending"]{color:var(--id-accent-text)}
+#transfer-preview-state[data-state="accepted"]{color:var(--id-success-text)}
+.handoff-timeline-event{border-top:1px dashed var(--id-line);padding-top:8px;margin-top:8px}
+.handoff-timeline-event .handoff-message-body{font-style:italic;color:var(--id-muted)}
+.handoff-chat-host{margin:0 24px 16px}
+.handoff-chat-note{margin:6px 0 0;font-size:var(--text-2xs);color:var(--id-muted)}
+.handoff-chat-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.handoff-chat-suggest{font-size:var(--text-2xs)}
+.handoff-modal-footer .btn-primary:disabled{opacity:var(--id-disabled-opacity);cursor:progress}
+@media(max-width:640px){.handoff-chat-host{margin:0 12px 12px}.handoff-conversation-context{gap:4px 10px}.handoff-item{flex-direction:column}.handoff-item-actions{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center}}

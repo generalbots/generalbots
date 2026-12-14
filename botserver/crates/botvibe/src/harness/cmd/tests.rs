@@ -76,7 +76,12 @@ pub(super) fn traversal_in_program_path_is_still_rejected() {
 #[test]
 pub(super) fn child_receives_a_path() {
     let cwd = std::env::temp_dir();
-    let out = run("node", &["-p".to_string(), "process.env.PATH".to_string()], &cwd, 30);
+    let out = run(
+        "node",
+        &["-p".to_string(), "process.env.PATH".to_string()],
+        &cwd,
+        30,
+    );
     let out = out.expect("node should run");
     assert_eq!(out.exit_code, Some(0));
     let reported = out.stdout.trim();
@@ -100,8 +105,8 @@ pub(super) fn child_path_covers_the_npm_global_prefix() {
 #[test]
 pub(super) fn runs_npm_without_a_command_shell() {
     let cwd = std::env::temp_dir();
-    let out = run("npm", &["--version".to_string()], &cwd, 30)
-        .expect("npm should run through node.exe");
+    let out =
+        run("npm", &["--version".to_string()], &cwd, 30).expect("npm should run through node.exe");
     assert_eq!(out.exit_code, Some(0));
     assert!(!out.stdout.trim().is_empty());
 }

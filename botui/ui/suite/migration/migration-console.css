@@ -120,6 +120,8 @@
 
 .gb-mig-row select[data-state="unmatched"] { border-color: var(--id-warn); }
 .gb-mig-row select[data-state="duplicate"] { border-color: var(--id-danger); }
+.gb-mig-row[data-unresolved="true"] { box-shadow: inset 3px 0 0 var(--id-warn); }
+.gb-mig-row[data-unresolved="true"] .gb-mig-name { color: var(--id-warn-text); }
 
 .gb-mig-sub { display: block; font-size: var(--id-text-xs); color: var(--id-muted); }
 

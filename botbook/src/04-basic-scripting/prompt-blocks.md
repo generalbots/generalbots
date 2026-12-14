@@ -52,9 +52,9 @@ The system prompt sets the AI's persona and tone, defines rules and constraints,
 ```basic
 ' start.bas - with comprehensive system prompt
 
-ADD TOOL "create-order"
-ADD TOOL "track-shipment"
-ADD TOOL "lookup-product"
+USE TOOL "create-order"
+USE TOOL "track-shipment"
+USE TOOL "lookup-product"
 
 USE KB "products"
 USE KB "policies"
@@ -229,9 +229,9 @@ Use `TALK` for simple messages like `TALK "Hello!"` or `TALK "Your order is: " +
 ```basic
 ' start.bas
 
-ADD TOOL "create-ticket"
-ADD TOOL "check-status"
-ADD TOOL "escalate"
+USE TOOL "create-ticket"
+USE TOOL "check-status"
+USE TOOL "escalate"
 
 USE KB "faq"
 USE KB "troubleshooting"
@@ -292,10 +292,10 @@ END TALK
 ```basic
 ' start.bas
 
-ADD TOOL "search-products"
-ADD TOOL "add-to-cart"
-ADD TOOL "checkout"
-ADD TOOL "track-order"
+USE TOOL "search-products"
+USE TOOL "add-to-cart"
+USE TOOL "checkout"
+USE TOOL "track-order"
 
 USE KB "catalog"
 USE KB "promotions"

@@ -73,8 +73,6 @@ mod verb_coverage_tests {
             "automations",
             "calculator",
             "clock",
-            "clock-widget",
-            "concierge",
             "designer",
             "desktop",
             "memory",

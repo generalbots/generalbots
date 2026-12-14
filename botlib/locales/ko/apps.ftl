@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = 시계 위젯
-app-clock-widget-desc = 현지 시간과 날짜를 표시하는 데스크톱 시계 위젯입니다.
 app-vibe-name = Vibe
 app-vibe-desc = 어시스턴트를 구축하고 실행하는 생성형 에이전트 워크스페이스입니다.
 app-automations-name = 자동화
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = 고객 신원 확인 워크플로입니다.
 app-fraud-name = 사기 방지
 app-fraud-desc = 사기 탐지와 거버넌스입니다.
-app-compliance-name = 규정 준수
-app-compliance-desc = 규정 준수 검사, 감사 로그, 증빙입니다.
 app-tax-name = 세무
 app-tax-desc = 브라질 세무 문서:NF-e, NFS-e, CT-e.
 app-social-name = 소셜
@@ -108,8 +104,6 @@ app-clock-name = 시계
 app-clock-desc = 시간대를 반영한 현지 시간과 날짜입니다.
 app-calculator-name = 계산기
 app-calculator-desc = 단위 변환과 기록을 지원하는 기본 및 공학용 계산기입니다.
-app-concierge-name = 컨시어지
-app-concierge-desc = AI 컨시어지:모든 앱에 걸쳐 자연어로 목표를 실행합니다.
 app-notes-name = 메모지
 app-notes-desc = 데스크톱에 유지되는 알록달록한 메모지입니다.
 app-photos-name = 사진
@@ -125,6 +119,11 @@ app-recycle-desc = Drive에서 삭제한 파일을 복원하거나 영구 삭제
 timer-mode-focus = 집중
 timer-mode-short-break = 짧은 휴식
 timer-mode-long-break = 긴 휴식
+
+# Timer transitions (#3547)
+timer-transition-complete = {from} 완료 — {to} 준비됨
+timer-transition-away = {from}은(는) 자리를 비운 동안 끝났습니다 — {to} 준비됨
+timer-ready-hint = 준비되면 시작을 누르세요.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 공학용
@@ -172,6 +171,24 @@ clock-tab-stopwatch = 스톱워치
 clock-tab-timer = 타이머
 weather-search-prompt = 도시를 검색하여 현재 날씨를 확인하세요.
 
+# weather search failure states (#3548)
+weather-searching = 검색 중…
+weather-locating = 위치 확인 중…
+weather-search-failed = “{ $city }”을(를) 찾을 수 없습니다.
+weather-keeping-last = { $city }의 마지막으로 확인된 예보를 표시합니다.
+weather-keeping-last-plain = 마지막으로 확인된 예보를 표시합니다.
+weather-stale-notice = { $time } 기준 — 새로 고칠 수 없습니다.
+weather-time-earlier = 이전 방문
+weather-offline-hint = 나중에 다시 시도하거나 다른 도시를 검색하세요.
+weather-location-unavailable = 위치를 사용할 수 없습니다 — { $reason }.
+weather-location-timeout = 위치 조회 시간이 초과되었습니다
+weather-location-denied = 브라우저가 위치를 거부했거나 찾지 못했습니다
+weather-location-hint = 도시 이름을 입력하세요
+weather-week-empty = 주간 예보를 사용할 수 없습니다.
+weather-day-fallback = { $day }일차
+weather-conditions-fallback = 현재 조건
+weather-current-location = 현재 위치
+
 # semantic i18n key (#2542)
 goals-loading-objectives = 목표 불러오는 중...
 
@@ -215,13 +232,10 @@ canvas-loading = 캔버스 불러오는 중…
 canvas-unavailable = 캔버스를 사용할 수 없음
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 규정 준수
 
 # semantic i18n key (#2542)
-concierge-title = 컨시어지
 
 # semantic i18n key (#2542)
-concierge-description = 원하는 것을 설명하세요 — 계획을 세우고 적절한 앱을 열겠습니다.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = 드라이브에 저장
@@ -1216,7 +1230,6 @@ retail-placeholder-branch-name = 도심점
 retail-placeholder-discount = 예: 10% 또는 ₩20,000
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 예: XRM 보고서 준비, 회의 일정 잡기, 날씨 확인…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = URL 입력 또는 검색...
@@ -1317,8 +1330,8 @@ notes-empty-action = 첫 메모 만들기
 timer-time-up = 시간이 다 되었습니다! 잠시 쉬어가세요.
 app-preview-name = 미리보기
 app-preview-desc = 게시하기 전에 콘텐츠를 미리 봅니다.
-app-events-name = 이벤트
-app-events-desc = 이벤트와 일정을 관리합니다.
+app-events-name = 이벤트 스트림(관리자)
+app-events-desc = 관리자 이벤트 스트림: 배달 못한 큐, 재생 결과 및 이벤트 게시.
 app-notepad-name = 메모장
 app-notepad-desc = 사용자별로 로컬에 저장되는 메모를 작성합니다.
 
@@ -1553,6 +1566,9 @@ timeclock-request-failed = 요청을 보내지 못했습니다: {error}
 # #3362 — audit fixes
 plan-status-sync-failed = 동기화 실패 — 이 기기에만 저장됨
 o365-connect = 연결
+o365-connecting = o365에 연결하는 중…
+o365-redirecting = 승인을 위해 Microsoft로 리디렉션하는 중…
+o365-not-configured = Microsoft 365가 이 배포에 아직 구성되지 않았습니다.
 o365-disconnect = 연결 해제
 pos-tax-rate = 세율 (%)
 
@@ -1570,3 +1586,345 @@ brazil-validator-nfe-key = NFe 키
 brazil-service-unavailable = 세무 서비스가 응답하지 않았습니다. 아무것도 제출되지 않았습니다.
 canvas-boot-error = 캔버스를 시작할 수 없습니다.
 canvas-retry = 다시 시도
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = 앱이 제거되었습니다
+app-removed-concierge = Concierge가 제거되었습니다. Chat의 어시스턴트에게 목표 계획을 요청하세요.
+app-removed-compliance = Compliance가 제거되었습니다. 감사 데이터는 이를 사용하는 서버 기능에서 계속 사용할 수 있습니다.
+app-admin-only-title = 관리자 전용
+app-admin-only-body = 이 콘솔은 관리자 계정에서만 사용할 수 있습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = 시간대 도움말
+clock-ask-title = 시간대 도움말
+clock-ask-question = 시계에 표시되는 시간대를 어떻게 변경하며, 현지 시간과의 차이는 어떻게 읽나요?
+clock-ask-context = 시계 · {mode}
+clock-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 시간대에 대해 문의하세요.
+clock-lap = 랩 {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = 목적: 여기에 표시된 문서에 서명하여 검토했음을 확인합니다.
+kyc-signature-instructions = 상자 안에 서명을 그리거나 키보드를 사용하세요. 서명은 검토 단계에 표시된 문서 버전에만 연결됩니다.
+kyc-signature-status-label = 서명 상태
+kyc-signature-status-ready = 준비됨 — 아직 서명이 기록되지 않았습니다.
+kyc-signature-status-drawing = 초안 작성 중 — 제출되지 않았습니다.
+kyc-signature-status-review = 검토 필요 — 서명 전에 정확한 문서 버전을 확인하세요.
+kyc-signature-status-submitting = 서명 제출 중…
+kyc-signature-status-submitted = 서명이 성공적으로 제출되었습니다.
+kyc-signature-status-error = 아무것도 제출되지 않았습니다. 초안은 보존됩니다. 연결을 확인하고 다시 시도하세요.
+kyc-signature-status-restored = 이 문서의 초안이 복원되었습니다 — 제출되지 않았습니다.
+kyc-signature-keyboard-help = 키보드 서명: 패드에 포커스하고 화살표 키로 이동하며, Space 또는 Enter로 점을 추가하고, Escape로 획을 끝내고, Backspace로 실행 취소합니다.
+kyc-signature-alt-summary = 승인된 대체 방법 또는 지원 서명
+kyc-signature-alt-body = 정책이 승인된 대체 방법을 허용하는 경우 규정 준수 팀이 제공하는 방법을 사용하세요. 여기에 이름을 입력하는 것은 서명이 아니며 신원 보증을 낮추지 않습니다. 그리거나 키보드를 사용할 수 없으면 지원 서명을 요청하세요. 승인된 방법이 완료될 때까지 문서는 서명되지 않은 상태로 유지됩니다.
+kyc-signature-review-title = 서명 전 검토
+kyc-signature-review-hint = 서명하려는 정확한 버전인지 확인하세요. 제출하면 이 버전에 서명이 기록됩니다.
+kyc-signature-review-document = 문서
+kyc-signature-review-revision = 버전
+kyc-signature-review-signer = 서명자
+kyc-signature-review-method = 방법
+kyc-signature-review-confirm = 이 정확한 문서 버전을 검토했으며 서명을 확인합니다.
+kyc-signature-review-back = 서명으로 돌아가기
+kyc-signature-review-submit = 확인 및 서명
+kyc-signature-clear-confirm = 이 서명 초안을 삭제할까요? 제출되지 않았습니다.
+kyc-signature-leave-confirm = 서명 패드를 닫을까요? 초안은 유지되며 아무것도 제출되지 않습니다.
+kyc-signature-draw-required = 검토로 이동하기 전에 서명을 추가하세요.
+kyc-signature-no-document = 선택된 문서가 없습니다. 서명 대기 중인 문서를 선택하세요.
+kyc-signature-method-draw = 그리기
+kyc-signature-method-keyboard = 키보드
+kyc-signature-method-mixed = 그리기 및 키보드
+kyc-action-undo-signature = 실행 취소
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = 아직 계산 기록이 없습니다.
+calculator-edit-expression = 이 수식 편집
+calculator-insert-result = 커서 위치에 결과 삽입
+calculator-clear-entry = 입력 지우기
+calculator-invalid = 이 수식을 계산할 수 없습니다. 수정한 후 다시 시도하세요.
+calculator-explain = 설명
+calculator-explain-title = 이 계산 설명
+calculator-explain-question = 이 계산이 어떻게 이루어지는지 설명해 주시겠어요?
+calculator-explain-context = 계산: {label}
+calculator-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 계산을 설명하세요.
+
+# #3491-#3495: terminal find/tabs, preview siblings, memory review,
+# explorer destination preview/undo and editor change navigation.
+preview-toolbar-label = 미리보기 탐색
+preview-previous = 이전
+preview-next = 다음
+preview-fit = 맞춤
+preview-zoom-out = 축소
+preview-zoom-in = 확대
+preview-open-in-app = 앱에서 열기
+preview-position = { $index } / { $total }
+preview-single-file = 파일 1개
+preview-context-file = 파일: { $name }
+preview-ask-question = 이 파일로 무엇을 할 수 있나요?
+preview-stopped-watching = 모니터링 중지
+preview-up-to-date = 최신
+preview-updated-watching = 업데이트됨 · 변경 모니터링 중
+preview-failed = 미리보기 실패: { $error }
+preview-saving = Drive에 저장 중…
+preview-saved = Drive에 저장됨
+preview-save-failed = 저장 실패: { $error }
+preview-creating-link = 공유 링크 생성 중…
+preview-link-copied = 링크 복사됨
+preview-link-manual = 링크 준비됨 — 직접 복사하세요
+preview-link-ready = 링크 준비됨
+preview-share-failed = 공유 실패: { $error }
+preview-download-failed = 다운로드 실패: { $error }
+preview-open-app-failed = 앱에서 열 수 없습니다.
+preview-open-app-unavailable = 이 파일을 열 수 있는 앱이 없습니다. 다운로드하세요.
+preview-loading = 불러오는 중…
+preview-load-failed = 이 파일을 불러올 수 없습니다. 이전 파일 내용은 표시하지 않습니다.
+preview-fallback-open-after-download = 이 형식은 미리보기를 지원하지 않습니다. 다운로드하거나 앱에서 여세요.
+preview-no-link = 링크 없음
+memory-filter-source = 출처
+memory-filter-all-sources = 모든 출처
+memory-filter-date = 날짜
+memory-filter-any-date = 모든 날짜
+memory-filter-today = 오늘
+memory-filter-7d = 최근 7일
+memory-filter-30d = 최근 30일
+memory-filter-all-kinds = 전체
+memory-count-label = 기억
+memory-load-failed = 기억을 불러올 수 없습니다. 빈 목록이 아닙니다. 다시 시도하세요.
+memory-empty-filtered = 이 필터와 일치하는 기억이 없습니다.
+memory-detail-empty = 기억을 선택해 검토하세요.
+memory-detail-content-label = 기억 내용
+memory-before = 변경 전
+memory-after = 변경 후
+memory-forget-explain = 잊기는 이 기억을 영구히 삭제합니다. 다른 기억과 파일에는 영향이 없습니다.
+memory-forget-confirm = 이 기억 잊기
+memory-load-error = 기억 불러오기 실패: { $error }
+memory-content-required = 내용이 필요합니다.
+memory-saved = 기억이 저장되었습니다.
+memory-save-failed = 저장 실패: { $error }
+memory-saving = 저장 중…
+memory-export-failed = 내보내기 실패: { $error }
+memory-import-select-file = 먼저 JSON 파일을 선택하세요.
+memory-import-invalid-shape = JSON 배열 또는 items 배열이 있는 객체가 필요합니다.
+memory-import-invalid-file = 잘못된 파일: { $error }
+memory-import-failed = 가져오기 실패: { $error }
+memory-forgetting = 삭제 중…
+memory-forgotten = 기억을 잊었습니다.
+memory-forget-failed = 이 기억을 잊을 수 없습니다: { $error }
+memory-pin = 기억 고정
+memory-unpin = 고정 해제
+memory-pin-failed = 고정 실패: { $error }
+memory-ask-question = 기억 제어로 무엇을 할 수 있나요?
+memory-use-item-context = 선택한 기억을 컨텍스트로 사용
+memory-list-label = 기억 목록
+memory-detail-label = 기억 세부정보
+memory-privacy-body = 기억은 워크스페이스 브랜치 범위입니다. 비공개 항목은 본인만, 공유 항목은 같은 워크스페이스 멤버가 볼 수 있습니다.
+memory-import-file-label = JSON 파일 (kind와 content가 있는 객체 배열)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = 불러오는 중…
+o365-status-connected = 연결됨
+o365-status-empty = 연결됨 · 결과 없음
+o365-status-denied = 권한이 거부됨
+o365-status-error = 불러올 수 없음
+o365-status-uninitialized = 아직 확인되지 않음
+o365-refresh-scope = 이 탭 새로고침
+o365-permission-hint = 워크스페이스 연결이 이 서비스에 대한 액세스를 허용하는지 확인한 후 다시 시도하세요.
+o365-stat-files-folder = 이 폴더의 파일
+o365-help-setup = 이 서비스 설정을 도와주세요
+o365-setup-title = 이 서비스 설정을 도와주세요
+o365-setup-question = 이 서비스 설정과 권한을 이해하도록 도와주세요.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 설정 도움말을 받으세요.
+o365-status-not-connected = 연결되지 않음
+o365-status-not-configured = 이 배포에서는 구성되지 않음
+o365-status-reconnect = 다시 연결 필요
+o365-status-not-synced = 이 배포에서는 동기화되지 않음
+o365-status-unavailable = 사용할 수 없음
+o365-status-unknown = 상태를 사용할 수 없음
+o365-items-count = { $count }개 항목
+o365-services-title = 서비스
+o365-connect-hint = 설정에서 Microsoft 계정을 연결하여 이 서비스를 동기화하세요.
+o365-connect-hint-sharepoint = SharePoint는 Drive › 외부에서 연결합니다. 사이트 읽기 권한은 거기서 요청됩니다.
+o365-reconnect-hint = Microsoft 권한이 만료되었거나 취소되었습니다. 계정을 다시 연결하세요.
+o365-not-configured-hint = 이 배포에는 Microsoft OAuth 클라이언트가 등록되어 있지 않습니다. 관리자에게 문의하세요.
+o365-sync-error-hint = 마지막 동기화가 완료되지 않았습니다. 다시 시도하거나 계정을 다시 연결하세요.
+o365-sync-not-supported = 이 배포는 이 서비스를 동기화하지 않습니다. 여기에서 가져오거나 만든 항목만 표시됩니다.
+o365-syncing = 동기화 중…
+o365-sync-failed = 동기화가 완료되지 않았습니다. 연결을 확인하고 다시 시도하세요.
+o365-sync-complete = 동기화가 완료되었습니다.
+o365-sync-frequency-updated = 동기화 주기가 업데이트되었습니다.
+o365-sync-setting-not-applied = 이 설정은 이 서비스에서 사용할 수 없습니다.
+
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = 채우기
+sheet-fill-copy = 복사
+sheet-fill-series = 계열
+sheet-fill-protected = {count}개 보호됨
+sheet-fill-empty = 먼저 범위를 선택하세요.
+sheet-fill-preview = {mode} → {range}
+sheet-fill-cells = {count}개 셀
+sheet-fill-applied = {range}을(를) 채웠습니다.
+sheet-fill-down-copy = 아래로 채우기 · 복사
+sheet-fill-down-series = 아래로 채우기 · 계열
+sheet-fill-right-copy = 오른쪽으로 채우기 · 복사
+sheet-fill-right-series = 오른쪽으로 채우기 · 계열
+sheet-fill-hint = 옵션을 선택하면 대상 범위를 미리 볼 수 있습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = 열기
+store-action-enable = 사용
+store-action-request = 액세스 요청
+store-action-unavailable = 사용할 수 없음
+store-action-details = 세부 정보
+store-installs = {count}회 설치
+store-request-hint = 이 앱은 요청 시 사용할 수 있습니다. 관리자에게 이 계정에 대해 활성화해 달라고 요청하세요.
+store-unavailable-hint = 이 앱은 현재 배포 환경에서 실행할 수 없습니다.
+store-detail-category = 카테고리
+store-detail-state = 상태
+store-detail-openable = 열 수 있음
+store-action-preview = 미리보기
+store-open-not-compiled = 이 빌드에는 앱이 포함되어 있지 않습니다.
+store-open-missing-component = 이 배포에는 앱에 필요한 구성 요소가 포함되어 있지 않습니다.
+store-preview-opening = {name} 미리보기를 여는 중…
+store-detail-requires = 필요: {name}
+store-detail-commands = 사용 가능한 명령
+store-detail-no-commands = 이 앱에 공개된 명령이 없습니다.
+store-detail-ask = 이 앱으로 무엇을 할 수 있나요?
+store-detail-ask-question = 이 앱으로 무엇을 할 수 있고 어떤 명령을 제공하나요?
+store-detail-context = 앱: {name}
+store-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 이 앱에 대해 문의하세요.
+store-open-unavailable = 이 앱에는 현재 배포 환경에서 실행 경로가 없습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = 학습 계속
+learn-app-resume = 이어서
+learn-app-continue = 계속
+learn-app-start-course = 과정 시작
+learn-app-review = 복습
+learn-app-completed = 완료됨
+learn-app-enrolled = 등록됨
+learn-app-continue-meta = {pct}% 완료 · {lessons}개 레슨 · 다음 행동 1개
+learn-app-lessons = 레슨
+learn-app-enrolled-count = 등록
+learn-app-state-completed = 완료됨
+learn-app-state-enrolled = 등록됨
+learn-app-state-not-enrolled = 등록 안 됨
+learn-app-enroll-idempotent = 이미 등록되어 있습니다. 확인된 진행 상황은 유지됩니다.
+learn-app-enrolling = 등록 중…
+learn-app-enrolled-ok = 등록되었습니다. 레슨을 완료하면 진행 상황이 저장됩니다.
+learn-app-enroll-failed = 등록이 저장되지 않았습니다. 세션을 확인한 후 다시 시도하세요.
+learn-app-retry = 등록 다시 시도
+learn-app-explain-section = 이 섹션 설명
+learn-app-explain-question = 이 섹션의 핵심 내용을 설명해 주시겠어요?
+learn-app-explain-context = 레슨: {course} · 개요
+learn-app-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 레슨 섹션을 설명하세요.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-days = 일
+learn-app-minutes = 분
+learn-app-no-courses = 사용 가능한 과정이 없습니다
+learn-app-check-back = 나중에 새 콘텐츠를 다시 확인하세요
+learn-app-no-certifications = 인증서가 없습니다
+learn-app-complete-to-earn = 과정을 완료하여 인증서를 받으세요
+learn-app-earned = 취득함
+learn-app-available = 사용 가능
+learn-app-earned-date = 취득일: {date}
+learn-app-courses-in-progress = 진행 중인 과정
+learn-app-current-streak = 현재 연속 기록
+learn-app-longest-streak = 최장 연속 기록
+learn-app-avg-session = 평균 세션
+learn-app-continue-meta-lesson = {pct}% 완료 · 레슨 {lesson}/{lessons}
+learn-app-no-lessons = 이 과정에는 아직 레슨이 없습니다.
+learn-app-course-outline = 과정 개요
+learn-app-lesson-of = 레슨 {current}/{total}
+learn-app-features = 기능
+learn-app-resume-lesson = 레슨 {order} 이어보기
+learn-app-enroll-first = 등록하면 레슨을 열고 진행 상황을 저장할 수 있습니다.
+learn-app-opening-lesson = 레슨을 여는 중…
+learn-app-progress-error = 진행 상황이 저장되지 않았습니다. 세션을 확인하고 다시 시도하세요.
+learn-app-progress-saved = 진행 상황이 저장되었습니다.
+learn-app-saving-progress = 진행 상황 저장 중…
+learn-app-lesson-done = 레슨 완료
+learn-app-mark-complete = 레슨을 완료로 표시
+learn-app-back-outline = 개요로 돌아가기
+learn-app-course-completed = 과정을 완료했습니다.
+learn-app-lesson-completed = 레슨을 완료했습니다. 진행률: {pct}%.
+learn-app-explain-lesson-context = 레슨: {course} · {lesson}
+learn-app-draft-already = 이 초안은 이미 편집기에서 열려 있습니다.
+learn-app-draft-open = 초안 열림: { $type }. 저장하기 전에 텍스트를 검토하세요.
+learn-app-draft-choose = 템플릿을 선택하여 초안을 시작하세요.
+learn-app-draft-canceled = 초안이 취소되었습니다. 이전 편집기 내용이 복원되었습니다.
+learn-app-title-required = 저장, 게시 또는 AI 요청 전에 제목을 입력하세요.
+learn-app-ai-working = AI 제안을 만드는 중…
+learn-app-ai-review = 제안을 검토하고 도움이 되면 적용하세요.
+learn-app-ai-applied = 제안이 초안에 적용되었습니다. 저장 전에 검토하세요.
+learn-app-saved-already = 이 초안은 이미 저장되었습니다.
+learn-app-draft-saved = 초안이 저장되었습니다. 계속 편집할 수 있습니다.
+learn-app-published = 콘텐츠가 게시되었습니다.
+learn-app-error-signin = 학습 콘텐츠를 만들거나 저장하려면 로그인하세요.
+learn-app-error-restricted = 학습 콘텐츠를 만들 권한이 없습니다. 관리자에게 액세스를 요청하세요.
+learn-app-error-request = 요청을 완료할 수 없습니다. 다시 시도하세요.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = 정렬
+notes-list-view = 목록 보기
+notes-hide-board = 보드 숨기기
+notes-show-board = 보드 표시
+notes-board-hidden = 보드가 숨겨져 있습니다. 노트는 계속 저장되어 있습니다.
+notes-chat-task = 이 노트를 작업 초안으로
+notes-chat-question = 이 노트를 작업 초안으로 바꿔 주세요. 만들기 전에 초안을 보여 주고 확인을 받으세요.
+notes-chat-context = 노트: {text}
+notes-save-failed-note = “{text}”(으)로 시작하는 노트를 저장할 수 없습니다.
+notes-save-failed-more = {count}개 노트를 확인해야 합니다.
+notes-board-view = 보드 보기
+notes-undo-ready = 변경 사항이 적용되었습니다. 실행 취소할 수 있습니다.
+notes-undo-done = 변경 사항을 되돌렸습니다.
+notes-undo-empty = 실행 취소할 변경 사항이 없습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = 목표를 구체적인 단계로 나누도록 도와주세요.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = 제안 사용
+learn-app-ai-assist-desc = 검토 가능한 초안을 엽니다. AI 지원을 선택할 때까지 아무것도 전송되지 않습니다.
+learn-app-document-desc = 편집기에서 빈 문서 초안을 엽니다.
+learn-app-interactive-desc = 편집기에서 대화형 활동 초안을 엽니다.
+learn-app-lesson-desc = 편집기에서 빈 레슨 초안을 엽니다.
+learn-app-quiz-desc = 편집기에서 빈 퀴즈 초안을 엽니다.
+learn-app-template-group = 콘텐츠 템플릿
+learn-app-video-desc = 편집기에서 빈 동영상 초안을 엽니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = 재개
+timer-skip = 건너뛰기
+timer-skip-title = 다음 구간으로 건너뛰기
+timer-phase-active = 진행 중인 단계: {mode}
+timer-expected-finish = {time}에 종료 예정
+timer-paused-at = 일시정지됨, {time} 남음
+timer-next-interval = 다음 구간: {mode} ({minutes}분)
+timer-mode-keep = 계속 실행
+timer-mode-switch = 전환
+timer-mode-switch-question = {mode}(으)로 전환할까요? 전환을 선택할 때까지 현재 {current} 세션이 계속 실행됩니다.
+timer-skipped = 건너뛰었습니다. 진행 중인 단계: {mode}
+timer-plan-block = 집중 블록 계획
+timer-plan-title = 집중 블록 계획
+timer-plan-question = 집중 블록과 그 주변 휴식 시간을 계획하도록 도와주세요.
+timer-plan-context = {mode} · {minutes}분
+timer-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 집중 블록을 계획하세요.

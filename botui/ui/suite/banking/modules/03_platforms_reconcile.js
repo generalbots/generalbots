@@ -18,21 +18,24 @@ Object.assign(app, {
         if (!el) return;
         const plats = this.state.platforms;
         if (!plats.length) { el.innerHTML = '<div class="empty-state"><p>No platforms configured</p></div>'; return; }
+        const ordersLabel = window.gbT
+            ? window.gbT('banking-view-orders', 'View platform orders')
+            : 'View platform orders';
         el.innerHTML = plats.map(p => `
             <div class="platform-card">
                 <div class="platform-card-header">
                     <span class="platform-card-name">${this.esc(p.name)}</span>
-                    <span class="badge ${p.status || 'connected'}">${this.esc(p.status || 'Connected')}</span>
+                    <span class="badge ${p.status || 'unknown'}">${this.esc(p.status || '—')}</span>
                 </div>
                 <div class="platform-card-body">
-                    <div class="platform-row"><span class="label">Last Sync</span><span class="val">${this.esc(p.last_sync || '-')}</span></div>
-                    <div class="platform-row"><span class="label">Order Count</span><span class="val">${p.order_count || 0}</span></div>
-                    <div class="platform-row"><span class="label">Revenue</span><span class="val">${this.fmtBRL(parseFloat(p.revenue)||0)}</span></div>
-                    <div class="platform-row"><span class="label">Pending Orders</span><span class="val">${p.pending_orders || 0}</span></div>
+                    <div class="platform-row"><span class="label">Last Sync</span><span class="val">${this.esc(p.last_sync || '—')}</span></div>
+                    <div class="platform-row"><span class="label">Order Count</span><span class="val">${p.order_count === null || p.order_count === undefined ? '—' : this.esc(p.order_count)}</span></div>
+                    <div class="platform-row"><span class="label">Revenue</span><span class="val">${this.fmtBRL(p.revenue)}</span></div>
+                    <div class="platform-row"><span class="label">Pending Orders</span><span class="val">${p.pending_orders === null || p.pending_orders === undefined ? '—' : this.esc(p.pending_orders)}</span></div>
                 </div>
                 <div class="platform-actions">
                     <button onclick="BankingApp.syncPlatform('${p.id}')">Sync Now</button>
-                    <button onclick="BankingApp.viewPlatformOrders('${p.id}')">View Orders</button>
+                    <button onclick="BankingApp.viewPlatformOrders('${p.id}')" title="${this.esc(ordersLabel)}" aria-label="${this.esc(ordersLabel)}">${this.esc(ordersLabel)}</button>
                 </div>
             </div>
         `).join('');
@@ -43,12 +46,18 @@ Object.assign(app, {
         catch (e) { this.toast('Sync failed: ' + e.message); }
     },
 
-    async viewPlatformOrders(id) {
-        await this.loadTransactions();
-        const platform = (this.state.platforms || []).find(p => String(p.id) === String(id));
-        const tab = document.querySelector('.tab-item[data-view="transactions"]');
-        if (tab) tab.click();
-        this.filterTransactions(platform ? (platform.name || id) : id);
+    viewPlatformOrders(id) {
+        // #3527: the scoped order view lives in modules/06_reconcile_compare.js.
+        // There is no blocking toast and no redirect to an unscoped table.
+        if (typeof this.openPlatformOrders === 'function') return this.openPlatformOrders(id);
+        const panel = document.getElementById('banking-platform-orders');
+        if (!panel) return;
+        const message = window.gbT
+            ? window.gbT('banking-order-unavailable', 'This platform does not expose a scoped order view. No unrelated transactions are shown.')
+            : 'This platform does not expose a scoped order view. No unrelated transactions are shown.';
+        panel.hidden = false;
+        panel.setAttribute('data-state', 'unavailable');
+        panel.innerHTML = '<p class="reconcile-compare-empty">' + this.esc(message) + '</p>';
     },
 
     async loadReconcile() {
@@ -68,14 +77,19 @@ Object.assign(app, {
         const items = this.state.reconcilePairs;
         const bEl = document.getElementById('bank-unmatched-count');
         const pEl = document.getElementById('plat-unmatched-count');
-        if (bEl) bEl.textContent = items.length + ' unmatched';
-        if (pEl) pEl.textContent = items.length + ' unmatched';
+        const unmatched = items.filter(i => !i || !i.matched).length;
+        if (bEl) bEl.textContent = unmatched + ' unmatched';
+        if (pEl) pEl.textContent = unmatched + ' unmatched';
         const renderList = (containerId) => {
             const el = document.getElementById(containerId);
             if (!el) return;
-            if (!items.length) { el.innerHTML = '<div class="empty-state"><p>All matched!</p></div>'; return; }
-            el.innerHTML = items.map(i => `
-                <div class="reconcile-item${String(this.state.selectedBank) === String(i.id) && containerId === 'bank-list' ? ' selected' : ''}" data-id="${i.id}" onclick="BankingApp.selectItem('bank','${i.id}',this)">
+            const sideItems = items.filter(i => i && !i.matched);
+            if (!sideItems.length) { el.innerHTML = '<div class="empty-state"><p>All matched!</p></div>'; return; }
+            const isBank = containerId === 'bank-list';
+            const selected = isBank ? this.state.selectedBank : this.state.selectedPlat;
+            const type = isBank ? 'bank' : 'plat';
+            el.innerHTML = sideItems.map(i => `
+                <div class="reconcile-item${String(selected) === String(i.id) ? ' selected' : ''}" data-id="${i.id}" data-side="${type}" role="button" tabindex="0" aria-pressed="${String(selected) === String(i.id) ? 'true' : 'false'}" onclick="BankingApp.selectItem('${type}','${i.id}',this)">
                     <div class="reconcile-item-top">
                         <span class="reconcile-item-desc">${this.esc(i.description || i.order_id || '-')}</span>
                         <span class="reconcile-item-amount">${this.fmtBRL(parseFloat(i.amount)||0)}</span>

@@ -143,6 +143,10 @@
 .tc-clock-date{font-size:var(--id-text-xs);color:var(--id-muted);text-transform:capitalize}
 .tc-clock-zone,.tc-status,.tc-loading{font-size:var(--id-text-xs);color:var(--id-muted)}
 .tc-status-error{color:var(--id-danger-text)}
+.tc-punch-employee{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:0 0 12px}
+.tc-punch-employee .tc-field{min-width:220px;flex:1 1 220px}
+.tc-punch-employee .tc-field select,.tc-punch-employee .tc-field input{padding:8px 10px;background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-text);font:inherit;font-size:var(--id-text-xs)}
+.tc-punch-employee .tc-status{margin:0;min-height:1.2em}
 
 /* == Fragment surfaces (dashboard, timeline, team, holidays) ==============
  * The Rust fragments emit their own tc-* classes and the shared gb-*
@@ -163,6 +167,9 @@
 .tc-timeline li{display:flex;gap:8px;padding:6px 0;font-size:var(--id-text-xs);color:var(--id-text);border-top:1px solid var(--id-line-soft)}
 .tc-timeline li:first-child{border-top:none}
 .tc-timeline time{font-family:var(--id-font-mono);color:var(--id-ink);min-width:48px}
+.tc-timeline .tc-tl-since{color:var(--id-muted);font-family:var(--id-font-mono);font-size:var(--text-2xs)}
+.tc-tl-in{color:var(--id-success-text)}
+.tc-tl-out{color:var(--id-danger-text)}
 .tc-tl-break,.tc-tl-break-end{color:var(--id-muted)}
 .tc-tl-pending{color:var(--id-muted);font-style:italic}
 .tc-team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}

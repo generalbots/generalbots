@@ -41,14 +41,14 @@ Part of the [generated database reference](./index.md).
 
 ### canvas_elements
 
-- Domain: `canvas` · Feature gate: `#[cfg(feature = "canvas")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `canvas` · Feature gate: `#[cfg(feature = "canvas")]` · Migration: `6.9.46-canvas-element-storage`
 - Rust source: `botschema/src/canvas.rs`
 
 | Column | SQL type | Null | Default | Key | References |
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
 | canvas_id | UUID | no | — | FK | canvases.id |
-| element_type | VARCHAR(255) | no | — | — | — |
+| element_type | smallint | no | — | — | — |
 | x | DOUBLE PRECISION | no | 0 | — | — |
 | y | DOUBLE PRECISION | no | 0 | — | — |
 | width | DOUBLE PRECISION | no | 100 | — | — |

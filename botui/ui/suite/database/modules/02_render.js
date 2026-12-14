@@ -163,7 +163,7 @@
                 ? '<span class="db-sort-arrow">' + (DB.sortOrder === 'asc' ? '&#9650;' : '&#9660;') + '</span>'
                 : '';
             var pk = col.is_pk ? '<span class="db-pk-badge" title="Primary key">PK</span>' : '';
-            html += '<th class="db-th" data-col="' + DB.sanitize(name) + '" style="width:' + w + 'px;min-width:' + w + 'px">'
+            html += '<th class="db-th' + (col.is_pk ? ' db-pk-col' : '') + '" data-col="' + DB.sanitize(name) + '" style="width:' + w + 'px;min-width:' + w + 'px">'
                 + '<div class="db-th-inner" data-act="sort">'
                 + '<span class="db-th-label">' + DB.sanitize(name) + '</span>'
                 + arrow + pk
@@ -194,7 +194,7 @@
                     var name = col.name;
                     var w = DB.widthFor(name);
                     var val = row[name];
-                    html += '<td class="db-td" data-col="' + DB.sanitize(name) + '" data-row="' + i + '" style="width:' + w + 'px;min-width:' + w + 'px" title="' + DB.sanitize(val === null || val === undefined ? 'NULL' : String(val)) + '">'
+                    html += '<td class="db-td' + (col.is_pk ? ' db-pk-col' : '') + '" data-col="' + DB.sanitize(name) + '" data-row="' + i + '" style="width:' + w + 'px;min-width:' + w + 'px" title="' + DB.sanitize(val === null || val === undefined ? 'NULL' : String(val)) + '">'
                         + DB.formatCell(name, val) + '</td>';
                 });
                 html += '<td class="db-td-actions"><span class="db-row-actions">'

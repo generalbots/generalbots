@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/handoff/handoff.css?v=2">
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
+<link rel="stylesheet" href="/suite/handoff/handoff.css?v=4">
 <div class="handoff-container gb-app" data-gb-app="handoff">
     <header class="handoff-header">
         <div class="handoff-header-left">
@@ -15,76 +16,92 @@
             </nav>
         </div>
         <div class="handoff-header-right">
+            <button class="btn-secondary gb-entity-chat-trigger" type="button" id="handoff-ask-chat"
+                    data-i18n="handoff-ask-chat" data-i18n-aria-label="handoff-ask-chat">Prepare handoff summary</button>
             <div class="handoff-search">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                 <input type="text" id="handoffSearch" data-i18n-placeholder="handoff-placeholder-search-conversations">
             </div>
             <select id="handoffChannelFilter" class="handoff-filter-select">
-                <option value="">All channels</option>
-                <option value="webchat">Webchat</option>
-                <option value="whatsapp">WhatsApp</option>
-                <option value="telegram">Telegram</option>
-                <option value="email">Email</option>
+                <option value="" data-i18n="handoff-all-channels">All channels</option>
+                <option value="webchat" data-i18n="handoff-channel-webchat">Webchat</option>
+                <option value="whatsapp" data-i18n="handoff-channel-whatsapp">WhatsApp</option>
+                <option value="telegram" data-i18n="handoff-channel-telegram">Telegram</option>
+                <option value="email" data-i18n="handoff-channel-email">Email</option>
             </select>
-            <button class="btn-primary" onclick="HandoffApp.refresh()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-                Refresh
+            <button class="btn-primary" data-handoff-refresh>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                <span data-i18n="handoff-refresh">Refresh</span>
             </button>
         </div>
     </header>
 
-    <section class="handoff-stats" id="handoffStats">
+    <section class="handoff-stats" id="handoffStats" aria-live="polite">
         <article class="handoff-stat-card">
-            <span class="handoff-stat-label">Active conversations</span>
-            <span class="handoff-stat-value" id="stat-active">--</span>
+            <span class="handoff-stat-label" data-i18n="handoff-stat-active">Active conversations</span>
+            <span class="handoff-stat-value" id="stat-active">0</span>
         </article>
         <article class="handoff-stat-card">
-            <span class="handoff-stat-label">In queue</span>
-            <span class="handoff-stat-value orange" id="stat-queue">--</span>
+            <span class="handoff-stat-label" data-i18n="handoff-stat-queue">In queue</span>
+            <span class="handoff-stat-value orange" id="stat-queue">0</span>
         </article>
         <article class="handoff-stat-card">
-            <span class="handoff-stat-label">Available agents</span>
-            <span class="handoff-stat-value green" id="stat-agents">--</span>
+            <span class="handoff-stat-label" data-i18n="handoff-stat-agents">Available agents</span>
+            <span class="handoff-stat-value green" id="stat-agents">0</span>
         </article>
         <article class="handoff-stat-card">
-            <span class="handoff-stat-label">Avg wait (s)</span>
-            <span class="handoff-stat-value blue" id="stat-wait">--</span>
+            <span class="handoff-stat-label" data-i18n="handoff-stat-wait">Avg wait (s)</span>
+            <span class="handoff-stat-value blue" id="stat-wait">0</span>
         </article>
         <article class="handoff-stat-card">
-            <span class="handoff-stat-label">CSAT score</span>
-            <span class="handoff-stat-value purple" id="stat-csat">--</span>
+            <span class="handoff-stat-label" data-i18n="handoff-stat-csat">CSAT score</span>
+            <span class="handoff-stat-value purple" id="stat-csat">—</span>
         </article>
     </section>
 
     <div id="queue-view" class="handoff-view active">
         <div class="handoff-summary" id="queue-summary"></div>
         <div class="handoff-queue" id="queue-list">
-            <div class="loading-row"><div class="spinner"></div> Loading queue...</div>
+            <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
         </div>
     </div>
 
     <div id="agents-view" class="handoff-view">
         <div class="agents-toolbar">
-            <button class="btn-secondary" onclick="HandoffApp.inviteAgent()">+ Invite agent</button>
-            <button class="btn-secondary" onclick="HandoffApp.exportAgents()">Export CSV</button>
+            <button class="btn-secondary" data-handoff-join data-i18n="handoff-join-agent">Join as an agent</button>
+            <button class="btn-secondary" onclick="HandoffApp.inviteAgent()" data-i18n="handoff-agents-invite">+ Invite agent</button>
+            <button class="btn-secondary" onclick="HandoffApp.exportAgents()" data-i18n="handoff-agents-export">Export CSV</button>
         </div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <table class="sales-table">
-                <thead><tr><th>Agent</th><th>Status</th><th>Active chats</th><th>Handled today</th><th>Avg handling time</th><th>CSAT</th><th>Skills</th><th>Actions</th></tr></thead>
-                <tbody id="agents-body"><tr><td colspan="8" class="loading-row"><div class="spinner"></div> Loading agents...</td></tr></tbody>
+            <table class="sales-table" data-gb-table data-i18n-aria-label="handoff-tab-agents">
+                <thead><tr>
+                    <th data-i18n="handoff-col-agent">Agent</th>
+                    <th data-i18n="handoff-col-status">Status</th>
+                    <th data-i18n="handoff-col-active-chats">Active chats</th>
+                    <th data-i18n="handoff-col-handled-today">Handled today</th>
+                    <th data-i18n="handoff-col-avg-handling">Avg handling time</th>
+                    <th data-i18n="handoff-col-csat">CSAT</th>
+                    <th data-i18n="handoff-col-skills">Skills</th>
+                    <th data-i18n="handoff-col-actions">Actions</th>
+                </tr></thead>
+                <tbody id="agents-body"><tr><td colspan="8" class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></td></tr></tbody>
             </table>
         </div>
     </div>
 
     <div id="analytics-view" class="handoff-view">
         <div class="analytics-cards" id="analytics-cards">
-            <div class="loading-row"><div class="spinner"></div> Loading analytics...</div>
+            <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
         </div>
         <div class="analytics-charts" id="analytics-charts"></div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">Top deflection reasons</h3>
-            <table class="sales-table">
-                <thead><tr><th>Reason</th><th>Count</th><th>Trend</th></tr></thead>
+            <h3 class="handoff-section-title" id="handoff-deflection-heading" data-i18n="handoff-deflection-title">Top deflection reasons</h3>
+            <table class="sales-table" data-gb-table aria-labelledby="handoff-deflection-heading">
+                <thead><tr>
+                    <th data-i18n="handoff-col-reason">Reason</th>
+                    <th data-i18n="handoff-col-count">Count</th>
+                    <th data-i18n="handoff-col-trend">Trend</th>
+                </tr></thead>
                 <tbody id="deflection-body"></tbody>
             </table>
         </div>
@@ -92,18 +109,25 @@
 
     <div id="channels-view" class="handoff-view">
         <div class="channels-grid" id="channels-grid">
-            <div class="loading-row"><div class="spinner"></div> Loading channels...</div>
+            <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
         </div>
     </div>
 
     <div id="csat-view" class="handoff-view">
         <div class="csat-grid" id="csat-grid">
-            <div class="loading-row"><div class="spinner"></div> Loading CSAT...</div>
+            <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
         </div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">Recent CSAT responses</h3>
-            <table class="sales-table">
-                <thead><tr><th>Date</th><th>Customer</th><th>Agent</th><th>Channel</th><th>Rating</th><th>Comment</th></tr></thead>
+            <h3 class="handoff-section-title" id="handoff-csat-heading" data-i18n="handoff-recent-csat">Recent CSAT responses</h3>
+            <table class="sales-table" data-gb-table aria-labelledby="handoff-csat-heading">
+                <thead><tr>
+                    <th data-i18n="handoff-col-date">Date</th>
+                    <th data-i18n="handoff-col-customer">Customer</th>
+                    <th data-i18n="handoff-col-agent">Agent</th>
+                    <th data-i18n="handoff-col-channel">Channel</th>
+                    <th data-i18n="handoff-col-rating">Rating</th>
+                    <th data-i18n="handoff-col-comment">Comment</th>
+                </tr></thead>
                 <tbody id="csat-body"></tbody>
             </table>
         </div>
@@ -114,35 +138,38 @@
             <input type="text" id="transcriptSearch" data-i18n-placeholder="handoff-placeholder-search-transcripts">
         </div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <table class="sales-table">
-                <thead><tr><th>Date</th><th>Customer</th><th>Agent</th><th>Channel</th><th>Duration</th><th>Messages</th><th>Outcome</th><th>Actions</th></tr></thead>
-                <tbody id="transcripts-body"><tr><td colspan="8" class="loading-row"><div class="spinner"></div> Loading transcripts...</td></tr></tbody>
+            <table class="sales-table" data-gb-table data-i18n-aria-label="handoff-tab-transcripts">
+                <thead><tr>
+                    <th data-i18n="handoff-col-date">Date</th>
+                    <th data-i18n="handoff-col-customer">Customer</th>
+                    <th data-i18n="handoff-col-agent">Agent</th>
+                    <th data-i18n="handoff-col-channel">Channel</th>
+                    <th data-i18n="handoff-col-duration">Duration</th>
+                    <th data-i18n="handoff-col-messages">Messages</th>
+                    <th data-i18n="handoff-col-outcome">Outcome</th>
+                    <th data-i18n="handoff-col-actions">Actions</th>
+                </tr></thead>
+                <tbody id="transcripts-body"><tr><td colspan="8" class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></td></tr></tbody>
             </table>
         </div>
     </div>
 
     <div id="sla-view" class="handoff-view">
         <section class="handoff-sla-grid" id="sla-grid">
-            <article class="handoff-sla-card handoff-sla-card--ok">
-                <h3>First response &lt; 30s</h3>
-                <p class="handoff-sla-percentage">96%</p>
-                <small>Target 95% • 38 / 40 conversations</small>
-            </article>
-            <article class="handoff-sla-card handoff-sla-card--warn">
-                <h3>Resolution &lt; 4h</h3>
-                <p class="handoff-sla-percentage">88%</p>
-                <small>Target 90% • 3 at risk</small>
-            </article>
-            <article class="handoff-sla-card handoff-sla-card--ok">
-                <h3>CSAT &gt; 4.0</h3>
-                <p class="handoff-sla-percentage">92%</p>
-                <small>Target 85%</small>
-            </article>
+            <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
         </section>
         <div class="handoff-table-wrap" style="padding:24px;margin-top:16px">
-            <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">Active SLA breaches</h3>
-            <table class="sales-table">
-                <thead><tr><th>Conversation</th><th>Customer</th><th>Agent</th><th>Stage</th><th>Elapsed</th><th>SLA</th><th>Status</th></tr></thead>
+            <h3 class="handoff-section-title" id="handoff-sla-heading" data-i18n="handoff-sla-breaches-title">Active SLA breaches</h3>
+            <table class="sales-table" data-gb-table aria-labelledby="handoff-sla-heading">
+                <thead><tr>
+                    <th data-i18n="handoff-col-conversation">Conversation</th>
+                    <th data-i18n="handoff-col-customer">Customer</th>
+                    <th data-i18n="handoff-col-agent">Agent</th>
+                    <th data-i18n="handoff-col-stage">Stage</th>
+                    <th data-i18n="handoff-col-elapsed">Elapsed</th>
+                    <th data-i18n="handoff-col-sla">SLA</th>
+                    <th data-i18n="handoff-col-status">Status</th>
+                </tr></thead>
                 <tbody id="sla-breach-body"></tbody>
             </table>
         </div>
@@ -153,13 +180,13 @@
     <div class="handoff-modal-dialog">
         <header class="handoff-modal-header">
             <h2 data-i18n="handoff-transfer-title">Transfer conversation</h2>
-            <button onclick="HandoffApp.closeTransferModal()">&times;</button>
+            <button onclick="HandoffApp.closeTransferModal()" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
         </header>
         <div class="handoff-modal-body">
-            <label>Target agent
+            <label><span data-i18n="handoff-target-agent">Target agent</span>
                 <select id="transferAgentSelect"></select>
             </label>
-            <label>Transfer reason
+            <label><span data-i18n="handoff-transfer-reason">Transfer reason</span>
                 <select id="transferReasonSelect">
                     <option value="skill" data-i18n="handoff-transfer-reason-skill">Skill mismatch</option>
                     <option value="workload" data-i18n="handoff-transfer-reason-workload">Workload balancing</option>
@@ -167,20 +194,91 @@
                     <option value="vip" data-i18n="handoff-transfer-reason-vip">VIP handling</option>
                 </select>
             </label>
-            <label>Internal note
+            <label><span data-i18n="handoff-internal-note">Internal note</span>
                 <textarea id="transferNote" rows="3" data-i18n-placeholder="handoff-placeholder-transfer-note"></textarea>
             </label>
+            <section class="handoff-transfer-preview" id="transferPreview" aria-live="polite">
+                <h3 data-i18n="handoff-transfer-preview">Transfer preview</h3>
+                <dl>
+                    <div><dt data-i18n="handoff-preview-recipient">Recipient</dt><dd id="transfer-preview-recipient">—</dd></div>
+                    <div><dt data-i18n="handoff-preview-channel">Channel</dt><dd id="transfer-preview-channel">—</dd></div>
+                    <div><dt data-i18n="handoff-availability">Availability</dt><dd id="transfer-preview-availability">—</dd></div>
+                    <div><dt data-i18n="handoff-preview-reason">Reason</dt><dd id="transfer-preview-reason">—</dd></div>
+                    <div><dt data-i18n="label-status">Status</dt><dd id="transfer-preview-state" data-state="proposed">
+                        <span data-i18n="handoff-state-proposed">Proposed</span></dd></div>
+                </dl>
+                <p id="transfer-preview-status" role="status" aria-live="polite"></p>
+            </section>
         </div>
         <footer class="handoff-modal-footer">
             <button class="btn-secondary" onclick="HandoffApp.closeTransferModal()" data-i18n="action-cancel">Cancel</button>
-            <button class="btn-primary" onclick="HandoffApp.confirmTransfer()" data-i18n="attendant-transfer">Transfer</button>
+            <button class="btn-primary" id="handoff-transfer-confirm" onclick="HandoffApp.confirmTransfer()" data-i18n="attendant-transfer">Transfer</button>
         </footer>
     </div>
 </div>
+
+<div id="handoffConversation" class="handoff-modal hidden" role="dialog" aria-modal="true" aria-labelledby="conversation-title">
+    <div class="handoff-modal-dialog handoff-modal-dialog--wide">
+        <header class="handoff-modal-header">
+            <h2 id="conversation-title" data-i18n="handoff-conversation">Conversation</h2>
+            <button data-handoff-close-conversation aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
+        </header>
+        <div class="handoff-modal-body">
+            <section class="handoff-conversation-context" id="handoff-conversation-context" aria-live="polite">
+                <span><span data-i18n="handoff-age">Queue age</span>: <strong id="handoff-context-age">—</strong></span>
+                <span><span data-i18n="handoff-owner">Current owner</span>: <strong id="handoff-context-owner">—</strong></span>
+                <span><span data-i18n="handoff-availability">Availability</span>: <strong id="handoff-context-availability">—</strong></span>
+                <span id="handoff-context-control" class="handoff-context-control" role="status"></span>
+            </section>
+            <div id="conversation-thread" class="handoff-thread" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <div id="conversation-status" role="status" aria-live="polite" class="handoff-status"></div>
+            <form id="conversation-reply-form" class="handoff-reply">
+                <textarea id="conversation-reply" rows="2" data-i18n-placeholder="handoff-reply-placeholder"></textarea>
+                <button class="btn-primary" type="submit" data-i18n="handoff-reply-send">Send reply</button>
+            </form>
+            <div id="conversation-resolve" class="handoff-resolve">
+                <h3 data-i18n="handoff-resolve-title">Resolve conversation</h3>
+                <label><span data-i18n="handoff-outcome">Outcome</span>
+                    <select id="resolve-outcome">
+                        <option value="resolved" data-i18n="handoff-outcome-resolved">Resolved</option>
+                        <option value="transferred" data-i18n="handoff-outcome-transferred">Transferred</option>
+                        <option value="abandoned" data-i18n="handoff-outcome-abandoned">Abandoned</option>
+                    </select>
+                </label>
+                <label><span data-i18n="handoff-csat-rating">Customer rating</span>
+                    <select id="resolve-rating"></select>
+                </label>
+                <label><span data-i18n="handoff-notes">Resolution notes</span>
+                    <textarea id="resolve-notes" rows="2" data-i18n-placeholder="handoff-notes-placeholder"></textarea>
+                </label>
+                <button class="btn-primary" type="button" onclick="HandoffApp.resolveCurrent()" data-i18n="handoff-resolve">Resolve</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="handoffTranscriptModal" class="handoff-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="transcript-title">
+    <div class="handoff-modal-dialog handoff-modal-dialog--wide">
+        <header class="handoff-modal-header">
+            <h2 id="transcript-title" data-i18n="handoff-transcript">Transcript</h2>
+            <button data-transcript-close aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
+        </header>
+        <div class="handoff-modal-body">
+            <p id="transcript-meta" class="handoff-transcript-meta" role="status" aria-live="polite"></p>
+            <div id="transcript-thread" class="handoff-thread" role="log" aria-live="polite"></div>
+        </div>
+    </div>
+</div>
+
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/handoff/modules/01_core.js"></script>
-<script src="/suite/handoff/modules/02_queue_agents.js"></script>
-<script src="/suite/handoff/modules/03_sla_transcripts.js"></script>
-<script src="/suite/handoff/modules/04_analytics_channels.js"></script>
-<script src="/suite/handoff/modules/05_helpers_boot.js"></script>
+<div id="handoff-chat-host" class="handoff-chat-host" aria-live="polite"></div>
+<script src="/suite/js/entity-chat.js"></script>
+<script src="/suite/js/data-table.js?v=1"></script>
+<script src="/suite/handoff/modules/01_core.js?v=2"></script>
+<script src="/suite/handoff/modules/02_queue_agents.js?v=4"></script>
+<script src="/suite/handoff/modules/03_sla_transcripts.js?v=4"></script>
+<script src="/suite/handoff/modules/04_analytics_channels.js?v=3"></script>
+<script src="/suite/handoff/modules/05_helpers_boot.js?v=2"></script>
+<script src="/suite/handoff/modules/06_ownership_transfer.js?v=2"></script>
+<script src="/suite/handoff/modules/07_chat_handoff.js?v=1"></script>

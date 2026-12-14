@@ -20,11 +20,7 @@ pub(crate) fn default_gateway_ip() -> Option<String> {
             let bytes = gw.as_bytes();
             let mut octets = [0u8; 4];
             for (i, chunk) in bytes.chunks(2).enumerate() {
-                octets[i] = u8::from_str_radix(
-                    &String::from_utf8_lossy(chunk),
-                    16,
-                )
-                .ok()?;
+                octets[i] = u8::from_str_radix(&String::from_utf8_lossy(chunk), 16).ok()?;
             }
             return Some(format!(
                 "{}.{}.{}.{}",

@@ -75,8 +75,8 @@
   padding: 2px 7px;
   border-radius: var(--id-radius-pill);
   font-size: var(--text-2xs);
-  background: var(--id-surface-solid);
-  color: var(--id-surface-solid);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
 }
 .gb-appr-badge.signed, .gb-appr-badge.published { background: var(--id-success); }
 .gb-appr-badge.invalidated, .gb-appr-badge.rejected { background: var(--id-danger-text); }
@@ -89,8 +89,230 @@
 }
 .gb-appr-mono { font-family: var(--id-font-mono); font-size: var(--text-2xs); opacity: 0.8; }
 .gb-appr-actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.gb-appr-icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 4px;
+  vertical-align: -0.125em;
+  pointer-events: none;
+}
+.gb-appr-impact { margin: 6px 0 0; color: var(--id-muted); font-size: var(--text-2xs); line-height: 1.5; }
 .gb-appr-delegate {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--border-color, var(--id-line));
 }
+
+/* #3476 — exact document revision beside the approval route. */
+.gb-appr-group td {
+  padding-top: 12px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--id-muted);
+  border-bottom: 0;
+}
+.gb-appr-revision {
+  min-height: 2em;
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.gb-appr-rev-head { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.gb-appr-rev-chip {
+  padding: 2px 8px;
+  border-radius: var(--id-radius-pill);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.gb-appr-rev-chip.match { background: var(--id-success-soft); color: var(--id-success-text); }
+.gb-appr-rev-chip.mismatch { background: var(--id-danger-soft); color: var(--id-danger-text); }
+.gb-appr-rev-chip.hash { font-family: var(--id-font-mono); font-weight: 400; background: var(--id-fill); color: var(--id-muted); }
+.gb-appr-rev-warning,
+.gb-appr-revision .gb-appr-rev-warning {
+  margin: 6px 0;
+  padding: 6px 9px;
+  border-left: 3px solid var(--id-warn);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-warn-soft, color-mix(in srgb, var(--id-warn) 14%, transparent));
+  color: var(--id-warn-text);
+}
+.gb-appr-rev-diff-label { margin: 8px 0 4px; color: var(--id-muted); }
+.gb-appr-rev-diff {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  font-family: var(--id-font-mono);
+  font-size: var(--text-2xs);
+}
+.gb-appr-rev-diff li { padding: 2px 8px; white-space: pre-wrap; word-break: break-word; }
+.gb-appr-rev-diff li.added { background: var(--id-success-soft); color: var(--id-success-text); }
+.gb-appr-rev-diff li.removed { background: var(--id-danger-soft); color: var(--id-danger-text); }
+.gb-appr-rev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.gb-appr-rev-actions .gb-appr-mono { margin-left: auto; }
+/* #3612 — private review workspace and saved-versus-decided state. */
+.gb-appr-review {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, var(--id-line));
+}
+.gb-appr-review-subtitle {
+  margin: 0 0 8px;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.gb-appr-review-context { margin-bottom: 10px; }
+.gb-appr-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.gb-appr-review-mode {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--id-radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.gb-appr-review-mode.saved { background: var(--id-fill); color: var(--id-muted); }
+.gb-appr-review-mode.accepted { background: var(--id-success-soft); color: var(--id-success-text); }
+.gb-appr-review-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.gb-appr-note-status {
+  min-height: 18px;
+  margin-top: 4px;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.gb-appr-note-status.gb-appr-error { color: var(--id-danger-text); }
+.gb-appr-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.gb-appr-field { display: flex; flex-direction: column; gap: 3px; }
+.gb-appr-field-audience { font-size: var(--text-2xs); color: var(--id-muted); }
+.gb-appr-field-audience[data-audience="decision"] { color: var(--id-warn-text); }
+.gb-appr-field-audience[data-audience="outward"] { color: var(--id-success-text); }
+.gb-appr-review-compare {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-sm);
+}
+.gb-appr-review-decisions,
+.gb-appr-review-permitted {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: var(--text-2xs);
+}
+.gb-appr-review-decisions li {
+  padding: 5px 8px;
+  border-left: 2px solid var(--id-accent);
+  margin-bottom: 4px;
+}
+.gb-appr-review-permitted { display: flex; flex-wrap: wrap; gap: 6px; }
+.gb-appr-review-permitted li {
+  padding: 2px 8px;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-pill);
+}
+
+/* #3476 — route and the exact revision share one review row. */
+.gb-appr-review-doc {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, var(--id-line));
+}
+.gb-appr-review-col { min-width: 0; }
+.gb-appr-review-col h3 { margin: 0 0 8px; font-size: var(--id-text-xs); }
+.gb-appr-route { list-style: none; margin: 0; padding: 0; }
+.gb-appr-route-step {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  font-size: var(--text-2xs);
+}
+.gb-appr-route-step.current {
+  border-left-color: var(--id-accent);
+  background: var(--id-accent-soft);
+}
+.gb-appr-route-step.done { opacity: 0.82; }
+.gb-appr-route-step.done .gb-appr-route-index { color: var(--id-success-text); }
+.gb-appr-route-index {
+  min-width: 1.4em;
+  font-family: var(--id-font-mono);
+  color: var(--id-muted);
+}
+.gb-appr-route-body { min-width: 0; flex: 1; }
+.gb-appr-route-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gb-appr-route-names {
+  margin-top: 2px;
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+.gb-appr-route-count { margin-top: 2px; font-family: var(--id-font-mono); color: var(--id-muted); }
+.gb-appr-route-chip {
+  padding: 1px 7px;
+  border-radius: var(--id-radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.gb-appr-route-chip.current { background: var(--id-accent); color: var(--id-on-accent); }
+.gb-appr-route-chip.done { background: var(--id-success-soft); color: var(--id-success-text); }
+.gb-appr-rev-note {
+  margin: 6px 0;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.gb-appr-rev-preview {
+  margin: 0 0 8px;
+  padding: 8px;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  font-family: var(--id-font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .gb-appr-review-doc { grid-template-columns: 1fr; }
+}
+@media (max-width: 390px) {
+  .gb-approvals { padding: 8px; }
+  .gb-appr-route-step { flex-direction: column; gap: 2px; }
+  .gb-appr-route-index { min-width: 0; }
+  .gb-appr-rev-preview { max-height: 160px; }
+}
+
+@media (max-width: 640px) {
+  .gb-appr-header { flex-wrap: wrap; }
+  .gb-appr-actions { flex-wrap: wrap; }
+  .gb-appr-fields { grid-template-columns: 1fr; }
+  .gb-appr-review-buttons .gb-appr-btn { min-height: 44px; }
+  .gb-appr-actions-row .gb-appr-btn { min-height: 44px; }
+  .gb-appr-review-permitted { flex-direction: column; align-items: flex-start; }
+}
+

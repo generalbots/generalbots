@@ -43,7 +43,9 @@ impl ProjectImportService {
             id: Uuid::new_v4(),
             organization_id: options.organization_id,
             name: format!("Imported {source_name} Project"),
-            description: Some(format!("{source_name} import - manual task mapping may be required")),
+            description: Some(format!(
+                "{source_name} import - manual task mapping may be required"
+            )),
             start_date: Utc::now().date_naive(),
             end_date: None,
             status: ProjectStatus::Planning,

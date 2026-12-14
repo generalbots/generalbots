@@ -1,0 +1,328 @@
+(function () {
+    "use strict";
+
+    function create(ctx) {
+        var root = ctx.root;
+        var state = ctx.state;
+        var q = ctx.q;
+        var t = ctx.t;
+        var core = ctx.core;
+        var API_BASE = ctx.apiBase;
+        var LOAD_TIMEOUT_MS = ctx.timeoutMs;
+        var urlInput = q("browser-url");
+
+        function activePage() {
+            return state.pages[state.activePage] || null;
+        }
+
+        function pageEl(index) {
+            return root.querySelector('.browser-page[data-page="' + index + '"]');
+        }
+
+        function syncHistory() {
+            var page = activePage();
+            if (!page) return;
+            var back = q("btn-back");
+            var forward = q("btn-forward");
+            if (back) back.disabled = (page.historyIndex || -1) <= 0;
+            if (forward) forward.disabled = (page.historyIndex || -1) >= page.history.length - 1;
+        }
+
+        function resolveAccessToken() {
+            if (window.getGBAccessToken) {
+                var readable = window.getGBAccessToken();
+                if (readable) return readable;
+            }
+            return "";
+        }
+
+        function authHeaders() {
+            var token = resolveAccessToken();
+            return token ? { Authorization: "Bearer " + token } : {};
+        }
+
+        function cancelPage(page) {
+            if (!page) return;
+            page.loadToken = (page.loadToken || 0) + 1;
+            if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+            if (page.abort) {
+                try { page.abort.abort(); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.cancel"); }
+                page.abort = null;
+            }
+        }
+
+        function navigateSameOrigin(url, page) {
+            var index = state.pages.indexOf(page);
+            var host = pageEl(index);
+            var iframe = core.ensureIframe(host);
+            if (!host || !iframe) return false;
+            core.clearNotice(host);
+            cancelPage(page);
+            var token = page.loadToken;
+            page.url = url;
+            page.title = core.titleFromUrl(url);
+            page.info = t("browser-loading", "Loading…");
+            core.setPageLoading(page, true);
+            core.setPageInfo(page, page.info);
+            ctx.updateTabs();
+            if (page === activePage()) {
+                if (urlInput) urlInput.value = url;
+                core.setSecurityInfo(url);
+            }
+            iframe.onload = function () {
+                if (page.loadToken !== token) return;
+                iframe.onload = null;
+                iframe.onerror = null;
+                if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+                try {
+                    var docTitle = iframe.contentDocument && iframe.contentDocument.title;
+                    if (docTitle && docTitle.trim()) page.title = docTitle.trim();
+                    if (!iframe.contentDocument) {
+                        core.showEmbedFailure(host, "blocked",
+                            t("browser-embed-blocked-body", "The site refused to be embedded."), url, page);
+                        return;
+                    }
+                } catch (error) { void error; }
+                page.embedKind = null;
+                core.setPageLoading(page, false);
+                core.setPageStatus(page, t("browser-done", "Done"), "ready");
+                core.setPageInfo(page, page.title);
+                ctx.updateTabs();
+            };
+            iframe.onerror = function () {
+                if (page.loadToken !== token) return;
+                core.showEmbedFailure(host, "unavailable", t("browser-embed-failed", "The page did not load."), url, page);
+            };
+            page.timer = setTimeout(function () {
+                if (page.loadToken !== token) return;
+                core.showEmbedFailure(host, "unavailable", t("browser-load-timeout", "The page did not respond. Loading has stopped."), url, page);
+            }, LOAD_TIMEOUT_MS);
+            iframe.removeAttribute("srcdoc");
+            iframe.src = url;
+            return true;
+        }
+
+        async function navigateTo(url, skipHistory, targetPage) {
+            url = String(url || "").trim();
+            var page = targetPage || activePage();
+            if (!page) return;
+            if (!url) {
+                if (page === activePage()) core.setBrowserStatus(t("browser-nothing-to-load", "Enter an address to open."), "warn");
+                return;
+            }
+            if (!core.isUrl(url)) url = "https://www.google.com/search?q=" + encodeURIComponent(url);
+            if (!skipHistory) {
+                page.history = page.history.slice(0, (page.historyIndex || -1) + 1);
+                page.history.push(url);
+                page.historyIndex = page.history.length - 1;
+            }
+            page.url = url;
+            if (page === activePage()) {
+                syncHistory();
+                if (urlInput) urlInput.value = url;
+            }
+            try {
+                var target = new URL(url, window.location.href);
+                var sameOrigin = target.origin === window.location.origin;
+                var isSuite = sameOrigin && target.pathname.indexOf("/suite/") === 0;
+                var isWorkspace = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/serve\//.test(target.pathname);
+                var isPreview = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/vm-preview/.test(target.pathname);
+                if (isSuite || isWorkspace || isPreview) {
+                    navigateSameOrigin(target.href, page);
+                    return;
+                }
+                await fetchViaProxy(url, page);
+            } catch (error) {
+                failNavigation(error, page);
+            }
+        }
+
+        function failNavigation(error, page) {
+            page = page || activePage();
+            var host = pageEl(state.pages.indexOf(page));
+            var message = error && error.message ? error.message : t("browser-embed-failed", "The page did not load.");
+            core.showEmbedFailure(host, "blocked", message, page ? page.url : "", page);
+        }
+
+        function proxyErrorKind(status) {
+            if (status === 401 || status === 403) return "restricted";
+            if (status === 400) return "blocked";
+            return "unavailable";
+        }
+
+        function embedKindFor(contentType) {
+            var ct = String(contentType || "").toLowerCase();
+            if (ct.indexOf("html") !== -1) return "html";
+            if (/^text\//.test(ct) || ct.indexOf("json") !== -1 || ct.indexOf("xml") !== -1) return "text";
+            return "unsupported";
+        }
+
+        function plainTextDocument(content) {
+            return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+                '<style>html,body{margin:0}body{padding:16px;color:#1f2328;background:#fff;font:14px/1.5 system-ui,sans-serif}' +
+                'pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}</style><pre>' +
+                core.sanitizeHtml(content) + "</pre>";
+        }
+
+        async function readErrorDetail(response) {
+            try {
+                var data = await response.json();
+                if (data && typeof data.message === "string") return data.message;
+            } catch (error) {
+                void error;
+            }
+            return "";
+        }
+
+        async function fetchViaProxy(url, page) {
+            var host = pageEl(state.pages.indexOf(page));
+            if (!host) return;
+            cancelPage(page);
+            var token = page.loadToken;
+            var controller = typeof AbortController === "function" ? new AbortController() : null;
+            page.abort = controller;
+            core.clearNotice(host);
+            core.setPageLoading(page, true);
+            core.setPageInfo(page, t("browser-loading", "Loading…"));
+            if (page === activePage()) {
+                core.setSecurityInfo(url);
+                if (urlInput) urlInput.value = url;
+            }
+            try {
+                var response = await fetch(API_BASE + "/proxy?url=" + encodeURIComponent(url), {
+                    headers: authHeaders(),
+                    signal: controller ? controller.signal : undefined
+                });
+                if (page.loadToken !== token) return;
+                if (!response.ok) {
+                    var detail = await readErrorDetail(response);
+                    var kind = proxyErrorKind(response.status);
+                    var message = kind === "restricted" ? t("browser-auth-required", "Sign in to load this page") :
+                        t("browser-http-error", "The page returned an error") + " (" + response.status + ")" +
+                        (detail ? " · " + detail : "");
+                    core.showEmbedFailure(host, kind, message, url, page);
+                    return;
+                }
+                var data = await response.json();
+                if (page.loadToken !== token) return;
+                if (state.pages.indexOf(page) === -1) return;
+                var targetStatus = Number(data.status || 0);
+                if (targetStatus >= 400) {
+                    core.showEmbedFailure(host, "unavailable",
+                        t("browser-http-status", "The page returned HTTP {status}.", { status: targetStatus }), url, page);
+                    return;
+                }
+                var content = String(data.content == null ? "" : data.content);
+                var embedKind = data.embed_kind || embedKindFor(data.content_type);
+                if (embedKind === "unsupported") {
+                    core.showEmbedFailure(host, "unsupported", "", url, page);
+                    return;
+                }
+                if (!content.trim()) {
+                    core.showEmbedFailure(host, "empty", t("browser-embed-empty-body", "The page returned no content."), url, page);
+                    return;
+                }
+                var iframe = core.ensureIframe(host);
+                if (iframe) iframe.srcdoc = embedKind === "text" ? plainTextDocument(content) : content;
+                page.embedKind = null;
+                page.title = String(data.title || core.titleFromUrl(url));
+                page.url = String(data.url || url);
+                page.info = page.title;
+                core.setPageLoading(page, false);
+                core.setPageStatus(page, t("browser-done", "Done"), "ready");
+                core.setPageInfo(page, page.title);
+                if (page === activePage()) {
+                    if (urlInput) urlInput.value = page.url;
+                    core.setSecurityInfo(page.url);
+                }
+                ctx.updateTabs();
+                core.defaultContext();
+            } catch (error) {
+                if (page.loadToken !== token) return;
+                if (error && error.name === "AbortError") {
+                    core.setPageLoading(page, false);
+                    core.setPageStatus(page, t("browser-stopped", "Loading stopped"), "ready");
+                    return;
+                }
+                core.showEmbedFailure(host, "unavailable", error && error.message, url, page);
+            } finally {
+                if (page.abort === controller) page.abort = null;
+            }
+        }
+
+        function goBack() {
+            var page = activePage();
+            if (!page || (page.historyIndex || -1) <= 0) return;
+            page.historyIndex -= 1;
+            navigateTo(page.history[page.historyIndex], true, page);
+            syncHistory();
+        }
+
+        function goForward() {
+            var page = activePage();
+            if (!page || page.historyIndex >= page.history.length - 1) return;
+            page.historyIndex += 1;
+            navigateTo(page.history[page.historyIndex], true, page);
+            syncHistory();
+        }
+
+        function reload() {
+            var page = activePage();
+            if (!page) return;
+            if (page.loading) {
+                stop();
+                return;
+            }
+            if (!page.url) {
+                core.setBrowserStatus(t("browser-nothing-to-reload", "Nothing to reload yet."), "warn");
+                return;
+            }
+            navigateTo(page.url, true, page);
+        }
+
+        function stop() {
+            var page = activePage();
+            if (!page) return;
+            cancelPage(page);
+            core.setPageLoading(page, false);
+            core.setPageStatus(page, t("browser-stopped", "Loading stopped"), "ready");
+            core.setPageInfo(page, page.info || page.title || "");
+        }
+
+        function goHome() {
+            var page = activePage();
+            var host = pageEl(state.activePage);
+            if (!page || !host) return;
+            cancelPage(page);
+            var iframe = core.ensureIframe(host);
+            if (iframe) { iframe.removeAttribute("srcdoc"); iframe.src = "about:blank"; }
+            core.clearNotice(host);
+            page.url = "";
+            page.title = t("browser-new-tab", "New Tab");
+            page.info = "";
+            page.historyIndex = -1;
+            page.embedKind = null;
+            if (urlInput) urlInput.value = "";
+            core.setSecurityInfo("");
+            core.setPageLoading(page, false);
+            core.setPageStatus(page, t("status-ready", "Ready"), "ready");
+            core.setPageInfo(page, "");
+            ctx.updateTabs();
+            syncHistory();
+            core.defaultContext();
+        }
+
+        return {
+            navigateTo: navigateTo,
+            goBack: goBack,
+            goForward: goForward,
+            reload: reload,
+            stop: stop,
+            goHome: goHome,
+            cancelPage: cancelPage,
+            syncHistory: syncHistory
+        };
+    }
+
+    window.GBBrowserNav = { create: create };
+})();

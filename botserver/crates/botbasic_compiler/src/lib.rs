@@ -13,6 +13,7 @@ pub mod save_conversion;
 pub mod syntax_transforms;
 pub mod tool_parsing;
 pub mod types;
+pub mod unsupported_syntax;
 
 pub use types::*;
 

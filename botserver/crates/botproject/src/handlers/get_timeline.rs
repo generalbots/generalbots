@@ -204,7 +204,10 @@ pub async fn import_project(
                 if let Some(name) = field.file_name() {
                     filename = name.to_string();
                 }
-                content_type = field.content_type().map(str::to_string).unwrap_or_else(String::new);
+                content_type = field
+                    .content_type()
+                    .map(str::to_string)
+                    .unwrap_or_else(String::new);
                 match field.bytes().await {
                     Ok(bytes) => file_bytes = Some(bytes.to_vec()),
                     Err(e) => return Err(bad_request(&format!("Failed to read file: {e}"))),
@@ -252,6 +255,19 @@ pub async fn import_project(
     let result = importer
         .import(&bytes[..], options)
         .map_err(|e| bad_request(&e))?;
+
+    // #3576 — the byte cap is enforced by `validate_upload`; this bounds the
+    // parsed shape and runs before anything is stored. A refusal leaves the
+    // service untouched, so a retry cannot duplicate a partial import.
+    crate::import::enforce_import_limits(&result).map_err(|error| {
+        log::warn!(
+            "project import refused before storage: code={} found={} limit={}",
+            error.code(),
+            error.found,
+            error.limit
+        );
+        bad_request(&error.message())
+    })?;
 
     let result = service.import_data(result).await;
     Ok(Json(result))

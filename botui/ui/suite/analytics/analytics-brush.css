@@ -1,0 +1,243 @@
+/* Analytics brush / drill-down (#3477). Identity tokens only. */
+.ab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border-top: var(--id-stroke) solid var(--id-line);
+  background: var(--id-paper);
+  color: var(--id-text);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+}
+
+.ab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+.ab-breadcrumb {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--id-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ab-meta {
+  flex: 1 1 100%;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.ab-meta.is-stale {
+  color: var(--id-warn-text);
+}
+
+.ab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+}
+
+.ab-btn {
+  padding: 1px var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-fill);
+  color: var(--id-ink);
+  font-family: var(--id-font);
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.ab-btn:hover {
+  border-color: var(--id-accent);
+}
+
+.ab-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.ab-btn[aria-pressed="true"] {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+}
+
+.ab-btn-primary {
+  background: var(--id-accent);
+  border-color: var(--id-accent);
+  color: var(--id-on-accent);
+}
+
+.ab-plot-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ab-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 120px;
+  touch-action: none;
+  cursor: crosshair;
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+}
+
+.ab-plot:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.ab-bar-in {
+  fill: var(--id-accent);
+}
+
+.ab-bar-out {
+  fill: var(--id-gray-300);
+  opacity: 0.7;
+}
+
+.ab-band {
+  fill: var(--id-accent-soft);
+  stroke: var(--id-accent);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.ab-cursor {
+  stroke: var(--id-ink);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.ab-axis {
+  fill: var(--id-muted);
+  font-size: 10px;
+  font-family: var(--id-font);
+}
+
+.ab-help {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.ab-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+
+.ab-date {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-1);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.ab-date input {
+  padding: 1px var(--id-space-1);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+}
+
+.ab-date input:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.ab-selection {
+  margin: 0;
+  color: var(--id-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ab-table-wrap:empty,
+.ab-records-wrap:empty {
+  display: none;
+}
+
+.ab-records-wrap {
+  overflow-x: auto;
+}
+
+.ab-records {
+  margin-top: var(--id-space-1);
+}
+
+.ab-records-status,
+.ab-records-note {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.ab-records-status {
+  padding: var(--id-space-1) 0;
+}
+
+.ab-records .ab-mono {
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+}
+
+.ab-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--id-text-sm);
+}
+
+.ab-table caption {
+  padding-bottom: var(--id-space-1);
+  color: var(--id-muted);
+  text-align: left;
+  font-size: var(--id-text-xs);
+}
+
+.ab-table th,
+.ab-table td {
+  padding: 2px var(--id-space-2);
+  border-bottom: var(--id-stroke) solid var(--id-line);
+  text-align: left;
+}
+
+.ab-table thead th {
+  color: var(--id-muted);
+  font-weight: 500;
+}
+
+.ab-total th,
+.ab-total td {
+  color: var(--id-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .ab-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ab-actions {
+    justify-content: space-between;
+  }
+
+  .ab-plot {
+    min-height: 96px;
+  }
+}

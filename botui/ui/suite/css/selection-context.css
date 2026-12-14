@@ -1,0 +1,82 @@
+/* #3464 — floating handoff affordance for the shared selection contract.
+   The shell owns it; apps only publish { app, id, type, title }. */
+
+.gb-selection-pill {
+  position: fixed;
+  right: var(--id-space-4, 16px);
+  bottom: calc(var(--gb-chrome-bottom, 30px) + var(--id-space-4, 16px));
+  z-index: var(--z-fixed, 300);
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+  max-width: min(440px, calc(100vw - 32px));
+  padding: var(--id-space-1, 4px) var(--id-space-2, 8px) var(--id-space-1, 4px) var(--id-space-3, 12px);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+  font-family: var(--id-font, inherit);
+  color: var(--id-text);
+}
+
+.gb-selection-pill-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-selection-pill-ask,
+.gb-selection-pill-dismiss {
+  flex: 0 0 auto;
+  font-family: inherit;
+  font-size: var(--id-text-sm);
+  line-height: 1;
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+}
+
+.gb-selection-pill-ask {
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  font-weight: 600;
+}
+
+.gb-selection-pill-ask:hover {
+  background: var(--id-accent-hover);
+}
+
+.gb-selection-pill-dismiss {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--id-muted);
+  font-size: var(--id-text-md);
+}
+
+.gb-selection-pill-dismiss:hover {
+  background: var(--id-fill);
+  color: var(--id-text);
+}
+
+.gb-selection-pill-ask:focus-visible,
+.gb-selection-pill-dismiss:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+@media (max-width: 640px) {
+  .gb-selection-pill {
+    right: var(--id-space-2, 8px);
+    left: var(--id-space-2, 8px);
+    max-width: none;
+    bottom: calc(var(--gb-chrome-bottom, 30px) + var(--id-space-2, 8px) + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -385,3 +385,17 @@ gb-state-empty-desc = 这里还没有可显示的内容。
 gb-state-error-title = 无法加载此内容
 gb-state-error-desc = 请求失败。请检查网络连接后重试。
 gb-state-retry = 重试
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+app-not-installed = That app is not installed.
+input-mode-forwarded = Input is going to { $destination }
+input-mode-keyboard-open = Keyboard input is captured
+input-mode-keyboard-released = Keyboard released. Click the surface to send input again.
+input-mode-release-keyboard = Release keyboard
+live-updates-more = +{ $count } more
+live-updates-resume = Resume updates
+live-updates-pause = Pause updates
+live-updates-pending = { $count } updates pending
+live-updates-paused = Updates paused — new data is still being collected.
+live-updates-resumed-applied = Updates resumed — { $count } pending updates applied.
+live-updates-resumed = Updates resumed.

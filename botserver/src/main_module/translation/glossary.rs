@@ -26,6 +26,16 @@ pub struct GlossaryTerm {
     pub case_sensitive: bool,
 }
 
+/// A glossary requirement one segment does not honour yet: the source term the
+/// reviewer can see and the exact target form the glossary requires. The review
+/// panel resolves it in place (#3544) and the server recomputes it on every read,
+/// so a stale hint can never outlive the text it describes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GlossaryDifference {
+    pub source: String,
+    pub target: String,
+}
+
 /// Terms parsed from an upload, plus the lines that were skipped.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ParsedTerms {
@@ -287,6 +297,52 @@ pub fn enforce(source: &str, target: &str, terms: &[GlossaryTerm]) -> (String, E
         }
     }
     (text, report)
+}
+
+/// Glossary requirements a segment's target does not honour yet.
+///
+/// A term applies when its source occurs in the segment source. It is a
+/// difference while the target lacks the exact form the glossary requires —
+/// either the term is absent or it is present with the wrong casing. The list is
+/// derived from the two texts, never persisted, so editing a segment or a
+/// glossary immediately changes what the reviewer sees. A segment with no target
+/// yet has nothing to compare, so it reports no difference before its first run.
+#[must_use]
+pub fn differences(
+    source: &str,
+    target: &str,
+    terms: &[GlossaryTerm],
+) -> Vec<GlossaryDifference> {
+    if target.trim().is_empty() {
+        return Vec::new();
+    }
+    let mut out: Vec<GlossaryDifference> = Vec::new();
+    for term in terms {
+        if !contains_ignore_case(source, &term.source, term.case_sensitive) {
+            continue;
+        }
+        let normalized = rewrite_ignore_case(target, &term.target, false);
+        if normalized == target && contains_ignore_case(target, &term.target, false) {
+            continue;
+        }
+        let difference = GlossaryDifference {
+            source: term.source.clone(),
+            target: term.target.clone(),
+        };
+        if !out.contains(&difference) {
+            out.push(difference);
+        }
+    }
+    out
+}
+
+/// Fills each segment's [`GlossaryDifference`] list from the draft's terms.
+/// Segments are reviewed side by side, so the annotation travels with the
+/// segment payload instead of a second lookup the panel would have to join.
+pub fn annotate(segments: &mut [super::types::Segment], terms: &[GlossaryTerm]) {
+    for segment in segments {
+        segment.glossary_differences = differences(&segment.source, &segment.target, terms);
+    }
 }
 
 /// True when `needle` occurs in `haystack`.

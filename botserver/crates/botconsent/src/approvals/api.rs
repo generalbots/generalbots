@@ -8,7 +8,7 @@
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
-    routing::{get, post},
+    routing::{get, post, put},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -17,49 +17,14 @@ use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
+use super::errors::{api_error, internal_error};
 use super::store::ApprovalStore;
 use super::types::{ApprovalStep, CallerPrincipal, DecisionKind, Delegation};
 use crate::ConsentService;
-use botsecurity_core::error_sanitizer::{log_and_sanitize_str, SafeErrorResponse};
 
-fn status_for(error: &str) -> StatusCode {
-    match error {
-        "approval not found" => StatusCode::NOT_FOUND,
-        "published approval is immutable" | "already published" => StatusCode::CONFLICT,
-        "version_mismatch" | "invalidated" => StatusCode::CONFLICT,
-        "owner_cannot_approve"
-        | "not_an_assignee"
-        | "out_of_turn"
-        | "already_decided"
-        | "delegator is not an assignee"
-        | "delegate is not a tenant user" => StatusCode::FORBIDDEN,
-        _ => StatusCode::BAD_REQUEST,
-    }
-}
+pub(super) use super::errors::{domain_error, ApiResult};
 
-/// #2753 — the body is always the sanitised envelope; the status travels
-/// beside it so the `status_for` mapping stays authoritative.
-type ApiError = (StatusCode, Json<SafeErrorResponse>);
-type ApiResult<T> = Result<T, ApiError>;
-
-fn api_error(status: StatusCode, error: &str, message: impl Into<String>) -> ApiError {
-    (status, Json(SafeErrorResponse::new(error, message)))
-}
-
-/// Domain rejections carry only the fixed, client-facing store message.
-fn domain_error(e: &str) -> ApiError {
-    api_error(status_for(e), "approval_error", e)
-}
-
-/// Storage/IO detail is logged in full and replaced by the generic body.
-fn internal_error(e: impl std::fmt::Display, context: &str) -> ApiError {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(log_and_sanitize_str(&e.to_string(), context, None)),
-    )
-}
-
-fn approvals(service: &Arc<ConsentService>) -> &ApprovalStore {
+pub(super) fn approvals(service: &Arc<ConsentService>) -> &ApprovalStore {
     &service.approvals
 }
 
@@ -99,7 +64,7 @@ fn tenant_of_user(
 /// Binds a request to the identity returned by authentication and to the
 /// tenant that identity belongs to. The actor token is the user's UUID, which
 /// a client cannot forge with a body field.
-fn principal(
+pub(super) fn principal(
     service: &Arc<ConsentService>,
     headers: &HeaderMap,
 ) -> ApiResult<CallerPrincipal> {
@@ -217,6 +182,20 @@ pub fn router() -> Router<Arc<ConsentService>> {
         .route("/api/approvals", post(create).get(list))
         .route("/api/approvals/sla-sweep", post(sla_sweep))
         .route("/api/approvals/:id", get(get_approval))
+        .route("/api/approvals/:id/revision", get(super::revision_api::get_revision))
+        .route(
+            "/api/approvals/:id/review",
+            get(super::review_api::review),
+        )
+        .route(
+            "/api/approvals/:id/review/note",
+            put(super::review_api::save_private_note)
+                .delete(super::review_api::clear_private_note),
+        )
+        .route(
+            "/api/approvals/:id/review/acknowledge",
+            post(super::review_api::acknowledge_review),
+        )
         .route("/api/approvals/:id/route", post(route))
         .route("/api/approvals/:id/delegate", post(delegate))
         .route("/api/approvals/:id/decide", post(decide))
@@ -318,6 +297,9 @@ pub async fn decide(
     Json(body): Json<DecideBody>,
 ) -> ApiResult<Json<serde_json::Value>> {
     let caller = principal(&service, &headers)?;
+    approvals(&service)
+        .ensure_renewed_review(&caller.tenant, id, &caller.actor)
+        .map_err(|e| domain_error(&e))?;
     let reason = body.reason.unwrap_or_else(String::new);
     let comment = body.comment.unwrap_or_else(String::new);
     let record = approvals(&service)
@@ -341,6 +323,9 @@ pub async fn sign(
     Json(body): Json<SignBody>,
 ) -> ApiResult<Json<serde_json::Value>> {
     let caller = principal(&service, &headers)?;
+    approvals(&service)
+        .ensure_renewed_review(&caller.tenant, id, &caller.actor)
+        .map_err(|e| domain_error(&e))?;
     let comment = body.comment.unwrap_or_else(String::new);
     let record = approvals(&service)
         .sign(&caller.tenant, id, &caller.actor, &comment)
@@ -420,12 +405,15 @@ pub async fn verify(
 
 #[cfg(test)]
 mod tests {
+    use super::super::errors::status_for;
     use super::*;
 
     #[test]
     fn error_status_mapping() {
         assert_eq!(status_for("approval not found"), StatusCode::NOT_FOUND);
         assert_eq!(status_for("version_mismatch"), StatusCode::CONFLICT);
+        assert_eq!(status_for("review_required"), StatusCode::CONFLICT);
+        assert_eq!(status_for("stale_review"), StatusCode::CONFLICT);
         assert_eq!(status_for("reason_required"), StatusCode::BAD_REQUEST);
         assert_eq!(status_for("owner_cannot_approve"), StatusCode::FORBIDDEN);
     }

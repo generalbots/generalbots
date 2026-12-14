@@ -9,13 +9,62 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
+/// Registers the runtime half of `SAVE FROM UNSTRUCTURED`.
+///
+/// Rhai keys custom syntax by the first token, and the plain row upsert already
+/// owns `SAVE`, so registering a second `SAVE …` syntax would silently shadow
+/// one of them. The compiler therefore rewrites both documented spellings —
+/// `SAVE FROM UNSTRUCTURED "table", text` and the older
+/// `SAVE_FROM_UNSTRUCTURED "table", text` — to this function call, which is the
+/// only reachable implementation of the verb. The call returns the new record
+/// id, or an `ERROR:` string when access, extraction or the write fails.
 pub fn register_save_from_unstructured(
-    _state: Arc<dyn BasicRuntime>,
-    _user: UserSession,
-    _engine: &mut Engine,
+    state: Arc<dyn BasicRuntime>,
+    user: UserSession,
+    engine: &mut Engine,
 ) {
-    // SAVE FROM UNSTRUCTURED is available as SAVE_FROM_UNSTRUCTURED() function call
-    // (no custom syntax to avoid overwriting SAVE which is keyed by first token in Rhai BTreeMap)
+    // The function name is the rewrite target in
+    // `convert_multiword_keywords.rs`; tests pin the two together.
+    engine.register_fn(
+        "save_from_unstructured",
+        move |table_name: &str, text: &str| -> rhai::Dynamic {
+            let state_clone = Arc::clone(&state);
+            let user_clone = user.clone();
+            let table_name = table_name.to_string();
+            let text = text.to_string();
+
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let rt = tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(2)
+                    .enable_all()
+                    .build();
+                let result = match rt {
+                    Ok(rt) => rt.block_on(async move {
+                        execute_save_from_unstructured(state_clone, &user_clone, &table_name, &text)
+                            .await
+                    }),
+                    Err(e) => Err(format!("Failed to build tokio runtime: {e}")),
+                };
+                if tx.send(result).is_err() {
+                    log::error!(
+                        "Failed to send SAVE FROM UNSTRUCTURED result from thread"
+                    );
+                }
+            });
+
+            match rx.recv_timeout(std::time::Duration::from_secs(120)) {
+                Ok(Ok(record_id)) => rhai::Dynamic::from(record_id),
+                Ok(Err(e)) => rhai::Dynamic::from(format!("ERROR: {e}")),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    rhai::Dynamic::from("ERROR: SAVE FROM UNSTRUCTURED timed out")
+                }
+                Err(e) => rhai::Dynamic::from(format!(
+                    "ERROR: SAVE FROM UNSTRUCTURED thread failed: {e}"
+                )),
+            }
+        },
+    );
 }
 
 pub async fn execute_save_from_unstructured(
@@ -383,24 +432,5 @@ pub fn save_to_table(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn test_clean_value_for_type() {
-        assert_eq!(clean_value_for_type(&json!("test"), "text"), json!("test"));
-        assert_eq!(clean_value_for_type(&json!("42"), "integer"), json!(42));
-        assert_eq!(clean_value_for_type(&json!("3.5"), "numeric"), json!(3.5));
-        assert_eq!(clean_value_for_type(&json!("true"), "boolean"), json!(true));
-    }
-
-    #[test]
-    fn test_get_default_schema() {
-        let leads_schema = get_default_schema("leads");
-        assert!(leads_schema.is_array());
-
-        let tasks_schema = get_default_schema("tasks");
-        assert!(tasks_schema.is_array());
-    }
-}
+#[path = "save_from_unstructured_tests.rs"]
+mod save_from_unstructured_tests;

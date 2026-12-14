@@ -29,6 +29,28 @@ workspace and department. Aggregation, server-side suppression and refresh are
 not implemented in the browser bundle; the tab renders whatever the API
 returns.
 
+### Brush and drill-down
+
+The Product tab's timeseries charts carry an inert JSON series payload in
+addition to their markup (`botserver/crates/botanalytics/src/series_payload.rs`
+renders it; `botui/ui/suite/analytics/analytics-brush.js` consumes it). Dragging
+across the plot, or focusing it and using ←/→ with Shift+←/→ then Enter, selects
+a range; two datetime fields accept an exact range. The selection cross-filters
+the table below, and the table total and CSV export use the same numbers the
+chart drew.
+
+The panel always shows the unit, the comparison baseline (the equal-length window
+before the selection), the timezone and the last refresh time. A failed refresh
+keeps the last valid series and marks it stale instead of blanking the chart. A
+table view is the accessible alternative for every chart, and "Ask why" hands the
+metric definition, interval, range, totals and permitted filter names to Chat as
+an editable draft — it never sends automatically.
+
+Opening Table view also requests `GET /api/ui/analytics/drilldown` for the records
+inside the selected UTC window. The table lists each record's time, role, session,
+latency and model; message text stays encrypted at rest, so it is not rendered in
+the drill-down.
+
 ### Dashboard Overview
 
 Dashboards are collections of widgets that display your data visually.

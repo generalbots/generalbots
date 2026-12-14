@@ -29,3 +29,7 @@ pub(crate) use outbound::*;
 #[cfg(test)]
 #[path = "outbound_tests.rs"]
 mod outbound_tests;
+
+#[cfg(test)]
+#[path = "http_signature_tests.rs"]
+mod http_signature_tests;

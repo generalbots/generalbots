@@ -71,3 +71,31 @@ approvals-label-due = In scadenza
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = Non autorizzato: { $error }. L’approvazione è ancora in sospeso — nulla è cambiato.
+
+approvals-due-overdue = Scadute
+approvals-due-today = Scade oggi
+approvals-due-week = Scade questa settimana
+approvals-due-later = Scade più tardi
+approvals-due-none = Nessuna scadenza
+approvals-revision-title = Revisione del documento
+approvals-route-title = Percorso di approvazione
+approvals-route-empty = Questa approvazione non ha ancora un percorso.
+approvals-revision-loading = Confronto della revisione del documento…
+approvals-revision-no-document = Questa richiesta non ha un riferimento documento da confrontare.
+approvals-revision-no-selection = Seleziona un’approvazione per confrontarne la revisione.
+approvals-revision-denied = Non autorizzato a leggere questa revisione del documento.
+approvals-revision-unavailable = Impossibile leggere la revisione. L’approvazione resta disponibile, ma confrontala prima.
+approvals-revision-match = Revisione corrispondente
+approvals-revision-mismatch = Revisione cambiata
+approvals-revision-current = Attuale
+approvals-revision-blocked = Il documento è cambiato dopo la creazione di questo percorso. Approva, richiedi modifiche e firma restano bloccati; richiedi un nuovo confronto.
+approvals-revision-first = Primo confronto di questa sessione. Il prossimo cambiamento esterno apparirà qui.
+approvals-revision-diff = Modifiche dall’ultimo confronto
+approvals-revision-refresh = Aggiorna confronto
+approvals-revision-reviewed = Ho esaminato questa revisione
+approvals-revision-marked = Base di confronto aggiornata alla revisione appena esaminata.
+approvals-revision-fetched = Confrontato {time}
+approvals-stale-blocked = La revisione del documento è cambiata. Confronta la nuova revisione prima di approvare, firmare o pubblicare.
+approvals-chat-question = Riassumi modifiche e condizioni in sospeso.
+approvals-chat-context = Approvazione {title} ({id}), documento {doc}, revisione {revision}, stato {status}. L’autorità di firma o decisione resta nell’app.
+approvals-impact = Approva avanza il percorso; Richiedi modifiche lo restituisce al proprietario; Delega riassegna il passo corrente. Ogni decisione è firmata.

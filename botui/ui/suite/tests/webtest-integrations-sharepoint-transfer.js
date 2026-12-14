@@ -84,7 +84,7 @@ function loadModules() {
       throw new Error("network is not allowed in this contract test");
     }
   };
-  ["01_state.js", "10_files_state.js", "10h_files_sharepoint.js", "10j_files_sharepoint_import.js"].forEach(function (file) {
+  ["01_state.js", "10_files_state.js", "10c_files_list.js", "10h_files_sharepoint.js", "10j_files_sharepoint_import.js"].forEach(function (file) {
     var full = path.join(MODULES, file);
     vm.runInNewContext(fs.readFileSync(full, "utf8"), sandbox, { filename: full });
   });
@@ -96,7 +96,7 @@ var contract = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
 
 function makeFiles() {
   var root = { querySelector: function () { return null; } };
-  var state = api.createState(root);
+  api.createState(root);
   var files = api.filesState(root);
   files.provider = "sharepoint";
   files.sharepointSiteId = contract.request.site_id;
@@ -104,7 +104,6 @@ function makeFiles() {
   files.sites = [{ id: contract.request.site_id, name: "Contoso", webUrl: "" }];
   files.sharepointLists = [{ id: contract.request.list_id, name: contract.request.list_name }];
   files.sharepointStatus = "ready";
-  files.sites = files.sites;
   return { root: root, files: files };
 }
 
@@ -189,6 +188,66 @@ test("an unsafe destination prefix is refused before the request", function () {
   assertEqual(capability.enabled, false, "unsafe prefix disables");
   assert(capability.reason.length > 0, "reason is present");
   assertEqual(api.filesSharepointJob(made.root), null, "no job for an unsafe path");
+});
+
+test("a list name always yields one safe CSV segment", function () {
+  ["Q3 Contacts", "Q3 / Contacts", "..hidden", "  ", "a\nb", "x".repeat(260)].forEach(function (name) {
+    var file = api.filesSharepointFileName(name);
+    assert(/\.csv$/i.test(file), "csv extension for " + JSON.stringify(name));
+    assert(file.indexOf("/") === -1 && file.indexOf("\\") === -1, "no separator in " + JSON.stringify(file));
+    var key = api.filesSharepointSafeKey("imports", file);
+    assert(key.key === "imports/" + file, "key accepts the generated name: " + JSON.stringify(file));
+  });
+  assertEqual(api.filesSharepointFileName(""), "sharepoint-list.csv", "nameless list fallback");
+});
+
+test("the fieldset shows the conflict policy and the provenance line", function () {
+  var made = makeFiles();
+  made.files.sharepointColumns = [{ internal: "Title", display: "Title" }];
+  made.files.sharepointColumnsStatus = "ready";
+  made.files.conflict = "keep_both";
+  var nodes = {};
+  made.root.querySelector = function (selector) {
+    if (!nodes[selector]) nodes[selector] = element();
+    return nodes[selector];
+  };
+  api.filesRenderSharepoint(made.root);
+  assertEqual(nodes["[data-files-sharepoint-fields]"].hidden, false, "fieldset is visible");
+  assertEqual(nodes["[data-files-conflict]"].value, "keep_both", "policy select is synced");
+  var provenance = nodes["[data-files-sharepoint-provenance]"].textContent;
+  assert(provenance.indexOf("Contoso") !== -1, "provenance names the site");
+  assert(provenance.indexOf(contract.request.list_name) !== -1, "provenance names the list");
+  assert(provenance.indexOf("1 columns") !== -1, "provenance counts the columns");
+});
+
+test("every typed SharePoint failure has actionable text", function () {
+  var codes = [
+    "not_connected",
+    "not_configured",
+    "provider_denied",
+    "invalid_mapping",
+    "path_refused",
+    "too_large",
+    "version_conflict"
+  ];
+  var seen = {};
+  codes.forEach(function (code) {
+    var message = api.filesErrorMessage({ code: code });
+    assert(message && message.length > 0, code + " has text");
+    assert(message !== "The request failed.", code + " is not the generic fallback");
+    assert(!seen[message], code + " has distinct text");
+    seen[message] = true;
+  });
+});
+
+test("a mapping refusal names the fields the server rejected", function () {
+  var message = api.filesSharepointFailure({
+    code: "invalid_mapping",
+    body: { errors: [{ field: "Owner", code: "unknown_column" }, { field: "Status" }] }
+  });
+  assert(message.indexOf("Owner") !== -1, "Owner is named");
+  assert(message.indexOf("Status") !== -1, "Status is named");
+  assert(message.indexOf("column mapping") !== -1, "typed mapping text is included");
 });
 
 console.log("integrations_sharepoint_transfer: " + PASS + " passed, " + FAIL + " failed");

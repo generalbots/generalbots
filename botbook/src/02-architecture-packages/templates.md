@@ -161,8 +161,8 @@ Add `.bas` files to `.gbdialog`:
 ' Template Name - Start Script
 
 ' Setup Tools
-ADD TOOL "tool-name-1"
-ADD TOOL "tool-name-2"
+USE TOOL "tool-name-1"
+USE TOOL "tool-name-2"
 
 ' Setup Knowledge Base
 USE KB "template-name.gbkb"

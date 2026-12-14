@@ -1,4 +1,5 @@
 use super::*;
+use crate::assurance::{classify_control, AssurancePolicy, EvidenceItem};
 
 /// `GET /api/compliance/frameworks/:framework_id` — framework + controls + coverage
 pub async fn handle_get_framework(
@@ -37,15 +38,26 @@ pub async fn handle_get_framework(
 
         let mut evidence_by_control: std::collections::HashMap<Uuid, Vec<serde_json::Value>> =
             std::collections::HashMap::new();
+        let mut rows_by_control: std::collections::HashMap<
+            Uuid,
+            Vec<&DbComplianceControlEvidence>,
+        > = std::collections::HashMap::new();
         for ev in &evidence_rows {
             evidence_by_control
                 .entry(ev.control_id)
                 .or_default()
                 .push(evidence_json(ev));
+            rows_by_control.entry(ev.control_id).or_default().push(ev);
         }
 
+        let policy = AssurancePolicy::default();
+        let as_of = Utc::now();
         let mut total = 0usize;
         let mut covered = 0usize;
+        let mut documented = 0usize;
+        let mut tested = 0usize;
+        let mut operating = 0usize;
+        let mut unevidenced = 0usize;
         let mut controls_json = Vec::new();
 
         for c in &controls {
@@ -59,9 +71,48 @@ pub async fn handle_get_framework(
             if has_evidence {
                 covered += 1;
             }
+
+            // #3583 — keep "documented", "tested" and "operating" separate.
+            // An approved policy alone is not operating evidence.
+            let items: Vec<EvidenceItem> = rows_by_control
+                .get(&c.id)
+                .map(|rows| {
+                    rows.iter()
+                        .map(|row| EvidenceItem {
+                            evidence_type: row.evidence_type.clone(),
+                            status: row.status.clone(),
+                            approved_at: row.approved_at,
+                            created_at: row.created_at,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let assurance = classify_control(&items, as_of, &policy);
+            match assurance.stage {
+                crate::assurance::AssuranceStage::Operating => operating += 1,
+                crate::assurance::AssuranceStage::Tested => tested += 1,
+                crate::assurance::AssuranceStage::Documented => documented += 1,
+                crate::assurance::AssuranceStage::None => unevidenced += 1,
+            }
+
             let mut cj = control_json(c);
             cj["evidence"] = serde_json::json!(evidence);
             cj["has_evidence"] = serde_json::json!(has_evidence);
+            cj["assurance"] = serde_json::json!({
+                "documented": assurance.documented,
+                "tested": assurance.tested,
+                "operating": assurance.operating,
+                "complete": assurance.complete,
+                "stage": assurance.stage.label(),
+                "documented_count": assurance.documented_count,
+                "tested_count": assurance.tested_count,
+                "operating_count": assurance.operating_count,
+                "pending_count": assurance.pending_count,
+                "expired_count": assurance.expired_count,
+                "unclassified_count": assurance.unclassified_count,
+                "last_evidence_at": assurance.last_evidence_at,
+                "gaps": assurance.gaps,
+            });
             controls_json.push(cj);
         }
 
@@ -76,6 +127,14 @@ pub async fn handle_get_framework(
         out["total_controls"] = serde_json::json!(total);
         out["controls_with_evidence"] = serde_json::json!(covered);
         out["coverage_percent"] = serde_json::json!(coverage);
+        out["assurance_summary"] = serde_json::json!({
+            "documented": documented,
+            "tested": tested,
+            "operating": operating,
+            "unevidenced": unevidenced,
+            "test_valid_days": policy.test_valid_days,
+            "operating_valid_days": policy.operating_valid_days,
+        });
         Ok::<_, ComplianceError>(out)
     })
     .await

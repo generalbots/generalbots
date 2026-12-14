@@ -122,3 +122,44 @@ fn empty_terms_never_crash_the_pass() {
     assert!(report.applied.is_empty());
     assert!(report.misses.is_empty());
 }
+
+#[test]
+fn a_skipped_term_is_a_difference_with_its_required_target() {
+    let terms = vec![term("invoice", "Fatura")];
+    let found = differences("The invoice is late.", "A conta está atrasada.", &terms);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].source, "invoice");
+    assert_eq!(found[0].target, "Fatura");
+}
+
+#[test]
+fn a_verbatim_term_has_no_difference() {
+    let terms = vec![term("invoice", "Fatura")];
+    assert!(differences("The invoice is late.", "A Fatura está atrasada.", &terms).is_empty());
+}
+
+#[test]
+fn a_wrong_casing_is_still_a_difference() {
+    let terms = vec![term("invoice", "Fatura")];
+    let found = differences("The invoice is late.", "A fatura está atrasada.", &terms);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].target, "Fatura");
+}
+
+#[test]
+fn a_term_absent_from_the_source_is_not_a_difference() {
+    let terms = vec![term("invoice", "Fatura")];
+    assert!(differences("The bill is late.", "A conta está atrasada.", &terms).is_empty());
+}
+
+#[test]
+fn a_segment_without_a_target_reports_no_difference_yet() {
+    let terms = vec![term("invoice", "Fatura")];
+    assert!(differences("The invoice is late.", "", &terms).is_empty());
+}
+
+#[test]
+fn differences_repeat_each_term_once() {
+    let terms = vec![term("invoice", "Fatura"), term("invoice", "Fatura")];
+    assert_eq!(differences("The invoice.", "A conta.", &terms).len(), 1);
+}

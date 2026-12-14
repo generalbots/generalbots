@@ -1,9 +1,10 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Extension, Path, State},
     http::StatusCode,
     response::IntoResponse,
     Json,
 };
+use botsecurity::auth::AuthenticatedUser;
 use chrono::Utc;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -14,6 +15,9 @@ use botsecurity::error_sanitizer::log_and_sanitize_str;
 use diesel::prelude::*;
 
 use super::super::{CreateRoleRequest, UpdateRolePermissionsRequest};
+use crate::audit_contract::{
+    actor_identity, record_change_best_effort, ChangeEvent, Decision, DiffSummary, Outcome,
+};
 
 pub async fn list_roles(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let conn = state.conn.clone();
@@ -75,6 +79,7 @@ pub async fn get_role(
 
 pub async fn create_role(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<CreateRoleRequest>,
 ) -> impl IntoResponse {
     let conn = state.conn.clone();
@@ -103,16 +108,29 @@ pub async fn create_role(
 
     match result {
         Ok(Ok(role)) => {
-            crate::audit_log::record_audit_event(crate::audit_log::AuditEvent {
-                state: &state,
-                event_type: "rbac",
-                actor_id: Uuid::nil(),
-                action: "role.create",
-                target_type: Some("role"),
-                target_id: Some(role.id),
-                success: true,
-                details: Some(&format!("Created role '{}'", role.name)),
-            });
+            let (actor_class, actor_id) =
+                actor_identity(user.as_ref().map(|extension| &extension.0));
+            record_change_best_effort(
+                &state,
+                ChangeEvent {
+                    action: "role.create",
+                    actor_class,
+                    actor_id,
+                    authorized_scope: Some("rbac"),
+                    target_type: "role",
+                    target_id: Some(role.id),
+                    decision: Decision::Allow,
+                    outcome: Outcome::Completed,
+                    policy_revision: None,
+                    revision: None,
+                    diff: Some(DiffSummary::new().added(["name", "display_name", "description"])),
+                    correlation_id: user
+                        .as_ref()
+                        .and_then(|extension| extension.0.session_id.as_deref())
+                        .and_then(|session| Uuid::parse_str(session).ok()),
+                    note: Some("created role"),
+                },
+            );
             (StatusCode::CREATED, Json(role)).into_response()
         }
         Ok(Err(e)) => (
@@ -130,6 +148,7 @@ pub async fn create_role(
 
 pub async fn update_role(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Path(role_id): Path<Uuid>,
     Json(req): Json<CreateRoleRequest>,
 ) -> impl IntoResponse {
@@ -159,16 +178,29 @@ pub async fn update_role(
 
     match result {
         Ok(Ok(role)) => {
-            crate::audit_log::record_audit_event(crate::audit_log::AuditEvent {
-                state: &state,
-                event_type: "rbac",
-                actor_id: Uuid::nil(),
-                action: "role.update",
-                target_type: Some("role"),
-                target_id: Some(role.id),
-                success: true,
-                details: Some(&format!("Updated role '{}'", role.name)),
-            });
+            let (actor_class, actor_id) =
+                actor_identity(user.as_ref().map(|extension| &extension.0));
+            record_change_best_effort(
+                &state,
+                ChangeEvent {
+                    action: "role.update",
+                    actor_class,
+                    actor_id,
+                    authorized_scope: Some("rbac"),
+                    target_type: "role",
+                    target_id: Some(role.id),
+                    decision: Decision::Allow,
+                    outcome: Outcome::Completed,
+                    policy_revision: None,
+                    revision: u64::try_from(role.updated_at.timestamp()).ok(),
+                    diff: Some(DiffSummary::new().changed(["name", "display_name", "description"])),
+                    correlation_id: user
+                        .as_ref()
+                        .and_then(|extension| extension.0.session_id.as_deref())
+                        .and_then(|session| Uuid::parse_str(session).ok()),
+                    note: Some("updated role"),
+                },
+            );
             Json(role).into_response()
         }
         Ok(Err(e)) => (
@@ -186,6 +218,7 @@ pub async fn update_role(
 
 pub async fn delete_role(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Path(role_id): Path<Uuid>,
 ) -> impl IntoResponse {
     let conn = state.conn.clone();
@@ -202,16 +235,29 @@ pub async fn delete_role(
 
     match result {
         Ok(Ok(())) => {
-            crate::audit_log::record_audit_event(crate::audit_log::AuditEvent {
-                state: &state,
-                event_type: "rbac",
-                actor_id: Uuid::nil(),
-                action: "role.delete",
-                target_type: Some("role"),
-                target_id: Some(role_id),
-                success: true,
-                details: Some("Deactivated role"),
-            });
+            let (actor_class, actor_id) =
+                actor_identity(user.as_ref().map(|extension| &extension.0));
+            record_change_best_effort(
+                &state,
+                ChangeEvent {
+                    action: "role.delete",
+                    actor_class,
+                    actor_id,
+                    authorized_scope: Some("rbac"),
+                    target_type: "role",
+                    target_id: Some(role_id),
+                    decision: Decision::Allow,
+                    outcome: Outcome::Completed,
+                    policy_revision: None,
+                    revision: None,
+                    diff: Some(DiffSummary::new().changed(["is_active"])),
+                    correlation_id: user
+                        .as_ref()
+                        .and_then(|extension| extension.0.session_id.as_deref())
+                        .and_then(|session| Uuid::parse_str(session).ok()),
+                    note: Some("deactivated role"),
+                },
+            );
             StatusCode::NO_CONTENT.into_response()
         }
         Ok(Err(e)) => (

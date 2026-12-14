@@ -200,6 +200,8 @@ function makeSandbox(doc) {
     _nativePrompt: 0,
     setTimeout: function (fn) { context._timers.push(fn); return context._timers.length; },
     clearTimeout: function () {},
+    setInterval: function (fn) { context._timers.push(fn); return context._timers.length; },
+    clearInterval: function () {},
   };
   context.window = context;
   context.globalThis = context;

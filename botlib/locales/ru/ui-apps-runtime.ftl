@@ -979,3 +979,167 @@ hr-review-reason-required = Укажите причину перед сохра�
 hr-review-vacancy-required = Выберите вакансию, чтобы продвинуть кандидата.
 hr-review-saved = Проверка сохранена.
 hr-review-failed = Не удалось сохранить проверку.
+
+# #3376 — Message Templates moved into Campaigns.
+templates-edit = Изменить шаблон
+templates-save-changes = Сохранить изменения
+templates-use-in-campaign = Использовать в кампании
+templates-loading = Загрузка шаблонов…
+templates-load-failed = Не удалось загрузить шаблоны сообщений. Проверьте соединение и повторите попытку.
+templates-no-match = Нет шаблонов, соответствующих этому фильтру или поиску.
+templates-clear-search-hint = Очистите поиск или выберите другой канал.
+templates-name-required = Требуется имя шаблона
+templates-saving = Сохранение…
+templates-save-failed = Не удалось сохранить шаблон: { $reason }
+templates-delete-failed = Не удалось удалить шаблон: { $reason }
+templates-delete-confirm = Удалить этот шаблон?
+templates-copy-suffix = (Копия)
+templates-duplicate-failed = Не удалось дублировать шаблон: { $reason }
+templates-invalid-json = Недопустимый JSON-файл
+templates-import-failed = Не удалось импортировать файл: { $reason }
+templates-body-label = Текст
+templates-variable-hint = Используйте {{variable}} для персонализации
+templates-unnamed = Без названия
+templates-moved-to-campaigns = Шаблоны сообщений перемещены в Кампании.
+templates-open-in-campaigns = Открыть в Кампаниях
+templates-channel-email = Эл. почта
+templates-channel-whatsapp = WhatsApp
+templates-channel-social = Соцсети
+templates-empty-catalog = Шаблонов сообщений пока нет — создайте первый.
+templates-unknown-variable = [переменная]
+
+# #3614 — предварительный просмотр влияния до применения изменения шаблона к запланированным сообщениям.
+templates-impact-title = Затронутые запланированные сообщения
+templates-impact-summary = Этот шаблон всё ещё используют запланированные сообщения: { $count }. После сохранения изменится их содержимое.
+templates-impact-checking = Проверка затронутых запланированных сообщений…
+templates-impact-failed = Не удалось проверить затронутые запланированные сообщения: { $reason }
+templates-impact-confirm = Сохранить и обновить сообщений: { $count }
+templates-impact-cancel = Продолжить редактирование
+templates-impact-unscheduled = Дата отправки не задана
+templates-impact-status = Статус
+templates-impact-channel = Канал
+templates-impact-scheduled-for = Запланировано на
+
+# #3593 — имена таблиц, число результатов и направление сортировки
+table-result-count = { $count } результатов
+table-result-count-one = 1 результат
+table-no-results = Нет результатов
+table-sort-ascending = Сортировка по { $column }, по возрастанию
+table-sort-descending = Сортировка по { $column }, по убыванию
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.
+
+# #3474 — campaign audience, validation and contextual Chat.
+campaigns-audience-title = Аудитория
+campaigns-audience-all = Все допустимые контакты
+campaigns-audience-all-source = Все контакты
+campaigns-audience-eligible = допустимо
+campaigns-audience-suppressed = исключено по согласию
+campaigns-audience-sample = Предпросмотр получателей
+campaigns-audience-pick-list = Выберите список, чтобы точно рассчитать исключения.
+campaigns-audience-calculating = Расчёт аудитории…
+campaigns-audience-ready = Допуск пересчитан: {eligible} допустимо, {excluded} исключено.
+campaigns-audience-denied = Нет прав на просмотр этой аудитории. Планирование заблокировано.
+campaigns-audience-unavailable = Предпросмотр аудитории недоступен. Планирование заблокировано до восстановления.
+campaigns-audience-load-failed = Списки недоступны. Количество аудитории показать нельзя.
+campaigns-audience-no-matches = Нет допустимых получателей для этой аудитории.
+campaigns-validation-content = Добавьте текст сообщения перед планированием.
+campaigns-validation-denied = Предпросмотр аудитории запрещён; планирование недоступно.
+campaigns-validation-unavailable = Допуск аудитории не проверен; планирование недоступно.
+campaigns-validation-approval = Утверждение устарело для этой редакции.
+campaigns-validation-name = Назовите кампанию перед сохранением.
+campaigns-approval-stale = Эта редакция больше не соответствует утверждению. Запросите новую проверку перед планированием.
+campaigns-chat-question = Объясните исключения и предложите более понятную тему.
+campaigns-chat-save-first = Сохраните кампанию, чтобы Chat получил ссылку на редакцию.
+campaigns-chat-campaign = Кампания
+campaigns-chat-audience = Аудитория: {eligible} допустимо, {excluded} исключено по согласию.
+campaigns-saving = Сохранение…
+campaigns-save-failed = Не удалось сохранить кампанию: {message}. Черновик сохранён.
+campaigns-load-failed = Не удалось загрузить кампанию. Черновик не изменён.
+campaigns-run-confirm = Запустить кампанию сейчас?
+campaigns-run-started = Кампания запущена.
+campaigns-run-failed = Не удалось запустить кампанию: {message}.
+campaigns-publish-desc = Рассылка {name} ({channel}). Тест и реальная отправка разделены.
+campaigns-no-lists = Нет списков
+campaigns-lists-error = Списки недоступны
+campaigns-pick-list = Выберите список получателей.
+campaigns-pick-channel = Выберите хотя бы один канал.
+campaigns-live-ack = Это реальная отправка, а не тест.
+campaigns-live-note = Предпросмотр в редакторе — единственная тестовая поверхность; публикация отправит в выбранный список.
+campaigns-live-ack-required = Подтвердите реальную отправку перед публикацией.
+campaigns-review-requested = Проверка запрошена.
+campaigns-approval-recorded = Решение об утверждении записано.
+campaigns-delete-confirm = Удалить кампанию навсегда?
+campaigns-deleted = Кампания удалена.
+campaigns-delete-failed = Не удалось удалить кампанию: {message}
+campaigns-list-created = Список создан.
+campaigns-list-deleted = Список удалён.
+campaigns-delete-list-hint = Подтвердите в рабочем столе.
+campaigns-preview-subject-empty = Тема не задана
+campaigns-preview-message-empty = Здесь появится сообщение
+campaigns-preview-caption-empty = Здесь появится подпись
+campaigns-preview-post-empty = Здесь появится публикация
+campaigns-preview-sms-empty = Здесь появится SMS
+campaigns-preview-brand = @ваш.бренд
+campaigns-preview-page = Ваша страница
+campaigns-preview-generated-image = Созданное изображение
+campaigns-sms-chars = символов
+campaigns-sms-split = символов — будет разбито
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.
+campaigns-image-need-prompt = Сначала опишите изображение.
+campaigns-image-applied = Изображение создано — оно автоматически применено к предпросмотру {channel}.
+campaigns-image-regenerate-prompt = Новый запрос для этого изображения (сгенерировать заново)?
+campaigns-ai-need-input = Сначала опишите цель и аудиторию.
+campaigns-ai-draft-ready = Черновик ИИ готов — проверьте тему и текст, затем сохраните.
+campaigns-instagram-scheduled = Кампания Instagram запланирована (ИИ-конвейер контента).
+campaigns-instagram-failed = Сбой кампании Instagram: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = Живой просмотр
+templates-sample-values = Синтетические значения — ничего не отправляется
+templates-insert-at-caret = Вставить в позицию курсора
+templates-ask = Спросить почему
+templates-ask-question = Предложите более короткую версию с сохранением всех переменных.
+templates-unresolved = Неразрешённые поля: {fields}
+templates-missing-count = {count} не разрешено
+templates-dirty = Несохранённые изменения
+templates-revision = Ревизия {revision}
+templates-preview-empty = Пока нечего показывать.
+templates-context-revision = Ревизия: {revision}
+templates-context-unresolved = Неразрешённые поля: {fields}
+templates-context-body = Текущий текст: {body}
+templates-access = У вас больше нет доступа к этому шаблону.
+templates-import-title = Импорт
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

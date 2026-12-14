@@ -113,7 +113,9 @@
             destination_key: key.key,
             conflict: namespace.filesConflict(files)
         };
-        if (files.sharepointColumnsStatus === "ready" && files.sharepointColumns.length) {
+        if (files.sharepointColumnsStatus === "ready" &&
+            files.sharepointColumns.length > 0 &&
+            files.sharepointColumns.length <= 200) {
             body.mapping = files.sharepointColumns.map(function (column) {
                 return { source: column.internal, target: column.internal };
             });
@@ -196,12 +198,12 @@
         var conflictSelect = root.querySelector("[data-files-conflict]");
         var note = root.querySelector("[data-files-sharepoint-note]");
         var provenance = root.querySelector("[data-files-sharepoint-provenance]");
-        fill(siteSelect, sites, files.sharepointSiteId,
+        namespace.filesSelectFill(siteSelect, sites, files.sharepointSiteId,
             t("integrations-files-sites", "Sites"));
         if (siteSelect) {
             siteSelect.disabled = !sites.length;
         }
-        fill(listSelect, files.sharepointLists, files.sharepointListId,
+        namespace.filesSelectFill(listSelect, files.sharepointLists, files.sharepointListId,
             t("integrations-files-sharepoint-empty", "This site has no list the grant can read."));
         if (listSelect) {
             listSelect.disabled = files.sharepointStatus === "loading" || !files.sharepointLists.length;

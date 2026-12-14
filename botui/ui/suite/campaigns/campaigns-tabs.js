@@ -51,13 +51,19 @@
         try { window.history.replaceState(null, "", path + query); } catch (e) { /* ignore */ }
     }
 
+    function appRoot() {
+        return document.querySelector('[data-gb-app="campaigns"]');
+    }
+
     function viewElement(view) {
-        var node = document.getElementById(view + "-view");
-        return node || null;
+        var id = view === "all" ? "campaigns-view" : view + "-view";
+        return document.getElementById(id) || null;
     }
 
     function tabs() {
-        return Array.prototype.slice.call(document.querySelectorAll(".xrm-tab[data-view]"));
+        var root = appRoot();
+        if (!root) return [];
+        return Array.prototype.slice.call(root.querySelectorAll(".xrm-tab[data-view]"));
     }
 
     function waitForCore(callback) {

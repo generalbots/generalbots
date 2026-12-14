@@ -12,6 +12,7 @@ use std::sync::Arc;
 mod channels;
 mod commerce;
 mod events_scope;
+mod events_stream;
 mod governance;
 #[cfg(any(
     feature = "vibe",

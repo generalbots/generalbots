@@ -95,6 +95,20 @@
                 </div>
             </div>
     <div hx-get="/suite/mail/partials/05_compose_toolbar.html" hx-trigger="load" hx-swap="outerHTML"></div>
+            <!-- #3485 — reviewable tone edit. Hidden until the capability
+                 endpoint confirms the organisation allows it. -->
+            <div class="compose-tone" id="compose-tone-bar" hidden>
+                <label for="compose-tone" data-i18n="mail-tone-label">Tone</label>
+                <select id="compose-tone" class="compose-tone-select">
+                    <option value="neutral" data-i18n="mail-tone-neutral">Neutral</option>
+                    <option value="warm" data-i18n="mail-tone-warm">Warm</option>
+                    <option value="concise" data-i18n="mail-tone-concise">Concise</option>
+                    <option value="formal" data-i18n="mail-tone-formal">Formal</option>
+                    <option value="firm" data-i18n="mail-tone-firm">Firm</option>
+                </select>
+                <button type="button" class="btn-secondary" onclick="MailTone.review()" data-i18n="mail-tone-review">Review rewrite</button>
+                <span class="compose-tone-hint" data-i18n="mail-tone-hint">Nothing changes until you apply it.</span>
+            </div>
             <div
                 class="compose-body"
                 contenteditable="true"
@@ -108,8 +122,16 @@
             <div class="compose-footer">
                 <div class="compose-options">
                     <label class="option-checkbox">
-                        <input type="checkbox" name="track_opens" checked />
-                        <span data-i18n="mail-track-opens">Track opens</span>
+                        <input type="checkbox" name="track_opens" id="compose-track-opens" disabled />
+                        <span data-i18n="mail-track-opens-optional">Track possible opens (optional)</span>
+                    </label>
+                    <label class="option-checkbox">
+                        <input type="checkbox" name="tracking_disclosure" id="compose-tracking-disclosure" disabled />
+                        <span data-i18n="mail-tracking-disclosure">I understand an image load is only an estimate and may be blocked.</span>
+                    </label>
+                    <label class="option-checkbox">
+                        <input type="checkbox" name="notify_opens" id="compose-notify-opens" disabled />
+                        <span data-i18n="mail-notify-opens">Notify me about a possible open</span>
                     </label>
                     <label class="option-checkbox">
                         <input type="checkbox" name="request_receipt" />

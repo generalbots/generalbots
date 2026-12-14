@@ -74,6 +74,9 @@
     counter.setAttribute("aria-live", "polite");
     counter.style.cssText = "font-size:var(--id-text-base);font-weight:600;color:var(--id-text);";
     bar.appendChild(counter);
+    bar.appendChild(button("input-mode-release-keyboard", "Release keyboard", function () {
+      if (window.GBInputMode) window.GBInputMode.releaseKeyboard();
+    }));
     bar.appendChild(button("action-close", "Close", close, "var(--id-danger-soft)", "var(--id-danger-text)"));
     overlay.appendChild(bar);
 
@@ -117,12 +120,39 @@
     index = typeof startIndex === "number" ? startIndex : D.currentSlide();
     overlay.style.display = "flex";
     render();
-    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+    if (window.GBInputMode) {
+      window.GBInputMode.enter({
+        name: "slides-touch-present",
+        labelKey: "docs-presenting",
+        labelFallback: "Presenting",
+        destination: window.gbT ? window.gbT("slides-input-destination", "the slide presentation")
+          : "the slide presentation",
+        keyboard: true,
+        escape: true,
+        bar: false,
+        fullscreen: true,
+        fullscreenElement: document.documentElement,
+        exitOnFullscreenLoss: true,
+        exitLabelKey: "slides-present-exit",
+        exitFallback: "Exit presentation",
+        onReleaseKeyboard: function () {
+          if (counter) {
+            counter.textContent = t("input-mode-keyboard-released",
+              "Keyboard released. Click the surface to send input again.");
+          }
+        },
+        onExit: close
+      });
+    } else if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(function () {   });
     }
   }
 
   function close() {
+    if (window.GBInputMode && window.GBInputMode.isActive("slides-touch-present")) {
+      window.GBInputMode.exit("slides-touch-present", { reason: "api" });
+      return;
+    }
     if (overlay) overlay.style.display = "none";
     if (document.fullscreenElement && document.exitFullscreen) {
       document.exitFullscreen().catch(function () {   });

@@ -71,3 +71,31 @@ approvals-label-due = Fällig
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = Nicht berechtigt: { $error }. Die Freigabe ist weiterhin offen — nichts wurde geändert.
+
+approvals-due-overdue = Überfällig
+approvals-due-today = Heute fällig
+approvals-due-week = Diese Woche fällig
+approvals-due-later = Später fällig
+approvals-due-none = Kein Fälligkeitsdatum
+approvals-revision-title = Dokumentfassung
+approvals-route-title = Genehmigungsweg
+approvals-route-empty = Diese Genehmigung hat noch keinen Weg.
+approvals-revision-loading = Dokumentfassung wird verglichen…
+approvals-revision-no-document = Diese Anfrage hat keine Dokumentreferenz zum Vergleichen.
+approvals-revision-no-selection = Wählen Sie eine Freigabe, um ihre Dokumentfassung zu vergleichen.
+approvals-revision-denied = Keine Berechtigung, diese Dokumentfassung zu lesen.
+approvals-revision-unavailable = Die Dokumentfassung konnte nicht gelesen werden. Die Freigabe bleibt möglich, vergleichen Sie sie aber zuerst.
+approvals-revision-match = Fassung stimmt überein
+approvals-revision-mismatch = Fassung geändert
+approvals-revision-current = Aktuell
+approvals-revision-blocked = Das Dokument wurde nach Erstellung dieser Route geändert. Genehmigen, Änderungen anfordern und Signieren bleiben gesperrt; fordern Sie einen neuen Vergleich an.
+approvals-revision-first = Erster Vergleich dieser Sitzung. Die nächste externe Änderung erscheint hier.
+approvals-revision-diff = Änderungen seit Ihrem letzten Vergleich
+approvals-revision-refresh = Vergleich aktualisieren
+approvals-revision-reviewed = Ich habe diese Fassung geprüft
+approvals-revision-marked = Vergleichsbasis auf die geprüfte Fassung aktualisiert.
+approvals-revision-fetched = Verglichen {time}
+approvals-stale-blocked = Die Dokumentfassung hat sich geändert. Vergleichen Sie die neue Fassung, bevor Sie genehmigen, signieren oder veröffentlichen.
+approvals-chat-question = Fassen Sie Änderungen und offene Bedingungen zusammen.
+approvals-chat-context = Freigabe {title} ({id}), Dokument {doc}, Fassung {revision}, Status {status}. Die Entscheidungsbefugnis bleibt in der App.
+approvals-impact = Genehmigen bringt die Route weiter; Änderungen anfordern gibt sie an den Eigentümer zurück; Delegieren weist den aktuellen Schritt neu zu. Jede Entscheidung wird signiert.

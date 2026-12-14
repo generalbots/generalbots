@@ -1,0 +1,44 @@
+{
+  "organization": "Example Org",
+  "framework": "ISO/IEC 27001:2022",
+  "risks": [
+    {
+      "id": "R-001",
+      "title": "Unauthorised access to tenant data",
+      "description": "A credential-stuffing campaign obtains a valid session and reads another tenant's records.",
+      "category": "security",
+      "likelihood_score": 4,
+      "impact_score": 5,
+      "treatment": "mitigate",
+      "lifecycle": "in_progress",
+      "owner": "CISO",
+      "due_date": "2027-03-31",
+      "current_controls": ["A.5.15", "A.8.2", "A.8.5"]
+    },
+    {
+      "id": "R-002",
+      "title": "Loss of audit evidence",
+      "description": "Audit records are deleted or rotated before the retention period ends.",
+      "category": "compliance",
+      "likelihood_score": 3,
+      "impact_score": 4,
+      "treatment": "mitigate",
+      "lifecycle": "open",
+      "owner": "Compliance Manager",
+      "due_date": "2027-06-30",
+      "current_controls": ["A.8.15"]
+    },
+    {
+      "id": "R-003",
+      "title": "Supplier outage",
+      "description": "A critical supplier is unavailable for longer than the agreed recovery time.",
+      "category": "operational",
+      "likelihood_score": 3,
+      "impact_score": 3,
+      "treatment": "accept",
+      "lifecycle": "accepted",
+      "owner": "COO",
+      "current_controls": ["A.5.19", "A.5.29"]
+    }
+  ]
+}

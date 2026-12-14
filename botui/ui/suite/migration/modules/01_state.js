@@ -18,6 +18,7 @@
     page: "overview",
     jobs: [],
     draft: null,
+    job: null,
     admin: false,
     filters: { source: "", state: "", query: "" },
     jobId: null,
@@ -47,10 +48,14 @@
       dirty: false,
       availableTargets: [],
       matches: [],
-      unmatchedCount: 0
+      unmatchedCount: 0,
+      scope: { jobId: null, target: "", source: "" }
     },
     dryRun: {
       status: "none",
+      mode: "none",
+      kind: "",
+      verified: false,
       result: null,
       staleReason: "",
       accepted: {},
@@ -152,6 +157,7 @@
   M.el = el;
   M.pick = pick;
   M.status = status;
+  M.isPreview = function () { return state.source === "preview"; };
 
   M.escape = function (value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
   M.request = async function (path, options) {

@@ -208,9 +208,8 @@ fn is_valid_request_id(id: &str) -> bool {
         return false;
     }
 
-    id.chars().all(|c| {
-        c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'
-    })
+    id.chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
 }
 
 fn add_request_id_to_response(

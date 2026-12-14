@@ -57,6 +57,7 @@ pub(super) async fn scan_form(
         "page_kind": classify::page_kind(&html, &url),
         "requires_human": classify::requires_human(&html, &url),
         "missing_facts": missing_facts,
+        "submit_selector": scan::submit_selector(&html),
         "programme_form_id": request.programme_form_id,
         "browser_session_id": request.browser_session_id,
     })))

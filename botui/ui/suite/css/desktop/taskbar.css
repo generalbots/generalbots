@@ -366,6 +366,20 @@
   }
 }
 
+/* #3613 — a narrow window or a coarse pointer raises the strip to the 44px
+   touch class. The desktop keeps the compact 30px bar; only the geometry that
+   receives a tap changes. */
+@media (max-width: 560px), (pointer: coarse) {
+  :root { --taskbar-h: 44px; }
+  .toolbar-v15 .tray-btn,
+  .toolbar-v15 .taskbar-dock-item,
+  #startBtn { width: 44px; height: 44px; touch-action: manipulation; }
+  .toolbar-v15 .taskbar-search { height: 44px; }
+  .toolbar-v15 .taskbar-search input { font-size: var(--id-text-sm); }
+  .toolbar-v15 .taskbar-tray,
+  .toolbar-v15 .taskbar-center { gap: 4px; }
+}
+
 /* ---------------------------------------- */
 /* Legacy toolbar compat (hidden)           */
 /* ---------------------------------------- */

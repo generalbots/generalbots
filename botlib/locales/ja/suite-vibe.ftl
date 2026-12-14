@@ -142,3 +142,29 @@ vibe-db-env-dev = 開発（_dev の双子）
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = プロジェクトの操作
 vibe-mobile-tools-loading = ツールバーを待機しています…
+vibe-transfer-search-placeholder = 人物を検索…
+
+# #3457 — project discovery: failed vs empty.
+vibe-projects-loading = プロジェクトを読み込み中…
+vibe-projects-unavailable = プロジェクトを利用できません
+vibe-projects-load-failed = プロジェクトを読み込めませんでした。変更は行われていません。
+vibe-projects-signin-hint = プロジェクトを表示するにはサインインしてください。選択内容は保持されています。
+vibe-projects-signin = サインイン
+vibe-projects-empty = プロジェクトはまだありません — 最初のプロジェクトを作成してください。
+vibe-projects-create-first = プロジェクトを作成
+vibe-projects-none = プロジェクトなし
+vibe-projects-info = プロジェクト情報
+vibe-projects-delete = プロジェクトを削除
+vibe-projects-unnamed = 無題のプロジェクト
+vibe-graph-outline-title = アウトライン
+vibe-graph-outline-toggle = アウトラインの表示/非表示
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
+vibe-run-state-idle = IDLE
+vibe-deploy-projects-unavailable = projects unavailable
+vibe-deploy-signin = sign in to list projects

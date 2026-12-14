@@ -35,7 +35,12 @@ pub fn check_skills_overlap(skills: &[VibeSkill]) -> Vec<String> {
             let common: Vec<&String> = skills[i]
                 .triggers
                 .iter()
-                .filter(|t| skills[j].triggers.iter().any(|o| o.to_lowercase() == t.to_lowercase()))
+                .filter(|t| {
+                    skills[j]
+                        .triggers
+                        .iter()
+                        .any(|o| o.to_lowercase() == t.to_lowercase())
+                })
                 .collect();
             for trigger in common {
                 overlaps.push(format!(
@@ -119,8 +124,8 @@ pub async fn run_doctor(skills: &SkillStore, sessions: &SessionStore) -> DoctorR
 
     let workspace = crate::settings::workspace_root();
     let workspace_label = workspace.display().to_string();
-    let writable = workspace.is_dir()
-        && std::fs::write(workspace.join(".doctor-probe"), b"ok").is_ok();
+    let writable =
+        workspace.is_dir() && std::fs::write(workspace.join(".doctor-probe"), b"ok").is_ok();
     if writable {
         checks.push(DoctorCheck {
             name: "workspace-root".into(),
@@ -135,26 +140,22 @@ pub async fn run_doctor(skills: &SkillStore, sessions: &SessionStore) -> DoctorR
         });
     }
 
-    let git_ok = crate::harness::cmd::run(
-        "git",
-        &["--version".into()],
-        std::path::Path::new("."),
-        5,
-    )
-    .is_ok();
+    let git_ok =
+        crate::harness::cmd::run("git", &["--version".into()], std::path::Path::new("."), 5)
+            .is_ok();
     checks.push(DoctorCheck {
         name: "env-git".into(),
         status: if git_ok { "ok".into() } else { "warn".into() },
-        detail: if git_ok { "git available".into() } else { "git unavailable".into() },
+        detail: if git_ok {
+            "git available".into()
+        } else {
+            "git unavailable".into()
+        },
     });
 
-    let incus_ok = crate::harness::cmd::run(
-        "incus",
-        &["version".into()],
-        std::path::Path::new("."),
-        5,
-    )
-    .is_ok();
+    let incus_ok =
+        crate::harness::cmd::run("incus", &["version".into()], std::path::Path::new("."), 5)
+            .is_ok();
     checks.push(DoctorCheck {
         name: "env-incus".into(),
         status: if incus_ok { "ok".into() } else { "warn".into() },
@@ -219,7 +220,11 @@ mod tests {
 
     #[test]
     fn overlapping_triggers_are_reported() {
-        let skills = vec![skill("a", &["deploy"]), skill("b", &["Deploy", "lint"]), skill("c", &["lint"])];
+        let skills = vec![
+            skill("a", &["deploy"]),
+            skill("b", &["Deploy", "lint"]),
+            skill("c", &["lint"]),
+        ];
         let overlaps = check_skills_overlap(&skills);
         assert_eq!(overlaps.len(), 2);
         assert!(overlaps[0].contains("a") && overlaps[0].contains("b"));
@@ -268,11 +273,22 @@ mod tests {
     #[tokio::test]
     async fn run_doctor_reports_system_checks() {
         let skills = SkillStore::new();
-        skills.seed_bootstrap().await.expect("bootstrap must seed skills");
+        skills
+            .seed_bootstrap()
+            .await
+            .expect("bootstrap must seed skills");
         let sessions = SessionStore::new();
         let report = run_doctor(&skills, &sessions).await;
         let names: Vec<&str> = report.checks.iter().map(|c| c.name.as_str()).collect();
-        for expected in ["skills-count", "skills-unused", "skills-overlap", "sessions-stale", "workspace-root", "env-git", "env-incus"] {
+        for expected in [
+            "skills-count",
+            "skills-unused",
+            "skills-overlap",
+            "sessions-stale",
+            "workspace-root",
+            "env-git",
+            "env-incus",
+        ] {
             assert!(names.contains(&expected), "missing check {expected}");
         }
         let skills_count = report

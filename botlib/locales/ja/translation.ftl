@@ -114,3 +114,20 @@ translation-error-generic = このリクエストを完了できませんでし�
 translation-error-no-provider = このボットには翻訳プロバイダーが設定されていません。
 translation-error-budget = この実行の翻訳予算は使い切りました。
 translation-error-nothing-pending = この下書きのセグメントはすべて翻訳済みです。
+
+# -----------------------------------------------------------------------------
+# 用語集レビュー (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = 用語集との相違
+translation-glossary-difference = { $source } は { $target } にすべきです
+translation-action-resolve = 用語を適用
+translation-notice-resolved = 用語集の用語を適用しました。
+translation-error-difference = この用語集との相違はすでに解消されています。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+translation-next-unreviewed = 次の未確認
+translation-direction = {source} → {target}
+translation-estimate-done = 有料操作は保留中ではありません。
+translation-estimate-usage = 推定使用量: {count} セグメントで約 {tokens} トークン

@@ -4,10 +4,7 @@
   var redoStack = [];
   var MAX = 100;
   var applying = false;
-
-  // Per-author undo (#3210): entries are stamped with the collaboration
-  // identity, and an undo only proceeds while the element still shows the
-  // style/value this author set — a peer's newer edit is never reverted.
+  // Per-author undo (#3210): a peer's newer edit is never reverted.
   function me() {
     try {
       if (window.GBCollab && window.GBCollab.getUser) {
@@ -140,11 +137,7 @@
     return typeof action.slideIndex === "number" ? action.slideIndex : getSlideIndex();
   }
 
-  /**
-   * Why an entry cannot be reverted here: `null` when it can, `other` when its
-   * element lives on another slide, `orphaned` when it is gone, `foreign` when
-   * it belongs to another deck.
-   */
+  /** Why an entry cannot be reverted here: null when it can, otherwise the reason. */
   function blockedReason(action) {
     if (action.deck && action.deck !== getDeckId()) return "foreign";
     var scope = anchors();
@@ -225,9 +218,7 @@
     });
     return out;
   }
-  // The inverse is written to the deck and slide the entry was recorded in —
-  // `targetSlide` follows a slide that was inserted above the element — never
-  // to whatever deck/slide happens to be visible when the user presses undo.
+  // The inverse is written to the deck and slide the entry was recorded in.
   function persistStyle(action, el, style) {
     if (!el) return Promise.resolve();
     return fetch("/api/slides/element/update", {
@@ -304,9 +295,7 @@
     return true;
   }
 
-  // Undo of a delete: restore the recorded payload on the slide the anchor
-  // resolves to today, and never add a second copy of an element a peer
-  // already restored.
+  // Undo of a delete: restore the payload on the anchor's slide, never twice.
   function applyRestoreAction(action) {
     if (findElement(action.elementId)) return true;
     var slide = targetSlide(action);
@@ -376,6 +365,17 @@
     isApplying: function () { return applying; },
     // Stack depths (#3210): a refused step is kept, a dropped one is not.
     depth: function () { return { undo: undoStack.length, redo: redoStack.length }; },
+    // #3607 — peek the next own action; a refusal puts it back on the stack.
+    peekAction: function (direction) {
+      var stack = direction === "redo" ? redoStack : undoStack;
+      for (var i = stack.length - 1; i >= 0; i--) {
+        if (!stack[i].author || stack[i].author === me()) return stack[i];
+      }
+      return null;
+    },
+    restoreAction: function (direction, action) {
+      if (action) (direction === "redo" ? redoStack : undoStack).push(action);
+    },
     recordStyleChange: function (elementId, before, after) {
       if (!elementId || !before || !after) return;
       var keys = Object.keys(after);

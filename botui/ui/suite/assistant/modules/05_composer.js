@@ -329,6 +329,7 @@
         function bindInput(input, sendBtn) {
             if (!input) { return; }
             input.addEventListener("keydown", function (e) {
+                if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { editor: true })) { return; }
                 if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault(); doSend(input.value);
                 }

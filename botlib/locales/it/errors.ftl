@@ -408,3 +408,12 @@ error-goals-automation-forbidden = Solo il responsabile di questo risultato chia
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = Nessun account con questa e-mail in questo spazio di lavoro.
 error-collab-recipient-outside-workspace = Questo account appartiene a un altro spazio di lavoro.
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = Questa conversazione non è in attesa di un operatore.
+error-attendance-already-claimed = Un altro operatore ha già preso questa conversazione.
+error-attendance-queue-empty = Nessuna conversazione è in attesa nella coda.
+error-attendance-unavailable = La coda di assistenza non è disponibile in questo momento. Riprova.
+error-attendance-join-required = Partecipa come operatore prima di prendere questa conversazione.
+error-attendance-not-owner = Questa conversazione appartiene a un altro operatore.
+error-attendance-agent-not-found = Quell'operatore non ha ancora partecipato alla console.

@@ -5,7 +5,7 @@
 
 <div class="gb-app workspace-app" data-gb-app="workspace" hx-ext="json-enc">
     <!-- Sidebar -->
-    <aside class="workspace-sidebar" id="workspace-sidebar">
+    <aside class="workspace-sidebar">
         <div class="sidebar-header">
             <h2 data-i18n="workspace-title">Workspace</h2>
             <button
@@ -15,7 +15,7 @@
                 hx-post="/api/ui/workspaces/current/pages"
                 hx-vals='{"title": "Untitled"}'
                 hx-target="#page-tree"
-                hx-swap="none"
+                hx-swap="beforeend"
             >
                 <span>+</span>
             </button>
@@ -26,10 +26,10 @@
                 type="search"
                 data-i18n-placeholder="workspace-search-pages"
                 hx-get="/api/ui/workspaces/current/search"
-                hx-trigger="input changed delay:300ms"
+                hx-trigger="keyup changed delay:300ms"
                 hx-target="#search-results"
                 hx-swap="innerHTML"
-                name="search"
+                name="q"
             />
             <div id="search-results" class="search-results"></div>
         </div>
@@ -76,7 +76,7 @@
                 <div
                     id="page-tree"
                     hx-get="/api/ui/workspaces/current/pages"
-                    hx-trigger="load"
+                    hx-trigger="load, pageCreated from:body, pageDeleted from:body"
                     hx-swap="innerHTML"
                     data-gb-states="list"
                     data-gb-empty-icon="file"
@@ -123,8 +123,7 @@
 
     <!-- Main Content -->
     <main class="workspace-main">
-        <button type="button" class="btn workspace-mobile-toggle" aria-expanded="false" aria-controls="workspace-sidebar" data-i18n="workspace-pages">Pages</button>
-        <div id="page-content" class="page-content" hidden>
+        <div id="page-content" class="page-content">
             <!-- Page Header -->
             <header class="page-header">
                 <div class="page-icon" id="page-icon" aria-hidden="true" data-icon="file" data-icon-size="24"></div>
@@ -136,8 +135,9 @@
                     data-i18n-placeholder="workspace-placeholder-untitled"
                 />
                 <div class="page-meta">
-                    <button type="button" class="btn btn-sm" id="workspace-save" data-i18n="action-save">Save</button>
+                    <span class="meta-item" data-i18n="workspace-last-edited-just-now">Last edited: just now</span>
                     <span id="page-save-status" class="page-save-status" role="status" aria-live="polite"></span>
+                    <button class="btn-icon-sm" id="workspace-undo-btn" type="button" title="Undo move" data-i18n-title="workspace-undo-move" aria-label="Undo move" data-i18n-aria-label="workspace-undo-move" hidden></button>
                     <button class="btn-icon-sm" id="favorite-page-btn" type="button" title="Favorite" aria-label="Favorite">☆</button>
                 </div>
             </header>
@@ -172,7 +172,7 @@
         </div>
 
         <!-- Empty State (no page selected) -->
-        <div id="empty-state" class="empty-state">
+        <div id="empty-state" class="empty-state hidden">
             <div class="empty-state-icon" aria-hidden="true" data-icon="note" data-icon-size="40"></div>
             <h2 data-i18n="workspace-empty-title">Select a page or create a new one</h2>
             <p data-i18n="workspace-empty-hint">Your workspace pages will appear in the sidebar</p>
@@ -181,7 +181,7 @@
                 hx-post="/api/ui/workspaces/current/pages"
                 hx-vals='{"title": "Untitled"}'
                 hx-target="#page-tree"
-                hx-swap="none"
+                hx-swap="beforeend"
             >
                 <span data-icon="plus" aria-hidden="true"></span> New Page
             </button>
@@ -189,19 +189,40 @@
     </main>
 
     <!-- Members Panel (collapsible) -->
-    <aside class="members-panel collapsed" id="members-panel">
-        <button class="panel-toggle" aria-expanded="false">
+    <aside class="members-panel collapsed" id="members-panel" aria-labelledby="members-panel-title">
+        <button
+            class="panel-toggle"
+            id="members-panel-toggle"
+            type="button"
+            aria-controls="members-panel-content"
+            aria-expanded="false"
+            aria-label="Members"
+            title="Members"
+            data-i18n-aria-label="workspace-members"
+            data-i18n-title="workspace-members"
+        >
             <span data-icon="users" aria-hidden="true"></span>
+            <span class="panel-toggle-label" aria-hidden="true" data-i18n="workspace-members">Members</span>
         </button>
-        <div class="panel-content">
-            <h3 data-i18n="workspace-members">Members</h3>
-            <div
-                id="members-list"
-                hx-get="/api/ui/workspaces/current/members"
-                hx-trigger="load"
-                hx-swap="innerHTML"
-            >
-                <div class="loading-placeholder" data-i18n="label-loading">Loading...</div>
+        <div class="panel-content" id="members-panel-content" inert aria-hidden="true">
+            <div class="panel-content-header">
+                <h3 id="members-panel-title" tabindex="-1" data-i18n="workspace-members">Members</h3>
+                <button
+                    class="panel-close btn-icon"
+                    id="members-panel-close"
+                    type="button"
+                    aria-label="Close"
+                    title="Close"
+                    data-i18n-aria-label="action-close"
+                    data-i18n-title="action-close"
+                >
+                    <span aria-hidden="true">&#215;</span>
+                </button>
+            </div>
+            <div id="members-list" class="members-list" role="region" aria-live="polite" aria-busy="false">
+                <div class="members-state members-state-loading" role="status">
+                    <span class="loading-placeholder" data-i18n="workspace-members-loading">Loading members...</span>
+                </div>
             </div>
             <button
                 class="btn-secondary btn-sm"
@@ -220,8 +241,11 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/workspace/workspace-inline.css">
+<link rel="stylesheet" href="/suite/workspace/workspace-move.css">
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/workspace/workspace-inline.js"></script>
+<script src="/suite/workspace/workspace-members.js"></script>
+<script src="/suite/workspace/workspace-move.js"></script>

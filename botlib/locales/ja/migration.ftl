@@ -572,3 +572,50 @@ migration-cutover-gate-freeze-detail = カットオーバー期間中、旧ソ�
 migration-cutover-gate-rollback = ロールバック訓練合格
 migration-cutover-gate-rollback-detail = ロールバック訓練が記録されているか、明示的に免除されています。
 migration-cutover-manifest-downloading = 廃止マニフェストを新しいタブで開いています。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} 件マッピング済み · {unmatched} 件未解決 · {dirty} 件未保存 · {duplicates} 件重複 · 計画 {plan} · {validation}
+migration-map-validation-none = 未検証
+migration-map-validation-running = 検証中
+migration-map-validation-ready = 検証済み
+migration-map-validation-blocked = ブロック中
+migration-map-validation-stale = 古い
+
+# #3545 — plan review, dry-run/execution distinction and contextual chat.
+migration-plan-review-title = プランレビュー
+migration-plan-source = ソースインベントリ
+migration-plan-mapping = 宛先マッピング
+migration-plan-changes = 変更概要
+migration-plan-revision = プランリビジョン
+migration-plan-scope = スコープ
+migration-plan-source-empty = インベントリスナップショットが読み込まれていません。
+migration-plan-source-value = スナップショット {snapshot} · {surfaces} サーフェスに {count} 件
+migration-plan-mapping-value = {version} · {mapped} マッピング済み · {unresolved} 未解決
+migration-plan-scope-none = ジョブスコープが選択されていません。
+migration-plan-scope-value = ジョブ {job} · ターゲット {target}
+migration-plan-scope-unknown = 未報告
+migration-plan-no-changes = 前回の保存以降、マッピングの変更はありません。
+migration-plan-changes-summary = 新規 {added} · 変更 {changed} · クリア {cleared} · スキップ {skipped}
+migration-plan-unresolved = {count} 件の未解決フィールドに決定が必要です。
+migration-plan-resolved = すべてのフィールドに決定があります。
+migration-plan-validation-none = 未検証
+migration-plan-validation-unavailable = エンジン利用不可
+migration-plan-validation-ready = ドライラン: Go
+migration-plan-validation-blocked = ドライラン: No-go
+migration-plan-validation-stale = ドライラン: 期限切れ
+migration-plan-validation-running = ドライラン: 検証中
+migration-review-changes = 変更を確認
+migration-mapping-unresolved-field = このフィールドには決定がありません。マッピングするか、理由を付けてスキップしてください。
+migration-preview-panel = プレビューフィクスチャ — 書き込みなし、実際のジョブなし
+migration-preview-write-blocked = プレビューモード: 書き込みは無効です。
+migration-chat-explain = このマッピング警告を説明
+migration-chat-context = ステップ: {step} · 検証: {category}
+migration-chat-unavailable = このウィンドウではチャットを利用できません。
+migration-dryrun-mode = ドライラン — 何も書き込まれません
+migration-exec-mode-none = 実行が選択されていません
+migration-exec-mode-preview = プレビューフィクスチャ — 実際の実行ではありません
+migration-exec-mode-dry-run = ドライラン — 書き込みなし
+migration-exec-mode-verified = 検証済み実行
+migration-exec-mode-run = 実行 — 検証待ち

@@ -75,13 +75,24 @@ fn shell(
     id: Uuid,
     title: &str,
     subtitle: &str,
+    email: Option<&str>,
     fields: String,
     related: String,
     timeline: String,
 ) -> Html<String> {
+    let email_action = match email.map(str::trim).filter(|address| !address.is_empty()) {
+        Some(address) => format!(
+            r#"<button type="button" class="btn-secondary record-detail-email" data-gb-send-email data-to="{address}" data-app="xrm" data-entity="{entity}" data-record-id="{id}" data-record-label="{title}" data-i18n-title="contacts-action-send-email" data-i18n-aria-label="contacts-action-send-email"><span data-i18n="contacts-action-send-email"></span></button>"#,
+            address = html_escape(address),
+            entity = html_escape(entity),
+            id = id,
+            title = html_escape(title),
+        ),
+        None => String::new(),
+    };
     Html(format!(
         r#"<div class="record-detail" data-entity="{entity}" data-id="{id}">
-<div class="record-detail-head"><strong>{title}</strong><span class="text-muted">{subtitle}</span><button class="record-detail-close" title="Close">×</button></div>
+<div class="record-detail-head"><strong>{title}</strong><span class="text-muted">{subtitle}</span>{email_action}<button class="record-detail-close" title="Close">×</button></div>
 <div class="record-detail-body">
 <div class="record-detail-fields">{fields}</div>
 {related}
@@ -92,6 +103,7 @@ fn shell(
         id = id,
         title = html_escape(title),
         subtitle = html_escape(subtitle),
+        email_action = email_action,
         fields = fields,
         related = related,
         timeline = timeline,
@@ -253,6 +265,7 @@ fn contact_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
         contact.id,
         &full_name(&contact),
         contact.email.as_deref().unwrap_or("contact"),
+        contact.email.as_deref(),
         fields,
         related,
         timeline_html(activities_for(conn, branch_id, "contact", contact.id)),
@@ -373,6 +386,7 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
         account.id,
         &account.name,
         account.industry.as_deref().unwrap_or("account"),
+        account.email.as_deref(),
         fields,
         related,
         timeline_html(activities_for(conn, branch_id, "account", account.id)),
@@ -472,11 +486,17 @@ fn deal_detail(
 
     let lost_input = r#"<div class="lost-reason-row"><input type="text" class="xrm-form-input" id="record-lost-reason" placeholder="Lost reason (used when the stage is lost)"><button class="btn-secondary" data-action="save-lost-reason" data-entity="{entity}" data-id="{id}">Save reason</button></div>"#;
 
+    let email = contact
+        .as_ref()
+        .and_then(|contact| contact.email.as_deref())
+        .or_else(|| account.as_ref().and_then(|account| account.email.as_deref()));
+
     shell(
         entity,
         deal.id,
         &label,
         deal.stage.as_deref().unwrap_or("deal"),
+        email,
         fields,
         lost_input
             .replace("{entity}", entity)

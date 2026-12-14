@@ -18,6 +18,7 @@ use axum::Json;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Timestamptz};
 
+use crate::access::storage_owner_for_grantee;
 use crate::storage::{load_presentation_from_drive, DriveOps};
 use crate::types::Presentation;
 use crate::SlidesState;
@@ -49,7 +50,10 @@ pub async fn handle_shared_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     Path(token): Path<String>,
 ) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
-    let token = token.trim();
+    // Capability tokens are minted as lowercase hex; canonicalize the URL copy
+    // so redemption does not fail on a link that was upper-cased in transit
+    // (#3371).
+    let token = token.trim().to_ascii_lowercase();
     if token.is_empty() || token.len() > 64 || !token.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err(not_found());
     }
@@ -86,18 +90,24 @@ pub async fn handle_shared_presentation<D: DriveOps>(
     }
 
     // A link minted before `owner_id` existed still has to name a deck owner;
-    // read it from the owner grant instead of guessing a namespace.
+    // read it from the owner grant instead of guessing a namespace. Either
+    // spelling is mapped through the directory to the storage UUID, so a
+    // legacy mixed-case grant still redeems (#3371).
     let owner_id = match link.owner_id {
-        Some(owner) if !owner.trim().is_empty() => owner,
+        Some(owner) if !owner.trim().is_empty() => {
+            storage_owner_for_grantee(&mut conn, &owner)
+                .unwrap_or_else(|| owner.trim().to_ascii_lowercase())
+        }
         _ => {
             #[derive(QueryableByName)]
             struct OwnerRow {
                 #[diesel(sql_type = Text)]
                 grantee_id: String,
             }
-            diesel::sql_query(
+            let grant = diesel::sql_query(
                 "SELECT grantee_id FROM resource_permissions \
-                 WHERE resource_type = 'slides' AND resource_id = $1 AND role = 'owner' \
+                 WHERE resource_type = 'slides' AND resource_id = $1 \
+                   AND lower(btrim(role)) = 'owner' \
                  LIMIT 1",
             )
             .bind::<Text, _>(&link.resource_id)
@@ -110,8 +120,8 @@ pub async fn handle_shared_presentation<D: DriveOps>(
                     Json(serde_json::json!({ "error": "Link unavailable" })),
                 )
             })?
-            .map(|row| row.grantee_id)
-            .ok_or_else(not_found)?
+            .ok_or_else(not_found)?;
+            storage_owner_for_grantee(&mut conn, &grant.grantee_id).ok_or_else(not_found)?
         }
     };
 

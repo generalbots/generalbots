@@ -2,14 +2,17 @@
 <link rel="stylesheet" href="/suite/chat/chat-layout.css?v=4" />
 <link rel="stylesheet" href="/suite/chat/chat-input.css?v=3" />
 <link rel="stylesheet" href="/suite/chat/chat-projector.css?v=1" />
-<link rel="stylesheet" href="/suite/chat/chat-empty-state.css?v=1" />
+<link rel="stylesheet" href="/suite/chat/chat-empty-state.css?v=2" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-message-states.css?v=2" />
+<link rel="stylesheet" href="/suite/chat/chat-ask-about.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-turn-indicator.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-tool-cards.css?v=1" />
 <!-- save-menu.css is loaded once by desktop.html (shell), not duplicated here. -->
 <link rel="stylesheet" href="/suite/chat/chat-workspace-tabs.css?v=6" media="(min-width: 768px)" />
 <link rel="stylesheet" href="/suite/chat/chat-window.css?v=3" />
 <link rel="stylesheet" href="/suite/chat/chat-composer.css?v=7" />
+<link rel="stylesheet" href="/suite/chat/chat-selection-context.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-voice-camera.css?v=3" />
 <link rel="stylesheet" href="/suite/css/markdown-message.css?v=1" />
 <link rel="stylesheet" href="/suite/css/chat-agent-mode.css" />
@@ -229,6 +232,7 @@
 <!-- KaTeX is large and rarely needed; chat-math.js loads it on demand (#2495). -->
 <script src="/suite/chat/chat-math.js?v=1"></script>
 <script src="/suite/chat/chat-state.js?v=4"></script>
+<script src="/suite/chat/chat-selection-context.js?v=1"></script>
 <script src="/suite/chat/chat-switchers.js?v=4"></script>
 <script src="/suite/chat/chat-mentions.js?v=4"></script>
 <!-- external-save.js is loaded once by desktop.html; its only chat consumers
@@ -264,6 +268,13 @@
 <script defer src="/suite/chat/chat-export.js?v=1"></script>
 <script src="/suite/chat/chat-conversation-header.js?v=1"></script>
 <script src="/suite/chat/chat-edit-last.js?v=1"></script>
+<!-- #3490 — entity handoff + anchored Ask-about quote chip. It only seeds an
+     empty composer, so an existing draft is kept; nothing is auto-sent. -->
+<script src="/suite/js/entity-chat.js?v=2"></script>
+<script src="/suite/js/entity-chat-goal.js?v=1"></script>
+<script src="/suite/chat/chat-goal-plan.js?v=1"></script>
+<script src="/suite/chat/chat-ask-drafts.js?v=1"></script>
+<script src="/suite/chat/chat-ask-about.js?v=1"></script>
 <script defer src="/suite/chat/chat-feedback.js?v=1"></script>
 <script src="/suite/chat/chat-staged-files.js?v=1"></script>
 <script src="/suite/chat/chat-theme.js?v=6"></script>

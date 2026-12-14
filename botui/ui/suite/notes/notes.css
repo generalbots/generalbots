@@ -28,6 +28,28 @@
 .gb-notes .notes-add:focus-visible { box-shadow: var(--id-focus); }
 .gb-notes .notes-add:disabled { opacity: .5; cursor: not-allowed; }
 .gb-notes .notes-count { font-size: var(--text-2xs); color: var(--id-muted); }
+.gb-notes .notes-arrange,
+.gb-notes .notes-undo {
+    background: transparent;
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    padding: var(--id-space-2) var(--id-space-3);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--id-dur-fast) var(--id-ease),
+                color var(--id-dur-fast) var(--id-ease);
+}
+.gb-notes .notes-arrange:hover,
+.gb-notes .notes-undo:hover { background: var(--id-accent-soft); color: var(--id-accent); }
+.gb-notes .notes-arrange:focus-visible,
+.gb-notes .notes-undo:focus-visible { box-shadow: var(--id-focus); }
+.gb-notes .notes-arrange[aria-pressed="true"] { background: var(--id-accent-soft); color: var(--id-accent); }
+.gb-notes .notes-undo[hidden] { display: none; }
+.gb-notes .notes-undo:disabled { opacity: .5; cursor: not-allowed; }
+.gb-notes .notes-undo-status { font-size: var(--text-2xs); color: var(--id-muted); }
+.gb-notes .notes-undo-status[hidden] { display: none; }
 .gb-notes .notes-board {
     flex: 1;
     display: grid;
@@ -37,6 +59,25 @@
     overflow-y: auto;
     align-content: start;
 }
+.gb-notes .notes-board[hidden] { display: none; }
+.gb-notes .notes-hidden-note {
+    margin: 0 var(--id-space-4) var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-muted);
+    font-size: var(--text-2xs);
+}
+.gb-notes .notes-hidden-note[hidden] { display: none; }
+.gb-notes .notes-snap-guide {
+    position: absolute;
+    z-index: var(--z-dropdown);
+    pointer-events: none;
+    background: var(--id-accent);
+    opacity: .8;
+}
+.gb-notes .notes-snap-guide-v { top: 0; bottom: 0; width: 1px; }
+.gb-notes .notes-snap-guide-h { left: 0; right: 0; height: 1px; }
 .gb-notes .note-card {
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
@@ -127,3 +168,44 @@
 .gb-notes .note-retry:hover { background: var(--id-danger-soft); }
 .gb-notes .note-retry:focus-visible { box-shadow: var(--id-focus); }
 
+
+/* #3543 — snap guides, list view and hidden-board state. */
+.notes-snap-guide {
+  position: absolute;
+  background: var(--id-accent);
+  opacity: 0.35;
+  pointer-events: none;
+  z-index: var(--z-dropdown);
+}
+
+.notes-snap-guide-v {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.notes-snap-guide-h {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.notes-board.is-list-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  min-height: 0 !important;
+  padding: var(--id-space-2);
+}
+
+.notes-board.is-list-view .note-card {
+  position: static !important;
+  width: auto !important;
+  z-index: auto !important;
+}
+
+.notes-hidden-note {
+  margin: 0 0 var(--id-space-2);
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}

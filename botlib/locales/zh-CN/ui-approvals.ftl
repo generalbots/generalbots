@@ -71,3 +71,31 @@ approvals-label-due = 到期时间
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = 无权操作：{ $error }。审批仍处于待处理状态，未做任何更改。
+
+approvals-due-overdue = 已逾期
+approvals-due-today = 今天到期
+approvals-due-week = 本周到期
+approvals-due-later = 稍后到期
+approvals-due-none = 无截止日期
+approvals-revision-title = 文档版本
+approvals-route-title = 审批路线
+approvals-route-empty = 此审批尚无路线。
+approvals-revision-loading = 正在比较文档版本…
+approvals-revision-no-document = 此请求没有可比较的文档引用。
+approvals-revision-no-selection = 选择一个审批以比较其文档版本。
+approvals-revision-denied = 无权读取此文档版本。
+approvals-revision-unavailable = 无法读取文档版本。仍可审批，但请先比较。
+approvals-revision-match = 版本一致
+approvals-revision-mismatch = 版本已更改
+approvals-revision-current = 当前
+approvals-revision-blocked = 此路由创建后文档已更改。批准、请求修改和签署保持锁定；请申请新的比较。
+approvals-revision-first = 本次会话的首次比较。下一次外部更改将显示在此处。
+approvals-revision-diff = 自上次比较以来的更改
+approvals-revision-refresh = 刷新比较
+approvals-revision-reviewed = 我已审阅此版本
+approvals-revision-marked = 比较基准已更新为刚审阅的版本。
+approvals-revision-fetched = 比较于 {time}
+approvals-stale-blocked = 文档版本已更改。批准、签署或发布前请比较新版本。
+approvals-chat-question = 总结更改和未完成条件。
+approvals-chat-context = 审批 {title}（{id}），文档 {doc}，版本 {revision}，状态 {status}。签署或决定权仍保留在应用内。
+approvals-impact = 批准会推进路由；请求修改会退回所有者；委派会重新分配当前步骤。每项决定都会签署。

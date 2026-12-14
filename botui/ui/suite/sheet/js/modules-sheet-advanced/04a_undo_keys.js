@@ -249,9 +249,13 @@
         const src = g.cells.get(srcR + "," + srcC);
         if (!src) continue;
         const val = src.formula || (src.value != null ? src.value : "");
-        g.cells.set(r + "," + c, src.formula
-          ? { value: "", formula: src.formula }
-          : { value: src.value != null ? src.value : "" });
+        if (window.SheetClipboard && window.SheetClipboard.writeCell) {
+          window.SheetClipboard.writeCell(g, r, c, val, !!src.formula);
+        } else {
+          g.cells.set(r + "," + c, src.formula
+            ? { value: "", formula: src.formula }
+            : { value: src.value != null ? src.value : "" });
+        }
         keys.push(r + "," + c);
         if (writer) updates.push(writer.updateCell(colName(c) + (r + 1), val));
       }

@@ -3,12 +3,14 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/o365/o365-status.js"></script>
 <script src="/suite/o365/o365.js"></script>
 
 <div class="gb-app o365-container" data-gb-app="o365">
     <header class="o365-header">
         <h1 data-i18n="o365-integration-title">o365 Integration</h1>
         <div class="o365-header-actions">
+            <button type="button" class="o365-btn" data-o365-action="setup-help" data-i18n="o365-help-setup">Help me set up this service</button>
             <button type="button" class="o365-btn" data-o365-action="load-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
                 Refresh
@@ -19,7 +21,7 @@
     <div class="o365-stats">
         <div class="o365-stat-card"><span class="o365-stat-label" data-i18n="o365-stat-sp-sites">SP Sites</span><span class="o365-stat-value blue" id="stat-sites">0</span></div>
         <div class="o365-stat-card"><span class="o365-stat-label" data-i18n="o365-stat-calendar-events">Calendar Events</span><span class="o365-stat-value green" id="stat-events">0</span></div>
-        <div class="o365-stat-card"><span class="o365-stat-label" data-i18n="o365-stat-drive-files">Drive Files</span><span class="o365-stat-value purple" id="stat-files">0</span></div>
+        <div class="o365-stat-card"><span class="o365-stat-label" id="stat-files-label" data-i18n="o365-stat-drive-files">Drive Files</span><span class="o365-stat-value purple" id="stat-files">0</span></div>
         <div class="o365-stat-card"><span class="o365-stat-label" data-i18n="o365-stat-chats">Chats</span><span class="o365-stat-value orange" id="stat-teams">0</span></div>
     </div>
 
@@ -84,15 +86,6 @@
             <div class="o365-settings-card">
                 <h3 data-i18n="o365-sync-frequency">Sync Frequency</h3>
                 <div class="o365-settings-row">
-                    <div><div class="o365-settings-label" data-i18n="o365-calendar-sync">Calendar Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-calendar-events">Sync calendar events</div></div>
-                    <select id="sync-calendar" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="calendar">
-                        <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
-                        <option value="15" selected data-i18n="o365-every-15-min">Every 15 min</option>
-                        <option value="30" data-i18n="o365-every-30-min">Every 30 min</option>
-                        <option value="60" data-i18n="o365-every-hour">Every hour</option>
-                    </select>
-                </div>
-                <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-drive-sync">Drive Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-drive-files">Sync Drive files</div></div>
                     <select id="sync-onedrive" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="onedrive">
                         <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
@@ -103,10 +96,8 @@
                 </div>
             </div>
             <div class="o365-settings-card">
-                <h3 data-i18n="billing-col-actions">Actions</h3>
-                <div class="o365-settings-row">
-                    <div><div class="o365-settings-label" data-i18n="o365-account">Account</div><div class="o365-settings-desc" data-i18n="o365-integration-managed">o365 integration managed by your workspace</div></div>
-                </div>
+                <h3 data-i18n="o365-services-title">Services</h3>
+                <div id="settings-services"><div class="o365-empty" data-i18n="o365-status-unknown">Status unavailable</div></div>
             </div>
         </div>
     </div>

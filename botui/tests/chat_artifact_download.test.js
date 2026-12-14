@@ -72,8 +72,11 @@ function loadExportModule() {
     },
   };
   window.GBToasts = { show: function () {} };
+  const gbT = function (key, fallback) { return fallback || key; };
+  window.gbT = gbT;
   const sandbox = {
     window: window,
+    gbT: gbT,
     document: fakeDocument(),
     Blob: Blob,
     URL: {
@@ -177,6 +180,8 @@ function loadLiveModule() {
     },
   };
   window.GBToasts = { show: function () {} };
+  const gbT = function (key, fallback) { return fallback || key; };
+  window.gbT = gbT;
   window.GBLiveSvg = {
     render: function (state, block) {
       state.root = {
@@ -188,6 +193,7 @@ function loadLiveModule() {
   };
   const sandbox = {
     window: window,
+    gbT: gbT,
     document: {
       createElement: function (tag) {
         if (tag === "canvas") return fakeCanvas();

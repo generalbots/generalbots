@@ -6,6 +6,35 @@
   ns.PREVIEW_ENDPOINT = "/api/xrm/segments/preview";
   ns.previewState = { serverAvailable: null };
 
+  /* #3554 — sample rows are opt-in. A normal session never substitutes the
+   * sample contacts for a server answer; only an explicit demo/sample marker
+   * (the isolated #3382 run) may show the clearly labelled sample preview. */
+  ns.sampleModeEnabled = function () {
+    if (global.GB_DEMO_MODE === true || global.GB_SAMPLE_MODE === true) return true;
+    try {
+      var root = global.document && global.document.documentElement;
+      if (root && typeof root.getAttribute === "function" &&
+          (root.getAttribute("data-gb-demo-mode") === "true" ||
+           root.getAttribute("data-gb-sample-mode") === "true")) return true;
+    } catch (error) { void error; }
+    try {
+      var search = global.location && typeof global.location.search === "string"
+        ? global.location.search : "";
+      var query = new global.URLSearchParams(search);
+      return query.get("demo") === "1" || query.get("sample") === "1";
+    } catch (error) { return false; }
+  };
+
+  function unavailable(reason) {
+    return {
+      source: reason === "denied" ? "denied" : "unavailable",
+      matched: null,
+      suppressed: null,
+      items: [],
+      explicit: false
+    };
+  }
+
   var activeController = null;
 
   ns.cancelPreview = function () {
@@ -48,15 +77,18 @@
 
   ns.requestPreview = function (model, done) {
     ns.cancelPreview();
-    var fallback = function () { done(ns.offlinePreview(model)); };
+    var fallback = function (reason) {
+      done(ns.sampleModeEnabled() ? ns.offlinePreview(model) : unavailable(reason));
+    };
 
     if (ns.previewState.serverAvailable === false || typeof global.fetch !== "function") {
-      fallback();
+      fallback("unavailable");
       return;
     }
 
     var controller = typeof global.AbortController === "function" ? new AbortController() : null;
     activeController = controller;
+    var failureStatus = 0;
     var headers = { "Content-Type": "application/json", "Accept": "application/json" };
     var token = global.localStorage && global.localStorage.getItem("gb-access-token")
       ? global.localStorage.getItem("gb-access-token")
@@ -73,6 +105,7 @@
     global.fetch(ns.PREVIEW_ENDPOINT, options).then(function (response) {
       if (activeController !== controller) return null;  
       if (!response || !response.ok) {
+        failureStatus = response ? Number(response.status) || 0 : 0;
         if (response && unavailableStatus(response.status)) ns.previewState.serverAvailable = false;
         return null;
       }
@@ -84,18 +117,21 @@
         ns.previewState.serverAvailable = true;
         done(result);
       } else {
-        fallback();
+        fallback(failureStatus === 401 || failureStatus === 403 ? "denied" : "unavailable");
       }
-    }).catch(function () {
+    }).catch(function (error) {
       if (activeController !== controller) return;
       ns.previewState.serverAvailable = false;
-      fallback();
+      var status = error && error.status ? Number(error.status) : 0;
+      fallback(status === 401 || status === 403 ? "denied" : "unavailable");
     });
   };
 
   ns.previewSourceLabel = function (result) {
-    return result && result.source === "server"
-      ? ns.t("segments-preview-source-server", "Live preview from server")
-      : ns.t("segments-preview-source-sample", "SAMPLE DATA — OFFLINE ESTIMATE (not from server)");
+    var source = result && result.source;
+    if (source === "server") return ns.t("segments-preview-source-server", "Live preview from server");
+    if (source === "sample") return ns.t("segments-preview-source-sample", "SAMPLE DATA — OFFLINE ESTIMATE (not from server)");
+    if (source === "denied") return ns.t("segments-preview-source-denied", "Preview unavailable — access denied");
+    return ns.t("segments-preview-source-unavailable", "Preview unavailable — no server response");
   };
 })(window);

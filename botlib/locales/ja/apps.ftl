@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = 時計ウィジェット
-app-clock-widget-desc = ローカルの時刻と日付を表示するデスクトップ時計ウィジェット。
 app-vibe-name = Vibe
 app-vibe-desc = アシスタントを構築・実行するための生成型エージェントワークスペース。
 app-automations-name = 自動化
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = 顧客本人確認のワークフロー。
 app-fraud-name = 不正対策
 app-fraud-desc = 不正検知とガバナンス。
-app-compliance-name = コンプライアンス
-app-compliance-desc = コンプライアンススキャン、監査ログ、証拠。
 app-tax-name = 税務
 app-tax-desc = ブラジルの税務書類:NF-e、NFS-e、CT-e。
 app-social-name = ソーシャル
@@ -108,8 +104,6 @@ app-clock-name = 時計
 app-clock-desc = タイムゾーンを考慮したローカルの時刻と日付の表示。
 app-calculator-name = 電卓
 app-calculator-desc = 単位変換と履歴を備えた基本・関数電卓。
-app-concierge-name = コンシェルジュ
-app-concierge-desc = AI コンシェルジュ:すべてのアプリにまたがる自然言語での目標実行。
 app-notes-name = 付箋
 app-notes-desc = デスクトップに残るカラフルな付箋。
 app-photos-name = 写真
@@ -125,6 +119,11 @@ app-recycle-desc = Drive で削除したファイルを復元または完全削�
 timer-mode-focus = 集中
 timer-mode-short-break = 短い休憩
 timer-mode-long-break = 長い休憩
+
+# Timer transitions (#3547)
+timer-transition-complete = {from} が完了しました — {to} の準備ができました
+timer-transition-away = {from} は離席中に終了しました — {to} の準備ができました
+timer-ready-hint = 準備ができたら「開始」を押してください。
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 関数電卓
@@ -172,6 +171,24 @@ clock-tab-stopwatch = ストップウォッチ
 clock-tab-timer = タイマー
 weather-search-prompt = 都市を検索して現在の状況を確認してください。
 
+# weather search failure states (#3548)
+weather-searching = 検索中…
+weather-locating = 位置情報を取得中…
+weather-search-failed = 「{ $city }」が見つかりませんでした。
+weather-keeping-last = { $city } の最後に確認された予報を表示しています。
+weather-keeping-last-plain = 最後に確認された予報を表示しています。
+weather-stale-notice = { $time } 時点 — 更新できませんでした。
+weather-time-earlier = 以前の訪問
+weather-offline-hint = 後でもう一度試すか、別の都市を検索してください。
+weather-location-unavailable = 位置情報を利用できません — { $reason }。
+weather-location-timeout = 位置情報の取得がタイムアウトしました
+weather-location-denied = ブラウザが位置情報を拒否したか、見つかりませんでした
+weather-location-hint = 都市名を入力してください
+weather-week-empty = 週間予報はありません。
+weather-day-fallback = { $day } 日目
+weather-conditions-fallback = 現在の状況
+weather-current-location = 現在地
+
 # semantic i18n key (#2542)
 goals-loading-objectives = 目標を読み込み中...
 
@@ -215,13 +232,10 @@ canvas-loading = キャンバスを読み込み中…
 canvas-unavailable = キャンバスを利用できません
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 コンプライアンス
 
 # semantic i18n key (#2542)
-concierge-title = コンシェルジュ
 
 # semantic i18n key (#2542)
-concierge-description = やりたいことを説明してください。計画して適切なアプリを開きます。
 
 # semantic i18n key (#2542)
 preview-save-to-drive = ドライブに保存
@@ -1216,7 +1230,6 @@ retail-placeholder-branch-name = ダウンタウン
 retail-placeholder-discount = 例: 10% または ¥2000
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 例: XRMレポートを作成、会議を予定、天気を確認…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = URLを入力または検索...
@@ -1317,8 +1330,8 @@ notes-empty-action = 最初のメモを作成
 timer-time-up = 時間です！休憩を取りましょう。
 app-preview-name = プレビュー
 app-preview-desc = 公開する前にコンテンツをプレビューします。
-app-events-name = イベント
-app-events-desc = イベントとスケジュールを管理します。
+app-events-name = イベントストリーム（管理者）
+app-events-desc = 管理者向けイベントストリーム：配信不能キュー、リプレイ結果、イベント発行。
 app-notepad-name = メモ帳
 app-notepad-desc = ユーザーごとにローカル保存されるメモを作成します。
 
@@ -1550,6 +1563,9 @@ timeclock-request-failed = リクエストを送信できませんでした: {er
 # #3362 — audit fixes
 plan-status-sync-failed = 同期に失敗しました — このデバイスにのみ保存されています
 o365-connect = 接続
+o365-connecting = o365 に接続しています…
+o365-redirecting = 承認のために Microsoft へリダイレクトしています…
+o365-not-configured = Microsoft 365 はこの配備ではまだ構成されていません。
 o365-disconnect = 切断
 pos-tax-rate = 税率（%）
 
@@ -1567,3 +1583,345 @@ brazil-validator-nfe-key = NFe キー
 brazil-service-unavailable = 税務サービスが応答しませんでした。何も送信されていません。
 canvas-boot-error = キャンバスを起動できませんでした。
 canvas-retry = 再試行
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = アプリは削除されました
+app-removed-concierge = Concierge は削除されました。Chat のアシスタントに目標の計画を依頼してください。
+app-removed-compliance = Compliance は削除されました。監査データは利用するサーバー機能で引き続き利用できます。
+app-admin-only-title = 管理者のみ
+app-admin-only-body = このコンソールは管理者アカウントのみ利用できます。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = タイムゾーンのヘルプ
+clock-ask-title = タイムゾーンのヘルプ
+clock-ask-question = 時計に表示されるタイムゾーンを変更する方法と、ローカル時刻との差の読み方を教えてください。
+clock-ask-context = 時計 · {mode}
+clock-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてタイムゾーンについて質問してください。
+clock-lap = ラップ {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = 目的：ここに表示された文書に署名し、確認したことを証明します。
+kyc-signature-instructions = 枠内に署名を描くか、キーボードを使用してください。署名は確認ステップに表示された文書リビジョンにのみ紐付けられます。
+kyc-signature-status-label = 署名ステータス
+kyc-signature-status-ready = 準備完了 — 署名はまだ記録されていません。
+kyc-signature-status-drawing = 下書き中 — 送信されていません。
+kyc-signature-status-review = 確認が必要 — 署名前に正確な文書リビジョンを確認してください。
+kyc-signature-status-submitting = 署名を送信中…
+kyc-signature-status-submitted = 署名が正常に送信されました。
+kyc-signature-status-error = 何も送信されていません。下書きは保持されています。接続を確認して再試行してください。
+kyc-signature-status-restored = この文書の下書きを復元しました — 送信されていません。
+kyc-signature-keyboard-help = キーボード署名：パッドにフォーカスし、矢印キーで移動、スペースまたは Enter で点を追加、Escape でストロークを終了、Backspace で元に戻します。
+kyc-signature-alt-summary = 承認済みの代替手段または支援署名
+kyc-signature-alt-body = ポリシーが承認済みの代替手段を許可する場合は、コンプライアンスチームが提供する方法を使用してください。ここで名前を入力しても署名にはならず、本人確認の保証が下がることはありません。描画もキーボードも使用できない場合は支援署名を依頼してください。承認済みの方法が完了するまで文書は未署名のままです。
+kyc-signature-review-title = 署名前の確認
+kyc-signature-review-hint = 署名する正確なリビジョンであることを確認してください。送信すると、このリビジョンに対して署名が記録されます。
+kyc-signature-review-document = 文書
+kyc-signature-review-revision = リビジョン
+kyc-signature-review-signer = 署名者
+kyc-signature-review-method = 方法
+kyc-signature-review-confirm = この正確な文書リビジョンを確認し、署名を確定します。
+kyc-signature-review-back = 署名に戻る
+kyc-signature-review-submit = 確認して署名
+kyc-signature-clear-confirm = この署名の下書きを破棄しますか？送信されていません。
+kyc-signature-leave-confirm = 署名パッドを閉じますか？下書きは保持され、何も送信されません。
+kyc-signature-draw-required = 確認に進む前に署名を追加してください。
+kyc-signature-no-document = 文書が選択されていません。署名待ちの文書を選択してください。
+kyc-signature-method-draw = 描画
+kyc-signature-method-keyboard = キーボード
+kyc-signature-method-mixed = 描画とキーボード
+kyc-action-undo-signature = 元に戻す
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = 計算履歴はまだありません。
+calculator-edit-expression = この式を編集
+calculator-insert-result = カーソル位置に結果を挿入
+calculator-clear-entry = 入力をクリア
+calculator-invalid = この式は評価できません。編集して再試行してください。
+calculator-explain = 説明
+calculator-explain-title = この計算を説明
+calculator-explain-question = この計算の仕組みを説明してもらえますか？
+calculator-explain-context = 計算: {label}
+calculator-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて計算を説明してください。
+
+# #3491-#3495: terminal find/tabs, preview siblings, memory review,
+# explorer destination preview/undo and editor change navigation.
+preview-toolbar-label = プレビュー操作
+preview-previous = 前へ
+preview-next = 次へ
+preview-fit = フィット
+preview-zoom-out = 縮小
+preview-zoom-in = 拡大
+preview-open-in-app = アプリで開く
+preview-position = { $index } / { $total }
+preview-single-file = 1 ファイル
+preview-context-file = ファイル: { $name }
+preview-ask-question = このファイルで何ができますか？
+preview-stopped-watching = 監視を停止
+preview-up-to-date = 最新
+preview-updated-watching = 更新済み · 変更を監視中
+preview-failed = プレビュー失敗: { $error }
+preview-saving = Drive に保存中…
+preview-saved = Drive に保存しました
+preview-save-failed = 保存に失敗: { $error }
+preview-creating-link = 共有リンクを作成中…
+preview-link-copied = リンクをコピーしました
+preview-link-manual = リンク準備完了 — 手動でコピー
+preview-link-ready = リンク準備完了
+preview-share-failed = 共有に失敗: { $error }
+preview-download-failed = ダウンロード失敗: { $error }
+preview-open-app-failed = アプリで開けませんでした。
+preview-open-app-unavailable = このファイルを開けるアプリがありません。ダウンロードしてください。
+preview-loading = 読み込み中…
+preview-load-failed = このファイルを読み込めませんでした。前のファイルの内容は表示しません。
+preview-fallback-open-after-download = この種類はプレビューできません。ダウンロードするかアプリで開いてください。
+preview-no-link = リンクなし
+memory-filter-source = ソース
+memory-filter-all-sources = すべてのソース
+memory-filter-date = 日付
+memory-filter-any-date = すべての日付
+memory-filter-today = 今日
+memory-filter-7d = 過去7日
+memory-filter-30d = 過去30日
+memory-filter-all-kinds = すべて
+memory-count-label = メモリー
+memory-load-failed = メモリーを読み込めませんでした。空のリストではありません。再試行してください。
+memory-empty-filtered = このフィルターに一致するメモリーはありません。
+memory-detail-empty = メモリーを選択して確認します。
+memory-detail-content-label = メモリー内容
+memory-before = 変更前
+memory-after = 変更後
+memory-forget-explain = 「忘れる」はこのメモリーを完全に削除します。他のメモリーやファイルには影響しません。
+memory-forget-confirm = このメモリーを忘れる
+memory-load-error = メモリーの読み込みに失敗: { $error }
+memory-content-required = 内容は必須です。
+memory-saved = メモリーを保存しました。
+memory-save-failed = 保存に失敗: { $error }
+memory-saving = 保存中…
+memory-export-failed = エクスポートに失敗しました: { $error }
+memory-import-select-file = 先に JSON ファイルを選択してください。
+memory-import-invalid-shape = JSON 配列、または items 配列を含むオブジェクトが必要です。
+memory-import-invalid-file = 無効なファイルです: { $error }
+memory-import-failed = インポートに失敗しました: { $error }
+memory-forgetting = 削除中…
+memory-forgotten = メモリーを忘れました。
+memory-forget-failed = このメモリーを忘れられません: { $error }
+memory-pin = メモリーを固定
+memory-unpin = 固定を解除
+memory-pin-failed = 固定に失敗: { $error }
+memory-ask-question = メモリー操作で何ができますか？
+memory-use-item-context = 選択したメモリーをコンテキストとして使用
+memory-list-label = メモリー一覧
+memory-detail-label = メモリー詳細
+memory-privacy-body = メモリーはワークスペースのブランチに属します。非公開は本人のみ、共有は同じワークスペースのメンバーに表示されます。
+memory-import-file-label = JSON ファイル（kind と content を持つオブジェクトの配列）
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = 読み込み中…
+o365-status-connected = 接続済み
+o365-status-empty = 接続済み · 結果なし
+o365-status-denied = アクセスが拒否されました
+o365-status-error = 読み込めませんでした
+o365-status-uninitialized = まだ確認していません
+o365-refresh-scope = このタブを更新
+o365-permission-hint = ワークスペースの接続がこのサービスへのアクセスを許可しているか確認して、もう一度お試しください。
+o365-stat-files-folder = このフォルダーのファイル
+o365-help-setup = このサービスの設定を手伝ってください
+o365-setup-title = このサービスの設定を手伝ってください
+o365-setup-question = このサービスの設定と権限について説明してください。
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて設定のヘルプを利用してください。
+o365-status-not-connected = 未接続
+o365-status-not-configured = このデプロイでは未設定
+o365-status-reconnect = 再接続が必要
+o365-status-not-synced = このデプロイでは同期されません
+o365-status-unavailable = 利用不可
+o365-status-unknown = ステータスを取得できません
+o365-items-count = { $count } 件
+o365-services-title = サービス
+o365-connect-hint = 設定で Microsoft アカウントを接続してこのサービスを同期してください。
+o365-connect-hint-sharepoint = SharePoint は Drive › 外部 から接続します。サイトの読み取り許可はそこで要求されます。
+o365-reconnect-hint = Microsoft の許可が期限切れまたは取り消されました。アカウントを再接続してください。
+o365-not-configured-hint = このデプロイには Microsoft OAuth クライアントが登録されていません。管理者に確認してください。
+o365-sync-error-hint = 前回の同期は完了しませんでした。再試行するか、アカウントを再接続してください。
+o365-sync-not-supported = このデプロイはこのサービスを同期しません。ここでインポートまたは作成された項目のみ表示されます。
+o365-syncing = 同期中…
+o365-sync-failed = 同期は完了しませんでした。接続を確認して再試行してください。
+o365-sync-complete = 同期が完了しました。
+o365-sync-frequency-updated = 同期頻度を更新しました。
+o365-sync-setting-not-applied = この設定はこのサービスでは利用できません。
+
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = フィル
+sheet-fill-copy = コピー
+sheet-fill-series = 連続
+sheet-fill-protected = {count} 件保護
+sheet-fill-empty = 先に範囲を選択してください。
+sheet-fill-preview = {mode}: {range} まで
+sheet-fill-cells = {count} セル
+sheet-fill-applied = {range} をフィルしました。
+sheet-fill-down-copy = 下方向にフィル · コピー
+sheet-fill-down-series = 下方向にフィル · 連続
+sheet-fill-right-copy = 右方向にフィル · コピー
+sheet-fill-right-series = 右方向にフィル · 連続
+sheet-fill-hint = オプションを選ぶと、適用先の範囲をプレビューします。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = 開く
+store-action-enable = 有効化
+store-action-request = アクセスをリクエスト
+store-action-unavailable = 利用不可
+store-action-details = 詳細
+store-installs = {count} 件インストール
+store-request-hint = このアプリはリクエストに応じて利用できます。管理者にこのアカウントでの有効化を依頼してください。
+store-unavailable-hint = このアプリは現在の配備では実行できません。
+store-detail-category = カテゴリ
+store-detail-state = 状態
+store-detail-openable = 開けるか
+store-action-preview = プレビュー
+store-open-not-compiled = このビルドにはアプリが含まれていません。
+store-open-missing-component = この配備にはアプリに必要なコンポーネントが含まれていません。
+store-preview-opening = {name} のプレビューを開いています…
+store-detail-requires = 必要: {name}
+store-detail-commands = 利用可能なコマンド
+store-detail-no-commands = このアプリには公開されたコマンドがありません。
+store-detail-ask = このアプリで何ができますか？
+store-detail-ask-question = このアプリでできることと、提供されるコマンドを教えてください。
+store-detail-context = アプリ: {name}
+store-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてこのアプリについて質問してください。
+store-open-unavailable = このアプリには現在の配備で起動ルートがありません。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = 学習を続ける
+learn-app-resume = 再開
+learn-app-continue = 続ける
+learn-app-start-course = コースを開始
+learn-app-review = 復習
+learn-app-completed = 完了
+learn-app-enrolled = 受講中
+learn-app-continue-meta = {pct}% 完了 · {lessons} レッスン · 次のアクション 1 件
+learn-app-lessons = レッスン
+learn-app-enrolled-count = 受講者
+learn-app-state-completed = 完了
+learn-app-state-enrolled = 受講中
+learn-app-state-not-enrolled = 未受講
+learn-app-enroll-idempotent = すでに受講登録済みです。確認済みの進捗は保持されます。
+learn-app-enrolling = 登録中…
+learn-app-enrolled-ok = 登録しました。レッスンを完了すると進捗が保存されます。
+learn-app-enroll-failed = 登録は保存されませんでした。セッションを確認して再試行してください。
+learn-app-retry = 登録を再試行
+learn-app-explain-section = このセクションを説明
+learn-app-explain-question = このセクションの要点を説明してもらえますか？
+learn-app-explain-context = レッスン: {course} · 概要
+learn-app-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてレッスンのセクションを説明してください。
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-days = 日
+learn-app-minutes = 分
+learn-app-no-courses = 利用できるコースがありません
+learn-app-check-back = 新しいコンテンツを後でもう一度確認してください
+learn-app-no-certifications = 認定証はありません
+learn-app-complete-to-earn = コースを完了して認定証を取得してください
+learn-app-earned = 取得済み
+learn-app-available = 利用可能
+learn-app-earned-date = 取得日: {date}
+learn-app-courses-in-progress = 進行中のコース
+learn-app-current-streak = 現在の連続記録
+learn-app-longest-streak = 最長の連続記録
+learn-app-avg-session = 平均セッション
+learn-app-continue-meta-lesson = {pct}% 完了 · レッスン {lesson}/{lessons}
+learn-app-no-lessons = このコースにはまだレッスンがありません。
+learn-app-course-outline = コース概要
+learn-app-lesson-of = レッスン {current}/{total}
+learn-app-features = 機能
+learn-app-resume-lesson = レッスン {order} を再開
+learn-app-enroll-first = 登録するとレッスンを開き、進捗を保存できます。
+learn-app-opening-lesson = レッスンを開いています…
+learn-app-progress-error = 進捗を保存できませんでした。セッションを確認して再試行してください。
+learn-app-progress-saved = 進捗を保存しました。
+learn-app-saving-progress = 進捗を保存しています…
+learn-app-lesson-done = レッスン完了
+learn-app-mark-complete = レッスンを完了にする
+learn-app-back-outline = 概要に戻る
+learn-app-course-completed = コースを完了しました。
+learn-app-lesson-completed = レッスンを完了しました。進捗: {pct}%。
+learn-app-explain-lesson-context = レッスン: {course} · {lesson}
+learn-app-draft-already = この下書きはすでにエディターで開いています。
+learn-app-draft-open = 下書きを開きました: { $type }。保存する前にテキストを確認してください。
+learn-app-draft-choose = テンプレートを選んで下書きを開始してください。
+learn-app-draft-canceled = 下書きをキャンセルしました。以前のエディター内容を復元しました。
+learn-app-title-required = 保存、公開、AI への依頼の前にタイトルを入力してください。
+learn-app-ai-working = AI の提案を作成しています…
+learn-app-ai-review = 提案を確認し、役立つ場合に適用してください。
+learn-app-ai-applied = 提案を下書きに適用しました。保存前に確認してください。
+learn-app-saved-already = この下書きはすでに保存されています。
+learn-app-draft-saved = 下書きを保存しました。編集を続けられます。
+learn-app-published = コンテンツを公開しました。
+learn-app-error-signin = 学習コンテンツを作成または保存するにはサインインしてください。
+learn-app-error-restricted = 学習コンテンツを作成する権限がありません。管理者にアクセスを依頼してください。
+learn-app-error-request = リクエストを完了できませんでした。もう一度お試しください。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = 整列
+notes-list-view = リスト表示
+notes-hide-board = ボードを隠す
+notes-show-board = ボードを表示
+notes-board-hidden = ボードは非表示です。ノートは保存されています。
+notes-chat-task = このノートをタスクの下書きに変換
+notes-chat-question = このノートをタスクの下書きに変換してください。作成前に下書きを見せて確認を求めてください。
+notes-chat-context = ノート: {text}
+notes-save-failed-note = 「{text}」で始まるノートを保存できませんでした。
+notes-save-failed-more = {count} 件のノートに注意が必要です。
+notes-board-view = ボード表示
+notes-undo-ready = 変更を適用しました。元に戻せます。
+notes-undo-done = 変更を元に戻しました。
+notes-undo-empty = 元に戻す変更はありません。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = 目標を具体的なステップに分解するのを手伝ってください。
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = 提案を使用
+learn-app-ai-assist-desc = 確認可能な下書きを開きます。AI アシストを選ぶまで何も送信されません。
+learn-app-document-desc = エディターで空のドキュメント下書きを開きます。
+learn-app-interactive-desc = エディターでインタラクティブ活動の下書きを開きます。
+learn-app-lesson-desc = エディターで空のレッスン下書きを開きます。
+learn-app-quiz-desc = エディターで空のクイズ下書きを開きます。
+learn-app-template-group = コンテンツテンプレート
+learn-app-video-desc = エディターで空の動画下書きを開きます。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = 再開
+timer-skip = スキップ
+timer-skip-title = 次のインターバルへスキップ
+timer-phase-active = 実行中のフェーズ: {mode}
+timer-expected-finish = 終了予定 {time}
+timer-paused-at = 一時停止中、残り {time}
+timer-next-interval = 次のインターバル: {mode}（{minutes} 分）
+timer-mode-keep = 実行を続ける
+timer-mode-switch = 切り替え
+timer-mode-switch-question = {mode} に切り替えますか？「切り替え」を選ぶまで現在の {current} セッションは実行され続けます。
+timer-skipped = スキップしました。実行中のフェーズ: {mode}
+timer-plan-block = 集中ブロックを計画
+timer-plan-title = 集中ブロックを計画
+timer-plan-question = 集中ブロックとその周りの休憩を計画するのを手伝ってください。
+timer-plan-context = {mode} · {minutes} 分
+timer-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて集中ブロックを計画してください。

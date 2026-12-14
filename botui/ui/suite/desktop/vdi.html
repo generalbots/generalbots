@@ -2,6 +2,7 @@
 <link rel="stylesheet" href="/suite/css/common.css">
 <link rel="stylesheet" href="/suite/desktop/desktop.css">
 <link rel="stylesheet" href="/suite/desktop/vdi.css">
+<link rel="stylesheet" href="/suite/css/entity-chat.css">
 <script src="/suite/js/vendor/htmx.min.js"></script>
 
 <div class="vdi-container">
@@ -12,44 +13,79 @@
         <div class="vdi-header-right">
             <span class="session-badge" id="session-count" style="display:none">0</span>
             <span class="connections-badge" id="connections-count">0</span>
-            <button class="btn btn-primary" id="btn-new-connection" data-i18n="vdi-new-connection">+ New Connection</button>
+            <button class="btn btn-primary" id="btn-new-desktop" data-i18n="vdi-new-desktop">New desktop</button>
         </div>
     </header>
 
     <div class="vdi-body" id="vdi-body">
-        <!-- Dashboard view -->
+        <!-- Managed desktops (#3434) -->
         <section class="vdi-dashboard" id="vdi-dashboard">
-            <div class="quick-connect">
-                <input type="text" id="quick-host" class="input-field"
-                       data-i18n-placeholder="vdi-placeholder-quick-connect">
-                <button class="btn btn-primary" id="btn-quick-connect" data-i18n="vdi-connect">Connect</button>
-            </div>
-
-            <div class="connections-grid" id="connections-grid">
-                <div class="connection-card empty-state">
-                    <p data-i18n="vdi-no-connections">No connections yet</p>
+            <div class="vdi-managed-header">
+                <h2 data-i18n="vdi-my-desktops">My desktops</h2>
+                <div class="vdi-managed-controls">
+                    <label class="vdi-auto">
+                        <input type="checkbox" id="managed-auto-connect" checked>
+                        <span data-i18n="vdi-auto-connect">Connect automatically when ready</span>
+                    </label>
+                    <span class="vdi-quota" id="managed-quota"></span>
                 </div>
             </div>
+            <div class="vdi-alert hidden" id="managed-alert" role="alert"></div>
+            <div class="connections-grid" id="managed-grid" aria-busy="false">
+                <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
+            </div>
+        </section>
+
+        <!-- Current sessions (#3500) — separate from saved connections -->
+        <section class="vdi-dashboard vdi-sessions-section" id="vdi-sessions-section" hidden>
+            <div class="vdi-managed-header">
+                <h2 data-i18n="vdi-current-sessions">Current sessions</h2>
+                <span class="vdi-quota" id="vdi-sessions-count" aria-live="polite">0</span>
+            </div>
+            <div class="vdi-session-list" id="vdi-session-list" role="list" aria-live="polite"></div>
+            <div class="vdi-alert hidden" id="vdi-session-confirm" role="alert"></div>
+        </section>
+
+        <section class="vdi-dashboard vdi-saved-section" id="vdi-saved-section">
+
+            <details class="vdi-advanced">
+                <summary data-i18n="vdi-advanced">Advanced — connect to an external VNC/RDP host</summary>
+                <div class="quick-connect">
+                    <input type="text" id="quick-host" class="input-field"
+                           data-i18n-placeholder="vdi-placeholder-quick-connect">
+                    <button class="btn btn-primary" id="btn-quick-connect" data-i18n="vdi-connect">Connect</button>
+                </div>
+                <button class="btn btn-secondary" id="btn-new-connection" data-i18n="vdi-new-connection">+ New Connection</button>
+                <div class="connections-grid" id="connections-grid">
+                    <div class="connection-card empty-state">
+                        <p data-i18n="vdi-no-connections">No connections yet</p>
+                    </div>
+                </div>
+            </details>
         </section>
 
         <!-- Session view -->
         <section class="vdi-session hidden" id="vdi-canvas">
-            <div class="session-toolbar">
+            <div class="session-toolbar" role="toolbar" data-i18n-aria-label="vdi-toolbar">
                 <button class="toolbar-btn" id="btn-fullscreen" title="Fullscreen" data-i18n-title="player-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="player-fullscreen">&#x26F6;</button>
-                <button class="toolbar-btn" id="btn-clipboard" title="Clipboard Sync">&#x1F4CB;</button>
-                <button class="toolbar-btn" id="btn-ctrl-alt-del" title="Ctrl+Alt+Del">CAD</button>
-                <select id="resolution-select" class="toolbar-select">
+                <button class="toolbar-btn" id="btn-keyboard-release" title="Release keyboard" data-i18n-title="vdi-release-keyboard" data-i18n-aria-label="vdi-release-keyboard" aria-label="Release keyboard">&#9099;</button>
+                <button class="toolbar-btn" id="btn-clipboard" title="Clipboard permission" data-i18n-title="vdi-clipboard-permission" data-i18n-aria-label="vdi-clipboard-permission" aria-label="Clipboard permission" aria-pressed="false">&#x1F4CB;</button>
+                <button class="toolbar-btn" id="btn-ctrl-alt-del" title="Ctrl+Alt+Del" data-i18n-title="vdi-cad" data-i18n-aria-label="vdi-cad" aria-label="Ctrl+Alt+Del">CAD</button>
+                <select id="resolution-select" class="toolbar-select" data-i18n-aria-label="vdi-resolution">
                     <option value="auto" data-i18n="chat-model-auto">Auto</option>
                     <option value="1024x768">1024x768</option>
                     <option value="1280x720">1280x720</option>
                     <option value="1920x1080">1920x1080</option>
                 </select>
-                <select id="scaling-select" class="toolbar-select">
+                <select id="scaling-select" class="toolbar-select" data-i18n-aria-label="vdi-scaling">
                     <option value="scale" data-i18n="vdi-fit-to-window">Fit to Window</option>
                     <option value="none" data-i18n="vdi-actual-size">Actual Size</option>
                     <option value="stretch" data-i18n="vdi-stretch">Stretch</option>
                 </select>
-                <button class="btn btn-danger btn-sm" id="btn-disconnect" data-i18n="action-disconnect">Disconnect</button>
+                <span class="toolbar-spacer" aria-hidden="true"></span>
+                <button class="toolbar-btn" id="btn-session-help" data-i18n-title="vdi-help" data-i18n-aria-label="vdi-help">?</button>
+                <button class="btn btn-secondary btn-sm" id="btn-disconnect" data-i18n="action-disconnect">Disconnect</button>
+                <button class="btn btn-danger btn-sm" id="btn-end-session" data-i18n="vdi-end-session">End session</button>
             </div>
             <div class="vnc-canvas-wrapper" id="vnc-container">
                 <canvas id="vnc-canvas"></canvas>
@@ -140,8 +176,57 @@ document.dispatchEvent(new CustomEvent("novnc-ready"));
 </script>
 <script src="/suite/desktop/vendor/novnc-adapter.js"></script>
 <script src="/suite/desktop/desktop.js"></script>
+<!-- New desktop wizard (#3434) -->
+<div class="modal-overlay hidden" id="desktop-wizard-overlay">
+    <div class="modal" id="desktop-wizard" role="dialog" aria-modal="true" aria-labelledby="desktop-wizard-title">
+        <div class="modal-header">
+            <h2 id="desktop-wizard-title" data-i18n="vdi-new-desktop">New desktop</h2>
+            <button class="modal-close" id="btn-wizard-close" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="desktop-name" data-i18n="vdi-desktop-name">Desktop name</label>
+                <input type="text" id="desktop-name" class="input-field" maxlength="60" data-i18n-placeholder="vdi-desktop-name-placeholder">
+            </div>
+            <div class="form-group">
+                <span class="form-label" data-i18n="vdi-profile">Profile</span>
+                <div class="vdi-profile-grid" id="desktop-profile-grid"></div>
+            </div>
+            <div class="vdi-custom hidden" id="desktop-custom">
+                <div class="form-group">
+                    <label for="desktop-cpu" data-i18n="vdi-cpu">vCPU</label>
+                    <input type="number" id="desktop-cpu" class="input-field" min="1" max="8" value="2">
+                </div>
+                <div class="form-group">
+                    <label for="desktop-memory" data-i18n="vdi-memory">RAM (MB)</label>
+                    <input type="number" id="desktop-memory" class="input-field" min="1024" max="16384" step="512" value="4096">
+                </div>
+                <div class="form-group">
+                    <label for="desktop-disk" data-i18n="vdi-disk">Disk (GB)</label>
+                    <input type="number" id="desktop-disk" class="input-field" min="10" max="100" value="20">
+                </div>
+            </div>
+            <p class="vdi-wizard-note" id="desktop-wizard-note" role="status" aria-live="polite"></p>
+            <div class="vdi-progress hidden" id="desktop-progress" role="status" aria-live="polite">
+                <div class="vdi-progress-bar"><span></span></div>
+                <ol class="vdi-progress-steps" id="desktop-progress-steps"></ol>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" id="btn-wizard-cancel" data-i18n="action-cancel">Cancel</button>
+            <button class="btn btn-primary" id="btn-wizard-create" data-i18n="vdi-create-desktop">Create desktop</button>
+        </div>
+    </div>
+</div>
+
 <script src="/suite/desktop/vdi-modules/01_core.js"></script>
 <script src="/suite/desktop/vdi-modules/02_sessions.js"></script>
 <script src="/suite/desktop/vdi-modules/03_public.js"></script>
+<script src="/suite/desktop/vdi-modules/04_managed.js"></script>
+<script src="/suite/desktop/vdi-modules/05_managed_wizard.js"></script>
+<script src="/suite/desktop/vdi-modules/06_session_rail.js"></script>
+<script src="/suite/desktop/vdi-modules/07_surface_controls.js"></script>
 <script src="/suite/desktop/vdi-connection.js"></script>
 <script src="/suite/desktop/vdi-rdp.js"></script>
+<script src="/suite/js/entity-chat.js"></script>
+

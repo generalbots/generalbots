@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/fraud/fraud.css?v=3">
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
+<link rel="stylesheet" href="/suite/fraud/fraud.css?v=4">
   <div class="gb-app" data-gb-app="fraud">
 <header class="header">
     <h1 data-i18n="fraud-engine-title">Motor Anti-Fraude</h1>
@@ -36,6 +37,21 @@
 
   <div class="content">
     <div class="tab-panel active" id="panel-transactions">
+      <section class="fraud-review" aria-labelledby="fraudReviewHeading">
+        <div class="fraud-queue-wrap">
+          <div class="fraud-review-head">
+            <h3 id="fraudReviewHeading" data-i18n="fraud-review-queue-heading">Review queue</h3>
+            <span id="fraudQueueCount" class="fraud-queue-count" role="status" aria-live="polite"></span>
+          </div>
+          <div id="fraudQueue" class="fraud-queue">
+            <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Loading...</div>
+          </div>
+        </div>
+        <div id="fraudDetail" class="fraud-detail" aria-live="polite">
+          <div class="empty-state" data-i18n="fraud-select-flagged">Select a flagged transaction to review its reason and history.</div>
+        </div>
+      </section>
+
       <div class="table-container">
         <div class="table-header">
           <h3 data-i18n="fraud-transactions-heading">Transactions</h3>
@@ -52,6 +68,7 @@
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Loading...</div>
         </div>
       </div>
+      <div id="fraudAssistant"></div>
     </div>
 
     <div class="tab-panel" id="panel-rules">
@@ -165,5 +182,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/suite/fraud/fraud.js?v=2"></script>
+  <script src="/suite/js/entity-chat.js?v=1"></script>
+  <script src="/suite/fraud/fraud-review.js?v=1"></script>
+  <script src="/suite/fraud/fraud.js?v=3"></script>
 </div>

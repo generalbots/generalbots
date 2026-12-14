@@ -12,7 +12,7 @@ use crate::compliance::suppression::hydrate_suppressions;
 use crate::compliance::MarketingChannel;
 use crate::schema::{
     xrm_contacts, marketing_campaign_events, marketing_campaigns, marketing_contacts,
-    marketing_recipients,
+    marketing_recipients, marketing_templates,
 };
 use crate::segment::SUPPRESSED_STATUSES;
 use crate::state::AppState;
@@ -167,13 +167,44 @@ impl CampaignWorker {
             .get()
             .map_err(|e| format!("DB pool error: {e}"))?;
 
-        let campaign: Option<(Option<serde_json::Value>, Option<bigdecimal::BigDecimal>)> =
-            marketing_campaigns::table
-                .filter(marketing_campaigns::id.eq(campaign_id))
-                .select((marketing_campaigns::metrics, marketing_campaigns::budget))
+        let campaign: Option<(
+            Option<serde_json::Value>,
+            Option<bigdecimal::BigDecimal>,
+            Uuid,
+        )> = marketing_campaigns::table
+            .filter(marketing_campaigns::id.eq(campaign_id))
+            .select((
+                marketing_campaigns::metrics,
+                marketing_campaigns::budget,
+                marketing_campaigns::branch_id,
+            ))
+            .first(&mut conn)
+            .optional()
+            .map_err(|e| format!("Query error: {e}"))?;
+
+        // #3614 — a scheduled campaign that references a template sends the
+        // template's current content, not a stale copy. That is exactly why the
+        // template editor previews and confirms the impact list before saving.
+        let campaign_branch_id = campaign
+            .as_ref()
+            .map(|(_, _, branch_id)| *branch_id)
+            .unwrap_or_else(|| self.state.get_scope().1);
+        let template_id = campaign
+            .as_ref()
+            .and_then(|(metrics, _, _)| metrics.as_ref())
+            .and_then(|metrics| metrics.get("template_id"))
+            .and_then(serde_json::Value::as_str)
+            .and_then(|raw| Uuid::parse_str(raw).ok());
+        let template_content: Option<(Option<String>, Option<String>)> = match template_id {
+            Some(template_id) => marketing_templates::table
+                .filter(marketing_templates::id.eq(template_id))
+                .filter(marketing_templates::branch_id.eq(campaign_branch_id))
+                .select((marketing_templates::subject, marketing_templates::body))
                 .first(&mut conn)
                 .optional()
-                .map_err(|e| format!("Query error: {e}"))?;
+                .map_err(|e| format!("Template query error: {e}"))?,
+            None => None,
+        };
 
         // #2536 — load the persisted status, attempt counter and the consent
         // record behind `contact_id` so every send can be gated without a
@@ -248,24 +279,35 @@ impl CampaignWorker {
         let default_metrics = serde_json::json!({});
         let metrics = campaign
             .as_ref()
-            .map(|(m, _)| m.as_ref().unwrap_or(&default_metrics))
+            .map(|(m, _, _)| m.as_ref().unwrap_or(&default_metrics))
             .unwrap_or(&default_metrics);
-        let subject = metrics
+        let stored_subject = metrics
             .get("subject")
             .and_then(|s| s.as_str())
             .unwrap_or("Newsletter")
             .to_string();
-        let raw_body = metrics
+        let stored_body = metrics
             .get("body")
             .and_then(|b| b.as_str())
-            .unwrap_or("Newsletter");
+            .unwrap_or("Newsletter")
+            .to_string();
+        // #3614 — prefer the live template when the campaign still references
+        // one; the campaign's own metrics stay as the fallback for campaigns
+        // that were composed without a template.
+        let (subject, raw_body) = match template_content {
+            Some((template_subject, template_body)) => (
+                template_subject.unwrap_or(stored_subject),
+                template_body.unwrap_or(stored_body),
+            ),
+            None => (stored_subject, stored_body),
+        };
 
         let total = recipients.len() as i32;
         let mut sent = 0;
         let mut failed = 0;
         let mut skipped = 0;
 
-        let (_, branch_id, bot_id) = self.state.get_scope();
+        let (_, _, bot_id) = self.state.get_scope();
         let channel = MarketingChannel::parse(campaign_type).unwrap_or(MarketingChannel::Email);
 
         for (
@@ -294,12 +336,12 @@ impl CampaignWorker {
                 .unwrap_or((None, None));
             let email = recipient_email.as_deref().unwrap_or("");
             let context = SendContext {
-                branch_id,
+                branch_id: campaign_branch_id,
                 bot_id,
                 campaign_id,
                 channel,
                 subject: &subject,
-                body: raw_body,
+                body: raw_body.as_str(),
                 recipient_id: *recipient_id,
                 address: email,
                 name: recipient_name.as_deref().unwrap_or(""),

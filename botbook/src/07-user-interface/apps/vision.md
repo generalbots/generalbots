@@ -13,15 +13,18 @@
 Vision is a suite app in the `ai` category (`botserver/src/apps/registry/entries.rs:129-139`)
 that opens four tabs — OCR, object detection, damage analysis and licence-plate
 recognition (`botui/ui/suite/vision/vision.html:11-14`). Every tab posts the
-same request with a different `kind`, then renders the answer and refreshes the
-history list (`botui/ui/suite/vision/vision.js:131-139,188-201`).
+same request with a different `kind`. The app's own endpoint does not call a
+recognition model: it decodes the upload, measures the bytes and records an
+explicit `unsupported` answer together with that evidence. The app renders the
+evidence and a review list of past runs (`botvision/src/handlers.rs:70-190`,
+`botui/ui/suite/vision/modules/21_vision_evidence.js:186-254`).
 
 Two different pieces of software answer image questions, and they are easy to
 confuse:
 
 | Path | What it is | What it reads |
 |---|---|---|
-| `POST /api/vision/analyze` on **botserver** | the Vision app's own endpoint | records the request in `vision_analysis`; it does not call a model |
+| `POST /api/vision/analyze` on **botserver** | the Vision app's own endpoint | measures the upload and records verifiable evidence in `vision_analysis`; it does not call a model |
 | `POST /api/vision/ocr` on **BotModels** | the OCR service | decodes the upload as an image and runs Tesseract or PaddleOCR-VL |
 
 The document layout parser (`botvision::layout`) is the server-side component
@@ -35,28 +38,38 @@ reaches BotModels over HTTP and is documented in
 
 The four tabs all call the same handler. `image_url` is a data URL built in the
 browser from the selected file; `parameters` carries the tab name and the file
-name (`vision.js:120-139`).
+name (`vision.js:192-263`).
 
 | Tab (`kind`) | Request | What botserver does today |
 |---|---|---|
-| `ocr` | `{"image_url": "data:image/…", "kind": "ocr", "parameters": {"analysis_type": "ocr", "filename": "…"}}` | Inserts a `vision_analysis` row with `status = completed`, `labels = ["detected"]` and `confidence = 0.95` for every image, then echoes those values (`botserver/crates/botvision/src/handlers.rs:38-90`) |
-| `objects` | same body, `kind = "objects"` | same row, same fixed answer |
-| `damage` | same body, `kind = "damage"` | same row, same fixed answer |
-| `plates` | same body, `kind = "plates"` | same row, same fixed answer |
+| `ocr` | `{"image_url": "data:image/…", "kind": "ocr", "parameters": {"analysis_type": "ocr", "filename": "…"}}` | Decodes the bytes, records `status = unsupported` for a readable image, and stores the SHA-256, size, container, dimensions and `engine = none` in `evidence` (`handlers.rs:70-140`, `evidence.rs:67-110`) |
+| `objects` | same body, `kind = "objects"` | same measured evidence, same explicit `unsupported` status |
+| `damage` | same body, `kind = "damage"` | same measured evidence, same explicit `unsupported` status |
+| `plates` | same body, `kind = "plates"` | same measured evidence, same explicit `unsupported` status |
+
+A payload whose magic bytes are not PNG, JPEG, GIF or WEBP is recorded as
+`rejected`; a data URL that cannot be decoded is refused with `400`. The digest,
+size, declared and detected media types, and dimensions are the only fields the
+app treats as facts (`evidence.rs:95-110`). `labels` stays empty and
+`confidence` stays zero; neither is rendered.
 
 Consequences a reader will notice:
 
-- The results panel renders `labels` as one item per label, so the OCR tab shows
-  a single "detected" bar at 95 %, not extracted text
-  (`vision.js:153-186`, `handlers.rs:64-65`).
-- The `vision_analysis` table is a record of what was asked, not of what was
-  recognised. It is per branch: the handler resolves the tenant from the token
-  claim and falls back to the nil UUID (`handlers.rs:15-18,66-79`).
+- The results panel shows the status, a localized explanation and the evidence
+  facts. There are no confidence bars and no stored label is promoted into a
+  finding (`21_vision_evidence.js:130-214`).
+- The `vision_analysis` table records the request and its measured evidence. It
+  is per branch: the handler resolves the tenant from the token claim and falls
+  back to the nil UUID (`handlers.rs:14-17,70-129`).
 - Nothing in this repository implements object detection, damage assessment or
   plate recognition. The tabs exist; the analysis behind them does not.
-- The stub is recorded as a defect in
+- The history panel is the review view: selecting a run reopens its status,
+  evidence and stored image (`vision.js:298-342`, `21_vision_evidence.js:216-254`).
+  A legacy row without evidence renders as "no verifiable evidence recorded",
+  never as its old constant label or confidence.
+- The gap is recorded in
   [Document Processing API](../../08-rest-api-tools/document-processing.md#defects-worth-knowing),
-  so the behaviour above is a known gap, not an undocumented deviation.
+  so the unsupported tabs are a known limitation, not an undocumented deviation.
 
 ---
 
@@ -108,8 +121,8 @@ Routes truly mounted by botserver, read from
 
 | Method | Endpoint | Description | Source |
 |---|---|---|---|
-| POST | `/api/vision/analyze` | Record an analysis request and echo the stored result | `routes.rs:11` |
-| GET | `/api/vision/history` | The caller's 500 newest analysis rows, newest first | `routes.rs:12`, `handlers.rs:92-142` |
+| POST | `/api/vision/analyze` | Measure the upload and answer with its status and evidence | `routes.rs:11` |
+| GET | `/api/vision/history` | The caller's 500 newest analysis rows, newest first, with evidence | `routes.rs:12`, `handlers.rs:142-190` |
 | POST | `/api/vision/layout/parse` | Parse one document and answer with its full layout | `routes.rs:18-22` |
 | POST | `/api/vision/layout` | Queue a multi-page scan and answer `202` with a job id | `routes.rs:13-17` |
 | GET | `/api/vision/layout/jobs` | The caller's recent layout jobs | `routes.rs:23-26` |

@@ -44,6 +44,27 @@
                 </svg>
                 <span data-i18n="calendar-new-event">New Event</span>
             </button>
+            <!-- #3510 — "Find a time": shared free-slot search across the
+                 calendars visible to the caller. -->
+            <button
+                type="button"
+                class="btn-quiet-full"
+                id="calendar-find-slot"
+            >
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                </svg>
+                <span data-i18n="calendar-find-slot">Find a time</span>
+            </button>
         </div>
 
         <!-- Mini Calendar -->
@@ -390,7 +411,58 @@
                     <div class="popup-rsvp" id="popup-rsvp" hidden></div>
                     <span class="popup-rsvp-status" id="popup-rsvp-status"
                         role="status" aria-live="polite"></span>
+                    <!-- #3487 — hand the guest list to Mail; sending stays in Mail. -->
+                    <button type="button" class="btn-sm" id="popup-email-guests" hidden
+                        data-i18n-title="contacts-action-send-email"
+                        data-i18n-aria-label="contacts-action-send-email">
+                        <span data-i18n="contacts-action-send-email">Send Email</span>
+                    </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- #3510 — shared free-slot search across the calendars on screen. -->
+    <div id="calendar-free-slot-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="free-slot-title">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="free-slot-title" data-i18n="calendar-free-slot-title">Find a shared free slot</h3>
+                <button type="button" class="btn-icon" data-free-slot-close data-i18n-title="action-close" data-i18n-aria-label="action-close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="free-slot-form" novalidate>
+                    <p id="free-slot-window" class="free-slot-window" data-i18n="calendar-free-slot-window">Searching this period</p>
+                    <fieldset class="form-group free-slot-fieldset">
+                        <legend data-i18n="calendar-free-slot-calendars">Calendars</legend>
+                        <div id="free-slot-calendars" class="free-slot-calendars" role="group" data-i18n-aria-label="calendar-free-slot-calendars"></div>
+                    </fieldset>
+                    <div class="form-row free-slot-row">
+                        <div class="form-group">
+                            <label for="free-slot-duration" data-i18n="calendar-free-slot-duration">Duration (minutes)</label>
+                            <input type="number" id="free-slot-duration" min="1" max="1440" step="15" value="30" />
+                        </div>
+                        <div class="form-group">
+                            <label for="free-slot-day-start" data-i18n="calendar-free-slot-day-start">Earliest</label>
+                            <input type="time" id="free-slot-day-start" value="09:00" />
+                        </div>
+                        <div class="form-group">
+                            <label for="free-slot-day-end" data-i18n="calendar-free-slot-day-end">Latest</label>
+                            <input type="time" id="free-slot-day-end" value="18:00" />
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn-secondary" data-free-slot-close data-i18n="action-cancel">Cancel</button>
+                        <button type="submit" class="btn-primary" data-i18n="calendar-free-slot-search">Find slots</button>
+                    </div>
+                    <p id="free-slot-status" class="free-slot-status" role="status" aria-live="polite"></p>
+                    <ul id="free-slot-results" class="free-slot-results" aria-live="polite"></ul>
+                    <p id="free-slot-busy" class="free-slot-busy" hidden></p>
+                </form>
             </div>
         </div>
     </div>
@@ -469,6 +541,58 @@
 </div>
 
 
+<div id="calendar-quick-create" class="calendar-quick-create hidden" role="dialog" aria-labelledby="quick-create-heading">
+    <h3 id="quick-create-heading" data-i18n="calendar-quick-create-title">New event</h3>
+    <form id="quick-create-form">
+        <input type="text" id="quick-create-title" class="input-title" required
+               data-i18n-placeholder="calendar-event-title" placeholder="Add title">
+        <div class="quick-create-times">
+            <label><span data-i18n="calendar-event-start">Start</span>
+                <input type="datetime-local" id="quick-create-start" required>
+            </label>
+            <label><span data-i18n="calendar-event-end">End</span>
+                <input type="datetime-local" id="quick-create-end" required>
+            </label>
+        </div>
+        <div class="form-group">
+            <label data-i18n="nav-calendar">Calendar</label>
+            <select name="calendar_id">
+                <option value="" data-i18n="calendar-default-calendar">Default Calendar</option>
+            </select>
+        </div>
+        <div class="form-actions">
+            <button type="button" id="quick-create-cancel" class="btn-secondary" data-i18n="action-cancel">Cancel</button>
+            <button type="submit" class="btn-primary" data-i18n="calendar-save-event">Save Event</button>
+        </div>
+        <p id="quick-create-status" class="quick-create-status" role="status" aria-live="polite"></p>
+    </form>
+</div>
+
+<div id="calendar-notify-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="calendar-notify-title">
+    <div class="modal-content modal-sm">
+        <div class="modal-header">
+            <h3 id="calendar-notify-title" data-i18n="calendar-notify-title">Notify guests?</h3>
+        </div>
+        <div class="modal-body">
+            <p id="calendar-notify-message"></p>
+            <label class="checkbox-label">
+                <input type="checkbox" id="calendar-notify-remember">
+                <span data-i18n="calendar-notify-remember">Remember my choice for this account</span>
+            </label>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn-secondary" data-notify-choice="cancel" data-i18n="action-cancel">Cancel</button>
+            <button type="button" class="btn-secondary" data-notify-choice="never" data-i18n="calendar-notify-never">Don't send</button>
+            <button type="button" class="btn-primary" data-notify-choice="always" data-i18n="calendar-notify-send">Send</button>
+        </div>
+    </div>
+</div>
+
+<div id="calendar-toast" class="calendar-toast hidden" role="status" aria-live="polite"></div>
+<!-- #3510 — live clash preview while a chip or range is dragged. -->
+<div id="calendar-conflict-preview" class="calendar-conflict-preview hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="calendar-a11y-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="calendar-loading">Loading calendar…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="calendar-unavailable">Calendar unavailable</span></div>
 <script src="/suite/calendar/calendar-templates.js?v=2"></script>
@@ -482,6 +606,12 @@
 <script src="/suite/calendar/modules/06_links.js?v=1"></script>
 <script src="/suite/calendar/modules/07_ical.js?v=1"></script>
 <script src="/suite/calendar/modules/08_attendee_contacts.js?v=1"></script>
+<script src="/suite/calendar/modules/09_event_email.js?v=1"></script>
+<script src="/suite/calendar/modules/calendar-direct.js?v=3"></script>
+<script src="/suite/calendar/modules/09_conflict_preview.js?v=1"></script>
+<script src="/suite/calendar/modules/09_free_slots.js?v=1"></script>
+<script src="/suite/calendar/modules/10_calendar_persist.js?v=1"></script>
+<script src="/suite/calendar/modules/calendar-invite-prompt.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

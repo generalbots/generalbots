@@ -292,6 +292,25 @@ pub fn scan_html(html: &str) -> Vec<Field> {
     fields
 }
 
+/// Selector for the form's primary submit control.
+///
+/// The autopilot never clicks it: the executor returns it so a reviewer can
+/// submit in the visible Browser tab after an explicit confirmation. Only an
+/// explicit `submit` control is used, never a generic button, so a "Cancel" or
+/// navigation button can never be mistaken for submission.
+pub fn submit_selector(html: &str) -> Option<String> {
+    let document = Html::parse_document(html);
+    for pattern in ["button[type=\"submit\"]", "input[type=\"submit\"]"] {
+        let Some(selector) = selector(pattern) else {
+            continue;
+        };
+        if let Some(element) = document.select(&selector).next() {
+            return Some(selector_path(&element));
+        }
+    }
+    None
+}
+
 fn private_host(host: &str) -> bool {
     let host = host
         .trim_matches(|character| character == '[' || character == ']')

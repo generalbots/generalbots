@@ -41,10 +41,10 @@ llm-tools.gbai/
 
 ### 1. Tool Registration
 
-In `start.bas`, tools are registered with `ADD TOOL`:
+In `start.bas`, tools are registered with `USE TOOL`:
 
 ```basic
-ADD TOOL "get-price"
+USE TOOL "get-price"
 
 USE KB "products.gbkb"
 
@@ -225,17 +225,17 @@ RETURN result
 ### Single Tool
 
 ```basic
-ADD TOOL "get-price"
+USE TOOL "get-price"
 ```
 
 ### Multiple Tools
 
 ```basic
-ADD TOOL "get-price"
-ADD TOOL "check-inventory"
-ADD TOOL "lookup-customer"
-ADD TOOL "calculate-discount"
-ADD TOOL "send-notification"
+USE TOOL "get-price"
+USE TOOL "check-inventory"
+USE TOOL "lookup-customer"
+USE TOOL "calculate-discount"
+USE TOOL "send-notification"
 ```
 
 ### Conditional Tools
@@ -243,12 +243,12 @@ ADD TOOL "send-notification"
 ```basic
 user_role = GET SESSION "user_role"
 
-ADD TOOL "get-price"
-ADD TOOL "check-inventory"
+USE TOOL "get-price"
+USE TOOL "check-inventory"
 
 IF user_role = "admin" THEN
-    ADD TOOL "update-price"
-    ADD TOOL "delete-product"
+    USE TOOL "update-price"
+    USE TOOL "delete-product"
 END IF
 ```
 

@@ -49,26 +49,73 @@ pub async fn save_draft(
     let Ok(user_id) = extract_user_from_session(&headers) else {
         return Err(EmailError("Authentication required".to_string()));
     };
-    let draft_id = Uuid::new_v4();
+
+    // The composer posts `body_html`; older callers post `body`. Accept both
+    // and keep one canonical body so Save Draft never answers 422 for the
+    // field name the UI actually sends.
+    let body = request.body_combined();
+    let subject = request.subject.unwrap_or_default();
+    let to = request.to;
+    let cc = request.cc;
+    let bcc = request.bcc;
+    let attachments = request
+        .attachments
+        .unwrap_or_else(|| serde_json::json!([]));
+    // A draft that is saved again updates its own row. Generating a new id on
+    // every Ctrl+S filled the Drafts folder with identical copies.
+    let requested_id = match request.draft_id.as_deref() {
+        Some(raw) => Some(
+            Uuid::parse_str(raw).map_err(|_| EmailError("Invalid draft ID".to_string()))?,
+        ),
+        None => None,
+    };
+    let draft_id = requested_id.unwrap_or_else(Uuid::new_v4);
 
     let pool = state.pool.clone();
     tokio::task::spawn_blocking(move || {
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
 
-        diesel::sql_query(
-            "INSERT INTO email_drafts (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"
-        )
+        if requested_id.is_some() {
+            let affected = diesel::sql_query(
+                "UPDATE email_drafts SET \
+                 to_address = $2, cc_address = $3, bcc_address = $4, subject = $5, \
+                 body = $6, attachments = $7, updated_at = NOW() \
+                 WHERE id = $1 AND user_id = $8 AND account_id = $9",
+            )
             .bind::<diesel::sql_types::Uuid, _>(draft_id)
+            .bind::<diesel::sql_types::Text, _>(&to)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(cc.as_deref())
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(bcc.as_deref())
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(subject.as_str()))
+            .bind::<diesel::sql_types::Text, _>(&body)
+            .bind::<diesel::sql_types::Jsonb, _>(&attachments)
             .bind::<diesel::sql_types::Uuid, _>(user_id)
             .bind::<diesel::sql_types::Uuid, _>(account_uuid)
-            .bind::<diesel::sql_types::Text, _>(&request.to)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(request.cc.as_ref())
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(request.bcc.as_ref())
-            .bind::<diesel::sql_types::Text, _>(&request.subject)
-            .bind::<diesel::sql_types::Text, _>(&request.body)
             .execute(&mut db_conn)
-            .map_err(|e| format!("Failed to save draft: {e}"))?;
+            .map_err(|e| format!("Failed to update draft: {e}"))?;
+
+            if affected == 0 {
+                return Err("Draft not found or access denied".to_string());
+            }
+            return Ok::<_, String>(());
+        }
+
+        diesel::sql_query(
+            "INSERT INTO email_drafts \
+             (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body, attachments) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(draft_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .bind::<diesel::sql_types::Uuid, _>(account_uuid)
+        .bind::<diesel::sql_types::Text, _>(&to)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(cc.as_deref())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(bcc.as_deref())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(subject.as_str()))
+        .bind::<diesel::sql_types::Text, _>(&body)
+        .bind::<diesel::sql_types::Jsonb, _>(&attachments)
+        .execute(&mut db_conn)
+        .map_err(|e| format!("Failed to save draft: {e}"))?;
 
         Ok::<_, String>(())
     })

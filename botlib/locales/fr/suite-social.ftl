@@ -39,3 +39,11 @@ social-analytics-likes = J'aime
 
 # semantic i18n key (#2542)
 social-analytics-shares = Partages
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = Aidez-moi à améliorer cette publication
+social-refine-hint = Sélectionnez une partie du brouillon, ou utilisez-le en entier, pour demander à Chat une révision privée.
+social-refine-empty = Rédigez un brouillon avant de demander à Chat de l’améliorer.
+social-refine-context = Brouillon de publication pour {community} ({audience}) : {excerpt}
+social-refine-private = Chat garde cette révision privée. Rien n’est publié tant que vous ne publiez pas.
+social-publish-hint = Publier (Ctrl+Entrée)

@@ -1,0 +1,91 @@
+/* #3490 — anchored Ask-about quote chip and touch/keyboard message actions. */
+#chat-app .gb-chat-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  margin: 0 var(--id-space-3) var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-accent);
+  border-left-width: 3px;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-size: var(--id-text-xs);
+}
+#chat-app .gb-chat-ask[hidden] { display: none; }
+#chat-app .gb-chat-ask-mark {
+  font-size: var(--id-text-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+#chat-app .gb-chat-ask-text {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chat-app .gb-chat-ask-audience {
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--id-muted);
+}
+#chat-app .gb-chat-ask button {
+  appearance: none;
+  min-height: 28px;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-accent);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-accent-text);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+#chat-app .gb-chat-ask button:hover,
+#chat-app .gb-chat-ask button:focus-visible {
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+#chat-app .gb-chat-ask-remove {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--id-muted) !important;
+  font-size: var(--id-text-md) !important;
+}
+#chat-app .gb-chat-ask.is-error .gb-chat-ask-text { color: var(--id-danger-text); }
+
+/* Long press, keyboard focus and the message menu all reveal the same bar. */
+#chat-app .message.gb-actions-open .message-actions,
+#chat-app .message:focus .message-actions,
+#chat-app .message-actions:focus-within {
+  opacity: 1;
+  visibility: visible;
+}
+#chat-app .message:focus { outline: none; box-shadow: var(--id-focus); border-radius: var(--id-radius-sm); }
+
+#chat-app .message.gb-chat-ask-anchor {
+  animation: gb-chat-ask-flash 1.6s ease;
+}
+@keyframes gb-chat-ask-flash {
+  0%, 100% { box-shadow: none; }
+  30% { box-shadow: 0 0 0 3px var(--id-accent-soft); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #chat-app .message.gb-chat-ask-anchor { animation: none; }
+  @keyframes gb-chat-ask-flash { 0%, 100% { box-shadow: none; } }
+}
+
+@media (max-width: 639px) {
+  #chat-app .gb-chat-ask {
+    margin: 0 var(--id-space-2) var(--id-space-2);
+  }
+  #chat-app .gb-chat-ask-text { flex-basis: 100%; }
+}

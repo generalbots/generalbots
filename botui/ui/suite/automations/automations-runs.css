@@ -1,0 +1,136 @@
+/* #3489 — run history beside the workflow and the local-only run preview. */
+.auto-run-inspector {
+  position: fixed;
+  top: var(--id-space-6);
+  right: var(--id-space-4);
+  bottom: var(--id-space-4);
+  z-index: var(--z-popover, 1100);
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  width: min(400px, calc(100vw - var(--id-space-6)));
+  overflow: auto;
+  padding: var(--id-space-4);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  box-shadow: var(--id-shadow-float);
+}
+.auto-run-inspector[hidden] { display: none; }
+.auto-run-inspector-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+}
+.auto-run-inspector-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-width: 0;
+}
+.auto-run-inspector-title {
+  margin: 0;
+  font-size: var(--id-text-md);
+  overflow-wrap: anywhere;
+}
+.auto-run-badge {
+  padding: 1px 8px;
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  color: var(--id-muted);
+  font-size: var(--id-text-2xs, 10px);
+  text-transform: lowercase;
+}
+.auto-run-badge.failed, .auto-run-badge.error { background: color-mix(in srgb, var(--id-danger) 12%, transparent); color: var(--id-danger-text); }
+.auto-run-badge.completed, .auto-run-badge.ok { background: color-mix(in srgb, var(--id-success) 12%, transparent); color: var(--id-success-text); }
+.auto-run-badge.running { background: var(--id-accent-soft); color: var(--id-accent-text); }
+.auto-run-inspector-duration { color: var(--id-muted); font-size: var(--id-text-xs); }
+.auto-run-inspector-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--id-muted);
+  font-size: var(--id-text-2xs, 10px);
+  overflow-wrap: anywhere;
+}
+.auto-run-preview-note {
+  margin: 0;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-accent);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-size: var(--id-text-xs);
+}
+.auto-run-section-title {
+  margin: var(--id-space-2) 0 0;
+  font-size: var(--id-text-xs);
+  font-weight: 700;
+}
+.auto-run-path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+}
+.auto-run-node {
+  display: flex;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border-radius: var(--id-radius-sm);
+}
+.auto-run-node:focus-visible,
+.auto-run-node:hover { background: var(--id-fill); outline: none; }
+.auto-run-node-mark {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--id-line);
+}
+.auto-run-node.ok .auto-run-node-mark { background: var(--id-success); }
+.auto-run-node.error .auto-run-node-mark { background: var(--id-danger); }
+.auto-run-node.skipped .auto-run-node-mark { background: var(--id-warn); }
+.auto-run-node-body { flex: 1; min-width: 0; }
+.auto-run-node-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); }
+.auto-run-node-name { font-size: var(--id-text-xs); font-weight: 600; overflow-wrap: anywhere; }
+.auto-run-node-status { color: var(--id-muted); font-size: var(--id-text-2xs, 10px); }
+.auto-run-node-time,
+.auto-run-node-tokens { margin-left: auto; color: var(--id-muted); font-size: var(--id-text-2xs, 10px); }
+.auto-run-node-error summary { color: var(--id-danger-text); font-size: var(--id-text-2xs, 10px); cursor: pointer; }
+.auto-run-node-error p {
+  margin: 4px 0 0;
+  color: var(--id-danger-text);
+  font-size: var(--id-text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.auto-run-effects { margin: 0; padding-left: var(--id-space-4); font-size: var(--id-text-xs); }
+.auto-run-effects li { overflow-wrap: anywhere; }
+.auto-run-empty { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); }
+.auto-run-inspector-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2); margin-top: var(--id-space-2); }
+.auto-run-retry-note { margin: 0; color: var(--id-muted); font-size: var(--id-text-2xs, 10px); line-height: 1.45; }
+.auto-run-inspector-status { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); }
+.auto-run-card.selected {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .auto-run-inspector {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    border-radius: 0;
+  }
+}
+@media (max-width: 900px) and (min-width: 640px) {
+  .auto-run-inspector { top: var(--id-space-4); width: min(360px, 60vw); }
+}

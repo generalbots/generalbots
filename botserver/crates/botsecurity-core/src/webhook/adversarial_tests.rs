@@ -29,11 +29,7 @@ fn the_signature_matches_the_rfc_4231_vectors() {
 
     // RFC 4231 case 2: key = "Jefe", data = "what do ya want for nothing?".
     assert_eq!(
-        manager().sign_payload(
-            "what do ya want for nothing?",
-            "Jefe",
-            at(1_700_000_000)
-        ),
+        manager().sign_payload("what do ya want for nothing?", "Jefe", at(1_700_000_000)),
         "v1=1cdd0650c8be1cb0974b1788d458b1e781206cfef59b85faafc582d2e182c57e"
     );
 }
@@ -80,11 +76,13 @@ async fn a_fresh_signature_is_valid_exactly_once() {
     let ts = timestamp.timestamp().to_string();
 
     assert!(matches!(
-        m.verify_signature("{\"a\":1}", &header, &ts, "secret").await,
+        m.verify_signature("{\"a\":1}", &header, &ts, "secret")
+            .await,
         SignatureValidation::Valid
     ));
     assert!(matches!(
-        m.verify_signature("{\"a\":1}", &header, &ts, "secret").await,
+        m.verify_signature("{\"a\":1}", &header, &ts, "secret")
+            .await,
         SignatureValidation::Replayed
     ));
 }
@@ -195,7 +193,8 @@ async fn a_signature_replayed_under_a_different_timestamp_is_invalid() {
     let other_ts = (timestamp.timestamp() - 5).to_string();
 
     assert!(matches!(
-        m.verify_signature("body", &header, &other_ts, "secret").await,
+        m.verify_signature("body", &header, &other_ts, "secret")
+            .await,
         SignatureValidation::Invalid
     ));
 }
@@ -208,10 +207,7 @@ fn the_created_header_carries_the_version_and_matching_timestamp() {
     assert!(signature.starts_with("v1="));
 
     let parsed: i64 = ts.parse().expect("timestamp");
-    assert_eq!(
-        signature,
-        m.sign_payload("payload", "secret", at(parsed))
-    );
+    assert_eq!(signature, m.sign_payload("payload", "secret", at(parsed)));
 }
 
 #[test]

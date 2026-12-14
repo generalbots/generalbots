@@ -29,7 +29,12 @@ impl VMetering {
     /// #769 — Pending VM hours for a running VM: elapsed hours capped to the
     /// metering window, minus what this environment already recorded in that
     /// window. Idempotent under repeated sampling.
-    fn pending_vm_hours(&self, project_id: Uuid, env: &str, vm_created_at: DateTime<Utc>) -> Result<f64, String> {
+    fn pending_vm_hours(
+        &self,
+        project_id: Uuid,
+        env: &str,
+        vm_created_at: DateTime<Utc>,
+    ) -> Result<f64, String> {
         let mut conn = self.conn()?;
         let window = Self::window_seconds();
         let elapsed = (Utc::now() - vm_created_at).num_seconds().max(0) as f64 / 3600.0;
@@ -80,7 +85,9 @@ impl VMetering {
             if pending <= 0.001 {
                 continue;
             }
-            if let Err(e) = self.add_for_project(vm.project_id, &vm.env, MeterKind::VmHours, pending) {
+            if let Err(e) =
+                self.add_for_project(vm.project_id, &vm.env, MeterKind::VmHours, pending)
+            {
                 log::warn!("metering sampler accrual failed: {e}");
             }
         }

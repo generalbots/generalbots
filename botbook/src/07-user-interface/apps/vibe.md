@@ -17,6 +17,25 @@
 
 Vibe is the integrated development environment inside General Bots Suite. Describe what you want to build in plain language and Mantis AI agents generate task nodes, write code, run commands, and deploy — all from a single interface.
 
+### Project context, Review and Run
+
+The run controls keep the active project, branch and editor file visible. A
+quick project switcher next to Run mirrors the project navigator. **Run project**
+opens the development runtime; **Deploy** stays a separate command and first
+asks for an explicit confirmation inline — it never opens a blocking browser
+dialog.
+
+The Run Dock carries a **Review changes** split view built from
+`GET /api/git/status` and `GET /api/git/diff/:file`. **Previous change** and
+**Next change** move through the diff; collapsing the pane keeps its scroll
+position and returns focus to the toggle. The **Output** pane is collapsible and
+mirrors the current run card and last runner-log lines.
+
+Switching projects during a slow run keeps that run's output with its own
+project: the run archive snapshots the run card and events before the switch and
+restores them when the project is selected again. A failed or cancelled run
+shows an inline recovery bar offering **Retry** and **Open log**.
+
 ---
 
 ## Features
@@ -141,6 +160,11 @@ Projects live in the `vibe_projects` table (migration `6.5.49-vibe-projects`), r
 | `DELETE` | `/api/vibe/projects/:project_id` | Delete a project |
 
 Payload is a free-form JSONB pragma used by agents (deploy hints, hooks, manifest).
+
+Discovery failures are explicit (#3457): a 401 shows a sign-in action, any other
+403/503/malformed response shows Retry, and the last confirmed project selection
+is kept. Only an HTTP 200 with `projects: []` shows the "create your first
+project" prompt.
 
 ### Run API (agent runs)
 

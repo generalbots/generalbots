@@ -1,5 +1,7 @@
 pub mod bot_scripts;
 
+// #3576 — one bounded, fail-closed gate for Docs/Slides/Sheets/Drive imports.
+pub mod document_import;
 pub mod document_processing;
 pub mod drive_files;
 pub mod drive_handlers;

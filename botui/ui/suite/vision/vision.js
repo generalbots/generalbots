@@ -1,243 +1,428 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
-(function() {
-'use strict';
-const API_BASE = '/api/vision';
-let currentTab = 'ocr';
-let selectedFile = null;
+(function () {
+  "use strict";
 
-function escapeHtml(value) {
-  if (window.GBShared && window.GBShared.html && typeof window.GBShared.html.escape === 'function') {
-    return window.GBShared.html.escape(value);
+  var API_BASE = "/api/vision";
+  var state = {
+    tab: "ocr",
+    file: null,
+    previewUrl: null,
+    token: 0,
+    status: "idle",
+    lastData: null,
+    clientDigest: "",
+    reviewId: null,
+    reviewItems: []
+  };
+  var TABS = { ocr: true, objects: true, damage: true, plates: true };
+
+  function t(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
-function clampConfidence(value) {
-  let confidence = Number(value);
-  if (!Number.isFinite(confidence)) confidence = 0;
-  if (confidence > 0 && confidence <= 1) confidence *= 100;
-  if (confidence < 0) confidence = 0;
-  if (confidence > 100) confidence = 100;
-  return confidence;
-}
-
-document.querySelectorAll('.tab').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    tab.classList.add('active');
-    currentTab = tab.dataset.tab;
-  });
-});
-
-function showToast(message, type = 'success') {
-  const toast = document.getElementById('toast');
-  toast.textContent = message;
-  toast.className = `toast ${type} show`;
-  setTimeout(() => toast.classList.remove('show'), 3000);
-}
-
-function getConfidenceClass(conf) {
-  if (conf >= 80) return 'high';
-  if (conf >= 50) return 'medium';
-  return 'low';
-}
-
-function getTabLabel(tab) {
-  const labels = { ocr: 'OCR', objects: 'Detecção de Objetos', damage: 'Análise de Danos', plates: 'Reconhecimento de Placas' };
-  return labels[tab] || tab;
-}
-
-function getTabIcon(tab) {
-  const icons = { ocr: '📝', objects: '🔍', damage: '🔧', plates: '🚗' };
-  return icons[tab] || '📄';
-}
-
-const uploadArea = document.getElementById('uploadArea');
-const fileInput = document.getElementById('fileInput');
-
-uploadArea.addEventListener('click', () => fileInput.click());
-
-uploadArea.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  uploadArea.classList.add('dragover');
-});
-
-uploadArea.addEventListener('dragleave', () => {
-  uploadArea.classList.remove('dragover');
-});
-
-uploadArea.addEventListener('drop', (e) => {
-  e.preventDefault();
-  uploadArea.classList.remove('dragover');
-  const files = e.dataTransfer.files;
-  if (files.length) handleFile(files[0]);
-});
-
-fileInput.addEventListener('change', (e) => {
-  if (e.target.files.length) handleFile(e.target.files[0]);
-});
-
-function t(key, fallback) {
-  return window.gbT ? window.gbT(key, fallback) : fallback;
-}
-
-function handleFile(file) {
-  if (!file.type.startsWith('image/')) {
-    showToast(t('vision-invalid-file-type', 'Invalid file type'), 'error');
-    return;
+  function escapeHtml(value) {
+    if (window.GBShared && window.GBShared.html && typeof window.GBShared.html.escape === "function") {
+      return window.GBShared.html.escape(value);
+    }
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-  if (file.size > 10 * 1024 * 1024) {
-    showToast(t('vision-file-too-large', 'File too large (max. 10MB)'), 'error');
-    return;
+
+  function evidenceModule() {
+    return window.GBVisionEvidence || null;
   }
-  selectedFile = file;
-  analyzeImage(file);
-}
 
-async function analyzeImage(file) {
-  const progressBar = document.getElementById('progressBar');
-  const resultsArea = document.getElementById('resultsArea');
-  const resultsTitle = document.getElementById('resultsTitle');
-  const resultsBody = document.getElementById('resultsBody');
+  function tabLabel(tab) {
+    return evidenceModule() ? evidenceModule().kindLabel(tab) : String(tab || "");
+  }
 
-  progressBar.classList.add('active');
-  resultsArea.style.display = 'grid';
-  resultsTitle.textContent = `${getTabLabel(currentTab)} - Resultados`;
-  resultsBody.innerHTML = '<div class="loading">Analisando imagem...</div>';
+  function showToast(message, type) {
+    var toast = document.getElementById("toast");
+    if (!toast) return;
+    toast.textContent = message;
+    toast.className = "toast " + (type || "success") + " show";
+    setTimeout(function () { toast.classList.remove("show"); }, 3000);
+  }
 
-  let imageUrl;
-  try {
-    imageUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Não foi possível ler a imagem'));
+  function setStatus(status, extra) {
+    state.status = status;
+    var assistant = window.__visionAssistant;
+    if (assistant) {
+      assistant.update({ context: tabLabel(state.tab) + " · " + statusLabel(status, extra) });
+    }
+  }
+
+  function statusLabel(status, extra) {
+    var label = evidenceModule() ? evidenceModule().statusLabel(status) : String(status || "");
+    return extra ? label + " · " + extra : label;
+  }
+
+  function resultOptions() {
+    var data = state.lastData;
+    return {
+      digestMatch: evidenceModule()
+        ? evidenceModule().digestMatch(state.clientDigest, data && data.evidence && data.evidence.sha256)
+        : "unknown"
+    };
+  }
+
+  function renderResults(data, options) {
+    var body = document.getElementById("resultsBody");
+    if (!body) return;
+    var settings = options || {};
+    if (!settings.fromReview) setStatus(evidenceModule() ? evidenceModule().statusKey(data && data.status) : "unknown");
+    body.innerHTML = evidenceModule()
+      ? evidenceModule().renderAnalysis(data, settings)
+      : '<div class="empty-state" role="status">' + escapeHtml(t("vision-status-unknown", "Not recorded")) + "</div>";
+  }
+
+  function renderFailure(message) {
+    setStatus("failed");
+    var body = document.getElementById("resultsBody");
+    if (!body) return;
+    body.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
+      escapeHtml(message) +
+      ' <button type="button" class="btn btn-sm" id="visionRetry">' +
+      escapeHtml(t("vision-retry", "Retry analysis")) + "</button></div>";
+    var retry = document.getElementById("visionRetry");
+    if (retry) retry.addEventListener("click", function () {
+      if (state.file) analyzeImage(state.file);
+    });
+  }
+
+  function previewNodes() {
+    return {
+      preview: document.getElementById("uploadPreview"),
+      img: document.getElementById("previewImage"),
+      meta: document.getElementById("previewMeta")
+    };
+  }
+
+  function updatePreviewMeta() {
+    var nodes = previewNodes();
+    if (!nodes.meta || !state.file) return;
+    var parts = [tabLabel(state.tab), state.file.name];
+    parts.push(Math.max(1, Math.round(state.file.size / 1024)) + " KB");
+    if (state.clientDigest) {
+      parts.push(t("vision-evidence-sha256", "SHA-256") + " " + state.clientDigest.slice(0, 12));
+    }
+    if (state.lastData && state.lastData.evidence) {
+      var match = evidenceModule()
+        ? evidenceModule().digestMatch(state.clientDigest, state.lastData.evidence.sha256)
+        : "unknown";
+      parts.push(evidenceModule() ? evidenceModule().digestMatchLabel(match) : "");
+    }
+    nodes.meta.textContent = parts.filter(Boolean).join(" · ");
+  }
+
+  function setPreview(file) {
+    var nodes = previewNodes();
+    if (!nodes.preview || !nodes.img) return;
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = URL.createObjectURL(file);
+    nodes.img.src = state.previewUrl;
+    nodes.img.alt = t("vision-uploaded-image", "Uploaded image");
+    nodes.preview.hidden = false;
+    updatePreviewMeta();
+  }
+
+  function setStoredPreview(item) {
+    var nodes = previewNodes();
+    if (!nodes.preview || !nodes.img) return;
+    var url = item && typeof item.image_url === "string" ? item.image_url : "";
+    if (url.indexOf("data:image/") !== 0) {
+      nodes.preview.hidden = true;
+      return;
+    }
+    nodes.img.src = url;
+    nodes.img.alt = t("vision-uploaded-image", "Uploaded image");
+    nodes.preview.hidden = false;
+    if (nodes.meta) {
+      var parts = [tabLabel(item.kind), t("vision-review-recorded", "Recorded run")];
+      if (item.evidence && item.evidence.bytes != null && evidenceModule()) {
+        parts.push(evidenceModule().formatBytes(item.evidence.bytes));
+      }
+      nodes.meta.textContent = parts.join(" · ");
+    }
+  }
+
+  function restorePreview() {
+    var nodes = previewNodes();
+    if (!nodes.preview || !nodes.img) return;
+    if (!state.previewUrl || !state.file) {
+      nodes.preview.hidden = true;
+      return;
+    }
+    nodes.img.src = state.previewUrl;
+    nodes.img.alt = t("vision-uploaded-image", "Uploaded image");
+    nodes.preview.hidden = false;
+    updatePreviewMeta();
+  }
+
+  function readAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || "")); };
+      reader.onerror = function () { reject(new Error(t("vision-read-failed", "Could not read the image"))); };
       reader.readAsDataURL(file);
     });
-  } catch (err) {
-    const msg = err && err.message ? String(err.message) : 'Analysis failed';
-    resultsBody.innerHTML = `<div class="empty-state">${escapeHtml('Error during analysis: ' + msg)}</div>`;
-    showToast(`Analysis error: ${msg}`, 'error');
-    progressBar.classList.remove('active');
-    return;
   }
 
-  try {
-    const resp = await fetch(`${API_BASE}/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        image_url: imageUrl,
-        kind: currentTab,
-        parameters: { analysis_type: currentTab, filename: file.name }
-      })
-    });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    renderResults(data);
-    loadHistory();
-  } catch (err) {
-    const msg = err && err.message ? String(err.message) : 'Analysis failed';
-    resultsBody.innerHTML = `<div class="empty-state">${escapeHtml('Error during analysis: ' + msg)}</div>`;
-    showToast(`Analysis error: ${msg}`, 'error');
-  } finally {
-    progressBar.classList.remove('active');
-  }
-}
-
-function renderResults(data) {
-  const resultsBody = document.getElementById('resultsBody');
-  if (data && data.status === 'unavailable') {
-    resultsBody.innerHTML = '<div class="empty-state">' + escapeHtml(t('vision-analysis-unavailable', 'Analysis is unavailable: no vision model is installed.')) + '</div>';
-    return;
-  }
-  const items = data.results || data.items || data.detections ||
-    (Array.isArray(data.labels) ? data.labels.map(label => ({
-      label,
-      confidence: Number(data.confidence || 0)
-    })) : []);
-
-  if (!items.length) {
-    resultsBody.innerHTML = '<div class="empty-state">' + (typeof window.gbT === "function" ? window.gbT("label-no-results", "No results found") : "No results found") + '</div>';
-    return;
-  }
-
-  resultsBody.innerHTML = items.map(item => {
-    const confidence = clampConfidence(item.confidence != null ? item.confidence : item.confianca);
-    const confClass = getConfidenceClass(confidence);
-    const label = item.label || item.text || item.nome || item.type || item.tipo || 'Item';
-    const details = item.details || item.detalhes || item.bounding_box || '';
-    const detailsText = details ? (typeof details === 'string' ? details : JSON.stringify(details)) : '';
-
-    return `
-      <div class="result-item">
-        <div class="result-label">
-          <span>${escapeHtml(label)}</span>
-          <span class="result-confidence">${confidence.toFixed(1)}%</span>
-        </div>
-        <div class="confidence-bar">
-          <div class="confidence-fill ${confClass}" style="width:${confidence}%"></div>
-        </div>
-        ${detailsText ? `<div class="result-details">${escapeHtml(detailsText)}</div>` : ''}
-      </div>
-    `;
-  }).join('');
-}
-
-async function loadHistory() {
-  const historyList = document.getElementById('historyList');
-  try {
-    const resp = await fetch(`${API_BASE}/history`);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    const items = Array.isArray(data) ? data : (data.items || data.data || []);
-    renderHistory(items);
-  } catch (err) {
-    historyList.innerHTML = '<div class="empty-state">' + (typeof window.gbT === "function" ? window.gbT("vision-history-load-failed", "Could not load history") : "Could not load history") + '</div>';
-  }
-}
-
-function renderHistory(items) {
-  const historyList = document.getElementById('historyList');
-  if (!items.length) {
-    historyList.innerHTML = '<div class="empty-state">' + (typeof window.gbT === "function" ? window.gbT("vision-history-empty", "No history items") : "No history items") + '</div>';
-    return;
-  }
-  historyList.innerHTML = items.map(item => {
-    const type = String(item.analysis_type || item.tipo || currentTab || '');
-    const time = item.created_at || item.timestamp || '';
-    const count = Number(item.results_count || item.total || 0);
-    const safeCount = Number.isFinite(count) && count >= 0 ? count : 0;
-    let timeStr = '-';
-    if (time) {
-      const d = new Date(time);
-      timeStr = isNaN(d.getTime()) ? String(time) : gbFormatDateTime(d);
+  function digestOf(file) {
+    var module = evidenceModule();
+    if (!module || typeof module.sha256Hex !== "function") return Promise.resolve("");
+    if (file && typeof file.arrayBuffer === "function") {
+      return file.arrayBuffer()
+        .then(function (buffer) { return module.sha256Hex(buffer); })
+        .catch(function () { return ""; });
     }
+    return new Promise(function (resolve) {
+      try {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(reader.result || null); };
+        reader.onerror = function () { resolve(null); };
+        reader.readAsArrayBuffer(file);
+      } catch (error) {
+        resolve(null);
+      }
+    }).then(function (buffer) { return buffer ? module.sha256Hex(buffer) : ""; });
+  }
 
-    return `
-      <div class="history-item">
-        <div class="history-thumb">${escapeHtml(getTabIcon(type))}</div>
-        <div class="history-info">
-          <div class="history-type">${escapeHtml(getTabLabel(type))}</div>
-          <div class="history-time">${escapeHtml(timeStr)}</div>
-          <div class="history-count">${escapeHtml(String(safeCount))} result(s)</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
+  async function analyzeImage(file) {
+    var progressBar = document.getElementById("progressBar");
+    var resultsArea = document.getElementById("resultsArea");
+    var resultsTitle = document.getElementById("resultsTitle");
+    var resultsBody = document.getElementById("resultsBody");
+    var back = document.getElementById("btnBackToUpload");
+    var token = ++state.token;
+    state.file = file;
+    state.lastData = null;
+    state.clientDigest = "";
+    state.reviewId = null;
+    if (back) back.hidden = true;
+    setPreview(file);
+    if (resultsArea) resultsArea.style.display = "grid";
+    if (progressBar) progressBar.classList.add("active");
+    if (resultsTitle) resultsTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
+    if (resultsBody) resultsBody.innerHTML = '<div class="loading" role="status" aria-live="polite">' +
+      escapeHtml(t("vision-analyzing", "Analyzing image…")) + "</div>";
+    setStatus("checking");
 
-document.getElementById('btnClearResults').addEventListener('click', () => {
-  document.getElementById('resultsBody').innerHTML = '<div class="empty-state">' + (typeof window.gbT === "function" ? window.gbT("vision-upload-prompt", "Upload an image to analyze") : "Upload an image to analyze") + '</div>';
-  document.getElementById('resultsArea').style.display = 'none';
-  selectedFile = null;
-  fileInput.value = '';
-});
+    var imageUrl;
+    try {
+      imageUrl = await readAsDataUrl(file);
+      if (token !== state.token) return;
+      state.clientDigest = await digestOf(file);
+      if (token !== state.token) return;
+      updatePreviewMeta();
+    } catch (error) {
+      if (token === state.token) renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
+      if (progressBar) progressBar.classList.remove("active");
+      return;
+    }
+    if (token !== state.token) return;
 
-loadHistory();
+    try {
+      var response = await fetch(API_BASE + "/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_url: imageUrl,
+          kind: state.tab,
+          parameters: { analysis_type: state.tab, filename: file.name }
+        })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var data = await response.json();
+      if (token !== state.token) return;
+      state.lastData = data;
+      renderResults(data, resultOptions());
+      loadHistory();
+    } catch (error) {
+      if (token !== state.token) return;
+      renderFailure(t("vision-analysis-failed", "Analysis failed") + ": " + (error.message || ""));
+      showToast(t("vision-analysis-failed", "Analysis failed"), "error");
+    } finally {
+      if (token === state.token && progressBar) progressBar.classList.remove("active");
+    }
+  }
+
+  function validFile(file) {
+    if (!file || !file.type || file.type.indexOf("image/") !== 0) {
+      showToast(t("vision-invalid-file-type", "Invalid file type"), "error");
+      return false;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast(t("vision-file-too-large", "File too large (max. 10 MB)"), "error");
+      return false;
+    }
+    return true;
+  }
+
+  function handleFile(file) {
+    if (validFile(file)) analyzeImage(file);
+  }
+
+  async function loadHistory() {
+    var historyList = document.getElementById("historyList");
+    if (!historyList) return;
+    try {
+      var response = await fetch(API_BASE + "/history");
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var data = await response.json();
+      var items = Array.isArray(data) ? data : (data.items || data.data || []);
+      state.reviewItems = Array.isArray(items) ? items : [];
+      if (state.reviewId && !state.reviewItems.some(function (item) {
+        return String(item.id) === String(state.reviewId);
+      })) {
+        state.reviewId = null;
+        var back = document.getElementById("btnBackToUpload");
+        if (back) back.hidden = true;
+      }
+      renderHistory();
+    } catch (error) {
+      historyList.innerHTML = '<div class="empty-state">' +
+        escapeHtml(t("vision-history-load-failed", "Could not load history")) + "</div>";
+    }
+  }
+
+  function renderHistory() {
+    var historyList = document.getElementById("historyList");
+    if (!historyList) return;
+    historyList.innerHTML = evidenceModule()
+      ? evidenceModule().renderHistory(state.reviewItems, { selectedId: state.reviewId })
+      : "";
+  }
+
+  function selectReview(id) {
+    var item = state.reviewItems.filter(function (entry) {
+      return String(entry.id) === String(id);
+    })[0];
+    if (!item) return;
+    state.reviewId = item.id;
+    renderHistory();
+    var resultsArea = document.getElementById("resultsArea");
+    var resultsTitle = document.getElementById("resultsTitle");
+    var back = document.getElementById("btnBackToUpload");
+    if (resultsArea) resultsArea.style.display = "grid";
+    if (resultsTitle) {
+      resultsTitle.textContent = tabLabel(item.kind) + " · " + t("vision-review-heading", "Review");
+    }
+    if (back) back.hidden = false;
+    renderResults(item, { fromReview: true });
+    setStoredPreview(item);
+  }
+
+  function restoreCurrent() {
+    state.reviewId = null;
+    renderHistory();
+    var back = document.getElementById("btnBackToUpload");
+    if (back) back.hidden = true;
+    if (state.lastData) {
+      var resultsTitle = document.getElementById("resultsTitle");
+      if (resultsTitle) resultsTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
+      renderResults(state.lastData, resultOptions());
+      restorePreview();
+      return;
+    }
+    var resultsArea = document.getElementById("resultsArea");
+    var resultsBody = document.getElementById("resultsBody");
+    if (resultsBody) {
+      resultsBody.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
+        escapeHtml(t("vision-upload-prompt", "Upload an image to analyze")) + "</div>";
+    }
+    if (resultsArea) resultsArea.style.display = "none";
+    var preview = previewNodes().preview;
+    if (preview) preview.hidden = true;
+  }
+
+  var uploadArea = document.getElementById("uploadArea");
+  var fileInput = document.getElementById("fileInput");
+  if (uploadArea && fileInput) {
+    uploadArea.addEventListener("click", function () { fileInput.click(); });
+    uploadArea.addEventListener("dragover", function (event) {
+      event.preventDefault();
+      uploadArea.classList.add("dragover");
+    });
+    uploadArea.addEventListener("dragleave", function () { uploadArea.classList.remove("dragover"); });
+    uploadArea.addEventListener("drop", function (event) {
+      event.preventDefault();
+      uploadArea.classList.remove("dragover");
+      if (event.dataTransfer.files.length) handleFile(event.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", function (event) {
+      if (event.target.files.length) handleFile(event.target.files[0]);
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      if (!TABS[tab.dataset.tab]) return;
+      document.querySelectorAll(".tab").forEach(function (other) {
+        other.classList.remove("active");
+        other.setAttribute("aria-selected", "false");
+      });
+      tab.classList.add("active");
+      tab.setAttribute("aria-selected", "true");
+      state.tab = tab.dataset.tab;
+      if (state.status !== "idle") setStatus(state.status);
+    });
+  });
+
+  var historyList = document.getElementById("historyList");
+  if (historyList) {
+    historyList.addEventListener("click", function (event) {
+      var row = event.target.closest && event.target.closest("[data-review-id]");
+      if (row) selectReview(row.getAttribute("data-review-id"));
+    });
+    historyList.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      var row = event.target.closest && event.target.closest("[data-review-id]");
+      if (!row) return;
+      event.preventDefault();
+      selectReview(row.getAttribute("data-review-id"));
+    });
+  }
+
+  var backToUpload = document.getElementById("btnBackToUpload");
+  if (backToUpload) backToUpload.addEventListener("click", restoreCurrent);
+
+  var clear = document.getElementById("btnClearResults");
+  if (clear) clear.addEventListener("click", function () {
+    state.token += 1;
+    state.file = null;
+    state.status = "idle";
+    state.lastData = null;
+    state.clientDigest = "";
+    state.reviewId = null;
+    renderHistory();
+    var resultsBody = document.getElementById("resultsBody");
+    if (resultsBody) {
+      resultsBody.innerHTML = '<div class="empty-state">' +
+        escapeHtml(t("vision-upload-prompt", "Upload an image to analyze")) + "</div>";
+    }
+    var resultsArea = document.getElementById("resultsArea");
+    if (resultsArea) resultsArea.style.display = "none";
+    var preview = previewNodes().preview;
+    if (preview) preview.hidden = true;
+    var back = document.getElementById("btnBackToUpload");
+    if (back) back.hidden = true;
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+    if (fileInput) fileInput.value = "";
+    if (window.__visionAssistant) {
+      window.__visionAssistant.update({ context: tabLabel(state.tab) + " · " + statusLabel("idle") });
+    }
+  });
+
+  loadHistory();
+  var assistantHost = document.getElementById("visionAssistant");
+  if (window.GBEntityChat && assistantHost) {
+    window.__visionAssistant = window.GBEntityChat.attach(assistantHost, {
+      entity: { type: "app", id: "vision", name: t("vision-analysis-mode", "Mode") },
+      context: tabLabel(state.tab) + " · " + statusLabel("idle"),
+      question: t("vision-assistant-question", "Explain this analysis mode")
+    });
+  }
 })();

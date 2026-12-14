@@ -390,3 +390,17 @@ gb-state-empty-desc = There is nothing to show here yet.
 gb-state-error-title = Could not load this content
 gb-state-error-desc = The request failed. Check your connection and try again.
 gb-state-retry = Try again
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+app-not-installed = That app is not installed.
+input-mode-forwarded = Input is going to { $destination }
+input-mode-keyboard-open = Keyboard input is captured
+input-mode-keyboard-released = Keyboard released. Click the surface to send input again.
+input-mode-release-keyboard = Release keyboard
+live-updates-more = +{ $count } more
+live-updates-resume = Resume updates
+live-updates-pause = Pause updates
+live-updates-pending = { $count } updates pending
+live-updates-paused = Updates paused — new data is still being collected.
+live-updates-resumed-applied = Updates resumed — { $count } pending updates applied.
+live-updates-resumed = Updates resumed.

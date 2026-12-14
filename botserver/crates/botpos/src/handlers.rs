@@ -1,4 +1,4 @@
-use axum::extract::{Json, Path};
+use axum::extract::{Json, Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use rust_decimal::Decimal;
@@ -6,10 +6,13 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use diesel::RunQueryDsl;
 use diesel::OptionalExtension;
+use std::str::FromStr;
 
 use crate::branch_scope::resolve_branch;
 use crate::db;
 use crate::storage::ensure_schema_sync;
+
+const ORDER_COLUMNS: &str = "id, items, total, status, payment_method, created_at, client_reference";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Product {
@@ -38,6 +41,10 @@ pub struct Order {
     pub status: String,
     pub payment_method: String,
     pub created_at: chrono::DateTime<Utc>,
+    /// Register recovery key. Present on orders created since #3528; older
+    /// rows decode to `None` and keep the pre-recovery response shape.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_reference: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -53,6 +60,21 @@ pub struct NewProduct {
 pub struct NewOrder {
     pub items: Vec<OrderItem>,
     pub payment_method: String,
+    /// Tax calculated by the register for this sale. The order routes used to
+    /// drop it, so the stored total never matched the receipt the customer saw
+    /// and a retry could not recognise the sale it had already recorded.
+    #[serde(default)]
+    pub tax: Option<f64>,
+    /// Recovery key minted by the register for this cart. Reusing it on a retry
+    /// returns the order already recorded instead of inserting a duplicate.
+    #[serde(default)]
+    pub client_reference: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct OrderQuery {
+    /// Filters the list to the sale a recovering register is looking for.
+    pub client_reference: Option<String>,
 }
 
 fn parse_decimal(s: &str) -> Result<Decimal, (StatusCode, String)> {
@@ -70,6 +92,122 @@ fn order_total(items: &[OrderItem]) -> Result<Decimal, (StatusCode, String)> {
         total += unit * Decimal::from(item.quantity);
     }
     Ok(total)
+}
+
+/// Validates the register's tax amount and turns it into the exact decimal the
+/// `total` column stores. A missing tax keeps the older pre-tax behaviour; a
+/// negative or non-finite value is a client bug, not a discount.
+fn order_tax(tax: Option<f64>) -> Result<Decimal, (StatusCode, String)> {
+    match tax {
+        None => Ok(Decimal::ZERO),
+        Some(value) if !value.is_finite() || value < 0.0 => Err((
+            StatusCode::BAD_REQUEST,
+            format!("Invalid tax '{value}': must be a non-negative number"),
+        )),
+        Some(value) => Decimal::from_str(&value.to_string()).map_err(|error| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("Invalid tax '{value}': {error}"),
+            )
+        }),
+    }
+}
+
+/// Trims the register's recovery key. An empty key is treated as absent so an
+/// older client keeps posting orders without creating a unique row for `''`.
+fn normalize_reference(reference: Option<String>) -> Result<Option<String>, (StatusCode, String)> {
+    let raw = match reference {
+        Some(raw) => raw,
+        None => return Ok(None),
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.len() > 128 || trimmed.chars().any(char::is_control) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Invalid client_reference: 1-128 printable characters".to_string(),
+        ));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
+/// One `pos_orders` row. The column order matches every SELECT below.
+#[derive(diesel::QueryableByName)]
+struct OrderRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    items: serde_json::Value,
+    #[diesel(sql_type = diesel::sql_types::Numeric)]
+    total: Decimal,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    status: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    payment_method: String,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    created_at: chrono::DateTime<Utc>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    client_reference: Option<String>,
+}
+
+fn order_from_row(row: OrderRow) -> Order {
+    Order {
+        id: row.id,
+        items: items_from_json(&row.items),
+        total: row.total.to_string(),
+        status: row.status,
+        payment_method: row.payment_method,
+        created_at: row.created_at,
+        client_reference: row.client_reference,
+    }
+}
+
+/// Looks up the order a recovering register already recorded. The `branch_id`
+/// filter keeps a reference from one tenant out of another tenant's response.
+fn find_order_by_reference(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    reference: &str,
+) -> Result<Option<Order>, (StatusCode, String)> {
+    let row: Option<OrderRow> = diesel::sql_query(format!(
+        "SELECT {ORDER_COLUMNS} FROM pos_orders WHERE branch_id = $1 AND client_reference = $2"
+    ))
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Text, _>(reference)
+    .get_result(conn)
+    .optional()
+    .map_err(db::map_diesel_err)?;
+    Ok(row.map(order_from_row))
+}
+
+/// Accepts an idempotent retry only when it carries the same money as the
+/// recorded order. A reused key with a different total is a client bug, not a
+/// sale to replay, and is refused instead of returning the wrong receipt.
+fn existing_order_with_total(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    reference: &str,
+    total: Decimal,
+) -> Result<Option<Order>, (StatusCode, String)> {
+    let existing = match find_order_by_reference(conn, branch, reference)? {
+        Some(order) => order,
+        None => return Ok(None),
+    };
+    let stored = Decimal::from_str(&existing.total).map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Stored order total is invalid: {error}"),
+        )
+    })?;
+    if stored != total {
+        return Err((
+            StatusCode::CONFLICT,
+            "client_reference already used for a different order".to_string(),
+        ));
+    }
+    Ok(Some(existing))
 }
 
 /// Decodes the `items` JSONB column into order lines. Rows written by an older
@@ -157,35 +295,31 @@ pub async fn create_product(headers: HeaderMap, Json(req): Json<NewProduct>) -> 
     }))
 }
 
-pub async fn list_orders(headers: HeaderMap) -> Result<Json<Vec<Order>>, (StatusCode, String)> {
+pub async fn list_orders(headers: HeaderMap, Query(query): Query<OrderQuery>) -> Result<Json<Vec<Order>>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
+    let reference = normalize_reference(query.client_reference)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Jsonb)] items: serde_json::Value,
-        #[diesel(sql_type = diesel::sql_types::Numeric)] total: Decimal,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] payment_method: String,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, items, total, status, payment_method, created_at
-         FROM pos_orders WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(Json(rows.into_iter().map(|r| Order {
-        id: r.id,
-        items: items_from_json(&r.items),
-        total: r.total.to_string(),
-        status: r.status,
-        payment_method: r.payment_method,
-        created_at: r.created_at,
-    }).collect()))
+    let rows: Vec<OrderRow> = match reference.as_deref() {
+        Some(reference) => diesel::sql_query(format!(
+            "SELECT {ORDER_COLUMNS} FROM pos_orders
+             WHERE branch_id = $1 AND client_reference = $2
+             ORDER BY created_at DESC LIMIT 500"
+        ))
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .bind::<diesel::sql_types::Text, _>(reference)
+        .load(&mut conn)
+        .map_err(db::map_diesel_err)?,
+        None => diesel::sql_query(format!(
+            "SELECT {ORDER_COLUMNS} FROM pos_orders
+             WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500"
+        ))
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .load(&mut conn)
+        .map_err(db::map_diesel_err)?,
+    };
+    Ok(Json(rows.into_iter().map(order_from_row).collect()))
 }
 
 pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Result<Json<Order>, (StatusCode, String)> {
@@ -193,15 +327,26 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let total = order_total(&req.items)?;
+    let subtotal = order_total(&req.items)?;
+    let tax = order_tax(req.tax)?;
+    let total = subtotal + tax;
+    let reference = normalize_reference(req.client_reference)?;
+    // #3528 — a retry after a lost response must return the sale already
+    // recorded, not insert a second one. The unique index covers the race
+    // between this lookup and the insert.
+    if let Some(reference) = reference.as_deref() {
+        if let Some(existing) = existing_order_with_total(&mut conn, branch, reference, total)? {
+            return Ok(Json(existing));
+        }
+    }
     let id = Uuid::new_v4();
     let now = Utc::now();
     let items_json = serde_json::to_value(&req.items).map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("Serialize: {e}"))
     })?;
-    diesel::sql_query(
-        "INSERT INTO pos_orders (id, items, total, status, payment_method, created_at, branch_id)
-         VALUES ($1, $2, $3, 'created', $4, $5, $6)",
+    let inserted = diesel::sql_query(
+        "INSERT INTO pos_orders (id, items, total, status, payment_method, created_at, branch_id, client_reference)
+         VALUES ($1, $2, $3, 'created', $4, $5, $6, $7)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Jsonb, _>(&items_json)
@@ -209,11 +354,19 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
     .bind::<diesel::sql_types::Text, _>(&req.payment_method)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(reference.as_deref())
+    .execute(&mut conn);
+    if let Err(error) = inserted {
+        if let Some(reference) = reference.as_deref() {
+            if let Some(existing) = existing_order_with_total(&mut conn, branch, reference, total)? {
+                return Ok(Json(existing));
+            }
+        }
+        return Err(db::map_diesel_err(error));
+    }
     Ok(Json(Order {
         id, items: req.items, total: total.to_string(), status: "created".to_string(),
-        payment_method: req.payment_method, created_at: now,
+        payment_method: req.payment_method, created_at: now, client_reference: reference,
     }))
 }
 
@@ -224,32 +377,16 @@ pub async fn get_order(headers: HeaderMap, Path(id): Path<String>) -> Result<Jso
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Jsonb)] items: serde_json::Value,
-        #[diesel(sql_type = diesel::sql_types::Numeric)] total: Decimal,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] payment_method: String,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
-    }
-    let row: Option<Row> = diesel::sql_query(
-        "SELECT id, items, total, status, payment_method, created_at FROM pos_orders WHERE id = $1 AND branch_id = $2",
-    )
+    let row: Option<OrderRow> = diesel::sql_query(format!(
+        "SELECT {ORDER_COLUMNS} FROM pos_orders WHERE id = $1 AND branch_id = $2"
+    ))
     .bind::<diesel::sql_types::Uuid, _>(parsed)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result(&mut conn)
     .optional()
     .map_err(db::map_diesel_err)?;
     let r = row.ok_or((StatusCode::NOT_FOUND, format!("Order {id} not found")))?;
-    Ok(Json(Order {
-        id: r.id,
-        items: items_from_json(&r.items),
-        total: r.total.to_string(),
-        status: r.status,
-        payment_method: r.payment_method,
-        created_at: r.created_at,
-    }))
+    Ok(Json(order_from_row(r)))
 }
 #[cfg(test)]
 #[path = "parse_decimal_tests.rs"]

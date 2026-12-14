@@ -23,8 +23,9 @@ TALK "Order lookup is available"
 
 ## Limits
 
-- `USE TOOL` associates an existing tool; it does not create one. `ADD TOOL` is
-  advertised but has no registration.
+- `USE TOOL` associates an existing tool; it does not create one. There is no
+  `ADD TOOL` form: the pre-release spelling never had a registration and the
+  compiler now stops it with `E-BAS-0002`, naming `USE TOOL` as the replacement.
 - The manifest for an MCP-backed tool is `{tool}.mcp.json` in the bot's work
   directory; without it the call fails with
   `Tool '<name>' is not available. .mcp.json file not found.`

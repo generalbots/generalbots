@@ -4,6 +4,7 @@ var h = require("./00_harness");
 h.test("RECYCLE: files exist", function () {
   h.assert(h.fileExists("recycle/recycle.js"), "recycle.js missing");
   h.assert(h.fileExists("recycle/recycle.html"), "recycle.html missing");
+  h.assert(h.fileExists("recycle/modules/01_helpers.js"), "recycle helper module missing");
 });
 
 h.test("RECYCLE: mounts after load (readyState complete)", function () {
@@ -24,6 +25,7 @@ h.test("RECYCLE: mounts after load (readyState complete)", function () {
   sandbox.window = sandbox;
   sandbox.window.addEventListener = function(){};
   sandbox.window.removeEventListener = function(){};
+  h.loadScript("recycle/modules/01_helpers.js", sandbox);
   h.loadScript("recycle/recycle.js", sandbox);
   h.assert(doc.getElementById("recycleList"), "recycle list marker present");
 });
@@ -44,6 +46,7 @@ h.test("RECYCLE: one listener per control (Refresh)", function () {
   sandbox.window = sandbox;
   sandbox.window.addEventListener = function(){};
   sandbox.window.removeEventListener = function(){};
+  h.loadScript("recycle/modules/01_helpers.js", sandbox);
   h.loadScript("recycle/recycle.js", sandbox);
   var clicks = h.countListeners(doc.getElementById("recycleRefresh"), "click");
   h.assert(clicks <= 1, "expected <=1 click listener on recycleRefresh, got " + clicks);

@@ -31,7 +31,11 @@ pub(crate) fn stage(id: &str, kind: PipelineStageKind, timeout_secs: u64) -> Pip
 
 /// #1268 — a stage whose failure must not abort the deploy (DNS propagation
 /// delays, upstream ACME hiccups): the pipeline continues when it fails.
-pub(crate) fn stage_continue(id: &str, kind: PipelineStageKind, timeout_secs: u64) -> PipelineStage {
+pub(crate) fn stage_continue(
+    id: &str,
+    kind: PipelineStageKind,
+    timeout_secs: u64,
+) -> PipelineStage {
     PipelineStage {
         id: id.to_string(),
         name: kind.display_name().to_string(),
@@ -218,12 +222,7 @@ impl PipelineEngine {
                     _ => serde_json::json!({}),
                 }
             };
-            let mut tool_call = VibeToolCall::new(
-                run_id,
-                tool_name.to_string(),
-                arguments,
-                false,
-            );
+            let mut tool_call = VibeToolCall::new(run_id, tool_name.to_string(), arguments, false);
             // #2751 — every project-admin stage (publish, domain/bind,
             // domain/tls) carries the authenticated acting user so the tool's
             // project-Admin RBAC check can authorize it.
@@ -244,9 +243,10 @@ impl PipelineEngine {
             let budget = limits.resolve(Some(stage.timeout_secs.saturating_mul(1_000)));
             let mut trace = TraceRecorder::new(format!("{run_id}:{}", stage.id), budget);
             trace.begin(&stage.name, &budget.describe());
-            state.broadcast_progress(
-                trace.progress_event(&stage.id, &format!("{} · {}", stage.name, budget.describe())),
-            );
+            state.broadcast_progress(trace.progress_event(
+                &stage.id,
+                &format!("{} · {}", stage.name, budget.describe()),
+            ));
             let outcome = trace
                 .run(executor.execute(&mut tool_call, use_case, state))
                 .await;

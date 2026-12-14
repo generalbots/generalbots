@@ -32,12 +32,20 @@ impl SecurityMonitor {
         let event = SecurityEvent::new(SecurityEventType::IpBlocked)
             .with_ip(ip.to_string())
             .with_detail("reason", serde_json::json!(reason))
-            .with_detail("duration_minutes", serde_json::json!(duration.num_minutes()));
+            .with_detail(
+                "duration_minutes",
+                serde_json::json!(duration.num_minutes()),
+            );
 
         drop(blocked);
         self.record_event(event).await;
 
-        info!("IP {} blocked for {} minutes: {}", ip, duration.num_minutes(), reason);
+        info!(
+            "IP {} blocked for {} minutes: {}",
+            ip,
+            duration.num_minutes(),
+            reason
+        );
     }
 
     pub async fn create_alert_from_event(&self, event: &SecurityEvent) {
@@ -176,7 +184,10 @@ impl SecurityMonitor {
         }
 
         if total_cleaned > 0 {
-            info!("Cleaned up {} old security monitoring records", total_cleaned);
+            info!(
+                "Cleaned up {} old security monitoring records",
+                total_cleaned
+            );
         }
 
         total_cleaned

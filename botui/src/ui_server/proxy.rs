@@ -308,7 +308,9 @@ mod tests {
     #[tokio::test]
     async fn read_limited_body_stops_at_the_cap() {
         let body = Body::from(vec![7u8; 16]);
-        let bytes = read_limited_body(body, 16).await.expect("body fits the cap");
+        let bytes = read_limited_body(body, 16)
+            .await
+            .expect("body fits the cap");
         assert_eq!(bytes.as_ref(), &[7u8; 16][..]);
 
         let body = Body::from(vec![7u8; 17]);
@@ -342,6 +344,9 @@ mod tests {
             body_limit_for_path("/api/video/projects/abc/upload"),
             default.max(VIDEO_UPLOAD_BODY_LIMIT_BYTES)
         );
-        assert_eq!(body_limit_for_path("/api/video/projects/abc/preview"), default);
+        assert_eq!(
+            body_limit_for_path("/api/video/projects/abc/preview"),
+            default
+        );
     }
 }

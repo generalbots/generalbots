@@ -89,7 +89,8 @@
     text-transform: uppercase;
 }
 
-.integrations-app .integrations-pill.is-must {
+.integrations-app .integrations-pill.is-must,
+.integrations-app .integrations-pill.is-connected {
     border-color: var(--integrations-accent);
     color: var(--integrations-accent);
     background: var(--integrations-accent-soft);

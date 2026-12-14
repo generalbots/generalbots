@@ -237,22 +237,21 @@ struct RunRow {
 
 impl RunRow {
     fn to_vibe_run(&self) -> Result<VibeRun, String> {
-        let config = serde_json::from_str::<crate::types::VibeRunConfig>(&self.config)
-            .map_err(|e| {
+        let config =
+            serde_json::from_str::<crate::types::VibeRunConfig>(&self.config).map_err(|e| {
                 log::warn!("run store: config parse failed: {e}");
                 format!("run store: config parse: {e}")
             })?;
-        let tool_calls: Vec<crate::types::VibeToolCall> =
-            serde_json::from_str(&self.tool_calls).map_err(|e| {
+        let tool_calls: Vec<crate::types::VibeToolCall> = serde_json::from_str(&self.tool_calls)
+            .map_err(|e| {
                 log::warn!("run store: tool_calls parse failed: {e}");
                 format!("run store: tool_calls parse: {e}")
             })?;
-        let state: VibeRunState = serde_json::from_str(&format!("\"{}\"", self.state)).map_err(
-            |e| {
+        let state: VibeRunState =
+            serde_json::from_str(&format!("\"{}\"", self.state)).map_err(|e| {
                 log::warn!("run store: state parse failed: {e}");
                 format!("run store: state parse: {e}")
-            },
-        )?;
+            })?;
         let parse_ts = |s: &str| -> Result<chrono::DateTime<chrono::Utc>, String> {
             chrono::DateTime::parse_from_rfc3339(s)
                 .map(|d| d.with_timezone(&chrono::Utc))
@@ -274,11 +273,7 @@ impl RunRow {
             tool_calls,
             created_at: parse_ts(&self.created_at)?,
             updated_at: parse_ts(&self.updated_at)?,
-            completed_at: self
-                .completed_at
-                .as_deref()
-                .map(parse_ts)
-                .transpose()?,
+            completed_at: self.completed_at.as_deref().map(parse_ts).transpose()?,
             error: self.error.clone(),
             // The store schema predates the field; the live run carries it and
             // the harness reads it from memory.
@@ -390,8 +385,10 @@ mod tests {
             .map(|(id, _)| *id)
             .collect();
         assert_eq!(preserved, vec!["done-1", "done-2", "done-3"]);
-        assert!(!rows.iter().any(|(_, state)| *state == VibeRunState::Running
-            && boot_reconcile_target(*state).is_none()));
+        assert!(!rows
+            .iter()
+            .any(|(_, state)| *state == VibeRunState::Running
+                && boot_reconcile_target(*state).is_none()));
     }
 
     /// #2541 — keeps the boot SQL and the pure predicate in lockstep: every

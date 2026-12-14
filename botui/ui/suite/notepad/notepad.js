@@ -4,7 +4,23 @@ window.GBNotepad = window.GBNotepad || {};
   var IDX = "gb-notepad-index";
   var LAST = "gb-notepad-last";
   var CARET = "gb-notepad-caret";
-  var pending = { index: null, carets: null };
+  var pending = { index: null, carets: null, scope: null };
+
+  // #3460 — a failed write keeps the newest index in `pending`. That buffer is
+  // memory, not storage, so it must never answer for a different signed-in
+  // account. Every read checks the scope and drops the buffer on a switch.
+  function scopeGuard() {
+    var scope = userScope();
+    if (pending.scope === null) {
+      pending.scope = scope;
+      return false;
+    }
+    if (pending.scope === scope) return false;
+    pending.index = null;
+    pending.carets = null;
+    pending.scope = scope;
+    return true;
+  }
 
   function logError(error, where) {
     if (window.gbLogError) window.gbLogError(error, where);
@@ -46,19 +62,23 @@ window.GBNotepad = window.GBNotepad || {};
     catch (e) { logError(e, "notepad-save"); return false; }
   }
   function loadIndex() {
+    scopeGuard();
     if (pending.index !== null) return pending.index;
     return readJSON(indexKey(), {});
   }
   function saveIndex(i) {
+    scopeGuard();
     if (writeJSON(indexKey(), i)) { pending.index = null; return true; }
     pending.index = i;
     return false;
   }
   function loadCarets() {
+    scopeGuard();
     if (pending.carets !== null) return pending.carets;
     return readJSON(caretKey(), {});
   }
   function saveCarets(map) {
+    scopeGuard();
     if (writeJSON(caretKey(), map)) { pending.carets = null; return true; }
     pending.carets = map;
     return false;
@@ -111,6 +131,7 @@ window.GBNotepad = window.GBNotepad || {};
     root.dataset.npInit = "1";
 
     migrateLegacy(userScope());
+    if (pending.scope === null) pending.scope = userScope();
     if (pending.index === null) loadIndex();
     if (pending.carets === null) loadCarets();
 
@@ -130,7 +151,27 @@ window.GBNotepad = window.GBNotepad || {};
       if (!dirty && retryBtn) retryBtn.hidden = true;
     }
 
+    // ---- #3540 inline find / replace -----------------------------------
+    var finder = window.GBNotepadFind
+      ? window.GBNotepadFind.init({
+        root: root, ta: ta, status: status, persist: persist, mark: mark, t: t,
+        logError: logError, scope: userScope, note: current,
+      })
+      : null;
+    var rewriter = window.GBNotepadRewrite
+      ? window.GBNotepadRewrite.init({
+        root: root, ta: ta, status: status, t: t, logError: logError,
+        scope: userScope, note: current,
+      })
+      : null;
+
+    function resetFinder() {
+      if (finder) finder.reset();
+      if (rewriter) rewriter.reset();
+    }
+
     function persistCaret() {
+      if (scopeGuard()) return;
       var note = current();
       if (!note) return;
       var map = loadCarets();
@@ -138,6 +179,7 @@ window.GBNotepad = window.GBNotepad || {};
         map[note] = {
           start: typeof ta.selectionStart === "number" ? ta.selectionStart : 0,
           end: typeof ta.selectionEnd === "number" ? ta.selectionEnd : 0,
+          scrollTop: typeof ta.scrollTop === "number" ? ta.scrollTop : 0,
         };
         saveCarets(map);
       } catch (e) { logError(e, "notepad-caret"); }
@@ -154,6 +196,7 @@ window.GBNotepad = window.GBNotepad || {};
       try {
         if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(start, end);
       } catch (e) { logError(e, "notepad-caret"); }
+      if (saved && typeof saved.scrollTop === "number") ta.scrollTop = saved.scrollTop;
     }
 
     function focusEditor() {
@@ -182,6 +225,12 @@ window.GBNotepad = window.GBNotepad || {};
     }
 
     function persist() {
+      if (scopeGuard()) {
+        resetFinder();
+        renderList(null);
+        focusEditor();
+        return;
+      }
       var i = loadIndex();
       var note = current();
       if (!note) return;
@@ -195,6 +244,12 @@ window.GBNotepad = window.GBNotepad || {};
     }
 
     function retry() {
+      if (scopeGuard()) {
+        resetFinder();
+        renderList(null);
+        focusEditor();
+        return;
+      }
       var ok = saveIndex(loadIndex());
       if (ok) {
         saveCarets(loadCarets());
@@ -213,15 +268,21 @@ window.GBNotepad = window.GBNotepad || {};
     ta.addEventListener("blur", persistCaret);
 
     sel.addEventListener("change", function () {
+      resetFinder();
       persistCaret();
       ta.value = loadIndex()[current()] || "";
       restoreCaret(current());
       try { localStorage.setItem(lastKey(), sel.value); } catch (e) { logError(e, "notepad-last"); }
       focusEditor();
+      if (rewriter) rewriter.updateSelection();
     });
 
     newBtn.addEventListener("click", function () {
-      GBModal.prompt(
+      if (!window.GBModal || typeof window.GBModal.prompt !== "function") {
+        showFailure();
+        return;
+      }
+      window.GBModal.prompt(
         t("notepad-new-name", "Note name:"),
         "note-" + new Date().toISOString().slice(0, 10),
         function (name) {
@@ -238,8 +299,12 @@ window.GBNotepad = window.GBNotepad || {};
 
     delBtn.addEventListener("click", function () {
       if (!current()) return;
+      if (!window.GBModal || typeof window.GBModal.confirm !== "function") {
+        showFailure();
+        return;
+      }
       var note = current();
-      GBModal.confirm(t("notepad-delete-confirm", "Delete this note?") + " " + note, function () {
+      window.GBModal.confirm(t("notepad-delete-confirm", "Delete this note?") + " " + note, function () {
         var i = loadIndex();
         delete i[note];
         if (!saveIndex(i)) { showFailure(); return; }
@@ -282,6 +347,19 @@ window.GBNotepad = window.GBNotepad || {};
         var detail = (e && e.detail) || {};
         if (typeof app._focus === "function") setTimeout(function () { app._focus(detail.id || ""); }, 0);
       });
+      // Another tab can sign in as a different account while this window stays
+      // open. Re-read the scope before the user types over the old draft.
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("storage", function (e) {
+          var key = e && e.key;
+          if (key !== "gb-user-data" && key !== "gb-local-identity") return;
+          if (scopeGuard()) {
+            resetFinder();
+            renderList(null);
+            focusEditor();
+          }
+        });
+      }
     }
   };
 })(window.GBNotepad);

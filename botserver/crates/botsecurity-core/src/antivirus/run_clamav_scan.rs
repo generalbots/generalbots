@@ -5,12 +5,17 @@ use super::*;
 impl AntivirusManager {
     /// Filesystem-path entry point that delegates to the single shared byte
     /// scanner (#2601). No second ClamAV invocation path is kept here.
-    pub(super) fn run_clamav_scan(path: &str, config: &AntivirusConfig) -> Result<(u64, Vec<Threat>)> {
+    pub(super) fn run_clamav_scan(
+        path: &str,
+        config: &AntivirusConfig,
+    ) -> Result<(u64, Vec<Threat>)> {
         let file = Path::new(path);
         let metadata = fs::metadata(file).context("ClamAV scan target metadata")?;
         let configured_limit = config.max_file_size_mb.saturating_mul(1024 * 1024);
         if metadata.len() > configured_limit {
-            return Err(anyhow::anyhow!("file exceeds configured antivirus size limit"));
+            return Err(anyhow::anyhow!(
+                "file exceeds configured antivirus size limit"
+            ));
         }
         let data = fs::read(file).context("ClamAV scan target read")?;
 
@@ -165,7 +170,8 @@ impl AntivirusManager {
                             name: "Missing Windows Updates".to_string(),
                             severity: ThreatSeverity::High,
                             affected_component: "Windows Update".to_string(),
-                            description: "System may be missing critical security updates".to_string(),
+                            description: "System may be missing critical security updates"
+                                .to_string(),
                             remediation: Some(
                                 "Run Windows Update to install latest patches".to_string(),
                             ),
@@ -179,8 +185,6 @@ impl AntivirusManager {
 
         #[cfg(unix)]
         {
-            
-
             let sensitive_paths = vec!["/etc/passwd", "/etc/shadow", "/etc/ssh/sshd_config"];
 
             for path_str in sensitive_paths {

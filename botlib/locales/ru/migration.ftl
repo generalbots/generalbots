@@ -572,3 +572,50 @@ migration-cutover-gate-freeze-detail = Устаревший источник д�
 migration-cutover-gate-rollback = Проверка отката пройдена
 migration-cutover-gate-rollback-detail = Проверка отката записана или явно отменена.
 migration-cutover-manifest-downloading = Манифест вывода из эксплуатации открывается в новой вкладке.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} сопоставлено · {unmatched} нерешено · {dirty} не сохранено · {duplicates} дубликатов · план {plan} · {validation}
+migration-map-validation-none = Не проверено
+migration-map-validation-running = Проверка
+migration-map-validation-ready = Проверено
+migration-map-validation-blocked = Заблокировано
+migration-map-validation-stale = Устарело
+
+# #3545 — plan review, dry-run/execution distinction and contextual chat.
+migration-plan-review-title = Обзор плана
+migration-plan-source = Исходная инвентаризация
+migration-plan-mapping = Сопоставление назначения
+migration-plan-changes = Сводка изменений
+migration-plan-revision = Ревизия плана
+migration-plan-scope = Область
+migration-plan-source-empty = Снимок инвентаризации не загружен.
+migration-plan-source-value = Снимок {snapshot} · {count} элементов в {surfaces} поверхностях
+migration-plan-mapping-value = {version} · {mapped} сопоставлено · {unresolved} не решено
+migration-plan-scope-none = Область задания не выбрана.
+migration-plan-scope-value = Задание {job} · цель {target}
+migration-plan-scope-unknown = не указано
+migration-plan-no-changes = Сопоставление не изменилось с последнего сохранения.
+migration-plan-changes-summary = {added} новых · {changed} изменено · {cleared} очищено · {skipped} пропущено
+migration-plan-unresolved = {count} нерешённых полей требуют решения.
+migration-plan-resolved = Для каждого поля есть решение.
+migration-plan-validation-none = Не проверено
+migration-plan-validation-unavailable = Движок недоступен
+migration-plan-validation-ready = Пробный запуск: Go
+migration-plan-validation-blocked = Пробный запуск: No-go
+migration-plan-validation-stale = Пробный запуск: устарел
+migration-plan-validation-running = Пробный запуск: проверка
+migration-review-changes = Проверить изменения
+migration-mapping-unresolved-field = У этого поля нет решения. Сопоставьте его или пропустите с причиной.
+migration-preview-panel = Демо-данные — без записи, без реального задания
+migration-preview-write-blocked = Режим предпросмотра: запись отключена.
+migration-chat-explain = Объяснить это предупреждение сопоставления
+migration-chat-context = Шаг: {step} · Проверка: {category}
+migration-chat-unavailable = Чат недоступен в этом окне.
+migration-dryrun-mode = Пробный запуск — ничего не записывается
+migration-exec-mode-none = Запуск не выбран
+migration-exec-mode-preview = Демо-данные — не реальный запуск
+migration-exec-mode-dry-run = Пробный запуск — без записи
+migration-exec-mode-verified = Проверенное выполнение
+migration-exec-mode-run = Выполнение — проверка ожидается

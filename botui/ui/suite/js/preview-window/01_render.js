@@ -16,10 +16,53 @@
     stable: 0,
     objectUrl: null,
     bound: false,
+    files: [],
+    index: -1,
+    generation: 0,
+    zoom: 1,
+    fit: true,
+    closed: false,
   };
 
   function byId(id) {
     return document.getElementById(id);
+  }
+
+  function label(key, fallback) {
+    try {
+      return window.gbT ? window.gbT(key, fallback) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function applyView() {
+    var body = byId("gbPreviewBody");
+    if (!body) return;
+    var image = body.querySelector(".gb-preview-image");
+    var zoomLabel = byId("gbPreviewZoom");
+    var fitBtn = byId("gbPreviewFit");
+    if (zoomLabel) zoomLabel.textContent = Math.round(state.zoom * 100) + "%";
+    if (fitBtn) fitBtn.setAttribute("aria-pressed", state.fit ? "true" : "false");
+    if (!image) return;
+    if (state.fit) {
+      image.style.width = "";
+      image.style.height = "";
+      image.style.maxWidth = "100%";
+      image.style.maxHeight = "100%";
+      image.style.transform = "";
+      return;
+    }
+    image.style.maxWidth = "none";
+    image.style.maxHeight = "none";
+    image.style.transform = "scale(" + state.zoom + ")";
+    image.style.transformOrigin = "top left";
+  }
+
+  function setZoom(next, fit) {
+    state.fit = !!fit;
+    state.zoom = Math.max(0.25, Math.min(4, next));
+    applyView();
   }
 
   function token() {
@@ -60,18 +103,33 @@
         gif: "image/gif",
         webp: "image/webp",
         svg: "image/svg+xml",
+        bmp: "image/bmp",
+        ico: "image/x-icon",
+        avif: "image/avif",
+        tif: "image/tiff",
+        tiff: "image/tiff",
         html: "text/html",
         htm: "text/html",
         csv: "text/csv",
+        tsv: "text/tab-separated-values",
         json: "application/json",
         txt: "text/plain",
+        log: "text/plain",
         md: "text/markdown",
+        markdown: "text/markdown",
+        xml: "text/xml",
+        yaml: "text/yaml",
+        yml: "text/yaml",
         py: "text/plain",
         js: "text/plain",
         sh: "text/plain",
         mp4: "video/mp4",
+        webm: "video/webm",
+        mov: "video/quicktime",
         mp3: "audio/mpeg",
         wav: "audio/wav",
+        ogg: "audio/ogg",
+        m4a: "audio/mp4",
         zip: "application/zip",
         xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         xls: "application/vnd.ms-excel",
@@ -95,6 +153,7 @@
       try {
         URL.revokeObjectURL(state.objectUrl);
       } catch (e) {
+        state.objectUrl = null;
       }
       state.objectUrl = null;
     }
@@ -117,36 +176,6 @@
         return new Uint8Array(buffer);
       });
     });
-  }
-
-  function textPreview(bytes, mime) {
-    var limit = 256 * 1024;
-    var slice = bytes.length > limit ? bytes.slice(0, limit) : bytes;
-    var text = new TextDecoder("utf-8", { fatal: false }).decode(slice).replace(/\u0000/g, "");
-    var suffix = bytes.length > limit ? "\n\n… (truncated)" : "";
-    if (mime === "text/csv") return csvPreview(text);
-    var pre = document.createElement("pre");
-    pre.className = "gb-preview-text";
-    pre.textContent = text + suffix;
-    return pre;
-  }
-
-  function csvPreview(text) {
-    var rows = text.split(/\r?\n/).filter(function (line, i) {
-      return i < 500 && line.length > 0;
-    });
-    var table = document.createElement("table");
-    table.className = "gb-preview-table";
-    rows.forEach(function (line, index) {
-      var tr = document.createElement("tr");
-      line.split(",").forEach(function (cell) {
-        var node = document.createElement(index === 0 ? "th" : "td");
-        node.textContent = cell.replace(/^"|"$/g, "");
-        tr.appendChild(node);
-      });
-      table.appendChild(tr);
-    });
-    return table;
   }
 
   function render(bytes, mime) {
@@ -174,6 +203,7 @@
       img.alt = state.path;
       img.src = state.objectUrl;
       body.appendChild(img);
+      applyView();
       return;
     }
     if (mime === "application/pdf") {
@@ -204,7 +234,7 @@
       mime === "application/json" ||
       mime === "text/markdown"
     ) {
-      body.appendChild(textPreview(bytes, mime));
+      body.appendChild(N.textPreview(bytes, mime));
       return;
     }
 
@@ -220,11 +250,19 @@
     name.textContent = String(state.path || "").split("/").pop();
     var size = document.createElement("div");
     size.className = "gb-preview-filesize";
-    size.textContent = (bytes.length / 1024).toFixed(1) + " KB · opens after download";
+    size.textContent = (bytes.length / 1024).toFixed(1) + " KB";
+    var note = document.createElement("div");
+    note.className = "gb-preview-filenote";
+    note.setAttribute("role", "status");
+    note.setAttribute("aria-live", "polite");
+    note.textContent = label(
+      "preview-fallback-open-after-download",
+      "Preview is not available for this type; download or open in an app."
+    );
     var button = document.createElement("button");
     button.type = "button";
     button.className = "gb-preview-btn";
-    button.textContent = "Download";
+    button.textContent = label("action-download", "Download");
     button.onclick = function () {
       var downloadUrl = fileUrl(state.conversation, state.path);
       var downloadName = String(state.path).split("/").pop() || "file";
@@ -248,19 +286,24 @@
     };
     meta.appendChild(name);
     meta.appendChild(size);
+    meta.appendChild(note);
     card.appendChild(icon);
     card.appendChild(meta);
     card.appendChild(button);
+    if (typeof window.vmOpenAttachment === "function") {
+      var openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "gb-preview-btn";
+      openButton.textContent = label("preview-open-in-app", "Open in app");
+      openButton.onclick = function () {
+        if (window.GBPreview && typeof window.GBPreview.openInApp === "function") {
+          window.GBPreview.openInApp();
+        }
+      };
+      card.appendChild(openButton);
+    }
     body.appendChild(card);
   }
-
-  function signatureOf(bytes) {
-    var step = Math.max(1, Math.floor(bytes.length / 512));
-    var sum = 0;
-    for (var i = 0; i < bytes.length; i += step) sum = (sum + bytes[i] * (i + 1)) % 2147483647;
-    return bytes.length + ":" + sum;
-  }
-
 
   N.POLL_MS = POLL_MS;
   N.STABLE_CYCLES = STABLE_CYCLES;
@@ -274,8 +317,7 @@
   N.mimeOf = mimeOf;
   N.status = status;
   N.revoke = revoke;
-  N.textPreview = textPreview;
-  N.csvPreview = csvPreview;
   N.render = render;
-  N.signatureOf = signatureOf;
+  N.applyView = applyView;
+  N.setZoom = setZoom;
 })(window, document);

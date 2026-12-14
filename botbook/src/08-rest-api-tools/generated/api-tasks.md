@@ -11,12 +11,12 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | POST | `/api/tasks/:param/assign` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/tasks/:param/assignments` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| GET | `/api/tasks/:param/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/api/tasks/:param/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| DELETE | `/api/tasks/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/api/tasks/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/api/tasks/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| GET | `/api/tasks/:param/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| GET | `/api/tasks/:param/contacts` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| POST | `/api/tasks/:param/contacts` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| DELETE | `/api/tasks/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| POST | `/api/tasks/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| POST | `/api/tasks/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| GET | `/api/tasks/:param/contacts/suggestions` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
 | POST | `/api/tasks/:param/dependencies` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/tasks/:param/dependencies/remove` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | PUT | `/api/tasks/:param/progress` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |

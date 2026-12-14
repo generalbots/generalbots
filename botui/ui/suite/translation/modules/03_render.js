@@ -160,6 +160,37 @@
     host.innerHTML = parts.join("");
   }
 
+  // One chip per glossary requirement the segment still misses. A chip carries
+  // the exact target form the term demands and a button that resolves it in
+  // place (#3544); the server recomputes the list after every save, so a chip
+  // never survives the text it describes.
+  function differencesHtml(segment) {
+    var differences = (segment && segment.glossary_differences) || [];
+    if (!differences.length) return "";
+    var action = A.t("translation-action-resolve");
+    return (
+      '<div class="gb-tr-diffs" role="group" aria-label="' +
+      A.esc(A.t("translation-glossary-differences")) + '">' +
+      '<span class="gb-tr-diff-label">' +
+      A.esc(A.t("translation-glossary-differences")) + "</span>" +
+      differences
+        .map(function (difference) {
+          return (
+            '<span class="gb-tr-diff">' +
+            '<span class="gb-tr-diff-text">' +
+            A.esc(A.t("translation-glossary-difference", {
+              source: difference.source,
+              target: difference.target
+            })) + "</span>" +
+            '<button type="button" class="gb-tr-btn gb-tr-diff-resolve" data-diff-source="' +
+            A.esc(difference.source) + '">' + A.esc(action) + "</button></span>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+
   function renderSegments(draft) {
     var host = el("trSegments");
     if (!host) return;
@@ -172,6 +203,7 @@
       host.innerHTML = '<div class="gb-tr-empty">' + A.esc(A.t("translation-segments-empty")) + "</div>";
       return;
     }
+    var sourceLabel = A.t("translation-col-source");
     var targetLabel = A.t("translation-col-target");
     var saveLabel = A.t("translation-action-save");
     host.innerHTML = segments
@@ -185,13 +217,21 @@
           '<span class="gb-tr-seg-terms" data-role="terms">' +
           A.esc(terms.join(" · ")) + "</span>" +
           "</div>" +
+          '<div class="gb-tr-seg-body">' +
+          '<div class="gb-tr-seg-col">' +
+          '<span class="gb-tr-seg-label">' + A.esc(sourceLabel) + "</span>" +
           '<p class="gb-tr-seg-source">' + A.esc(segment.source) + "</p>" +
-          '<div class="gb-tr-seg-foot">' +
-          '<textarea class="gb-tr-seg-target" rows="2" aria-label="' + A.esc(targetLabel) +
+          "</div>" +
+          '<div class="gb-tr-seg-col">' +
+          '<span class="gb-tr-seg-label">' + A.esc(targetLabel) + "</span>" +
+          '<textarea class="gb-tr-seg-target" rows="3" aria-label="' + A.esc(targetLabel) +
           '">' + A.esc(segment.target) + "</textarea>" +
+          '<div class="gb-tr-seg-foot">' +
           '<button type="button" class="gb-tr-btn gb-tr-seg-save" data-seg-save="' +
           A.esc(segment.id) + '">' + A.esc(saveLabel) + "</button>" +
-          "</div></div>"
+          "</div></div></div>" +
+          '<div class="gb-tr-seg-diffs" data-role="diffs">' + differencesHtml(segment) + "</div>" +
+          "</div>"
         );
       })
       .join("");
@@ -220,6 +260,62 @@
       .join("");
   }
 
+  function renderDirection() {
+    var node = el("trDirection");
+    var draft = A.state.draft;
+    if (!node) return;
+    node.textContent = draft
+      ? A.t("translation-direction", "{source} → {target}", {
+          source: draft.source_language || "—",
+          target: draft.target_language || "—"
+        })
+      : "";
+  }
+
+  function renderEstimate() {
+    var node = el("trEstimate");
+    var draft = A.state.draft;
+    if (!node) return;
+    if (!draft) {
+      node.textContent = "";
+      return;
+    }
+    var pending = (draft.segments || []).filter(function (segment) {
+      return segment.status === "pending" || !segment.target;
+    });
+    if (!pending.length) {
+      node.textContent = A.t("translation-estimate-done", "No paid operation pending.");
+      return;
+    }
+    var chars = pending.reduce(function (sum, segment) {
+      return sum + String(segment.source || "").length;
+    }, 0);
+    var tokens = Math.max(1, Math.ceil(chars / 4));
+    node.textContent = A.t("translation-estimate-usage",
+      "Estimated usage: ~{tokens} tokens for {count} segment(s)", {
+        tokens: tokens,
+        count: pending.length
+      });
+  }
+
+  function nextUnreviewed() {
+    var host = el("trSegments");
+    if (!host) return;
+    var rows = Array.prototype.slice.call(host.querySelectorAll(".gb-tr-seg"));
+    if (!rows.length) return;
+    var target = rows.filter(function (row) {
+      var diffs = row.querySelector(".gb-tr-seg-diffs");
+      if (diffs && diffs.textContent.trim()) return true;
+      var badgeNode = row.querySelector(".gb-tr-badge");
+      return badgeNode && badgeNode.classList.contains("is-pending");
+    })[0] || rows[0];
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target.classList.add("is-current");
+    window.setTimeout(function () { target.classList.remove("is-current"); }, 1600);
+    var box = target.querySelector(".gb-tr-seg-target");
+    if (box) box.focus();
+  }
+
   function renderAll() {
     renderDraftMeta(A.state.draft);
     renderSegments(A.state.draft);
@@ -227,6 +323,8 @@
     renderDrafts(A.state.drafts);
     renderGlossaries(A.state.glossaries);
     renderBudget(A.state.budget);
+    renderDirection();
+    renderEstimate();
   }
 
   A.render = {
@@ -238,7 +336,11 @@
     drafts: renderDrafts,
     draftMeta: renderDraftMeta,
     segments: renderSegments,
+    differences: differencesHtml,
     versions: renderVersions,
+    nextUnreviewed: nextUnreviewed,
+    direction: renderDirection,
+    estimate: renderEstimate,
     all: renderAll
   };
 })();

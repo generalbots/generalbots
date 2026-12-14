@@ -1,5 +1,5 @@
-events-title = 이벤트
-events-subtitle = Office 이벤트 스트림, 전송 기록 및 네이티브 자동화
+events-title = 이벤트 스트림(관리자)
+events-subtitle = 관리자 콘솔: 배달 못한 이벤트 재생, 이벤트 게시 및 이벤트 카탈로그
 events-replay-title = 데드레터
 events-replay-desc = 실패한 전송을 재시도합니다. 멱등키가 중복 발송을 막습니다
 events-col-event = 이벤트
@@ -32,3 +32,34 @@ events-state-unavailable = 이벤트 서비스를 사용할 수 없습니다. �
 events-replay-empty = 재전송할 배달 실패 이벤트가 없습니다.
 events-replay-denied = 이벤트 재전송 권한이 없습니다. 관리자에게 문의하세요.
 events-replay-unavailable = 재전송 서비스가 응답하지 않았습니다. 아무것도 전송되지 않았습니다. 다시 시도하세요.
+
+events-stream-title = 이벤트 스트림 검사기
+events-stream-desc = 상관 참조별로 그룹화된 이벤트. 발생 시각과 전달 상태는 따로 표시됩니다.
+events-pause = 일시정지
+events-resume = 재개
+events-unread = 일시정지 중 {count}건
+events-filter-label = 필터
+events-filter-all = 모든 이벤트
+events-timeline-aria = 이벤트 타임라인
+events-timeline-empty = 이벤트가 없습니다. 하나를 게시하거나 전달을 기다리세요.
+events-occurred = {time} 발생
+events-occurs = 발생 시각
+events-enqueued = 큐 전달 시각
+events-delivery-queued = 구독자용 큐 대기
+events-delivery-dead = 전달 실패
+events-correlation = 상관 참조
+events-inspector-empty = 이벤트를 선택해 검사하세요.
+events-subscription = 구독
+events-replay-now = 이 전달 재시도
+events-replay-scope = 범위: 이 테넌트의 실패 전달 1건, 최대 1회. 선택만으로는 재시도되지 않습니다.
+events-replay-scope-live = 이 이벤트는 실패하지 않아 재시도할 것이 없습니다.
+events-chat-question = 전달 실패와 안전한 다음 확인을 설명하세요.
+events-chat-context = 이벤트 {type} ({id}), 상태 {status}. 페이로드, 헤더 또는 주소는 포함하지 않습니다.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = 이벤트 스트림에 연결하는 중…
+events-stream-unavailable = 이벤트 스트림을 사용할 수 없습니다. 다시 시도하거나 이벤트를 게시하여 재연결하세요.
+events-stream-retry = 다시 시도
+events-stream-retry-aria = 이벤트 스트림 다시 시도
+events-chat-denied = 이 이벤트에 대해 Chat은 관리자 세션이 필요합니다.
+events-chat-gone = 이 이벤트는 더 이상 타임라인에 없습니다. 다시 선택하여 질문하세요.

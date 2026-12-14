@@ -13,7 +13,10 @@ pub(crate) const MAX_TIMEOUT_SECONDS: u64 = 3600;
 /// Resolves a nil bot id to the caller's own org bot (when the user belongs to
 /// an organization) or the default bot otherwise, so vibe runs resolve the
 /// correct LLM config (Vault + config.csv) instead of always hitting `default`.
-pub(crate) fn resolve_effective_bot_id(pool: &crate::types::DbPool, user: &AuthenticatedUser) -> Uuid {
+pub(crate) fn resolve_effective_bot_id(
+    pool: &crate::types::DbPool,
+    user: &AuthenticatedUser,
+) -> Uuid {
     let mut conn = match pool.get() {
         Ok(c) => c,
         Err(_) => return Uuid::nil(),
@@ -25,12 +28,11 @@ pub(crate) fn resolve_effective_bot_id(pool: &crate::types::DbPool, user: &Authe
     }
     // A member of an org runs against an active bot of that org.
     if let Some(org_id) = user.organization_id {
-        if let Ok(Some(row)) = diesel::sql_query(
-            "SELECT id FROM bots WHERE org_id = $1 AND is_active = true LIMIT 1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(org_id)
-        .get_result::<BotIdRow>(&mut conn)
-        .optional()
+        if let Ok(Some(row)) =
+            diesel::sql_query("SELECT id FROM bots WHERE org_id = $1 AND is_active = true LIMIT 1")
+                .bind::<diesel::sql_types::Uuid, _>(org_id)
+                .get_result::<BotIdRow>(&mut conn)
+                .optional()
         {
             return row.id;
         }
@@ -48,7 +50,11 @@ pub(crate) fn resolve_effective_bot_id(pool: &crate::types::DbPool, user: &Authe
 /// bot their session authenticated against, or an active bot of their own
 /// organization. Dev/SSO users without Zitadel `bot:` grants must still be able
 /// to run vibe on the domain bot they logged in through.
-pub(crate) fn bot_accessible_to_user(pool: &crate::types::DbPool, user: &AuthenticatedUser, bid: &Uuid) -> bool {
+pub(crate) fn bot_accessible_to_user(
+    pool: &crate::types::DbPool,
+    user: &AuthenticatedUser,
+    bid: &Uuid,
+) -> bool {
     if user.bot_access.contains_key(bid) {
         return true;
     }
@@ -97,7 +103,10 @@ pub(crate) fn resolve_project(
                 .ok()
                 .and_then(|id| registry.get(id).ok().flatten())
                 .map(|project| crate::vm_lifecycle::VmLifecycle::alm_repo(&project.name));
-            (Some(pid.to_string()), canonical.or_else(|| name.map(String::from)))
+            (
+                Some(pid.to_string()),
+                canonical.or_else(|| name.map(String::from)),
+            )
         }
         (None, Some(name)) => (None, Some(crate::vm_lifecycle::VmLifecycle::alm_repo(name))),
         (None, None) => {
@@ -113,15 +122,16 @@ pub(crate) fn resolve_project(
                 || intent_lower.contains("the current project")
             {
                 let org_id = user.organization_id.unwrap_or_else(Uuid::nil);
-                if let Ok(Some(existing)) = registry.list(&crate::projects::ListProjectsQuery {
-                    branch_id: Some(org_id),
-                    limit: Some(1),
-                    project_type: None,
-                    status: None,
-                    offset: None,
-                    all_branches: false,
-                })
-                .map(|mut v| v.drain(..).next())
+                if let Ok(Some(existing)) = registry
+                    .list(&crate::projects::ListProjectsQuery {
+                        branch_id: Some(org_id),
+                        limit: Some(1),
+                        project_type: None,
+                        status: None,
+                        offset: None,
+                        all_branches: false,
+                    })
+                    .map(|mut v| v.drain(..).next())
                 {
                     let key = crate::vm_lifecycle::VmLifecycle::alm_repo(&existing.name);
                     return (Some(existing.id.to_string()), Some(key));
@@ -136,7 +146,11 @@ pub(crate) fn resolve_project(
                 framework: None,
                 custom_domain: None,
                 environment: None,
-                source_control: Some(req.source_control.clone().unwrap_or_else(|| "native".to_string())),
+                source_control: Some(
+                    req.source_control
+                        .clone()
+                        .unwrap_or_else(|| "native".to_string()),
+                ),
                 clone_url: req.clone_url.clone(),
                 // #1312 — the run intent is the LLM scaffold prompt for
                 // chat-created projects.
@@ -167,16 +181,18 @@ pub(crate) fn resolve_project(
                             .enable_all()
                             .build();
                         if let Ok(rt) = rt {
-                            if let Err(e) = rt.block_on(
-                                crate::scaffold::scaffold_project_workspace(
+                            if let Err(e) =
+                                rt.block_on(crate::scaffold::scaffold_project_workspace(
                                     &scaffold_key,
                                     &scaffold_name,
                                     "apps",
                                     scaffold_framework.as_deref(),
                                     Some(&scaffold_intent),
-                                ),
-                            ) {
-                                log::warn!("Vibe run: auto-scaffold for '{scaffold_name}' failed: {e}");
+                                ))
+                            {
+                                log::warn!(
+                                    "Vibe run: auto-scaffold for '{scaffold_name}' failed: {e}"
+                                );
                             }
                         }
                     });
@@ -188,9 +204,7 @@ pub(crate) fn resolve_project(
                     if let Err(e) =
                         rbac.set_user_role(p.id, user.user_id, crate::rbac::ProjectRole::Owner)
                     {
-                        error!(
-                            "Vibe: grant owner on auto-created project '{name}' failed: {e}"
-                        );
+                        error!("Vibe: grant owner on auto-created project '{name}' failed: {e}");
                     }
                     (Some(p.id.to_string()), Some(p.name))
                 }
@@ -208,8 +222,8 @@ pub(crate) fn resolve_project(
 /// becomes "calculator-web-app" rather than a noisy stop-word slug.
 pub(crate) fn derive_project_name(intent: &str) -> String {
     const STOP: &[&str] = &[
-        "create", "make", "build", "write", "generate", "develop", "add", "a", "an", "the",
-        "my", "new", "simple", "basic", "me", "please",
+        "create", "make", "build", "write", "generate", "develop", "add", "a", "an", "the", "my",
+        "new", "simple", "basic", "me", "please",
     ];
     // #1272 — generic deictic phrases must never become project names: a run
     // like "Deploy the selected project to production" minted the junk
@@ -297,7 +311,10 @@ impl crate::knowledge_graph::GraphDataSource for VibeApiInner {
 }
 
 impl VibeApiInner {
-    pub(crate) async fn grounding_for(&self, run_id: Uuid) -> Vec<crate::grounding::GroundingSource> {
+    pub(crate) async fn grounding_for(
+        &self,
+        run_id: Uuid,
+    ) -> Vec<crate::grounding::GroundingSource> {
         let live_run = {
             let runs = self.runs.read().await;
             runs.get(&run_id).cloned()
@@ -317,7 +334,10 @@ pub(crate) async fn list_runs(
 
     let (live, persisted) = {
         let runs = api.runs.read().await;
-        (runs.clone(), api.runs_store.list_runs((limit + offset) as i64))
+        (
+            runs.clone(),
+            api.runs_store.list_runs((limit + offset) as i64),
+        )
     };
 
     let mut merged: Vec<VibeRun> = persisted;

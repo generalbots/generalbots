@@ -118,43 +118,49 @@ pub async fn get_meeting_token(
         }
     }
 }
+/// `#3351` — create a real, persisted invite for the meeting room.
+///
+/// The handler used to log the room id and answer `invites_sent` without
+/// sending or storing anything. It now issues the same expiring token as
+/// `POST /api/meet/conversations/:id/invites`, returns the token-bearing link
+/// and lets `accept_invite` redeem it. There is no email path: the dialog only
+/// shares a link, so nothing pretends to have sent mail.
 pub async fn send_meeting_invites(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Json(payload): Json<SendInvitesRequest>,
 ) -> impl IntoResponse {
-    let Ok(room_id) = uuid::Uuid::parse_str(payload.room_id.trim()) else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Invalid room id" })),
-        )
-            .into_response();
-    };
-    if !payload.emails.is_empty() {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(serde_json::json!({"error": "Email delivery is unavailable. Create a link instead."})),
-        )
-            .into_response();
+    if user.user_id.is_nil() {
+        return request_error(StatusCode::UNAUTHORIZED, "authentication required").into_response();
     }
-    let request = crate::room_store::CreateInviteRequest {
-        invite_type: Some("link".to_string()),
-        user_id: None,
-        group_id: None,
-        email: None,
-        role: Some("member".to_string()),
-        expires_in_seconds: Some(7 * 24 * 60 * 60),
-        max_uses: Some(100),
+    let Ok(room_id) = uuid::Uuid::parse_str(payload.room_id.trim()) else {
+        return request_error(StatusCode::BAD_REQUEST, "Invalid room id").into_response();
     };
-    match crate::room_handlers::create_invite(
-        State(state), Extension(user), Path(room_id), Json(request),
-    ).await {
-        Ok(Json(invite)) => Json(serde_json::json!({
-            "status": "invite_created",
-            "link": format!("/?app=meet#meetInvite={}", invite.token),
-            "invite": invite,
-        })).into_response(),
-        Err(error) => error.into_response(),
+    if let Err(error) = crate::invite_flow::ensure_invitable_room(&state, &user, room_id).await {
+        return error.into_response();
+    }
+    let member = match crate::room_handlers::member_for(&state, &user, room_id).await {
+        Ok(member) => member,
+        Err(error) => return error.into_response(),
+    };
+    let request = match crate::invite_flow::invite_request(
+        payload.role.as_deref(),
+        payload.expires_in_seconds,
+        payload.max_uses,
+    ) {
+        Ok(request) => request,
+        Err(error) => return crate::conversation_errors::error_response(&error).into_response(),
+    };
+    match crate::room_store::create_invite(&state.conn, room_id, &request, &member).await {
+        Ok(invite) => {
+            info!("Created meeting invite for room {room_id}");
+            (
+                StatusCode::OK,
+                Json(crate::invite_flow::created_payload(room_id, &invite)),
+            )
+                .into_response()
+        }
+        Err(error) => crate::conversation_errors::error_response(&error).into_response(),
     }
 }
 pub async fn meeting_websocket(

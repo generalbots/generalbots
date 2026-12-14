@@ -45,7 +45,12 @@ impl CanvasStore {
         }
     }
 
-    pub async fn create(&self, title: String, project: Option<String>, content: Value) -> VibeCanvas {
+    pub async fn create(
+        &self,
+        title: String,
+        project: Option<String>,
+        content: Value,
+    ) -> VibeCanvas {
         let canvas = VibeCanvas {
             canvas_id: Uuid::new_v4(),
             title,
@@ -79,7 +84,12 @@ impl CanvasStore {
             .collect()
     }
 
-    pub async fn update(&self, canvas_id: Uuid, title: Option<String>, content: Option<Value>) -> Option<VibeCanvas> {
+    pub async fn update(
+        &self,
+        canvas_id: Uuid,
+        title: Option<String>,
+        content: Option<Value>,
+    ) -> Option<VibeCanvas> {
         let mut canvases = self.canvases.write().await;
         let canvas = canvases.iter_mut().find(|c| c.canvas_id == canvas_id)?;
         if let Some(title) = title {
@@ -126,11 +136,21 @@ impl Default for CanvasStore {
 }
 
 fn ok(data: Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 pub fn canvas_tools(store: Arc<CanvasStore>) -> Vec<(String, ToolSchema, ToolHandler)> {
@@ -141,8 +161,15 @@ pub fn canvas_tools(store: Arc<CanvasStore>) -> Vec<(String, ToolSchema, ToolHan
     let create_handler: ToolHandler = Arc::new(move |args: Value, _state: &dyn VibeState| {
         let store = Arc::clone(&create);
         Box::pin(async move {
-            let title = args.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let project = args.get("project").and_then(|v| v.as_str()).map(String::from);
+            let title = args
+                .get("title")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let project = args
+                .get("project")
+                .and_then(|v| v.as_str())
+                .map(String::from);
             let content = args.get("content").cloned().unwrap_or(json!({}));
             if title.is_empty() {
                 return err("title is required".into());
@@ -159,7 +186,10 @@ pub fn canvas_tools(store: Arc<CanvasStore>) -> Vec<(String, ToolSchema, ToolHan
     let list_handler: ToolHandler = Arc::new(move |args: Value, _state: &dyn VibeState| {
         let store = Arc::clone(&list);
         Box::pin(async move {
-            let project = args.get("project").and_then(|v| v.as_str()).map(String::from);
+            let project = args
+                .get("project")
+                .and_then(|v| v.as_str())
+                .map(String::from);
             let canvases = store.list(project.as_deref()).await;
             ok(json!({
                 "canvases": canvases.iter().map(|c| json!({
@@ -175,7 +205,10 @@ pub fn canvas_tools(store: Arc<CanvasStore>) -> Vec<(String, ToolSchema, ToolHan
     let share_handler: ToolHandler = Arc::new(move |args: Value, _state: &dyn VibeState| {
         let store = Arc::clone(&share);
         Box::pin(async move {
-            let canvas_id = args.get("canvas_id").and_then(|v| v.as_str()).and_then(|s| Uuid::parse_str(s).ok());
+            let canvas_id = args
+                .get("canvas_id")
+                .and_then(|v| v.as_str())
+                .and_then(|s| Uuid::parse_str(s).ok());
             let canvas = match canvas_id {
                 Some(id) => store.get(id).await,
                 None => None,
@@ -191,23 +224,39 @@ pub fn canvas_tools(store: Arc<CanvasStore>) -> Vec<(String, ToolSchema, ToolHan
     });
 
     vec![
-        ("canvas/create".into(), ToolSchema::new("canvas/create", "Create a shareable canvas artifact").with_parameters(json!({
-            "type": "object",
-            "properties": {
-                "title": {"type": "string"},
-                "project": {"type": "string"},
-                "content": {"type": "object", "description": "Artifact content"}
-            },
-            "required": ["title"]
-        })), create_handler),
-        ("canvas/list".into(), ToolSchema::new("canvas/list", "List canvases"), list_handler),
-        ("canvas/share".into(), ToolSchema::new("canvas/share", "Get the share URL for a canvas").with_parameters(json!({
-            "type": "object",
-            "properties": {
-                "canvas_id": {"type": "string"}
-            },
-            "required": ["canvas_id"]
-        })), share_handler),
+        (
+            "canvas/create".into(),
+            ToolSchema::new("canvas/create", "Create a shareable canvas artifact").with_parameters(
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "project": {"type": "string"},
+                        "content": {"type": "object", "description": "Artifact content"}
+                    },
+                    "required": ["title"]
+                }),
+            ),
+            create_handler,
+        ),
+        (
+            "canvas/list".into(),
+            ToolSchema::new("canvas/list", "List canvases"),
+            list_handler,
+        ),
+        (
+            "canvas/share".into(),
+            ToolSchema::new("canvas/share", "Get the share URL for a canvas").with_parameters(
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "canvas_id": {"type": "string"}
+                    },
+                    "required": ["canvas_id"]
+                }),
+            ),
+            share_handler,
+        ),
     ]
 }
 
@@ -241,23 +290,44 @@ pub fn canvases_router(store: Arc<CanvasStore>) -> Router {
     Router::new()
         .route("/api/vibe/canvases", axum::routing::get(list_canvases))
         .route("/api/vibe/canvases", axum::routing::post(create_canvas))
-        .route("/api/vibe/canvases/:canvas_id", axum::routing::get(get_canvas))
-        .route("/api/vibe/canvases/:canvas_id", axum::routing::put(update_canvas))
-        .route("/api/vibe/canvases/:canvas_id", axum::routing::delete(delete_canvas))
-        .route("/api/vibe/canvases/share/:token", axum::routing::get(share_canvas))
+        .route(
+            "/api/vibe/canvases/:canvas_id",
+            axum::routing::get(get_canvas),
+        )
+        .route(
+            "/api/vibe/canvases/:canvas_id",
+            axum::routing::put(update_canvas),
+        )
+        .route(
+            "/api/vibe/canvases/:canvas_id",
+            axum::routing::delete(delete_canvas),
+        )
+        .route(
+            "/api/vibe/canvases/share/:token",
+            axum::routing::get(share_canvas),
+        )
         .layer(Extension(store))
 }
 
 async fn list_canvases(Extension(store): Extension<Arc<CanvasStore>>) -> Json<CanvasesResponse> {
-    Json(CanvasesResponse { success: true, canvases: store.list(None).await })
+    Json(CanvasesResponse {
+        success: true,
+        canvases: store.list(None).await,
+    })
 }
 
 async fn create_canvas(
     Extension(store): Extension<Arc<CanvasStore>>,
     Json(req): Json<CreateCanvasRequest>,
 ) -> Json<CanvasResponse> {
-    let canvas = store.create(req.title, req.project, req.content.unwrap_or(json!({}))).await;
-    Json(CanvasResponse { success: true, canvas: Some(canvas), error: None })
+    let canvas = store
+        .create(req.title, req.project, req.content.unwrap_or(json!({})))
+        .await;
+    Json(CanvasResponse {
+        success: true,
+        canvas: Some(canvas),
+        error: None,
+    })
 }
 
 async fn get_canvas(
@@ -265,8 +335,16 @@ async fn get_canvas(
     axum::extract::Path(canvas_id): axum::extract::Path<Uuid>,
 ) -> Json<CanvasResponse> {
     match store.get(canvas_id).await {
-        Some(canvas) => Json(CanvasResponse { success: true, canvas: Some(canvas), error: None }),
-        None => Json(CanvasResponse { success: false, canvas: None, error: Some("Canvas not found".into()) }),
+        Some(canvas) => Json(CanvasResponse {
+            success: true,
+            canvas: Some(canvas),
+            error: None,
+        }),
+        None => Json(CanvasResponse {
+            success: false,
+            canvas: None,
+            error: Some("Canvas not found".into()),
+        }),
     }
 }
 
@@ -283,8 +361,16 @@ async fn update_canvas(
         });
     }
     match store.update(canvas_id, req.title, req.content).await {
-        Some(canvas) => Json(CanvasResponse { success: true, canvas: Some(canvas), error: None }),
-        None => Json(CanvasResponse { success: false, canvas: None, error: Some("Canvas not found".into()) }),
+        Some(canvas) => Json(CanvasResponse {
+            success: true,
+            canvas: Some(canvas),
+            error: None,
+        }),
+        None => Json(CanvasResponse {
+            success: false,
+            canvas: None,
+            error: Some("Canvas not found".into()),
+        }),
     }
 }
 
@@ -296,7 +382,11 @@ async fn delete_canvas(
     Json(CanvasResponse {
         success: removed,
         canvas: None,
-        error: if removed { None } else { Some("Canvas not found".into()) },
+        error: if removed {
+            None
+        } else {
+            Some("Canvas not found".into())
+        },
     })
 }
 
@@ -327,13 +417,22 @@ mod tests {
     #[tokio::test]
     async fn create_get_update_round_trip() {
         let store = CanvasStore::new();
-        let canvas = store.create("design".into(), Some("proj-a".into()), json!({"layers": 3})).await;
+        let canvas = store
+            .create("design".into(), Some("proj-a".into()), json!({"layers": 3}))
+            .await;
         let fetched = store.get(canvas.canvas_id).await.unwrap();
         assert_eq!(fetched.title, "design");
         assert_eq!(fetched.project.as_deref(), Some("proj-a"));
         assert!(!fetched.share_token.is_empty());
 
-        let updated = store.update(canvas.canvas_id, Some("design v2".into()), Some(json!({"layers": 5}))).await.unwrap();
+        let updated = store
+            .update(
+                canvas.canvas_id,
+                Some("design v2".into()),
+                Some(json!({"layers": 5})),
+            )
+            .await
+            .unwrap();
         assert_eq!(updated.title, "design v2");
         assert_eq!(updated.content["layers"], 5);
         assert!(updated.updated_at >= canvas.updated_at);
@@ -363,6 +462,9 @@ mod tests {
     #[tokio::test]
     async fn update_missing_returns_none() {
         let store = CanvasStore::new();
-        assert!(store.update(Uuid::new_v4(), Some("t".into()), None).await.is_none());
+        assert!(store
+            .update(Uuid::new_v4(), Some("t".into()), None)
+            .await
+            .is_none());
     }
 }

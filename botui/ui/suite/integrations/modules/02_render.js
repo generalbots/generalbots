@@ -83,7 +83,8 @@
         var status = provider.status.toLowerCase();
         var statusMatch = state.statusFilter === "all" ||
             (state.statusFilter === "must" && (priority === "must" || status === "must")) ||
-            (state.statusFilter === "available" && (provider.llm_available || ["available", "ready", "implemented", "active"].indexOf(status) !== -1));
+            (state.statusFilter === "available" && (provider.llm_available || ["available", "ready", "implemented", "active"].indexOf(status) !== -1)) ||
+            (state.statusFilter === "connected" && !!namespace.providerConnection(provider, state));
         return (!queryText || haystack.indexOf(queryText) !== -1) && categoryMatch && statusMatch;
     }
 
@@ -109,14 +110,16 @@
         }) || { label: namespace.titleCase(state.category), count: state.providers.length };
     }
 
-    function providerCard(provider) {
+    function providerCard(provider, state) {
         var available = availability(provider);
         var implemented = implementationCount(provider);
+        var connected = !!namespace.providerConnection(provider, state);
         var priorityClass = provider.priority.toLowerCase() === "must" ? " is-must" : "";
         var actionLabel = provider.action_count + (implemented ? " / " + implemented + " live" : " defined");
         var accessibleLabel = [provider.name, namespace.titleCase(provider.category), namespace.titleCase(provider.priority) + " priority",
             namespace.titleCase(provider.status), namespace.titleCase(provider.auth.method, "Authentication not specified"),
-            provider.action_count + " actions", provider.module + " module", available.label, "View details"].join(", ");
+            provider.action_count + " actions", provider.module + " module", available.label,
+            connected ? "Connected" : "", "View details"].join(", ");
         return '<button class="integrations-provider-card" type="button" data-provider-id="' + namespace.escapeHtml(provider.id) + '" ' +
             'aria-label="' + namespace.escapeHtml(accessibleLabel) + '">' +
             '<span class="integrations-card-head">' +
@@ -124,6 +127,7 @@
                 '<span class="integrations-card-badges">' +
                     '<span class="integrations-pill' + priorityClass + '">' + namespace.escapeHtml(namespace.titleCase(provider.priority)) + '</span>' +
                     '<span class="integrations-pill">' + namespace.escapeHtml(namespace.titleCase(provider.category)) + '</span>' +
+                    (connected ? '<span class="integrations-pill is-connected">' + namespace.escapeHtml(typeof window.gbT === "function" ? window.gbT("status-connected", "Connected") : "Connected") + '</span>' : '') +
                 '</span>' +
             '</span>' +
             '<span class="integrations-card-copy">' +
@@ -174,6 +178,9 @@
         if (value === "available") {
             return "available";
         }
+        if (value === "connected") {
+            return "connected";
+        }
         return "all";
     }
 
@@ -186,7 +193,12 @@
         var activeCategory = selectedCategory(state);
         categoryList.innerHTML = categoryButtons(state);
         categoryList.setAttribute("aria-busy", "false");
-        categoryPanel.setAttribute("aria-labelledby", query(root, '[data-category][aria-selected="true"]').id);
+        var selectedCategoryTab = query(root, '[data-category][aria-selected="true"]');
+        if (selectedCategoryTab && categoryPanel) {
+            categoryPanel.setAttribute("aria-labelledby", selectedCategoryTab.id);
+        } else if (categoryPanel) {
+            categoryPanel.removeAttribute("aria-labelledby");
+        }
         query(root, "[data-explore-notice]").innerHTML = firstUseNotice(state);
         query(root, "[data-result-status]").textContent = filtered.length + " of " + state.providers.length +
             " providers · " + activeCategory.label + " · " + statusFilterLabel(state.statusFilter);
@@ -204,7 +216,7 @@
             catalog.innerHTML = stateView("0", "No matching integrations", "Try a broader search or clear the category and availability filters.", "clear-filters", "Clear filters", false);
         } else {
             catalog.innerHTML = '<div class="integrations-catalog-grid ' + (state.view === "list" ? "is-list" : "") + '">' +
-                filtered.map(providerCard).join("") + '</div>';
+                filtered.map(function (provider) { return providerCard(provider, state); }).join("") + '</div>';
         }
         namespace.renderCatalogHealth(root);
     };

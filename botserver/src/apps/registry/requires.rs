@@ -52,7 +52,10 @@ pub fn is_available(requires: Option<AppRequirement>, provisioned: Option<&HashS
 
 /// Sentence for the catalog/UI when an app is advertised but cannot load.
 pub fn unavailable_reason(requirement: AppRequirement) -> String {
-    format!("Needs {}; this image does not install it", requirement.label)
+    format!(
+        "Needs {}; this image does not install it",
+        requirement.label
+    )
 }
 
 #[cfg(test)]

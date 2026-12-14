@@ -176,7 +176,11 @@ impl ProjectDomains {
         !saw_issue || saw_acme_ok
     }
 
-    pub async fn bind(&self, project_id: Uuid, req: &BindDomainRequest) -> Result<DomainBind, String> {
+    pub async fn bind(
+        &self,
+        project_id: Uuid,
+        req: &BindDomainRequest,
+    ) -> Result<DomainBind, String> {
         let domain = Self::validate_domain(&req.domain)?;
         let env = req.env.trim().to_lowercase();
         if !crate::vm_lifecycle::VALID_ENVS.contains(&env.as_str()) {
@@ -238,7 +242,9 @@ impl ProjectDomains {
             }
         }
 
-        let bind = self.select_by_domain_env(&mut conn, &domain, &env)?.into_bind();
+        let bind = self
+            .select_by_domain_env(&mut conn, &domain, &env)?
+            .into_bind();
         Ok(bind)
     }
 
@@ -277,12 +283,10 @@ impl ProjectDomains {
         .bind::<diesel::sql_types::Uuid, _>(bind_id)
         .get_result::<DomainRow>(&mut conn)
         .map_err(|e| format!("lookup bind: {e}"))?;
-        caddy::remove_route(&row.domain)
-            .await
-            .map_err(|e| {
-                log::warn!("Caddy route removal for {} failed: {e}", row.domain);
-                e
-            })?;
+        caddy::remove_route(&row.domain).await.map_err(|e| {
+            log::warn!("Caddy route removal for {} failed: {e}", row.domain);
+            e
+        })?;
         diesel::sql_query("DELETE FROM project_domains WHERE id = $1")
             .bind::<diesel::sql_types::Uuid, _>(bind_id)
             .execute(&mut conn)

@@ -12,6 +12,8 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use super::engine;
+use super::revision::RevisionRegistry;
+use super::review::ReviewerState;
 use super::signing::{verify_decision, version_hash};
 use super::types::{
     ApprovalRecord, ApprovalStatus, ApprovalStep, DecisionKind, Delegation, PublishedArtifact,
@@ -22,6 +24,11 @@ pub struct ApprovalStore {
     /// Tenant-scoped records. A bare id must never address another tenant's
     /// approval: every lookup carries the caller's server-derived tenant.
     records: RwLock<HashMap<(String, Uuid), ApprovalRecord>>,
+    /// Private review state keyed by tenant, case and the server-derived actor.
+    /// A note can never be read through another case or another actor's key.
+    pub(super) reviews: RwLock<HashMap<(String, Uuid, String), ReviewerState>>,
+    /// Exact document revision bound to each approval (issue #3476).
+    pub(super) revisions: RevisionRegistry,
     secret: Vec<u8>,
 }
 
@@ -49,6 +56,8 @@ impl ApprovalStore {
     pub fn new() -> Self {
         Self {
             records: RwLock::new(HashMap::new()),
+            reviews: RwLock::new(HashMap::new()),
+            revisions: RevisionRegistry::default(),
             secret: signing_secret(),
         }
     }
@@ -85,6 +94,8 @@ impl ApprovalStore {
         record.title = title.to_string();
         let mut records = self.write()?;
         records.insert(key(tenant, record.id), record.clone());
+        self.revisions
+            .capture(tenant, &record, content, Utc::now())?;
         Ok(record)
     }
 
@@ -252,7 +263,13 @@ impl ApprovalStore {
         if record.status.is_immutable() {
             return Err("published approval is immutable".to_string());
         }
+        // A routed document that changes keeps the revision it was approved
+        // against; only a draft adopts the edited bytes as its new baseline.
+        let was_draft = record.status == ApprovalStatus::Draft;
         engine::invalidate_if_changed(record, &hash);
+        if was_draft {
+            self.revisions.capture(tenant, record, content, Utc::now())?;
+        }
         record.updated_at = Utc::now();
         Ok(record.clone())
     }

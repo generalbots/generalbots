@@ -28,10 +28,7 @@ fn git_run(cwd: &std::path::Path, args: &[&str]) -> Result<String, String> {
 /// The workspace checkout of `project`, if it is a real git-mode clone.
 fn git_checkout(project: &Project) -> Result<std::path::PathBuf, String> {
     if project.source_control != "git" {
-        return Err(format!(
-            "project '{}' is not git-controlled",
-            project.name
-        ));
+        return Err(format!("project '{}' is not git-controlled", project.name));
     }
     let safe = crate::harness::sanitize_project_id(&project.name)?;
     let cwd = crate::harness::ensure_workspace(&safe)?;
@@ -52,11 +49,10 @@ pub fn deploy_revision(project: &Project, rev: Option<&str>) -> Result<Option<St
     match rev {
         Some(r) if !r.trim().is_empty() => Ok(Some(r.trim().to_string())),
         _ => {
-            let head = git_run(&cwd, &["rev-parse", "HEAD"])
-                .unwrap_or_else(|e| {
-                    log::warn!("git rev-parse HEAD failed: {e}");
-                    String::new()
-                });
+            let head = git_run(&cwd, &["rev-parse", "HEAD"]).unwrap_or_else(|e| {
+                log::warn!("git rev-parse HEAD failed: {e}");
+                String::new()
+            });
             if head.is_empty() {
                 Ok(None)
             } else {
@@ -73,10 +69,7 @@ pub fn deploy_revision(project: &Project, rev: Option<&str>) -> Result<Option<St
 ///
 /// Files come from `git archive`, i.e. the committed tree: uncommitted
 /// workspace edits never leak into a deploy.
-pub fn materialize_files(
-    project: &Project,
-    rev: Option<&str>,
-) -> Result<Vec<Value>, String> {
+pub fn materialize_files(project: &Project, rev: Option<&str>) -> Result<Vec<Value>, String> {
     // Native-mode projects (source_control != "git") keep the legacy
     // workspace walk — the module contract. Git-mode projects never fall
     // back here: a pending provisioning or git failure must fail the
@@ -96,7 +89,10 @@ pub fn materialize_files(
     let mut out = Vec::new();
     let mut total_bytes = 0u64;
     let max_bytes = crate::publish::publish_max_bytes_budget();
-    for entry in tar::Archive::new(archive.as_bytes()).entries().map_err(|e| format!("tar: {e}"))? {
+    for entry in tar::Archive::new(archive.as_bytes())
+        .entries()
+        .map_err(|e| format!("tar: {e}"))?
+    {
         let mut entry = entry.map_err(|e| format!("tar entry: {e}"))?;
         if !entry.header().entry_type().is_file() {
             continue;

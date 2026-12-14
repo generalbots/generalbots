@@ -40,6 +40,32 @@
     return "info";
   }
 
+  function runModeLabel(mode) {
+    if (M.state.source === "preview") {
+      return t("migration-exec-mode-preview", "Preview fixture — not a real run");
+    }
+    if (mode === "dry-run") return t("migration-exec-mode-dry-run", "Dry run — no writes");
+    if (mode === "verified") return t("migration-exec-mode-verified", "Verified execution");
+    if (mode === "execution") return t("migration-exec-mode-run", "Execution — verification pending");
+    return t("migration-exec-mode-none", "No run selected");
+  }
+
+  function runModeTone(mode) {
+    if (M.state.source === "preview") return "pending";
+    if (mode === "verified") return "ready";
+    if (mode === "dry-run") return "stale";
+    if (mode === "execution") return "pending";
+    return "pending";
+  }
+
+  function renderMode() {
+    var pill = q("[data-exec-mode]");
+    if (!pill) return;
+    var mode = util.runMode();
+    pill.textContent = runModeLabel(mode);
+    pill.setAttribute("data-state", runModeTone(mode));
+  }
+
   /* --- banner ---------------------------------------------------------- */
 
   function renderBanner() {
@@ -244,6 +270,7 @@
   }
 
   function render() {
+    renderMode();
     renderBanner();
     renderOverall();
     renderSurfaces();

@@ -89,23 +89,57 @@ pub(crate) fn invite_draft(
     )
 }
 
-/// Fires delivery without blocking the HTTP response: SMTP can take seconds
-/// and a guest's inbox must never fail their organizer's save.
-pub(crate) fn spawn_invite_delivery(draft: InviteDraft, bot_id: Uuid, context: &'static str) {
-    if draft.guests.is_empty() {
-        return;
+/// Whether an iMIP message leaves the server for this change (#3463).
+///
+/// The console asks the organizer first and then says `"always"`; any other
+/// value — including a request that predates the field — performs the change
+/// with zero e-mail. Sending invitations is never a silent side effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NotifyPolicy {
+    Never,
+    Always,
+}
+
+pub(crate) fn notify_policy(raw: Option<&str>) -> NotifyPolicy {
+    match raw.map(|value| value.trim().to_ascii_lowercase()) {
+        Some(value) if value == "always" || value == "send" || value == "true" => {
+            NotifyPolicy::Always
+        }
+        _ => NotifyPolicy::Never,
     }
+}
+
+/// Delivers now and returns the per-recipient report, so the console can show
+/// "sent / failed" instead of a fire-and-forget background task (#3463).
+pub(crate) async fn deliver_invites(
+    draft: InviteDraft,
+    bot_id: Uuid,
+    context: &'static str,
+) -> Option<NotifyResult> {
     let event_id = draft.event.id;
-    tokio::spawn(async move {
-        let report = imip_send::deliver(&draft, bot_id).await;
-        log::info!(
-            "Calendar {context} for event {event_id}: sent {} failed {} guests {} reason {:?}",
-            report.sent,
-            report.failed,
-            report.guests,
-            report.reason
-        );
-    });
+    let method = draft.method.as_str().to_string();
+    let sequence = draft.sequence;
+    if draft.guests.is_empty() {
+        return None;
+    }
+    let report = imip_send::deliver(&draft, bot_id).await;
+    log::info!(
+        "Calendar {context} for event {event_id}: sent {} failed {} guests {} reason {:?}",
+        report.sent,
+        report.failed,
+        report.guests,
+        report.reason
+    );
+    Some(NotifyResult {
+        event_id,
+        method,
+        sequence,
+        sent: report.sent,
+        failed: report.failed,
+        guests: report.guests,
+        reason: report.reason,
+        missing: report.missing.into_iter().map(str::to_string).collect(),
+    })
 }
 
 #[cfg(test)]
@@ -166,7 +200,16 @@ mod invite_dispatch_tests {
             reminder_minutes: None,
             recurrence: None,
             all_day: false,
+            notify: None,
         }
+    }
+
+    #[test]
+    fn only_an_explicit_always_sends_mail() {
+        assert_eq!(notify_policy(None), NotifyPolicy::Never);
+        assert_eq!(notify_policy(Some("ask")), NotifyPolicy::Never);
+        assert_eq!(notify_policy(Some("never")), NotifyPolicy::Never);
+        assert_eq!(notify_policy(Some("ALWAYS")), NotifyPolicy::Always);
     }
 
     #[test]

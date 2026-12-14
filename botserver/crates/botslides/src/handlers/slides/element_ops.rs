@@ -384,7 +384,11 @@ mod tests {
             { "animation_type": "wipe", "trigger": "on_click", "duration": 0.7, "delay": 0.0 },
             { "animation_type": "pulse", "trigger": "after_previous", "duration": 1.2, "delay": 0.25, "direction": "up" }
         ]);
-        let animations = animations_from_payload(payload.as_array().map(Vec::as_slice).unwrap_or_default());
+        let items = payload
+            .as_array()
+            .map(|items| items.as_slice())
+            .unwrap_or(&[]);
+        let animations = animations_from_payload(items);
         assert_eq!(animations.len(), 2);
         assert_eq!(animations[0].animation_type, "wipe");
         assert_eq!(animations[1].animation_type, "pulse");
@@ -398,7 +402,11 @@ mod tests {
             { "animation_type": "fade", "duration": -3, "delay": "slow" },
             "not-an-object"
         ]);
-        let animations = animations_from_payload(payload.as_array().map(Vec::as_slice).unwrap_or_default());
+        let items = payload
+            .as_array()
+            .map(|items| items.as_slice())
+            .unwrap_or(&[]);
+        let animations = animations_from_payload(items);
         assert_eq!(animations.len(), 1);
         assert_eq!(animations[0].duration, 0.0);
         assert_eq!(animations[0].delay, 0.0);

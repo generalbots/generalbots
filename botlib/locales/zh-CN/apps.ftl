@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = 时钟小组件
-app-clock-widget-desc = 显示本地时间和日期的桌面时钟小组件。
 app-vibe-name = Vibe
 app-vibe-desc = 用于构建和运行助手的生成式智能体工作区。
 app-automations-name = 自动化
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = 客户身份验证工作流。
 app-fraud-name = 反欺诈
 app-fraud-desc = 欺诈检测与治理。
-app-compliance-name = 合规
-app-compliance-desc = 合规扫描、审计日志和证据。
 app-tax-name = 税务
 app-tax-desc = 巴西税务单据:NF-e、NFS-e 和 CT-e。
 app-social-name = 社交
@@ -108,8 +104,6 @@ app-clock-name = 时钟
 app-clock-desc = 支持时区感知的本地时间和日期显示。
 app-calculator-name = 计算器
 app-calculator-desc = 支持单位换算和历史记录的基础与科学计算器。
-app-concierge-name = 礼宾
-app-concierge-desc = AI 礼宾:以自然语言跨所有应用执行目标。
 app-notes-name = 便签
 app-notes-desc = 可持久保存在桌面上的彩色便签。
 app-photos-name = 照片
@@ -125,6 +119,11 @@ app-recycle-desc = 从 Drive 恢复或永久删除已删除的文件。
 timer-mode-focus = 专注
 timer-mode-short-break = 短休息
 timer-mode-long-break = 长休息
+
+# Timer transitions (#3547)
+timer-transition-complete = {from} 已完成 — {to} 已就绪
+timer-transition-away = {from} 在您离开期间已结束 — {to} 已就绪
+timer-ready-hint = 准备好后请点击“开始”。
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 科学
@@ -172,6 +171,24 @@ clock-tab-stopwatch = 秒表
 clock-tab-timer = 计时器
 weather-search-prompt = 搜索城市以查看当前天气状况。
 
+# weather search failure states (#3548)
+weather-searching = 正在搜索…
+weather-locating = 正在定位…
+weather-search-failed = 找不到“{ $city }”。
+weather-keeping-last = 仍显示 { $city } 最后确认的预报。
+weather-keeping-last-plain = 仍显示最后确认的预报。
+weather-stale-notice = 截至 { $time } — 无法刷新。
+weather-time-earlier = 之前的一次访问
+weather-offline-hint = 请稍后重试或搜索其他城市。
+weather-location-unavailable = 位置不可用 — { $reason }。
+weather-location-timeout = 定位超时
+weather-location-denied = 浏览器拒绝或无法找到您的位置
+weather-location-hint = 输入城市名称
+weather-week-empty = 暂无每周预报。
+weather-day-fallback = 第 { $day } 天
+weather-conditions-fallback = 当前天气状况
+weather-current-location = 当前位置
+
 # semantic i18n key (#2542)
 goals-loading-objectives = 正在加载目标...
 
@@ -215,13 +232,10 @@ canvas-loading = 正在加载画布…
 canvas-unavailable = 画布不可用
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 合规
 
 # semantic i18n key (#2542)
-concierge-title = 礼宾助手
 
 # semantic i18n key (#2542)
-concierge-description = 描述您想要的内容——我会为您规划并打开合适的应用。
 
 # semantic i18n key (#2542)
 preview-save-to-drive = 保存到云盘
@@ -1216,7 +1230,6 @@ retail-placeholder-branch-name = 市中心
 retail-placeholder-discount = 例如：10% 或 ¥20
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 例如：准备 XRM 报告、安排会议、查看天气…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = 输入网址或搜索...
@@ -1317,8 +1330,8 @@ notes-empty-action = 创建第一个便签
 timer-time-up = 时间到！休息一下。
 app-preview-name = 预览
 app-preview-desc = 发布前预览内容。
-app-events-name = 活动
-app-events-desc = 管理活动和日程。
+app-events-name = 事件流（管理员）
+app-events-desc = 管理员事件流：死信队列、重放结果和事件发布。
 app-notepad-name = 记事本
 app-notepad-desc = 创建按用户本地存储的笔记。
 
@@ -1550,6 +1563,9 @@ timeclock-request-failed = 无法发送请求：{error}
 # #3362 — audit fixes
 plan-status-sync-failed = 同步失败 — 仅保存在此设备
 o365-connect = 连接
+o365-connecting = 正在连接 o365…
+o365-redirecting = 正在重定向到 Microsoft 进行授权…
+o365-not-configured = Microsoft 365 尚未为此部署配置。
 o365-disconnect = 断开连接
 pos-tax-rate = 税率（%）
 
@@ -1567,3 +1583,345 @@ brazil-validator-nfe-key = NFe 密钥
 brazil-service-unavailable = 税务服务无响应，未提交任何内容。
 canvas-boot-error = 画布无法启动。
 canvas-retry = 重试
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = 应用已移除
+app-removed-concierge = Concierge 已移除。请在 Chat 中让助手规划目标。
+app-removed-compliance = Compliance 已移除。审计数据仍可供使用它的服务器功能使用。
+app-admin-only-title = 仅限管理员
+app-admin-only-body = 此控制台仅限管理员账户使用。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = 时区帮助
+clock-ask-title = 时区帮助
+clock-ask-question = 如何更改时钟显示的时区，以及如何查看与我本地时间的偏差？
+clock-ask-context = 时钟 · {mode}
+clock-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天，咨询时区问题。
+clock-lap = 第 {n} 圈
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = 用途：签署此处显示的文件，以确认您已审阅。
+kyc-signature-instructions = 在框内绘制签名，或使用键盘。签名仅绑定到审核步骤中显示的文件版本。
+kyc-signature-status-label = 签署状态
+kyc-signature-status-ready = 就绪 — 尚未记录签名。
+kyc-signature-status-drawing = 草稿进行中 — 未提交。
+kyc-signature-status-review = 需要审核 — 签署前请确认确切的文件版本。
+kyc-signature-status-submitting = 正在提交签名…
+kyc-signature-status-submitted = 签名提交成功。
+kyc-signature-status-error = 未提交任何内容。草稿已保留；请检查连接后重试。
+kyc-signature-status-restored = 已恢复此文件的草稿 — 未提交。
+kyc-signature-keyboard-help = 键盘签名：聚焦签名区，用方向键移动，按空格或 Enter 添加点，按 Escape 结束笔画，按 Backspace 撤销。
+kyc-signature-alt-summary = 经批准的替代方式或协助签名
+kyc-signature-alt-body = 如果政策允许经批准的替代方式，请使用合规团队提供的方法。在此输入姓名不构成签名，也绝不会降低身份保证。如果您无法绘制或使用键盘，请申请协助签名；在完成经批准的方法之前，文件保持未签署状态。
+kyc-signature-review-title = 签署前审核
+kyc-signature-review-hint = 请确认这是您要签署的确切版本。提交后，签名将记录在此版本上。
+kyc-signature-review-document = 文件
+kyc-signature-review-revision = 版本
+kyc-signature-review-signer = 签署人
+kyc-signature-review-method = 方式
+kyc-signature-review-confirm = 我已审核此文件的确切版本并确认我的签名。
+kyc-signature-review-back = 返回签署
+kyc-signature-review-submit = 确认并签署
+kyc-signature-clear-confirm = 丢弃此签名草稿？尚未提交。
+kyc-signature-leave-confirm = 关闭签名区？草稿将保留，不会提交任何内容。
+kyc-signature-draw-required = 请先添加签名，再继续审核。
+kyc-signature-no-document = 未选择文件。请选择等待签署的文件。
+kyc-signature-method-draw = 绘制
+kyc-signature-method-keyboard = 键盘
+kyc-signature-method-mixed = 绘制和键盘
+kyc-action-undo-signature = 撤销
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = 还没有计算记录。
+calculator-edit-expression = 编辑此表达式
+calculator-insert-result = 在光标处插入结果
+calculator-clear-entry = 清除输入
+calculator-invalid = 无法计算该表达式。请修改后重试。
+calculator-explain = 解释
+calculator-explain-title = 解释此计算
+calculator-explain-question = 你能解释一下这个计算是如何进行的吗？
+calculator-explain-context = 计算：{label}
+calculator-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来解释计算。
+
+# #3491-#3495: terminal find/tabs, preview siblings, memory review,
+# explorer destination preview/undo and editor change navigation.
+preview-toolbar-label = 预览导航
+preview-previous = 上一个
+preview-next = 下一个
+preview-fit = 适应
+preview-zoom-out = 缩小
+preview-zoom-in = 放大
+preview-open-in-app = 在应用中打开
+preview-position = { $index } / { $total }
+preview-single-file = 1 个文件
+preview-context-file = 文件：{ $name }
+preview-ask-question = 我能用这个文件做什么？
+preview-stopped-watching = 已停止监视
+preview-up-to-date = 已是最新
+preview-updated-watching = 已更新 · 正在监视更改
+preview-failed = 预览失败：{ $error }
+preview-saving = 正在保存到 Drive…
+preview-saved = 已保存到 Drive
+preview-save-failed = 保存失败：{ $error }
+preview-creating-link = 正在创建共享链接…
+preview-link-copied = 链接已复制
+preview-link-manual = 链接已就绪 — 请手动复制
+preview-link-ready = 链接已就绪
+preview-share-failed = 共享失败：{ $error }
+preview-download-failed = 下载失败：{ $error }
+preview-open-app-failed = 无法在应用中打开。
+preview-open-app-unavailable = 没有应用能打开此文件；请下载。
+preview-loading = 加载中…
+preview-load-failed = 无法加载此文件。不会显示上一个文件的任何内容。
+preview-fallback-open-after-download = 此类型不支持预览；请下载或在应用中打开。
+preview-no-link = 无链接
+memory-filter-source = 来源
+memory-filter-all-sources = 所有来源
+memory-filter-date = 日期
+memory-filter-any-date = 任意日期
+memory-filter-today = 今天
+memory-filter-7d = 最近 7 天
+memory-filter-30d = 最近 30 天
+memory-filter-all-kinds = 全部
+memory-count-label = 记忆
+memory-load-failed = 无法加载记忆。这不是空列表；请重试。
+memory-empty-filtered = 没有记忆符合这些筛选条件。
+memory-detail-empty = 选择一条记忆进行查看。
+memory-detail-content-label = 记忆内容
+memory-before = 之前
+memory-after = 之后
+memory-forget-explain = “遗忘”会永久删除此记忆。其他记忆和文件不受影响。
+memory-forget-confirm = 遗忘此记忆
+memory-load-error = 加载记忆失败：{ $error }
+memory-content-required = 内容为必填项。
+memory-saved = 记忆已保存。
+memory-save-failed = 保存失败：{ $error }
+memory-saving = 正在保存…
+memory-export-failed = 导出失败：{ $error }
+memory-import-select-file = 请先选择一个 JSON 文件。
+memory-import-invalid-shape = 需要 JSON 数组或包含 items 数组的对象。
+memory-import-invalid-file = 文件无效：{ $error }
+memory-import-failed = 导入失败：{ $error }
+memory-forgetting = 正在删除…
+memory-forgotten = 记忆已遗忘。
+memory-forget-failed = 无法遗忘此记忆：{ $error }
+memory-pin = 固定记忆
+memory-unpin = 取消固定
+memory-pin-failed = 固定失败：{ $error }
+memory-ask-question = 记忆控件能做什么？
+memory-use-item-context = 将所选记忆用作上下文
+memory-list-label = 记忆列表
+memory-detail-label = 记忆详情
+memory-privacy-body = 记忆属于你的工作区分支。私有项仅你可见；共享项对同一工作区成员可见。
+memory-import-file-label = JSON 文件（包含 kind 和 content 的对象数组）
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = 正在加载…
+o365-status-connected = 已连接
+o365-status-empty = 已连接 · 无结果
+o365-status-denied = 权限被拒绝
+o365-status-error = 无法加载
+o365-status-uninitialized = 尚未检查
+o365-refresh-scope = 刷新此标签页
+o365-permission-hint = 请检查工作区连接是否授予了此服务的访问权限，然后重试。
+o365-stat-files-folder = 此文件夹中的文件
+o365-help-setup = 帮我设置此服务
+o365-setup-title = 帮我设置此服务
+o365-setup-question = 帮我设置此服务并了解其权限。
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天获取设置帮助。
+o365-status-not-connected = 未连接
+o365-status-not-configured = 此部署未配置
+o365-status-reconnect = 需要重新连接
+o365-status-not-synced = 此部署未同步
+o365-status-unavailable = 不可用
+o365-status-unknown = 状态不可用
+o365-items-count = { $count } 个项目
+o365-services-title = 服务
+o365-connect-hint = 在设置中连接 Microsoft 账户以同步此服务。
+o365-connect-hint-sharepoint = 请从 Drive › 外部 连接 SharePoint；网站读取权限在那里请求。
+o365-reconnect-hint = Microsoft 授权已过期或被撤销。请重新连接账户。
+o365-not-configured-hint = 此部署未注册 Microsoft OAuth 客户端。请联系管理员。
+o365-sync-error-hint = 上次同步未完成。请重试或重新连接账户。
+o365-sync-not-supported = 此部署不同步此服务。仅显示在此导入或创建的记录。
+o365-syncing = 正在同步…
+o365-sync-failed = 同步未完成。请检查连接并重试。
+o365-sync-complete = 同步完成。
+o365-sync-frequency-updated = 同步频率已更新。
+o365-sync-setting-not-applied = 此服务不支持此设置。
+
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = 填充
+sheet-fill-copy = 复制
+sheet-fill-series = 序列
+sheet-fill-protected = {count} 个受保护
+sheet-fill-empty = 请先选择一个区域。
+sheet-fill-preview = {mode}至 {range}
+sheet-fill-cells = {count} 个单元格
+sheet-fill-applied = 已填充 {range}。
+sheet-fill-down-copy = 向下填充 · 复制
+sheet-fill-down-series = 向下填充 · 序列
+sheet-fill-right-copy = 向右填充 · 复制
+sheet-fill-right-series = 向右填充 · 序列
+sheet-fill-hint = 选择一个选项以预览目标区域。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = 打开
+store-action-enable = 启用
+store-action-request = 请求访问
+store-action-unavailable = 不可用
+store-action-details = 详情
+store-installs = {count} 次安装
+store-request-hint = 此应用需申请使用。请管理员为此账户启用。
+store-unavailable-hint = 此应用无法在当前部署中运行。
+store-detail-category = 类别
+store-detail-state = 状态
+store-detail-openable = 可否打开
+store-action-preview = 预览
+store-open-not-compiled = 此版本不包含该应用。
+store-open-missing-component = 此部署未安装该应用所需的组件。
+store-preview-opening = 正在打开 {name} 的预览…
+store-detail-requires = 需要：{name}
+store-detail-commands = 可用命令
+store-detail-no-commands = 此应用未发布任何命令。
+store-detail-ask = 我可以用这个应用做什么？
+store-detail-ask-question = 我可以用这个应用做什么，它提供哪些命令？
+store-detail-context = 应用：{name}
+store-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来咨询此应用。
+store-open-unavailable = 此应用在当前部署中没有启动路径。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = 继续学习
+learn-app-resume = 继续
+learn-app-continue = 继续
+learn-app-start-course = 开始课程
+learn-app-review = 复习
+learn-app-completed = 已完成
+learn-app-enrolled = 已报名
+learn-app-continue-meta = 已完成 {pct}% · {lessons} 节课 · 一个下一步操作
+learn-app-lessons = 节课
+learn-app-enrolled-count = 已报名
+learn-app-state-completed = 已完成
+learn-app-state-enrolled = 已报名
+learn-app-state-not-enrolled = 未报名
+learn-app-enroll-idempotent = 你已报名。本节课程会保留已确认的进度。
+learn-app-enrolling = 正在报名…
+learn-app-enrolled-ok = 已报名。完成课程后会保存你的进度。
+learn-app-enroll-failed = 报名未保存。请检查你的会话后重试。
+learn-app-retry = 重试报名
+learn-app-explain-section = 解释此部分
+learn-app-explain-question = 你能解释一下本节的主要内容吗？
+learn-app-explain-context = 课程：{course} · 概览
+learn-app-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来解释课程部分。
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-days = 天
+learn-app-minutes = 分钟
+learn-app-no-courses = 没有可用课程
+learn-app-check-back = 请稍后查看新内容
+learn-app-no-certifications = 没有证书
+learn-app-complete-to-earn = 完成课程以获得证书
+learn-app-earned = 已获得
+learn-app-available = 可用
+learn-app-earned-date = 获得于：{date}
+learn-app-courses-in-progress = 进行中的课程
+learn-app-current-streak = 当前连续记录
+learn-app-longest-streak = 最长连续记录
+learn-app-avg-session = 平均会话
+learn-app-continue-meta-lesson = {pct}% 已完成 · 第 {lesson} 课，共 {lessons} 课
+learn-app-no-lessons = 此课程还没有课节。
+learn-app-course-outline = 课程大纲
+learn-app-lesson-of = 第 {current} 课，共 {total} 课
+learn-app-features = 功能
+learn-app-resume-lesson = 继续第 {order} 课
+learn-app-enroll-first = 报名后即可打开课程并保存进度。
+learn-app-opening-lesson = 正在打开课程…
+learn-app-progress-error = 进度未保存。请检查会话后重试。
+learn-app-progress-saved = 进度已保存。
+learn-app-saving-progress = 正在保存进度…
+learn-app-lesson-done = 课节已完成
+learn-app-mark-complete = 标记课节为已完成
+learn-app-back-outline = 返回大纲
+learn-app-course-completed = 课程已完成。
+learn-app-lesson-completed = 课节已完成。进度：{pct}%。
+learn-app-explain-lesson-context = 课节：{course} · {lesson}
+learn-app-draft-already = 此草稿已在编辑器中打开。
+learn-app-draft-open = 草稿已打开：{ $type }。保存前请检查文本。
+learn-app-draft-choose = 选择模板以开始草稿。
+learn-app-draft-canceled = 草稿已取消。之前的编辑器内容已恢复。
+learn-app-title-required = 保存、发布或请求 AI 前请输入标题。
+learn-app-ai-working = 正在生成 AI 建议…
+learn-app-ai-review = 检查建议，如有帮助再应用。
+learn-app-ai-applied = 建议已应用到草稿。保存前请检查。
+learn-app-saved-already = 此草稿已保存。
+learn-app-draft-saved = 草稿已保存。你可以继续编辑。
+learn-app-published = 内容已发布。
+learn-app-error-signin = 登录后才能创建或保存学习内容。
+learn-app-error-restricted = 你没有创建学习内容的权限。请联系管理员获取访问权限。
+learn-app-error-request = 无法完成请求。请重试。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = 排列
+notes-list-view = 列表视图
+notes-hide-board = 隐藏看板
+notes-show-board = 显示看板
+notes-board-hidden = 看板已隐藏。你的便签仍已保存。
+notes-chat-task = 将此便签转为任务草稿
+notes-chat-question = 将此便签转为任务草稿。创建任何内容前先展示草稿并询问我。
+notes-chat-context = 便签：{text}
+notes-save-failed-note = 无法保存以“{text}”开头的便签。
+notes-save-failed-more = {count} 条便签需要处理。
+notes-board-view = 看板视图
+notes-undo-ready = 更改已应用，可撤销。
+notes-undo-done = 更改已撤销。
+notes-undo-empty = 没有可撤销的更改。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = 帮我将目标分解为具体步骤。
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = 使用建议
+learn-app-ai-assist-desc = 打开可审查的草稿。在你选择 AI 辅助之前不会发送任何内容。
+learn-app-document-desc = 在编辑器中打开空白文档草稿。
+learn-app-interactive-desc = 在编辑器中打开互动活动草稿。
+learn-app-lesson-desc = 在编辑器中打开空白课节草稿。
+learn-app-quiz-desc = 在编辑器中打开空白测验草稿。
+learn-app-template-group = 内容模板
+learn-app-video-desc = 在编辑器中打开空白视频草稿。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = 继续
+timer-skip = 跳过
+timer-skip-title = 跳到下一个间隔
+timer-phase-active = 当前阶段：{mode}
+timer-expected-finish = 预计 {time} 结束
+timer-paused-at = 已暂停，剩余 {time}
+timer-next-interval = 下一个间隔：{mode}（{minutes} 分钟）
+timer-mode-keep = 继续运行
+timer-mode-switch = 切换
+timer-mode-switch-question = 切换到 {mode}？在你选择“切换”之前，当前的 {current} 会话会继续运行。
+timer-skipped = 已跳过。当前阶段：{mode}
+timer-plan-block = 规划专注时段
+timer-plan-title = 规划专注时段
+timer-plan-question = 帮我规划一个专注时段及其周围的休息。
+timer-plan-context = {mode} · {minutes} 分钟
+timer-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来规划专注时段。

@@ -3,10 +3,15 @@
 # Format: <repo-relative path> # <why this file may call `axum::serve` without
 # naming `with_security_headers` itself>.
 #
+# Every line also carries the exception metadata enforced by
+# `scripts/check_security_exceptions.py`: scope=security-headers, owner,
+# category, reviewed, expires, evidence and ticket (#3579). An expired or
+# unreviewed line fails CI instead of silently silencing a new server.
+#
 # Adding a line is not a way to silence a new server: the entry documents why
 # the router is already hardened when it arrives here.
 
 # Serves the router built by `run_axum_server::run_axum_server`, which applies
 # `with_security_headers` as the outermost layer of `apply_middleware`. This
 # file only binds the listener, so there is no router to wrap.
-botserver/src/main_module/listen_impl.rs # router arrives already layered from run_axum_server
+botserver/src/main_module/listen_impl.rs # router arrives already layered from run_axum_server; scope=security-headers owner=@security-team category=compensating-control reviewed=2026-12-13 expires=2027-12-13 evidence=run_axum_server::run_axum_server ticket=#1720

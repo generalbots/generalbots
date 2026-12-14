@@ -1,7 +1,7 @@
-ADD TOOL "query-data"
-ADD TOOL "create-chart"
-ADD TOOL "export-data"
-ADD TOOL "notify-latest-orders"
+USE TOOL "query-data"
+USE TOOL "create-chart"
+USE TOOL "export-data"
+USE TOOL "notify-latest-orders"
 
 SET ANSWER MODE "sql"
 

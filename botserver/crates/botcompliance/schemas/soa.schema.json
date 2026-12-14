@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://general-bots.local/schemas/compliance/statement-of-applicability.schema.json",
+  "title": "ISO/IEC 27001 Statement of Applicability",
+  "description": "Generated from the risk register and the framework control catalog. Each entry records applicability, justification, implementation status and the documented/tested/operating evidence stage of the control.",
+  "type": "object",
+  "required": ["framework", "generated_at", "entries", "summary"],
+  "properties": {
+    "framework": { "type": "string", "minLength": 1 },
+    "organization": { "type": "string" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "assurance_policy": {
+      "type": "object",
+      "required": ["test_valid_days", "operating_valid_days"],
+      "properties": {
+        "test_valid_days": { "type": "integer", "minimum": 0 },
+        "operating_valid_days": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "total_controls",
+        "applicable",
+        "not_applicable",
+        "undetermined",
+        "documented",
+        "tested",
+        "operating",
+        "unevidenced"
+      ],
+      "properties": {
+        "total_controls": { "type": "integer" },
+        "applicable": { "type": "integer" },
+        "not_applicable": { "type": "integer" },
+        "undetermined": { "type": "integer" },
+        "documented": { "type": "integer" },
+        "tested": { "type": "integer" },
+        "operating": { "type": "integer" },
+        "unevidenced": { "type": "integer" },
+        "applicable_operating": { "type": "integer" },
+        "operating_coverage_percent": { "type": "number" },
+        "controls_with_gaps": { "type": "integer" },
+        "risks_linked": { "type": "integer" },
+        "risks_uncovered": { "type": "integer" }
+      }
+    },
+    "missing_controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["risk_id", "control_id"],
+        "properties": {
+          "risk_id": { "type": "string" },
+          "control_id": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "control_id",
+        "title",
+        "mandatory",
+        "applicability",
+        "justification",
+        "implementation_status",
+        "assurance",
+        "linked_risks",
+        "gaps"
+      ],
+      "properties": {
+        "control_id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": ["string", "null"] },
+        "mandatory": { "type": "boolean" },
+        "applicability": {
+          "type": "string",
+          "enum": ["applicable", "not_applicable", "undetermined"]
+        },
+        "justification": { "type": "string", "minLength": 1 },
+        "implementation_status": { "type": "string" },
+        "assurance": {
+          "type": "object",
+          "required": ["documented", "tested", "operating", "stage"],
+          "properties": {
+            "documented": { "type": "boolean" },
+            "tested": { "type": "boolean" },
+            "operating": { "type": "boolean" },
+            "complete": { "type": "boolean" },
+            "stage": {
+              "type": "string",
+              "enum": ["none", "documented", "tested", "operating"]
+            },
+            "documented_count": { "type": "integer" },
+            "tested_count": { "type": "integer" },
+            "operating_count": { "type": "integer" },
+            "pending_count": { "type": "integer" },
+            "expired_count": { "type": "integer" },
+            "unclassified_count": { "type": "integer" },
+            "last_evidence_at": { "type": ["string", "null"], "format": "date-time" },
+            "gaps": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "linked_risks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "risk_level", "treatment"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "risk_level": { "type": "string" },
+              "treatment": { "type": "string" }
+            }
+          }
+        },
+        "gaps": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

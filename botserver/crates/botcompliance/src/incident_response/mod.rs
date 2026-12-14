@@ -414,12 +414,14 @@ pub struct IncidentResponseService {
     incident_counter: std::sync::atomic::AtomicU64,
 }
 
+mod check_sla_breaches;
 mod from_label;
-mod is_active;
 mod incident_category;
 mod incident_response_service;
+mod is_active;
 mod new_incident;
-mod check_sla_breaches;
+
+pub mod exercise;
 
 #[cfg(test)]
 #[path = "tests.rs"]
@@ -428,3 +430,7 @@ mod tests;
 #[cfg(test)]
 #[path = "listing_tests.rs"]
 mod listing_tests;
+
+#[cfg(test)]
+#[path = "exercise/tests/mod.rs"]
+mod exercise_tests;

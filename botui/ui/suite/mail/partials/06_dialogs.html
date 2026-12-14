@@ -353,3 +353,43 @@
         </div>
     </div>
 </dialog>
+
+<!-- #3485 — before/after review. Apply, Discard and Undo; nothing is written
+     to the draft until the sender presses Apply. -->
+<dialog id="tone-review-modal" class="modal">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <h2 data-i18n="mail-tone-review-title">Review the rewrite</h2>
+            <button class="icon-btn" data-i18n-title="action-close" data-i18n-aria-label="action-close" onclick="MailTone.discard()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+        <p class="tone-review-note" data-i18n="mail-tone-review-note">Quoted replies, links, addresses, values and your signature stay exactly as they are.</p>
+        <div class="tone-review-grid">
+            <section class="tone-review-before">
+                <h3 data-i18n="mail-tone-before">Before</h3>
+                <div class="tone-review-text" id="tone-review-before"></div>
+            </section>
+            <section class="tone-review-after">
+                <h3 data-i18n="mail-tone-after">After</h3>
+                <div class="tone-review-text" id="tone-review-after"></div>
+            </section>
+        </div>
+        <p class="tone-review-protected" id="tone-review-protected" data-i18n="mail-tone-protected">Protected and kept unchanged.</p>
+        <p class="tone-review-source" id="tone-review-source"></p>
+        <p class="tone-review-notice" id="tone-review-notice" role="status" aria-live="polite"></p>
+        <label class="tone-review-confirm" id="tone-review-confirm" hidden>
+            <input type="checkbox" id="tone-review-confirm-input" />
+            <span data-i18n="mail-tone-sensitive-confirm">This draft may contain sensitive material. I agree to send it to the AI provider for this rewrite.</span>
+        </label>
+        <button type="button" class="btn-secondary" id="tone-confirm-sensitive-btn" hidden onclick="MailTone.confirmSensitive()" data-i18n="mail-tone-continue">Continue</button>
+        <div class="modal-footer">
+            <button type="button" class="btn-secondary" onclick="MailTone.discard()" data-i18n="mail-tone-discard">Discard</button>
+            <button type="button" class="btn-secondary" id="tone-review-undo" onclick="MailTone.undo()" disabled data-i18n="mail-tone-undo">Undo previous apply</button>
+            <button type="button" class="btn-primary" id="tone-review-apply" onclick="MailTone.apply()" data-i18n="mail-tone-apply">Apply</button>
+        </div>
+    </div>
+</dialog>

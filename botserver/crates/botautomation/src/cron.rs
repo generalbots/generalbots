@@ -97,8 +97,8 @@ impl CronExpr {
             parse_field(fields[0], 0, 59).ok_or_else(|| "invalid minute field".to_string())?;
         let hours =
             parse_field(fields[1], 0, 23).ok_or_else(|| "invalid hour field".to_string())?;
-        let days_of_month =
-            parse_field(fields[2], 1, 31).ok_or_else(|| "invalid day-of-month field".to_string())?;
+        let days_of_month = parse_field(fields[2], 1, 31)
+            .ok_or_else(|| "invalid day-of-month field".to_string())?;
         let months =
             parse_field(fields[3], 1, 12).ok_or_else(|| "invalid month field".to_string())?;
         let days_of_week = parse_field(fields[4], 0, 7)
@@ -128,7 +128,9 @@ impl CronExpr {
 
     fn day_matches(&self, t: chrono::DateTime<Utc>) -> bool {
         let dom_ok = self.days_of_month.contains(&t.day());
-        let dow_ok = self.days_of_week.contains(&t.weekday().num_days_from_sunday());
+        let dow_ok = self
+            .days_of_week
+            .contains(&t.weekday().num_days_from_sunday());
         match (self.dom_restricted(), self.dow_restricted()) {
             (true, true) => dom_ok || dow_ok,
             (true, false) => dom_ok,
@@ -191,46 +193,72 @@ mod tests {
     use chrono::TimeZone;
 
     fn at(year: i32, month: u32, day: u32, hour: u32, min: u32, sec: u32) -> chrono::DateTime<Utc> {
-        Utc.with_ymd_and_hms(year, month, day, hour, min, sec).single().expect("valid test instant")
+        Utc.with_ymd_and_hms(year, month, day, hour, min, sec)
+            .single()
+            .expect("valid test instant")
     }
 
     #[test]
     fn every_minute_advances_one_step() {
         let c = CronExpr::parse("* * * * *").expect("parse");
-        assert_eq!(c.next_after(at(2026, 3, 10, 10, 30, 15)), Some(at(2026, 3, 10, 10, 31, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 3, 10, 10, 30, 15)),
+            Some(at(2026, 3, 10, 10, 31, 0))
+        );
     }
 
     #[test]
     fn daily_expression_rolls_to_next_day() {
         let c = CronExpr::parse("30 2 * * *").expect("parse");
-        assert_eq!(c.next_after(at(2026, 3, 10, 12, 0, 0)), Some(at(2026, 3, 11, 2, 30, 0)));
-        assert_eq!(c.next_after(at(2026, 3, 10, 1, 0, 0)), Some(at(2026, 3, 10, 2, 30, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 3, 10, 12, 0, 0)),
+            Some(at(2026, 3, 11, 2, 30, 0))
+        );
+        assert_eq!(
+            c.next_after(at(2026, 3, 10, 1, 0, 0)),
+            Some(at(2026, 3, 10, 2, 30, 0))
+        );
     }
 
     #[test]
     fn stepped_minutes_match_boundaries_only() {
         let c = CronExpr::parse("*/15 * * * *").expect("parse");
-        assert_eq!(c.next_after(at(2026, 1, 5, 8, 16, 0)), Some(at(2026, 1, 5, 8, 30, 0)));
-        assert_eq!(c.next_after(at(2026, 1, 5, 8, 59, 59)), Some(at(2026, 1, 5, 9, 0, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 1, 5, 8, 16, 0)),
+            Some(at(2026, 1, 5, 8, 30, 0))
+        );
+        assert_eq!(
+            c.next_after(at(2026, 1, 5, 8, 59, 59)),
+            Some(at(2026, 1, 5, 9, 0, 0))
+        );
     }
 
     #[test]
     fn monthly_first_day_crosses_months() {
         let c = CronExpr::parse("0 0 1 * *").expect("parse");
-        assert_eq!(c.next_after(at(2026, 1, 2, 0, 0, 0)), Some(at(2026, 2, 1, 0, 0, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 1, 2, 0, 0, 0)),
+            Some(at(2026, 2, 1, 0, 0, 0))
+        );
     }
 
     #[test]
     fn yearly_expression_skips_fast_across_months() {
         let c = CronExpr::parse("0 0 1 1 *").expect("parse");
-        assert_eq!(c.next_after(at(2026, 2, 14, 23, 59, 0)), Some(at(2027, 1, 1, 0, 0, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 2, 14, 23, 59, 0)),
+            Some(at(2027, 1, 1, 0, 0, 0))
+        );
     }
 
     #[test]
     fn weekday_only_matches_mondays_for_dow_one() {
         let c = CronExpr::parse("0 9 * * 1").expect("parse");
         // 2026-08-24 is a Monday; after 09:00 the next hit is 2026-08-31.
-        assert_eq!(c.next_after(at(2026, 8, 24, 10, 0, 0)), Some(at(2026, 8, 31, 9, 0, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 8, 24, 10, 0, 0)),
+            Some(at(2026, 8, 31, 9, 0, 0))
+        );
     }
 
     #[test]
@@ -240,23 +268,38 @@ mod tests {
         let c = CronExpr::parse("0 0 13 * 5").expect("parse");
         // 2026-03-13 is a Friday; the following Friday, 2026-03-20, matches on
         // the day-of-week rule alone.
-        assert_eq!(c.next_after(at(2026, 3, 14, 0, 0, 0)), Some(at(2026, 3, 20, 0, 0, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 3, 14, 0, 0, 0)),
+            Some(at(2026, 3, 20, 0, 0, 0))
+        );
         // 2026-04-13 is a Monday: it matches only through the day-of-month rule,
         // which the OR semantics keeps in play after the Friday run.
-        assert_eq!(c.next_after(at(2026, 4, 11, 0, 0, 0)), Some(at(2026, 4, 13, 0, 0, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 4, 11, 0, 0, 0)),
+            Some(at(2026, 4, 13, 0, 0, 0))
+        );
     }
 
     #[test]
     fn list_fields_are_supported() {
         let c = CronExpr::parse("5,35 8-18 * * *").expect("parse");
-        assert_eq!(c.next_after(at(2026, 6, 1, 7, 0, 0)), Some(at(2026, 6, 1, 8, 5, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 6, 1, 7, 0, 0)),
+            Some(at(2026, 6, 1, 8, 5, 0))
+        );
         // Both minutes of the list are honoured: after 08:05 the next hit is
         // still within hour 8, and only once that list is exhausted does the
         // search move to the next hour.
-        assert_eq!(c.next_after(at(2026, 6, 1, 8, 6, 0)), Some(at(2026, 6, 1, 8, 35, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 6, 1, 8, 6, 0)),
+            Some(at(2026, 6, 1, 8, 35, 0))
+        );
         // After 08:35 both minutes of hour 8 have passed, so the next hit is the
         // first list entry of the next hour.
-        assert_eq!(c.next_after(at(2026, 6, 1, 8, 36, 0)), Some(at(2026, 6, 1, 9, 5, 0)));
+        assert_eq!(
+            c.next_after(at(2026, 6, 1, 8, 36, 0)),
+            Some(at(2026, 6, 1, 9, 5, 0))
+        );
     }
 
     #[test]

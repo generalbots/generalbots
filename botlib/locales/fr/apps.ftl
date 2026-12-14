@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = Widget horloge
-app-clock-widget-desc = Widget d'horloge de bureau affichant l'heure et la date locales.
 app-vibe-name = Vibe
 app-vibe-desc = Espace de travail agentique génératif pour créer et exécuter des assistants.
 app-automations-name = Automatisations
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = Workflows de vérification d'identité des clients.
 app-fraud-name = Anti-fraude
 app-fraud-desc = Détection de fraude et gouvernance.
-app-compliance-name = Conformité
-app-compliance-desc = Analyse de conformité, journal d'audit et preuves.
 app-tax-name = Fiscalité
 app-tax-desc = Documents fiscaux brésiliens : NF-e, NFS-e et CT-e.
 app-social-name = Social
@@ -108,8 +104,6 @@ app-clock-name = Horloge
 app-clock-desc = Heure et date locales avec affichage tenant compte du fuseau horaire.
 app-calculator-name = Calculatrice
 app-calculator-desc = Calculatrice simple et scientifique avec conversion d'unités et historique.
-app-concierge-name = Concierge
-app-concierge-desc = Concierge IA : exécution d'objectifs en langage naturel dans toutes les applications.
 app-notes-name = Notes autocollantes
 app-notes-desc = Notes autocollantes colorées qui restent sur le bureau.
 app-photos-name = Photos
@@ -125,6 +119,11 @@ app-recycle-desc = Restaurez ou supprimez définitivement les fichiers mis à la
 timer-mode-focus = Concentration
 timer-mode-short-break = Pause courte
 timer-mode-long-break = Pause longue
+
+# Timer transitions (#3547)
+timer-transition-complete = {from} terminée — prochaine étape : {to}
+timer-transition-away = {from} s'est terminée pendant votre absence — prochaine étape : {to}
+timer-ready-hint = Appuyez sur Démarrer lorsque vous êtes prêt.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Scientifique
@@ -172,6 +171,24 @@ clock-tab-stopwatch = Chronomètre
 clock-tab-timer = Minuteur
 weather-search-prompt = Recherchez une ville pour voir les conditions actuelles.
 
+# weather search failure states (#3548)
+weather-searching = Recherche…
+weather-locating = Localisation…
+weather-search-failed = Impossible de trouver « { $city } ».
+weather-keeping-last = Affichage des dernières prévisions confirmées pour { $city }.
+weather-keeping-last-plain = Affichage des dernières prévisions confirmées.
+weather-stale-notice = Mise à jour à { $time } — impossible d’actualiser.
+weather-time-earlier = une visite précédente
+weather-offline-hint = Réessayez plus tard ou recherchez une autre ville.
+weather-location-unavailable = Localisation indisponible — { $reason }.
+weather-location-timeout = la recherche de localisation a expiré
+weather-location-denied = le navigateur a refusé ou n’a pas trouvé votre position
+weather-location-hint = saisissez le nom d’une ville
+weather-week-empty = Aucune prévision hebdomadaire disponible.
+weather-day-fallback = Jour { $day }
+weather-conditions-fallback = Conditions actuelles
+weather-current-location = Position actuelle
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Chargement des objectifs...
 
@@ -215,13 +232,10 @@ canvas-loading = Chargement du canevas…
 canvas-unavailable = Canevas indisponible
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = Conformité ISO 27001
 
 # semantic i18n key (#2542)
-concierge-title = Concierge
 
 # semantic i18n key (#2542)
-concierge-description = Décrivez ce que vous voulez — je le planifierai et j'ouvrirai les bonnes applications.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = Enregistrer dans Drive
@@ -1216,7 +1230,6 @@ retail-placeholder-branch-name = Centre-ville
 retail-placeholder-discount = p. ex. 10 % ou 20 €
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = p. ex. préparer un rapport XRM, planifier une réunion, vérifier la météo…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = Saisissez une URL ou recherchez...
@@ -1317,8 +1330,8 @@ notes-empty-action = Créer votre première note
 timer-time-up = Le temps est écoulé ! Faites une pause.
 app-preview-name = Aperçu
 app-preview-desc = Prévisualisez le contenu avant de publier.
-app-events-name = Événements
-app-events-desc = Gérez les événements et les calendriers.
+app-events-name = Flux d'événements (Admin)
+app-events-desc = Flux d'événements administrateur : file des messages non distribués, résultats de rejeu et publication d'événements.
 app-notepad-name = Bloc-notes
 app-notepad-desc = Prenez des notes stockées localement par utilisateur.
 
@@ -1550,6 +1563,9 @@ timeclock-request-failed = Impossible d'envoyer la demande : {error}
 # #3362 — audit fixes
 plan-status-sync-failed = Échec de la synchronisation — conservé sur cet appareil uniquement
 o365-connect = Connecter
+o365-connecting = Connexion à o365…
+o365-redirecting = Redirection vers Microsoft pour autoriser…
+o365-not-configured = Microsoft 365 n'est pas encore configuré pour ce déploiement.
 o365-disconnect = Déconnecter
 pos-tax-rate = Taux de taxe (%)
 
@@ -1567,3 +1583,345 @@ brazil-validator-nfe-key = Clé NFe
 brazil-service-unavailable = Le service fiscal n’a pas répondu. Rien n’a été soumis.
 canvas-boot-error = Le canevas n'a pas pu démarrer.
 canvas-retry = Réessayer
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = Application supprimée
+app-removed-concierge = Concierge a été supprimé. Demandez à l'assistant dans Chat de planifier un objectif.
+app-removed-compliance = Compliance a été supprimé. Les données d'audit restent disponibles pour les fonctions serveur qui les utilisent.
+app-admin-only-title = Réservé aux administrateurs
+app-admin-only-body = Cette console est réservée aux comptes administrateur.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Aide sur les fuseaux horaires
+clock-ask-title = Aide sur les fuseaux horaires
+clock-ask-question = Comment changer le fuseau horaire affiché dans l’Horloge et comment lire le décalage par rapport à mon heure locale ?
+clock-ask-context = Horloge · {mode}
+clock-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour poser une question sur les fuseaux horaires.
+clock-lap = Tour {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Objet : signez le document affiché ici pour confirmer que vous l’avez examiné.
+kyc-signature-instructions = Dessinez votre signature dans le cadre ou utilisez le clavier. Votre signature n’est liée qu’à la révision du document affichée à l’étape de vérification.
+kyc-signature-status-label = État de la signature
+kyc-signature-status-ready = Prêt — aucune signature enregistrée pour le moment.
+kyc-signature-status-drawing = Brouillon en cours — rien n’a été envoyé.
+kyc-signature-status-review = Vérification requise — confirmez la révision exacte du document avant de signer.
+kyc-signature-status-submitting = Envoi de la signature…
+kyc-signature-status-submitted = Signature envoyée avec succès.
+kyc-signature-status-error = Rien n’a été envoyé. Votre brouillon est conservé ; vérifiez la connexion et réessayez.
+kyc-signature-status-restored = Brouillon restauré pour ce document — rien n’a été envoyé.
+kyc-signature-keyboard-help = Signature au clavier : placez le focus sur la zone, déplacez-vous avec les flèches, appuyez sur Espace ou Entrée pour ajouter un point, sur Échap pour terminer un trait et sur Retour arrière pour annuler.
+kyc-signature-alt-summary = Alternative approuvée ou signature assistée
+kyc-signature-alt-body = Si la politique autorise une alternative approuvée, utilisez la méthode fournie par votre équipe de conformité. Saisir un nom ici ne constitue pas une signature et ne réduit jamais la garantie d’identité. Si vous ne pouvez ni dessiner ni utiliser le clavier, demandez une signature assistée ; le document reste non signé jusqu’à la réalisation de la méthode approuvée.
+kyc-signature-review-title = Vérifier avant de signer
+kyc-signature-review-hint = Confirmez qu’il s’agit bien de la révision exacte que vous souhaitez signer. L’envoi enregistre votre signature sur cette révision.
+kyc-signature-review-document = Document
+kyc-signature-review-revision = Révision
+kyc-signature-review-signer = Signataire
+kyc-signature-review-method = Méthode
+kyc-signature-review-confirm = J’ai examiné cette révision exacte du document et je confirme ma signature.
+kyc-signature-review-back = Revenir à la signature
+kyc-signature-review-submit = Confirmer et signer
+kyc-signature-clear-confirm = Supprimer ce brouillon de signature ? Il n’a pas été envoyé.
+kyc-signature-leave-confirm = Fermer la zone de signature ? Votre brouillon est conservé et rien n’est envoyé.
+kyc-signature-draw-required = Ajoutez votre signature avant de passer à la vérification.
+kyc-signature-no-document = Aucun document sélectionné. Choisissez un document en attente de signature.
+kyc-signature-method-draw = Dessinée
+kyc-signature-method-keyboard = Clavier
+kyc-signature-method-mixed = Dessinée et clavier
+kyc-action-undo-signature = Annuler
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = Aucun calcul pour l’instant.
+calculator-edit-expression = Modifier cette expression
+calculator-insert-result = Insérer le résultat au curseur
+calculator-clear-entry = Effacer la saisie
+calculator-invalid = Cette expression ne peut pas être évaluée. Modifiez-la et réessayez.
+calculator-explain = Expliquer
+calculator-explain-title = Expliquer ce calcul
+calculator-explain-question = Pouvez-vous expliquer comment ce calcul fonctionne ?
+calculator-explain-context = Calcul : {label}
+calculator-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour expliquer un calcul.
+
+# #3491-#3495: terminal find/tabs, preview siblings, memory review,
+# explorer destination preview/undo and editor change navigation.
+preview-toolbar-label = Navigation de l’aperçu
+preview-previous = Précédent
+preview-next = Suivant
+preview-fit = Ajuster
+preview-zoom-out = Zoom arrière
+preview-zoom-in = Zoom avant
+preview-open-in-app = Ouvrir dans l’app
+preview-position = { $index } sur { $total }
+preview-single-file = 1 fichier
+preview-context-file = Fichier : { $name }
+preview-ask-question = Que puis-je faire avec ce fichier ?
+preview-stopped-watching = Surveillance arrêtée
+preview-up-to-date = À jour
+preview-updated-watching = Mis à jour · surveillance des changements
+preview-failed = Échec de l’aperçu : { $error }
+preview-saving = Enregistrement dans Drive…
+preview-saved = Enregistré dans Drive
+preview-save-failed = Échec de l’enregistrement : { $error }
+preview-creating-link = Création du lien de partage…
+preview-link-copied = Lien copié
+preview-link-manual = Lien prêt — copiez-le manuellement
+preview-link-ready = Lien prêt
+preview-share-failed = Échec du partage : { $error }
+preview-download-failed = Échec du téléchargement : { $error }
+preview-open-app-failed = Impossible d’ouvrir dans une app.
+preview-open-app-unavailable = Aucune app n’ouvre ce fichier ; téléchargez-le.
+preview-loading = Chargement…
+preview-load-failed = Impossible de charger ce fichier. Rien du fichier précédent n’est affiché.
+preview-fallback-open-after-download = Aperçu indisponible pour ce type ; téléchargez ou ouvrez dans une app.
+preview-no-link = aucun lien
+memory-filter-source = Source
+memory-filter-all-sources = Toutes les sources
+memory-filter-date = Date
+memory-filter-any-date = Toute date
+memory-filter-today = Aujourd’hui
+memory-filter-7d = 7 derniers jours
+memory-filter-30d = 30 derniers jours
+memory-filter-all-kinds = Toutes
+memory-count-label = mémoires
+memory-load-failed = Impossible de charger les mémoires. Ce n’est pas une liste vide ; réessayez.
+memory-empty-filtered = Aucune mémoire ne correspond à ces filtres.
+memory-detail-empty = Sélectionnez une mémoire pour la relire.
+memory-detail-content-label = Contenu de la mémoire
+memory-before = Avant
+memory-after = Après
+memory-forget-explain = Oublier supprime définitivement cette mémoire. Les autres mémoires et vos fichiers ne sont pas affectés.
+memory-forget-confirm = Oublier cette mémoire
+memory-load-error = Échec du chargement des mémoires : { $error }
+memory-content-required = Le contenu est requis.
+memory-saved = Mémoire enregistrée.
+memory-save-failed = Échec de l’enregistrement : { $error }
+memory-saving = Enregistrement…
+memory-export-failed = Échec de l’export : { $error }
+memory-import-select-file = Sélectionnez d’abord un fichier JSON.
+memory-import-invalid-shape = Tableau JSON ou objet avec un tableau items attendu.
+memory-import-invalid-file = Fichier invalide : { $error }
+memory-import-failed = Échec de l’import : { $error }
+memory-forgetting = Suppression…
+memory-forgotten = Mémoire oubliée.
+memory-forget-failed = Impossible d’oublier cette mémoire : { $error }
+memory-pin = Épingler la mémoire
+memory-unpin = Désépingler la mémoire
+memory-pin-failed = Échec de l’épinglage : { $error }
+memory-ask-question = Que puis-je faire avec les contrôles de mémoire ?
+memory-use-item-context = Utiliser la mémoire sélectionnée comme contexte
+memory-list-label = Liste des mémoires
+memory-detail-label = Détail de la mémoire
+memory-privacy-body = les mémoires sont limitées à la branche de votre espace. Les éléments privés ne sont visibles que par vous ; les éléments partagés par les membres du même espace.
+memory-import-file-label = Fichier JSON (tableau d’objets avec kind et content)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = Chargement…
+o365-status-connected = Connecté
+o365-status-empty = Connecté · aucun résultat
+o365-status-denied = Autorisation refusée
+o365-status-error = Impossible de charger
+o365-status-uninitialized = Pas encore vérifié
+o365-refresh-scope = Actualiser cet onglet
+o365-permission-hint = Vérifiez que la connexion de l’espace de travail autorise l’accès à ce service, puis réessayez.
+o365-stat-files-folder = Fichiers de ce dossier
+o365-help-setup = Aidez-moi à configurer ce service
+o365-setup-title = Aidez-moi à configurer ce service
+o365-setup-question = Aidez-moi à configurer ce service et à comprendre ses autorisations.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour l’aide à la configuration.
+o365-status-not-connected = Non connecté
+o365-status-not-configured = Non configuré sur ce déploiement
+o365-status-reconnect = Reconnexion requise
+o365-status-not-synced = Non synchronisé par ce déploiement
+o365-status-unavailable = Indisponible
+o365-status-unknown = Statut indisponible
+o365-items-count = { $count } éléments
+o365-services-title = Services
+o365-connect-hint = Connectez le compte Microsoft dans Paramètres pour synchroniser ce service.
+o365-connect-hint-sharepoint = Connectez SharePoint depuis Drive › Externe ; l'autorisation de lecture des Sites y est demandée.
+o365-reconnect-hint = L'autorisation Microsoft a expiré ou a été révoquée. Reconnectez le compte pour reprendre la synchronisation.
+o365-not-configured-hint = Aucun client OAuth Microsoft n'est enregistré sur ce déploiement. Demandez à un administrateur.
+o365-sync-error-hint = La dernière synchronisation ne s'est pas terminée. Réessayez ou reconnectez le compte.
+o365-sync-not-supported = Ce déploiement ne synchronise pas ce service. Seuls les éléments importés ou créés ici sont affichés.
+o365-syncing = Synchronisation…
+o365-sync-failed = La synchronisation ne s'est pas terminée. Vérifiez la connexion et réessayez.
+o365-sync-complete = Synchronisation terminée.
+o365-sync-frequency-updated = Fréquence de synchronisation mise à jour.
+o365-sync-setting-not-applied = Ce réglage n'est pas disponible pour ce service.
+
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = Remplir
+sheet-fill-copy = Copier
+sheet-fill-series = Série
+sheet-fill-protected = {count} protégée(s)
+sheet-fill-empty = Sélectionnez d’abord une plage.
+sheet-fill-preview = {mode} jusqu’à {range}
+sheet-fill-cells = {count} cellules
+sheet-fill-applied = {range} rempli.
+sheet-fill-down-copy = Remplir vers le bas · copier
+sheet-fill-down-series = Remplir vers le bas · série
+sheet-fill-right-copy = Remplir à droite · copier
+sheet-fill-right-series = Remplir à droite · série
+sheet-fill-hint = Choisissez une option pour prévisualiser la plage de destination.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Ouvrir
+store-action-enable = Activer
+store-action-request = Demander l’accès
+store-action-unavailable = Indisponible
+store-action-details = Détails
+store-installs = {count} installations
+store-request-hint = Cette application est disponible sur demande. Demandez à un administrateur de l’activer pour ce compte.
+store-unavailable-hint = Cette application ne peut pas s’exécuter dans le déploiement actuel.
+store-detail-category = Catégorie
+store-detail-state = État
+store-detail-openable = Peut s'ouvrir
+store-action-preview = Aperçu
+store-open-not-compiled = Cette version n'inclut pas l'application.
+store-open-missing-component = Cette installation n'inclut pas un composant nécessaire à l'application.
+store-preview-opening = Ouverture de l'aperçu de {name}…
+store-detail-requires = Nécessite : {name}
+store-detail-commands = Commandes disponibles
+store-detail-no-commands = Aucune commande n’est publiée pour cette application.
+store-detail-ask = Que puis-je faire avec cette application ?
+store-detail-ask-question = Que puis-je faire avec cette application et quelles commandes propose-t-elle ?
+store-detail-context = Application : {name}
+store-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour poser une question sur cette application.
+store-open-unavailable = Cette application n’a pas d’itinéraire de lancement dans le déploiement actuel.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = Continuer à apprendre
+learn-app-resume = Reprendre
+learn-app-continue = Continuer
+learn-app-start-course = Commencer le cours
+learn-app-review = Réviser
+learn-app-completed = Terminé
+learn-app-enrolled = Inscrit
+learn-app-continue-meta = {pct}% terminé · {lessons} leçons · une prochaine action
+learn-app-lessons = leçons
+learn-app-enrolled-count = inscrits
+learn-app-state-completed = Terminé
+learn-app-state-enrolled = Inscrit
+learn-app-state-not-enrolled = Non inscrit
+learn-app-enroll-idempotent = Vous êtes déjà inscrit. Cette leçon conserve votre progression confirmée.
+learn-app-enrolling = Inscription…
+learn-app-enrolled-ok = Inscription effectuée. Votre progression est enregistrée au fil des leçons.
+learn-app-enroll-failed = L’inscription n’a pas été enregistrée. Vérifiez votre session et réessayez.
+learn-app-retry = Réessayer l’inscription
+learn-app-explain-section = Expliquer cette section
+learn-app-explain-question = Pouvez-vous expliquer l’idée principale de cette section ?
+learn-app-explain-context = Leçon : {course} · aperçu
+learn-app-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour expliquer une section de la leçon.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-days = jours
+learn-app-minutes = min
+learn-app-no-courses = Aucun cours disponible
+learn-app-check-back = Revenez plus tard pour de nouveaux contenus
+learn-app-no-certifications = Aucune certification
+learn-app-complete-to-earn = Terminez des cours pour obtenir des certifications
+learn-app-earned = Obtenue
+learn-app-available = Disponible
+learn-app-earned-date = Obtenue : {date}
+learn-app-courses-in-progress = Cours en cours
+learn-app-current-streak = Série actuelle
+learn-app-longest-streak = Plus longue série
+learn-app-avg-session = Session moyenne
+learn-app-continue-meta-lesson = {pct}% terminé · leçon {lesson} sur {lessons}
+learn-app-no-lessons = Ce cours n'a pas encore de leçons.
+learn-app-course-outline = Programme du cours
+learn-app-lesson-of = Leçon {current} sur {total}
+learn-app-features = Fonctionnalités
+learn-app-resume-lesson = Reprendre la leçon {order}
+learn-app-enroll-first = Inscrivez-vous pour ouvrir une leçon et conserver votre progression.
+learn-app-opening-lesson = Ouverture de la leçon…
+learn-app-progress-error = La progression n'a pas été enregistrée. Vérifiez votre session et réessayez.
+learn-app-progress-saved = Progression enregistrée.
+learn-app-saving-progress = Enregistrement de la progression…
+learn-app-lesson-done = Leçon terminée
+learn-app-mark-complete = Marquer la leçon comme terminée
+learn-app-back-outline = Retour au programme
+learn-app-course-completed = Cours terminé.
+learn-app-lesson-completed = Leçon terminée. Progression : {pct}%.
+learn-app-explain-lesson-context = Leçon : {course} · {lesson}
+learn-app-draft-already = Ce brouillon est déjà ouvert dans l'éditeur.
+learn-app-draft-open = Brouillon ouvert : { $type }. Relisez le texte avant d'enregistrer.
+learn-app-draft-choose = Choisissez un modèle pour commencer un brouillon.
+learn-app-draft-canceled = Brouillon annulé. Le contenu précédent de l'éditeur a été restauré.
+learn-app-title-required = Saisissez un titre avant d'enregistrer, de publier ou de demander à l'IA.
+learn-app-ai-working = Création d'une suggestion IA…
+learn-app-ai-review = Relisez la suggestion, puis appliquez-la si elle est utile.
+learn-app-ai-applied = Suggestion appliquée au brouillon. Relisez-la avant d'enregistrer.
+learn-app-saved-already = Ce brouillon a déjà été enregistré.
+learn-app-draft-saved = Brouillon enregistré. Vous pouvez continuer à modifier.
+learn-app-published = Contenu publié.
+learn-app-error-signin = Connectez-vous pour créer ou enregistrer du contenu pédagogique.
+learn-app-error-restricted = Vous n'avez pas l'autorisation de créer du contenu pédagogique. Demandez l'accès à un administrateur.
+learn-app-error-request = La demande n'a pas pu aboutir. Réessayez.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Organiser
+notes-list-view = Vue liste
+notes-hide-board = Masquer le tableau
+notes-show-board = Afficher le tableau
+notes-board-hidden = Le tableau est masqué. Vos notes sont toujours enregistrées.
+notes-chat-task = Transformer cette note en brouillon de tâche
+notes-chat-question = Transformez cette note en brouillon de tâche. Montrez-moi le brouillon et demandez avant de créer quoi que ce soit.
+notes-chat-context = Note : {text}
+notes-save-failed-note = Impossible d’enregistrer la note commençant par « {text} ».
+notes-save-failed-more = {count} notes nécessitent votre attention.
+notes-board-view = Vue tableau
+notes-undo-ready = Modification appliquée. Annulation disponible.
+notes-undo-done = Modification annulée.
+notes-undo-empty = Rien à annuler.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = Aidez-moi à décomposer un objectif en étapes concrètes.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = Utiliser la suggestion
+learn-app-ai-assist-desc = Ouvre un brouillon vérifiable. Rien n'est envoyé avant que vous choisissiez l'assistant IA.
+learn-app-document-desc = Ouvre un brouillon de document vierge dans l'éditeur.
+learn-app-interactive-desc = Ouvre un brouillon d'activité interactive dans l'éditeur.
+learn-app-lesson-desc = Ouvre un brouillon de leçon vierge dans l'éditeur.
+learn-app-quiz-desc = Ouvre un brouillon de quiz vierge dans l'éditeur.
+learn-app-template-group = Modèles de contenu
+learn-app-video-desc = Ouvre un brouillon vidéo vierge dans l'éditeur.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Reprendre
+timer-skip = Passer
+timer-skip-title = Passer à l’intervalle suivant
+timer-phase-active = Phase active : {mode}
+timer-expected-finish = Fin prévue à {time}
+timer-paused-at = En pause, {time} restantes
+timer-next-interval = Intervalle suivant : {mode} ({minutes} min)
+timer-mode-keep = Continuer
+timer-mode-switch = Changer
+timer-mode-switch-question = Passer à {mode} ? La session {current} continue jusqu’à ce que vous choisissiez Changer.
+timer-skipped = Passé. Phase active : {mode}
+timer-plan-block = Planifier un bloc de concentration
+timer-plan-title = Planifier un bloc de concentration
+timer-plan-question = Aidez-moi à planifier un bloc de concentration et les pauses autour.
+timer-plan-context = {mode} · {minutes} min
+timer-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour planifier un bloc de concentration.

@@ -1,0 +1,47 @@
+/*
+ * #3612 — shared review-queue audience distinction.
+ *
+ * Three kinds of text meet at every review point: a private working note, the
+ * reason bound to a decision, and an outward message. The audience badge keeps
+ * them visually distinct in approvals, support, HR, fraud and verification
+ * without adding a second skin.
+ */
+.gb-review-audience {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--id-radius-pill);
+  border: 1px solid var(--id-line);
+  background: var(--id-fill);
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+}
+.gb-review-audience-private {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+}
+.gb-review-audience-decision {
+  border-color: var(--id-warn);
+  background: var(--id-warn-soft, color-mix(in srgb, var(--id-warn) 14%, transparent));
+  color: var(--id-warn-text);
+}
+.gb-review-audience-outward {
+  border-color: var(--id-success);
+  background: var(--id-success-soft);
+  color: var(--id-success-text);
+}
+.gb-appr-trail-field { margin-top: 2px; }
+.gb-appr-trail-label {
+  display: inline-block;
+  margin-right: 4px;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.gb-appr-audience-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gb-appr-audience-help { margin: 0; color: var(--id-muted); font-size: var(--text-2xs); }

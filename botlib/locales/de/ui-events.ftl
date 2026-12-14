@@ -1,5 +1,5 @@
-events-title = Ereignisse
-events-subtitle = Office-Ereignisstrom, Zustellprotokoll und native Automatisierungen
+events-title = Ereignisstrom (Admin)
+events-subtitle = Administratorkonsole: Replay nicht zugestellter Ereignisse, Ereignisveröffentlichung und Ereigniskatalog
 events-replay-title = Unzustellbare
 events-replay-desc = Erneute Zustellung; der Idempotenzschlüssel verhindert einen zweiten Versand
 events-col-event = Ereignis
@@ -32,3 +32,34 @@ events-state-unavailable = Der Ereignisdienst ist nicht verfügbar. Erneut zuste
 events-replay-empty = Keine unzustellbaren Ereignisse zum erneuten Zustellen.
 events-replay-denied = Keine Berechtigung, Ereignisse erneut zuzustellen. Wenden Sie sich an einen Administrator.
 events-replay-unavailable = Der Dienst zum erneuten Zustellen antwortete nicht. Es wurde nichts zugestellt — versuchen Sie es erneut.
+
+events-stream-title = Ereignisstrom-Prüfer
+events-stream-desc = Ereignisse nach Korrelationsreferenz gruppiert. Auftrittszeit und Zustellstatus werden getrennt angezeigt.
+events-pause = Pausieren
+events-resume = Fortsetzen
+events-unread = {count} neu während der Pause
+events-filter-label = Filter
+events-filter-all = Alle Ereignisse
+events-timeline-aria = Ereignis-Zeitleiste
+events-timeline-empty = Noch keine Ereignisse. Veröffentlichen Sie eines oder warten Sie auf eine Zustellung.
+events-occurred = Aufgetreten {time}
+events-occurs = Aufgetreten am
+events-enqueued = An Warteschlange übergeben am
+events-delivery-queued = Für Abonnenten eingereiht
+events-delivery-dead = Als Dead Letter markiert
+events-correlation = Korrelationsreferenz
+events-inspector-empty = Wählen Sie ein Ereignis zur Prüfung.
+events-subscription = Abonnement
+events-replay-now = Diese Zustellung erneut senden
+events-replay-scope = Umfang: ein Dead Letter für diesen Mandanten, höchstens einmal zugestellt. Auswahl löst kein erneutes Senden aus.
+events-replay-scope-live = Dieses Ereignis ist kein Dead Letter; es gibt nichts erneut zu senden.
+events-chat-question = Erklären Sie den Zustellfehler und sichere nächste Prüfungen.
+events-chat-context = Ereignis {type} ({id}), Status {status}. Keine Nutzdaten, Header oder Adressen.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Verbindung zum Ereignisstrom wird hergestellt…
+events-stream-unavailable = Der Ereignisstrom ist nicht verfügbar. Erneut versuchen oder ein Ereignis veröffentlichen, um die Verbindung wiederherzustellen.
+events-stream-retry = Erneut versuchen
+events-stream-retry-aria = Ereignisstrom erneut versuchen
+events-chat-denied = Chat benötigt für dieses Ereignis eine Administrator-Sitzung.
+events-chat-gone = Dieses Ereignis ist nicht mehr in der Zeitleiste. Wählen Sie es erneut aus, um danach zu fragen.

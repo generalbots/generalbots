@@ -69,7 +69,9 @@ mod audit;
 mod handle_get_framework;
 mod handle_delete_evidence;
 mod scope;
+mod soa;
 
 pub use audit::*;
 pub use handle_get_framework::*;
 pub use handle_delete_evidence::*;
+pub use soa::*;

@@ -13,10 +13,10 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "backup-to-server"
-ADD TOOL "restore-file"
-ADD TOOL "list-archived"
-ADD TOOL "cleanup-old"
+USE TOOL "backup-to-server"
+USE TOOL "restore-file"
+USE TOOL "list-archived"
+USE TOOL "cleanup-old"
 
 CLEAR SUGGESTIONS
 
@@ -213,7 +213,7 @@ These conversations show how the backup template works in real-world scenarios.
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register backup tools for AI to use |
+| `USE TOOL` | Register backup tools for AI to use |
 | `ADD SUGGESTION` | Create quick action buttons |
 | `SET CONTEXT` | Define the bot's role and capabilities |
 | `BEGIN TALK` | Welcome message block |
@@ -339,7 +339,7 @@ RETURN "restored/" + filename
 
 ## How It Works
 
-1. **Tool Registration**: `ADD TOOL` makes backup functions available to the AI
+1. **Tool Registration**: `USE TOOL` makes backup functions available to the AI
 2. **Quick Actions**: `ADD SUGGESTION` creates one-tap backup options
 3. **Context Setting**: Defines the bot as a backup management assistant
 4. **File Scanning**: Finds files matching age criteria

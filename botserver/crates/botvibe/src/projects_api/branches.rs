@@ -56,7 +56,10 @@ pub(crate) async fn delete_project(
     // #1440 — platform/service admins manage any project; the branch-default
     // project is auto-created by bootstrap and may have no explicit Owner row
     // for the calling admin (the signup-grant covers the org owner only).
-    let is_admin = user.roles.iter().any(|r| matches!(r, Role::Admin | Role::SuperAdmin | Role::Service));
+    let is_admin = user
+        .roles
+        .iter()
+        .any(|r| matches!(r, Role::Admin | Role::SuperAdmin | Role::Service));
     if !is_admin {
         match rbac.require_role(user.user_id, id, ProjectRole::Owner) {
             Ok(_) => {}
@@ -132,10 +135,7 @@ pub(crate) async fn delete_project(
             let forgejo_org = crate::vm_lifecycle::VmLifecycle::alm_org(project.branch_id);
             let forgejo_repo = crate::vm_lifecycle::VmLifecycle::alm_repo(&project.name);
             let client = botdeployment::ForgejoClient::new(alm_base, alm_token);
-            match client
-                .delete_repository(&forgejo_org, &forgejo_repo)
-                .await
-            {
+            match client.delete_repository(&forgejo_org, &forgejo_repo).await {
                 Ok(_) => log::info!(
                     "Vibe {}: deleted Forgejo repo {forgejo_org}/{forgejo_repo}",
                     project.source_control
@@ -165,9 +165,7 @@ pub(crate) async fn delete_project(
                 .bind::<diesel::sql_types::Uuid, _>(project.branch_id)
                 .execute(&mut conn)
                 {
-                    Ok(n) if n > 0 => log::info!(
-                        "vibe bot row deleted: slug={slug} project={id}"
-                    ),
+                    Ok(n) if n > 0 => log::info!("vibe bot row deleted: slug={slug} project={id}"),
                     Ok(_) => {}
                     Err(e) => log::error!(
                         "vibe bot row delete failed for project {id} (slug {slug}): {e}"
@@ -225,18 +223,20 @@ pub(crate) async fn list_projects(
     // Fall back to the user's branch binding for older/session tokens, then to
     // the org's active branch; never let the project combo default to every
     // branch merely because the caller has an admin role.
-    let current_branch_id = botsecurity_core::scope::branch_from_jwt_pool(
-        &headers,
-        registry.pool(),
-    )
-    .or_else(|| {
-        user.organization_id
-            .and_then(|org_id| resolve_org_branch(&registry, org_id))
-    })
-    .unwrap_or_else(Uuid::nil);
+    let current_branch_id =
+        botsecurity_core::scope::branch_from_jwt_pool(&headers, registry.pool())
+            .or_else(|| {
+                user.organization_id
+                    .and_then(|org_id| resolve_org_branch(&registry, org_id))
+            })
+            .unwrap_or_else(Uuid::nil);
     let query = match scope_list_query(query, current_branch_id, is_privileged) {
         Some(query) => query,
-        None => return forbidden("forbidden: listing projects across branches requires an admin role".into()),
+        None => {
+            return forbidden(
+                "forbidden: listing projects across branches requires an admin role".into(),
+            )
+        }
     };
     match registry.list(&query) {
         Ok(list) => ok_projects(list),
@@ -286,9 +286,11 @@ mod list_scope_tests {
         let requested = query(None, true);
 
         assert!(scope_list_query(requested, Uuid::new_v4(), false).is_none());
-        assert!(scope_list_query(query(None, true), Uuid::new_v4(), true)
-            .expect("privileged all-branch listing should be allowed")
-            .all_branches);
+        assert!(
+            scope_list_query(query(None, true), Uuid::new_v4(), true)
+                .expect("privileged all-branch listing should be allowed")
+                .all_branches
+        );
     }
 }
 
@@ -305,29 +307,56 @@ pub(crate) async fn list_project_branches(
     Path(project_id): Path<Uuid>,
 ) -> (StatusCode, Json<serde_json::Value>) {
     if let Err(e) = rbac.require_role(user.user_id, project_id, ProjectRole::Viewer) {
-        return (StatusCode::FORBIDDEN, Json(serde_json::json!({ "success": false, "error": e })));
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": e })),
+        );
     }
     let project = match registry.get(project_id) {
         Ok(Some(p)) => p,
         Ok(None) => {
-            return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "success": false, "error": "project not found" })));
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "success": false, "error": "project not found" })),
+            );
         }
-        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}))),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}),
+                ),
+            )
+        }
     };
     let key = workspace_key(&project);
     let cwd = match harness::ensure_workspace(&key) {
         Ok(p) => p,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}))),
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}),
+                ),
+            )
+        }
     };
     let branches = harness::cmd::run(
         "git",
-        &["branch".to_string(), "--format=%(refname:short)".to_string()],
+        &[
+            "branch".to_string(),
+            "--format=%(refname:short)".to_string(),
+        ],
         &cwd,
         30,
     );
     let current = harness::cmd::run(
         "git",
-        &["rev-parse".to_string(), "--abbrev-ref".to_string(), "HEAD".to_string()],
+        &[
+            "rev-parse".to_string(),
+            "--abbrev-ref".to_string(),
+            "HEAD".to_string(),
+        ],
         &cwd,
         15,
     )
@@ -352,7 +381,11 @@ pub(crate) async fn list_project_branches(
     }
     if out.is_empty() {
         out.push(BranchInfo {
-            name: if current.is_empty() { "main".to_string() } else { current.clone() },
+            name: if current.is_empty() {
+                "main".to_string()
+            } else {
+                current.clone()
+            },
             current: true,
         });
     }
@@ -369,27 +402,52 @@ pub(crate) async fn switch_project_branch(
     Path((project_id, name)): Path<(Uuid, String)>,
 ) -> (StatusCode, Json<serde_json::Value>) {
     if let Err(e) = rbac.require_role(user.user_id, project_id, ProjectRole::Developer) {
-        return (StatusCode::FORBIDDEN, Json(serde_json::json!({ "success": false, "error": e })));
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": e })),
+        );
     }
     if name.is_empty()
         || name == "."
         || name == ".."
         || name.contains('/')
-        || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
     {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": "invalid branch name" })));
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "invalid branch name" })),
+        );
     }
     let project = match registry.get(project_id) {
         Ok(Some(p)) => p,
         Ok(None) => {
-            return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "success": false, "error": "project not found" })));
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "success": false, "error": "project not found" })),
+            );
         }
-        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}))),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}),
+                ),
+            )
+        }
     };
     let key = workspace_key(&project);
     let cwd = match harness::ensure_workspace(&key) {
         Ok(p) => p,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}))),
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::branches", None)}),
+                ),
+            )
+        }
     };
     let exists = harness::cmd::run(
         "git",
@@ -411,12 +469,21 @@ pub(crate) async fn switch_project_branch(
     match harness::cmd::run("git", &cmd, &cwd, 60) {
         Ok(out) if out.exit_code == Some(0) => (
             StatusCode::OK,
-            Json(serde_json::json!({ "success": true, "branch": name, "output": out.stdout.trim() })),
+            Json(
+                serde_json::json!({ "success": true, "branch": name, "output": out.stdout.trim() }),
+            ),
         ),
         Ok(out) => (
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "success": false, "error": format!("git checkout failed: {}", out.stderr.trim()) })),
+            Json(
+                serde_json::json!({ "success": false, "error": format!("git checkout failed: {}", out.stderr.trim()) }),
+            ),
         ),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e.to_string(), "botvibe::projects_api::branches", None) }))),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(
+                serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e.to_string(), "botvibe::projects_api::branches", None) }),
+            ),
+        ),
     }
 }

@@ -5,7 +5,10 @@
 Preview is the window that renders a file the assistant produced in a
 conversation: a PDF, an image, a text or code file, or a document it saved to
 the agent workspace. It is opened from chat and other apps rather than browsed
-like a file manager.
+like a file manager, so it has **no standalone launcher entry** (#3378): no
+tile, search result or default pin advertises it. Authorized deep links
+(`app://preview?path=…`) and the Drive/Chat/Mail file associations still open
+it, and closing it returns focus to the caller.
 
 ## What it does
 

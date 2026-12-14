@@ -2,8 +2,8 @@
 //! compiled script to `script::run_script_tool`.
 
 use super::super::types::SessionIdentity;
-use super::is_placeholder_value::all_args_are_placeholder;
 use super::envelope::read_call;
+use super::is_placeholder_value::all_args_are_placeholder;
 use super::parse::{parse_dsml_tool_call, parse_xml_tool_use, recover_tool_name};
 use super::script::run_script_tool;
 
@@ -266,9 +266,13 @@ pub async fn run_llm_tool_call(
                 Ok(c) if !c.is_empty() => c,
                 _ => {
                     let bas_path = path.with_extension("bas");
-                    tokio::fs::read_to_string(&bas_path)
-                        .await
-                        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v)
+                    tokio::fs::read_to_string(&bas_path).await.map_or_else(
+                        |_| {
+                            log::warn!("defaulting after error at {}:{}", file!(), line!());
+                            Default::default()
+                        },
+                        |v| v,
+                    )
                 }
             },
             None => String::new(),

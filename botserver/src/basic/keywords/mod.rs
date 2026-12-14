@@ -1,7 +1,11 @@
 // ===== LOCAL KEYWORDS =====
+pub mod basic_bindings;
 pub mod keyword_reference;
 pub mod mention_config;
 pub mod preview;
+
+#[cfg(test)]
+mod binding_tests;
 
 // ===== RE-EXPORTED FROM botbasic_core =====
 pub use botbasic_core::keywords::arrays;
@@ -159,22 +163,23 @@ pub mod vibe_agent;
 pub fn get_all_keywords() -> Vec<String> {
     vec![
         "ADD BOT".to_string(),
-        "BOT REFLECTION".to_string(),
-        "BROADCAST TO BOTS".to_string(),
-        "DELEGATE TO BOT".to_string(),
-        "TRANSFER CONVERSATION".to_string(),
+        // The bare `BOT REFLECTION` form is not registered. The implemented
+        // surface is `SET BOT REFLECTION`, `REFLECT ON` and
+        // `GET REFLECTION INSIGHTS()`; see `get_unavailable_keywords`.
+        "DELEGATE TO".to_string(),
         "ADD MEMBER".to_string(),
         "CREATE DRAFT".to_string(),
         "SEND MAIL".to_string(),
         "SEND TEMPLATE".to_string(),
-        "SMS".to_string(),
+        "SEND SMS".to_string(),
         "ADD SUGGESTION".to_string(),
         "ADD_SUGGESTION_TOOL".to_string(),
+        // One spelling per form: `ADD SWITCHER` is rewritten to the runtime
+        // `ADD_SWITCHER` by `preprocess_basic.rs`, so advertising both would
+        // repeat the same catalog row once the spellings are normalized.
         "ADD SWITCHER".to_string(),
-        "ADD_SWITCHER".to_string(),
         "CLEAR SWITCHERS".to_string(),
         "CLEAR SUGGESTIONS".to_string(),
-        "ADD TOOL".to_string(),
         "CLEAR TOOLS".to_string(),
         "CREATE SITE".to_string(),
         "CREATE TASK".to_string(),
@@ -224,23 +229,23 @@ pub fn get_all_keywords() -> Vec<String> {
         "SWITCH".to_string(),
         "WAIT".to_string(),
         "WHILE".to_string(),
-        "GET".to_string(),
         "SET".to_string(),
         "GET BOT MEMORY".to_string(),
         "GET USER MEMORY".to_string(),
         "REMEMBER".to_string(),
+        "REMEMBER USER FACT".to_string(),
         "SET BOT MEMORY".to_string(),
         "SET CONTEXT".to_string(),
-        "SET USER FACT".to_string(),
         "SET USER MEMORY".to_string(),
-        "USER FACTS".to_string(),
+        // `USER FACTS` is not executable; `GET USER FACTS()` is the registered
+        // function. Kept out of the catalog on purpose (see
+        // `get_unavailable_keywords`).
         "CLEAR KB".to_string(),
         "THINK KB".to_string(),
         "USE KB".to_string(),
         "USE ACCOUNT".to_string(),
         "USE WEBSITE".to_string(),
         "LLM".to_string(),
-        "SET CONTEXT".to_string(),
         "USE MODEL".to_string(),
         "RUN BASH".to_string(),
         "RUN JAVASCRIPT".to_string(),
@@ -249,7 +254,8 @@ pub fn get_all_keywords() -> Vec<String> {
         "TALK".to_string(),
         "ON".to_string(),
         "ON EMAIL".to_string(),
-        "ON CHANGE".to_string(),
+        // `ON CHANGE` names a folder-monitor configuration, not a statement the
+        // Rhai engine or the preprocessor consumes. See `get_unavailable_keywords`.
         "SET ANSWER MODE".to_string(),
         "SET SCHEDULE".to_string(),
         "WEBHOOK".to_string(),
@@ -260,44 +266,32 @@ pub fn get_all_keywords() -> Vec<String> {
         "FORMAT".to_string(),
         "INSTR".to_string(),
         "IS NUMERIC".to_string(),
-        "REQUIRE APPROVAL".to_string(),
-        "SIMULATE IMPACT".to_string(),
-        "CHECK CONSTRAINTS".to_string(),
-        "AUDIT LOG".to_string(),
-        "PLAN START".to_string(),
-        "PLAN END".to_string(),
+        // `PLAN START` / `PLAN END` / `AUTO TASK` / `OPTION A OR B` / `DECIDE`
+        // name no registration. Durable plans are `ORCHESTRATE WORKFLOW` +
+        // `STEP … BOT …`; decisions belong to the AutoTask API. See
+        // `get_unavailable_keywords`.
         "STEP".to_string(),
-        "AUTO TASK".to_string(),
-        "USE MCP".to_string(),
-        "MCP LIST TOOLS".to_string(),
-        "MCP INVOKE".to_string(),
-        "OPTION A OR B".to_string(),
-        "DECIDE".to_string(),
         "ESCALATE".to_string(),
-        "SECURITY TOOL STATUS".to_string(),
-        "SECURITY RUN SCAN".to_string(),
-        "SECURITY GET REPORT".to_string(),
-        "SECURITY UPDATE DEFINITIONS".to_string(),
-        "SECURITY START SERVICE".to_string(),
-        "SECURITY STOP SERVICE".to_string(),
-        "SECURITY INSTALL TOOL".to_string(),
-        "SECURITY HARDENING SCORE".to_string(),
+        // The SECURITY helpers in `botbasic_system/src/keywords/security_protection.rs`
+        // are plain async functions with no Rhai registration, so a script
+        // cannot call any `SECURITY …` verb. They stay out of the catalog until
+        // one is registered (see `get_unavailable_keywords`).
         // Filesystem: the runtime registers READ / WRITE / LIST with a single
         // argument, so the catalog used to advertise forms that could not
         // compile (`READ FILE`, `WRITE FILE`, `LIST FILES`, `GET FILE`). Only
         // the multiword keywords that really exist stay here.
         "CREATE FILE".to_string(),
         "READ TEXT".to_string(),
-        // HTTP verbs: same gap as the file verbs.
-        "GET HTTP".to_string(),
-        "POST HTTP".to_string(),
-        "PUT HTTP".to_string(),
-        "WEBHOOK".to_string(),
-        // Messaging.
-        "SEND SMS".to_string(),
+        // HTTP: the runtime registers POST / PUT / PATCH as
+        // `VERB "url", data` and `DELETE HTTP "url"`. The `GET HTTP`,
+        // `POST HTTP` and `PUT HTTP` names never had a handler; drop them
+        // instead of teaching a form that cannot compile (see
+        // `get_unavailable_keywords`).
+        // Messaging. `BROADCAST` is registered as
+        // `BROADCAST message TO recipients`; `BROADCAST TO BOTS` is not.
+        "BROADCAST".to_string(),
         "SEND TO".to_string(),
         // Session memory.
-        "REMEMBER".to_string(),
         "RECALL".to_string(),
         // Perception / media: enough to generate a classify-and-file tool from
         // the catalog alone (no shipped implementation required). The bare
@@ -328,4 +322,84 @@ pub fn get_all_keywords() -> Vec<String> {
         "TODAY".to_string(),
         "NOW".to_string(),
     ]
+}
+
+/// Verbs that were advertised before but have no registration, directive or
+/// rewrite behind them. Each pair is `(verb, implemented surface to use
+/// instead)`; an empty reason means there is no BASIC replacement.
+///
+/// This list is the honest counterpart to [`get_all_keywords`]: the generator
+/// (`scripts/gen_basic_reference.py`) renders it as "unavailable" and its
+/// `--check` mode fails when a name listed here becomes registered, so the
+/// entry must be moved back into the catalog instead of left to rot.
+pub fn get_unavailable_keywords() -> Vec<(&'static str, &'static str)> {
+    vec![
+        // The bare spelling is not a compatibility alias: `SMS` has no
+        // registration or rewrite. `SEND SMS`/`SEND_SMS` are the forms (#3561).
+        ("SMS", "SEND SMS phone, message"),
+        (
+            "BOT REFLECTION",
+            "SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS()",
+        ),
+        ("USER FACTS", "GET USER FACTS()"),
+        ("USE MCP", "USE TOOL with a {tool}.mcp.json manifest"),
+        ("MCP LIST TOOLS", "USE TOOL with a {tool}.mcp.json manifest"),
+        ("MCP INVOKE", "USE TOOL with a {tool}.mcp.json manifest"),
+        ("PLAN START", "ORCHESTRATE WORKFLOW + STEP … BOT …"),
+        ("PLAN END", "ORCHESTRATE WORKFLOW + STEP … BOT …"),
+        (
+            "AUTO TASK",
+            "no BASIC form; automations run through the AutoTask API",
+        ),
+        (
+            "OPTION A OR B",
+            "HEAR menu + IF, or the AutoTask decide API",
+        ),
+        (
+            "DECIDE",
+            "no BASIC form; decisions run through the AutoTask decide API",
+        ),
+        (
+            "SECURITY TOOL STATUS",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY RUN SCAN",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY GET REPORT",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY UPDATE DEFINITIONS",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY START SERVICE",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY STOP SERVICE",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY INSTALL TOOL",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY HARDENING SCORE",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        // Governance and multi-bot phrases the compiler rejects explicitly;
+        // the diagnostic text lives next to the scanner in
+        // `botbasic_compiler::unsupported_syntax`.
+    ]
+    .into_iter()
+    .chain(
+        botbasic_compiler::unsupported_syntax::UNAVAILABLE_STATEMENTS
+            .iter()
+            .copied(),
+    )
+    .collect()
 }

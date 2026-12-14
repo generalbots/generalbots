@@ -81,22 +81,7 @@ loc = 32762
 [apps."clock"]
 routes = 0
 js_modules = 1
-loc = 683
-
-[apps."clock-widget"]
-routes = 0
-js_modules = 0
-loc = 0
-
-[apps."compliance"]
-routes = 30
-js_modules = 1
-loc = 921
-
-[apps."concierge"]
-routes = 0
-js_modules = 1
-loc = 238
+loc = 722
 
 [apps."xrm"]
 routes = 54

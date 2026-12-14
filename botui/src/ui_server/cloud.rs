@@ -111,11 +111,7 @@ fn build_html_injection_script(login_url: &str, chat_url: &str, platform_domain:
 }
 
 fn get_html_injection_script() -> String {
-    build_html_injection_script(
-        &get_login_url(),
-        &get_chat_url(),
-        &get_platform_domain(),
-    )
+    build_html_injection_script(&get_login_url(), &get_chat_url(), &get_platform_domain())
 }
 
 async fn serve_cloud_file(file_path: std::path::PathBuf) -> Response {
@@ -149,7 +145,14 @@ async fn serve_cloud_file(file_path: std::path::PathBuf) -> Response {
             } else {
                 content.data
             };
-            return ([(axum::http::header::CONTENT_TYPE, crate::ui_server::embedded_content_type(mime.as_ref()))], data).into_response();
+            return (
+                [(
+                    axum::http::header::CONTENT_TYPE,
+                    crate::ui_server::embedded_content_type(mime.as_ref()),
+                )],
+                data,
+            )
+                .into_response();
         }
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -207,11 +210,9 @@ pub async fn serve_cloud_shared_asset(
     #[cfg(feature = "embed-ui")]
     {
         return match Assets::get(filename) {
-            Some(content) => (
-                [(axum::http::header::CONTENT_TYPE, mime)],
-                content.data,
-            )
-                .into_response(),
+            Some(content) => {
+                ([(axum::http::header::CONTENT_TYPE, mime)], content.data).into_response()
+            }
             None => StatusCode::NOT_FOUND.into_response(),
         };
     }

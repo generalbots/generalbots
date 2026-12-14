@@ -234,7 +234,7 @@ pub fn finish_run_row(pool: &botlib::db_pool::DbPool, run_id: &str, status: &str
             .bind::<diesel::sql_types::Uuid, _>(run_uuid)
             .bind::<diesel::sql_types::Text, _>(status)
             .execute(&mut conn)
-   {
+    {
         log::debug!("agent run finish update failed: {e}");
     }
 }

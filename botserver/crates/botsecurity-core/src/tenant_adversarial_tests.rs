@@ -41,7 +41,10 @@ fn mint_segments(header_b64: &str, payload_b64: &str, secret: &str) -> String {
 
 fn headers(auth: &str) -> HeaderMap {
     let mut map = HeaderMap::new();
-    map.insert("authorization", HeaderValue::from_str(auth).expect("header"));
+    map.insert(
+        "authorization",
+        HeaderValue::from_str(auth).expect("header"),
+    );
     map
 }
 
@@ -186,10 +189,10 @@ fn only_hs256_is_accepted() {
 #[test]
 fn padded_segments_are_tolerated_when_the_signature_matches() {
     use base64::Engine as _;
-    let padded_header = base64::engine::general_purpose::URL_SAFE
-        .encode(br#"{"alg":"HS256","typ":"JWT"}"#);
-    let padded_payload = base64::engine::general_purpose::URL_SAFE
-        .encode(claims().to_string().as_bytes());
+    let padded_header =
+        base64::engine::general_purpose::URL_SAFE.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
+    let padded_payload =
+        base64::engine::general_purpose::URL_SAFE.encode(claims().to_string().as_bytes());
     let token = mint_segments(&padded_header, &padded_payload, &process_secret());
     assert_eq!(branch_from_claims(&bearer(&token)), Some(BRANCH));
 }
@@ -221,10 +224,16 @@ fn the_bearer_scheme_is_case_insensitive() {
 fn basic_transport_without_a_password_field_is_refused() {
     use base64::Engine as _;
     let encoded = base64::engine::general_purpose::STANDARD.encode("user-only");
-    assert_eq!(branch_from_claims(&headers(&format!("Basic {encoded}"))), None);
+    assert_eq!(
+        branch_from_claims(&headers(&format!("Basic {encoded}"))),
+        None
+    );
 
     let empty = base64::engine::general_purpose::STANDARD.encode("user:");
-    assert_eq!(branch_from_claims(&headers(&format!("Basic {empty}"))), None);
+    assert_eq!(
+        branch_from_claims(&headers(&format!("Basic {empty}"))),
+        None
+    );
 }
 
 #[test]
@@ -287,7 +296,12 @@ fn a_tampered_payload_is_refused() {
     let parts: Vec<&str> = original.split('.').collect();
     let mut stolen = claims();
     stolen["branch_id"] = serde_json::Value::String(Uuid::new_v4().to_string());
-    let tampered = format!("{}.{}.{}", parts[0], b64(stolen.to_string().as_bytes()), parts[2]);
+    let tampered = format!(
+        "{}.{}.{}",
+        parts[0],
+        b64(stolen.to_string().as_bytes()),
+        parts[2]
+    );
     assert_eq!(branch_from_claims(&bearer(&tampered)), None);
 }
 
@@ -319,7 +333,11 @@ fn a_token_without_a_subject_cannot_scope_a_tenant() {
 #[test]
 fn an_unsigned_token_can_never_select_a_tenant() {
     let payload = b64(claims().to_string().as_bytes());
-    for header in [r#"{"alg":"none"}"#, r#"{"alg":"NONE"}"#, r#"{"alg":"None"}"#] {
+    for header in [
+        r#"{"alg":"none"}"#,
+        r#"{"alg":"NONE"}"#,
+        r#"{"alg":"None"}"#,
+    ] {
         let token = format!("{}.{payload}.", b64(header.as_bytes()));
         let map = bearer(&token);
         assert_eq!(branch_from_claims(&map), None);

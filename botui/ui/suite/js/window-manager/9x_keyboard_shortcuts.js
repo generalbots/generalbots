@@ -41,6 +41,19 @@
     return false;
   }
 
+  /*
+   * #3610 — a global shortcut never wins over text composition, the topmost
+   * dialog or the active editor. GBKeyboard carries the shared rule; the
+   * fallback keeps this file working when it is loaded alone.
+   */
+  function allowsCommand(e, options) {
+    var kb = win.GBKeyboard;
+    if (kb && typeof kb.commandAllowed === "function") {
+      return kb.commandAllowed(e, options);
+    }
+    return !isTyping(e.target);
+  }
+
   function activate(manager, item) {
     if (!item || !item.id) return false;
     if (item.isMinimized && typeof manager.toggleMinimize === "function") {
@@ -234,7 +247,7 @@
 
   function onKeyDown(e) {
     if (!e || e.defaultPrevented) return;
-    if (isTyping(e.target)) return;
+    if (!allowsCommand(e, {})) return;
     var key = String(e.key || "");
     var digit = /^[1-9]$/.exec(key);
 

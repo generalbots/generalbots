@@ -11,7 +11,8 @@ pub(crate) const VM_UNAVAILABLE: &str = "vm-skip: incus binary unavailable";
 /// `-g` is required: the `code/*` tools exec `codegraph` inside this container
 /// (`wired_tools/code.rs`), where the binary must resolve on the default login
 /// PATH — `/usr/local/bin` — rather than in a project-local `node_modules`.
-const CODEGRAPH_INSTALL_SCRIPT: &str = "npm install -g --no-fund --no-audit @colbymchenry/codegraph";
+const CODEGRAPH_INSTALL_SCRIPT: &str =
+    "npm install -g --no-fund --no-audit @colbymchenry/codegraph";
 
 /// #1488 — apt step that gives the container the runtime the installer above
 /// needs. `images:debian/13` ships neither `node` nor `npm`, so without it the
@@ -179,7 +180,10 @@ impl VmLifecycle {
         // A failure warns and stops here, exactly like the install itself: the
         // container stays usable without the index.
         if !self.present(name, "npm") {
-            if self.exec_step(name, NODE_UPDATE_ARGS, 600, "node/npm apt update").is_err() {
+            if self
+                .exec_step(name, NODE_UPDATE_ARGS, 600, "node/npm apt update")
+                .is_err()
+            {
                 return;
             }
             if self
@@ -290,6 +294,23 @@ impl VmLifecycle {
             180,
         )
         .map_err(|e| format!("incus snapshot {name}/{tag}: {e}"))?;
+        Ok(())
+    }
+
+    /// `incus snapshot delete {name}/{tag}` — the primary artifact behind a
+    /// retained backup row (#3589). Deleting the row alone left the snapshot
+    /// on the VM disk forever.
+    pub(crate) fn linux_snapshot_delete(&self, name: &str, tag: &str) -> Result<(), String> {
+        self.skip_if_unavailable()?;
+        self.incus_run(
+            &[
+                "snapshot".to_string(),
+                "delete".to_string(),
+                format!("{name}/{tag}"),
+            ],
+            60,
+        )
+        .map_err(|e| format!("incus snapshot delete {name}/{tag}: {e}"))?;
         Ok(())
     }
 

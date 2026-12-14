@@ -70,7 +70,8 @@ pub async fn list_unified_inbox(
         )));
     }
 
-    let rows = list_rows(&conversations, &styles, "unified");
+    let empty_labels = std::collections::HashMap::new();
+    let rows = list_rows(&conversations, &styles, "unified", &empty_labels);
     Ok(axum::response::Html(format!(
         r#"<div class="unified-inbox">{rows}</div>"#
     )))

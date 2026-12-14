@@ -14,6 +14,7 @@ mod audit_target;
 mod handle_list_checks;
 mod handle_list_audit_logs;
 mod handle_get_report;
+pub mod iso;
 
 pub use handle_list_checks::*;
 pub use handle_list_audit_logs::*;

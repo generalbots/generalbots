@@ -168,6 +168,9 @@ function sendMessage(messageContent, extra) {
     mentions: selectedMentions.map(function (mention) {
       return { kind: mention.kind, id: mention.id, label: mention.name, project_id: mention.project_id || null };
     }),
+    selection: (window.GBSelection && typeof window.GBSelection.snapshot === "function")
+      ? window.GBSelection.snapshot()
+      : undefined,
     timestamp: new Date().toISOString(),
   };
 

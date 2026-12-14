@@ -7,3 +7,23 @@ notepad-placeholder = 本地保存的简单笔记…
 notepad-title = 记事本
 notepad-retry = 重试
 notepad-new = 新建
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notepad-find = 查找
+notepad-find-replace = 查找和替换
+notepad-find-placeholder = 查找
+notepad-find-prev = 上一个
+notepad-find-next = 下一个
+notepad-find-count = 第 {index} 个，共 {total} 个
+notepad-find-none = 无匹配项
+notepad-replace-placeholder = 替换为
+notepad-replace-one = 替换
+notepad-replace-all = 全部替换
+notepad-replaced-count = 已替换 {count} 处
+notepad-rewrite-selection = 重写所选内容
+notepad-rewrite-title = 重写此所选内容
+notepad-rewrite-question = 请在保留含义的前提下，将所选内容改写得更清晰。
+notepad-rewrite-context = 所选内容：{text}
+notepad-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来重写所选内容。

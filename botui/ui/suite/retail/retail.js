@@ -1,57 +1,97 @@
 (function(){
 if (window.GBAppLifecycle) GBAppLifecycle.begin("retail");
-var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',editingBranchId:null,editingPromoId:null};
+var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockTicket:0,alertReturnSearch:'',branchesLoaded:false,stockLoaded:false,promosLoaded:false,topProductsLoaded:false};
 
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
+function label(key,fallback){ return window.gbT?window.gbT(key,fallback):fallback; }
+function metricMoney(value){ return window.GBRetailMetrics?window.GBRetailMetrics.money(value):'—'; }
+function metricFinite(value){ return window.GBRetailMetrics?window.GBRetailMetrics.finite(value):null; }
 function showFeedback(msg,type){ return kit.showFeedback('retail', msg, type); }
-function apiCall(url,options){ return kit.apiCall('retail', url, options); }
+async function apiCall(url,options){
+    if(kit && typeof kit.apiCallDetailed==='function') return kit.apiCallDetailed('retail', url, options);
+    try{ var data=await kit.apiCall('retail', url, options); return {ok:data!==null,status:data!==null?200:0,data:data}; }
+    catch(e){ return {ok:false,status:e.status||0,error:e.message,data:null}; }
+}
 
 function switchTab(tab,btn){
     state.currentTab=tab;
-    kit.switchTab(tab, btn, {
-        tabSelector: '.retail-tabs [role="tab"], .retail-tabs .retail-tab',
-        panelSelector: '.retail-panel'
-    });
+    kit.switchTab(tab,btn,{tabSelector:'.retail-tabs [role="tab"], .retail-tabs .retail-tab',panelSelector:'.retail-panel'});
 }
 
-function getFilteredStock(){
-    if(!state.currentBranch || state.currentBranch === 'all') return state.stock || [];
-    return (state.stock || []).filter(function(s){ return String(s.branch_id) === String(state.currentBranch); });
+function branchValue(b){ return b ? String(b.id==null?(b.code||''):b.id) : ''; }
+function branchMatches(b,value){ return !!b && value!=null && value!=='' && value!=='all' && (String(b.id)===String(value) || String(b.code)===String(value)); }
+function branchKeys(value){
+    if(!value || value==='all') return null;
+    var b=(state.branches||[]).filter(function(x){return branchMatches(x,value)})[0];
+    return [value,b&&b.id,b&&b.code,b&&b.name].filter(function(k){return k!=null&&k!==''}).map(String);
 }
+function inBranch(s){
+    var keys=branchKeys(state.currentBranch);
+    return !keys || [s.branch_id,s.branch_code,s.branch,s.branch_name].some(function(k){return k!=null&&k!==''&&keys.indexOf(String(k))!==-1});
+}
+function stockSku(s){ return String(s.sku||s.product_id||s.id||''); }
+function stockBranch(s){ return String(s.branch_id||s.branch_code||s.branch||''); }
+function getFilteredStock(){ return (state.stock||[]).filter(inBranch); }
+function getFilteredBranches(){ var keys=branchKeys(state.currentBranch); return (state.branches||[]).filter(function(b){return !keys||keys.indexOf(String(b.id))!==-1||keys.indexOf(String(b.code))!==-1;}); }
 
-function getFilteredBranches(){
-    if(!state.currentBranch || state.currentBranch === 'all') return state.branches || [];
-    return (state.branches || []).filter(function(b){ return String(b.id) === String(state.currentBranch) || String(b.code) === String(state.currentBranch); });
+function scopeQuery(){
+    var q=[],keys=branchKeys(state.currentBranch);
+    if(keys) q.push('branch_id='+encodeURIComponent(keys[1]||keys[0]));
+    q.push('period='+encodeURIComponent(state.currentPeriod));
+    return '?'+q.join('&');
 }
 
 function filterBranch(branchId){
-    state.currentBranch=branchId;
+    state.currentBranch=branchId;state.stockTicket+=1;
     loadStock();
+    loadTopProducts();
+    loadPromos();
     updateStats();
     renderDashboard();
     renderPricing();
+    var note=document.getElementById('retail-stock-scope');
+    if(note) note.textContent=branchLabel(branchId)+' · '+periodLabel(state.currentPeriod);
+}
+
+function branchLabel(id){
+    if(!id || id==='all') return window.gbT?window.gbT('retail-all-branches','All branches'):'All branches';
+    var match=(state.branches||[]).filter(function(b){return branchMatches(b,id)})[0];
+    return match?(match.name||match.code||String(id)):String(id);
+}
+
+function periodLabel(value){
+    var key=value==='30d'?'retail-period-30d':value==='7d'?'retail-period-7d':'retail-period-today',fallback=value==='30d'?'Last 30 days':value==='7d'?'Last 7 days':'Today';
+    return window.gbT?window.gbT(key,fallback):fallback;
+}
+
+function populateBranchFilter(){
+    var select=document.getElementById('retail-branch-filter');
+    if(!select) return;
+    if(state.branchDenied){
+        select.innerHTML='<option value="" selected>'+escapeHtml(label('retail-branches-denied','Branch access was denied. The filter stays empty instead of showing every branch.'))+'</option>';
+        select.disabled=true;
+        return;
+    }
+    var allLabel=window.gbT?window.gbT('retail-all-branches','All branches'):'All branches';
+    var options=['<option value="all"'+(state.currentBranch==='all'?' selected':'')+'>'+escapeHtml(allLabel)+'</option>'];
+    (state.branches||[]).forEach(function(b){
+        var value=branchValue(b);
+        if(!value) return;
+        options.push('<option value="'+escapeHtml(value)+'"'+(branchMatches(b,state.currentBranch)?' selected':'')+'>'+escapeHtml(b.name||b.code||value)+'</option>');
+    });
+    if(!state.branches.length) options=['<option value="" selected>'+escapeHtml(label('retail-branches-empty','No authorized branches'))+'</option>'];
+    select.innerHTML=options.join('');
+    select.disabled=!state.branches.length;
+    if(!state.branches.length) state.currentBranch='';
+    else if(state.currentBranch!=='all' && !state.branches.some(function(b){return branchMatches(b,state.currentBranch)})) state.currentBranch='all';
 }
 
 function updateStats(){
-    var filteredStock = getFilteredStock();
-
-    var rev = 0;
-    var hasOrders = false;
-    var orders = 0;
-    if(state.topProducts && state.topProducts.length){
-        state.topProducts.forEach(function(x){
-            rev += (Number(x.revenue) || 0);
-            var o = (x.orders != null ? x.orders : (x.units_sold != null ? x.units_sold : (x.sales_count != null ? x.sales_count : null)));
-            if (o != null && !isNaN(Number(o))) { hasOrders = true; orders += Number(o); }
-        });
-    }
-    var values={
-        'stat-revenue': '$'+(Number(rev)||0).toFixed(2),
-        'stat-orders': hasOrders ? String(Math.round(orders)) : '—',
-        'stat-low-stock': String(filteredStock.filter(function(s){return (Number(s.available)||0) <= (Number(s.min)||0)}).length),
-        'stat-promos': String((state.promos||[]).filter(function(p){return p.status==='active'}).length)
-    };
+    var metrics = window.GBRetailMetrics;
+    var values = metrics
+        ? metrics.statValues(state)
+        : {'stat-revenue':'—','stat-orders':'—','stat-low-stock':'—','stat-promos':'—'};
     if (window.GBAppKit && window.GBAppKit.setStatValues) return window.GBAppKit.setStatValues(values);
     Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
 }
@@ -60,19 +100,29 @@ function renderDashboard(){
     var tpEl=document.getElementById('top-products-list');
     if(tpEl){
         if(!state.topProducts || state.topProducts.length===0){tpEl.innerHTML='<div class="retail-empty">No data</div>'}
-        else{tpEl.innerHTML=state.topProducts.slice(0,5).map(function(p){return '<div class="retail-list-row"><span>'+escapeHtml(p.name||'')+'</span><span class="retail-list-value">$'+escapeHtml((Number(p.revenue)||0).toFixed(2))+'</span></div>'}).join('')}
+        else{tpEl.innerHTML=state.topProducts.slice(0,5).map(function(p){return '<div class="retail-list-row"><span>'+escapeHtml(p.name||'')+'</span><span class="retail-list-value">'+escapeHtml(metricMoney(p.revenue))+'</span></div>'}).join('')}
     }
     var bpEl=document.getElementById('branch-performance');
     if(bpEl){
         var branches = getFilteredBranches();
         if(!branches.length){bpEl.innerHTML='<div class="retail-empty">No branches</div>'}
-        else{bpEl.innerHTML=branches.map(function(b){return '<div class="retail-list-row"><span>'+escapeHtml(b.name||'')+'</span><span class="retail-list-value">$'+escapeHtml((Number(b.stock_value)||0).toFixed(2))+'</span></div>'}).join('')}
+        else{bpEl.innerHTML=branches.map(function(b){return '<div class="retail-list-row"><span>'+escapeHtml(b.name||'')+'</span><span class="retail-list-value">'+escapeHtml(metricMoney(b.stock_value))+'</span></div>'}).join('')}
     }
     var saEl=document.getElementById('stock-alerts');
     if(saEl){
-        var lowStock=getFilteredStock().filter(function(s){return Number(s.available||0)<=Number(s.min||0)});
-        if(lowStock.length===0){saEl.innerHTML='<div class="retail-empty">All stock OK</div>'}
-        else{saEl.innerHTML=lowStock.slice(0,5).map(function(s){return '<div class="retail-list-row"><span>'+escapeHtml(s.product||'')+' ('+escapeHtml(s.sku||'')+')</span><span class="retail-list-value retail-alert">'+escapeHtml(String(s.available||0))+' left</span></div>'}).join('')}
+        var lowStock=getFilteredStock().filter(function(s){
+            var available=metricFinite(s.available), minimum=metricFinite(s.min);
+            return available!==null && minimum!==null && available<=minimum;
+        });
+        if(lowStock.length===0){saEl.innerHTML='<div class="retail-empty">'+(state.branchDenied?escapeHtml(label('retail-branches-denied','Branch access was denied.')):escapeHtml(label('retail-no-alerts','All stock OK')))+'</div>'}
+        else{saEl.innerHTML=lowStock.slice(0,5).map(function(s){
+            var sku=stockSku(s), branch=stockBranch(s);
+            return '<button type="button" class="retail-list-row retail-alert-link" data-retail-stock-link="'+escapeHtml(sku)+'" data-retail-stock-branch="'+escapeHtml(branch)+'" data-retail-stock-product="'+escapeHtml(String(s.product||''))+'">'+
+                '<span>'+escapeHtml(s.product||'')+' ('+escapeHtml(s.sku||'')+')</span>'+
+                '<span class="retail-list-value retail-alert">'+escapeHtml(String(s.available||0))+' '+
+                escapeHtml(label('retail-left-suffix','left'))+'</span>'+
+                '<span class="sr-only">'+escapeHtml(label('retail-alert-link','Open inventory row'))+'</span></button>';
+        }).join('')}
     }
 }
 
@@ -82,14 +132,13 @@ function renderBranches(){
     if(state.branches.length===0){tbody.innerHTML='<tr><td colspan="7" class="retail-empty">No branches configured</td></tr>';return}
     tbody.innerHTML=state.branches.map(function(b){
         var status = (b.status==='active')?'active':'inactive';
-        var badge = (status==='active')?'active':'inactive';
         return '<tr>'
             +'<td>'+escapeHtml(b.code||'')+'</td>'
             +'<td>'+escapeHtml(b.name||'')+'</td>'
             +'<td>'+escapeHtml(b.address||'')+'</td>'
             +'<td>'+escapeHtml(b.manager||'')+'</td>'
-            +'<td>$'+escapeHtml(String(b.stock_value||''))+'</td>'
-            +'<td><span class="retail-badge '+badge+'">'+escapeHtml(status)+'</span></td>'
+            +'<td>'+escapeHtml(metricMoney(b.stock_value))+'</td>'
+            +'<td><span class="retail-badge '+status+'">'+escapeHtml(status)+'</span></td>'
             +'<td><button class="retail-btn" type="button" data-retail-edit-branch="'+escapeHtml(String(b.id==null?'':b.id))+'">Edit</button></td>'
             +'</tr>';
     }).join('');
@@ -101,14 +150,17 @@ function renderBranches(){
 function renderStock(){
     var tbody=document.getElementById('stock-tbody');
     if(!tbody)return;
-    var filtered=state.stock;
-    if(state.currentBranch!=='all')filtered=filtered.filter(function(s){return String(s.branch_id)==String(state.currentBranch)});
-    if(filtered.length===0){tbody.innerHTML='<tr><td colspan="9" class="retail-empty">No stock entries</td></tr>';return}
+    var filtered=getFilteredStock();
+    if(filtered.length===0){
+        var empty=state.branchDenied?label('retail-branches-denied','Branch access was denied.'):label('retail-no-stock','No stock entries for this branch and period.');
+        tbody.innerHTML='<tr><td colspan="9" class="retail-empty">'+escapeHtml(empty)+'</td></tr>';
+        return;
+    }
     tbody.innerHTML=filtered.map(function(s){
-        var avail = Number(s.available||0), min = Number(s.min||0);
-        var status=avail<=0?'out':avail<=min?'low':'in';
+        var avail = metricFinite(s.available), min = metricFinite(s.min);
+        var status=avail===null?'unknown':avail<=0?'out':(min!==null&&avail<=min)?'low':'in';
         var subject = s.product_id || s.sku || s.id || '';
-        return '<tr>'
+        return '<tr data-retail-sku="'+escapeHtml(String(s.sku||''))+'" data-retail-key="'+escapeHtml(stockSku(s))+'" data-retail-product="'+escapeHtml(String(s.product||''))+'" data-retail-branch="'+escapeHtml(stockBranch(s))+'">'
             +'<td>'+escapeHtml(s.sku||'')+'</td>'
             +'<td>'+escapeHtml(s.product||'')+'</td>'
             +'<td>'+escapeHtml(s.branch_name||'')+'</td>'
@@ -173,9 +225,9 @@ function renderSuppliers(){
 function renderPricing(){
     var grid=document.getElementById('pricing-grid');
     if(!grid)return;
-    var source=state.currentBranch
-        ? state.branches.filter(function(b){return String(b.id)===String(state.currentBranch)})
-        : state.branches;
+    var source=(!state.currentBranch || state.currentBranch === 'all')
+        ? state.branches
+        : state.branches.filter(function(b){return String(b.id)===String(state.currentBranch) || String(b.code)===String(state.currentBranch)});
     var rules=source.flatMap(function(b){return b.pricing_rules||[]});
     if(rules.length===0){grid.innerHTML='<div class="retail-empty"><div class="retail-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("dollar", 34) : "") + '</div><h3>No Pricing Rules</h3><p>Configure price tiers and branch-specific pricing</p></div>';return}
     grid.innerHTML=rules.map(function(r){
@@ -184,41 +236,79 @@ function renderPricing(){
 }
 
 async function loadBranches(){
-    var data=await apiCall('/api/retail/branches');
-    if(data){state.branches=Array.isArray(data)?data:[];renderBranches();renderDashboard();renderPricing()}
+    var result=await apiCall('/api/retail/branches'+scopeQuery());
+    if(!result.ok){
+        state.branches=[];state.branchesLoaded=false;state.branchDenied=result.status===401||result.status===403;
+        populateBranchFilter();renderBranches();renderDashboard();updateStats();
+        var note=document.getElementById('retail-stock-scope');
+        if(note) note.textContent=state.branchDenied
+            ? label('retail-branches-denied','Branch access was denied. The filter stays empty instead of showing every branch.')
+            : label('retail-branches-unavailable','Branches are unavailable right now. No branch options are shown.');
+        return;
+    }
+    var data=result.data;
+    var list=data?(Array.isArray(data)?data:(data.items||[])):[];
+    state.branches=list.filter(function(b){return b&&(b.id||b.code)});
+    state.branchesLoaded=true;state.branchDenied=false;
+    populateBranchFilter();renderBranches();renderDashboard();renderPricing();updateStats();
 }
 
 async function loadStock(){
-    var data=await apiCall('/api/retail/stock');
-    if(data){state.stock=Array.isArray(data)?data:[];renderStock();updateStats();renderDashboard()}
+    var ticket=++state.stockTicket;
+    var result=await apiCall('/api/retail/stock'+scopeQuery());
+    if(ticket!==state.stockTicket) return;
+    if(result.ok){
+        var data=result.data;
+        state.stock=Array.isArray(data)?data:(data.items||[]);state.stockLoaded=true;
+        renderStock();updateStats();renderDashboard();
+    }else{
+        state.stock=[];state.stockLoaded=false;renderStock();updateStats();renderDashboard();
+    }
 }
 
 async function loadPromos(){
-    var data=await apiCall('/api/retail/promotions');
-    if(data){state.promos=Array.isArray(data)?data:[];renderPromos();updateStats()}
+    var result=await apiCall('/api/retail/promotions'+scopeQuery());
+    if(result.ok){
+        var data=result.data;
+        state.promos=Array.isArray(data)?data:(data.items||[]);state.promosLoaded=true;
+        renderPromos();updateStats();
+    }else{state.promos=[];state.promosLoaded=false;renderPromos();updateStats();}
 }
 
 async function loadSuppliers(){
-    var data=await apiCall('/api/retail/suppliers');
-    if(data){state.suppliers=Array.isArray(data)?data:[];renderSuppliers()}
+    var result=await apiCall('/api/retail/suppliers');
+    if(result.ok){var data=result.data;state.suppliers=Array.isArray(data)?data:[];renderSuppliers()}
+    else{state.suppliers=[];renderSuppliers()}
 }
 
 async function loadTopProducts(){
-    var data=await apiCall('/api/retail/top-products');
-    if(data){state.topProducts=Array.isArray(data)?data:[];renderDashboard()}
+    var result=await apiCall('/api/retail/top-products'+scopeQuery());
+    if(result.ok){
+        var data=result.data;
+        state.topProducts=Array.isArray(data)?data:(data.items||[]);state.topProductsLoaded=true;
+        renderDashboard();updateStats();
+    }else{state.topProducts=[];state.topProductsLoaded=false;renderDashboard();updateStats();}
+}
+
+function drillIntoStock(sku,branch){
+    if(window.GBRetailWorkflow) window.GBRetailWorkflow.drill(sku,branch);
+}
+
+function backToAlerts(){
+    if(window.GBRetailWorkflow) window.GBRetailWorkflow.back();
+}
+
+function askChat(){
+    if(window.GBRetailChat && typeof window.GBRetailChat.open==='function') window.GBRetailChat.open();
 }
 
 function searchStock(q){
-    var rows=document.querySelectorAll('#stock-tbody tr');
-    rows.forEach(function(r){r.style.display=r.textContent.toLowerCase().includes(q.toLowerCase())?'':'none'});
+    var term=String(q||'').toLowerCase();
+    Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr')).forEach(function(r){var text=(r.textContent+' '+(r.getAttribute('data-retail-key')||'')+' '+(r.getAttribute('data-retail-sku')||'')+' '+(r.getAttribute('data-retail-product')||'')).toLowerCase();r.style.display=!term||text.indexOf(term)!==-1?'':'none';});
 }
 
 async function apiPost(url, body){
-    return apiCall(url, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(body)
-    });
+    return apiCall(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }
 
 function openModal(id){ return kit.showModal(id); }
@@ -229,10 +319,11 @@ function showCreatePromo(){state.editingPromoId=null;['promoName','promoType','p
 function showCreateSupplier(){['supplierCnpj','supplierName','supplierContact','supplierEmail','supplierLead','supplierRating'].forEach(function(i){var e=document.getElementById(i);if(e)e.value='';});openModal('retailSupplierModal');}
 
 async function editBranch(id){
-    var data=await apiCall('/api/retail/branches');
+    var result=await apiCall('/api/retail/branches');
+    var data=result.ok?result.data:null;
     var list=Array.isArray(data)?data:(data&&data.items)||[];
     var b=list.find(function(x){return x.id===id;});
-    if(!b){showFeedback('Branch not found','error');return;}
+    if(!b){showFeedback(result.ok?'Branch not found':'Branch unavailable','error');return;}
     state.editingBranchId=id;
     var set=function(i,v){var e=document.getElementById(i);if(e)e.value=v||'';};
     set('branchCode',b.code);set('branchName',b.name);set('branchAddress',b.address);set('branchManager',b.manager);
@@ -247,8 +338,8 @@ async function submitBranch(e){
     var payload={code:document.getElementById('branchCode').value.trim(),name:name,address:document.getElementById('branchAddress').value.trim(),manager:document.getElementById('branchManager').value.trim(),status:document.getElementById('branchStatus').value,stock_value:document.getElementById('branchStock').value};
     var url=state.editingBranchId?('/api/retail/branches/'+state.editingBranchId):'/api/retail/branches';
     var method=state.editingBranchId?'PUT':'POST';
-    var saved = await apiCall(url, {method:method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
-    if(!saved) return;
+    var result = await apiCall(url, {method:method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    if(!result.ok) return;
     closeModal('retailBranchModal');showFeedback('Branch saved','success');loadBranches();
 }
 
@@ -258,7 +349,7 @@ async function submitPromo(e){
     if(!name){showFeedback('Name is required','error');return;}
     var payload={name:name,type:document.getElementById('promoType').value,discount:document.getElementById('promoDiscount').value,valid_from:document.getElementById('promoFrom').value||null,valid_to:document.getElementById('promoTo').value||null,status:document.getElementById('promoStatus').value};
     var res=await apiPost('/api/retail/promotions',payload);
-    if(res){closeModal('retailPromoModal');showFeedback('Promotion created','success');loadPromos();}
+    if(res.ok){closeModal('retailPromoModal');showFeedback('Promotion created','success');loadPromos();}
 }
 
 async function submitSupplier(e){
@@ -267,7 +358,7 @@ async function submitSupplier(e){
     if(!name){showFeedback('Name is required','error');return;}
     var payload={cnpj:document.getElementById('supplierCnpj').value.trim(),name:name,contact:document.getElementById('supplierContact').value.trim(),email:document.getElementById('supplierEmail').value.trim(),lead_time_days:parseInt(document.getElementById('supplierLead').value||'0',10),rating:parseFloat(document.getElementById('supplierRating').value||'0')};
     var res=await apiPost('/api/retail/suppliers',payload);
-    if(res){closeModal('retailSupplierModal');showFeedback('Supplier created','success');loadSuppliers();}
+    if(res.ok){closeModal('retailSupplierModal');showFeedback('Supplier created','success');loadSuppliers();}
 }
 
 function bindDelegated(){
@@ -284,8 +375,12 @@ function bindDelegated(){
             else if (action === 'show-create-branch') showCreateBranch();
             else if (action === 'show-create-promo') showCreatePromo();
             else if (action === 'show-create-supplier') showCreateSupplier();
+            else if (action === 'ask-chat') askChat();
+            else if (action === 'back-to-alerts') backToAlerts();
             return;
         }
+        var stockLink = e.target.closest('[data-retail-stock-link]');
+        if (stockLink) { drillIntoStock(stockLink.getAttribute('data-retail-stock-link'), stockLink.getAttribute('data-retail-stock-branch')); return; }
         var goalBtn = e.target.closest('[data-retail-goal]');
         if (goalBtn) { openGoalPicker(goalBtn.getAttribute('data-retail-goal')); return; }
         var closeBtn = e.target.closest('[data-retail-close]');
@@ -296,7 +391,15 @@ function bindDelegated(){
     });
     root.addEventListener('change', function(e){
         var sel = e.target.closest('[data-retail-filter="branch"]');
-        if (sel) filterBranch(sel.value);
+        if (sel) { filterBranch(sel.value); return; }
+        var period = e.target.closest('[data-retail-filter="period"]');
+        if (period) {
+            state.currentPeriod = period.value || 'today';
+            state.stockTicket += 1;
+            loadStock(); loadTopProducts(); loadPromos(); updateStats(); renderDashboard(); renderPricing();
+            var note = document.getElementById('retail-stock-scope');
+            if (note) note.textContent = branchLabel(state.currentBranch) + ' · ' + periodLabel(state.currentPeriod);
+        }
     });
     root.addEventListener('input', function(e){
         var inp = e.target.closest('[data-retail-input="stock-search"]');
@@ -331,6 +434,6 @@ function init(){
     loadAll();
 }
 
-window._retail={switchTab:switchTab,filterBranch:filterBranch,searchStock:searchStock,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
+window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,searchStock:searchStock,renderStock:renderStock,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
 init();
 })();

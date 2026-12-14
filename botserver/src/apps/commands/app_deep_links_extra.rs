@@ -145,14 +145,39 @@ pub static APP_DEEP_LINKS_EXTRA: &[(&str, &[DeepLinkParam])] = &[
         "preview",
         &[
             DeepLinkParam {
-                key: "file",
-                description: "file name or path",
+                key: "path",
+                description: "workspace path of the generated file to render",
                 example: "output/report.pdf",
             },
             DeepLinkParam {
+                key: "file",
+                description: "legacy alias for the file name or path",
+                example: "output/report.pdf",
+            },
+            DeepLinkParam {
+                key: "conversation",
+                description: "chat conversation that owns the generated file",
+                example: "9f6c1e42-3a4b-4d2e-9c8f-1a2b3c4d5e6f",
+            },
+            DeepLinkParam {
+                key: "conversation_id",
+                description: "legacy alias for the owning conversation",
+                example: "9f6c1e42-3a4b-4d2e-9c8f-1a2b3c4d5e6f",
+            },
+            DeepLinkParam {
                 key: "bucket",
-                description: "optional bucket",
+                description: "optional Drive bucket for a saved file",
                 example: "default.gbai",
+            },
+            DeepLinkParam {
+                key: "files",
+                description: "comma-separated sibling paths from the host selection",
+                example: "output/a.pdf,output/b.pdf",
+            },
+            DeepLinkParam {
+                key: "siblings",
+                description: "legacy alias for the host selection file list",
+                example: "output/a.pdf,output/b.pdf",
             },
         ],
     ),

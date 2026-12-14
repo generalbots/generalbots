@@ -2,7 +2,11 @@
 
 use super::*;
 
-pub(crate) fn ws_err(project_id: Option<Uuid>, key: Option<String>, msg: String) -> (StatusCode, Json<WorkspaceFilesResponse>) {
+pub(crate) fn ws_err(
+    project_id: Option<Uuid>,
+    key: Option<String>,
+    msg: String,
+) -> (StatusCode, Json<WorkspaceFilesResponse>) {
     log::error!("Vibe workspace files API error: {msg}");
     (
         StatusCode::OK,
@@ -187,15 +191,26 @@ pub(crate) async fn create_project_pr(
     Json(req): Json<CreatePrRequest>,
 ) -> (StatusCode, Json<serde_json::Value>) {
     if let Err(e) = rbac.require_role(user.user_id, id, ProjectRole::Developer) {
-        return (StatusCode::FORBIDDEN, Json(serde_json::json!({ "success": false, "error": e })));
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": e })),
+        );
     }
     let project = match registry.get(id) {
         Ok(Some(p)) => p,
         Ok(None) => {
-            return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "success": false, "error": "project not found" })));
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "success": false, "error": "project not found" })),
+            );
         }
         Err(e) => {
-            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)})));
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)}),
+                ),
+            );
         }
     };
     let result = crate::gitflow::create_pull_request(
@@ -207,7 +222,10 @@ pub(crate) async fn create_project_pr(
     )
     .await;
     if result.success {
-        (StatusCode::OK, Json(serde_json::json!({ "success": true, "data": result.data })))
+        (
+            StatusCode::OK,
+            Json(serde_json::json!({ "success": true, "data": result.data })),
+        )
     } else {
         (
             StatusCode::BAD_REQUEST,
@@ -252,7 +270,10 @@ mod dev_port_tests {
         assert!(is_valid_dev_port(31999));
         // Exclusive upper bound plus privileged/reserved/out-of-range ports.
         for hostile in [0, 1, 22, 80, 443, 1024, 32000, u16::MAX] {
-            assert!(!is_valid_dev_port(hostile), "hostile port {hostile} accepted");
+            assert!(
+                !is_valid_dev_port(hostile),
+                "hostile port {hostile} accepted"
+            );
         }
     }
 
@@ -264,7 +285,10 @@ mod dev_port_tests {
         assert!(!is_owned_dev_port(31008, owned));
         // A bad owned value must never become bindable, even on an exact match.
         for hostile in [0, 22, 80, 32000, u16::MAX] {
-            assert!(!is_owned_dev_port(hostile, hostile), "hostile port {hostile} accepted");
+            assert!(
+                !is_owned_dev_port(hostile, hostile),
+                "hostile port {hostile} accepted"
+            );
         }
     }
 }
@@ -278,28 +302,49 @@ pub(crate) async fn run_project_app(
     Query(query): Query<RunProjectQuery>,
 ) -> (StatusCode, Json<serde_json::Value>) {
     if let Err(e) = rbac.require_role(user.user_id, project_id, ProjectRole::Viewer) {
-        return (StatusCode::FORBIDDEN, Json(serde_json::json!({ "success": false, "error": e })));
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": e })),
+        );
     }
     // #2651 — a project viewer must not be able to bind an arbitrary host
     // port (including privileged ones) through the Incus proxy device.
     if let Some(port) = query.port {
         if !is_valid_dev_port(port) {
             log::warn!("Vibe Run rejected out-of-range host port {port}");
-            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })));
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })),
+            );
         }
     }
     let project = match registry.get(project_id) {
         Ok(Some(p)) => p,
         Ok(None) => {
-            return (StatusCode::NOT_FOUND, Json(serde_json::json!({ "success": false, "error": "project not found" })));
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "success": false, "error": "project not found" })),
+            );
         }
         Err(e) => {
-            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)})));
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)}),
+                ),
+            );
         }
     };
     let files = match crate::publish::collect_workspace_files(&project) {
         Ok(f) => f,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)}))),
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)}),
+                ),
+            )
+        }
     };
     // #1271 — a project with an empty workspace must still serve an app when
     // Run is clicked (automatic project creation skips the explicit seeding in
@@ -327,7 +372,10 @@ pub(crate) async fn run_project_app(
         )
         .await
         {
-            log::warn!("Vibe run {}: seed empty workspace failed: {e}", project.name);
+            log::warn!(
+                "Vibe run {}: seed empty workspace failed: {e}",
+                project.name
+            );
         } else {
             log::info!(
                 "Vibe run {}: seeded empty workspace before run",
@@ -337,7 +385,12 @@ pub(crate) async fn run_project_app(
     }
     let files = match crate::publish::collect_workspace_files(&project) {
         Ok(f) => f,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": e }))),
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": e })),
+            )
+        }
     };
     let branch_id = resolve_org_branch(&registry, project.org_id).unwrap_or(project.branch_id);
     // #1371 — website projects NEVER provision a dev VM: they are static
@@ -381,7 +434,12 @@ pub(crate) async fn run_project_app(
         },
     ) {
         Ok(vm) => vm,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": e }))),
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": e })),
+            )
+        }
     };
     // #2651 — the host port namespace is shared by every Vibe project.
     // Fail closed: derive the only port this project may own and reject a
@@ -391,15 +449,27 @@ pub(crate) async fn run_project_app(
     let port = match query.port {
         Some(requested) if is_owned_dev_port(requested, owned_port) => requested,
         Some(requested) => {
-            log::warn!("Vibe Run {}: rejected host port {requested} not owned by this project", project.name);
-            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })));
+            log::warn!(
+                "Vibe Run {}: rejected host port {requested} not owned by this project",
+                project.name
+            );
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })),
+            );
         }
         None => owned_port,
     };
     // Fail closed: a misconfigured derived port must never reach the proxy.
     if !is_valid_dev_port(port) {
-        log::error!("Vibe Run {}: derived host port {port} is outside the dev range", project.name);
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })));
+        log::error!(
+            "Vibe Run {}: derived host port {port} is outside the dev range",
+            project.name
+        );
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })),
+        );
     }
     // #1386 — the dev VM always gets the project's `_dev` database: dev Run
     // traffic can never read or write the production database.
@@ -411,7 +481,12 @@ pub(crate) async fn run_project_app(
     ) {
         Ok(url) => Some(url),
         Err(e) => {
-            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)})));
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)}),
+                ),
+            );
         }
     };
     match lifecycle.run_dev_app(&vm.container_name, &files, port, database_url.as_deref()) {

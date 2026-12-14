@@ -6,6 +6,7 @@ pub mod models;
 pub mod redact;
 pub mod registry;
 pub mod schema;
+pub mod supplier_boundary;
 pub mod sync;
 
 pub use api::configure;

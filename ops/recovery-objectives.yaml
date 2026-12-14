@@ -1,0 +1,119 @@
+# ops/recovery-objectives.yaml — recovery objectives for ISO 27001 A.5.29/A.5.30
+# and ISO 22301 business-continuity evidence (#3586).
+#
+# This is the declarative half of the recovery drill. Each objective names a
+# *real* health surface, the JSON/HTML field that reports it, the runbook an
+# operator follows, and the offline rehearsal that proves the runbook can be
+# executed without production access.
+#
+# Consumers:
+#   scripts/recovery_objectives.py --self-test   # offline, no server needed
+#   scripts/recovery_objectives.py --live        # against a running botserver
+#   scripts/incident_response_checklist.py       # detection -> recovery phases
+#
+# Shape: flat `objective.<id>.<key>` keys, parsed by scripts/slo_common.py so
+# this file needs no YAML dependency (the same subset as ops/slo.yaml).
+#
+# Endpoints come from the mounted routes in:
+#   botserver/src/main_module/routes/api_setup.rs  (/health, /api/health,
+#                                                   /api/ready, /ready)
+#   botserver/crates/botsettings/src/ops.rs        (/api/ops/status,
+#                                                   /api/ops/services/health)
+# Probe paths come from the readiness payload in
+#   botserver/src/main_module/readiness.rs          (status, dependencies.*)
+#
+# `healthy` / `degraded` are comma-separated status values. `not_configured`
+# is degraded evidence, not a failure: the component may be switched off in a
+# given product profile.
+
+version: 1
+issue: 3586
+owner: platform-oncall
+rehearsal_window_days: 30
+
+# Tier 1 is the request path: a failure stops every turn.
+objective.api_liveness.tier: 1
+objective.api_liveness.service: botserver
+objective.api_liveness.endpoint: /api/health
+objective.api_liveness.probe: status
+objective.api_liveness.healthy: ok
+objective.api_liveness.degraded:
+objective.api_liveness.rto_minutes: 5
+objective.api_liveness.rpo_minutes: 0
+objective.api_liveness.runbook: botbook/src/10-configuration-deployment/operations/runbook-edge-failover.md
+objective.api_liveness.rehearsal: scripts/readiness_route_drill.py --self-test
+
+objective.readiness.tier: 1
+objective.readiness.service: botserver
+objective.readiness.endpoint: /api/ready
+objective.readiness.probe: status
+objective.readiness.healthy: ok
+objective.readiness.degraded: degraded
+objective.readiness.rto_minutes: 15
+objective.readiness.rpo_minutes: 0
+objective.readiness.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
+objective.readiness.rehearsal: scripts/readiness_route_drill.py --self-test
+
+# PostgreSQL is the only dependency whose loss makes every request fail.
+objective.database.tier: 1
+objective.database.service: postgres
+objective.database.endpoint: /api/ready
+objective.database.probe: dependencies.postgres.status
+objective.database.healthy: ok
+objective.database.degraded:
+objective.database.rto_minutes: 15
+objective.database.rpo_minutes: 5
+objective.database.runbook: botbook/src/10-configuration-deployment/operations/runbook-restore-backup.md
+objective.database.rehearsal: scripts/restore_drill.sh --self-test
+
+objective.cache.tier: 2
+objective.cache.service: cache
+objective.cache.endpoint: /api/ready
+objective.cache.probe: dependencies.cache.status
+objective.cache.healthy: ok
+objective.cache.degraded: not_configured
+objective.cache.rto_minutes: 10
+objective.cache.rpo_minutes: 0
+objective.cache.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
+
+objective.drive.tier: 2
+objective.drive.service: drive
+objective.drive.endpoint: /api/ready
+objective.drive.probe: dependencies.drive.status
+objective.drive.healthy: ok
+objective.drive.degraded: not_configured
+objective.drive.rto_minutes: 60
+objective.drive.rpo_minutes: 15
+objective.drive.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
+
+objective.llm.tier: 2
+objective.llm.service: llm
+objective.llm.endpoint: /api/ready
+objective.llm.probe: dependencies.llm.status
+objective.llm.healthy: ok
+objective.llm.degraded: not_configured
+objective.llm.rto_minutes: 30
+objective.llm.rpo_minutes: 0
+objective.llm.runbook: botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md
+
+objective.vault.tier: 1
+objective.vault.service: vault
+objective.vault.endpoint: /api/ready
+objective.vault.probe: dependencies.vault.status
+objective.vault.healthy: ok
+objective.vault.degraded: not_configured
+objective.vault.rto_minutes: 10
+objective.vault.rpo_minutes: 0
+objective.vault.runbook: botbook/src/10-configuration-deployment/operations/runbook-identity-secrets-outage.md
+objective.vault.rehearsal: scripts/readiness_route_drill.py --self-test
+
+# The operator dashboard is the surface an on-call engineer reads first.
+objective.ops_services.tier: 2
+objective.ops_services.service: ops-dashboard
+objective.ops_services.endpoint: /api/ops/services/health
+objective.ops_services.probe: services
+objective.ops_services.healthy: all_healthy
+objective.ops_services.degraded:
+objective.ops_services.rto_minutes: 5
+objective.ops_services.rpo_minutes: 0
+objective.ops_services.runbook: botbook/src/10-configuration-deployment/operations/runbook-edge-failover.md

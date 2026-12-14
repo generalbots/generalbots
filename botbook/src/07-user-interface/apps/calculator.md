@@ -17,7 +17,7 @@ server round trip.
 | Control | Detail |
 |---|---|
 | **DEG / RAD** | Switches the angle unit used by the trigonometric functions; the choice is remembered |
-| **History** | The last 50 completed expressions, newest first; clear it from the panel |
+| **History** | The last 50 completed expressions, newest first; reopen an expression or insert its full-precision result; clear it from the panel |
 | **Copy** | Copies the current result to the clipboard |
 
 ## The engine
@@ -36,8 +36,8 @@ History and the angle preference live in browser local storage
 
 - Conversion covers length, mass and temperature only.
 - The history belongs to this browser profile; it is not synced across devices.
-- Results are formatted for display, so very large or very small values lose
-  precision beyond what the double-precision engine holds.
+- Results are formatted in the history list, but reusing one inserts the stored
+  double, so only precision beyond what the engine holds is lost.
 
 ## Opening it
 

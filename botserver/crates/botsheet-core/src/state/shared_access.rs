@@ -142,8 +142,8 @@ pub fn resolve_shared_sheet_access(sheet_id: &str, user_id: &str) -> Option<Shar
         "SELECT p.grantee_type, p.grantee_id, p.role, \
          COALESCE(u.id::text, '') AS principal_id \
          FROM resource_permissions p \
-         LEFT JOIN users u ON p.grantee_type = 'user' \
-           AND lower(u.email) = lower(p.grantee_id) \
+         LEFT JOIN users u ON lower(btrim(p.grantee_type)) = 'user' \
+           AND lower(btrim(u.email)) = lower(btrim(p.grantee_id)) \
            AND u.is_active = true \
          WHERE p.resource_type = $1 AND p.resource_id = $2",
     )
@@ -282,6 +282,7 @@ pub fn persist_share_grant(sheet_id: &str, owner_id: &str, grantee_id: &str, rol
     // the row regardless of how the dialog typed it.
     let owner_key = owner_id.trim().to_ascii_lowercase();
     let grantee_key = grantee_id.trim().to_ascii_lowercase();
+    let canonical_role = role.trim().to_ascii_lowercase();
     if let Err(e) = diesel::sql_query(upsert)
         .bind::<Text, _>(sheet_id)
         .bind::<Text, _>(&owner_key)
@@ -294,7 +295,7 @@ pub fn persist_share_grant(sheet_id: &str, owner_id: &str, grantee_id: &str, rol
     if let Err(e) = diesel::sql_query(upsert)
         .bind::<Text, _>(sheet_id)
         .bind::<Text, _>(&grantee_key)
-        .bind::<Text, _>(role)
+        .bind::<Text, _>(&canonical_role)
         .execute(&mut conn)
     {
         log::warn!("sheet share: grantee grant persist failed: {e}");

@@ -3,7 +3,9 @@
 use super::*;
 
 impl AgentLoop {
-    pub(crate) async fn read_body_inner(resp: &mut reqwest::Response) -> Result<serde_json::Value, String> {
+    pub(crate) async fn read_body_inner(
+        resp: &mut reqwest::Response,
+    ) -> Result<serde_json::Value, String> {
         let content_type = resp
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
@@ -246,7 +248,11 @@ impl AgentLoop {
         None
     }
 
-    pub(crate) async fn verify_latest(&self, context: &mut crate::types::VibeContext, run: &VibeRun) -> bool {
+    pub(crate) async fn verify_latest(
+        &self,
+        context: &mut crate::types::VibeContext,
+        run: &VibeRun,
+    ) -> bool {
         let question = "Verify the latest tool results above are consistent and complete. Reply with exactly VERIFIED or FAILED.";
         context.add_user_message(question.to_string());
         let (model, api_key, api_url) = self.resolve_llm(run);

@@ -26,9 +26,20 @@ impl MetricsCollector {
 
     async fn record_builtin_metrics(&self) {
         let health = self.get_health().await;
+        // #3385 — `SystemHealth` starts at `Unknown` with zeroed counters. Do
+        // not publish those zeros as a fresh sample: the dashboard would show
+        // "0% CPU · live" before the first real collection.
+        if health.status == HealthStatus::Unknown {
+            log::debug!("Skipping builtin metrics: no system health sample yet");
+            return;
+        }
 
-        self.record_metric("system_cpu_usage_percent", health.cpu_usage_percent, HashMap::new())
-            .await;
+        self.record_metric(
+            "system_cpu_usage_percent",
+            health.cpu_usage_percent,
+            HashMap::new(),
+        )
+        .await;
         self.record_metric(
             "system_memory_usage_percent",
             health.memory_usage_percent,

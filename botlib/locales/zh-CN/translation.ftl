@@ -114,3 +114,20 @@ translation-error-generic = 工作台无法完成该请求。
 translation-error-no-provider = 此机器人未配置翻译提供方。
 translation-error-budget = 本次运行的翻译预算已用尽。
 translation-error-nothing-pending = 此草稿的所有片段都已翻译。
+
+# -----------------------------------------------------------------------------
+# 术语表审查 (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = 术语表差异
+translation-glossary-difference = { $source } 应为 { $target }
+translation-action-resolve = 应用术语
+translation-notice-resolved = 已应用术语表术语。
+translation-error-difference = 该术语表差异已不再适用。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+translation-next-unreviewed = 下一个未审核
+translation-direction = {source} → {target}
+translation-estimate-done = 没有待处理的付费操作。
+translation-estimate-usage = 预计用量：{count} 个片段约 {tokens} 个 token

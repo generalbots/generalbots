@@ -48,11 +48,7 @@ pub struct TeamCoordinator;
 impl TeamCoordinator {
     /// Runs one member task through the agent loop and returns the member
     /// with its run id, state and error attached.
-    pub async fn execute_member(
-        &self,
-        runtime: &MemberRuntime,
-        member: &TeamMember,
-    ) -> TeamMember {
+    pub async fn execute_member(&self, runtime: &MemberRuntime, member: &TeamMember) -> TeamMember {
         let config = VibeRunConfig {
             use_case: VibeUseCase::SoftwareDevelopment,
             lang: "en".to_string(),
@@ -91,10 +87,7 @@ impl TeamCoordinator {
                 runtime.telemetry.clone(),
                 runtime.state.clone(),
             )
-            .with_security(
-                runtime.permissions.clone(),
-                runtime.skills.clone(),
-            ),
+            .with_security(runtime.permissions.clone(), runtime.skills.clone()),
         );
         agent_loop.execute_run(&mut run).await;
         {
@@ -130,10 +123,20 @@ pub(crate) async fn create_team(
     Json(req): Json<CreateTeamRequest>,
 ) -> Json<TeamCreateResponse> {
     if user.user_id.is_nil() {
-        return Json(TeamCreateResponse { success: false, team_id: Uuid::nil(), status: "failed".into(), error: Some("forbidden: anonymous users cannot create teams".into()) });
+        return Json(TeamCreateResponse {
+            success: false,
+            team_id: Uuid::nil(),
+            status: "failed".into(),
+            error: Some("forbidden: anonymous users cannot create teams".into()),
+        });
     }
     if req.members.is_empty() {
-        return Json(TeamCreateResponse { success: false, team_id: Uuid::nil(), status: "failed".into(), error: Some("At least one member is required".into()) });
+        return Json(TeamCreateResponse {
+            success: false,
+            team_id: Uuid::nil(),
+            status: "failed".into(),
+            error: Some("At least one member is required".into()),
+        });
     }
 
     let team_id = Uuid::new_v4();
@@ -206,9 +209,7 @@ pub(crate) async fn create_team(
             let teams = teams.clone();
             let member = member.clone();
             handles.push(tokio::spawn(async move {
-                let updated = coordinator
-                    .execute_member(&runtime, &member)
-                    .await;
+                let updated = coordinator.execute_member(&runtime, &member).await;
                 teams.update_member(team_id, index, updated).await;
             }));
         }
@@ -219,5 +220,10 @@ pub(crate) async fn create_team(
         }
     });
 
-    Json(TeamCreateResponse { success: true, team_id, status: "running".into(), error: None })
+    Json(TeamCreateResponse {
+        success: true,
+        team_id,
+        status: "running".into(),
+        error: None,
+    })
 }

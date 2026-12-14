@@ -253,6 +253,24 @@ campaign-wizard-channels = 渠道
 # semantic i18n key (#2542)
 campaign-wizard-launch-campaign = 启动活动
 
+# semantic i18n key (#3376)
+campaign-new = 新建活动
+
+# semantic i18n key (#3376)
+campaigns-all = 监控
+
+# semantic i18n key (#3376)
+campaigns-lists = 列表
+
+# semantic i18n key (#3376)
+campaigns-templates = 模板
+
+# semantic i18n key (#3376)
+campaigns-title = 活动工作室
+
+# semantic i18n key (#3376)
+templates-title = 消息模板
+
 # semantic i18n key (#2542)
 campaigns-loading = 正在加载活动…
 
@@ -759,3 +777,170 @@ hr-review-reason-required = 保存前请填写原因。
 hr-review-vacancy-required = 请选择职位以推进此候选人。
 hr-review-saved = 审核已保存。
 hr-review-failed = 无法保存审核。
+
+# #3376 — Message Templates moved into Campaigns.
+templates-edit = 编辑模板
+templates-save-changes = 保存更改
+templates-use-in-campaign = 用于活动
+templates-loading = 正在加载模板…
+templates-load-failed = 无法加载消息模板。请检查网络连接后重试。
+templates-no-match = 没有模板匹配此筛选或搜索。
+templates-clear-search-hint = 清除搜索或选择其他渠道。
+templates-name-required = 模板名称为必填项
+templates-saving = 正在保存…
+templates-save-failed = 无法保存模板：{ $reason }
+templates-delete-failed = 无法删除模板：{ $reason }
+templates-delete-confirm = 删除此模板？
+templates-copy-suffix = （副本）
+templates-duplicate-failed = 无法复制模板：{ $reason }
+templates-invalid-json = 无效的 JSON 文件
+templates-import-failed = 无法导入文件：{ $reason }
+templates-body-label = 正文
+templates-variable-hint = 使用 {{variable}} 进行个性化
+templates-unnamed = 未命名
+templates-moved-to-campaigns = 消息模板已移至活动。
+templates-open-in-campaigns = 在活动中打开
+templates-channel-email = 电子邮件
+templates-channel-whatsapp = WhatsApp
+templates-channel-social = 社交
+templates-empty-catalog = 还没有消息模板 — 创建第一个模板。
+templates-unknown-variable = [变量]
+
+# #3614 — 模板更改影响定时消息之前的预览。
+templates-impact-title = 受影响的定时消息
+templates-impact-summary = 仍有 { $count } 条定时消息使用此模板。保存更改会更新它们的发送内容。
+templates-impact-checking = 正在检查受影响的定时消息…
+templates-impact-failed = 无法检查受影响的定时消息：{ $reason }
+templates-impact-confirm = 保存并更新 { $count } 条消息
+templates-impact-cancel = 继续编辑
+templates-impact-unscheduled = 未设置发送时间
+templates-impact-status = 状态
+templates-impact-channel = 渠道
+templates-impact-scheduled-for = 定时发送
+
+# #3593 — 表格名称、结果数量和排序方向
+table-result-count = { $count } 条结果
+table-result-count-one = 1 条结果
+table-no-results = 无结果
+table-sort-ascending = 已按 { $column } 升序排序
+table-sort-descending = 已按 { $column } 降序排序
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.
+slides-delete-confirm = 删除此演示文稿？
+slides-deleted = 演示文稿已删除
+slides-delete-failed = 删除失败：{error}
+
+# #3474 — campaign audience, validation and contextual Chat.
+campaigns-audience-title = 受众
+campaigns-audience-all = 所有符合条件的联系人
+campaigns-audience-all-source = 所有联系人
+campaigns-audience-eligible = 符合条件
+campaigns-audience-suppressed = 因同意设置被排除
+campaigns-audience-sample = 收件人预览
+campaigns-audience-pick-list = 选择列表以精确计算排除人数。
+campaigns-audience-calculating = 正在计算受众…
+campaigns-audience-ready = 已重新计算：{eligible} 人符合条件，{excluded} 人被排除。
+campaigns-audience-denied = 无权预览此受众。排程保持锁定。
+campaigns-audience-unavailable = 受众预览不可用。恢复前排程保持锁定。
+campaigns-audience-load-failed = 列表不可用，无法显示受众数量。
+campaigns-audience-no-matches = 此受众没有符合条件的收件人。
+campaigns-validation-content = 排程前请添加消息内容。
+campaigns-validation-denied = 受众预览被拒绝，不允许排程。
+campaigns-validation-unavailable = 无法验证受众资格，不允许排程。
+campaigns-validation-approval = 此版本的审批已过期。
+campaigns-validation-name = 保存前请为活动命名。
+campaigns-approval-stale = 此版本与已记录的审批不再一致。排程前请申请重新审核。
+campaigns-chat-question = 解释排除原因并建议更清晰的主题。
+campaigns-chat-save-first = 请先保存活动，以便 Chat 获得版本参考。
+campaigns-chat-campaign = 活动
+campaigns-chat-audience = 受众：{eligible} 人符合条件，{excluded} 人因同意设置被排除。
+campaigns-saving = 正在保存…
+campaigns-save-failed = 无法保存活动：{message}。草稿仍保留。
+campaigns-load-failed = 无法加载此活动。草稿未更改。
+campaigns-run-confirm = 立即运行此活动？
+campaigns-run-started = 活动正在运行。
+campaigns-run-failed = 无法启动活动：{message}。
+campaigns-publish-desc = 发送 {name}（{channel}）。测试与正式发送保持分离。
+campaigns-no-lists = 没有列表
+campaigns-lists-error = 列表不可用
+campaigns-pick-list = 请选择收件人列表。
+campaigns-pick-channel = 请至少选择一个渠道。
+campaigns-live-ack = 这是正式发送，不是测试。
+campaigns-live-note = 编辑器预览是唯一的测试方式；发布将发送到所选列表。
+campaigns-live-ack-required = 发布前请确认这是正式发送。
+campaigns-review-requested = 已申请审核。
+campaigns-approval-recorded = 审批决定已记录。
+campaigns-delete-confirm = 永久删除此活动？
+campaigns-deleted = 活动已删除。
+campaigns-delete-failed = 无法删除活动：{message}
+campaigns-list-created = 列表已创建。
+campaigns-list-deleted = 列表已删除。
+campaigns-delete-list-hint = 请在桌面外壳中确认。
+campaigns-preview-subject-empty = 未设置主题
+campaigns-preview-message-empty = 您的消息将显示在这里
+campaigns-preview-caption-empty = 您的配文将显示在这里
+campaigns-preview-post-empty = 您的帖子将显示在这里
+campaigns-preview-sms-empty = 您的短信将显示在这里
+campaigns-preview-brand = @your.brand
+campaigns-preview-page = 您的页面
+campaigns-preview-generated-image = 生成的图像
+campaigns-sms-chars = 字符
+campaigns-sms-split = 字符 — 将被拆分
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.
+campaigns-image-need-prompt = 请先描述图像。
+campaigns-image-applied = 图像已生成，已自动应用到 {channel} 预览。
+campaigns-image-regenerate-prompt = 此图像的新提示词（重新生成）？
+campaigns-ai-need-input = 请先描述目标和受众。
+campaigns-ai-draft-ready = AI 草稿已就绪，请检查主题和正文后保存。
+campaigns-instagram-scheduled = Instagram 活动已排程（AI 内容管道）。
+campaigns-instagram-failed = Instagram 活动失败：{message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = 实时预览
+templates-sample-values = 合成值 — 不会发送任何内容
+templates-insert-at-caret = 在光标处插入
+templates-ask = 询问原因
+templates-ask-question = 建议一个保留所有变量的更短版本。
+templates-unresolved = 未解析字段：{fields}
+templates-missing-count = {count} 个未解析
+templates-dirty = 未保存的更改
+templates-revision = 修订 {revision}
+templates-preview-empty = 暂无可预览的内容。
+templates-context-revision = 修订：{revision}
+templates-context-unresolved = 未解析字段：{fields}
+templates-context-body = 当前正文：{body}
+templates-access = 你已无权访问此模板。
+templates-import-title = 导入
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

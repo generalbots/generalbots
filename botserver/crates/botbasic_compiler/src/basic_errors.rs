@@ -12,7 +12,7 @@ use std::fmt;
 // | Código       | Descrição                                           | Exemplo                                    |
 // |--------------|-----------------------------------------------------|--------------------------------------------|
 // | E-BAS-0001   | Diretivas mutuamente exclusivas no mesmo script     | SET SCHEDULE + ON UPDATE OF no mesmo .bas |
-// | E-BAS-0002   |    — reservado                                      |                                            |
+// | E-BAS-0002   | Forma anunciada sem registro; recusada antes do dispatch    | AUDIT LOG, REQUIRE APPROVAL, BROADCAST … TO BOTS, ADD TOOL |
 // | E-BAS-0003   |    — reservado                                      |                                            |
 // | E-BAS-0004   |    — reservado                                      |                                            |
 // | E-BAS-0005   |    — reservado                                      |                                            |
@@ -35,6 +35,8 @@ impl fmt::Display for BasicError {
         write!(f, "[{}] {}", self.code, self.message)
     }
 }
+
+impl std::error::Error for BasicError {}
 
 // ============================================================================
 // CÓDIGO: E-BAS-0001 — Diretivas mutuamente exclusivas

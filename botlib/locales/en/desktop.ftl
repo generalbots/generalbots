@@ -415,3 +415,12 @@ modal-cancel = Cancel
 # #3370/#3371 share notifications
 share-notify-failed = The grant was saved, but the in-app notification could not be sent.
 share-email-failed = The grant was saved, but the email could not be sent.
+
+# #3464/#3465 — shared selection contract and contextual Chat handoff
+ctxmenu-cut = Cut
+ctxmenu-ask-chat = Ask Chat about this
+selection-pill-ask = Ask Chat
+selection-pill-dismiss = Dismiss selection
+selection-pill-label = Selected: { $title }
+selection-opened-chat = Selection added to Chat. Nothing was sent to the bot.
+selection-unavailable = Open Chat to use this selection.

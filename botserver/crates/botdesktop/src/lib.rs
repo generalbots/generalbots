@@ -1,5 +1,5 @@
-pub mod models;
-pub mod proxy;
+pub mod managed;
+pub mod models;pub mod proxy;
 pub mod routes;
 pub mod schema;
 pub mod session_manager;

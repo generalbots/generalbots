@@ -274,16 +274,16 @@ mod commands_list;
 mod database_connection;
 // #3228 — the chat door to conversational AutoTask authoring: drafting writes
 // nothing, so the command answers with the consent-card marker.
-#[cfg(feature = "goals")]
-mod goals_automation;
-#[cfg(feature = "goals")]
-mod goals_automation_draft;
 #[cfg(feature = "database")]
 mod database_verbs;
 mod docs_verbs;
 mod execute_command;
 mod execute_integrations;
 mod find_api_entries;
+#[cfg(feature = "goals")]
+mod goals_automation;
+#[cfg(feature = "goals")]
+mod goals_automation_draft;
 mod is_api_call_trigger;
 mod layout_locate;
 #[cfg(feature = "vision")]
@@ -305,8 +305,8 @@ mod translation_verbs;
 #[cfg(not(feature = "sources"))]
 mod skills_list;
 
-use archive_drive_files::*;
 pub use answer_marker::{answer_with_marker, for_composer};
+use archive_drive_files::*;
 pub(crate) use branch_scope::*;
 pub use commands_list::*;
 pub use execute_command::*;

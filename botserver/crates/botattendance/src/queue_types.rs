@@ -102,6 +102,43 @@ pub struct KanbanQuery {
     pub channel: Option<String>,
 }
 
+/// `POST /api/attendance/join` — the signed-in person becomes an attendant.
+#[derive(Debug, Deserialize)]
+pub struct JoinAttendantRequest {
+    pub agent_id: String,
+    pub name: Option<String>,
+    pub channel: Option<String>,
+}
+
+/// `PUT /api/attendance/agents/{id}/status`.
+#[derive(Debug, Deserialize)]
+pub struct AgentStatusRequest {
+    pub status: String,
+    pub status_message: Option<String>,
+}
+
+/// One console-ready attendant identity, read from the database.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttendantAgent {
+    pub agent_id: Uuid,
+    pub name: String,
+    pub status: String,
+    pub status_message: Option<String>,
+    pub last_activity_at: String,
+    pub available: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
+}
+
+/// One stored message of a live bot conversation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionMessageItem {
+    pub role: i32,
+    pub sender: String,
+    pub content: String,
+    pub created_at: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct SkillBasedAssignRequest {
     pub session_id: Uuid,

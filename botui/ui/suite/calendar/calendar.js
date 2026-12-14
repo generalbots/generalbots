@@ -91,11 +91,19 @@
 
         const firstDay = new Date(year, month, 1);
         const lastDay = new Date(year, month + 1, 0);
-        const startDay = firstDay.getDay();
+        const startDay = (firstDay.getDay() - preferredWeekStart() + 7) % 7;
         const daysInMonth = lastDay.getDate();
 
         let html = '';
         const today = new Date();
+
+        const weekLabels = CS.miniCalDays && CS.miniCalDays.parentNode
+            ? CS.miniCalDays.parentNode.querySelectorAll('.mini-calendar-weekdays span')
+            : [];
+        weekLabels.forEach((label, i) => {
+            const day = new Date(year, month, 1 - startDay + i);
+            label.textContent = gbFormatDate(day, { weekday: 'short' });
+        });
 
         const prevMonthLastDay = new Date(year, month, 0).getDate();
         for (let i = startDay - 1; i >= 0; i--) {
@@ -204,13 +212,14 @@
 
         const firstDay = new Date(year, month, 1);
         const lastDay = new Date(year, month + 1, 0);
-        const startDay = firstDay.getDay();
+        const startDay = (firstDay.getDay() - preferredWeekStart() + 7) % 7;
         const daysInMonth = lastDay.getDate();
 
         // Keep the localized long weekday names for assistive technology.
         CS.monthView.querySelectorAll('.month-weekdays span').forEach((label, i) => {
             const day = new Date(year, month, 1 - startDay + i);
             label.dataset.shortDay = gbFormatDate(day, { weekday: 'short' });
+            label.textContent = label.dataset.shortDay;
         });
 
         let html = '';
@@ -282,10 +291,17 @@
         CS.currentPeriod.textContent = title;
     }
 
+    function preferredWeekStart() {
+        return window.GBDateTime && typeof window.GBDateTime.weekStartDay === 'function'
+            ? window.GBDateTime.weekStartDay()
+            : 0;
+    }
+
     function getWeekStart(date) {
         const d = new Date(date);
-        const day = d.getDay();
-        d.setDate(d.getDate() - day);
+        const diff = (d.getDay() - preferredWeekStart() + 7) % 7;
+        d.setDate(d.getDate() - diff);
+        d.setHours(0, 0, 0, 0);
         return d;
     }
 

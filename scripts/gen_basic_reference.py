@@ -20,6 +20,8 @@ from pathlib import Path
 
 from basic_parse import REPO, build_inventory
 from basic_report import report
+from basic_bindings import RUST_BINDINGS, RUST_FIXTURES, build_bindings, failing
+from basic_bindings_render import binding_rows, rust_bindings, rust_fixtures
 from catalog_common import insert_toc
 
 OUT_DIR = REPO / "botbook" / "src" / "04-basic-scripting" / "generated"
@@ -110,7 +112,7 @@ def category_pages(inv: dict) -> dict[str, str]:
     return pages
 
 
-def index_page(inv: dict, pages: dict[str, str]) -> str:
+def index_page(inv: dict, pages: dict[str, str], bindings: dict) -> str:
     keywords, functions = inv["keywords"], inv["functions"]
     syntax = [k for k in keywords if k["status"] != "directive"]
     counts: dict[str, list[int]] = {}
@@ -155,17 +157,36 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
               "them. A name in that list is not proof of implementation; this table is the",
               "drift report, not a feature list.", ""]
     if inv["documented_only"]:
-        lines += ["| Name | `.bas` templates using it |", "|---|---|"]
+        lines += ["| Name | `.bas` files with a statement |", "|---|---|"]
         for name in inv["documented_only"]:
             lines.append(f"| `{name}` | {inv['template_usage'].get(name, 0)} |")
     else:
         lines.append("None: every advertised name has a registration.")
-    add_tool = inv["template_usage"].get("ADD TOOL", 0)
-    if add_tool:
-        lines += ["", f"`ADD TOOL` is template-only: {add_tool} `.bas` files under `bottemplates/`",
-                  "use it, no registration exists, and `USE TOOL` is the implemented form.",
-                  "Either implement it as an alias of `USE TOOL` or migrate those templates;",
-                  "until then the reference never marks it implemented."]
+    lines += ["", "## Verified bindings (default build)", "",
+              "Every advertised spelling, the registration that owns it, the exact",
+              "arity, the Cargo feature that compiles it and the fixture the Rust",
+              "adapter test compiles and executes. `verified` means parser acceptance",
+              "plus a dispatch target; `compile-time-directive` is consumed by",
+              "`preprocess_basic.rs` and never reaches Rhai; `engine-builtin` comes",
+              "from Rhai itself. Run `python3 scripts/check_basic_bindings.py` to",
+              "fail on a missing binding, a wrong argument count or a prefix-only",
+              "match (a name that only starts a longer registration).", ""]
+    lines += binding_rows(bindings)
+    lines += ["", "## Unavailable (not registered)", "",
+              "`get_unavailable_keywords()` lists verbs that were removed from the catalog",
+              "because no `register_custom_syntax`, `register_fn`, directive or rewrite",
+              "executes them. The governance and multi-bot phrases are rejected by the",
+              "compiler with `E-BAS-0002` before any effect; the rest have no dispatch.",
+              "The alternative column names the surface to use instead, or says there is",
+              "no BASIC form.", ""]
+    if inv["unavailable"]:
+        lines += ["| Verb | Alternative | `.bas` files with a statement |", "|---|---|---|"]
+        for entry in inv["unavailable"]:
+            name = entry["name"]
+            lines.append(f"| `{name}` | {entry['alternative'] or '—'} | "
+                         f"{inv['template_usage'].get(name, 0)} |")
+    else:
+        lines.append("None: every previously unavailable verb is registered.")
     lines += ["", "## See also", "",
               "- [Keyword overview](./../keywords.md)",
               "- [Grammar summary](./grammar-summary.md)",
@@ -174,7 +195,9 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
 
 
 def grammar_page(inv: dict) -> str:
-    keywords = inv["keywords"]
+    # Directive-only syntax is a file-level declaration, not an executable
+    # statement: keep it out of the "runtime dispatch unit" tables below.
+    keywords = [k for k in inv["keywords"] if k["status"] != "directive"]
     blocks = sorted((k for k in keywords if k["block"]), key=lambda k: k["signature"])
     first_tokens: dict[str, list[dict]] = {}
     for k in keywords:
@@ -210,7 +233,9 @@ def grammar_page(inv: dict) -> str:
         lines.append(f"| `{token}` | " + "<br>".join(f"`{k['signature']}`" for k in collisions[token]) + " |")
     lines += ["", "## Compiler directives", "",
               "Directives are consumed by `preprocess_basic.rs`, not by the Rhai engine, and",
-              "are validated for conflicts in `directive_conflicts.rs`.", "",
+              "are validated for conflicts in `basic_errors.rs`. Only variants the",
+              "preprocessor actually handles are listed; the enum's help strings are not",
+              "runtime syntax.", "",
               "| Directive | Source |", "|---|---|"]
     for d in inv["directives"]:
         lines.append(f"| `{d['name']}` | `{d['source']}` |")
@@ -224,12 +249,21 @@ def grammar_page(inv: dict) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render(inv: dict) -> dict[Path, str]:
+def render(inv: dict, bindings: dict | None = None) -> dict[Path, str]:
+    bindings = bindings or build_bindings(inv)
     pages = category_pages(inv)
     files = {OUT_DIR / name: body for name, body in pages.items()}
-    files[OUT_DIR / "index.md"] = index_page(inv, pages)
+    files[OUT_DIR / "index.md"] = index_page(inv, pages, bindings)
     files[OUT_DIR / "grammar-summary.md"] = grammar_page(inv)
     return {path: insert_toc(body) for path, body in files.items()}
+
+
+def extra_files(bindings: dict) -> dict[Path, str]:
+    """Generated Rust catalog and the fixtures the adapter test compiles."""
+    return {
+        RUST_BINDINGS: rust_bindings(bindings),
+        RUST_FIXTURES: rust_fixtures(bindings),
+    }
 
 
 def main() -> int:
@@ -238,10 +272,18 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="fail when pages are stale")
     args = ap.parse_args()
     inv = build_inventory()
+    bindings = build_bindings(inv)
     if args.report:
         report(inv)
+        statuses: dict[str, int] = {}
+        for row in bindings["rows"]:
+            status = row["profiles"]["default"]["status"]
+            statuses[status] = statuses.get(status, 0) + 1
+        print("\nadvertised bindings (default profile):")
+        for status in sorted(statuses):
+            print(f"  {status}: {statuses[status]}")
         return 0
-    files = render(inv)
+    files = render(inv, bindings)
     if args.check:
         stale = [p for p, body in files.items() if not p.is_file() or read(p) != body]
         summary = REPO / "botbook" / "src" / "SUMMARY.md"
@@ -249,16 +291,42 @@ def main() -> int:
         book_src = REPO / "botbook" / "src"
         unregistered = [p for p in files
                         if book_src in p.parents and f"(./{p.relative_to(book_src)})" not in summary_text]
+        sources: set[str] = set()
+        for entry in inv["keywords"] + inv["directives"]:
+            sources.add(entry["source"])
+        for entry in inv["functions"]:
+            sources.update(entry["sources"])
+        missing_sources = sorted(s for s in sources if not (REPO / s).is_file())
         for p in stale:
             print(f"stale: {p.relative_to(REPO)}")
         for p in unregistered:
             print(f"not in SUMMARY.md: {p.relative_to(book_src)}")
+        for source in missing_sources:
+            print(f"source does not exist: {source}")
+        for path, body in extra_files(bindings).items():
+            if not path.is_file() or read(path) != body:
+                print(f"stale: {path.relative_to(REPO)}")
         for claim in inv["doc_claims"]:
             print(f"documented but not registered: {claim['name']} "
                   f"(botbook/src/04-basic-scripting/{claim['page']})")
-        return 1 if stale or unregistered or inv["doc_claims"] else 0
+        for name in inv["reactivated"]:
+            print(f"registered but still listed unavailable: {name} "
+                  "(move it into get_all_keywords and delete the entry)")
+        for name in inv["advertised_unavailable"]:
+            print(f"advertised and listed unavailable: {name} "
+                  "(a name cannot be both)")
+        for row in bindings["rows"]:
+            if failing(row, "default"):
+                verdict = row["profiles"]["default"]
+                print(f"advertised form has no verified binding: {row['name']} "
+                      f"({verdict['status']})")
+        return 1 if (stale or unregistered or missing_sources or inv["doc_claims"]
+                     or inv["reactivated"] or inv["advertised_unavailable"]
+                     or any(failing(row, "default") for row in bindings["rows"])) else 0
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    files.update(extra_files(bindings))
     for path, body in sorted(files.items()):
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8")
     over = [p for p, b in files.items() if b.count("\n") > 450]
     syntax = sum(1 for k in inv["keywords"] if k["status"] != "directive")

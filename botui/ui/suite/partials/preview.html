@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/css/preview-window.css?v=2" />
+<link rel="stylesheet" href="/suite/css/preview-window.css?v=3" />
+<link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 </head>
 <body>
 <div class="gb-preview" id="gbPreview">
@@ -17,12 +18,40 @@
             <button type="button" class="gb-preview-btn" id="gbPreviewOpen" data-i18n="tickets-open">Open</button>
         </span>
     </div>
+    <div class="gb-preview-nav" role="toolbar" aria-label="Preview navigation"
+         data-i18n-aria-label="preview-toolbar-label">
+        <button type="button" class="gb-preview-btn" id="gbPreviewPrevious"
+                title="Previous file" data-i18n-title="preview-previous">
+            <span aria-hidden="true">↑</span> <span data-i18n="preview-previous">Previous</span>
+        </button>
+        <button type="button" class="gb-preview-btn" id="gbPreviewNext"
+                title="Next file" data-i18n-title="preview-next">
+            <span data-i18n="preview-next">Next</span> <span aria-hidden="true">↓</span>
+        </button>
+        <span class="gb-preview-position" id="gbPreviewPosition" role="status" aria-live="polite"></span>
+        <span class="gb-preview-nav-spacer"></span>
+        <button type="button" class="gb-preview-btn" id="gbPreviewFit"
+                data-i18n="preview-fit" aria-pressed="true">Fit</button>
+        <button type="button" class="gb-preview-btn" id="gbPreviewZoomOut"
+                aria-label="Zoom out" data-i18n-aria-label="preview-zoom-out">−</button>
+        <span class="gb-preview-zoom" id="gbPreviewZoom" aria-live="polite">100%</span>
+        <button type="button" class="gb-preview-btn" id="gbPreviewZoomIn"
+                aria-label="Zoom in" data-i18n-aria-label="preview-zoom-in">+</button>
+        <button type="button" class="gb-preview-btn" id="gbPreviewOpenApp"
+                data-i18n="preview-open-in-app">Open in app</button>
+        <button type="button" class="gb-preview-btn" id="gbPreviewAsk"
+                data-entity-chat-trigger data-i18n="entity-chat-open">Ask assistant</button>
+    </div>
     <div class="gb-preview-body" id="gbPreviewBody">
         <div class="gb-preview-empty" data-i18n="preview-no-file-selected">No file selected. Open a file from chat.</div>
     </div>
 </div>
-<script src="/suite/js/preview-window/01_render.js?v=7"></script>
-<script src="/suite/js/preview-window/99_open.js?v=8"></script>
-<script src="/suite/js/preview-window/98_delta.js?v=2"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/js/entity-chat-app.js?v=1"></script>
+<script src="/suite/js/preview-window/01_render.js?v=9"></script>
+<script src="/suite/js/preview-window/02_files.js?v=1"></script>
+<script src="/suite/js/preview-window/03_media.js?v=1"></script>
+<script src="/suite/js/preview-window/99_open.js?v=9"></script>
+<script src="/suite/js/preview-window/98_delta.js?v=3"></script>
 </body>
 </html>

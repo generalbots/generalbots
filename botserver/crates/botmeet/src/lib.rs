@@ -43,6 +43,7 @@ pub mod conversations;
 pub mod dashboard;
 pub mod governance_handlers;
 pub mod governance_store;
+pub mod invite_flow;
 pub mod join_membership;
 pub mod minutes;
 pub mod recording;
@@ -101,11 +102,17 @@ pub struct TurnCredentialsQuery {
     pub room_id: Option<String>,
 }
 
+/// `#3351` — the dialog creates a link, so the request only carries the room
+/// and the invite policy. Unknown fields (the old `emails`) are ignored.
 #[derive(Debug, Deserialize)]
 pub struct SendInvitesRequest {
     pub room_id: String,
     #[serde(default)]
-    pub emails: Vec<String>,
+    pub role: Option<String>,
+    #[serde(default)]
+    pub expires_in_seconds: Option<i64>,
+    #[serde(default)]
+    pub max_uses: Option<i32>,
 }
 
 #[derive(Debug, Deserialize)]

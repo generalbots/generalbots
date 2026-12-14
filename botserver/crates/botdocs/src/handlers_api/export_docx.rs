@@ -22,6 +22,7 @@ enum HtmlBlock {
 
 pub(crate) fn html_to_docx_full(title: &str, html: &str) -> Result<Vec<u8>, String> {
     let (body, header, footer) = crate::storage_docx_hf::extract_header_footer_zones(html);
+    let page_start = crate::storage_docx_hf::extract_page_start(html);
     let mut docx = Docx::new();
     let mut math: Vec<MathBlock> = Vec::new();
 
@@ -56,7 +57,7 @@ pub(crate) fn html_to_docx_full(title: &str, html: &str) -> Result<Vec<u8>, Stri
         }
     }
 
-    docx = crate::storage_docx_hf::apply_docx_header_footer(docx, header, footer);
+    docx = crate::storage_docx_hf::apply_docx_header_footer(docx, header, footer, page_start);
 
     let mut buf = std::io::Cursor::new(Vec::new());
     docx.build()

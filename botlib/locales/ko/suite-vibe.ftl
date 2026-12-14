@@ -148,3 +148,28 @@ vibe-db-env-dev = 개발 (_dev 쌍둥이)
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 프로젝트 작업
 vibe-mobile-tools-loading = 도구 모음을 기다리는 중…
+
+# #3457 — project discovery: failed vs empty.
+vibe-projects-loading = 프로젝트 불러오는 중…
+vibe-projects-unavailable = 프로젝트를 사용할 수 없음
+vibe-projects-load-failed = 프로젝트를 불러오지 못했습니다. 변경된 내용은 없습니다.
+vibe-projects-signin-hint = 프로젝트를 보려면 로그인하세요. 선택은 유지되었습니다.
+vibe-projects-signin = 로그인
+vibe-projects-empty = 아직 프로젝트가 없습니다 — 첫 프로젝트를 만드세요.
+vibe-projects-create-first = 프로젝트 만들기
+vibe-projects-none = 프로젝트 없음
+vibe-projects-info = 프로젝트 정보
+vibe-projects-delete = 프로젝트 삭제
+vibe-projects-unnamed = 이름 없는 프로젝트
+vibe-graph-outline-title = 개요
+vibe-graph-outline-toggle = 개요 표시/숨기기
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
+vibe-run-state-idle = IDLE
+vibe-deploy-projects-unavailable = projects unavailable
+vibe-deploy-signin = sign in to list projects

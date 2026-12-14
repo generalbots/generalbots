@@ -83,7 +83,11 @@ fn route_payload(domain: &str, dial: &str, rid: &str, access: &str) -> serde_jso
     }
 }
 
-pub async fn upsert_route(domain: &str, container: &str, access: &str) -> Result<CaddyResult, String> {
+pub async fn upsert_route(
+    domain: &str,
+    container: &str,
+    access: &str,
+) -> Result<CaddyResult, String> {
     let dial = format!("{container}.incus:80");
     upsert_route_to(domain, &dial, access).await
 }
@@ -93,7 +97,11 @@ pub async fn upsert_route(domain: &str, container: &str, access: &str) -> Result
 /// container cannot resolve `{container}.incus` names, so the vibe publish
 /// path resolves the container's real IP at deploy time and dials it
 /// directly, keeping published apps reachable at `{app}.{platform-domain}`.
-pub async fn upsert_route_to(domain: &str, dial: &str, access: &str) -> Result<CaddyResult, String> {
+pub async fn upsert_route_to(
+    domain: &str,
+    dial: &str,
+    access: &str,
+) -> Result<CaddyResult, String> {
     let base = caddy_api_url();
     let client = client()?;
     let rid = route_id(domain);
@@ -161,9 +169,7 @@ fn persist_route_block(container: &str, domain: &str, dial: &str) {
         log::warn!("Caddyfile persistence skipped: invalid domain '{domain}'");
         return;
     }
-    let block = format!(
-        "\n{domain} {{ \n\timport tls_config\n\treverse_proxy {dial}\n}}\n"
-    );
+    let block = format!("\n{domain} {{ \n\timport tls_config\n\treverse_proxy {dial}\n}}\n");
     let result = (|| -> Result<(), String> {
         if !container
             .chars()
@@ -172,8 +178,7 @@ fn persist_route_block(container: &str, domain: &str, dial: &str) {
             return Err("invalid proxy container name".to_string());
         }
         let run = |args: &[&str]| -> Result<String, String> {
-            let mut cmd =
-                botlib::security::SafeCommand::new("incus").map_err(|e| e.to_string())?;
+            let mut cmd = botlib::security::SafeCommand::new("incus").map_err(|e| e.to_string())?;
             for a in args {
                 cmd = cmd.trusted_arg(a).map_err(|e| e.to_string())?;
             }
@@ -181,11 +186,19 @@ fn persist_route_block(container: &str, domain: &str, dial: &str) {
             Ok(String::from_utf8_lossy(&out.stdout).to_string())
         };
         let conf = "/opt/gbo/conf/Caddyfile";
-        let tmp = std::env::temp_dir().join(format!("gbo-caddy-{uuid}.cfg", uuid = uuid::Uuid::new_v4()));
-        run(&["file", "pull", &format!("{container}{conf}"), tmp.to_str().ok_or("tmp path")?])?;
+        let tmp =
+            std::env::temp_dir().join(format!("gbo-caddy-{uuid}.cfg", uuid = uuid::Uuid::new_v4()));
+        run(&[
+            "file",
+            "pull",
+            &format!("{container}{conf}"),
+            tmp.to_str().ok_or("tmp path")?,
+        ])?;
         let raw = std::fs::read_to_string(&tmp).map_err(|e| format!("read: {e}"))?;
         let lines: Vec<&str> = raw.split('\n').collect();
-        let start = lines.iter().position(|l| l.trim() == format!("{domain} {{"));
+        let start = lines
+            .iter()
+            .position(|l| l.trim() == format!("{domain} {{"));
         let out = match start {
             Some(i) => {
                 let mut end = i;
@@ -204,7 +217,8 @@ fn persist_route_block(container: &str, domain: &str, dial: &str) {
         };
         let edited = tmp.with_file_name(format!("gbo-caddy-edited-{}", uuid::Uuid::new_v4()));
         let mut f = std::fs::File::create(&edited).map_err(|e| format!("open: {e}"))?;
-        f.write_all(out.as_bytes()).map_err(|e| format!("write: {e}"))?;
+        f.write_all(out.as_bytes())
+            .map_err(|e| format!("write: {e}"))?;
         drop(f);
         // Never push an unvalidated edit over the live config: stage the
         // candidate inside the proxy, run `caddy validate` against it, and
@@ -212,10 +226,22 @@ fn persist_route_block(container: &str, domain: &str, dial: &str) {
         // leaves the production Caddyfile untouched.
         let candidate = "/tmp/gbo-caddy-candidate.cfg";
         let backup = "/tmp/gbo-caddy-config.prev";
-        run(&["file", "push", edited.to_str().ok_or("edited path")?, &format!("{container}{candidate}")])?;
+        run(&[
+            "file",
+            "push",
+            edited.to_str().ok_or("edited path")?,
+            &format!("{container}{candidate}"),
+        ])?;
         let validate = run(&[
-            "exec", container, "--", "caddy", "validate",
-            "--adapter", "caddyfile", "--config", candidate,
+            "exec",
+            container,
+            "--",
+            "caddy",
+            "validate",
+            "--adapter",
+            "caddyfile",
+            "--config",
+            candidate,
         ]);
         if validate.is_err() {
             if let Err(e) = run(&["exec", container, "--", "rm", "-f", candidate]) {
@@ -224,7 +250,12 @@ fn persist_route_block(container: &str, domain: &str, dial: &str) {
             return Err("candidate Caddyfile rejected by caddy validate".to_string());
         }
         run(&["exec", container, "--", "cp", conf, backup])?;
-        run(&["file", "push", edited.to_str().ok_or("edited path")?, &format!("{container}{conf}")])?;
+        run(&[
+            "file",
+            "push",
+            edited.to_str().ok_or("edited path")?,
+            &format!("{container}{conf}"),
+        ])?;
         if let Err(e) = run(&["exec", container, "--", "rm", "-f", candidate]) {
             log::warn!("Vibe caddy: remove used candidate failed: {e}");
         }
@@ -297,7 +328,10 @@ async fn delete_routes_matching_host(
         .await
         .map_err(|e| format!("caddy proxy unreachable: {e}"))?;
     if !resp.status().is_success() {
-        log::debug!("Caddy: routes list unavailable ({}) for {domain}", resp.status());
+        log::debug!(
+            "Caddy: routes list unavailable ({}) for {domain}",
+            resp.status()
+        );
         return Ok(());
     }
     let routes: Vec<serde_json::Value> = match resp.json().await {
@@ -347,7 +381,12 @@ mod tests {
 
     #[test]
     fn route_body_targets_container_dial() {
-        let body = route_payload("app.example.com", "proj-prod.incus:80", "gbd-app.example.com", "public");
+        let body = route_payload(
+            "app.example.com",
+            "proj-prod.incus:80",
+            "gbd-app.example.com",
+            "public",
+        );
         let text = serde_json::to_string(&body).unwrap_or_else(|e| {
             log::warn!("route body serialize failed: {e}");
             String::new()
@@ -374,7 +413,12 @@ mod tests {
 
     #[test]
     fn access_controlled_route_installs_forward_auth() {
-        let body = route_payload("app.example.com", "proj-prod.incus:80", "gbd-app.example.com", "rbac");
+        let body = route_payload(
+            "app.example.com",
+            "proj-prod.incus:80",
+            "gbd-app.example.com",
+            "rbac",
+        );
         let text = serde_json::to_string(&body).unwrap_or_else(|e| {
             log::warn!("route body serialize failed: {e}");
             String::new()

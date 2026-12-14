@@ -64,7 +64,8 @@ impl DistributedTracingService {
         }
 
         let root_span = trace_spans.iter().find(|s| s.parent_span_id.is_none());
-        let services: std::collections::HashSet<_> = trace_spans.iter().map(|s| &s.service_name).collect();
+        let services: std::collections::HashSet<_> =
+            trace_spans.iter().map(|s| &s.service_name).collect();
         let has_errors = trace_spans.iter().any(|s| s.status == SpanStatus::Error);
 
         let start_time = trace_spans.iter().map(|s| s.start_time).min();
@@ -114,13 +115,14 @@ impl DistributedTracingService {
                     error_count += 1;
                 }
 
-                let service_entry = service_stats
-                    .entry(span.service_name.clone())
-                    .or_insert(ServiceStats {
-                        span_count: 0,
-                        error_count: 0,
-                        avg_duration_us: 0.0,
-                    });
+                let service_entry =
+                    service_stats
+                        .entry(span.service_name.clone())
+                        .or_insert(ServiceStats {
+                            span_count: 0,
+                            error_count: 0,
+                            avg_duration_us: 0.0,
+                        });
                 service_entry.span_count += 1;
                 if span.status == SpanStatus::Error {
                     service_entry.error_count += 1;

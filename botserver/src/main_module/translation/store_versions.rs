@@ -263,6 +263,7 @@ impl SegmentRow {
             target: self.target,
             status: self.status,
             glossary_hits: super::store::split_stored_hits(&self.glossary_hits),
+            glossary_differences: Vec::new(),
         }
     }
 }

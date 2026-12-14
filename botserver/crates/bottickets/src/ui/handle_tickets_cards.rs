@@ -153,6 +153,18 @@ pub(super) async fn handle_ticket_detail(
     let updated = ticket.updated_at.format("%Y-%m-%d %H:%M:%S").to_string();
     let category = ticket.category.as_deref().unwrap_or("-");
 
+    let requester_email = ticket.requester_email.as_deref().unwrap_or("");
+    let email_action = if requester_email.trim().is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<button type=\"button\" class=\"btn btn-secondary\" data-gb-send-email data-to=\"{email}\" data-app=\"tickets\" data-entity=\"ticket\" data-record-id=\"{id}\" data-record-label=\"{label}\" data-i18n-title=\"contacts-action-send-email\" data-i18n-aria-label=\"contacts-action-send-email\"><span data-i18n=\"contacts-action-send-email\"></span></button>",
+            email = html_escape(requester_email),
+            id = ticket.id,
+            label = html_escape(&format!("{}: {}", ticket.ticket_number, ticket.subject)),
+        )
+    };
+
     let mut comments_html = String::new();
     for comment in &comments {
         let author = comment
@@ -217,6 +229,7 @@ pub(super) async fn handle_ticket_detail(
         <p>{}</p>\
         </div>\
         <div class=\"ticket-detail-actions\">\
+        {}\
         <button class=\"btn btn-success\" hx-put=\"/api/tickets/{}/resolve\" hx-swap=\"none\">Resolve</button>\
         <button class=\"btn btn-secondary\" hx-put=\"/api/tickets/{}/close\" hx-swap=\"none\">Close</button>\
         <button class=\"btn btn-warning\" hx-put=\"/api/tickets/{}/reopen\" hx-swap=\"none\">Reopen</button>\
@@ -224,7 +237,7 @@ pub(super) async fn handle_ticket_detail(
         <div class=\"ticket-comments\">\
         <h3>Comments ({})</h3>\
         {}\
-        <form class=\"comment-form\" hx-post=\"/api/tickets/{}/comments\" hx-target=\"#ticket-detail\" hx-swap=\"innerHTML\">\
+        <form class=\"comment-form\" data-ticket-id=\"{}\" hx-post=\"/api/ui/tickets/{}/comments\" hx-target=\"#ticket-detail\" hx-swap=\"innerHTML\">\
         <textarea name=\"content\" placeholder=\"Add a comment...\" required></textarea>\
         <div class=\"comment-form-actions\">\
         <label>\
@@ -245,11 +258,13 @@ pub(super) async fn handle_ticket_detail(
         updated,
         html_escape(category),
         html_escape(description),
+        email_action,
         ticket.id,
         ticket.id,
         ticket.id,
         comments.len(),
         comments_html,
+        ticket.id,
         ticket.id,
     );
 

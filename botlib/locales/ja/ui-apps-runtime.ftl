@@ -253,6 +253,24 @@ campaign-wizard-channels = チャネル
 # semantic i18n key (#2542)
 campaign-wizard-launch-campaign = キャンペーンを開始
 
+# semantic i18n key (#3376)
+campaign-new = 新しいキャンペーン
+
+# semantic i18n key (#3376)
+campaigns-all = モニター
+
+# semantic i18n key (#3376)
+campaigns-lists = リスト
+
+# semantic i18n key (#3376)
+campaigns-templates = テンプレート
+
+# semantic i18n key (#3376)
+campaigns-title = キャンペーンスタジオ
+
+# semantic i18n key (#3376)
+templates-title = メッセージテンプレート
+
 # semantic i18n key (#2542)
 campaigns-loading = キャンペーンを読み込み中…
 
@@ -759,3 +777,170 @@ hr-review-reason-required = 保存する前に理由を入力してください�
 hr-review-vacancy-required = この候補者を進める求人を選択してください。
 hr-review-saved = レビューを保存しました。
 hr-review-failed = レビューを保存できませんでした。
+
+# #3376 — Message Templates moved into Campaigns.
+templates-edit = テンプレートを編集
+templates-save-changes = 変更を保存
+templates-use-in-campaign = キャンペーンで使用
+templates-loading = テンプレートを読み込み中…
+templates-load-failed = メッセージテンプレートを読み込めませんでした。接続を確認して再試行してください。
+templates-no-match = このフィルターまたは検索に一致するテンプレートはありません。
+templates-clear-search-hint = 検索をクリアするか、別のチャネルを選択してください。
+templates-name-required = テンプレート名は必須です
+templates-saving = 保存中…
+templates-save-failed = テンプレートを保存できませんでした: { $reason }
+templates-delete-failed = テンプレートを削除できませんでした: { $reason }
+templates-delete-confirm = このテンプレートを削除しますか？
+templates-copy-suffix = （コピー）
+templates-duplicate-failed = テンプレートを複製できませんでした: { $reason }
+templates-invalid-json = 無効な JSON ファイル
+templates-import-failed = ファイルをインポートできませんでした: { $reason }
+templates-body-label = 本文
+templates-variable-hint = パーソナライズには {{variable}} を使用します
+templates-unnamed = 無題
+templates-moved-to-campaigns = メッセージテンプレートはキャンペーンに移動しました。
+templates-open-in-campaigns = キャンペーンで開く
+templates-channel-email = メール
+templates-channel-whatsapp = WhatsApp
+templates-channel-social = ソーシャル
+templates-empty-catalog = メッセージテンプレートはまだありません — 最初のテンプレートを作成してください。
+templates-unknown-variable = [変数]
+
+# #3614 — テンプレート変更が予定メッセージに届く前の影響プレビュー。
+templates-impact-title = 影響を受ける予定メッセージ
+templates-impact-summary = { $count } 件の予定メッセージがこのテンプレートを使用しています。保存すると送信内容が更新されます。
+templates-impact-checking = 影響を受ける予定メッセージを確認しています…
+templates-impact-failed = 影響を受ける予定メッセージを確認できませんでした: { $reason }
+templates-impact-confirm = 保存して { $count } 件のメッセージを更新
+templates-impact-cancel = 編集を続ける
+templates-impact-unscheduled = 送信日時が未設定
+templates-impact-status = ステータス
+templates-impact-channel = チャネル
+templates-impact-scheduled-for = 送信予定
+
+# #3593 — 表の名前、結果件数、並べ替えの方向
+table-result-count = { $count } 件の結果
+table-result-count-one = 1 件の結果
+table-no-results = 結果はありません
+table-sort-ascending = { $column } で昇順に並べ替えました
+table-sort-descending = { $column } で降順に並べ替えました
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.
+slides-delete-confirm = このプレゼンテーションを削除しますか？
+slides-deleted = プレゼンテーションを削除しました
+slides-delete-failed = 削除に失敗しました: {error}
+
+# #3474 — campaign audience, validation and contextual Chat.
+campaigns-audience-title = オーディエンス
+campaigns-audience-all = 対象となる連絡先すべて
+campaigns-audience-all-source = すべての連絡先
+campaigns-audience-eligible = 対象
+campaigns-audience-suppressed = 同意により除外
+campaigns-audience-sample = 宛先プレビュー
+campaigns-audience-pick-list = リストを選ぶと除外数を正確に計算します。
+campaigns-audience-calculating = オーディエンスを計算中…
+campaigns-audience-ready = 対象を再計算しました: {eligible} 件対象、{excluded} 件除外。
+campaigns-audience-denied = このオーディエンスをプレビューする権限がありません。スケジュールはブロックされます。
+campaigns-audience-unavailable = オーディエンスのプレビューを利用できません。復旧までスケジュールはブロックされます。
+campaigns-audience-load-failed = リストを利用できません。オーディエンス数を表示できません。
+campaigns-audience-no-matches = このオーディエンスに一致する対象者はありません。
+campaigns-validation-content = スケジュール前にメッセージ本文を追加してください。
+campaigns-validation-denied = オーディエンスのプレビューが拒否されました。スケジュールできません。
+campaigns-validation-unavailable = 対象者を確認できません。スケジュールできません。
+campaigns-validation-approval = このリビジョンの承認は古くなっています。
+campaigns-validation-name = 保存前にキャンペーン名を入力してください。
+campaigns-approval-stale = このリビジョンは記録された承認と一致しません。スケジュール前に再レビューを依頼してください。
+campaigns-chat-question = 除外理由を説明し、より明確な件名を提案してください。
+campaigns-chat-save-first = Chat にリビジョン参照を渡すため、一度保存してください。
+campaigns-chat-campaign = キャンペーン
+campaigns-chat-audience = オーディエンス: {eligible} 件対象、{excluded} 件同意により除外。
+campaigns-saving = 保存中…
+campaigns-save-failed = キャンペーンを保存できません: {message}。下書きは残っています。
+campaigns-load-failed = このキャンペーンを読み込めません。下書きは変更されていません。
+campaigns-run-confirm = このキャンペーンを今すぐ実行しますか？
+campaigns-run-started = キャンペーンを実行中です。
+campaigns-run-failed = キャンペーンを開始できません: {message}。
+campaigns-publish-desc = {name}（{channel}）の配信。テストと本番送信は分離されています。
+campaigns-no-lists = リストがありません
+campaigns-lists-error = リストを利用できません
+campaigns-pick-list = 宛先リストを選択してください。
+campaigns-pick-channel = 少なくとも1つのチャネルを選択してください。
+campaigns-live-ack = これはテストではなく本番送信です。
+campaigns-live-note = テストはエディタのプレビューのみです。公開すると選択したリストへ送信されます。
+campaigns-live-ack-required = 公開前に本番送信であることを確認してください。
+campaigns-review-requested = レビューを依頼しました。
+campaigns-approval-recorded = 承認判断を記録しました。
+campaigns-delete-confirm = このキャンペーンを完全に削除しますか？
+campaigns-deleted = キャンペーンを削除しました。
+campaigns-delete-failed = キャンペーンを削除できません: {message}
+campaigns-list-created = リストを作成しました。
+campaigns-list-deleted = リストを削除しました。
+campaigns-delete-list-hint = デスクトップシェルで確認してください。
+campaigns-preview-subject-empty = 件名が未設定
+campaigns-preview-message-empty = ここにメッセージが表示されます
+campaigns-preview-caption-empty = ここにキャプションが表示されます
+campaigns-preview-post-empty = ここに投稿が表示されます
+campaigns-preview-sms-empty = ここに SMS が表示されます
+campaigns-preview-brand = @your.brand
+campaigns-preview-page = あなたのページ
+campaigns-preview-generated-image = 生成画像
+campaigns-sms-chars = 文字
+campaigns-sms-split = 文字 — 分割されます
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.
+campaigns-image-need-prompt = 先に画像を説明してください。
+campaigns-image-applied = 画像を生成しました。{channel} プレビューに自動適用されます。
+campaigns-image-regenerate-prompt = この画像の新しいプロンプト（再生成）
+campaigns-ai-need-input = 先に目的とオーディエンスを説明してください。
+campaigns-ai-draft-ready = AI 下書きの準備ができました。件名と本文を確認して保存してください。
+campaigns-instagram-scheduled = Instagram キャンペーンを予約しました（AI コンテンツパイプライン）。
+campaigns-instagram-failed = Instagram キャンペーンに失敗: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = ライブプレビュー
+templates-sample-values = サンプル値 — 送信されません
+templates-insert-at-caret = カーソル位置に挿入
+templates-ask = 理由を聞く
+templates-ask-question = すべての変数を保持した短い版を提案してください。
+templates-unresolved = 未解決のフィールド: {fields}
+templates-missing-count = 未解決 {count} 件
+templates-dirty = 未保存の変更
+templates-revision = リビジョン {revision}
+templates-preview-empty = まだプレビューできる内容がありません。
+templates-context-revision = リビジョン: {revision}
+templates-context-unresolved = 未解決のフィールド: {fields}
+templates-context-body = 現在の本文: {body}
+templates-access = このテンプレートへのアクセス権がなくなりました。
+templates-import-title = インポート
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

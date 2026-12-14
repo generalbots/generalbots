@@ -572,3 +572,50 @@ migration-cutover-gate-freeze-detail = El origen heredado es de solo lectura dur
 migration-cutover-gate-rollback = Prueba de reversión superada
 migration-cutover-gate-rollback-detail = Hay una prueba de reversión registrada o dispensada explícitamente.
 migration-cutover-manifest-downloading = El manifiesto de desmantelamiento se está abriendo en una pestaña nueva.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} asignados · {unmatched} sin resolver · {dirty} sin guardar · {duplicates} duplicados · plan {plan} · {validation}
+migration-map-validation-none = Sin validar
+migration-map-validation-running = Validando
+migration-map-validation-ready = Validado
+migration-map-validation-blocked = Bloqueado
+migration-map-validation-stale = Desactualizado
+
+# #3545 — plan review, dry-run/execution distinction and contextual chat.
+migration-plan-review-title = Revisión del plan
+migration-plan-source = Inventario de origen
+migration-plan-mapping = Asignación de destino
+migration-plan-changes = Resumen de cambios
+migration-plan-revision = Revisión del plan
+migration-plan-scope = Ámbito
+migration-plan-source-empty = No se ha cargado ningún snapshot de inventario.
+migration-plan-source-value = Snapshot {snapshot} · {count} elementos en {surfaces} superficies
+migration-plan-mapping-value = {version} · {mapped} asignados · {unresolved} sin resolver
+migration-plan-scope-none = No hay un ámbito de trabajo seleccionado.
+migration-plan-scope-value = Trabajo {job} · destino {target}
+migration-plan-scope-unknown = no informado
+migration-plan-no-changes = No hay cambios de asignación desde el último guardado.
+migration-plan-changes-summary = {added} nuevos · {changed} modificados · {cleared} borrados · {skipped} omitidos
+migration-plan-unresolved = {count} campo(s) sin resolver necesitan una decisión.
+migration-plan-resolved = Todos los campos tienen una decisión.
+migration-plan-validation-none = Sin validar
+migration-plan-validation-unavailable = Motor no disponible
+migration-plan-validation-ready = Prueba en seco: Go
+migration-plan-validation-blocked = Prueba en seco: No-go
+migration-plan-validation-stale = Prueba en seco: desactualizada
+migration-plan-validation-running = Prueba en seco: validando
+migration-review-changes = Revisar cambios
+migration-mapping-unresolved-field = Este campo no tiene decisión. Asígnelo u omítalo con un motivo.
+migration-preview-panel = Fixture de vista previa — sin escrituras, sin trabajo real
+migration-preview-write-blocked = Modo vista previa: las escrituras están desactivadas.
+migration-chat-explain = Explicar esta advertencia de asignación
+migration-chat-context = Paso: {step} · Validación: {category}
+migration-chat-unavailable = El chat no está disponible en esta ventana.
+migration-dryrun-mode = Prueba en seco — no se escribe nada
+migration-exec-mode-none = Ninguna ejecución seleccionada
+migration-exec-mode-preview = Fixture de vista previa — no es una ejecución real
+migration-exec-mode-dry-run = Prueba en seco — sin escrituras
+migration-exec-mode-verified = Ejecución verificada
+migration-exec-mode-run = Ejecución — verificación pendiente

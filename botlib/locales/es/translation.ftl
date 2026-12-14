@@ -114,3 +114,20 @@ translation-error-generic = El espacio de trabajo no pudo completar esa solicitu
 translation-error-no-provider = Este bot no tiene ningún proveedor de traducción configurado.
 translation-error-budget = El presupuesto de traducción de esta ejecución está agotado.
 translation-error-nothing-pending = Todos los segmentos de este borrador ya están traducidos.
+
+# -----------------------------------------------------------------------------
+# Revisión de glosario (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = Diferencias de glosario
+translation-glossary-difference = { $source } debe ser { $target }
+translation-action-resolve = Aplicar término
+translation-notice-resolved = Término del glosario aplicado.
+translation-error-difference = Esa diferencia de glosario ya no se aplica.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+translation-next-unreviewed = Siguiente sin revisar
+translation-direction = {source} → {target}
+translation-estimate-done = No hay operaciones de pago pendientes.
+translation-estimate-usage = Uso estimado: ~{tokens} tokens para {count} segmento(s)

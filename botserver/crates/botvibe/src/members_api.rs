@@ -75,7 +75,12 @@ fn forbidden(msg: String) -> ApiResult {
 }
 
 fn parse_role(req: &RoleRequest) -> Result<ProjectRole, ApiResult> {
-    ProjectRole::parse(&req.role).ok_or_else(|| err(format!("invalid role '{}' (expected owner, admin, developer or viewer)", req.role)))
+    ProjectRole::parse(&req.role).ok_or_else(|| {
+        err(format!(
+            "invalid role '{}' (expected owner, admin, developer or viewer)",
+            req.role
+        ))
+    })
 }
 
 async fn list_members(
@@ -130,7 +135,9 @@ async fn remove_user_member(
     }
     match rbac.remove_user(project_id, user_id) {
         Ok(true) => ok_msg(),
-        Ok(false) => err(format!("user {user_id} is not a member of project {project_id}")),
+        Ok(false) => err(format!(
+            "user {user_id} is not a member of project {project_id}"
+        )),
         Err(e) => err(e),
     }
 }
@@ -166,7 +173,9 @@ async fn remove_group_member(
     }
     match rbac.remove_group(project_id, &group_name) {
         Ok(true) => ok_msg(),
-        Ok(false) => err(format!("group '{group_name}' has no grant on project {project_id}")),
+        Ok(false) => err(format!(
+            "group '{group_name}' has no grant on project {project_id}"
+        )),
         Err(e) => err(e),
     }
 }
@@ -210,7 +219,11 @@ async fn search_users(
             success: true,
             users: Some(
                 rows.into_iter()
-                    .map(|(id, username, email)| UserSearchHit { id, username, email })
+                    .map(|(id, username, email)| UserSearchHit {
+                        id,
+                        username,
+                        email,
+                    })
                     .collect(),
             ),
             error: None,
@@ -241,14 +254,8 @@ async fn transfer_ownership(
 
 pub fn members_router(rbac: ProjectRbac) -> Router {
     Router::new()
-        .route(
-            "/api/vibe/users/search",
-            get(search_users),
-        )
-        .route(
-            "/api/vibe/projects/:project_id/members",
-            get(list_members),
-        )
+        .route("/api/vibe/users/search", get(search_users))
+        .route("/api/vibe/projects/:project_id/members", get(list_members))
         .route(
             "/api/vibe/projects/:project_id/members/:user_id",
             put(set_user_member).delete(remove_user_member),

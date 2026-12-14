@@ -12,7 +12,18 @@ python3 scripts/gen_basic_reference.py --check     # fail on drift
 python3 scripts/gen_basic_reference.py --report    # inventory only
 ```
 
-Composite keyword registrations: **275** (257 distinct forms) · functions: **274** · rewrite aliases: **41** · compiler directives: **14**
+Composite keyword registrations: **273** (257 distinct forms) · functions: **276** · rewrite aliases: **43** · compiler directives: **5**
+
+## Table of Contents
+
+- [Status legend](#status-legend)
+- [Categories](#categories)
+- [Engine-provided keywords](#engine-provided-keywords)
+- [Purpose coverage](#purpose-coverage)
+- [Advertised but not registered](#advertised-but-not-registered)
+- [Verified bindings (default build)](#verified-bindings-default-build)
+- [Unavailable (not registered)](#unavailable-not-registered)
+- [See also](#see-also)
 
 ## Status legend
 
@@ -30,17 +41,17 @@ Composite keyword registrations: **275** (257 distinct forms) · functions: **27
 | `agent` | 24 | 10 | [agent](./agent.md) |
 | `ai` | 30 | 11 | [ai](./ai.md) |
 | `botserver` | 1 | 13 | [botserver](./botserver.md) |
-| `control` | 35 | 25 | [control](./control.md) |
+| `control` | 26 | 25 | [control](./control.md) |
 | `data` | 25 | 8 | [data](./data.md) |
 | `dialog` | 7 | 0 | [dialog](./dialog.md) |
 | `files` | 14 | 1 | [files](./files.md) |
 | `http` | 17 | 0 | [http](./http.md) |
 | `industry` | 45 | 26 | [industry](./industry.md) |
-| `kb` | 9 | 20 | [kb](./kb.md) |
+| `kb` | 9 | 21 | [kb](./kb.md) |
 | `language` | 2 | 142 | [language](./language.md) |
 | `media` | 25 | 4 | [media](./media.md) |
 | `messaging` | 32 | 4 | [messaging](./messaging.md) |
-| `social` | 20 | 8 | [social](./social.md) |
+| `social` | 18 | 9 | [social](./social.md) |
 | `system` | 3 | 2 | [system](./system.md) |
 
 ## Engine-provided keywords
@@ -51,8 +62,8 @@ exists and none is needed: `AS`, `BREAK`, `CATCH`, `CONST`, `CONTINUE`, `DO`, `E
 ## Purpose coverage
 
 The purpose column is filled from a `//!` module comment or the `///` doc
-comment of the owning function. Today it covers **25/289**
-keywords and **17/274** functions; `—` means the
+comment of the owning function. Today it covers **17/278**
+keywords and **18/276** functions; `—` means the
 source carries no doc comment, not that the keyword is undocumented here.
 
 ## Advertised but not registered
@@ -62,42 +73,178 @@ have no `register_custom_syntax`, `register_fn`, directive or rewrite behind
 them. A name in that list is not proof of implementation; this table is the
 drift report, not a feature list.
 
-| Name | `.bas` templates using it |
-|---|---|
-| `ADD TOOL` | 20 |
-| `AUDIT LOG` | 2 |
-| `AUTO TASK` | 0 |
-| `BOT REFLECTION` | 0 |
-| `BROADCAST TO BOTS` | 0 |
-| `CHECK CONSTRAINTS` | 0 |
-| `DECIDE` | 1 |
-| `MCP INVOKE` | 0 |
-| `MCP LIST TOOLS` | 0 |
-| `OPTION A OR B` | 0 |
-| `PLAN END` | 0 |
-| `PLAN START` | 0 |
-| `POST HTTP` | 0 |
-| `PUT HTTP` | 0 |
-| `REQUIRE APPROVAL` | 0 |
-| `SAVE FROM UNSTRUCTURED` | 0 |
-| `SECURITY GET REPORT` | 0 |
-| `SECURITY HARDENING SCORE` | 0 |
-| `SECURITY INSTALL TOOL` | 0 |
-| `SECURITY RUN SCAN` | 0 |
-| `SECURITY START SERVICE` | 0 |
-| `SECURITY STOP SERVICE` | 0 |
-| `SECURITY TOOL STATUS` | 0 |
-| `SECURITY UPDATE DEFINITIONS` | 0 |
-| `SIMULATE IMPACT` | 0 |
-| `SMS` | 7 |
-| `TRANSFER CONVERSATION` | 1 |
-| `USE MCP` | 0 |
-| `USER FACTS` | 0 |
+None: every advertised name has a registration.
 
-`ADD TOOL` is template-only: 20 `.bas` files under `bottemplates/`
-use it, no registration exists, and `USE TOOL` is the implemented form.
-Either implement it as an alias of `USE TOOL` or migrate those templates;
-until then the reference never marks it implemented.
+## Verified bindings (default build)
+
+Every advertised spelling, the registration that owns it, the exact
+arity, the Cargo feature that compiles it and the fixture the Rust
+adapter test compiles and executes. `verified` means parser acceptance
+plus a dispatch target; `compile-time-directive` is consumed by
+`preprocess_basic.rs` and never reaches Rhai; `engine-builtin` comes
+from Rhai itself. Run `python3 scripts/check_basic_bindings.py` to
+fail on a missing binding, a wrong argument count or a prefix-only
+match (a name that only starts a longer registration).
+
+| Advertised | Binding | Arity | Feature | Owner | Fixture | Status |
+|---|---|---|---|---|---|---|
+| `ADD BOT` | syntax | 2 | `feature = "chat"` | `botserver/crates/botbasic_comms/src/keywords/add_bot/register_bot_keywords.rs:182` | `ADD BOT 1 WITH SCHEDULE 1` | verified |
+| `ADD MEMBER` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD MEMBER "probe", "probe"` | verified |
+| `ADD SUGGESTION` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD SUGGESTION "probe"` | verified |
+| `ADD SWITCHER` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD SWITCHER "probe", "probe"` | verified |
+| `ADD_SUGGESTION_TOOL` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD_SUGGESTION_TOOL "probe", "probe"` | verified |
+| `AGGREGATE` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:261` | `AGGREGATE 1 , 1 , 1` | verified |
+| `BOOK` | syntax | 5 | `feature = "calendar"` | `botserver/crates/botbasic_comms/src/keywords/book/book_keyword.rs:7` | `BOOK 1 , 1 , 1 , 1 , 1` | verified |
+| `BROADCAST` | syntax | 2 | `core` | `botserver/crates/botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs:191` | `BROADCAST 1 TO 1` | verified |
+| `CLEAR HEADERS` | syntax | 0 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:64` | `CLEAR HEADERS` | verified |
+| `CLEAR KB` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/clear_kb.rs:24` | `CLEAR KB 1` | verified |
+| `CLEAR SUGGESTIONS` | syntax | 0 | `feature = "chat"` | `botserver/crates/botbasic_comms/src/keywords/add_suggestion/registration.rs:13` | `CLEAR SUGGESTIONS` | verified |
+| `CLEAR SWITCHERS` | syntax | 0 | `feature = "chat"` | `botserver/crates/botbasic_comms/src/keywords/switcher.rs:72` | `CLEAR SWITCHERS` | verified |
+| `CLEAR TOOLS` | syntax | 0 | `core` | `botserver/crates/botbasic_ai/src/keywords/clear_tools.rs:12` | `CLEAR TOOLS` | verified |
+| `COMPRESS` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_copy_keyword.rs:185` | `COMPRESS 1 , 1` | verified |
+| `COPY` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_copy_keyword.rs:8` | `COPY 1 , 1` | verified |
+| `COUNT` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:46` | `COUNT("probe")` | verified |
+| `CREATE DRAFT` | alias | 4 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `CREATE DRAFT "probe", "probe", "probe", "probe"` | verified |
+| `CREATE FILE` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/create.rs:107` | `CREATE FILE 1 WITH 1` | verified |
+| `CREATE SITE` | syntax | 3 | `feature = "drive"` | `botserver/crates/botbasic_system/src/keywords/create_site/llm_impl/create_site_keyword.rs:8` | `CREATE SITE 1 , 1 , 1` | verified |
+| `CREATE TASK` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `CREATE TASK "probe"` | verified |
+| `DELEGATE TO` | syntax | 1 | `feature = "chat"` | `botserver/crates/botbasic_comms/src/keywords/add_bot/list_bots_keyword.rs:138` | `DELEGATE TO 1` | verified |
+| `DELETE` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:9` | `DELETE 1 , 1` | verified |
+| `DELETE FILE` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/trap_or_raise.rs:161` | `DELETE FILE 1` | verified |
+| `DELETE HTTP` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:50` | `DELETE HTTP 1` | verified |
+| `DESCRIBE IMAGE` | syntax | 1 | `feature = "multimodal"` | `botserver/crates/botbasic_ai/src/keywords/multimodal/register_multimodal_keywords.rs:48` | `DESCRIBE IMAGE 1` | verified |
+| `DESCRIBE VIDEO` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/video.rs:178` | `DESCRIBE VIDEO 1` | verified |
+| `DETECT` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/detect.rs:22` | `DETECT 1` | verified |
+| `DOWNLOAD` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_extract_keyword.rs:132` | `DOWNLOAD 1 , 1` | verified |
+| `ESCALATE` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/chatbot_handoff.rs:184` | `ESCALATE 1 PRIORITY 1` | verified |
+| `EXIT FOR` | syntax | 0 | `core` | `botserver/crates/botbasic_core/src/keywords/for_next.rs:8` | `EXIT FOR` | verified |
+| `EXTRACT` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_extract_keyword.rs:8` | `EXTRACT 1 , 1` | verified |
+| `FILL` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:201` | `FILL 1 , 1` | verified |
+| `FILTER` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:241` | `FILTER 1 , 1` | verified |
+| `FIND` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/find.rs:114` | `FIND 1 , 1` | verified |
+| `FIRST` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/first.rs:6` | `FIRST 1` | verified |
+| `FOR EACH` | syntax | 4 | `core` | `botserver/crates/botbasic_core/src/keywords/for_next.rs:15` | `FOR EACH probe IN 1 let __binding_probe = 1; NEXT probe` | verified |
+| `FORMAT` | function | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/format.rs:90` | `FORMAT("probe", "probe")` | verified |
+| `GENERATE PDF` | syntax | 3 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/pdf.rs:52` | `GENERATE PDF 1 , 1 , 1` | verified |
+| `GET` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/get/register_get_keyword.rs:93` | `GET 1` | verified |
+| `GET BOT MEMORY` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `GET BOT MEMORY "probe"` | verified |
+| `GET USER MEMORY` | function | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/user_memory.rs:61` | `GET USER MEMORY("probe")` | verified |
+| `GRAPHQL` | syntax | 3 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:95` | `GRAPHQL 1 , 1 , 1` | verified |
+| `GROUP BY` | preprocess-alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` | `GROUP BY 1 , 1` | compile-time-directive |
+| `HEAR` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/hearing/syntax.rs:97` | `HEAR probe` | verified |
+| `IF` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs:122` | `IF 1 THEN 1` | verified |
+| `INSERT` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/query_table_field.rs:180` | `INSERT 1 , 1` | verified |
+| `INSTR` | function | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:8` | `INSTR("probe", "probe")` | verified |
+| `IS NUMERIC` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:59` | `IS_NUMERIC("probe")` | verified |
+| `JOIN` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:282` | `JOIN 1 , 1 , 1` | verified |
+| `LAST` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:169` | `LAST("probe")` | verified |
+| `LCASE` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:126` | `LCASE("probe")` | verified |
+| `LEFT` | function | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:168` | `LEFT("probe", "probe")` | verified |
+| `LEN` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:49` | `LEN("probe")` | verified |
+| `LIST` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_copy_keyword.rs:128` | `LIST 1` | verified |
+| `LLM` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/enhanced_llm.rs:13` | `LLM "probe"` | verified |
+| `MAP` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:221` | `MAP 1 , 1` | verified |
+| `MERGE` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs:242` | `MERGE 1` | verified |
+| `MERGE PDF` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/pdf.rs:129` | `MERGE PDF 1 , 1` | verified |
+| `MOVE` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_copy_keyword.rs:68` | `MOVE 1 , 1` | verified |
+| `NOW` | function | 0 | `core` | `botserver/crates/botbasic_core/src/keywords/datetime/now.rs:107` | `NOW()` | verified |
+| `ON` | syntax | 2 | `feature = "automation"` | `botserver/crates/botbasic_system/src/keywords/on.rs:19` | `ON probe OF "probe"` | verified |
+| `ON EMAIL` | syntax | 1 | `feature = "mail"` | `botserver/crates/botbasic_comms/src/keywords/on_email/registration.rs:14` | `ON EMAIL "probe"` | verified |
+| `ON EVENT` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ON EVENT "probe"` | verified |
+| `PATCH` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:123` | `PATCH 1 , 1` | verified |
+| `PIVOT` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_pivot_keyword.rs:5` | `PIVOT 1 , 1 , 1` | verified |
+| `POST` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:115` | `POST 1 , 1` | verified |
+| `PRINT` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/print.rs:10` | `PRINT 1` | verified |
+| `PUT` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:119` | `PUT 1 , 1` | verified |
+| `READ` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/trap_or_raise.rs:38` | `READ 1` | verified |
+| `READ TEXT` | syntax | 1 | `feature = "multimodal"` | `botserver/crates/botbasic_ai/src/keywords/multimodal/register_multimodal_keywords.rs:98` | `READ TEXT 1` | verified |
+| `RECALL` | syntax | 1 | `feature = "llm"` | `botserver/crates/botbasic_ai/src/keywords/remember.rs:113` | `RECALL 1` | verified |
+| `REMEMBER` | syntax | 3 | `feature = "llm"` | `botserver/crates/botbasic_ai/src/keywords/remember.rs:16` | `REMEMBER 1 , 1 , 1` | verified |
+| `REMEMBER USER FACT` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/user_memory.rs:81` | `REMEMBER USER FACT 1` | verified |
+| `REPLACE` | function | 3 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:232` | `REPLACE("probe", "probe", "probe")` | verified |
+| `RETURN` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/procedures/register_call_keyword.rs:145` | `RETURN 1` | verified |
+| `RUN BASH` | syntax | 1 | `feature = "automation"` | `botserver/crates/botbasic_ai/src/keywords/code_sandbox/run_python_keyword.rs:231` | `RUN BASH 1` | verified |
+| `RUN JAVASCRIPT` | syntax | 1 | `feature = "automation"` | `botserver/crates/botbasic_ai/src/keywords/code_sandbox/run_python_keyword.rs:182` | `RUN JAVASCRIPT 1` | verified |
+| `RUN PYTHON` | syntax | 1 | `feature = "automation"` | `botserver/crates/botbasic_ai/src/keywords/code_sandbox/run_python_keyword.rs:148` | `RUN PYTHON 1` | verified |
+| `SAVE` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/query_table_field.rs:90` | `SAVE 1 , 1` | verified |
+| `SAVE FROM UNSTRUCTURED` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `SAVE FROM UNSTRUCTURED "probe", "probe"` | verified |
+| `SEARCH` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/search/register_search_keyword.rs:17` | `SEARCH 1 , 1` | verified |
+| `SEND MAIL` | syntax | 4 | `feature = "mail"` | `botserver/crates/botbasic_comms/src/keywords/send_mail/send_mail_keyword.rs:64` | `SEND MAIL 1 , 1 , 1 , 1` | verified |
+| `SEND SMS` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `SEND SMS "probe", "probe"` | verified |
+| `SEND TEMPLATE` | function | 3 | `core` | `botserver/crates/botbasic_comms/src/keywords/messaging/send_template/registration.rs:9` | `SEND_TEMPLATE("probe", "probe", "probe")` | verified |
+| `SEND TO` | syntax | 2 | `core` | `botserver/crates/botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs:115` | `SEND TO 1 , 1` | verified |
+| `SET` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/set.rs:14` | `SET 1 , 1 , 1` | verified |
+| `SET ANSWER MODE` | syntax | 1 | `core` | `botserver/src/basic/keywords/set_answer_mode.rs:13` | `SET ANSWER MODE 1` | verified |
+| `SET BOT MEMORY` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/bot_memory.rs:20` | `SET BOT MEMORY 1 , 1` | verified |
+| `SET CONTEXT` | syntax | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/set_context.rs:11` | `SET CONTEXT 1 AS 1` | verified |
+| `SET HEADER` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:9` | `SET HEADER 1 , 1` | verified |
+| `SET SCHEDULE` | directive | 1 | `core` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` | `SET SCHEDULE "probe"` | compile-time-directive |
+| `SET USER` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/set_user.rs:13` | `SET USER 1` | verified |
+| `SET USER MEMORY` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/user_memory.rs:22` | `SET USER MEMORY 1 , 1` | verified |
+| `SOAP` | syntax | 3 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:157` | `SOAP 1 , 1 , 1` | verified |
+| `SPEECH TO TEXT` | syntax | 1 | `feature = "multimodal"` | `botserver/crates/botbasic_ai/src/keywords/multimodal/register_multimodal_keywords.rs:273` | `SPEECH TO TEXT 1` | verified |
+| `SPLIT` | function | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:84` | `SPLIT("probe", "probe")` | verified |
+| `STEP` | syntax | 3 | `core` | `botserver/crates/botbasic_ai/src/keywords/orchestration.rs:158` | `STEP 1 : BOT "probe" "probe"` | verified |
+| `STR` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/validation/str_val.rs:53` | `STR("probe")` | verified |
+| `SWITCH` | builtin | 0 | `core` | `Rhai` | `SWITCH` | engine-builtin |
+| `TALK` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/hearing/talk.rs:129` | `TALK 1` | verified |
+| `THINK KB` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/think_kb/register_think_kb_keyword.rs:11` | `THINK KB 1` | verified |
+| `TODAY` | function | 0 | `core` | `botserver/crates/botbasic_core/src/keywords/datetime/now.rs:129` | `TODAY()` | verified |
+| `TRANSFER TO HUMAN` | function | 0 | `feature = "chat"` | `botserver/crates/botbasic_comms/src/keywords/transfer_to_human/register_transfer_to_human_keyword.rs:10` | `transfer_to_human()` | verified |
+| `TRIM` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:152` | `TRIM("probe")` | verified |
+| `UCASE` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:136` | `UCASE("probe")` | verified |
+| `UPDATE` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/query_table_field.rs:237` | `UPDATE 1 , 1 , 1` | verified |
+| `UPLOAD` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_extract_keyword.rs:71` | `UPLOAD 1 , 1` | verified |
+| `UPPER` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:132` | `UPPER("probe")` | verified |
+| `USE ACCOUNT` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/use_account.rs:49` | `USE ACCOUNT 1` | verified |
+| `USE KB` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/use_kb.rs:93` | `USE KB 1` | verified |
+| `USE MODEL` | syntax | 1 | `feature = "llm"` | `botserver/crates/botbasic_ai/src/keywords/model_routing/from_config.rs:148` | `USE MODEL 1` | verified |
+| `USE TOOL` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/use_tool.rs:43` | `USE TOOL 1` | verified |
+| `USE WEBSITE` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/use_website/parse_refresh_interval.rs:124` | `USE WEBSITE 1` | verified |
+| `WAIT` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/wait.rs:10` | `WAIT 1` | verified |
+| `WEATHER` | syntax | 1 | `feature = "video"` | `botserver/crates/botbasic_comms/src/keywords/weather.rs:38` | `WEATHER 1` | verified |
+| `WEBHOOK` | syntax | 1 | `feature = "automation"` | `botserver/crates/botbasic_comms/src/keywords/webhook/registration.rs:7` | `WEBHOOK 1` | verified |
+| `WHILE` | syntax | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/procedures/register_procedure_keywords.rs:11` | `WHILE 1 let __binding_probe = 1; WEND` | verified |
+| `WRITE` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/trap_or_raise.rs:92` | `WRITE 1 , 1` | verified |
+
+## Unavailable (not registered)
+
+`get_unavailable_keywords()` lists verbs that were removed from the catalog
+because no `register_custom_syntax`, `register_fn`, directive or rewrite
+executes them. The governance and multi-bot phrases are rejected by the
+compiler with `E-BAS-0002` before any effect; the rest have no dispatch.
+The alternative column names the surface to use instead, or says there is
+no BASIC form.
+
+| Verb | Alternative | `.bas` files with a statement |
+|---|---|---|
+| `ADD TOOL` | use `USE TOOL` followed by the tool name as its single argument; `ADD TOOL` never had a registration, so no tool was associated with the session | 0 |
+| `AUDIT LOG` | audit entries are written by the compliance/audit API after an action succeeds; a BASIC statement cannot record an event that did not happen | 0 |
+| `AUTO TASK` | no BASIC form; automations run through the AutoTask API | 0 |
+| `BOT REFLECTION` | SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS() | 0 |
+| `BROADCAST TO BOTS` | use `BROADCAST message TO recipients` with an explicit list of recipients; `BOTS` is not a recipient collection, so nothing is delivered | 0 |
+| `CHECK CONSTRAINTS` | constraint checks belong to the validation API; there is no runtime statement with this name | 0 |
+| `DECIDE` | no BASIC form; decisions run through the AutoTask decide API | 0 |
+| `MCP INVOKE` | USE TOOL with a {tool}.mcp.json manifest | 0 |
+| `MCP LIST TOOLS` | USE TOOL with a {tool}.mcp.json manifest | 0 |
+| `ON CHANGE` | folder and record monitoring is configured in the app/API; no Rhai statement or compiler directive with this name exists | 0 |
+| `OPTION A OR B` | HEAR menu + IF, or the AutoTask decide API | 0 |
+| `PLAN END` | ORCHESTRATE WORKFLOW + STEP … BOT … | 0 |
+| `PLAN START` | ORCHESTRATE WORKFLOW + STEP … BOT … | 0 |
+| `REQUIRE APPROVAL` | approval is requested through the human-approval tool and its `approval_*` functions; a comment or this phrase is not an approval | 0 |
+| `SECURITY GET REPORT` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SECURITY HARDENING SCORE` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SECURITY INSTALL TOOL` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SECURITY RUN SCAN` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SECURITY START SERVICE` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SECURITY STOP SERVICE` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SECURITY TOOL STATUS` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SECURITY UPDATE DEFINITIONS` | no BASIC form; helper-only in botbasic_system | 0 |
+| `SIMULATE IMPACT` | impact simulation is a preview API and has no BASIC statement; a preview must never be executed as the real action | 0 |
+| `SMS` | SEND SMS phone, message | 0 |
+| `TRANSFER CONVERSATION` | use `TRANSFER TO HUMAN` to hand a conversation to a person; no bot-to-bot conversation ownership transfer is registered | 0 |
+| `USE MCP` | USE TOOL with a {tool}.mcp.json manifest | 0 |
+| `USER FACTS` | GET USER FACTS() | 0 |
 
 ## See also
 

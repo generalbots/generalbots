@@ -95,16 +95,16 @@ pub struct RunOutput {
     pub stderr: String,
 }
 
-mod prepare;
-mod validate;
-mod runner;
 mod drain;
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod harness_cmd_tests;
+mod prepare;
+mod runner;
+#[cfg(test)]
+mod tests;
+mod validate;
 
-use prepare::*;
-use validate::*;
-pub use runner::*;
 use drain::*;
+use prepare::*;
+pub use runner::*;
+use validate::*;

@@ -1,0 +1,434 @@
+"use strict";
+/*
+ * #3490 — Ask about a message without losing the conversation.
+ *
+ * The quote chip above the composer anchors one message. Jump back scrolls to
+ * it inside the same conversation. The question stays in the normal composer,
+ * so an existing draft is never replaced, nothing is sent automatically, and
+ * removing the chip leaves the typed question untouched. Cross-app handoffs
+ * arrive through the shared botui/ui/suite/js/entity-chat.js draft.
+ */
+(function (window, document) {
+  var HANDOFF_KEY = "gb-entity-chat-handoff";
+  var RETURN_KEY = "gb-chat-return-context";
+  var HANDOFF_TTL = 10 * 60 * 1000;
+  var STATE = { ctx: null, announcing: false, applying: false, bound: false };
+
+  function t(key, fallback, params) {
+    if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
+    var text = String(fallback == null ? key : fallback);
+    if (params && typeof params === "object") {
+      Object.keys(params).forEach(function (name) {
+        text = text.split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
+  }
+
+  function storage(kind) {
+    try { return window[kind]; } catch (error) { return null; }
+  }
+
+  function sessionKey() {
+    if (window.GBChatDrafts && typeof window.GBChatDrafts.sessionKey === "function") {
+      return window.GBChatDrafts.sessionKey();
+    }
+    var cs = window.ChatState || {};
+    return String(cs.currentSessionId || ("bot:" + (cs.currentBotId || "default")));
+  }
+
+  function composer() {
+    return document.getElementById("messageInput");
+  }
+
+  function footer() {
+    var input = composer();
+    var form = document.getElementById("chatForm");
+    return document.querySelector("#chat-app footer") ||
+      (form && form.parentNode) || (input && input.parentNode) || null;
+  }
+
+  function chip() {
+    return document.getElementById("gbChatAskAbout");
+  }
+
+  function ensureChip() {
+    if (chip()) return chip();
+    var host = footer();
+    if (!host) return null;
+    var form = document.getElementById("chatForm");
+    var el = document.createElement("div");
+    el.id = "gbChatAskAbout";
+    el.className = "gb-chat-ask";
+    el.hidden = true;
+    el.setAttribute("role", "group");
+    el.setAttribute("aria-label", t("chat-ask-about", "Ask about this"));
+    el.innerHTML =
+      '<span class="gb-chat-ask-mark" aria-hidden="true">\u201c</span>' +
+      '<span class="gb-chat-ask-text"></span>' +
+      '<span class="gb-chat-ask-audience"></span>' +
+      '<button type="button" class="gb-chat-ask-jump"></button>' +
+      '<button type="button" class="gb-chat-ask-insert" hidden></button>' +
+      '<button type="button" class="gb-chat-ask-remove"></button>' +
+      '<span class="gb-chat-ask-status sr-only" role="status" aria-live="polite"></span>';
+    el.querySelector(".gb-chat-ask-jump").addEventListener("click", jumpBack);
+    el.querySelector(".gb-chat-ask-insert").addEventListener("click", insertQuestion);
+    el.querySelector(".gb-chat-ask-remove").addEventListener("click", removeChip);
+    if (form && form.parentNode === host) host.insertBefore(el, form);
+    else host.appendChild(el);
+    return el;
+  }
+
+  function announce(message, kind) {
+    var el = ensureChip();
+    if (!el) return;
+    var region = el.querySelector(".gb-chat-ask-status");
+    if (region) region.textContent = message || "";
+    if (kind === "error") el.classList.add("is-error");
+    else el.classList.remove("is-error");
+  }
+
+  function setQuestionButton(visible) {
+    var el = ensureChip();
+    if (!el) return;
+    var button = el.querySelector(".gb-chat-ask-insert");
+    if (!button) return;
+    button.hidden = !visible;
+    button.textContent = t("chat-ask-about-insert", "Insert question");
+  }
+
+  function render() {
+    var el = ensureChip();
+    if (!el) return;
+    var ctx = STATE.ctx;
+    el.hidden = !ctx;
+    if (!ctx) return;
+    el.querySelector(".gb-chat-ask-text").textContent = ctx.excerpt
+      ? t("chat-ask-about-context", "About {author}: \u201c{excerpt}\u201d", {
+          author: ctx.author || t("chat-message", "message"),
+          excerpt: ctx.excerpt
+        })
+      : t("chat-ask-about-unavailable", "This message is no longer available.");
+    el.querySelector(".gb-chat-ask-audience").textContent = ctx.audience
+      ? t("chat-ask-about-audience", "Audience: {audience}", { audience: ctx.audience })
+      : "";
+    el.querySelector(".gb-chat-ask-jump").textContent = t("chat-ask-about-jump", "Jump back");
+    el.querySelector(".gb-chat-ask-remove").textContent = "\u00d7";
+    var removeLabel = t("chat-ask-about-remove", "Remove quote");
+    el.querySelector(".gb-chat-ask-remove").setAttribute("aria-label", removeLabel);
+    el.querySelector(".gb-chat-ask-remove").setAttribute("title", removeLabel);
+    setQuestionButton(Boolean(ctx.question && composer() && composer().value.trim()));
+  }
+
+  function dispatchInput(input) {
+    try { input.dispatchEvent(new window.Event("input", { bubbles: true })); } catch (error) {
+      if (window.gbLogError) window.gbLogError(error, "GBChatAskAbout.input");
+    }
+  }
+
+  function seedQuestion(question) {
+    var input = composer();
+    if (!input || !question) return;
+    if (String(input.value || "").trim()) {
+      setQuestionButton(true);
+      return;
+    }
+    input.value = question;
+    dispatchInput(input);
+  }
+
+  function insertQuestion() {
+    var input = composer();
+    if (!input || !STATE.ctx || !STATE.ctx.question) return;
+    var question = STATE.ctx.question;
+    var current = String(input.value || "");
+    if (current.indexOf(question) === -1) {
+      input.value = current.trim() ? current.replace(/\s*$/, "") + "\n\n" + question : question;
+      dispatchInput(input);
+    }
+    setQuestionButton(false);
+    input.focus();
+  }
+
+  function removeChip() {
+    STATE.ctx = null;
+    var store = storage("sessionStorage");
+    if (store) store.removeItem(RETURN_KEY);
+    render();
+    announce(t("chat-ask-about-removed", "Quote removed."));
+    var input = composer();
+    if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
+  }
+
+  function rememberReturn() {
+    if (!STATE.ctx || !STATE.ctx.return) return;
+    var store = storage("sessionStorage");
+    if (!store) return;
+    try { store.setItem(RETURN_KEY, JSON.stringify(STATE.ctx.return)); } catch (error) { /* ignore */ }
+  }
+
+  function jumpBack() {
+    var ctx = STATE.ctx;
+    if (!ctx) return;
+    var store = storage("sessionStorage");
+    var ret = ctx.return || null;
+    if (!ret && store) {
+      try { ret = JSON.parse(store.getItem(RETURN_KEY) || "null"); } catch (error) { ret = null; }
+    }
+    if (ret && ret.app && ret.app !== "chat") {
+      if (typeof window.openDeepLink === "function") {
+        window.openDeepLink(ret.app, ret.params || {});
+        return;
+      }
+    }
+    var id = (ret && ret.messageId) || ctx.messageId;
+    var safe = String(id || "").replace(/"/g, "");
+    var target = id ? (document.querySelector('[data-message-id="' + safe + '"]') ||
+      document.querySelector('[data-gb-ask-id="' + safe + '"]')) : null;
+    if (!target || target.isConnected === false) {
+      STATE.ctx.excerpt = "";
+      STATE.ctx.messageId = "";
+      if (store) store.removeItem(RETURN_KEY);
+      render();
+      announce(t("chat-ask-about-unavailable", "This message is no longer available."), "error");
+      return;
+    }
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target.classList.add("gb-chat-ask-anchor");
+    window.setTimeout(function () { target.classList.remove("gb-chat-ask-anchor"); }, 1600);
+    var input = composer();
+    if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
+  }
+
+  function messageText(div) {
+    if (!div) return "";
+    var textEl = div.querySelector(".gb-message-text");
+    var raw = textEl ? (textEl.innerText || textEl.textContent || "") :
+      (div.innerText || div.textContent || "");
+    return String(raw || "").replace(/\s+/g, " ").trim().slice(0, 180);
+  }
+
+  function messageId(div) {
+    if (!div) return "";
+    if (div.dataset.messageId) return String(div.dataset.messageId);
+    if (!div.dataset.gbAskId) div.dataset.gbAskId = "msg-" + Date.now().toString(36) + "-" +
+      Math.floor(Math.random() * 1e4).toString(36);
+    return div.dataset.gbAskId;
+  }
+
+  function authorFor(sender) {
+    if (sender === "user") return t("chat-you", "You");
+    var cs = window.ChatState || {};
+    return cs.currentBotName || t("chat-assistant", "Assistant");
+  }
+
+  function audienceFor() {
+    var cs = window.ChatState || {};
+    return cs.currentSessionId || cs.currentBotName || t("chat-this-conversation", "This conversation");
+  }
+
+  function applyContext(ctx, options) {
+    STATE.ctx = ctx;
+    rememberReturn();
+    render();
+    if (ctx && ctx.question) seedQuestion(ctx.question);
+    if (!options || options.silent !== true) {
+      announce(ctx && ctx.question
+        ? t("chat-ask-about-added", "Quote added. Your draft was kept.")
+        : t("chat-ask-about-reply", "Reply quote added. Your draft was kept."));
+    }
+    var input = composer();
+    if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
+  }
+
+  function contextFromMessage(div, sender, question) {
+    var id = messageId(div);
+    return {
+      messageId: id,
+      excerpt: messageText(div),
+      author: authorFor(sender),
+      audience: audienceFor(),
+      sessionId: sessionKey(),
+      question: question || "",
+      return: { app: "chat", messageId: id, params: {} }
+    };
+  }
+
+  function checkAccess(ctx) {
+    return Boolean(ctx && ctx.sessionId === sessionKey());
+  }
+
+  function entityChat() {
+    return window.GBEntityChat || null;
+  }
+
+  function askAbout(div, sender) {
+    var ctx = contextFromMessage(div, sender, t("chat-ask-about-question", "What does this message mean?"));
+    var helper = entityChat();
+    if (!helper) {
+      applyContext(ctx);
+      return;
+    }
+    STATE.applying = true;
+    var result;
+    try {
+      result = helper.handoff("chat-message:" + ctx.messageId, ctx.excerpt, ctx.question, {
+        noNavigate: true,
+        checkAccess: function () { return div.isConnected && checkAccess(ctx); }
+      });
+    } finally {
+      STATE.applying = false;
+    }
+    if (!result || !result.ok) {
+      announce((result && result.reason) || t("chat-ask-about-unavailable", "This message is no longer available."), "error");
+      return;
+    }
+    var store = storage("sessionStorage");
+    if (store) {
+      try { store.setItem(RETURN_KEY, JSON.stringify(ctx.return)); } catch (error) { /* ignore */ }
+    }
+    var local = storage("localStorage");
+    if (local) { try { local.removeItem(HANDOFF_KEY); } catch (error) { /* ignore */ } }
+    consumePayload(result.payload || { context: ctx.excerpt, question: ctx.question });
+  }
+
+  function replyTo(div, sender) {
+    applyContext(contextFromMessage(div, sender, ""));
+  }
+
+  function readReturn() {
+    var store = storage("sessionStorage");
+    if (!store) return null;
+    try { return JSON.parse(store.getItem(RETURN_KEY) || "null"); } catch (error) { return null; }
+  }
+
+  function contextFromPayload(payload) {
+    return {
+      messageId: "",
+      excerpt: String(payload.context || "").trim(),
+      author: "",
+      audience: audienceFor(),
+      sessionId: sessionKey(),
+      question: String(payload.question || ""),
+      return: readReturn(),
+      crossApp: true
+    };
+  }
+
+  function consumePayload(payload, options) {
+    if (!payload || STATE.announcing) return;
+    STATE.announcing = true;
+    try { applyContext(contextFromPayload(payload), options); }
+    finally { STATE.announcing = false; }
+  }
+
+  function consumeStoredHandoff() {
+    var store = storage("localStorage");
+    if (!store) return false;
+    var raw = null;
+    try { raw = store.getItem(HANDOFF_KEY); } catch (error) { raw = null; }
+    if (!raw) return false;
+    var payload = null;
+    try { payload = JSON.parse(raw); } catch (error) { payload = null; }
+    try { store.removeItem(HANDOFF_KEY); } catch (error) { /* ignore */ }
+    if (!payload || (payload.createdAt && Date.now() - payload.createdAt > HANDOFF_TTL)) return false;
+    consumePayload(payload);
+    return true;
+  }
+
+  function bindComposerQuestion() {
+    var input = composer();
+    if (!input || input.dataset.gbAskBound === "1") return;
+    input.dataset.gbAskBound = "1";
+    input.addEventListener("input", function () {
+      if (!STATE.ctx) return;
+      if (STATE.ctx.question && input.value.indexOf(STATE.ctx.question) === -1) {
+        setQuestionButton(Boolean(input.value.trim()));
+      } else {
+        setQuestionButton(false);
+      }
+    });
+  }
+
+  function bindQa() {
+    var log = document.getElementById("messages");
+    if (!log || log.dataset.gbAskLongPress === "1") return;
+    log.dataset.gbAskLongPress = "1";
+    var timer = 0;
+    var startY = 0;
+    log.addEventListener("touchstart", function (event) {
+      var message = event.target.closest ? event.target.closest(".message") : null;
+      if (!message) return;
+      startY = event.touches && event.touches[0] ? event.touches[0].clientY : 0;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { message.classList.add("gb-actions-open"); }, 550);
+    }, { passive: true });
+    function clear(event) {
+      window.clearTimeout(timer);
+      var message = event && event.target && event.target.closest ? event.target.closest(".message") : null;
+      if (message) window.setTimeout(function () { message.classList.remove("gb-actions-open"); }, 1200);
+    }
+    log.addEventListener("touchend", clear, { passive: true });
+    log.addEventListener("touchcancel", clear, { passive: true });
+    log.addEventListener("touchmove", function (event) {
+      var y = event.touches && event.touches[0] ? event.touches[0].clientY : startY;
+      if (Math.abs(y - startY) > 10) window.clearTimeout(timer);
+    }, { passive: true });
+    log.addEventListener("contextmenu", function (event) {
+      var message = event.target.closest ? event.target.closest(".message") : null;
+      if (!message) return;
+      message.classList.add("gb-actions-open");
+      event.preventDefault();
+    });
+  }
+
+  function boot() {
+    if (!composer()) return false;
+    bindComposerQuestion();
+    bindQa();
+    consumeStoredHandoff();
+    if (!STATE.bound) {
+      STATE.bound = true;
+      window.addEventListener("gb:entity-chat-handoff", function (event) {
+        if (event && event.detail && !STATE.applying) consumePayload(event.detail);
+      });
+      document.addEventListener("gb:deep-link", function (event) {
+        var appId = String((event.detail && event.detail.appId) || "");
+        if (appId.indexOf("chat") !== 0) return;
+        window.setTimeout(function () { consumeStoredHandoff(); bindComposerQuestion(); }, 60);
+      });
+      window.addEventListener("gb-chat-message-sent", function () {
+        STATE.ctx = null;
+        var store = storage("sessionStorage");
+        if (store) store.removeItem(RETURN_KEY);
+        render();
+      });
+      window.setInterval(function () {
+        if (STATE.ctx && STATE.ctx.sessionId && STATE.ctx.sessionId !== sessionKey()) {
+          STATE.ctx = null;
+          var store = storage("sessionStorage");
+          if (store) store.removeItem(RETURN_KEY);
+          render();
+        }
+      }, 800);
+    }
+    return true;
+  }
+
+  window.GBChatAskAbout = {
+    askAbout: askAbout,
+    replyTo: replyTo,
+    jumpBack: jumpBack,
+    removeChip: removeChip,
+    insertQuestion: insertQuestion,
+    consumeStoredHandoff: consumeStoredHandoff,
+    boot: boot
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  var tries = 0;
+  var retry = window.setInterval(function () {
+    if (boot() || ++tries > 30) window.clearInterval(retry);
+  }, 120);
+})(window, document);

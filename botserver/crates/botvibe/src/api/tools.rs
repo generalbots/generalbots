@@ -10,12 +10,43 @@ pub(crate) const MAX_TOOL_CALLS: u32 = 500;
 /// the project's exclusive edit lock; read-only queries stay parallel.
 pub(crate) fn is_modifying_intent(intent: &str) -> bool {
     const MODIFY_HINTS: &[&str] = &[
-        "create", "make", "build", "write", "generate", "develop", "add",
-        "change", "update", "edit", "refactor", "fix", "remove", "delete",
-        "rename", "deploy", "run", "modify", "implement", "replace", "move",
-        "crie", "criar", "mude", "mudar", "atualize", "atualizar", "edite",
-        "editar", "adicione", "adiccionar", "corrija", "corrigir", "remova",
-        "remover", "implemente", "implementar",
+        "create",
+        "make",
+        "build",
+        "write",
+        "generate",
+        "develop",
+        "add",
+        "change",
+        "update",
+        "edit",
+        "refactor",
+        "fix",
+        "remove",
+        "delete",
+        "rename",
+        "deploy",
+        "run",
+        "modify",
+        "implement",
+        "replace",
+        "move",
+        "crie",
+        "criar",
+        "mude",
+        "mudar",
+        "atualize",
+        "atualizar",
+        "edite",
+        "editar",
+        "adicione",
+        "adiccionar",
+        "corrija",
+        "corrigir",
+        "remova",
+        "remover",
+        "implemente",
+        "implementar",
     ];
     let lower = intent.to_lowercase();
     // Bounded scan: the intent is already capped at MAX_INTENT_CHARS.
@@ -188,15 +219,33 @@ pub fn router(deps: VibeApiDeps) -> axum::Router {
     axum::Router::new()
         .route("/api/vibe/run", axum::routing::post(create_run))
         .route("/api/vibe/run/:run_id", axum::routing::get(get_run))
-        .route("/api/vibe/run/:run_id/cancel", axum::routing::post(cancel_run))
+        .route(
+            "/api/vibe/run/:run_id/cancel",
+            axum::routing::post(cancel_run),
+        )
         .route("/api/vibe/runs", axum::routing::get(list_runs))
         .route("/api/vibe/tools", axum::routing::get(list_tools))
-        .route("/api/vibe/tools/:use_case", axum::routing::get(list_tools_for_use_case))
+        .route(
+            "/api/vibe/tools/:use_case",
+            axum::routing::get(list_tools_for_use_case),
+        )
         .route("/api/vibe/metrics", axum::routing::get(get_global_metrics))
-        .route("/api/vibe/metrics/:run_id", axum::routing::get(get_run_metrics))
-        .route("/api/vibe/events/:run_id", axum::routing::get(get_run_events))
-        .route("/api/vibe/run/:run_id/grounding", axum::routing::get(crate::grounding::get_run_grounding))
-        .route("/api/vibe/run/:run_id/execute", axum::routing::post(execute_run))
+        .route(
+            "/api/vibe/metrics/:run_id",
+            axum::routing::get(get_run_metrics),
+        )
+        .route(
+            "/api/vibe/events/:run_id",
+            axum::routing::get(get_run_events),
+        )
+        .route(
+            "/api/vibe/run/:run_id/grounding",
+            axum::routing::get(crate::grounding::get_run_grounding),
+        )
+        .route(
+            "/api/vibe/run/:run_id/execute",
+            axum::routing::post(execute_run),
+        )
         // #1290 — direct single-tool execution: the UI/REST callers invoke
         // `publish/project` etc. without spinning up a run. RBAC route rules
         // open POST /api/vibe/tools/** to authenticated users; deploy-grade
@@ -204,22 +253,49 @@ pub fn router(deps: VibeApiDeps) -> axum::Router {
         // name is a QUERY param (`?name=publish/project`) because axum's
         // matchit params never match `/`, and every vibe tool name contains
         // one (e.g. `publish/project`, `git/log`).
-        .route("/api/vibe/tools/call", axum::routing::post(execute_tool_direct))
-        .route("/api/vibe/graph/:use_case", axum::routing::get(crate::knowledge_graph::get_knowledge_graph))
-        .route("/api/vibe/graph/run/:run_id", axum::routing::get(crate::knowledge_graph::get_run_graph))
+        .route(
+            "/api/vibe/tools/call",
+            axum::routing::post(execute_tool_direct),
+        )
+        .route(
+            "/api/vibe/graph/:use_case",
+            axum::routing::get(crate::knowledge_graph::get_knowledge_graph),
+        )
+        .route(
+            "/api/vibe/graph/run/:run_id",
+            axum::routing::get(crate::knowledge_graph::get_run_graph),
+        )
         .route(
             "/api/vibe/projects/:project_id/conversation",
             axum::routing::get(export_project_conversation),
         )
-        .route("/api/vibe/capabilities", axum::routing::get(list_capabilities))
-        .route("/api/vibe/capabilities/:use_case", axum::routing::get(list_capabilities_for_use_case))
-        .route("/api/vibe/pipeline/:use_case", axum::routing::get(get_pipeline))
+        .route(
+            "/api/vibe/capabilities",
+            axum::routing::get(list_capabilities),
+        )
+        .route(
+            "/api/vibe/capabilities/:use_case",
+            axum::routing::get(list_capabilities_for_use_case),
+        )
+        .route(
+            "/api/vibe/pipeline/:use_case",
+            axum::routing::get(get_pipeline),
+        )
         // #1288 — enterprise site lifecycle on the proxy container.
-        .route("/api/vibe/projects/:project_id/site", axum::routing::delete(unpublish_project_site))
-        .route("/api/vibe/projects/:project_id/site/rollback", axum::routing::post(rollback_project_site))
+        .route(
+            "/api/vibe/projects/:project_id/site",
+            axum::routing::delete(unpublish_project_site),
+        )
+        .route(
+            "/api/vibe/projects/:project_id/site/rollback",
+            axum::routing::post(rollback_project_site),
+        )
         // #1290 — promote the current DEV release to PROD; `?env=development`
         // rolls the DEV site back instead.
-        .route("/api/vibe/projects/:project_id/site/promote", axum::routing::post(promote_project_site))
+        .route(
+            "/api/vibe/projects/:project_id/site/promote",
+            axum::routing::post(promote_project_site),
+        )
         .layer(axum::Extension(api))
 }
 
@@ -248,7 +324,10 @@ pub(crate) async fn execute_tool_direct(
     let tool_name = params.name;
     // Audit line: only a short prefix of the user id goes to the log; the
     // full id remains on the call record (on_behalf_of_user) for tracing.
-    botlog::safe_info!("Vibe direct tool call '{tool_name}' by user {}", user.user_id.as_simple());
+    botlog::safe_info!(
+        "Vibe direct tool call '{tool_name}' by user {}",
+        user.user_id.as_simple()
+    );
     // Honor the global permission mode exactly like the agent loop: in
     // Bypass mode destructive/deploy tools run without the approval gate;
     // otherwise they are refused here (no approval surface on this path).
@@ -260,18 +339,18 @@ pub(crate) async fn execute_tool_direct(
     // into the arguments exactly like the agent loop does (never silently
     // privileged: a client-supplied `on_behalf_of_user` is overwritten here).
     crate::tool_executor::stamp_acting_user(&tool_name, &mut arguments, user.user_id);
-    let mut call = crate::types::VibeToolCall::new(
-        Uuid::nil(),
-        tool_name.clone(),
-        arguments,
-        needs_approval,
-    );
+    let mut call =
+        crate::types::VibeToolCall::new(Uuid::nil(), tool_name.clone(), arguments, needs_approval);
     if matches!(mode, crate::permissions::PermissionMode::Bypass) {
         call.approved = true;
     }
     let result = api
         .tool_executor
-        .execute(&mut call, crate::types::VibeUseCase::SoftwareDevelopment, api.state.as_ref())
+        .execute(
+            &mut call,
+            crate::types::VibeUseCase::SoftwareDevelopment,
+            api.state.as_ref(),
+        )
         .await;
     match result {
         Ok(()) => {
@@ -391,7 +470,9 @@ pub(crate) async fn list_tools(Extension(api): Extension<Arc<VibeApiInner>>) -> 
     Json(ListToolsResponse { tools })
 }
 
-pub(crate) async fn list_capabilities(Extension(api): Extension<Arc<VibeApiInner>>) -> impl IntoResponse {
+pub(crate) async fn list_capabilities(
+    Extension(api): Extension<Arc<VibeApiInner>>,
+) -> impl IntoResponse {
     let tools = api.tool_executor.registry().list_tools().await;
     let capabilities = crate::capability_registry::build_capabilities(&tools);
     Json(CapabilitiesResponse {

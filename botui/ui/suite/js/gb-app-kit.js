@@ -76,7 +76,11 @@
     }
     opts.headers = headers;
     var r = await fetch(url, opts);
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    if (!r.ok) {
+      var failure = new Error("HTTP " + r.status);
+      failure.status = r.status;
+      throw failure;
+    }
     return r;
   }
 
@@ -98,27 +102,25 @@
     }
   }
 
-  async function apiCall(appId, url, options) {
+  async function apiCallDetailed(appId, url, options) {
     try {
-      var opts = options ? Object.assign({}, options) : {};
-      var headers = Object.assign({}, (options && options.headers) || {});
-      var hasAuth = false;
-      Object.keys(headers).forEach(function (k) {
-        if (String(k).toLowerCase() === "authorization") hasAuth = true;
-      });
-      if (!hasAuth) {
-        var token = getAuthToken();
-        if (token) headers.Authorization = "Bearer " + token;
-      }
-      opts.headers = headers;
-      var r = await fetch(url, opts);
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      var body = await r.text();
-      return body ? JSON.parse(body) : null;
-    } catch (e) {
-      showFeedback(appId, t("app-kit-api-error", "API error") + ": " + e.message, "error");
-      return null;
+      var response = await apiRaw(url, options);
+      var body = await response.text();
+      return { ok: true, status: response.status, data: body ? JSON.parse(body) : null };
+    } catch (error) {
+      showFeedback(appId, t("app-kit-api-error", "API error") + ": " + error.message, "error");
+      return {
+        ok: false,
+        status: error && error.status ? error.status : 0,
+        error: error && error.message ? error.message : String(error),
+        data: null
+      };
     }
+  }
+
+  async function apiCall(appId, url, options) {
+    var result = await apiCallDetailed(appId, url, options);
+    return result.ok ? result.data : null;
   }
 
   function mountSignaturePad(canvas, state, opts) {
@@ -260,6 +262,7 @@
     apiRaw: apiRaw,
     download: download,
     apiCall: apiCall,
+    apiCallDetailed: apiCallDetailed,
     mountSignaturePad: mountSignaturePad,
     clearSignatureCanvas: clearSignatureCanvas,
     showModal: showModal,

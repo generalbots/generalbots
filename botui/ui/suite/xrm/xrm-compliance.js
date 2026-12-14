@@ -332,7 +332,7 @@
             window.GBModal.confirm(message, function() { decide(contactId, caseId, "approve", null); });
             return;
         }
-        if (globalThis.confirm(message)) decide(contactId, caseId, "approve", null);
+        window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "xrm:approve") : null;
     }
 
     function askRejection(contactId, caseId) {
@@ -349,7 +349,7 @@
             window.GBModal.prompt(message, "", function(reason) { submit(reason); });
             return;
         }
-        submit(globalThis.prompt(message, ""));
+        feedback(host(), t("xrm-kyc-reason-required", "A rejection needs a reason."), true);
     }
 
     document.addEventListener("xrm:record-opened", function(event) {

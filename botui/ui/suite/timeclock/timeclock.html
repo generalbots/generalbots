@@ -10,7 +10,7 @@
         <h1 data-i18n="timeclock-title">Electronic Time Clock</h1>
         <div class="tc-header-actions">
             <button class="tc-btn" id="tc-ot-open" data-i18n="timeclock-overtime-request">Request Overtime</button>
-            <button class="tc-btn" hx-get="/suite/timeclock/fragments/dashboard" hx-target="#tc-content" hx-swap="innerHTML" data-i18n="timeclock-refresh">Refresh</button>
+            <button class="tc-btn" hx-get="/suite/timeclock/fragments/dashboard" hx-target="#tc-content" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual" data-i18n="timeclock-refresh">Refresh</button>
         </div>
     </header>
 
@@ -20,8 +20,19 @@
         <div class="tc-clock-zone" id="tc-zone" aria-live="polite" data-i18n-aria-label="timeclock-timezone"></div>
     </div>
 
+    <section class="tc-punch-employee">
+        <label class="tc-field">
+            <span data-i18n="timeclock-employee">Employee</span>
+            <select id="tc-punch-employee" name="employee_id" data-i18n-aria-label="timeclock-employee">
+                <option value="" data-i18n="timeclock-employee-choose">Choose an employee…</option>
+            </select>
+            <input type="text" id="tc-punch-employee-manual" name="employee_id" hidden disabled data-i18n-placeholder="timeclock-employee-placeholder" data-i18n-aria-label="timeclock-employee">
+        </label>
+        <p class="tc-status" id="tc-punch-status" role="status" aria-live="polite"></p>
+    </section>
+
     <nav class="tc-tabs" role="tablist" aria-label="Time clock sections">
-        <button type="button" class="tc-tab active" role="tab" id="tc-tab-dashboard" aria-selected="true" aria-controls="tc-content" tabindex="0" data-tab-trigger="dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-target="#tc-content" hx-swap="innerHTML" data-i18n="goals-dashboard">Dashboard</button>
+        <button type="button" class="tc-tab active" role="tab" id="tc-tab-dashboard" aria-selected="true" aria-controls="tc-content" tabindex="0" data-tab-trigger="dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-target="#tc-content" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual" data-i18n="goals-dashboard">Dashboard</button>
         <button type="button" class="tc-tab" role="tab" id="tc-tab-records" aria-selected="false" aria-controls="tc-content" tabindex="-1" data-tab-trigger="records" hx-get="/suite/timeclock/fragments/records" hx-target="#tc-content" hx-swap="innerHTML" data-i18n="timeclock-tab-records">Records</button>
         <button type="button" class="tc-tab" role="tab" id="tc-tab-overtime" aria-selected="false" aria-controls="tc-content" tabindex="-1" data-tab-trigger="overtime" hx-get="/suite/timeclock/fragments/overtime" hx-target="#tc-content" hx-swap="innerHTML" data-i18n="timeclock-tab-overtime">Overtime</button>
         <button type="button" class="tc-tab" role="tab" id="tc-tab-justifications" aria-selected="false" aria-controls="tc-content" tabindex="-1" data-tab-trigger="justifications" hx-get="/suite/timeclock/fragments/justifications" hx-target="#tc-content" hx-swap="innerHTML" data-i18n="timeclock-tab-justifications">Justifications</button>
@@ -33,6 +44,7 @@
     </nav>
 
     <div class="tc-content" id="tc-content" role="tabpanel" aria-live="polite" aria-labelledby="tc-tab-dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-trigger="load delay:0" hx-swap="innerHTML"
+         hx-include="#tc-punch-employee, #tc-punch-employee-manual"
          data-gb-states="list"
          data-gb-empty-icon="timer"
          data-gb-empty-title="timeclock-state-empty-title"
@@ -50,7 +62,7 @@
             <label><span data-i18n="timeclock-date">Date</span><input type="date" name="date" required></label>
             <label><span data-i18n="timeclock-hours">Hours</span><input type="number" name="hours" step="0.25" min="0.25" max="12" required></label>
             <label><span data-i18n="timeclock-reason">Reason</span> <textarea name="reason" rows="2" required></textarea></label>
-            <label><span data-i18n="timeclock-employee">Employee</span> <select name="employee_id" id="tc-employee" required data-i18n-aria-label="timeclock-employee"><option value="" data-i18n="timeclock-employee-choose">Choose an employee…</option></select></label>
+            <label><span data-i18n="timeclock-employee">Employee</span> <select name="employee_id" id="tc-employee" required data-i18n-aria-label="timeclock-employee"><option value="" data-i18n="timeclock-employee-choose">Choose an employee…</option></select><input type="text" id="tc-employee-manual" name="employee_id" required hidden disabled data-i18n-placeholder="timeclock-employee-placeholder" data-i18n-aria-label="timeclock-employee"></label>
             <div class="tc-modal-actions">
                 <button type="button" class="tc-btn" id="tc-ot-cancel" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="tc-btn tc-btn-primary" data-i18n="action-submit">Submit</button>

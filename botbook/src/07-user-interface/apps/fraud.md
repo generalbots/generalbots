@@ -169,7 +169,7 @@ Reduce unnecessary flags over time:
 
 ## Related Pages
 
-- [Compliance](./compliance.md) — Regulatory compliance and data governance
+- [Admin](./admin.md) — Regulatory compliance and data governance
 - [Billing](./billing.md) — Payment data feeds fraud detection
 - [Analytics](./analytics.md) — Fraud dashboards and visualizations
 - [Database](../../12-ecosystem-reference/dev-tools/database.md) — Direct access to transaction data

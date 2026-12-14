@@ -65,6 +65,11 @@
 
   _closeNow(id, opts) {
     opts = opts || {};
+    const closing = this.openWindows.find((w) => w.id === id) || null;
+    // #3378 — a contextual window (Preview) belongs to the app that opened it;
+    // closing it returns focus to that caller instead of dropping the user on
+    // an unfocused desktop. Forced child teardown (a parent closing) skips it.
+    const ownerId = closing && closing.ownerId;
     if (id === "vibe" && this.getWindow(id)) {
       try {
         localStorage.setItem("gb.vibe.closed", "1");
@@ -81,6 +86,10 @@
       this.exitFullscreen(id);
     }
     if (el) {
+      if (el._gbWidthObserver) {
+        el._gbWidthObserver.disconnect();
+        el._gbWidthObserver = null;
+      }
       if (this.useGlassWindows) {
         el.classList.add("closing");
         setTimeout(() => el.remove(), 200);
@@ -99,6 +108,9 @@
           ? window.gbT("desktop-document-title", "General Bots Desktop")
           : "General Bots Desktop";
       }
+    }
+    if (!opts.force && ownerId && ownerId !== id && this.getWindow(ownerId)) {
+      this.focus(ownerId);
     }
     document.dispatchEvent(new CustomEvent("gb-window-close", { detail: { id } }));
     document.dispatchEvent(new CustomEvent("gb-window-changed", { detail: { action: "close", id } }));
@@ -153,6 +165,7 @@
       document.body.classList.add("window-maximized");
     }
     this._saveWindowPreference(id, obj.isMaximized);
+    this._syncWindowWidthState(id);
     this.focus(id);
   },
 

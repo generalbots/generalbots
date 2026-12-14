@@ -65,6 +65,11 @@ pub async fn grant_permission(
     Json(req): Json<GrantBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
+    // #3371 — grantee kind and role are tokens, not free text. Canonicalize the
+    // casing at the HTTP boundary so "User"/"Editor" and "user"/"editor" name
+    // the same grant instead of failing validation or storing two idioms.
+    let grantee_type = req.grantee_type.trim().to_ascii_lowercase();
+    let role = req.role.trim().to_ascii_lowercase();
     if !sanitize_resource(&req.resource_type, &req.resource_id) {
         return Err(err(
             locale,
@@ -72,21 +77,21 @@ pub async fn grant_permission(
             "error-collab-invalid-resource",
         ));
     }
-    if !valid_grantee_type(&req.grantee_type) {
+    if !valid_grantee_type(&grantee_type) {
         return Err(err(
             locale,
             StatusCode::BAD_REQUEST,
             "error-collab-invalid-grantee-type",
         ));
     }
-    if !valid_editable_role(&req.role) {
+    if !valid_editable_role(&role) {
         return Err(err(
             locale,
             StatusCode::BAD_REQUEST,
             "error-collab-invalid-role",
         ));
     }
-    let is_user_grant = req.grantee_type == "user";
+    let is_user_grant = grantee_type == "user";
     let raw_grantee = req.grantee_id.trim();
     if raw_grantee.is_empty() || raw_grantee.len() > 255 {
         return Err(err(
@@ -151,7 +156,7 @@ pub async fn grant_permission(
     let grantee = match recipient.as_ref() {
         Some(recipient) => recipient.email.clone(),
         None => {
-            if req.grantee_type == "domain" {
+            if grantee_type == "domain" {
                 raw_grantee.to_ascii_lowercase()
             } else {
                 raw_grantee.to_string()
@@ -168,9 +173,9 @@ pub async fn grant_permission(
     )
     .bind::<Text, _>(&req.resource_type)
     .bind::<Text, _>(&req.resource_id)
-    .bind::<Text, _>(&req.grantee_type)
+    .bind::<Text, _>(&grantee_type)
     .bind::<Text, _>(&grantee)
-    .bind::<Text, _>(&req.role)
+    .bind::<Text, _>(&role)
     .execute(&mut conn)
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
@@ -183,7 +188,7 @@ pub async fn grant_permission(
         &req.resource_type,
         &req.resource_id,
         "share",
-        &serde_json::json!({ "grantee": &grantee, "role": &req.role }),
+        &serde_json::json!({ "grantee": &grantee, "role": &role }),
     );
 
     // #3370 — tell the recipient. A repeat share of the same resource is a
@@ -202,7 +207,7 @@ pub async fn grant_permission(
                 actor_name: &actor_name,
                 resource_type: &req.resource_type,
                 resource_id: &req.resource_id,
-                role: &req.role,
+                role: &role,
                 org_id: user.organization_id,
             };
             match insert_share_notification(&mut conn, recipient, &notice) {
@@ -241,6 +246,7 @@ pub async fn grant_permission(
             state.conn.clone(),
             pending_email,
             recipient.user_id,
+            grantee_type.clone(),
             req.resource_type.clone(),
             req.resource_id.clone(),
             status.email,
@@ -250,9 +256,9 @@ pub async fn grant_permission(
     }
 
     let mut body = serde_json::json!({
-        "grantee_type": req.grantee_type,
+        "grantee_type": grantee_type,
         "grantee_id": grantee,
-        "role": req.role,
+        "role": role,
     });
     if let Some(delivery) = delivery {
         body["notification"] = delivery.to_json();
@@ -269,11 +275,19 @@ pub async fn revoke_permission(
     Json(req): Json<RevokeBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
+    let grantee_type = req.grantee_type.trim().to_ascii_lowercase();
     if !sanitize_resource(&req.resource_type, &req.resource_id) {
         return Err(err(
             locale,
             StatusCode::BAD_REQUEST,
             "error-collab-invalid-resource",
+        ));
+    }
+    if !valid_grantee_type(&grantee_type) {
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-grantee-type",
         ));
     }
     let grantee = req.grantee_id.trim().to_string();
@@ -294,13 +308,14 @@ pub async fn revoke_permission(
     // sends back the id it was listed with.
     let changed = diesel::sql_query(
         "DELETE FROM resource_permissions \
-         WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = $3 \
+         WHERE resource_type = $1 AND resource_id = $2 \
+           AND lower(btrim(grantee_type)) = $3 \
            AND lower(btrim(grantee_id)) = lower(btrim($4)) \
-           AND NOT (grantee_type = 'user' AND role = 'owner')",
+           AND NOT (lower(btrim(grantee_type)) = 'user' AND lower(btrim(role)) = 'owner')",
     )
     .bind::<Text, _>(&req.resource_type)
     .bind::<Text, _>(&req.resource_id)
-    .bind::<Text, _>(&req.grantee_type)
+    .bind::<Text, _>(&grantee_type)
     .bind::<Text, _>(&grantee)
     .execute(&mut conn)
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;

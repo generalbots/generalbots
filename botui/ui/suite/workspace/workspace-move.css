@@ -1,0 +1,24 @@
+/* Tree-move affordances for #3550. Scoped to the Workspace app. */
+.workspace-app #workspace-undo-btn[hidden] {
+    display: none;
+}
+
+.workspace-app #page-tree .page-row {
+    cursor: grab;
+}
+
+.workspace-app #page-tree .page-row.dragging {
+    cursor: grabbing;
+    opacity: 0.5;
+}
+
+.workspace-app #page-tree .page-row.drop-target {
+    background: var(--id-accent-soft);
+    border-radius: var(--id-radius-sm);
+    box-shadow: inset 0 0 0 1px var(--id-accent);
+}
+
+.workspace-app #page-tree.drop-root {
+    border-radius: var(--id-radius-sm);
+    box-shadow: inset 0 0 0 2px var(--id-accent);
+}

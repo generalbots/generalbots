@@ -1,0 +1,46 @@
+/* #3509 — milestone, linked tasks and blockers status panel. */
+.project-status-panel {
+  margin: var(--id-space-2) var(--id-space-4);
+  padding: var(--id-space-3);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+.project-status-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--id-space-2); }
+.project-status-head h2 { margin: 0; font-size: var(--id-text-base); }
+.project-status-head p { margin: 0; color: var(--id-muted); }
+.project-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--id-space-3); margin-top: var(--id-space-2); }
+.project-status-grid h3 { margin: 0 0 var(--id-space-1); color: var(--id-muted); font-size: var(--id-text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+.project-status-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.project-status-task {
+  border: 0;
+  background: transparent;
+  color: var(--id-accent);
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.project-status-task:hover,
+.project-status-task:focus-visible { color: var(--id-ink); outline: none; box-shadow: var(--id-focus); }
+.project-status-kind,
+.project-status-meta { color: var(--id-muted); font-size: var(--id-text-xs); }
+.project-status-empty { margin: 0; color: var(--id-muted); font-style: italic; }
+.project-status-counts { margin: var(--id-space-2) 0 0; color: var(--id-muted); font-size: var(--id-text-xs); }
+.project-status-feedback { margin: var(--id-space-1) 0 0; min-height: 1.2em; font-size: var(--id-text-xs); }
+.project-status-feedback[data-tone="error"] { color: var(--id-danger); }
+.project-status-feedback[data-tone="success"] { color: var(--id-success); }
+.project-complete-preview {
+  margin-top: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-warn);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-warn-bg);
+}
+.project-complete-preview[hidden] { display: none; }
+.project-complete-title { margin: 0 0 var(--id-space-1); font-weight: 600; }
+.project-complete-hint { margin: 0 0 var(--id-space-1); color: var(--id-muted); }
+.project-complete-actions { display: flex; gap: var(--id-space-2); margin-top: var(--id-space-2); }

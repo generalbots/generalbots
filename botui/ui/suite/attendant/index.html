@@ -1,396 +1,268 @@
-<!-- Attendant Console - General Bots -->
+<!-- Attendant Console — queue, claim, reply, transfer, resolve. -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/attendant/attendant-layout.css?v=1" />
-<link rel="stylesheet" href="/suite/attendant/attendant-queue-messages.css?v=1" />
-<link rel="stylesheet" href="/suite/attendant/attendant-input-insights.css?v=1" />
-<link rel="stylesheet" href="/suite/attendant/attendant-forms-responsive.css?v=1" />
+<link rel="stylesheet" href="/suite/attendant/attendant-layout.css?v=2" />
+<link rel="stylesheet" href="/suite/attendant/attendant-join.css?v=3" />
+<link rel="stylesheet" href="/suite/attendant/attendant-queue-messages.css?v=2" />
+<link rel="stylesheet" href="/suite/attendant/attendant-input-insights.css?v=2" />
+<link rel="stylesheet" href="/suite/attendant/attendant-forms-responsive.css?v=2" />
 
-<!-- XRM Disabled State -->
-<!-- XRM Disabled State - Hidden by default, XRM is now enabled by default -->
-<div class="xrm-disabled" id="xrmDisabled" style="display: none">
-            <div class="xrm-disabled-icon" aria-hidden="true" data-icon="ban" data-icon-size="34"></div>
-            <h2 data-i18n="attendant-xrm-disabled">XRM Features Not Enabled</h2>
-            <p data-i18n="attendant-xrm-disabled-desc">
-                The Attendant Console requires XRM features to be enabled for
-                this bot. This allows human agents to receive and respond to
-                conversations transferred from the bot.
-            </p>
-        </div>
+<div class="attendant-layout gb-app" id="mainLayout" data-gb-app="attendant">
+    <button
+        type="button"
+        class="attendant-queue-toggle"
+        id="attendantQueueToggle"
+        aria-controls="conversationList"
+        aria-expanded="false"
+        aria-label="Open conversation queue"
+        data-i18n-aria-label="attendant-open-queue"
+    >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+        </svg>
+        <span data-i18n="attendant-queue">Queue</span>
+    </button>
 
-        <!-- Main Layout - Shown by default, XRM is enabled by default -->
-<div class="attendant-layout gb-app" id="mainLayout" style="display: grid" data-gb-app="attendant">
-            <!-- #3363 — compact layouts push the queue off-canvas; this is the
-                 persistent way back to it (the empty conversation panel also
-                 carries its own button). -->
-            <button type="button" class="attendant-queue-toggle" id="attendantQueueToggle"
-                aria-controls="conversationList" aria-expanded="false"
-                aria-label="Open conversation queue" data-i18n-aria-label="attendant-open-queue">
+    <aside class="queue-sidebar" aria-labelledby="attendantQueueHeading">
+        <div class="queue-header">
+            <div class="queue-title">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                     <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                 </svg>
-                <span data-i18n="attendant-queue">Queue</span>
-            </button>
-            <!-- Left Sidebar - Queue -->
-            <aside class="queue-sidebar">
-                <div class="queue-header">
-                    <div class="queue-title">
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <path
-                                d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
-                            />
-                            <circle cx="9" cy="7" r="4" />
-                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                        </svg>
-                        <span data-i18n="attendant-title">Attendant Console</span>
-                    </div>
-                    <div
-                        class="attendant-status"
-                        id="attendantStatus"
-                        onclick="toggleStatusDropdown()"
-                    >
-                        <div
-                            class="status-indicator online"
-                            id="statusIndicator"
-                        ></div>
-                        <div class="status-info">
-                            <div class="status-name" id="attendantName" aria-live="polite">
-                                Loading...
-                            </div>
-                            <div class="status-text" id="statusText" data-i18n="attendant-status-online" role="status" aria-live="polite">
-                                Online - Ready for conversations
-                            </div>
-                        </div>
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <path d="M6 9l6 6 6-6" />
-                        </svg>
-                        <div class="status-dropdown" id="statusDropdown">
-                            <div
-                                class="status-option"
-                                onclick="setStatus('online')"
-                            >
-                                <div class="status-indicator online"></div>
-                                <span>Online</span>
-                            </div>
-                            <div
-                                class="status-option"
-                                onclick="setStatus('busy')"
-                            >
-                                <div class="status-indicator busy"></div>
-                                <span>Busy</span>
-                            </div>
-                            <div
-                                class="status-option"
-                                onclick="setStatus('away')"
-                            >
-                                <div class="status-indicator away"></div>
-                                <span>Away</span>
-                            </div>
-                            <div
-                                class="status-option"
-                                onclick="setStatus('offline')"
-                            >
-                                <div class="status-indicator offline"></div>
-                                <span>Offline</span>
-                            </div>
-                        </div>
+                <span id="attendantQueueHeading" data-i18n="attendant-title">Attendant Console</span>
+            </div>
+
+            <div class="attendant-status" id="attendantStatus" role="button" tabindex="0"
+                aria-haspopup="true" aria-expanded="false" aria-controls="statusDropdown">
+                <div class="status-indicator offline" id="statusIndicator" aria-hidden="true"></div>
+                <div class="status-info">
+                    <div class="status-name" id="attendantName">—</div>
+                    <div class="status-text" id="statusText" role="status" aria-live="polite" data-i18n="attendant-status-not-joined">
+                        Not joined
                     </div>
                 </div>
-
-                <div class="queue-stats" aria-live="polite" aria-atomic="true">
-                    <div class="stat-item">
-                        <div class="stat-value" id="waitingCount">0</div>
-                        <div class="stat-label">Waiting</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-value" id="activeCount">0</div>
-                        <div class="stat-label">Active</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-value" id="resolvedCount">0</div>
-                        <div class="stat-label">Resolved</div>
-                    </div>
-                </div>
-
-                <div class="queue-filters">
-                    <button
-                        class="filter-btn active"
-                        data-filter="all"
-                        onclick="filterQueue('all')"
-                    >
-                        All <span class="badge" id="allBadge">0</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6" />
+                </svg>
+                <div class="status-dropdown" id="statusDropdown" role="menu">
+                    <button type="button" class="status-option" role="menuitem" data-status="online">
+                        <span class="status-indicator online" aria-hidden="true"></span>
+                        <span data-i18n="attendant-status-online">Online</span>
                     </button>
-                    <button
-                        class="filter-btn"
-                        data-filter="waiting"
-                        onclick="filterQueue('waiting')"
-                    >
-                        Waiting <span class="badge" id="waitingBadge">0</span>
+                    <button type="button" class="status-option" role="menuitem" data-status="busy">
+                        <span class="status-indicator busy" aria-hidden="true"></span>
+                        <span data-i18n="attendant-status-busy">Busy</span>
                     </button>
-                    <button
-                        class="filter-btn"
-                        data-filter="mine"
-                        onclick="filterQueue('mine')"
-                    >
-                        Mine <span class="badge" id="mineBadge">0</span>
+                    <button type="button" class="status-option" role="menuitem" data-status="away">
+                        <span class="status-indicator away" aria-hidden="true"></span>
+                        <span data-i18n="attendant-status-away">Away</span>
                     </button>
-                    <button
-                        class="filter-btn"
-                        data-filter="high"
-                        onclick="filterQueue('high')"
-                    >
-                        <span data-icon="flame" aria-hidden="true"></span> Priority
+                    <button type="button" class="status-option" role="menuitem" data-status="offline">
+                        <span class="status-indicator offline" aria-hidden="true"></span>
+                        <span data-i18n="attendant-status-offline">Offline</span>
                     </button>
                 </div>
+            </div>
 
-                <div class="conversation-list" id="conversationList" aria-live="polite">
-                    <div class="empty-queue" id="emptyQueue" role="status">
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.5"
-                            aria-hidden="true"
-                        >
-                            <path d="M20 6L9 17l-5-5" />
-                        </svg>
-                        <p>No conversations in queue</p>
-                        <small>New conversations will appear here</small>
-                    </div>
-                </div>
-            </aside>
-
-            <!-- Chat Area -->
-<div id="attendantMainSlot"></div>
-
-            <!-- Right Sidebar - Insights -->
-            <aside class="insights-sidebar">
-                <div class="sidebar-section">
-                    <div class="section-title">
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <path
-                                d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"
-                            />
-                            <path d="M12 6v6l4 2" />
-                        </svg>
-                        AI Insights
-                    </div>
-                    <div class="ai-insight" id="sentimentInsight">
-                        <div class="insight-header">
-                            <span class="insight-label"
-                                >Customer Sentiment</span
-                            >
-                        </div>
-                        <div class="insight-value" role="status" aria-live="polite">
-                            <span
-                                class="sentiment-indicator sentiment-neutral"
-                                id="sentimentValue"
-                                ><span data-icon="circle" aria-hidden="true" data-icon-size="13"></span> Neutral</span
-                            >
-                        </div>
-                    </div>
-                    <div class="ai-insight" id="intentInsight">
-                        <div class="insight-header">
-                            <span class="insight-label">Detected Intent</span>
-                        </div>
-                        <div class="insight-value" id="intentValue" role="status" aria-live="polite">
-                            Awaiting messages...
-                        </div>
-                    </div>
-                    <div class="ai-insight" id="summaryInsight">
-                        <div class="insight-header">
-                            <span class="insight-label"
-                                >Conversation Summary</span
-                            >
-                        </div>
-                        <div class="insight-value" id="summaryValue" role="status" aria-live="polite">
-                            No conversation selected
-                        </div>
-                    </div>
-                </div>
-
-                <div class="sidebar-section">
-                    <div class="section-title">
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <path
-                                d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                            />
-                        </svg>
-                        Suggested Replies
-                    </div>
-                    <div id="suggestedReplies" aria-live="polite">
-                        <div
-                            class="suggested-reply"
-                            onclick="useSuggestion(this)"
-                        >
-                            <div class="suggested-reply-text">
-                                Select a conversation to see AI-suggested
-                                replies
-                            </div>
-                            <div class="suggestion-meta">
-                                <span class="suggestion-source"
-                                    >AI Assistant</span
-                                >
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div
-                    class="sidebar-section"
-                    id="customerDetails"
-                    style="display: none"
-                >
-                    <div class="section-title">
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <path
-                                d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
-                            />
-                            <circle cx="12" cy="7" r="4" />
-                        </svg>
-                        Customer Details
-                    </div>
-                    <div class="customer-detail-item">
-                        <div class="detail-label">Email</div>
-                        <div class="detail-value" id="detailEmail" aria-live="polite">-</div>
-                    </div>
-                    <div class="customer-detail-item">
-                        <div class="detail-label">Phone</div>
-                        <div class="detail-value" id="detailPhone" aria-live="polite">-</div>
-                    </div>
-                    <div class="customer-detail-item">
-                        <div class="detail-label">Location</div>
-                        <div class="detail-value" id="detailLocation" aria-live="polite">-</div>
-                    </div>
-                    <div class="customer-detail-item">
-                        <div class="detail-label">Tags</div>
-                        <div class="tags-container" id="detailTags" aria-live="polite"></div>
-                    </div>
-                </div>
-
-                <div class="sidebar-section">
-                    <div class="section-title">
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <circle cx="12" cy="12" r="10" />
-                            <polyline points="12 6 12 12 16 14" />
-                        </svg>
-                        Previous Conversations
-                    </div>
-                    <div id="conversationHistory" aria-live="polite">
-                        <div class="history-item" role="status">
-                            <div class="history-header">
-                                <span class="history-date"
-                                    >No history available</span
-                                >
-                            </div>
-                            <div class="history-summary">
-                                Select a customer to view their history
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </aside>
+            <div class="attendant-connection" id="attendantConnection" data-state="offline">
+                <span class="connection-dot" aria-hidden="true"></span>
+                <span id="attendantConnectionText" data-i18n="attendant-connection-offline">Offline</span>
+            </div>
         </div>
 
-        <!-- Transfer Modal -->
-        <div class="modal-overlay" id="transferModal">
-            <div class="modal">
-                <div class="modal-header">
-                    <h3 data-i18n="attendant-transfer">Transfer Conversation</h3>
-                    <button class="modal-close" onclick="closeTransferModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                    </button>
+        <div class="attendant-join" id="attendantJoin" hidden>
+            <p class="attendant-join-title" data-i18n="attendant-join-title">Join as an attendant</p>
+            <p class="attendant-join-desc" data-i18n="attendant-join-desc">
+                Register this signed-in account to receive conversations transferred from the bot.
+            </p>
+            <button type="button" class="action-btn primary" id="attendantJoinBtn" data-i18n="attendant-join">
+                Join as attendant
+            </button>
+            <p class="attendant-join-state" id="attendantJoinState" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="queue-stats" aria-live="polite" aria-atomic="true">
+            <div class="stat-item">
+                <div class="stat-value" id="waitingCount">0</div>
+                <div class="stat-label" data-i18n="attendant-waiting">Waiting</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="activeCount">0</div>
+                <div class="stat-label" data-i18n="attendant-active">Active</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="resolvedCount">0</div>
+                <div class="stat-label" data-i18n="attendant-resolved">Resolved</div>
+            </div>
+        </div>
+
+        <div class="queue-claim-next" id="queueClaimNext" hidden>
+            <button type="button" class="action-btn primary queue-claim-next-btn" id="claimNextBtn"
+                aria-keyshortcuts="N"
+                data-i18n-title="attendant-claim-next-title"
+                data-i18n-aria-label="attendant-claim-next-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="M13 6l6 6-6 6" />
+                </svg>
+                <span data-i18n="attendant-claim-next">Claim next</span>
+            </button>
+            <p class="queue-claim-next-state" id="claimNextState" role="status" aria-live="polite" hidden></p>
+            <p class="queue-claim-next-hint" data-i18n="attendant-claim-next-hint">
+                Next in queue · press N
+            </p>
+        </div>
+
+        <div class="queue-filters" role="group" data-i18n-aria-label="attendant-filter-queue">
+            <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">
+                <span data-i18n="attendant-filter-all">All</span> <span class="badge" id="allBadge">0</span>
+            </button>
+            <button type="button" class="filter-btn" data-filter="waiting" aria-pressed="false">
+                <span data-i18n="attendant-filter-waiting">Waiting</span> <span class="badge" id="waitingBadge">0</span>
+            </button>
+            <button type="button" class="filter-btn" data-filter="mine" aria-pressed="false">
+                <span data-i18n="attendant-filter-mine">Mine</span> <span class="badge" id="mineBadge">0</span>
+            </button>
+            <button type="button" class="filter-btn" data-filter="high" aria-pressed="false">
+                <span data-i18n="attendant-filter-priority">Priority</span>
+            </button>
+        </div>
+
+        <div class="conversation-list" id="conversationList" role="list" aria-busy="true" aria-live="polite">
+            <div class="loading-placeholder" role="status" data-i18n="attendant-queue-loading">Loading conversations…</div>
+        </div>
+    </aside>
+
+    <div id="attendantMainSlot"></div>
+
+    <aside class="insights-sidebar" aria-labelledby="attendantInsightsHeading">
+        <div class="sidebar-section">
+            <div class="section-title" id="attendantInsightsHeading">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z" />
+                    <path d="M12 6v6l4 2" />
+                </svg>
+                <span data-i18n="attendant-ai-insights">AI Insights</span>
+            </div>
+            <div class="ai-insight" id="sentimentInsight">
+                <div class="insight-header">
+                    <span class="insight-label" data-i18n="attendant-ai-sentiment">Customer Sentiment</span>
                 </div>
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label class="form-label">Transfer to</label>
-                        <div class="attendant-list" id="attendantList">
-                            <!-- Loaded dynamically -->
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Reason (optional)</label>
-                        <input
-                            type="text"
-                            class="form-input"
-                            id="transferReason"
-                            data-i18n-placeholder="attendant-placeholder-transfer-reason"
-                        />
-                    </div>
+                <div class="insight-value" role="status" aria-live="polite">
+                    <span class="sentiment-indicator sentiment-neutral" id="sentimentValue">
+                        <span data-icon="circle" aria-hidden="true" data-icon-size="13"></span>
+                        <span data-i18n="attendant-sentiment-neutral">Neutral</span>
+                    </span>
                 </div>
-                <div class="modal-footer">
-                    <button class="action-btn" onclick="closeTransferModal()">
-                        Cancel
-                    </button>
-                    <button
-                        class="action-btn primary"
-                        onclick="confirmTransfer()"
-                    >
-                        Transfer
-                    </button>
+            </div>
+            <div class="ai-insight" id="intentInsight">
+                <div class="insight-header">
+                    <span class="insight-label" data-i18n="attendant-ai-intent">Detected Intent</span>
+                </div>
+                <div class="insight-value" id="intentValue" role="status" aria-live="polite" data-i18n="attendant-intent-empty">
+                    Awaiting messages…
+                </div>
+            </div>
+            <div class="ai-insight" id="summaryInsight">
+                <div class="insight-header">
+                    <span class="insight-label" data-i18n="attendant-ai-summary">Conversation Summary</span>
+                </div>
+                <div class="insight-value" id="summaryValue" role="status" aria-live="polite" data-i18n="attendant-summary-empty">
+                    No conversation selected
                 </div>
             </div>
         </div>
 
-        <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
+        <div class="sidebar-section">
+            <div class="section-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span data-i18n="attendant-smart-replies">Smart Replies</span>
+            </div>
+            <div id="suggestedReplies" aria-live="polite"></div>
+        </div>
+
+        <div class="sidebar-section" id="customerDetails" hidden>
+            <div class="section-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span data-i18n="attendant-customer-details">Customer Details</span>
+            </div>
+            <div class="customer-detail-item">
+                <div class="detail-label" data-i18n="attendant-customer-email">Email</div>
+                <div class="detail-value" id="detailEmail" aria-live="polite">—</div>
+            </div>
+            <div class="customer-detail-item">
+                <div class="detail-label" data-i18n="attendant-customer-phone">Phone</div>
+                <div class="detail-value" id="detailPhone" aria-live="polite">—</div>
+            </div>
+            <div class="customer-detail-item">
+                <div class="detail-label" data-i18n="attendant-customer-tags">Tags</div>
+                <div class="tags-container" id="detailTags" aria-live="polite"></div>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="section-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span data-i18n="attendant-history">Previous Conversations</span>
+            </div>
+            <div id="conversationHistory" aria-live="polite" data-i18n="attendant-history-empty">
+                Select a customer to view their history
+            </div>
+        </div>
+    </aside>
+</div>
+
+<div class="modal-overlay" id="transferModal" role="dialog" aria-modal="true" aria-labelledby="transferModalTitle">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="transferModalTitle" data-i18n="attendant-transfer-title">Transfer Conversation</h3>
+            <button type="button" class="modal-close" id="transferClose" data-i18n-aria-label="action-close" data-i18n-title="action-close" aria-label="Close">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <span class="form-label" data-i18n="attendant-transfer-to">Transfer to</span>
+                <div class="attendant-list" id="attendantList" role="list"></div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="transferReason" data-i18n="attendant-transfer-reason">Reason (optional)</label>
+                <input type="text" class="form-input" id="transferReason" data-i18n-placeholder="attendant-placeholder-transfer-reason" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="action-btn" id="transferCancel" data-i18n="attendant-transfer-cancel">Cancel</button>
+            <button type="button" class="action-btn primary" id="transferConfirm" data-i18n="attendant-transfer-confirm">Transfer</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/attendant/attendant-templates.js?v=1"></script>
-<script src="/suite/attendant/attendant-state.js?v=1"></script>
-<script src="/suite/attendant/attendant-events/01_init_queue.js?v=1"></script>
-<script src="/suite/attendant/attendant-events/02_chat_transfer.js?v=1"></script>
-<script src="/suite/attendant/attendant-transfer.js?v=1"></script>
-<script src="/suite/attendant/attendant-websocket.js?v=1"></script>
-<script src="/suite/attendant/attendant-emoji.js?v=1"></script>
-<script src="/suite/attendant/attendant-queue-drawer.js?v=1"></script>
+
+<script src="/suite/attendant/attendant-templates.js?v=2"></script>
+<script src="/suite/attendant/attendant-state.js?v=3"></script>
+<script src="/suite/attendant/attendant-events/00_join.js?v=2"></script>
+<script src="/suite/attendant/attendant-events/03_queue_render.js?v=2"></script>
+<script src="/suite/attendant/attendant-events/01_init_queue.js?v=3"></script>
+<script src="/suite/attendant/attendant-events/02_chat_transfer.js?v=2"></script>
+<script src="/suite/attendant/attendant-transfer.js?v=2"></script>
+<script src="/suite/attendant/attendant-websocket.js?v=2"></script>
+<script src="/suite/attendant/attendant-emoji.js?v=2"></script>
+<script src="/suite/attendant/attendant-queue-drawer.js?v=2"></script>

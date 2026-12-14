@@ -104,8 +104,12 @@ async function emptyTrash() {
     });
     if (!ok) return;
     try {
-        await apiRequest("/trash/empty", { method: "POST", body: JSON.stringify({ scope: currentScope }) });
-        showNotification("Trash emptied", "success");
+        const result = await apiRequest("/trash/empty", { method: "POST", body: JSON.stringify({ scope: currentScope }) });
+        if (result && result.failed) {
+            showNotification(gbT("recycle-empty-partial", "{count} item(s) could not be deleted and remain in the Recycle Bin.", { count: result.failed }), "warning");
+        } else {
+            showNotification("Trash emptied", "success");
+        }
         loadTrashFiles();
     } catch (err) {
         showNotification("Empty trash failed: " + humanizeError(err.message), "error");

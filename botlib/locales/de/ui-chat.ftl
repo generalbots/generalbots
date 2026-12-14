@@ -182,6 +182,14 @@ chat-empty-title = Beginnen Sie das Gespräch
 chat-empty-desc = Schreiben Sie unten eine Nachricht oder wählen Sie einen Vorschlag des Bots.
 chat-empty-action = Erste Nachricht schreiben
 
+chat-empty-plan = Ziel planen
+chat-plan-goal-title = Ziel planen
+chat-plan-goal-context = Zielplanung
+chat-plan-goal-prompt = Hilf mir, ein Ziel aufzuteilen
+chat-plan-goal-question = Welches Ziel sollen wir aufteilen?
+chat-plan-goal-open = Im Chat planen
+chat-plan-goal-unavailable = Die Zielplanung ist im Chat derzeit nicht verfügbar. Dein Entwurf wurde beibehalten.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -538,3 +546,30 @@ chat-drive-parity-copy-link = Link kopieren
 chat-oauth-connected = Anbieter erfolgreich verbunden.
 chat-oauth-not-completed = Die Verbindung zum Anbieter wurde nicht abgeschlossen.
 chat-oauth-retry = Erneut versuchen
+
+# #3465 — aktive Auswahl an den Chat übergeben, ohne zu senden oder den Entwurf zu verlieren
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Kontext entfernen
+selection-context-announce = Kontext hinzugefügt: { $title }. Dein Entwurf bleibt erhalten.
+selection-context-cleared = Kontext entfernt.
+selection-prefill-line = [Kontext: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = Text
+selection-type-item = Element
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = Dazu fragen
+chat-ask-about-context = Über {author}: „{excerpt}“
+chat-ask-about-unavailable = Diese Nachricht ist nicht mehr verfügbar.
+chat-ask-about-audience = Zielgruppe: {audience}
+chat-ask-about-jump = Zur Nachricht springen
+chat-ask-about-remove = Zitat entfernen
+chat-ask-about-insert = Frage einfügen
+chat-ask-about-removed = Zitat entfernt.
+chat-ask-about-added = Zitat hinzugefügt. Ihr Entwurf bleibt erhalten.
+chat-ask-about-reply = Antwortzitat hinzugefügt. Ihr Entwurf bleibt erhalten.
+chat-ask-about-question = Was bedeutet diese Nachricht?
+chat-reply = Antworten
+chat-you = Sie
+chat-assistant = Assistent
+chat-this-conversation = Diese Unterhaltung
+chat-message = Nachricht

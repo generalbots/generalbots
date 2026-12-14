@@ -140,10 +140,7 @@ pub fn email_from_claims(headers: &HeaderMap) -> Option<String> {
 /// (users → user_organizations → branches) when no server-minted claim and no
 /// XRM contact row are available. Returns `None` when the user has no verified
 /// binding — callers then fall back to their crate-level default context.
-pub fn branch_from_user_binding(
-    conn: &mut diesel::PgConnection,
-    email: &str,
-) -> Option<Uuid> {
+pub fn branch_from_user_binding(conn: &mut diesel::PgConnection, email: &str) -> Option<Uuid> {
     use diesel::prelude::*;
     #[derive(diesel::QueryableByName)]
     struct UserRow {
@@ -201,7 +198,10 @@ mod tenant_claim_tests {
 
     fn headers(auth: &str) -> HeaderMap {
         let mut map = HeaderMap::new();
-        map.insert("authorization", HeaderValue::from_str(auth).expect("header"));
+        map.insert(
+            "authorization",
+            HeaderValue::from_str(auth).expect("header"),
+        );
         map
     }
 

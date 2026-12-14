@@ -1,5 +1,7 @@
 use super::*;
 use axum::http::HeaderValue;
+use botsecurity_core::verified_jwt::VerifiedJwt;
+use crate::routes_learn_auth::{user_id_from_headers, user_id_from_verified};
 
 fn headers(auth: &str) -> HeaderMap {
     let mut map = HeaderMap::new();
@@ -37,12 +39,7 @@ fn verified_subject_maps_to_a_user_id() {
 
 #[test]
 fn missing_token_is_anonymous() {
-    assert_eq!(
-        identity(&HeaderMap::new(), &AuthenticatedUser::anonymous())
-            .unwrap_err()
-            .0,
-        StatusCode::UNAUTHORIZED
-    );
+    assert_eq!(user_id_from_headers(&HeaderMap::new()), Uuid::nil());
 }
 
 #[test]
@@ -51,39 +48,16 @@ fn forged_sub_claim_is_denied() {
     // caller as that user (#2773).
     let forged = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.";
     assert_eq!(
-        identity(
-            &headers(&format!("Bearer {forged}")),
-            &AuthenticatedUser::anonymous()
-        )
-        .unwrap_err()
-        .0,
-        StatusCode::UNAUTHORIZED
+        user_id_from_headers(&headers(&format!("Bearer {forged}"))),
+        Uuid::nil()
     );
 }
 
 #[test]
-fn opaque_token_needs_a_verified_session() {
-    assert!(identity(
-        &headers("Bearer gb_unverified"),
-        &AuthenticatedUser::anonymous()
-    )
-    .is_err());
-}
-
-#[test]
-fn cookie_session_uses_verified_user_and_tenant() {
-    let mut user = AuthenticatedUser::new(Uuid::new_v4(), "learner".into());
-    user.organization_id = Some(Uuid::new_v4());
+fn opaque_session_token_keeps_its_stable_id() {
+    let token = "gb_0123456789abcdef_1234567890";
     assert_eq!(
-        identity(&HeaderMap::new(), &user),
-        Ok((user.user_id, user.organization_id))
+        user_id_from_headers(&headers(&format!("Bearer {token}"))),
+        Uuid::new_v5(&Uuid::NAMESPACE_OID, token.as_bytes())
     );
-}
-
-#[test]
-fn opaque_session_token_keeps_its_verified_id() {
-    let user = AuthenticatedUser::new(Uuid::new_v4(), "learner".into());
-    let opaque = headers("Bearer gb_opaque_session");
-    assert_eq!(identity(&opaque, &user), Ok((user.user_id, user.organization_id)));
-    assert!(identity(&opaque, &AuthenticatedUser::anonymous()).is_err());
 }

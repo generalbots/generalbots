@@ -182,6 +182,14 @@ chat-empty-title = Commencez la conversation
 chat-empty-desc = Saisissez un message ci-dessous ou choisissez une suggestion proposée par le bot.
 chat-empty-action = Écrire le premier message
 
+chat-empty-plan = Planifier un objectif
+chat-plan-goal-title = Planifier un objectif
+chat-plan-goal-context = Planification d'objectif
+chat-plan-goal-prompt = Aidez-moi à décomposer un objectif
+chat-plan-goal-question = Quel objectif devons-nous décomposer ?
+chat-plan-goal-open = Planifier dans Chat
+chat-plan-goal-unavailable = La planification d'objectif n'est pas disponible dans Chat pour le moment. Votre brouillon a été conservé.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -538,3 +546,30 @@ chat-drive-parity-copy-link = Copier le lien
 chat-oauth-connected = Fournisseur connecté avec succès.
 chat-oauth-not-completed = La connexion au fournisseur n'a pas été terminée.
 chat-oauth-retry = Réessayer
+
+# #3465 — sélection active transmise au chat sans envoi ni perte du brouillon
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Retirer le contexte
+selection-context-announce = Contexte ajouté : { $title }. Votre brouillon est conservé.
+selection-context-cleared = Contexte retiré.
+selection-prefill-line = [Contexte : { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = texte
+selection-type-item = élément
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = Demander à propos
+chat-ask-about-context = À propos de {author} : « {excerpt} »
+chat-ask-about-unavailable = Ce message n’est plus disponible.
+chat-ask-about-audience = Audience : {audience}
+chat-ask-about-jump = Revenir au message
+chat-ask-about-remove = Retirer la citation
+chat-ask-about-insert = Insérer la question
+chat-ask-about-removed = Citation retirée.
+chat-ask-about-added = Citation ajoutée. Votre brouillon a été conservé.
+chat-ask-about-reply = Citation de réponse ajoutée. Votre brouillon a été conservé.
+chat-ask-about-question = Que signifie ce message ?
+chat-reply = Répondre
+chat-you = Vous
+chat-assistant = Assistant
+chat-this-conversation = Cette conversation
+chat-message = message

@@ -152,10 +152,11 @@ fn resolve_doc_role(
 
     let rows = match sql_query(
         "SELECT role FROM resource_permissions \
-         WHERE resource_type = 'docs' AND resource_id = $1 AND grantee_type = 'user' \
+         WHERE resource_type = 'docs' AND resource_id = $1 \
+           AND lower(btrim(grantee_type)) = 'user' \
            AND (lower(btrim(grantee_id)) = lower(btrim($2)) \
                 OR lower(btrim(grantee_id)) = lower(btrim($3))) \
-         ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
+         ORDER BY CASE lower(btrim(role)) WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
     )
     .bind::<Text, _>(doc_id)
     .bind::<Text, _>(user_id)
@@ -169,7 +170,7 @@ fn resolve_doc_role(
         }
     };
     if let Some(row) = rows.into_iter().next() {
-        return Some(row.role);
+        return Some(row.role.trim().to_ascii_lowercase());
     }
 
     let domain = match user_name.split_once('@') {
@@ -179,7 +180,8 @@ fn resolve_doc_role(
     let with_at = format!("@{domain}");
     match sql_query(
         "SELECT role FROM resource_permissions \
-         WHERE resource_type = 'docs' AND resource_id = $1 AND grantee_type = 'domain' \
+         WHERE resource_type = 'docs' AND resource_id = $1 \
+           AND lower(btrim(grantee_type)) = 'domain' \
            AND (lower(btrim(grantee_id)) = lower(btrim($2)) \
                 OR lower(btrim(grantee_id)) = lower(btrim($3))) LIMIT 1",
     )
@@ -188,7 +190,10 @@ fn resolve_doc_role(
     .bind::<Text, _>(&with_at)
     .load::<RoleRow>(&mut conn)
     {
-        Ok(rows) => rows.into_iter().next().map(|row| row.role),
+        Ok(rows) => rows
+            .into_iter()
+            .next()
+            .map(|row| row.role.trim().to_ascii_lowercase()),
         Err(_) => {
             log::warn!("docs ws: domain permission lookup failed for document {doc_id}");
             None

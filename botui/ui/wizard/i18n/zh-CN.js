@@ -304,4 +304,9 @@ window.GBWizardLocales["zh-CN"] = {
   "agent.step-image-dl": "Downloading the workspace image",
   "agent.step-image-import": "Importing the workspace image",
   "agent.step-finish": "Finishing",
+  "model.locked": "Selected and locked during setup.",
+  "agent.state-failed": "the installation stopped with an error",
+  "agent.state-paused": "the installation was paused",
+  "agent.state-stalled": "the installation stopped making progress",
+  "install.comp.unknown": "Component",
 };

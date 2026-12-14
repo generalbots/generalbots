@@ -979,3 +979,167 @@ hr-review-reason-required = Add a reason before saving.
 hr-review-vacancy-required = Choose a vacancy to advance this candidate.
 hr-review-saved = Review saved.
 hr-review-failed = Could not save the review.
+
+# #3376 — Message Templates moved into Campaigns.
+templates-edit = Edit Template
+templates-save-changes = Save Changes
+templates-use-in-campaign = Use in campaign
+templates-loading = Loading templates…
+templates-load-failed = Could not load message templates. Check your connection and try again.
+templates-no-match = No templates match this filter or search.
+templates-clear-search-hint = Clear the search or pick another channel.
+templates-name-required = Template name is required
+templates-saving = Saving…
+templates-save-failed = Could not save the template: { $reason }
+templates-delete-failed = Could not delete the template: { $reason }
+templates-delete-confirm = Delete this template?
+templates-copy-suffix = (Copy)
+templates-duplicate-failed = Could not duplicate the template: { $reason }
+templates-invalid-json = Invalid JSON file
+templates-import-failed = Could not import the file: { $reason }
+templates-body-label = Body
+templates-variable-hint = Use {{variable}} for personalization
+templates-unnamed = Unnamed
+templates-moved-to-campaigns = Message Templates moved into Campaigns.
+templates-open-in-campaigns = Open in Campaigns
+templates-channel-email = Email
+templates-channel-whatsapp = WhatsApp
+templates-channel-social = Social
+templates-empty-catalog = No message templates yet — create your first one.
+templates-unknown-variable = [variable]
+
+# #3614 — impact preview before a template edit reaches scheduled messages.
+templates-impact-title = Scheduled messages affected
+templates-impact-summary = { $count } scheduled message(s) still use this template. Saving the change updates what they will send.
+templates-impact-checking = Checking affected scheduled messages…
+templates-impact-failed = Could not check affected scheduled messages: { $reason }
+templates-impact-confirm = Save and update { $count } message(s)
+templates-impact-cancel = Keep editing
+templates-impact-unscheduled = No send date set
+templates-impact-status = Status
+templates-impact-channel = Channel
+templates-impact-scheduled-for = Scheduled for
+
+# #3593 — data table names, result count and sort direction
+table-result-count = { $count } results
+table-result-count-one = 1 result
+table-no-results = No results
+table-sort-ascending = Sorted by { $column }, ascending
+table-sort-descending = Sorted by { $column }, descending
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.
+
+# #3474 — campaign audience, validation and contextual Chat.
+campaigns-audience-title = Audience
+campaigns-audience-all = All eligible contacts
+campaigns-audience-all-source = All contacts
+campaigns-audience-eligible = eligible
+campaigns-audience-suppressed = excluded by consent
+campaigns-audience-sample = Recipient preview
+campaigns-audience-pick-list = Pick a list to calculate exclusions exactly.
+campaigns-audience-calculating = Calculating audience…
+campaigns-audience-ready = Eligibility recalculated: {eligible} eligible, {excluded} suppressed.
+campaigns-audience-denied = Not authorized to preview this audience. Scheduling stays blocked.
+campaigns-audience-unavailable = Audience preview is unavailable. Scheduling stays blocked until it returns.
+campaigns-audience-load-failed = Lists are unavailable. Audience counts cannot be shown.
+campaigns-audience-no-matches = No eligible recipients match this audience.
+campaigns-validation-content = Add message content before scheduling.
+campaigns-validation-denied = Audience preview was denied; scheduling is not allowed.
+campaigns-validation-unavailable = Audience eligibility could not be verified; scheduling is not allowed.
+campaigns-validation-approval = The approval is out of date for this revision.
+campaigns-validation-name = Give the campaign a name before saving.
+campaigns-approval-stale = This revision no longer matches the recorded approval. Request a new review before scheduling.
+campaigns-chat-question = Explain exclusions and suggest a clearer subject.
+campaigns-chat-save-first = Save the campaign once so Chat receives a revision reference.
+campaigns-chat-campaign = Campaign
+campaigns-chat-audience = Audience {eligible} eligible, {excluded} excluded by consent.
+campaigns-saving = Saving…
+campaigns-save-failed = Could not save this campaign: {message}. Your draft is still here.
+campaigns-load-failed = This campaign could not be loaded. The draft is unchanged.
+campaigns-run-confirm = Run this campaign now?
+campaigns-run-started = Campaign is now running.
+campaigns-run-failed = Could not start this campaign: {message}.
+campaigns-publish-desc = Fan-out of {name} ({channel}). Test and live delivery stay separate.
+campaigns-no-lists = No lists
+campaigns-lists-error = Lists unavailable
+campaigns-pick-list = Pick a recipient list.
+campaigns-pick-channel = Pick at least one channel.
+campaigns-live-ack = This is a live delivery, not a test send.
+campaigns-live-note = The campaign editor preview is the only test surface; publishing sends to the selected list.
+campaigns-live-ack-required = Confirm this is a live delivery before publishing.
+campaigns-review-requested = Review requested.
+campaigns-approval-recorded = Approval decision recorded.
+campaigns-delete-confirm = Delete this campaign permanently?
+campaigns-deleted = Campaign deleted.
+campaigns-delete-failed = Failed to delete campaign: {message}
+campaigns-list-created = List created.
+campaigns-list-deleted = List deleted.
+campaigns-delete-list-hint = Confirm from the desktop shell.
+campaigns-preview-subject-empty = Subject not set
+campaigns-preview-message-empty = Your message will appear here
+campaigns-preview-caption-empty = Your caption will appear here
+campaigns-preview-post-empty = Your post will appear here
+campaigns-preview-sms-empty = Your SMS message will appear here
+campaigns-preview-brand = @your.brand
+campaigns-preview-page = Your Page
+campaigns-preview-generated-image = Generated image
+campaigns-sms-chars = characters
+campaigns-sms-split = characters — will be split
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.
+campaigns-image-need-prompt = Describe the image first.
+campaigns-image-applied = Image generated — it is applied to the {channel} preview automatically.
+campaigns-image-regenerate-prompt = New prompt for this image (regenerate)?
+campaigns-ai-need-input = Describe your goal and audience first.
+campaigns-ai-draft-ready = AI draft ready — check subject and body, then save.
+campaigns-instagram-scheduled = Instagram campaign scheduled (AI content pipeline).
+campaigns-instagram-failed = Instagram campaign failed: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = Live preview
+templates-sample-values = Synthetic values — nothing is sent
+templates-insert-at-caret = Insert at the cursor
+templates-ask = Ask why
+templates-ask-question = Suggest a shorter version preserving all variables.
+templates-unresolved = Unresolved fields: {fields}
+templates-missing-count = {count} unresolved
+templates-dirty = Unsaved changes
+templates-revision = Revision {revision}
+templates-preview-empty = Nothing to preview yet.
+templates-context-revision = Revision: {revision}
+templates-context-unresolved = Unresolved fields: {fields}
+templates-context-body = Current body: {body}
+templates-access = You no longer have access to this template.
+templates-import-title = Import
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

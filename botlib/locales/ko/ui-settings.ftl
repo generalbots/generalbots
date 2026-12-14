@@ -1360,3 +1360,6 @@ settings-password-error-generic = 비밀번호를 변경하지 못했습니다. 
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 settings-profile-saved = 프로필이 업데이트되었습니다
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+settings-theme-default = default

@@ -259,9 +259,62 @@ pub struct MatchPayload {
     pub platform_id: Uuid,
 }
 
+pub async fn list_manual_matches(
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    storage::ensure_schema_sync()?;
+    let branch = resolve_branch(&headers)?;
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)] bank_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)] platform_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT id, bank_id, platform_id, created_at \
+         FROM banking_reconcile_matches WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    Ok(Json(serde_json::json!({
+        "items": rows.into_iter().map(|r| serde_json::json!({
+            "id": r.id,
+            "bank_id": r.bank_id,
+            "platform_id": r.platform_id,
+            "created_at": r.created_at,
+        })).collect::<Vec<_>>()
+    })))
+}
+
 pub async fn manual_match(
+    headers: HeaderMap,
     Json(payload): Json<MatchPayload>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    storage::ensure_schema_sync()?;
+    let branch = resolve_branch(&headers)?;
+    if payload.bank_id == payload.platform_id {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "A statement line cannot be matched to itself".to_string(),
+        ));
+    }
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    // Idempotent: a retry after a lost response records the same pair once.
+    diesel::sql_query(
+        "INSERT INTO banking_reconcile_matches (id, bank_id, platform_id, branch_id) \
+         VALUES ($1, $2, $3, $4) ON CONFLICT (branch_id, bank_id, platform_id) DO NOTHING",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+    .bind::<diesel::sql_types::Uuid, _>(payload.bank_id)
+    .bind::<diesel::sql_types::Uuid, _>(payload.platform_id)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
     Ok(Json(serde_json::json!({
         "success": true,
         "bank_id": payload.bank_id,

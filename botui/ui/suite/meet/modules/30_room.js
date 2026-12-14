@@ -16,12 +16,32 @@
 
         state.iceServers = await fetchIceServers();
 
-        try {
-            state.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        var handed = state.handoffStream;
+        state.handoffStream = null;
+        if (handed) {
+            state.localStream = handed;
+        } else if (state.limitedMedia) {
+            state.localStream = null;
+        } else {
+            var chosen = state.devicePrefs || {};
+            var constraints = {
+                audio: chosen.audioId ? { deviceId: { exact: chosen.audioId } } : true,
+                video: chosen.videoId ? { deviceId: { exact: chosen.videoId } } : true
+            };
+            try {
+                state.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+            } catch (err) {
+                state.localStream = null;
+                var statusNode = document.getElementById('connection-status');
+                if (statusNode && window.gbT) {
+                    statusNode.textContent = window.gbT('meet-device-limited-joined',
+                        'Joined with limited audio and video');
+                }
+            }
+        }
+        if (state.localStream) {
             var localVideo = document.getElementById('local-video');
             if (localVideo) localVideo.srcObject = state.localStream;
-        } catch (err) {
-            console.error('Failed to get media:', err);
         }
 
         var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -129,6 +149,9 @@
             state.localStream.getTracks().forEach(function(track) { track.stop(); });
             state.localStream = null;
         }
+        var localTile = document.getElementById('local-video');
+        if (localTile) localTile.srcObject = null;
+        state.limitedMedia = false;
 
         if (state.screenStream) {
             state.screenStream.getTracks().forEach(function(track) { track.stop(); });
@@ -159,6 +182,8 @@
         var participant = (nameEl && nameEl.value ? nameEl.value.trim() : '') || 'Guest';
         var hidden = document.getElementById('room-id-input');
         if (hidden && roomId) hidden.value = roomId;
+        // #3377 — keep the embedded Minutes panel bound to the meeting room.
+        if (window.loadMeetMinutes) window.loadMeetMinutes();
         var label = document.getElementById('room-id');
         if (label && roomId) label.textContent = window.gbT ? window.gbT('meet-room-label', 'Room: { $name }', { name: roomId }) : 'Room: ' + roomId;
         var socket = window._meetState.signalingSocket;

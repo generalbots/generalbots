@@ -4,7 +4,7 @@ pub(crate) use diesel::prelude::*;
 pub(crate) use serde::Deserialize;
 pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
-pub(crate) use crate::{scoped_ticket, support_tickets, tenant_branch, ticket_comments, SupportTicket, TicketComment, TicketsState};
+pub(crate) use crate::{scoped_ticket, support_tickets, tenant_branch, ticket_comments, ticket_sla_policies, SupportTicket, TicketComment, TicketsState};
 
 #[derive(Debug, Deserialize)]
 pub struct StatusQuery {
@@ -30,12 +30,16 @@ mod handle_tickets_cards;
 mod handle_stats_by_status;
 mod handle_ai_suggest;
 mod stats_helpers;
+mod sla_queue;
+mod reply;
 
 pub use html_escape::*;
 use handle_tickets_cards::*;
 use handle_stats_by_status::*;
 use handle_ai_suggest::*;
 use stats_helpers::*;
+use sla_queue::*;
+use reply::*;
 
 #[cfg(test)]
 #[path = "html_escape_tests.rs"]

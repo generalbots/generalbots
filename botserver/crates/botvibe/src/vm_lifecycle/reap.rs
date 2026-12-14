@@ -5,7 +5,8 @@ use super::*;
 /// Containers already reported missing by the prod-VM guard. The guard runs on
 /// a timer, so without this it repeats the same warning for the same rows on
 /// every cycle; the warning is emitted once per missing container instead.
-pub(crate) fn missing_container_reports() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+pub(crate) fn missing_container_reports(
+) -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static REPORTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
         std::sync::OnceLock::new();
     REPORTS.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
@@ -319,7 +320,9 @@ impl VmLifecycle {
                 // Idle: stop the container, keep the record and its disks.
                 match self.stop(vm.id) {
                     Ok(_) => reaped.push(format!("{} (idle, stopped)", vm.container_name)),
-                    Err(e) => log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name),
+                    Err(e) => {
+                        log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name)
+                    }
                 }
             }
         }

@@ -1,8 +1,9 @@
 # Compliance API 🟡 BETA
 
-> **Compliance records behind the Compliance app: checks, issues, the audit
-> trail, training, risks, the aggregate report, frameworks/controls/evidence,
-> the legacy dashboard fragments, a scan trigger and a CSV export.**
+> **Compliance records: checks, issues, the audit trail, training, risks, the
+> aggregate report, frameworks/controls/evidence, dashboard fragments, a scan
+> trigger and a CSV export. The standalone Compliance app was retired; the
+> records and the API remain for the server features that use them.**
 
 The crate is `botserver/crates/botcompliance/`. There are three route tables,
 all mounted together by the `compliance` feature
@@ -10,9 +11,9 @@ all mounted together by the `compliance` feature
 
 | Surface | Route table |
 |---|---|
-| JSON API | `botcompliance/src/lib.rs:86-114` (21 route entries, 28 method/path pairs) |
+| JSON API | `botcompliance/src/lib.rs:93-137` (28 route entries, 47 method/path pairs) |
 | Dashboard fragments, scan, export | `botcompliance/src/dashboard/mod.rs:36-45` (7 routes) |
-| Server-rendered pages | `botcompliance/src/ui/handle_compliance_framework_page.rs:230-235` |
+| Legacy `/suite/compliance` page redirect | `botcompliance/src/ui/handle_compliance_dashboard_page.rs` |
 
 ## Table of Contents
 
@@ -22,19 +23,20 @@ all mounted together by the `compliance` feature
 - [Issues — `/api/compliance/issues`](#issues--apicomplianceissues)
 - [Audit trail — `/api/compliance/audit` and `/audit-log`](#audit-trail--apicomplianceaudit-and-audit-log)
 - [Training — `/api/compliance/training`](#training--apicompliancetraining)
+- [ISO readiness — `/api/compliance/iso/*`](#iso-readiness--apicomplianceiso)
 - [Risks — `/api/compliance/risks`](#risks--apicompliancerisks)
 - [Report — `/api/compliance/report`](#report--apicompliancereport)
 - [Evidence — `/api/compliance/evidence`](#evidence--apicomplianceevidence)
 - [Frameworks, controls and coverage](#frameworks-controls-and-coverage)
 - [Dashboard fragments, scan and export](#dashboard-fragments-scan-and-export)
 - [Status vocabularies do not agree](#status-vocabularies-do-not-agree)
-- [What the Compliance app calls](#what-the-compliance-app-calls)
+- [The retired Compliance app](#the-retired-compliance-app)
 - [Not present](#not-present)
 - [See also](#see-also)
 
 ## Generated reference
 
-[api-compliance](./generated/api-compliance.md) has 61 rows for the 21 route
+[api-compliance](./generated/api-compliance.md) has 47 rows for the 28 route
 entries of the JSON API. The generator enumerates GET/POST/PUT/DELETE for every
 path it finds
 and adds the `:param` spelling for path segments, so most rows do not exist as
@@ -47,9 +49,11 @@ surface; the dashboard and page routes are not in that page at all.
 `rbac_middleware/routes_admin.rs:118-126` registers `/api/compliance/**` for all
 four verbs with an **empty role list**, so any authenticated user passes; a
 regression test pins that non-admin reads stay allowed
-(`rbac_middleware/tests.rs:132-165`). Only one handler adds its own check:
-`POST /api/compliance/audit` refuses everyone except admins, super admins,
-service and bot principals (`handlers/handle_list_audit_logs.rs:49-51,144-148`).
+(`rbac_middleware/tests.rs:132-165`). Handlers add their own checks where the
+data is sensitive: `POST /api/compliance/audit` refuses everyone except admins,
+super admins, service and bot principals
+(`handlers/handle_list_audit_logs.rs:49-51,144-148`), and the ISO audit, review
+and readiness routes are admin-only (`handlers/iso.rs`).
 
 Every table is branch-scoped. Reads and writes resolve the branch from the
 server-minted JWT claims and fall back to the default bot's branch when the
@@ -129,10 +133,13 @@ due_date, assigned_to, status}` (`types/mod.rs:130-140`). `severity` is
 `status: "open"` and `org_id`/`bot_id` nil (`handle_list_checks.rs:221-264`).
 
 `PUT` accepts `severity`, `title`, `description`, `remediation`, `due_date`,
-`assigned_to` and `status`. Setting `status: "resolved"` also writes
-`resolved_at`; `resolved_by` is never set, and `resolution_notes` is accepted by
-the request struct but never stored (`handle_list_checks.rs:265-321`). An id
-from another branch answers `404`.
+`assigned_to` and `status`. Setting `status: "resolved"` or `"closed"` writes
+`resolved_at`, binds `resolved_by` to the authenticated principal and stores the
+request's `resolution_notes`; the request cannot choose the verifier. The ISO
+10.2 gate rejects a closure without non-empty resolution notes and rejects a
+verifier who is the issue's assignee (`400`), so an issue cannot be closed by the
+person who owns it. An id from another branch answers `404`
+(`handle_list_checks.rs:271-341`).
 
 ## Audit trail — `/api/compliance/audit` and `/audit-log`
 
@@ -182,6 +189,55 @@ score, passed, completion_date, valid_until, certificate_url}`
 `completion_date` is always the server clock — there is no `completed_at` input
 (`handle_list_audit_logs.rs:192-244`). There is no update or delete route, and
 no link from a record to a course, an enrollment or an assignee email.
+
+## ISO readiness — `/api/compliance/iso/*`
+
+The ISO records reuse the existing tables instead of adding a disconnected
+store: internal audits and management reviews are `compliance_checks` rows with
+`check_type = iso_internal_audit` or `iso_management_review`, and corrective
+actions are the `compliance_issues` rows. The branch scope and the audit trail
+therefore stay identical to the rest of the compliance API.
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/compliance/iso/audits` | — | Array of `InternalAudit` |
+| POST | `/api/compliance/iso/audits` | `{title, scope, auditor_id, auditee_owner_id, planned_date}` | The created audit |
+| POST | `/api/compliance/iso/audits/:audit_id/complete` | `{conclusion, performed_at?}` | The completed audit |
+| GET | `/api/compliance/iso/reviews` | — | Array of `ManagementReview` |
+| POST | `/api/compliance/iso/reviews` | `{planned_date, chair_id}` | The planned review |
+| POST | `/api/compliance/iso/reviews/:review_id/complete` | `{inputs, decisions, held_at?}` | The completed review |
+| GET | `/api/compliance/iso/readiness` | — | `ReadinessReport` |
+| GET | `/api/compliance/iso/competence/:user_id` | UUID | `CompetenceReport` |
+| POST | `/api/compliance/iso/handover/check` | `HandoverRequest` | `HandoverDecision` |
+
+An audit completes only when the auditor is not the owner of the audited area
+and a conclusion is supplied. A management review completes only with a chair,
+all five ISO 9.3 inputs (`audit_results`, `corrective_action_status`,
+`risk_status`, `objectives`, `interested_parties`) and at least one decision.
+Reading the audit/review lists and the readiness report, and creating audit or
+review records, is restricted to administrators; completion is also allowed for
+the named auditor or chair.
+
+`GET /readiness` aggregates the recorded audits, reviews and corrective actions:
+overdue audits and reviews, open findings, overdue actions and actions still
+waiting for verification become `blockers`, so an empty programme is reported as
+not ready rather than as 100%.
+
+`GET /competence/:user_id` resolves the user's **real RBAC roles** from
+`rbac_user_roles` plus the roles inherited through `rbac_user_groups` →
+`rbac_group_roles` → `rbac_roles`, then compares the seeded role matrix against
+the branch's `compliance_training_records`. A user may read only their own
+report; administrators may read anyone's. Custom roles receive the baseline
+awareness plus role-specific requirement instead of being treated as
+`standard_user`.
+
+`POST /handover/check` is a check, not a stored handover: the role must exist in
+`rbac_roles`, both people must hold it, the incoming owner must accept
+(`accepted_by`), every handover item must be done (access, credential rotation,
+open actions, pending corrective actions, documentation, contacts) and both
+people must be current for the role. The response lists the blocking items and
+missing training; authorized callers are the two people involved or an
+administrator.
 
 ## Risks — `/api/compliance/risks`
 
@@ -312,23 +368,18 @@ This is the most consequential detail in the family:
 
 A scanned row therefore cannot be read back as its stored value:
 `db_check_to_result` falls back to `in_progress` for `pass` and `fail`
-(`storage.rs:200-207`). The dashboard can show `3 / 5` passing while the report
-and the checks tab see five `in_progress` rows.
+(`storage.rs:200-207`). The dashboard fragments can show `3 / 5` passing while
+the report and the checks view see five `in_progress` rows.
 
-## What the Compliance app calls
+## The retired Compliance app
 
-`botui/ui/suite/compliance/compliance.js` reads
-`/api/compliance/checks?limit=200`, `/frameworks`, `/frameworks/:id`,
-`/issues`, `/audit-log`, `/risks`, `/training`, and posts `/checks/:id/run`,
-`/issues`, `/issues/:id`, `/training`, `/frameworks`, `/scan`. Four of those
-calls do not match the request structs:
-
-| Call | Mismatch |
-|---|---|
-| `POST /issues` sends `assignee` (free text) and `status` | `CreateIssueRequest` has no `assignee`; assignment needs `assigned_to` as a UUID. The unknown fields are ignored, so the issue is created unassigned. |
-| `POST /training` sends `{title, assignee, due_date, status}` | The required `user_id`, `training_type`, `training_name` and `passed` are missing, so axum rejects the body before the handler runs. |
-| `PUT /issues/:id` sends `{status}` | Accepted; `resolution_notes` is never sent and would be dropped. |
-| Framework detail opened from the dashboard cards | The cards call `openFramework('iso27001')` etc.; the HTML route resolves by `name` or `framework_key`, so a framework created as "ISO 27001" (key `iso_27001`) does not match `iso27001`. |
+The standalone app was removed (#3432, #3517). It had no real control or
+evidence data of its own; its score cards and `POST /scan` action were the
+surface that failed. A saved `/compliance` or `/suite/compliance` link now
+redirects to **Settings › Administration**, where the audit log and the
+administrator tools that consume these records are readable. No script under
+`botui/ui/suite/compliance/` exists any more; do not document calls as if it
+did.
 
 ## Not present
 
@@ -336,8 +387,8 @@ calls do not match the request structs:
 |---|---|
 | ISO 27001 / SOC 2 control catalogues, seeded controls, clause text | No seed and no table of clauses; a framework starts empty. |
 | Per-domain or per-control scoring, maturity levels, `compliance_admin` role | Not implemented; access is any authenticated user, with the audit-log POST as the only role check. |
-| Check scheduling, frequencies, due dates, owners | No columns and no scheduler. |
-| Issue comments, attachments, SLA timers, resolution notes | No storage; `resolution_notes` is dropped. |
+| Check scheduling, frequencies, due dates, owners | Audits and reviews have planned dates and are flagged overdue, but nothing runs a scheduler. |
+| Issue comments, attachments, SLA timers | No storage; resolution notes are stored and enforced by the closure gate. |
 | Training enrollment, assignment, completion webhooks | None; only record creation and listing. |
 | Evidence upload storage, file download, retention | The multipart route stores nothing; `file_path` is a string the caller supplies. |
 | PDF report, CSV report of issues/audit, scheduled reports | The report is JSON; the only CSV is the checks export and the framework scorecard. |

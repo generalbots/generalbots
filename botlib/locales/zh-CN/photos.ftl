@@ -81,3 +81,21 @@ photos-wallpaper-mint = 薄荷
 photos-wallpaper-graphite = 石墨
 photos-wallpaper-nebula = 星云
 photos-wallpaper-coral = 珊瑚
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = 桌面预览
+photos-lb-tools = 壁纸适配和位置
+photos-lb-position = 位置
+photos-lb-center = 居中
+photos-lb-top = 顶部
+photos-lb-bottom = 底部
+photos-lb-left = 左侧
+photos-lb-right = 右侧
+photos-lb-preview-hint = 仅为预览。在你选择“设为背景”之前，桌面不会改变。
+photos-lb-applied = 背景已应用。源图像未被更改。
+photos-wallpaper-fill = 填充
+photos-wallpaper-undone = 已恢复之前的背景。
+photos-wallpaper-photo-applied = 你的照片现在已成为桌面背景。
+photos-wallpaper-photo-missing = 你保存的照片不可用。请选择其他图片。

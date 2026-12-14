@@ -91,6 +91,12 @@
         }
     };
 
+    RDPAdapter.prototype.releaseKeyboard = function () {
+        if (document.activeElement && typeof document.activeElement.blur === "function") {
+            document.activeElement.blur();
+        }
+    };
+
     RDPAdapter.prototype._emit = function (name, detail) {
         var callbacks = this._listeners[name] || [];
         for (var i = 0; i < callbacks.length; i++) {

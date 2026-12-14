@@ -1,0 +1,387 @@
+/* #3528 — fast scanning, cart correction and checkout recovery.
+ *
+ * Scanning: Enter prefers an exact SKU match (a keyboard-wedge barcode
+ * scanner types the code and presses Enter) and falls back to the first
+ * visible product. Focus returns to the search field so the next scan lands.
+ *
+ * Correction: quantities can be typed, and every cart change can be undone
+ * until the cart is committed or cleared.
+ *
+ * Recovery: the cart survives a reload inside this window. A confirmation
+ * without a response keeps a client_reference that is reused by the status
+ * check and every retry, so the server can never record the same sale twice. */
+(function () {
+    'use strict';
+    var app = window.PosApp;
+    if (!app) return;
+    var KEY = 'gb-pos-cart-recovery';
+    var VERSION = 1;
+    var undo = [];
+    var recording = 0;
+
+    function t(key, fallback, params) {
+        try { return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
+        catch (error) { return fallback; }
+    }
+
+    function cloneCart(cart) {
+        return (cart || []).map(function (item) {
+            return { id: item.id, name: item.name, price: item.price, qty: item.qty };
+        });
+    }
+
+    function newReference() {
+        try {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return window.crypto.randomUUID();
+            }
+        } catch (error) { /* fall through to the local reference */ }
+        return 'pos-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36);
+    }
+
+    function snapshot(target) {
+        if (recording) return;
+        undo.push({ cart: cloneCart(target.state.cart) });
+        if (undo.length > 20) undo.shift();
+        // A changed cart is a new sale: the next confirmation gets a new key.
+        target.state.checkoutReference = null;
+    }
+
+    function mutate(target, work) {
+        snapshot(target);
+        recording += 1;
+        try { return work.call(target); } finally { recording -= 1; }
+    }
+
+    function syncUndo(target) {
+        var button = document.getElementById('pos-undo');
+        if (button) button.disabled = undo.length === 0;
+    }
+
+    function syncConfirm(target) {
+        var button = document.getElementById('pos-confirm');
+        if (!button || target.state.submitting) return;
+        button.textContent = target.state.pendingOrder
+            ? t('pos-retry-confirm', 'Check status and retry')
+            : t('pos-confirm-order', 'Confirm order');
+        button.disabled = !target.state.cart.length;
+    }
+
+    function restoredLine(item) {
+        if (!item || typeof item.id !== 'string') return null;
+        var qty = Math.floor(Number(item.qty));
+        if (!Number.isFinite(qty) || qty <= 0) return null;
+        return { id: item.id, name: String(item.name || ''), price: Number(item.price) || 0, qty: qty };
+    }
+
+    app.bindSearch = function () {
+        var input = document.getElementById('posSearch');
+        if (!input) return;
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                input.value = '';
+                this.filterProducts('');
+                return;
+            }
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            this.submitScan();
+        }.bind(this));
+        document.addEventListener('keydown', function (event) {
+            this.handleShortcut(event);
+        }.bind(this));
+        window.setTimeout(function () { input.focus({ preventScroll: true }); }, 60);
+    };
+
+    app.bindChat = function () {
+        var button = document.getElementById('pos-ask-chat');
+        var host = document.getElementById('pos-chat-host');
+        if (!button || !host || !window.GBEntityChat || typeof window.GBEntityChat.attach !== 'function') return;
+        button.addEventListener('click', function () {
+            window.GBEntityChat.attach(host, {
+                id: 'pos',
+                entity: { type: 'app', id: 'pos', name: t('pos-chat-context', 'POS checkout') },
+                context: app.state.cart.length ? t('pos-chat-context', 'POS checkout') : '',
+                question: t('pos-chat-question', 'How do I correct this cart?'),
+                recheck: function () {
+                    return fetch('/api/pos/products', { credentials: 'same-origin' })
+                        .then(function (response) { return response.ok; }).catch(function () { return false; });
+                }
+            });
+            var field = host.querySelector('.gb-entity-question');
+            if (field) field.focus();
+        });
+    };
+
+    app.handleShortcut = function (event) {
+        var target = event.target || {};
+        var tag = String(target.tagName || '').toLowerCase();
+        var role = target.getAttribute ? String(target.getAttribute('role') || '').toLowerCase() : '';
+        var editing = tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+        if (editing) return;
+        var input = document.getElementById('posSearch');
+        if (!input) return;
+        if (event.key === '/' || event.key === 'F2') {
+            event.preventDefault();
+            input.focus();
+            input.select();
+            return;
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            input.value = '';
+            this.filterProducts('');
+            input.focus();
+            return;
+        }
+        // Leave buttons, links and role=button cards to their own Enter/Space
+        // handling; only a scan fired at the page level is redirected here.
+        if (tag === 'button' || tag === 'a' || role === 'button' || role === 'link') return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (String(event.key || '').length !== 1) return;
+        event.preventDefault();
+        input.focus();
+        input.value = String(input.value || '') + event.key;
+        this.filterProducts(input.value);
+    };
+
+    app.submitScan = function () {
+        var input = document.getElementById('posSearch');
+        if (!input) return;
+        var raw = String(input.value || '').trim();
+        if (!raw) return;
+        var needle = raw.toLowerCase();
+        var exact = null;
+        for (var i = 0; i < this.state.products.length; i += 1) {
+            if (String(this.state.products[i].sku || '').toLowerCase() === needle) {
+                exact = this.state.products[i];
+                break;
+            }
+        }
+        if (!exact) exact = this.visibleProducts()[0] || null;
+        if (!exact) {
+            this.announce(t('pos-scan-no-match', 'No product matches {query}.', { query: raw }), 'alert');
+            return;
+        }
+        if ((exact.stock || 0) <= 0) {
+            this.announce(t('pos-out-of-stock', 'Out of stock') + ' — ' + exact.name, 'alert');
+            return;
+        }
+        this.addToCart(exact.id);
+    };
+
+    var baseAdd = app.addToCart;
+    app.addToCart = function (id) {
+        if (this.state.pendingOrder) {
+            this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
+            return;
+        }
+        var product = this.state.products.find(function (item) { return item.id === id; });
+        if (!product || (product.stock || 0) <= 0) return baseAdd.call(this, id);
+        mutate(this, function () { return baseAdd.call(this, id); });
+    };
+
+    var baseRemove = app.removeFromCart;
+    app.removeFromCart = function (id) {
+        if (this.state.pendingOrder) {
+            this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
+            return;
+        }
+        if (!this.state.cart.some(function (item) { return item.id === id; })) return;
+        mutate(this, function () { return baseRemove.call(this, id); });
+    };
+
+    var baseUpdate = app.updateQty;
+    app.updateQty = function (id, delta) {
+        if (this.state.pendingOrder) {
+            this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
+            return;
+        }
+        if (!this.state.cart.some(function (item) { return item.id === id; })) return;
+        mutate(this, function () { return baseUpdate.call(this, id, delta); });
+    };
+
+    var baseSetQty = app.setQty;
+    app.setQty = function (id, value) {
+        if (this.state.pendingOrder) {
+            this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
+            return;
+        }
+        if (!this.state.cart.some(function (item) { return item.id === id; })) return;
+        mutate(this, function () { return baseSetQty.call(this, id, value); });
+    };
+
+    var baseClear = app.clearCart;
+    app.clearCart = function () {
+        if (this.state.pendingOrder) return baseClear.call(this);
+        mutate(this, function () {
+            this.state.checkoutReference = null;
+            return baseClear.call(this);
+        });
+    };
+
+    app.undoCart = function () {
+        if (this.state.pendingOrder) {
+            this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
+            return;
+        }
+        var previous = undo.pop();
+        if (!previous) return;
+        this.state.cart = cloneCart(previous.cart);
+        this.state.checkoutReference = null;
+        this.renderCart();
+        this.announce(t('pos-undo-done', 'Last cart change undone.'), 'status');
+    };
+
+    var basePayment = app.setPayment;
+    app.setPayment = function (method, el) {
+        var result = basePayment.call(this, method, el);
+        this.persistCart();
+        return result;
+    };
+
+    var baseRender = app.renderCart;
+    app.renderCart = function () {
+        baseRender.call(this);
+        syncUndo(this);
+        syncConfirm(this);
+    };
+
+    var baseBuildOrder = app.buildOrder;
+    app.buildOrder = function () {
+        if (!this.state.checkoutReference) this.state.checkoutReference = newReference();
+        var order = baseBuildOrder.call(this);
+        order.client_reference = this.state.checkoutReference;
+        return order;
+    };
+
+    var baseMarkSold = app.markSold;
+    app.markSold = function (orderId) {
+        undo.length = 0;
+        this.state.checkoutReference = null;
+        baseMarkSold.call(this, orderId);
+    };
+
+    app.checkSaleStatus = async function () {
+        var pending = this.state.pendingOrder;
+        if (!pending || !pending.order) return;
+        var reference = pending.order.client_reference || this.state.checkoutReference;
+        var url = '/api/pos/orders' + (reference ? '?client_reference=' + encodeURIComponent(reference) : '');
+        this.announce(t('pos-checking-sale', 'Checking whether the sale was recorded…'), 'status');
+        try {
+            var data = await this.api(url);
+            var orders = Array.isArray(data) ? data : (data.items || []);
+            var match = reference ? orders.filter(function (order) {
+                return String(order.client_reference || '') === String(reference);
+            })[0] : null;
+            if (!match) {
+                var wanted = Number(pending.order.total);
+                match = orders.filter(function (order) {
+                    var total = Number(order.total);
+                    return Number.isFinite(total) && Math.abs(total - wanted) < 0.005;
+                })[0] || null;
+            }
+            if (match) {
+                this.markSold(match.id);
+                return;
+            }
+            this.state.pendingOrder = null;
+            this.persistCart();
+            this.renderCart();
+            this.announce(t('pos-sale-not-found', 'No sale was found for this cart. You can retry the confirmation.'), 'status');
+        } catch (error) {
+            this.announce(t('pos-check-failed', 'The sale status could not be checked. The cart is preserved.'), 'alert');
+        }
+    };
+
+    app.toggleSampleMode = function () {
+        var button = document.getElementById('pos-sample-toggle');
+        var banner = document.getElementById('pos-sample-banner');
+        var state = document.getElementById('pos-sample-state');
+        if (!this.state.sampleMode) {
+            this.state.sampleBackup = this.state.products.slice();
+            this.state.sampleMode = true;
+            this.state.products = [
+                { id: 'sample-1', sku: 'SAMPLE-1', name: t('pos-sample-example', 'Sample product') + ' 1', price: 9.9, stock: 10, category: 'sample' },
+                { id: 'sample-2', sku: 'SAMPLE-2', name: t('pos-sample-example', 'Sample product') + ' 2', price: 4.5, stock: 5, category: 'sample' }
+            ];
+            this.buildCategories();
+            this.renderProducts();
+            if (button) button.textContent = t('pos-sample-clear', 'Exit sample mode');
+            if (banner) banner.hidden = false;
+            if (state) state.textContent = t('pos-sample-on', 'Sample mode');
+        } else {
+            this.state.sampleMode = false;
+            this.state.products = this.state.sampleBackup || [];
+            this.state.sampleBackup = null;
+            this.state.cart = [];
+            this.buildCategories();
+            this.renderCart();
+            this.renderProducts();
+            if (button) button.textContent = t('pos-sample-on', 'Load sample products');
+            if (banner) banner.hidden = true;
+            if (state) state.textContent = '';
+        }
+    };
+
+    app.persistCart = function () {
+        try {
+            if (!this.state.cart.length && !this.state.pendingOrder) {
+                sessionStorage.removeItem(KEY);
+                return;
+            }
+            sessionStorage.setItem(KEY, JSON.stringify({
+                version: VERSION,
+                cart: this.state.cart,
+                pendingOrder: this.state.pendingOrder,
+                checkoutReference: this.state.checkoutReference || null,
+                paymentMethod: this.state.paymentMethod || 'cash'
+            }));
+        } catch (error) { /* storage unavailable: the in-memory cart still works */ }
+    };
+
+    app.restoreCart = function () {
+        var data;
+        try {
+            data = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+        } catch (error) {
+            return;
+        }
+        if (!data || !Array.isArray(data.cart)) return;
+        var cart = data.cart.map(restoredLine).filter(Boolean);
+        if (cart.length) this.state.cart = cart;
+        if (typeof data.checkoutReference === 'string' && data.checkoutReference) {
+            this.state.checkoutReference = data.checkoutReference;
+        }
+        if (typeof data.paymentMethod === 'string' && data.paymentMethod) {
+            this.state.paymentMethod = data.paymentMethod;
+            var methods = document.querySelectorAll ? document.querySelectorAll('.pos-pay-btn') : [];
+            for (var i = 0; i < methods.length; i += 1) {
+                var method = methods[i].getAttribute ? methods[i].getAttribute('data-method') : '';
+                methods[i].classList.toggle('active', method === this.state.paymentMethod);
+            }
+        }
+        if (data.pendingOrder && data.pendingOrder.order) {
+            this.state.pendingOrder = data.pendingOrder;
+        }
+        if (!this.state.cart.length && !this.state.pendingOrder) return;
+        this.renderCart();
+        if (this.state.pendingOrder) {
+            this.announce(t('pos-pending-restored',
+                'An unconfirmed sale was restored. Check its status before charging again.'), 'alert');
+            var self = this;
+            window.setTimeout(function () { self.checkSaleStatus(); }, 0);
+        } else {
+            this.announce(t('pos-cart-restored', 'Restored the cart from this window.'), 'status');
+        }
+    };
+
+    // pos.js runs `init()` as soon as it executes, before this module loads in
+    // the HTMX fragment. Run the hooks it could not see yet; when init is
+    // deferred, the flag is false and init calls them itself.
+    if (app.initialized) {
+        app.bindSearch();
+        app.bindChat();
+        app.restoreCart();
+    }
+})();

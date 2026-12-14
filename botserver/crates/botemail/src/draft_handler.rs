@@ -1,201 +1,250 @@
-//! Private Mail drafts. Bind both the account and the active branch on every operation.
 use axum::{
-    extract::{Query, State},
-    http::{HeaderMap, StatusCode},
+    extract::{Path, State},
     Json,
 };
-use chrono::{DateTime, Utc};
 use diesel::prelude::*;
+use log::info;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::models::{extract_user_from_session, AppState};
-use crate::schema::{email_drafts as drafts, user_email_accounts as accounts};
+use crate::models::extract_user_from_session;
+use crate::models::AppState;
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct DraftRequest {
-    account_id: Uuid,
-    to: String,
-    cc: Option<String>,
-    bcc: Option<String>,
-    subject: Option<String>,
-    body_html: Option<String>,
-    body_text: Option<String>,
-    draft_id: Option<Uuid>,
-    attachments: Option<Vec<Value>>,
-    updated_at: Option<DateTime<Utc>>,
+    pub account_id: String,
+    pub to: String,
+    pub cc: Option<String>,
+    pub bcc: Option<String>,
+    pub subject: Option<String>,
+    pub body_html: Option<String>,
+    pub body_text: Option<String>,
+    pub draft_id: Option<String>,
+    /// #3483 — unsent files survive close/reopen and a conflict as metadata
+    /// (name, MIME type, size) so the composer can ask for them again.
+    #[serde(default)]
+    pub attachments: Option<serde_json::Value>,
 }
 
-#[derive(Deserialize)]
-pub struct DraftQuery {
-    account_id: Uuid,
-    draft_id: Option<Uuid>,
-}
-
-#[derive(Serialize, Queryable)]
+#[derive(Debug, Serialize)]
 pub struct DraftResponse {
-    id: Uuid,
-    updated_at: DateTime<Utc>,
+    pub id: String,
+    pub updated_at: String,
 }
 
-type ResultJson<T> = Result<Json<T>, StatusCode>;
-
-async fn with_account<T, F>(
-    state: Arc<AppState>,
-    headers: HeaderMap,
-    account: Uuid,
-    operation: F,
-) -> ResultJson<T>
-where
-    T: Send + 'static,
-    F: FnOnce(&mut PgConnection, Uuid, Uuid) -> Result<T, StatusCode> + Send + 'static,
-{
-    let user = extract_user_from_session(&headers).map_err(|_| StatusCode::UNAUTHORIZED)?;
-    if user.is_nil() {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    tokio::task::spawn_blocking(move || {
-        let mut db = state
-            .pool
-            .get()
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        // Marketing contacts do not establish membership in a mail tenant.
-        let branch = botsecurity_core::scope::branch_from_claim(&headers)
-            .or_else(|| {
-                let email = botsecurity_core::scope::email_from_session(&headers)
-                    .or_else(|| botsecurity_core::scope::email_from_jwt(&headers))?;
-                botsecurity_core::tenant::branch_from_user_binding(&mut db, &email)
-            })
-            .filter(|id| !id.is_nil())
-            .ok_or(StatusCode::FORBIDDEN)?;
-        accounts::table
-            .filter(accounts::id.eq(account))
-            .filter(accounts::user_id.eq(user))
-            .filter(accounts::is_active.eq(true))
-            .select(accounts::id)
-            .first::<Uuid>(&mut db)
-            .optional()
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-            .ok_or(StatusCode::NOT_FOUND)?;
-        operation(&mut db, user, branch).map(Json)
-    })
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-}
-
-pub async fn read_drafts(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Query(req): Query<DraftQuery>,
-) -> ResultJson<Value> {
-    with_account(state, headers, req.account_id, move |db, user, branch| {
-        let owned = drafts::table
-            .filter(drafts::user_id.eq(user))
-            .filter(drafts::account_id.eq(req.account_id))
-            .filter(drafts::branch_id.eq(branch));
-        if let Some(id) = req.draft_id {
-            let (to, cc, bcc, subject, body, attachments, updated_at) = owned
-                .filter(drafts::id.eq(id))
-                .select((
-                    drafts::to_address,
-                    drafts::cc_address,
-                    drafts::bcc_address,
-                    drafts::subject,
-                    drafts::body,
-                    drafts::attachments,
-                    drafts::updated_at,
-                ))
-                .first::<(
-                    String,
-                    Option<String>,
-                    Option<String>,
-                    Option<String>,
-                    Option<String>,
-                    Value,
-                    DateTime<Utc>,
-                )>(db)
-                .optional()
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                .ok_or(StatusCode::NOT_FOUND)?;
-            return Ok(
-                json!({"id": id, "to": to, "cc": cc, "bcc": bcc, "subject": subject,
-                "body_html": body, "attachments": attachments, "updated_at": updated_at}),
-            );
-        }
-        let list = owned
-            .select((
-                drafts::id,
-                drafts::subject,
-                drafts::to_address,
-                drafts::updated_at,
-            ))
-            .order(drafts::updated_at.desc())
-            .load::<(Uuid, Option<String>, String, DateTime<Utc>)>(db)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        Ok(Value::Array(list.into_iter().map(|(id, subject, to, updated_at)| {
-            json!({"id": id, "subject": subject, "to": to, "updated_at": updated_at})
-        }).collect()))
-    })
-    .await
+#[derive(QueryableByName)]
+struct TimestampRow {
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    ts: chrono::DateTime<chrono::Utc>,
 }
 
 pub async fn upsert_draft(
     State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
     Json(req): Json<DraftRequest>,
-) -> ResultJson<DraftResponse> {
-    with_account(state, headers, req.account_id, move |db, user, branch| {
-        // Store one canonical rich body. Appending plain text duplicates it on reopen.
-        let body = req.body_html.or(req.body_text).unwrap_or_default();
-        let attachments = req.attachments.map(Value::Array);
-        let changes = (
-            drafts::to_address.eq(req.to),
-            drafts::cc_address.eq(req.cc),
-            drafts::bcc_address.eq(req.bcc),
-            drafts::subject.eq(req.subject),
-            drafts::body.eq(body),
-        );
-        let result = if let Some(id) = req.draft_id {
-            let mut update = diesel::update(
-                drafts::table
-                    .filter(drafts::id.eq(id))
-                    .filter(drafts::user_id.eq(user))
-                    .filter(drafts::account_id.eq(req.account_id))
-                    .filter(drafts::branch_id.eq(branch)),
+) -> Result<Json<DraftResponse>, DraftError> {
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| DraftError("Authentication required".into()))?;
+
+    let account_uuid =
+        Uuid::parse_str(&req.account_id).map_err(|_| DraftError("Invalid account ID".into()))?;
+
+    let body_combined = match (req.body_html.as_deref(), req.body_text.as_deref()) {
+        (Some(html), Some(text)) => format!("<!--html-->{html}\n{text}"),
+        (Some(html), None) => html.to_string(),
+        (None, Some(text)) => text.to_string(),
+        (None, None) => String::new(),
+    };
+    let attachments = req
+        .attachments
+        .clone()
+        .filter(serde_json::Value::is_array)
+        .unwrap_or_else(|| serde_json::json!([]));
+
+    let pool = state.pool.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
+
+        if let Some(ref draft_id_str) = req.draft_id {
+            let draft_uuid = Uuid::parse_str(draft_id_str)
+                .map_err(|_| "Invalid draft ID".to_string())?;
+
+            let affected = diesel::sql_query(
+                "UPDATE email_drafts SET \
+                 to_address = $2, cc_address = $3, bcc_address = $4, \
+                 subject = $5, body = $6, updated_at = NOW(), attachments = $8 \
+                 WHERE id = $1 AND user_id = $7",
             )
-            .set((
-                changes,
-                attachments.map(|a| drafts::attachments.eq(a)),
-                drafts::updated_at.eq(Utc::now()),
-            ))
-            .into_boxed::<diesel::pg::Pg>();
-            if let Some(version) = req.updated_at {
-                update = update.filter(drafts::updated_at.eq(version));
+            .bind::<diesel::sql_types::Uuid, _>(draft_uuid)
+            .bind::<diesel::sql_types::Text, _>(&req.to)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.cc.as_deref())
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.bcc.as_deref())
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.subject.as_deref())
+            .bind::<diesel::sql_types::Text, _>(&body_combined)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::Jsonb, _>(attachments.as_ref())
+            .execute(&mut db)
+            .map_err(|e| format!("Draft update failed: {e}"))?;
+
+            if affected == 0 {
+                return Err("Draft not found or access denied".to_string());
             }
-            update
-                .returning((drafts::id, drafts::updated_at))
-                .get_result::<DraftResponse>(db)
+
+            let row: TimestampRow = diesel::sql_query(
+                "SELECT updated_at FROM email_drafts WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(draft_uuid)
+            .get_result(&mut db)
+            .map_err(|e| format!("Failed to read updated_at: {e}"))?;
+
+            Ok::<_, String>((draft_uuid, row.ts))
         } else {
-            diesel::insert_into(drafts::table)
-                .values((
-                    drafts::id.eq(Uuid::new_v4()),
-                    drafts::user_id.eq(user),
-                    drafts::account_id.eq(req.account_id),
-                    drafts::branch_id.eq(branch),
-                    drafts::attachments.eq(attachments.unwrap_or_else(|| json!([]))),
-                    changes,
-                ))
-                .returning((drafts::id, drafts::updated_at))
-                .get_result::<DraftResponse>(db)
-        };
-        result.map_err(|e| match e {
-            diesel::result::Error::NotFound => StatusCode::CONFLICT,
-            _ => StatusCode::INTERNAL_SERVER_ERROR,
-        })
+            let new_id = Uuid::new_v4();
+
+            diesel::sql_query(
+                "INSERT INTO email_drafts \
+                 (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body, attachments) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(new_id)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::Uuid, _>(account_uuid)
+            .bind::<diesel::sql_types::Text, _>(&req.to)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.cc.as_deref())
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.bcc.as_deref())
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.subject.as_deref())
+            .bind::<diesel::sql_types::Text, _>(&body_combined)
+            .bind::<diesel::sql_types::Jsonb, _>(&attachments)
+            .execute(&mut db)
+            .map_err(|e| format!("Draft insert failed: {e}"))?;
+
+            let row: TimestampRow = diesel::sql_query(
+                "SELECT created_at FROM email_drafts WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(new_id)
+            .get_result(&mut db)
+            .map_err(|e| format!("Failed to read created_at: {e}"))?;
+
+            Ok::<_, String>((new_id, row.ts))
+        }
+    })
+    .await;
+
+    let (id, ts) = result
+        .map_err(|e| DraftError(format!("Task error: {e}")))?
+        .map_err(DraftError)?;
+
+    info!("Draft saved: id={id}");
+    Ok(Json(DraftResponse {
+        id: id.to_string(),
+        updated_at: ts.to_rfc3339(),
+    }))
+}
+
+#[derive(QueryableByName)]
+struct DraftRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    account_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    to_address: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    cc_address: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    bcc_address: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Varchar>)]
+    subject: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    body: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    attachments: Value,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// #3483 — reopens a saved draft. The mailbox is not contacted: the stored
+/// row is the draft, and the caller can keep editing it or send it.
+pub async fn get_draft(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, DraftError> {
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| DraftError("Authentication required".into()))?;
+    let draft_id = Uuid::parse_str(&id).map_err(|_| DraftError("Invalid draft ID".into()))?;
+    let pool = state.pool.clone();
+    let row = tokio::task::spawn_blocking(move || {
+        let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
+        let row: DraftRow = diesel::sql_query(
+            "SELECT id, account_id, to_address, cc_address, bcc_address, subject, body, \
+             attachments, updated_at FROM email_drafts WHERE id = $1 AND user_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(draft_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result(&mut db)
+        .map_err(|_| "Draft not found".to_string())?;
+        Ok::<_, String>(row)
     })
     .await
+    .map_err(|e| DraftError(format!("Task error: {e}")))?
+    .map_err(DraftError)?;
+    Ok(Json(json!({
+        "id": row.id,
+        "account_id": row.account_id,
+        "to": row.to_address,
+        "cc": row.cc_address,
+        "bcc": row.bcc_address,
+        "subject": row.subject,
+        "body": row.body,
+        "attachments": row.attachments,
+        "updated_at": row.updated_at.to_rfc3339(),
+    })))
+}
+
+/// Discards a saved draft. Sending a draft calls this after the message is
+/// accepted, so the Drafts view never keeps a sent copy.
+pub async fn delete_draft(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, DraftError> {
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| DraftError("Authentication required".into()))?;
+    let draft_id = Uuid::parse_str(&id).map_err(|_| DraftError("Invalid draft ID".into()))?;
+    let pool = state.pool.clone();
+    let removed = tokio::task::spawn_blocking(move || {
+        let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
+        diesel::sql_query("DELETE FROM email_drafts WHERE id = $1 AND user_id = $2")
+            .bind::<diesel::sql_types::Uuid, _>(draft_id)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .execute(&mut db)
+            .map_err(|e| format!("Draft delete failed: {e}"))
+    })
+    .await
+    .map_err(|e| DraftError(format!("Task error: {e}")))?
+    .map_err(DraftError)?;
+    if removed == 0 {
+        return Err(DraftError("Draft not found".to_string()));
+    }
+    Ok(Json(json!({ "success": true, "id": draft_id })))
+}
+
+pub struct DraftError(pub String);
+
+impl axum::response::IntoResponse for DraftError {
+    fn into_response(self) -> axum::response::Response {
+        let status = if self.0.contains("Authentication") {
+            axum::http::StatusCode::UNAUTHORIZED
+        } else if self.0.contains("not found") || self.0.contains("Invalid draft ID") {
+            axum::http::StatusCode::NOT_FOUND
+        } else {
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        };
+        (status, self.0).into_response()
+    }
 }
 
 #[cfg(test)]
@@ -204,24 +253,29 @@ mod tests {
 
     #[test]
     fn test_draft_request_defaults() {
-        let req: DraftRequest = serde_json::from_value(json!({
-            "account_id": Uuid::new_v4(), "to": ""
-        }))
-        .expect("partial draft");
+        let req = DraftRequest {
+            account_id: "00000000-0000-0000-0000-000000000001".into(),
+            to: "user@example.com".into(),
+            cc: None,
+            bcc: None,
+            subject: None,
+            body_html: None,
+            body_text: None,
+            draft_id: None,
+            attachments: None,
+        };
         assert!(req.cc.is_none());
         assert!(req.draft_id.is_none());
     }
 
     #[test]
     fn test_body_combined_html_only() {
-        let req: DraftRequest = serde_json::from_value(json!({
-            "account_id": Uuid::new_v4(), "to": "", "body_html": "<p>Hello</p>",
-            "body_text": "Hello"
-        }))
-        .expect("rich draft");
-        assert_eq!(
-            req.body_html.or(req.body_text).as_deref(),
-            Some("<p>Hello</p>")
-        );
+        let html = Some("<p>Hello</p>".to_string());
+        let text: Option<String> = None;
+        let combined = match (html.as_deref(), text.as_deref()) {
+            (Some(h), _) => h.to_string(),
+            _ => String::new(),
+        };
+        assert_eq!(combined, "<p>Hello</p>");
     }
 }

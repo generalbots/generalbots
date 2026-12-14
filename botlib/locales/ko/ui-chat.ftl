@@ -182,6 +182,14 @@ chat-empty-title = 대화를 시작하세요
 chat-empty-desc = 아래에 메시지를 입력하거나 봇이 제안하는 항목을 선택하세요.
 chat-empty-action = 첫 메시지 작성
 
+chat-empty-plan = 목표 계획
+chat-plan-goal-title = 목표 계획
+chat-plan-goal-context = 목표 계획
+chat-plan-goal-prompt = 목표를 구체적인 단계로 나누도록 도와주세요
+chat-plan-goal-question = 어떤 목표를 나눌까요?
+chat-plan-goal-open = Chat에서 계획
+chat-plan-goal-unavailable = 현재 Chat에서 목표 계획을 사용할 수 없습니다. 초안은 유지됩니다.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
@@ -560,3 +568,30 @@ chat-drive-parity-copy-link = 링크 복사
 chat-oauth-connected = 공급자가 성공적으로 연결되었습니다.
 chat-oauth-not-completed = 공급자 연결이 완료되지 않았습니다.
 chat-oauth-retry = 다시 시도
+
+# #3465 — 전송하거나 초안을 잃지 않고 선택 항목을 채팅으로 인계
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = 컨텍스트 제거
+selection-context-announce = 컨텍스트 추가됨: { $title }. 초안은 유지되었습니다.
+selection-context-cleared = 컨텍스트가 제거되었습니다.
+selection-prefill-line = [컨텍스트: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = 텍스트
+selection-type-item = 항목
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = 이 메시지에 대해 물기
+chat-ask-about-context = {author} 관련: “{excerpt}”
+chat-ask-about-unavailable = 이 메시지는 더 이상 사용할 수 없습니다.
+chat-ask-about-audience = 대상: {audience}
+chat-ask-about-jump = 메시지로 돌아가기
+chat-ask-about-remove = 인용 제거
+chat-ask-about-insert = 질문 삽입
+chat-ask-about-removed = 인용을 제거했습니다.
+chat-ask-about-added = 인용을 추가했습니다. 초안은 유지됩니다.
+chat-ask-about-reply = 답장 인용을 추가했습니다. 초안은 유지됩니다.
+chat-ask-about-question = 이 메시지는 무슨 뜻인가요?
+chat-reply = 답장
+chat-you = 나
+chat-assistant = 도우미
+chat-this-conversation = 이 대화
+chat-message = 메시지

@@ -9,6 +9,23 @@
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
+    // #3523 — after an OAuth return the setup guide is the next step, but the
+    // detail panel can only show the connected four-step guide once both the
+    // catalog and the connection list have arrived. Whichever request finishes
+    // last consumes the pending provider, so the panel never renders the
+    // disconnected guide for an account that is already connected.
+    function openAfterOauth(root, state) {
+        if (!state || !state.oauthProvider || state.catalogStatus !== "ready" ||
+            state.connectedStatus !== "ready") {
+            return;
+        }
+        var provider = state.oauthProvider;
+        state.oauthProvider = "";
+        if (typeof namespace.openDetails === "function") {
+            namespace.openDetails(root, provider);
+        }
+    }
+
     function syncStatusButtons(root, state) {
         root.querySelectorAll("[data-status]").forEach(function (button) {
             button.setAttribute("aria-pressed", String(button.dataset.status === state.statusFilter));
@@ -80,6 +97,11 @@
             state.connectors = namespace.normalizeConnections(payload);
             state.connectedStatus = "ready";
             namespace.renderConnected(root);
+            if (state.catalogStatus === "ready") namespace.renderExplore(root);
+            if (state.selectedProviderId && typeof namespace.renderDetails === "function") {
+                namespace.renderDetails(root);
+            }
+            openAfterOauth(root, state);
         } catch (error) {
             if (requestId === state.connectedRequest) {
                 state.connectors = [];
@@ -153,7 +175,12 @@
             announce(root, testFailureMessage(error));
         } finally {
             if (button && button.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); }
+            if (namespace.setupStatus) delete namespace.setupStatus[connectionId];
+            if (namespace.setupRequests) delete namespace.setupRequests[connectionId];
             namespace.loadConnected(root);
+            if (state && state.selectedProviderId && typeof namespace.renderDetails === "function") {
+                namespace.renderDetails(root);
+            }
         }
     };
 
@@ -216,6 +243,7 @@
             }
             namespace.renderExplore(root);
             announce(root, "Integration catalog loaded");
+            openAfterOauth(root, state);
         } catch (error) {
             if (requestId === state.catalogRequest) {
                 state.catalogStatus = "error";
@@ -229,22 +257,34 @@
         var state = namespace.getState(root);
         var tabs = Array.from(root.querySelectorAll("[data-tab]"));
         var panels = Array.from(root.querySelectorAll("[data-panel]"));
+        var target = tabs.find(function (tab) { return tab.dataset.tab === name; });
+        if (!target || !panels.some(function (panel) { return panel.dataset.panel === name; })) {
+            return;
+        }
+        var shell = root.querySelector(".integrations-shell");
+        if (shell && state.activeTab && state.activeTab !== name) {
+            state.tabScroll[state.activeTab] = shell.scrollTop || 0;
+        }
         state.activeTab = name;
         tabs.forEach(function (tab) {
-            var selected = tab.dataset.tab === name;
+            var selected = tab === target;
             tab.setAttribute("aria-selected", String(selected));
             tab.tabIndex = selected ? 0 : -1;
-            if (selected && focusTab) {
-                tab.focus();
-            }
         });
         panels.forEach(function (panel) { panel.hidden = panel.dataset.panel !== name; });
+        if (shell && Object.prototype.hasOwnProperty.call(state.tabScroll, name)) {
+            shell.scrollTop = state.tabScroll[name];
+        }
+        if (target && (focusTab === true || (focusTab && focusTab.focus === true))) {
+            target.focus();
+        }
         if (name === "connected" && state.connectedStatus === "idle") {
             namespace.loadConnected(root);
         }
         if (name === "sources" && state.sourcesStatus === "idle") {
-            if (!root.querySelector("[data-source-filters]").childElementCount) {
-                root.querySelector("[data-source-filters]").innerHTML = namespace.sourceChips(state.activeSource);
+            var sourceFilters = root.querySelector("[data-source-filters]");
+            if (sourceFilters && !sourceFilters.childElementCount) {
+                sourceFilters.innerHTML = namespace.sourceChips(state.activeSource);
             }
             namespace.loadSources(root);
         }
@@ -259,5 +299,12 @@
             namespace.jobsActivate(root);
         }
     }
+
+    // Async responses can finish after the user has moved to another tab. A
+    // late handler must render its own (hidden) panel, never activate that tab.
+    namespace.activeTabIs = function (root, name) {
+        var state = namespace.getState(root);
+        return !!state && state.activeTab === name;
+    };
 
 })(window.GBIntegrationsCatalog = window.GBIntegrationsCatalog || {});

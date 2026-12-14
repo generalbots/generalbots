@@ -28,3 +28,18 @@ timeclock-employee-placeholder = UUID del empleado
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = Todavía no hay registros
 timeclock-state-empty-desc = Registra tu jornada y este panel muestra tu día, horas extra y aprobaciones.
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = Próximo fichaje
+timeclock-punch-in = Registrar entrada
+timeclock-punch-out = Registrar salida
+timeclock-break-start = Iniciar pausa
+timeclock-break-end = Finalizar pausa
+timeclock-worked-today = Horas trabajadas hoy
+timeclock-break-today = Pausas hoy
+timeclock-day-state = Estado del día
+timeclock-day-open = En servicio
+timeclock-day-closed = Día completado
+timeclock-timeline-title = Línea de tiempo del día
+timeclock-timeline-empty = Aún no hay fichajes hoy.
+timeclock-select-employee = Selecciona un empleado para ver el próximo fichaje.

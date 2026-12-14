@@ -54,7 +54,10 @@ impl AgentLoop {
         }
     }
 
-    pub(crate) fn local_deterministic_tool_response(api_url: &str, run: &VibeRun) -> Option<String> {
+    pub(crate) fn local_deterministic_tool_response(
+        api_url: &str,
+        run: &VibeRun,
+    ) -> Option<String> {
         match Self::local_forced_tool(api_url, run)? {
             "file/set-title" => {
                 let title = Self::requested_title(&run.intent)?;

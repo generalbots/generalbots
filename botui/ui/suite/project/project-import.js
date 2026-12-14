@@ -151,6 +151,13 @@ function closeProjectModal() {
     if (modal) modal.innerHTML = '';
 }
 
+function projectToday() {
+    if (window.GBDateTime && window.GBDateTime.dateOnly) return window.GBDateTime.dateOnly(new Date());
+    var d = new Date();
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
 async function createProjectFromForm() {
     const nameEl = document.getElementById('new-project-name');
     if (!nameEl) return;
@@ -160,7 +167,7 @@ async function createProjectFromForm() {
     const startEl = document.getElementById('new-project-start');
     const endEl = document.getElementById('new-project-end');
     const descEl = document.getElementById('new-project-description');
-    const start = (startEl && startEl.value) || new Date().toISOString().slice(0, 10);
+    const start = (startEl && startEl.value) || projectToday();
     const end = endEl ? (endEl.value || null) : null;
 
     try {
@@ -197,7 +204,7 @@ async function createTask() {
 
     const startEl = document.getElementById('new-task-start');
     const endEl = document.getElementById('new-task-end');
-    const start = (startEl && startEl.value) || new Date().toISOString().slice(0, 10);
+    const start = (startEl && startEl.value) || projectToday();
     const end = endEl ? endEl.value : '';
     let duration_days = 1;
     if (end) {

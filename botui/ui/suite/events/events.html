@@ -1,11 +1,12 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/events/events.css?v=1" />
+<link rel="stylesheet" href="/suite/events/events.css?v=3" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 
 <div class="gb-app events-app" id="events-app" data-gb-app="events">
   <header class="events-header">
     <div class="events-title-group">
-      <h2 class="events-title" data-i18n="events-title">Events</h2>
-      <span class="events-subtitle" data-i18n="events-subtitle">Office event stream — admin replay and native automations</span>
+      <h2 class="events-title" data-i18n="events-title">Event stream (Admin)</h2>
+      <span class="events-subtitle" data-i18n="events-subtitle">Administrator console: dead-letter replay, event publishing and the event catalog</span>
     </div>
     <span class="events-schema" id="events-schema-version" aria-live="polite"></span>
   </header>
@@ -46,6 +47,24 @@
     </section>
   </div>
 
+  <section class="events-panel events-stream" aria-labelledby="events-stream-title">
+    <h3 class="events-panel-title" id="events-stream-title" data-i18n="events-stream-title">Event stream inspector</h3>
+    <p class="events-panel-desc" data-i18n="events-stream-desc">Events grouped by correlation reference. Occurrence time and delivery status are shown separately.</p>
+    <div class="events-stream-toolbar">
+      <button type="button" id="events-pause-btn" class="events-btn" aria-pressed="false" data-i18n="events-pause">Pause</button>
+      <button type="button" id="events-stream-retry" class="events-btn" hidden></button>
+      <span class="events-badge" id="events-unread" role="status" aria-live="polite" hidden></span>
+      <label for="events-filter" class="events-filter-label" data-i18n="events-filter-label">Filter</label>
+      <select id="events-filter" class="events-filter"></select>
+    </div>
+    <p class="events-status events-stream-status" id="events-stream-status" role="status" aria-live="polite" hidden></p>
+    <div class="events-stream-grid">
+      <ol class="events-timeline" id="events-timeline" aria-label="Event timeline" data-i18n-aria-label="events-timeline-aria"></ol>
+      <div class="events-inspector" id="events-inspector" aria-live="polite"></div>
+    </div>
+    <div id="events-chat-context"></div>
+  </section>
+
   <section class="events-panel events-catalog" aria-labelledby="events-catalog-title">
     <h3 class="events-panel-title" id="events-catalog-title" data-i18n="events-catalog-title">Event catalog</h3>
     <p class="events-panel-desc" data-i18n="events-catalog-desc">Metadata-only payloads; document bodies are never included by default.</p>
@@ -53,8 +72,11 @@
   </section>
 </div>
 
+<script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/events/00_api.js?v=1"></script>
 <script src="/suite/events/01_contract.js?v=1"></script>
 <script src="/suite/events/02_admin.js?v=1"></script>
 <script src="/suite/events/03_automation.js?v=1"></script>
+<script src="/suite/events/04_stream.js?v=2"></script>
+<script src="/suite/events/05_stream_view.js?v=1"></script>
 <script src="/suite/events/99_init.js?v=1"></script>

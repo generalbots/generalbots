@@ -76,6 +76,7 @@ input.addEventListener("input", mentionInputHandler);
 }
 if (mentionKeydownHandler) {
 input.onkeydown = function (e) {
+if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { editor: true })) return;
 if (mentionKeydownHandler(e)) return;
 if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
 if (e.key === "PageUp" || e.key === "PageDown") {
@@ -89,6 +90,7 @@ messages.scrollBy({ top: dir * messages.clientHeight, behavior: "instant" });
 };
 } else {
 input.onkeydown = function (e) {
+if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { editor: true })) return;
 if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
 if (e.key === "PageUp" || e.key === "PageDown") {
 e.preventDefault();

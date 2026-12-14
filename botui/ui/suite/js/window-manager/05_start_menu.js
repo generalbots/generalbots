@@ -122,6 +122,15 @@
           }))
       : null;
     const previewOn = !!(window.GBPreviewMode && window.GBPreviewMode.isOn());
+    const listable = (app) => {
+      // #3377/#3378/#3436 — internal surfaces (Preview, Minutes) and
+      // administrator consoles are never start-menu tiles.
+      if (app.internal === true || app.launcher_visibility === "internal") return false;
+      if (app.admin === true || app.launcher_visibility === "admin") {
+        return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+      }
+      return true;
+    };
 
     let html = `<div class="start-menu-search-wrap"><div class="start-menu-search">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -134,6 +143,7 @@
       html += `<div class="start-menu-recent"><div class="start-menu-section-title">${tr('start-menu-recent', 'Recent')}</div><div class="start-menu-grid">`;
       recent.forEach(function (app) {
         var inRegistry = (window.APPS_REGISTRY || APPS_REGISTRY).some(function (a) { return a.id === app.id; });
+        if (!listable(app)) return;
         if (!enabledApps || enabledApps.has(app.id) || inRegistry || (app.launcher_visibility === "always")) {
           html += this._appTileHTML(app);
         }
@@ -143,6 +153,7 @@
 
     categories.forEach(function (cat) {
       var apps = (window.APPS_REGISTRY || APPS_REGISTRY).filter(function (a) {
+        if (!listable(a)) return false;
         return !a.toolwindow && String(a.id).indexOf("vibe-") !== 0 &&
           (a.launcher_default !== false || a.preview) && a.category === cat;
       });

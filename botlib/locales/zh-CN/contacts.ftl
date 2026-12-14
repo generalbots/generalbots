@@ -450,3 +450,16 @@ people-created = 联系人已添加。
 people-deleted = 联系人已删除。
 people-activity = 活动
 people-email-disabled = 邮件操作已禁用
+
+# #3511-#3514 contextual handoff and app review panes
+people-kind-employee = 员工
+people-kind-candidate = 候选人
+people-kind-directory = 目录联系人
+people-message-contact = 给联系人发消息
+people-ask-profile = 询问个人资料
+people-missing-email = 此资料没有电子邮件地址。请添加一个，或向助手询问已授权的资料。
+people-add-email = 添加电子邮件
+people-ask-destination = 目标：Chat——关于已授权资料的助手帮助，不是给本人的消息。
+people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
+people-chat-profile-question = 此资料能告诉我此人的角色和组织信息吗？
+people-message-draft = 为 {name} 起草一条消息供我审阅。不要发送。

@@ -1,119 +1,430 @@
-@import url("/suite/people/people-layout-search.css?v=2");
+@import url("/suite/people/people-layout-search.css");
 
-.people-container.gb-app {
-    container: people / inline-size;
+
+.contact-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
     display: flex;
-    flex-direction: column;
-    min-height: 0;
-    height: 100%;
-    overflow: auto;
-    color: var(--id-ink);
-    background: var(--id-surface-solid);
-    font: var(--id-text-base) var(--id-font-sans);
-}
-.people-container [hidden] { display: none !important; }
-.people-container :is(button, input, select, textarea) {
-    max-width: 100%;
-    min-width: 0;
-    font: inherit;
-    color: var(--id-ink);
-    border: 1px solid var(--id-line);
-    background: var(--id-surface-solid);
-    border-radius: var(--id-radius-control);
-    padding: 8px 12px;
-}
-.people-container button { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.people-container button:hover:enabled { background: var(--id-fill); }
-.people-container button:disabled { opacity: .55; cursor: default; }
-.people-container button.btn-primary {
-    background: var(--id-accent);
-    color: var(--id-on-accent);
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
     font-weight: 600;
-    border-color: transparent;
+    /* The bubble tint is chosen per contact, so the initials must use the ink
+       token instead of white: white on a pastel bubble measured 1.36:1. */
+    color: var(--id-ink);
+    flex-shrink: 0;
 }
-.people-container button.btn-primary:enabled:hover { background: var(--id-accent-hover); }
-.people-container :focus-visible { outline: 2px solid var(--id-accent); outline-offset: -2px; }
-.pp-content { display: flex; flex: 1 0 220px; min-height: 0; position: relative; }
-.pp-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.pp-list { overflow: auto; min-height: 0; flex: 1; padding-inline: 20px; }
-.pp-row {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    border-bottom: 1px solid var(--id-line);
-    padding: 6px;
+
+.contact-avatar.large {
+    width: 80px;
+    height: 80px;
+    font-size: 1.75rem;
 }
-.pp-row[aria-current] {
-    background: var(--id-accent-soft);
-    box-shadow: inset 3px 0 var(--id-accent);
-}
-.pp-row:hover { background: var(--id-fill); }
-.pp-row button.pp-profile {
-    background: transparent;
-    display: flex;
-    justify-content: start;
-    gap: 14px;
-    align-items: center;
-    border: 0;
-    text-align: start;
+
+.contact-info {
     flex: 1;
     min-width: 0;
 }
-.pp-avatar {
-    width: 38px;
-    height: 38px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--id-line);
-    background: var(--id-accent-soft);
-    color: var(--id-accent-text);
-    border-radius: 50%;
-    font-size: var(--id-text-sm);
-    font-weight: 650;
-}
-.pp-who { flex: 1 1 50%; min-width: 0; display: grid; gap: 3px; }
-.pp-email { flex: 0 1 40%; }
-.pp-who > *, .pp-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pp-who small, .pp-email, .pp-inactive, .pp-placeholder {
-    color: var(--id-muted);
-    font-size: var(--id-text-sm);
-}
-.pp-row button.pp-chat { font-size: var(--id-text-sm); color: var(--id-accent-text); padding: 7px 10px; }
-.pp-pager {
-    border-top: 1px solid var(--id-line);
-    padding: 10px 20px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    color: var(--id-muted);
-    font-size: var(--id-text-sm);
-}
-.pp-notice { flex: 1; }
-.pp-count { font-variant-numeric: tabular-nums; }
-.pp-notice:empty { display: none; }
-.pp-count { margin-inline-start: auto; }
-@container people (max-width: 720px) {
-    .pp-list { padding-inline: 6px; }
-    .pp-row .pp-email { display: none; }
-    .pp-row { gap: 4px; }
-    .pp-row button.pp-profile { padding-inline: 4px; gap: 8px; }
-    .pp-row button.pp-chat { max-width: 34%; }
-    .pp-pager { padding: 8px; }
-    .pp-pager .pp-notice { flex-basis: 100%; }
+
+.contact-name {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.pp-who .pp-duplicate {
-    color: var(--id-accent-text);
+.contact-detail {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+
+.contact-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.contact-card:hover .contact-actions {
+    opacity: 1;
+}
+
+.icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border: none;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.icon-btn:hover {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.icon-btn.small {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.contact-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 400px;
+    height: 100%;
+    background: var(--bg-primary);
+    border-left: 1px solid var(--border-color);
+    box-shadow: -4px 0 20px color-mix(in srgb, var(--id-ink) 10%, transparent);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    z-index: var(--z-sticky);
+}
+
+.contact-panel.open {
+    transform: translateX(0);
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.panel-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border: none;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.close-btn:hover {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.panel-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 20px;
+}
+
+.contact-header {
+    text-align: center;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 24px;
+}
+
+.contact-header h2 {
+    margin: 16px 0 4px 0;
+    font-size: 1.25rem;
+    color: var(--text-primary);
+}
+
+.contact-title {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.contact-company {
+    margin: 4px 0 0 0;
+    font-size: 0.8125rem;
+    color: var(--text-tertiary);
+}
+
+.contact-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.field label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+}
+
+.field a,
+.field p {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--text-primary);
+}
+
+.field a {
+    color: var(--accent-color);
+    text-decoration: none;
+}
+
+.field a:hover {
+    text-decoration: underline;
+}
+
+.detail-name {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.detail-title {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+}
+
+.detail-email,
+.detail-phone,
+.detail-company {
+    font-size: 0.9375rem;
+    color: var(--text-primary);
+    margin: 4px 0;
+}
+
+.detail-notes {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* #3357 — 360–390px: the detail panel becomes the view, the tab strip and
+   alphabet strip scroll inside their own row, and every control keeps a
+   44px touch target. Touch has no hover, so the row actions stay visible. */
+@media (max-width: 480px) {
+    .people-header { padding: 12px 14px; }
+    .people-header h1 { font-size: 1.25rem; }
+    .header-actions { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+    .header-actions .btn { flex: 1 1 auto; justify-content: center; }
+    .search-box { flex: 1 1 100%; }
+    .search-box input { width: 100%; min-height: 44px; }
+    .tab-nav {
+        padding: 8px 12px;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+        flex: 0 0 auto;
+        min-height: 44px;
+        white-space: nowrap;
+    }
+    .alphabet-filter { padding: 8px 12px; gap: 2px; }
+    .contacts-list { padding: 12px 14px; }
+    .contact-actions { opacity: 1; }
+    .btn,
+    .tab-btn,
+    .icon-btn,
+    .close-btn,
+    .alpha-btn { min-height: 44px; min-width: 44px; }
+    .contact-panel {
+        width: 100%;
+        border-left: 0;
+        box-shadow: none;
+    }
+    .panel-header, .panel-content { padding: 12px 14px; }
+    .contact-avatar.large { width: 64px; height: 64px; font-size: 1.4rem; }
+    /* #3388 — on a phone the panel is the view: Back is the way out. */
+    .back-btn { display: inline-flex; }
+    .people-status { padding: 8px 14px 0; }
+    .contact-quick-actions .action-btn { min-height: 44px; }
+}
+
+/* #3388 — list → profile drill-down. The whole row is a real button so
+   Enter/Space open the profile; the hover-only actions stay separate. */
+.contact-open {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: var(--id-radius-sm);
+}
+.contact-open:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+.contact-info { display: flex; flex-direction: column; min-width: 0; }
+.contact-sub {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+.duplicate-badge {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
+    color: var(--text-primary);
+    font-size: 0.6875rem;
     font-weight: 600;
 }
-#people-import-review {
-    background: var(--id-paper);
-    border-bottom: 1px solid var(--id-line);
-    overflow: auto;
-    overflow-wrap: anywhere;
-    max-height: 30vh;
-    padding: var(--id-space-3);
+.contact-status-mini {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
 }
-#people-import-review h3 { font-size: var(--id-text-base); margin: 0; }
+.contact-card.selected {
+    background: var(--bg-secondary);
+    box-shadow: inset 3px 0 0 var(--id-accent);
+}
+.back-btn {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+.back-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.back-btn:focus-visible { box-shadow: var(--id-focus); outline: none; }
+.people-status {
+    margin: 0;
+    padding: 0 20px;
+    min-height: 1.25rem;
+    font-size: 0.8125rem;
+    color: var(--id-accent-text);
+}
+.people-status:empty { display: none; }
+.contact-status {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 10px;
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.detail-duplicates {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--id-warn);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+}
+.detail-duplicates[hidden] { display: none; }
+.detail-duplicates ul { margin: 6px 0 0; padding-left: 18px; }
+.contact-activity {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+.contact-activity h3 {
+    margin: 0 0 8px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* #3514 — directory contact vs candidate/employee, and the profile Chat handoff. */
+.contact-kind-badge {
+    display: inline-block;
+    margin: 4px 6px 0 0;
+    padding: 2px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.contact-card .contact-kind-badge {
+    margin-top: 2px;
+    font-size: 0.625rem;
+}
+.people-missing-email {
+    margin: 8px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+}
+.people-missing-email .btn-text {
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--id-accent-text);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+}
+.people-chat-destination {
+    margin: 10px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+}
+.people-chat-host[hidden] { display: none; }
+.people-chat-host { margin-top: 8px; }
+

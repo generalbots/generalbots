@@ -171,9 +171,10 @@ pub async fn translate_draft(
         .map_err(|error| internal(error, "translation run: budget"))?;
     store_job::mark_done(&mut conn, &owner, &job_id)
         .map_err(|error| internal(error, "translation run: mark done"))?;
-    let draft = store::load_draft(&mut conn, &owner, &job_id)
+    let mut draft = store::load_draft(&mut conn, &owner, &job_id)
         .map_err(|error| internal(error, "translation run: read back"))?
         .ok_or_else(not_found)?;
+    store::annotate_draft(&mut conn, &owner, &mut draft, &[]);
     let job_run = store_job::load_run(&mut conn, &owner, &job_id)
         .map_err(|error| internal(error, "translation run: job read back"))?
         .ok_or_else(not_found)?;
@@ -265,8 +266,18 @@ pub async fn result(
             "This translation job has no result yet",
         ));
     }
-    let segments = store::load_segments(&mut conn, &job_id)
+    let mut segments = store::load_segments(&mut conn, &job_id)
         .map_err(|error| internal(error, "translation result: segments"))?;
+    let owned = store::load_draft(&mut conn, &owner, &job_id)
+        .map_err(|error| internal(error, "translation result: draft read"))?
+        .ok_or_else(not_found)?;
+    store::annotate_segments(
+        &mut conn,
+        &owner,
+        &owned.glossary_ids,
+        &mut segments,
+        &[],
+    );
     let applied = run.glossary_applied.clone();
     Ok(Json(json!({
         "job": run,
@@ -281,9 +292,10 @@ fn finished(
     owner: &str,
     job_id: &str,
 ) -> Result<Json<Value>, ApiError> {
-    let draft = store::load_draft(conn, owner, job_id)
+    let mut draft = store::load_draft(conn, owner, job_id)
         .map_err(|error| internal(error, "translation run: read back"))?
         .ok_or_else(not_found)?;
+    store::annotate_draft(conn, owner, &mut draft, &[]);
     let run = store_job::load_run(conn, owner, job_id)
         .map_err(|error| internal(error, "translation run: job read back"))?
         .ok_or_else(not_found)?;

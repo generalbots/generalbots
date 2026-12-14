@@ -17,8 +17,8 @@ REM AI Search - Intelligent Document Q&A
 REM Uses RAG (Retrieval Augmented Generation) for accurate answers
 
 ' Add search tools
-ADD TOOL "search-documents"
-ADD TOOL "summarize-document"
+USE TOOL "search-documents"
+USE TOOL "summarize-document"
 
 ' Use the knowledge base
 USE KB "ai-search.gbkb"
@@ -203,7 +203,7 @@ These conversations show how the AI Search template works in real-world scenario
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register search and summary tools |
+| `USE TOOL` | Register search and summary tools |
 | `USE KB` | Connect to the knowledge base |
 | `SET CONTEXT` | Define the AI's role and behavior |
 | `ADD SUGGESTION` | Create quick action buttons |
@@ -213,7 +213,7 @@ These conversations show how the AI Search template works in real-world scenario
 ## How It Works
 
 1. **Knowledge Base Connection**: `USE KB` loads your documents for semantic search
-2. **Tool Registration**: `ADD TOOL` enables search and summarization capabilities
+2. **Tool Registration**: `USE TOOL` enables search and summarization capabilities
 3. **Context Setting**: `SET CONTEXT` tells the AI how to behave
 4. **User Query**: User asks a question in natural language
 5. **RAG Process**: System searches documents, retrieves relevant chunks

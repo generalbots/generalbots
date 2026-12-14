@@ -21,6 +21,20 @@
     return td;
   }
 
+  function setButton(button, iconName, text) {
+    if (!button) return;
+    button.textContent = "";
+    if (window.GBIcons && typeof window.GBIcons.html === "function" &&
+        window.GBIcons.names.indexOf(iconName) !== -1) {
+      var icon = document.createElement("span");
+      icon.className = "events-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = window.GBIcons.html(iconName, 14);
+      button.appendChild(icon);
+    }
+    button.appendChild(document.createTextNode(text));
+  }
+
   function stateRow(label, options) {
     var tbody = document.getElementById("events-dlq");
     if (!tbody) return;
@@ -35,7 +49,7 @@
       button.type = "button";
       button.className = "events-btn";
       button.style.marginLeft = "8px";
-      button.textContent = contract.tr("action-retry", "Try again");
+      setButton(button, "refresh", contract.tr("action-retry", "Try again"));
       button.addEventListener("click", retryHandler);
       td.appendChild(button);
     }
@@ -48,7 +62,10 @@
     if (!tbody) return;
     tbody.textContent = "";
     var button = document.getElementById("events-replay-btn");
-    if (button) button.disabled = state !== "ready";
+    if (button) {
+      button.disabled = state !== "ready";
+      setButton(button, "repeat", contract.tr("events-replay-button", "Replay dead letter"));
+    }
 
     if (state === "loading") {
       stateRow(contract.tr("events-state-loading", "Loading dead letters…"));
@@ -88,8 +105,7 @@
     render();
     var status = document.getElementById("events-replay-status");
     if (status) {
-      if (state === "denied" || state === "unavailable") status.textContent = stateMessage;
-      else if (state === "ready") status.textContent = "";
+      status.textContent = state === "denied" || state === "unavailable" ? stateMessage : "";
     }
   }
 

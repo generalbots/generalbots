@@ -3,7 +3,7 @@
 var h = require("./00_harness");
 var dom = require("./01_dom");
 
-var MODULES = ["js/command-palette.js", "js/gb-search.js"];
+var MODULES = ["js/command-palette-catalog.js", "js/command-palette-rank.js", "js/command-palette-chat.js", "js/command-palette.js", "js/gb-search.js"];
 var FIXED_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
 
 function FixedDate() {}
@@ -97,7 +97,9 @@ function registryFromCatalog(catalog) {
     return {
       id: app.id, title: app.title, category: app.category, icon: app.icon,
       color: app.color, keywords: app.keywords, description: app.description,
-      hxGet: app.hxGet,
+      hxGet: app.hxGet, aliases: app.aliases,
+      internal: app.internal, enabled: app.enabled, compiled: app.compiled,
+      hidden: app.hidden, admin: app.admin, launcher_visibility: app.launcher_visibility,
       toolwindow: app.toolwindow,
     };
   });

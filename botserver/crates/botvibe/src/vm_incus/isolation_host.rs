@@ -2,8 +2,8 @@
 //! tenant-isolation ACL. Split from `linux.rs` to keep that module small; the
 //! pure allow/drop decisions live in `isolation.rs`.
 
-use super::*;
 use super::isolation;
+use super::*;
 
 /// True when `show` output already contains the value a rule matches on.
 /// Incus renders rules in YAML (`source: 10.123.45.2/31`), not in the CLI's
@@ -115,7 +115,10 @@ impl VmLifecycle {
         if gateway_decision != isolation::IsolationDecision::Allow
             || probe_decision != isolation::IsolationDecision::Drop
         {
-            return Err("Vibe isolation policy self-check failed; refusing to create an unisolated VM".to_string());
+            return Err(
+                "Vibe isolation policy self-check failed; refusing to create an unisolated VM"
+                    .to_string(),
+            );
         }
 
         let acl = isolation::acl_name(&subnet_cidr)?;

@@ -38,7 +38,7 @@
     if (typeof n.status === "function") n.status(message);
   }
   NS.status = status;
-  NS.statusKey = function (key, fallback) { status(tr(key, fallback)); };
+  NS.statusKey = function (key, fallback, params) { status(tr(key, fallback, params)); };
 
   function save() {
     var a = article();

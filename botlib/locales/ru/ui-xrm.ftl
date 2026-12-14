@@ -369,3 +369,48 @@ xrm-task-open-failed = Не удалось открыть браузер
 xrm-task-no-url = У этой задачи нет URL
 xrm-task-no-run = У этой задачи нет запуска заполнения
 xrm-task-record-failed = Не удалось записать результат
+xrm-task-fill-submit = Заполнить и отправить
+xrm-task-submit-confirm = Заполнить страницу и отправить её в Браузере? Сначала проверьте согласие.
+xrm-task-submit-blocked = Эта форма ещё не готова к отправке
+xrm-task-no-submit-control = Не удалось найти кнопку отправки
+xrm-task-fill-failed = Не удалось заполнить форму
+xrm-task-submit-failed = Не удалось отправить форму
+xrm-task-no-session = Сначала откройте форму в Браузере
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = Переместить на этап
+xrm-move-from = Из
+xrm-move-to = В
+xrm-move-value = Сумма сделки
+xrm-move-probability = Вероятность выигрыша
+xrm-move-expected-close = Ожидаемое закрытие
+xrm-move-forecast-change = Изменение прогноза
+xrm-move-no-date = Не задано
+xrm-move-email = Эл. почта
+xrm-move-email-subject = Напоминание по {$deal}
+xrm-move-confirm = Переместить сделку
+xrm-move-moving = Перемещение…
+xrm-move-saved = Перемещено на {$stage}
+xrm-move-failed = Перемещение не сохранено. Проверьте права доступа и повторите попытку.
+xrm-move-required = Обязательные поля
+xrm-move-missing = Отсутствуют обязательные поля: {$fields}
+xrm-move-preview-failed = Предпросмотр недоступен. Повторите попытку.
+xrm-move-same-stage = Уже на этом этапе
+
+# #3604 — явный охват массового выбора
+bulk-select-page = Выбрать эту страницу
+bulk-clear-selection = Снять выделение
+bulk-scope-none = Строки не выбраны
+bulk-scope-page = Выбрано {$count} на этой странице
+bulk-scope-mixed = Выбрано {$count}, {$offPage} вне этой страницы
+bulk-selected-page = Выбрано строк на этой странице: {$count}
+bulk-cleared = Выделение снято
+bulk-scope-filter-cleared = Фильтры изменились. Выделение снято — проверьте новые строки перед действием.
+bulk-preview-delete = Удалить выбранные записи ({$count})? {$offPage} находятся вне текущей страницы. Это действие нельзя отменить.
+bulk-result-summary = Успешно: {$succeeded}, пропущено: {$skipped}, с ошибкой: {$failed}.
+bulk-retry-failed = Повторить для {$count} с ошибкой
+xrm-move-chat = Подведите итоги недавней активности и предложите следующий шаг.
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

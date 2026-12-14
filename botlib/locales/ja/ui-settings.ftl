@@ -1360,3 +1360,6 @@ settings-password-error-generic = パスワードを変更できませんでし�
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 settings-profile-saved = プロフィールを更新しました
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+settings-theme-default = default

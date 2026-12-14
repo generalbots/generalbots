@@ -24,6 +24,24 @@ Timeclock provides accurate employee time tracking with GPS verification, overti
 | GPS Tracking | Location verification on clock events |
 | Geofence | Configurable work zone boundaries |
 
+### Next Valid Punch and Workday Timeline
+
+The dashboard reconciles the employee's punches for the current day instead of
+showing every action at once:
+
+| Behaviour | Description |
+|-----------|-------------|
+| Next punch | The dashboard names and highlights the only valid next action (clock in, clock out, start break or end break) for the selected employee |
+| Alternatives | A legal alternative is offered next to the primary action (for example, starting a break after clocking in) |
+| Server validation | `/api/timeclock/clock` rejects a punch that does not follow the employee's last punch with `409 Conflict` |
+| Workday timeline | Entry, break start/end and exit are rendered chronologically with the minutes since the previous punch |
+| Live totals | Worked and break minutes exclude each other and include the currently open interval |
+| Reconciliation | Every punch rewrites the day's `timeclock_records` row so the dashboard and Records tab agree |
+
+The employee selector on the dashboard uses the same `/api/hr/employees` list
+as the overtime dialog and keeps the manual employee-id fallback when the list
+is empty or unavailable.
+
 ### Records
 
 | Capability | Description |
@@ -112,21 +130,13 @@ Would you like to request overtime or generate a report?
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/timeclock/clock/in` | POST | Clock in |
-| `/api/timeclock/clock/out` | POST | Clock out |
-| `/api/timeclock/clock/break` | POST | Toggle break status |
-| `/api/timeclock/clock/status` | GET | Get current clock status |
+| `/api/timeclock/clock` | POST | Clock in, clock out or toggle a break |
+| `/api/timeclock/events` | GET | List one employee's punches for a day |
 | `/api/timeclock/records` | GET | List time records |
-| `/api/timeclock/records/{id}` | GET | Get record by ID |
-| `/api/timeclock/records/{id}` | PUT | Update record |
 | `/api/timeclock/overtime` | GET | List overtime requests |
-| `/api/timeclock/overtime` | POST | Submit overtime request |
 | `/api/timeclock/overtime/{id}/approve` | POST | Approve overtime |
-| `/api/timeclock/overtime/{id}/reject` | POST | Reject overtime |
-| `/api/timeclock/reports/hours` | GET | Hours worked report |
-| `/api/timeclock/reports/attendance` | GET | Attendance report |
-| `/api/timeclock/reports/payroll` | GET | Payroll summary |
-| `/api/timeclock/reports/export` | GET | Export report as CSV/Excel |
+| `/api/timeclock/forms/overtime` | POST | Submit an overtime request |
+| `/api/timeclock/reports` | GET | Hours, attendance and payroll summaries |
 
 ---
 

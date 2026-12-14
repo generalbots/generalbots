@@ -111,7 +111,11 @@ impl AntivirusManager {
     pub(super) fn check_windows_defender_status() -> bool {
         let result = SafeCommand::new("powershell")
             .and_then(|cmd| cmd.arg("-Command"))
-            .and_then(|cmd| cmd.arg("Get-MpPreference | Select-Object -ExpandProperty DisableRealtimeMonitoring"))
+            .and_then(|cmd| {
+                cmd.arg(
+                    "Get-MpPreference | Select-Object -ExpandProperty DisableRealtimeMonitoring",
+                )
+            })
             .and_then(|cmd| cmd.execute());
 
         match result {

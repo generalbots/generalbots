@@ -32,13 +32,27 @@
         return cs.events.filter(function (e) { return e.id === id; })[0] || null;
     }
 
-    function inputValue(iso) {
+    function inputValue(iso, allDay) {
         if (!iso) return "";
+        // An all-day event carries a civil day. Read the stored date part
+        // directly so the edit form does not shift it into the previous day.
+        if (allDay) {
+            var text = String(iso).trim();
+            var day = text.slice(0, 10);
+            return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day + "T00:00" : "";
+        }
         var d = new Date(iso);
         if (isNaN(d.getTime())) return "";
         var pad = function (n) { return String(n).padStart(2, "0"); };
         return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
             "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    // All-day events are serialized at UTC midnight of the chosen civil day:
+    // the stored date part is the day, regardless of the viewer's zone.
+    function allDayInstant(value) {
+        var day = String(value || "").slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day + "T00:00:00.000Z" : "";
     }
 
     function hidePopup() {
@@ -55,8 +69,8 @@
             if (el) el.value = value == null ? "" : value;
         };
         set("title", evt.title || "");
-        set("start", inputValue(evt.start_time));
-        set("end", inputValue(evt.end_time));
+        set("start", inputValue(evt.start_time, evt.all_day === true));
+        set("end", inputValue(evt.end_time, evt.all_day === true));
         set("location", evt.location || "");
         set("attendees", Array.isArray(evt.attendees) ? evt.attendees.join(", ") : "");
         // #3156 — the edit form used to ignore the stored series fields, so a
@@ -93,13 +107,26 @@
         }
     }
 
-    function removeEvent(id) {
-        fetch("/api/calendar/events/" + encodeURIComponent(id), { method: "DELETE", headers: authHeaders() })
+    function removeEvent(id, notify) {
+        fetch("/api/calendar/events/" + encodeURIComponent(id) + (notify === "always" ? "?notify=always" : ""),
+            { method: "DELETE", headers: authHeaders() })
             .then(function (r) {
                 if (!r.ok) throw new Error("HTTP " + r.status);
+                return notify === "always" ? r.json().catch(function () { return null; }) : null;
+            })
+            .then(function (result) {
                 currentId = null;
                 hidePopup();
                 reload();
+                if (result && result.delivery && window.GBToasts && window.GBToasts.show) {
+                    var sent = result.delivery.sent || 0;
+                    var failed = result.delivery.failed || 0;
+                    window.GBToasts.show(
+                        t("nav-calendar", "Calendar"),
+                        t("calendar-delivery-result", "Sent {sent}, failed {failed}", { sent: sent, failed: failed }),
+                        failed ? "warning" : "success"
+                    );
+                }
             })
             .catch(function (err) {
                 if (window.GBToasts && window.GBToasts.show) {
@@ -114,8 +141,21 @@
 
     function confirmDelete(id) {
         var message = t("calendar-delete-confirm", "Delete this event?");
+        var proceed = function () {
+            var evt = eventById(id);
+            var guests = evt && Array.isArray(evt.attendees) ? evt.attendees.length : 0;
+            // #3463 — a cancellation is a mail; ask before sending it.
+            if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== "function") {
+                removeEvent(id, "never");
+                return;
+            }
+            window.CalendarDirect.confirmNotify("cancellation", guests).then(function (choice) {
+                if (choice === "cancel") return;
+                removeEvent(id, choice);
+            });
+        };
         if (window.GBModal && typeof window.GBModal.confirm === "function") {
-            window.GBModal.confirm(message, function () { removeEvent(id); }, function () {});
+            window.GBModal.confirm(message, proceed, function () {});
             return;
         }
         // No GBModal means the shell's modal layer never loaded: refusing the
@@ -386,15 +426,23 @@
         if (!id) return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        var allDayField = form.querySelector('[name="all_day"]');
+        var isAllDay = !!allDayField && allDayField.checked;
+        var startInput = form.querySelector('[name="start"]');
+        var endInput = form.querySelector('[name="end"]');
         var payload = {
             title: form.querySelector('[name="title"]').value,
-            start_time: new Date(form.querySelector('[name="start"]').value).toISOString(),
-            end_time: new Date(form.querySelector('[name="end"]').value).toISOString(),
+            start_time: isAllDay
+                ? allDayInstant(startInput.value)
+                : new Date(startInput.value).toISOString(),
+            end_time: isAllDay
+                ? allDayInstant(endInput.value)
+                : new Date(endInput.value).toISOString(),
             organizer: "user",
             // #3156 — all_day/recurrence/reminder/calendar were dropped or
             // hardcoded here; the PUT now carries the form's (pre-filled)
             // values so editing keeps the series and the day-long flag.
-            all_day: !!(form.querySelector('[name="all_day"]') || {}).checked
+            all_day: isAllDay
         };
         var reminderField = form.querySelector('[name="reminder"]');
         if (reminderField) {
@@ -422,28 +470,41 @@
         if (attendees) {
             payload.attendees = attendees.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
         }
-        fetch("/api/calendar/events/" + encodeURIComponent(id), {
-            method: "PUT",
-            headers: jsonHeaders(),
-            body: JSON.stringify(payload)
-        })
-            .then(function (r) {
-                if (!r.ok) throw new Error("HTTP " + r.status);
-                form.removeAttribute("data-edit-event-id");
-                var modal = document.getElementById("event-modal");
-                if (modal) modal.classList.add("hidden");
-                form.reset();
-                currentId = null;
-                reload();
+        // #3463 — updates with guests are mailed only after the organizer says
+        // "Send"; the backend ignores the flag when nothing material changed.
+        var guests = payload.attendees ? payload.attendees.length : 0;
+        var send = function (choice) {
+            if (choice === "cancel") return;
+            payload.notify = choice === "always" ? "always" : "never";
+            fetch("/api/calendar/events/" + encodeURIComponent(id), {
+                method: "PUT",
+                headers: jsonHeaders(),
+                body: JSON.stringify(payload)
             })
-            .catch(function (err) {
-                if (window.GBToasts && window.GBToasts.show) {
-                    window.GBToasts.show(
-                        t("nav-calendar", "Calendar"),
-                        t("calendar-save-failed", "Failed to save event") + " (" + err.message + ")",
-                        "error"
-                    );
-                }
-            });
+                .then(function (r) {
+                    if (!r.ok) throw new Error("HTTP " + r.status);
+                    form.removeAttribute("data-edit-event-id");
+                    var modal = document.getElementById("event-modal");
+                    if (modal) modal.classList.add("hidden");
+                    form.reset();
+                    currentId = null;
+                    reload();
+                })
+                .catch(function (err) {
+                    if (window.GBToasts && window.GBToasts.show) {
+                        window.GBToasts.show(
+                            t("nav-calendar", "Calendar"),
+                            t("calendar-save-failed", "Failed to save event") + " (" + err.message + ")",
+                            "error"
+                        );
+                    }
+                });
+        };
+        if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== "function") {
+            // Legacy/test context without the confirmation helper: never mail.
+            send("never");
+            return;
+        }
+        window.CalendarDirect.confirmNotify("update", guests).then(send);
     }, true);
 })();

@@ -2,7 +2,7 @@
 
 # API / ui
 
-220 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+229 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -90,18 +90,6 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/canvas/templates/count` | registered in crates/botcanvas/src/lib.rs | yes | `botserver/crates/botcanvas/src/lib.rs` |
 | GET | `/api/ui/compliance/framework/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/ui/consent/table` | schema not modeled | no | `botserver/crates/botconsent/src/api.rs` |
-| GET | `/api/ui/crm/accounts` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/campaigns` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/contacts` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/count` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/deals` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/leads/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/opportunities` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/pipeline` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/records/:param/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/revenue/attribution` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/stats/forecast` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
-| GET | `/api/ui/crm/stats/funnel` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/ui/email/:param/attachment/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | DELETE | `/api/ui/email/:param/delete` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/accounts` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
@@ -118,8 +106,12 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/email/templates` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/thread/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/ui/email/thread/:param/archive` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/ui/email/thread/:param/context` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/ui/email/thread/:param/flag` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/ui/email/thread/:param/read` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/ui/email/thread/:param/records` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/ui/email/tracking` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/ui/email/tracking/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/unified-list` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/unified-stats` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/goals/checkins/recent` | registered in crates/botanalytics/src/goals_ui.rs | yes | `botserver/crates/botanalytics/src/goals_ui.rs` |
@@ -132,6 +124,9 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/goals/progress` | registered in crates/botanalytics/src/goals_ui.rs | yes | `botserver/crates/botanalytics/src/goals_ui.rs` |
 | GET | `/api/ui/links` | registered in src/apps/links/routes.rs | yes | `botserver/src/apps/links/routes.rs` |
 | GET | `/api/ui/pages/:param` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| GET | `/api/ui/pages/:param/editor` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| PUT | `/api/ui/pages/:param/editor` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| PUT | `/api/ui/pages/:param/move` | registered in crates/botworkspaces/src/ui_current.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/pages/current/blocks` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/people` | registered in crates/botpeople/src/ui.rs | yes | `botserver/crates/botpeople/src/ui/html_escape.rs` |
 | GET | `/api/ui/people/:param` | registered in crates/botpeople/src/ui.rs | yes | `botserver/crates/botpeople/src/ui/html_escape.rs` |
@@ -228,6 +223,20 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/workspaces/current/pages/new` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/workspaces/current/search` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/workspaces/current/settings` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| GET | `/api/ui/workspaces/current/templates` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| GET | `/api/ui/workspaces/current/trash` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/workspaces/new` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| GET | `/api/ui/xrm/accounts` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/campaigns` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/contacts` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/count` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/deals` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/leads/:param` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/opportunities` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/pipeline` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/records/:param/:param` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/revenue/attribution` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/stats/forecast` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
+| GET | `/api/ui/xrm/stats/funnel` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 
 [All families](./README.md)

@@ -17,6 +17,7 @@ window.GBCalc = window.GBCalc || {};
     memory: 0,
     historyOpen: false,
     lastResult: null,
+    selectedHistory: -1,
   };
 
   function k(value, label, cls) {
@@ -90,16 +91,34 @@ window.GBCalc = window.GBCalc || {};
   app.loadState = function () {
     var history = app.readStore("history", []);
     if (!Array.isArray(history)) history = [];
-    app.history = history;
+    // Older entries stored only the rounded display string. Keep them readable;
+    // history reuse replays the stored expression when one exists, so a
+    // legacy row is not forced to use its rounded label as input.
+    app.history = history.map(function (item) {
+      if (item && typeof item === "object") return item;
+      return { expr: String(item), result: String(item), value: null, mode: "standard", angle: "deg", ts: 0 };
+    });
     app.state.memory = Number(app.readStore("memory", 0)) || 0;
     var angle = app.readStore("angle", "deg");
     app.state.angle = angle === "rad" ? "rad" : "deg";
   };
 
-  app.pushHistory = function (exprText, resultText) {
-    app.history.unshift({ expr: exprText, result: resultText, ts: Date.now() });
+  app.pushHistory = function (entry) {
+    var item = {
+      expr: entry && entry.expr != null ? String(entry.expr) : "",
+      result: entry && entry.result != null ? String(entry.result) : "",
+      // #3539 — the raw value keeps the engine's precision; `result` is only
+      // the rounded label shown in the list.
+      value: entry && typeof entry.value === "number" && isFinite(entry.value) ? entry.value : null,
+      mode: entry && entry.mode ? String(entry.mode) : app.state.tab,
+      angle: entry && entry.angle ? String(entry.angle) : app.state.angle,
+      units: entry && entry.units ? String(entry.units) : "",
+      ts: Date.now(),
+    };
+    app.history.unshift(item);
     if (app.history.length > 50) app.history.length = 50;
     app.writeStore("history", app.history);
+    return item;
   };
 
   app.clearHistory = function () {

@@ -34,10 +34,10 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     }
 
     // Backfill the tenant of queue rows written before the BASIC keyword
-    // recorded it. Rows keep the bot link, so the branch is recoverable.
+    // recorded it. The chat session carries the branch, never the client.
     diesel::sql_query(
-        "UPDATE handoff_queue q SET branch_id = b.branch_id FROM bots b \
-         WHERE q.bot_id = b.id AND q.branch_id = '00000000-0000-0000-0000-000000000000'",
+        "UPDATE handoff_queue q SET branch_id = s.branch_id FROM user_sessions s \
+         WHERE q.session_id = s.id AND q.branch_id = '00000000-0000-0000-0000-000000000000'",
     )
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
@@ -115,7 +115,7 @@ const SCHEMA_STATEMENTS: &[&str] = &[
                    WHERE table_name = 'conversation_ratings' AND column_name = 'organization_id') THEN
             EXECUTE 'ALTER TABLE conversation_ratings ALTER COLUMN organization_id SET DEFAULT ''00000000-0000-0000-0000-000000000000''';
         END IF;
-    END $$",
+    END $$;",
     "ALTER TABLE conversation_ratings ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
     "CREATE TABLE IF NOT EXISTS handoff_agents (
         id UUID PRIMARY KEY,

@@ -6,7 +6,7 @@
 
   var CSS_ID = "gb-collab-share-css";
   var overlay = null;
-  var state = { resourceType: null, resourceId: null, title: "Share" };
+  var state = { resourceType: null, resourceId: null, title: "Share", links: [] };
 
   function ensureCss() {
     if (document.getElementById(CSS_ID)) return;
@@ -187,6 +187,13 @@
               esc(T("share-create-link", "Create link")) + '</button>' +
           '</div>' +
           '<div id="gbs-links"></div>' +
+          '<div class="gbs-section">' + esc(T("share-anyone-with-link", "Anyone with the link")) + '</div>' +
+          '<div class="gbs-row">' +
+            '<input id="gbs-email-link-to" type="email" autocomplete="off" placeholder="' +
+              esc(T("mail-placeholder-recipients", "Recipients")) + '" />' +
+            '<button class="gbs-btn" id="gbs-email-link">' +
+              esc(T("contacts-action-send-email", "Send Email")) + '</button>' +
+          '</div>' +
           '<div class="gbs-section">' + esc(T("share-transfer-ownership", "Transfer ownership")) + '</div>' +
           '<div class="gbs-row">' +
             '<input id="gbs-new-owner" type="email" placeholder="' +
@@ -201,6 +208,7 @@
     overlay.querySelector(".gbs-close").addEventListener("click", close);
     overlay.querySelector("#gbs-add").addEventListener("click", addGrant);
     overlay.querySelector("#gbs-create-link").addEventListener("click", createLink);
+    overlay.querySelector("#gbs-email-link").addEventListener("click", emailRestrictedLink);
     overlay.querySelector("#gbs-transfer").addEventListener("click", transfer);
     overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
     return overlay;
@@ -241,6 +249,7 @@
           "&resource_id=" + encodeURIComponent(state.resourceId));
       })
       .then(function (links) {
+        state.links = Array.isArray(links) ? links : [];
         var list = document.getElementById("gbs-links");
         var linkBase = sharingConfig().linkBase;
         list.innerHTML = links.map(function (l) {
@@ -351,6 +360,49 @@
       .catch(function (e) { err(e.message); });
   }
 
+  /* #3487 — email a link the owner already created. This never mints a link
+   * (so it cannot silently publish a document) and never sends: it hands Mail
+   * a recipient, a subject and the restricted URL, and the person presses
+   * Send there. Editor links are not offered for email; viewer/commenter keep
+   * the document read-only for the recipient. */
+  function restrictedLink() {
+    var links = Array.isArray(state.links) ? state.links : [];
+    return links.filter(function (link) {
+      return link && link.token && (link.role === "viewer" || link.role === "commenter");
+    })[0] || null;
+  }
+
+  function emailRestrictedLink() {
+    var input = document.getElementById("gbs-email-link-to");
+    var to = input ? input.value.trim() : "";
+    if (!to) { err(T("share-enter-email", "Enter an email")); return; }
+    var link = restrictedLink();
+    if (!link) { err(T("share-no-links", "No public link yet.")); return; }
+    if (!window.GBSendEmail || typeof window.GBSendEmail.compose !== "function") {
+      err(T("share-no-links", "No public link yet."));
+      return;
+    }
+    var viewer = state.resourceType === "slides"
+      ? "/suite/slides/shared.html?link="
+      : "/suite/docs/shared.html?link=";
+    var base = sharingConfig().linkBase || window.location.origin;
+    var url = base + viewer + link.token;
+    var label = state.title || T("action-share", "Share");
+    var context = T("mail-record-context", "Regarding { $label }", { label: label });
+    err("");
+    window.GBSendEmail.compose({
+      to: to,
+      subject: label,
+      body: context + "\n\n" + url,
+      record: {
+        app: state.resourceType,
+        entity: "document",
+        id: state.resourceId,
+        label: label
+      }
+    });
+  }
+
   function transfer() {
     var email = document.getElementById("gbs-new-owner").value.trim();
     if (!email) { err(T("share-enter-new-owner", "Enter the new owner's email")); return; }
@@ -373,6 +425,7 @@
     state.resourceType = opts.resourceType;
     state.resourceId = opts.resourceId;
     state.title = opts.title || T("action-share", "Share");
+    state.links = [];
     var ov = build();
     ov.querySelector(".gbs-title").textContent = state.title;
     ov.classList.add("gbs-open");

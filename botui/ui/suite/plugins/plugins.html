@@ -5,22 +5,24 @@
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
     <title data-i18n="plugins-title">Plugin Manager</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+    <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/plugins/plugins.css?v=2">
     <script src="/suite/js/vendor/htmx.min.js"></script>
     <script src="/suite/js/i18n.js"></script>
     <script src="/suite/js/i18n-elements.js"></script>
+    <script src="/suite/js/entity-chat.js"></script>
 </head>
 <body>
     <div class="container" data-gb-app="plugins">
         <div class="header">
             <h1 data-i18n="plugins-title">Plugin Manager</h1>
-            <button class="btn btn-primary" id="pluginUploadBtn" type="button" data-i18n="plugins-upload-manifest">
+            <button class="btn btn-primary" id="pluginUploadBtn" data-tour="plugins.upload" type="button" disabled aria-disabled="true" data-i18n="plugins-upload-manifest">
                 Upload Manifest
             </button>
             <input type="file" id="fileInput" class="file-input" accept=".json">
         </div>
-        <div id="plugins-status" class="plugins-status" role="status" aria-live="polite"></div>
-        <div id="plugin-list" hx-get="/api/ui/plugins" hx-trigger="load"
+        <div id="plugins-status" class="plugins-status" data-tour="plugins.status" role="status" aria-live="polite"></div>
+        <div id="plugin-list" data-tour="plugins.list" hx-get="/api/ui/plugins" hx-trigger="load"
              data-gb-states="cards"
              data-gb-empty-icon="layout"
              data-gb-empty-title="plugins-state-empty-title"
@@ -33,104 +35,22 @@
             <div class="plugins-loading" data-i18n="plugins-loading">Loading plugins...</div>
         </div>
     </div>
-    <script>
-        (function () {
-            "use strict";
-            function setStatus(msg, type) {
-                var status = document.getElementById("plugins-status");
-                if (!status) return;
-                status.textContent = "";
-                if (!msg) return;
-                var notice = document.createElement("div");
-                notice.className = "alert " + (type === "success" ? "alert-success" : "alert-warning");
-                notice.textContent = msg;
-                status.appendChild(notice);
-            }
-            function showErr(msg) {
-                if (window.GBToasts && typeof window.GBToasts.show === "function") {
-                    window.GBToasts.show("Plugins", msg, "error");
-                    return;
-                }
-                setStatus(msg, "warning");
-            }
-            function ensurePluginListContainer() {
-                var list = document.getElementById("plugin-list");
-                if (list) return list;
-                var container = document.querySelector(".container");
-                if (!container) return null;
-                list = document.createElement("div");
-                list.id = "plugin-list";
-                container.appendChild(list);
-                return list;
-            }
-            function syncSigningState() {
-                var list = document.getElementById("plugin-list");
-                var button = document.getElementById("pluginUploadBtn");
-                if (!list || !button) return;
-                var missing = list.getAttribute("data-signing") === "missing";
-                button.disabled = missing;
-                button.setAttribute("aria-disabled", missing ? "true" : "false");
-                if (missing && window.gbT) {
-                    button.title = window.gbT("plugins-signing-missing-title", "Plugin signing is not configured");
-                } else {
-                    button.removeAttribute("title");
-                }
-            }
-            function uploadManifest(input) {
-                var file = input && input.files ? input.files[0] : null;
-                if (!file) return;
-                setStatus("", "success");
-                var formData = new FormData();
-                formData.append("manifest", file);
-                fetch("/api/ui/plugins/upload", {
-                    method: "POST",
-                    body: formData
-                }).then(function (r) {
-                    if (!r.ok) {
-                        return r.text().then(function (t) {
-                            throw new Error("HTTP " + r.status + (t ? ": " + t.slice(0, 120) : ""));
-                        });
-                    }
-                    return r.text();
-                }).then(function (html) {
-                    var list = ensurePluginListContainer();
-                    if (!list) {
-                        showErr(window.gbT ? window.gbT("plugins-upload-failed", "Upload failed") : "Upload failed");
-                        return;
-                    }
-                    if (!html || html.indexOf('id="plugin-list"') === -1) {
-                        showErr(window.gbT ? window.gbT("plugins-upload-bad-response", "Upload response invalid") : "Upload response invalid");
-                        return;
-                    }
-                    var tpl = document.createElement("template");
-                    tpl.innerHTML = html.trim();
-                    var root = tpl.content.querySelector("#plugin-list") || (tpl.content.firstElementChild && tpl.content.firstElementChild.id === "plugin-list" ? tpl.content.firstElementChild : null);
-                    if (!root) {
-                        showErr(window.gbT ? window.gbT("plugins-upload-bad-response", "Upload response invalid") : "Upload response invalid");
-                        return;
-                    }
-                    list.replaceWith(root);
-                    if (window.htmx) htmx.process(document.body);
-                    syncSigningState();
-                }).catch(function (e) {
-                    var prefix = window.gbT ? window.gbT("plugins-upload-failed", "Upload failed") : "Upload failed";
-                    showErr(prefix + ": " + (e && e.message ? e.message : String(e)));
-                }).finally(function () {
-                    if (input) input.value = "";
-                });
-            }
-            var btn = document.getElementById("pluginUploadBtn");
-            var fi = document.getElementById("fileInput");
-            if (btn && fi) {
-                btn.addEventListener("click", function () { fi.click(); });
-                fi.addEventListener("change", function () { uploadManifest(this); });
-            }
-            document.body.addEventListener("htmx:afterSwap", function (event) {
-                if (event.target && event.target.id === "plugin-list") syncSigningState();
-            });
-            document.addEventListener("DOMContentLoaded", syncSigningState);
-            if (!window.htmx) syncSigningState();
-        })();
-    </script>
+    <div id="plugin-detail" class="plugin-detail" hidden role="dialog" aria-modal="false" aria-labelledby="plugin-detail-title">
+        <header class="plugin-detail-head"><h2 id="plugin-detail-title" data-i18n="plugins-detail-title">Capabilities and installation</h2>
+            <button type="button" class="btn btn-sm" data-plugin-detail-close data-i18n="action-close">Close</button></header>
+        <div class="plugin-detail-body" data-plugin-detail-body></div>
+    </div>
+    <div id="plugin-preview" class="plugin-preview" hidden role="dialog" aria-modal="true" aria-labelledby="plugin-preview-title">
+        <div class="plugin-preview-dialog">
+            <header class="plugin-preview-head"><h2 id="plugin-preview-title" data-i18n="plugins-preview-title">Review installation</h2>
+                <button type="button" class="btn btn-sm" data-plugin-preview-cancel data-i18n="plugins-preview-cancel">Back</button></header>
+            <div class="plugin-preview-body" data-plugin-preview-body></div>
+            <footer class="plugin-preview-foot"><button type="button" class="btn btn-outline" data-plugin-preview-cancel data-i18n="action-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" data-plugin-preview-install data-i18n="plugins-preview-install">Install plugin</button></footer>
+        </div>
+    </div>
+    <div id="plugins-chat-host" class="plugins-chat-host" aria-live="polite"></div>
+    <script src="/suite/plugins/tour.js?v=1"></script>
+    <script src="/suite/plugins/plugins-workflow.js"></script>
 </body>
 </html>

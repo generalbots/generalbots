@@ -6,10 +6,14 @@
 
   Vault.dialog = { type: "", item: null };
 
+  function byId(id) {
+    var node = document.getElementById(id);
+    return node ? String(node.value || "").trim() : "";
+  }
+
   function formValue(name) {
     var node = document.querySelector('#vault-dialog-form [name="' + name + '"]');
-    if (!node) return "";
-    return name.startsWith("secret_") ? node.value : node.value.trim();
+    return node ? String(node.value || "").trim() : "";
   }
 
   function toIsoDate(value) {
@@ -25,49 +29,34 @@
   }
 
   Vault.refresh = async function (silent) {
-    var state = Vault.state;
-    var request = ++state.requestId;
-    var failure = document.getElementById("vault-list-error");
-    state.loading = true;
-    state.failed = false;
-    state.hasNext = false;
-    state.items = [];
-    if (!silent) state.selectedId = null;
-    Vault.clearReveal();
-    failure.hidden = true;
-    Vault.renderList();
+    // #3524 — a reload can change permissions or the credential version, so
+    // any value on screen is masked before the new metadata arrives.
+    if (Vault.state.revealed || Vault.state.hideTimer) Vault.clearReveal();
+    Vault.state.loading = true;
+    if (!silent) Vault.renderList();
     try {
       var results = await Promise.all([
-        Vault.loadHealth().catch(function () { return { state: "unreachable" }; }),
+        Vault.loadHealth().catch(function (error) { return { state: "unreachable", message: error.message }; }),
         Vault.loadItems(Vault.filterValues())
       ]);
-      if (request !== state.requestId || !failure.isConnected) return;
-      var page = results[1];
-      if (!Array.isArray(page.items)) throw new Error("invalid_page");
-      if (!page.items.length && state.offset) {
-        state.offset = Math.max(0, state.offset - state.pageSize);
-        return Vault.refresh();
-      }
       Vault.renderHealth(results[0]);
-      state.canImport = page.can_import === true;
-      state.hasNext = page.items.length > state.pageSize;
-      state.items = page.items.slice(0, state.pageSize);
-      if (!currentItem(state.selectedId)) state.selectedId = null;
-    } catch (error) {
-      if (request !== state.requestId || !failure.isConnected) return;
-      state.failed = true;
-      state.canImport = state.healthy = false;
-      state.selectedId = state.stepUp = null;
-      failure.textContent = error && (error.status === 401 || error.status === 403)
-        ? Vault.deniedMessage() : Vault.t("vault-error-load", "Could not load Vault items.");
-      failure.hidden = false;
-    } finally {
-      if (request === state.requestId && failure.isConnected) {
-        state.loading = false;
-        Vault.renderList();
-        Vault.renderDrawer();
-        document.querySelector(".vault-table-wrap").scrollTop = 0;
+      Vault.state.items = Array.isArray(results[1].items) ? results[1].items : [];
+      if (Vault.state.selectedId && !Vault.state.items.some(function (item) {
+        return item.id === Vault.state.selectedId;
+      })) {
+        Vault.state.selectedId = null;
+        Vault.state.revealed = null;
       }
+    } catch (error) {
+      Vault.state.items = [];
+      Vault.notify(error && (error.status === 403 || error.status === 401)
+        ? Vault.t("vault-error-denied",
+          "You do not have access to Vault. Ask an administrator for the Vault role.")
+        : Vault.t("vault-error-load", "Could not load Vault items."), "error");
+    } finally {
+      Vault.state.loading = false;
+      Vault.renderList();
+      Vault.renderDrawer();
     }
   };
 
@@ -79,13 +68,9 @@
         Vault.state.hideTimer = null;
       }
     }
-    Vault.state.revealId++;
     Vault.state.selectedId = id;
     Vault.renderList();
     Vault.renderDrawer();
-    var drawer = document.getElementById("vault-drawer");
-    drawer.scrollTop = 0;
-    drawer.focus();
   };
 
   function currentItem(id) {
@@ -112,6 +97,76 @@
     Vault.openDialog(Vault.buildImportForm());
   };
 
+  Vault.promptStepUp = function () {
+    return new Promise(function (resolve) {
+      var message = Vault.t("vault-stepup-password", "Confirm your password to continue");
+      if (window.GBModal && typeof window.GBModal.prompt === "function") {
+        window.GBModal.prompt(message, "", Vault.t("vault-stepup-title", "Confirm it is you"), function (value) {
+          resolve(value || "");
+        });
+        return;
+      }
+      window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vault:stepup") : null;
+      resolve("");
+    });
+  };
+
+  Vault.ensureStepUp = async function () {
+    var current = Vault.state.stepUp;
+    if (current && current.token && current.expiresAt > Date.now() + 5000) {
+      return current.token;
+    }
+    var password = await Vault.promptStepUp();
+    if (!password) {
+      var cancelled = new Error("step_up_cancelled");
+      cancelled.code = "step_up_cancelled";
+      throw cancelled;
+    }
+    var grant = await Vault.stepUp(password);
+    Vault.state.stepUp = {
+      token: grant.token,
+      expiresAt: Date.parse(grant.expires_at) || (Date.now() + 240000)
+    };
+    return grant.token;
+  };
+
+  Vault.revealItem = async function (item) {
+    if (!item || !item.can_reveal || !item.secret_present) {
+      Vault.notify(Vault.t("vault-error-denied",
+        "You do not have access to Vault. Ask an administrator for the Vault role."), "error");
+      return;
+    }
+    try {
+      var generation = Vault.state.revealGeneration || 0;
+      var token = await Vault.ensureStepUp();
+      var result = await Vault.reveal(item.id, token);
+      if (generation !== (Vault.state.revealGeneration || 0) || Vault.state.selectedId !== item.id) {
+        return;
+      }
+      Vault.state.revealed = {
+        itemId: item.id,
+        fields: result.fields || {},
+        version: result.version || item.credential_version || 1
+      };
+      Vault.renderDrawer();
+      if (Vault.state.hideTimer) clearTimeout(Vault.state.hideTimer);
+      Vault.state.hideTimer = setTimeout(function () {
+        Vault.clearReveal();
+        Vault.notify(Vault.t("vault-reveal-hidden", "Revealed values were hidden."), "info");
+      }, 30000);
+      Vault.notify(Vault.t("vault-toast-revealed", "Secret revealed. It hides in 30 seconds."), "info");
+    } catch (error) {
+      if (error.code === "step_up_cancelled") return;
+      if (error.status === 403 || error.status === 401) {
+        Vault.state.stepUp = null;
+        Vault.notify(Vault.t("vault-error-denied",
+          "You do not have access to Vault. Ask an administrator for the Vault role."), "error");
+        return;
+      }
+      Vault.notify(Vault.t("vault-error-reveal", "Could not reveal this credential."), "error");
+    }
+  };
+
   Vault.deleteItem = function (item) {
     var message = Vault.t("vault-delete-confirm", "Delete this credential from Vault and the database?");
     function remove() {
@@ -128,7 +183,7 @@
       window.GBModal.confirm(message, Vault.t("vault-delete", "Delete"), remove, function () {});
       return;
     }
-    if (window.confirm(message)) remove();
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vault:delete") : null;
   };
 
   function buildMetadata() {
@@ -167,11 +222,9 @@
       expires_at: toIsoDate(formValue("expires_at"))
     };
     var metadata = buildMetadata();
-    if (metadata) payload.metadata = Object.assign({}, editing && editing.metadata, metadata);
+    if (metadata) payload.metadata = metadata;
     if (editing) {
-      payload.clear_expiry = Boolean(editing.expires_at && !payload.expires_at);
-      if (formValue("status") !== editing.status) payload.status = formValue("status");
-      if (payload.category === editing.category) delete payload.category;
+      payload.status = formValue("status") || editing.status || "active";
       await Vault.update(editing.id, payload);
       Vault.notify(Vault.t("vault-toast-updated", "Credential metadata updated."), "info");
     } else {
@@ -203,10 +256,8 @@
       Vault.setDialogError(Vault.t("vault-rotate-secret-required", "Enter at least one new secret value."));
       return;
     }
-    var item = Vault.dialog.item;
     var token = await Vault.ensureStepUp();
-    if (!item || item !== Vault.dialog.item || !item.can_manage || !Vault.state.healthy) return;
-    await Vault.rotate(item.id, token, secret);
+    await Vault.rotate(Vault.dialog.item.id, token, secret);
     Vault.state.revealed = null;
     Vault.notify(Vault.t("vault-toast-rotated", "Secret rotated. The version was incremented."), "info");
     Vault.closeDialog();
@@ -250,27 +301,19 @@
   };
 
   function onDialogSubmit() {
-    var form = document.getElementById("vault-dialog-form");
-    var submit = form.querySelector("[data-vault-dialog-submit]");
-    if (!submit || submit.disabled || !form.reportValidity()) return;
-    submit.disabled = true;
-    var cancel = form.querySelector("[data-vault-dialog-cancel]");
-    cancel.disabled = true;
     var handler = Vault.dialog.type === "share" ? Vault.submitShareForm
       : Vault.dialog.type === "rotate" ? Vault.submitRotateForm
         : Vault.dialog.type === "import" ? Vault.submitImportForm
           : Vault.submitItemForm;
     Promise.resolve(handler()).catch(function (error) {
       if (error && error.code === "step_up_cancelled") return;
-      if (error && (error.status === 401 || error.status === 403)) {
-        Vault.state.stepUp = null;
-        if (error.code !== "step_up_failed" && error.code !== "step_up_required") {
-          Vault.setDialogError(Vault.deniedMessage());
-          return;
-        }
+      if (error && (error.status === 403 || error.status === 401)) {
+        Vault.setDialogError(Vault.t("vault-error-denied",
+          "You do not have access to Vault. Ask an administrator for the Vault role."));
+        return;
       }
-      Vault.setDialogError(Vault.t("vault-error-save", "Could not save this change."));
-    }).finally(function () { cancel.disabled = submit.disabled = false; });
+      Vault.setDialogError((error && error.message) || Vault.t("vault-error-save", "Could not save this change."));
+    });
   }
 
   Vault.bind = function () {
@@ -281,47 +324,15 @@
     var importButton = document.getElementById("vault-import-open");
     if (importButton) importButton.addEventListener("click", Vault.openImport);
 
-    var searchTimer;
-    function restart() {
-      clearTimeout(searchTimer);
-      Vault.state.offset = 0;
-      Vault.refresh();
-    }
-    document.querySelectorAll("[data-vault-filter]").forEach(function (button) {
-      button.onclick = function () {
-        document.getElementById("vault-status").value = button.dataset.vaultFilter;
-        restart();
-      };
-    });
-    document.getElementById("vault-previous").onclick = function () {
-      Vault.state.offset = Math.max(0, Vault.state.offset - Vault.state.pageSize);
-      Vault.refresh();
-    };
-    document.getElementById("vault-next").onclick = function () {
-      Vault.state.offset += Vault.state.pageSize;
-      Vault.refresh();
-    };
     ["vault-search", "vault-category", "vault-status", "vault-environment"].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.addEventListener(id === "vault-search" ? "input" : "change", function () {
-        if (id !== "vault-search") return restart();
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(restart, 250);
+        Vault.refresh();
       });
     });
 
     var categorySelect = document.getElementById("vault-dialog-form");
     if (categorySelect) {
-      categorySelect.onsubmit = function (event) { event.preventDefault(); onDialogSubmit(); };
-      var dialog = document.getElementById("vault-dialog");
-      dialog.oncancel = function (event) {
-        if (categorySelect.querySelector("[data-vault-dialog-submit]:disabled")) event.preventDefault();
-      };
-      dialog.onclose = function () {
-        if (dialog.open) return;
-        categorySelect.replaceChildren();
-        Vault.dialog = { type: "", item: null };
-      };
       categorySelect.addEventListener("change", function (event) {
         if (event.target && event.target.name === "category") {
           var llm = document.querySelector(".vault-llm-fields");
@@ -355,13 +366,20 @@
     var drawer = document.getElementById("vault-drawer");
     if (drawer) {
       drawer.addEventListener("click", function (event) {
+        var maskNow = event.target.closest ? event.target.closest("[data-mask-now]") : null;
+        if (maskNow) {
+          Vault.clearReveal();
+          Vault.notify(Vault.t("vault-reveal-hidden", "Revealed values were hidden."), "info");
+          return;
+        }
         var copy = event.target.closest ? event.target.closest("[data-copy-key]") : null;
         if (copy) {
-          var value = copy.closest(".vault-secret-row").querySelector(".vault-secret-value");
+          var key = copy.getAttribute("data-copy-key");
+          var value = drawer.querySelector('[data-secret-key="' + key.replace(/"/g, '\\"') + '"]');
           if (value && navigator.clipboard) {
             navigator.clipboard.writeText(value.textContent || "").then(function () {
               Vault.notify(Vault.t("vault-copied", "Copied to the clipboard."), "info");
-            }).catch(function () { value.focus(); });
+            });
           }
           return;
         }
@@ -370,15 +388,11 @@
         var id = action.getAttribute("data-id");
         var item = currentItem(id);
         var kind = action.getAttribute("data-vault-action");
-        if (kind === "hide") {
-          Vault.clearReveal();
-        } else if (kind === "close") {
-          var returnId = Vault.state.selectedId;
+        if (kind === "close") {
           Vault.state.selectedId = null;
           Vault.clearReveal();
           Vault.renderList();
-          var row = list.querySelector('tr[data-id="' + CSS.escape(returnId) + '"]');
-          if (row) row.focus();
+          Vault.renderDrawer();
         } else if (kind === "reveal" && item) {
           Vault.revealItem(item);
         } else if (kind === "edit" && item) {
@@ -393,33 +407,28 @@
       });
     }
 
-    // Clear secrets and invalidate pending reveals when Vault loses visibility.
-    if (Vault.events) Vault.events.abort();
-    Vault.events = new AbortController();
-    var signal = Vault.events.signal;
+    // Clear revealed secrets and any in-flight reveal when the app window is
+    // minimized or closed, or when the tab is hidden, so synthetic values do
+    // not survive outside the drawer.
+    var appRoot = document.querySelector('.gb-app[data-gb-app="vault"]');
     function maskSensitive() {
-      Vault.state.stepUp = null;
-      Vault.clearReveal();
+      if (Vault.state.selectedId || Vault.state.revealed || Vault.state.hideTimer) {
+        Vault.clearReveal();
+      }
     }
     document.addEventListener("gb-window-close", function (event) {
-      var id = event.detail && event.detail.id;
-      if (id === "vault" || (id && id.indexOf("vault-") === 0)) {
-        maskSensitive();
-        Vault.events.abort();
-      }
-    }, { signal: signal });
+      var id = event && event.detail && event.detail.id;
+      if (id && (id === "vault" || id.indexOf("vault-") === 0)) maskSensitive();
+    });
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) maskSensitive();
-    }, { signal: signal });
-    window.addEventListener("pagehide", maskSensitive, { signal: signal });
-    var appRoot = document.querySelector('.gb-app[data-gb-app="vault"]');
-    var host = appRoot && (appRoot.closest('[id^="window-vault"]') || appRoot);
+    });
+    window.addEventListener("pagehide", maskSensitive);
+    var host = document.getElementById("window-vault") || appRoot;
     if (host && typeof MutationObserver === "function") {
-      var observer = new MutationObserver(function () {
+      new MutationObserver(function () {
         if (host.hidden || host.style.display === "none") maskSensitive();
-      });
-      observer.observe(host, { attributes: true, attributeFilter: ["hidden", "style"] });
-      signal.addEventListener("abort", function () { observer.disconnect(); }, { once: true });
+      }).observe(host, { attributes: true, attributeFilter: ["hidden", "style"] });
     }
   };
 })(window);

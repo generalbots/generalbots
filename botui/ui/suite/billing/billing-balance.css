@@ -1,0 +1,210 @@
+/* #3511 — invoice balance review pane. Tokens only; no local palette. */
+@import url("/suite/css/entity-chat.css");
+.billing-balance-panel {
+    margin: 16px 24px 24px;
+    padding: 16px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-panel);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--id-ink);
+}
+
+.billing-balance-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.billing-balance-title {
+    flex: 1;
+    margin: 0;
+    font-size: var(--id-text-lg);
+    font-weight: 600;
+}
+
+.billing-balance-close {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: var(--id-radius-control);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-lg);
+    cursor: pointer;
+}
+
+.billing-balance-close:hover,
+.billing-balance-close:focus-visible {
+    background: var(--id-fill);
+    color: var(--id-ink);
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.billing-balance-grid {
+    display: grid;
+    grid-template-columns: minmax(240px, 0.9fr) minmax(280px, 1.1fr);
+    gap: 16px;
+}
+
+.billing-balance-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+}
+
+.billing-balance-fact {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: var(--id-text-xs);
+}
+
+.billing-balance-fact-label {
+    color: var(--id-muted);
+}
+
+.billing-balance-fact-value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.billing-balance-fact.is-balance .billing-balance-fact-value {
+    color: var(--id-accent-text);
+    font-size: var(--id-text-sm);
+}
+
+.billing-balance-history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.billing-balance-history h3,
+.billing-balance-allocation h3 {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.billing-balance-filter {
+    max-width: 160px;
+}
+
+.billing-balance-payments {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 220px;
+    overflow: auto;
+}
+
+.billing-balance-payment {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    font-size: var(--id-text-xs);
+}
+
+.billing-balance-payment-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.billing-balance-payment-number {
+    font-weight: 600;
+    font-family: var(--id-font-mono);
+}
+
+.billing-balance-payment-status {
+    color: var(--id-muted);
+    text-transform: capitalize;
+}
+
+.billing-balance-payment-amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.billing-balance-payment-meta,
+.billing-balance-empty {
+    color: var(--id-muted);
+}
+
+.billing-balance-allocation {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.billing-balance-form {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr);
+    gap: 10px 16px;
+    align-items: end;
+    margin-top: 10px;
+}
+
+.billing-balance-form label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.billing-balance-form input,
+.billing-balance-form select {
+    width: 100%;
+}
+
+.billing-balance-preview {
+    grid-column: 1 / -1;
+    min-height: 1.4em;
+    padding: 8px 10px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.billing-balance-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.billing-balance-status {
+    min-height: 1.3em;
+    margin: 10px 0 0;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.billing-balance-status[data-tone="success"] { color: var(--id-success-text); }
+.billing-balance-status[data-tone="warn"] { color: var(--id-warn-text); }
+.billing-balance-status[data-tone="error"] { color: var(--id-danger-text); }
+
+@media (max-width: 767px) {
+    .billing-balance-panel { margin: 12px; }
+    .billing-balance-grid { grid-template-columns: 1fr; }
+    .billing-balance-form { grid-template-columns: 1fr; }
+}

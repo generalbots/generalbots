@@ -20,10 +20,11 @@ pub(crate) fn effective_role(
 
     let rows = match diesel::sql_query(
         "SELECT role FROM resource_permissions \
-         WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = 'user' \
+         WHERE resource_type = $1 AND resource_id = $2 \
+           AND lower(btrim(grantee_type)) = 'user' \
            AND (lower(btrim(grantee_id)) = lower(btrim($3)) \
                 OR lower(btrim(grantee_id)) = lower(btrim($4))) \
-         ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
+         ORDER BY CASE lower(btrim(role)) WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
     )
     .bind::<Text, _>(resource_type)
     .bind::<Text, _>(resource_id)
@@ -38,7 +39,7 @@ pub(crate) fn effective_role(
         }
     };
     if let Some(r) = rows.into_iter().next() {
-        return Some(r.role);
+        return Some(r.role.trim().to_ascii_lowercase());
     }
 
     if let Some(ref email) = user.email {
@@ -47,9 +48,11 @@ pub(crate) fn effective_role(
             let at = format!("@{domain}");
             let rows = match diesel::sql_query(
                 "SELECT role FROM resource_permissions \
-                 WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = 'domain' \
+                 WHERE resource_type = $1 AND resource_id = $2 \
+                   AND lower(btrim(grantee_type)) = 'domain' \
                    AND (lower(btrim(grantee_id)) = lower(btrim($3)) \
-                        OR lower(btrim(grantee_id)) = lower(btrim($4))) LIMIT 1",
+                        OR lower(btrim(grantee_id)) = lower(btrim($4))) \
+                 ORDER BY CASE lower(btrim(role)) WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
             )
             .bind::<Text, _>(resource_type)
             .bind::<Text, _>(resource_id)
@@ -64,7 +67,7 @@ pub(crate) fn effective_role(
                 }
             };
             if let Some(r) = rows.into_iter().next() {
-                return Some(r.role);
+                return Some(r.role.trim().to_ascii_lowercase());
             }
         }
     }
@@ -152,7 +155,9 @@ pub(crate) fn ensure_owner(
     }
     let owned = diesel::sql_query(
         "SELECT COUNT(*)::bigint AS count FROM resource_permissions \
-         WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = 'user' AND role = 'owner'",
+         WHERE resource_type = $1 AND resource_id = $2 \
+           AND lower(btrim(grantee_type)) = 'user' \
+           AND lower(btrim(role)) = 'owner'",
     )
     .bind::<Text, _>(resource_type)
     .bind::<Text, _>(resource_id)
