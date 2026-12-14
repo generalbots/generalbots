@@ -111,7 +111,9 @@ fn caller_id(headers: &HeaderMap) -> Option<Uuid> {
                 })
         })?;
     botsecurity_core::lookup_session_cache(&token)
-        .and_then(|entry| Uuid::parse_str(&entry.user_id).ok())
+        // The cache may hold a Zitadel numeric subject, not a UUID; map it with
+        // the same UUIDv5 derivation every other caller uses.
+        .and_then(|entry| botsecurity_core::canonical_identity::canonical_user_id(&entry.user_id))
 }
 
 /// `GET /api/i18n/preference` — the locale this user picked, so a new device or

@@ -50,7 +50,8 @@ fn opaque_token(headers: &HeaderMap) -> Option<String> {
 fn cached_user_id(headers: &HeaderMap) -> Option<Uuid> {
     let token = opaque_token(headers)?;
     let entry = botsecurity_core::lookup_session_cache(&token)?;
-    entry.user_id.parse::<Uuid>().ok()
+    // Numeric Zitadel subjects are mapped by the shared UUIDv5 derivation.
+    botsecurity_core::canonical_identity::canonical_user_id(&entry.user_id)
 }
 
 /// `user_sessions.user_id` for the session carried by the request headers.
