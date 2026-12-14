@@ -71,7 +71,7 @@ pub(super) async fn read(
         botllm::media_parts::sees_images(&url)
     };
     let attachment = super::super::turn_hooks::ingest_attachment(
-        state, bot_uuid, bot_name, parsed, user_text, vision,
+        state, bot_uuid, bot_name, user_id, parsed, user_text, vision,
     )
     .await;
     super::super::turn_watch::stage("attachment read");

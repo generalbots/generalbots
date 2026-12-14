@@ -290,9 +290,10 @@ pub async fn process_message_internal(
         let url = super::enriched_llm::turn_llm_url(state, bot_uuid, &model_preference).await;
         botllm::media_parts::sees_images(&url)
     };
-    let attachment =
-        super::turn_hooks::ingest_attachment(state, bot_uuid, bot_name, &parsed, user_text, vision)
-            .await;
+    let attachment = super::turn_hooks::ingest_attachment(
+        state, bot_uuid, bot_name, user_id, &parsed, user_text, vision,
+    )
+    .await;
     let user_text = attachment.user_text;
     let mut attachment_note = attachment.note;
     let attachment_media = attachment.media;

@@ -8,6 +8,8 @@ use diesel::prelude::*;
 use uuid::Uuid;
 
 use super::HandlerError;
+use crate::core::bot::pipeline::turn_hooks::{attachment_owner_matches, attachment_owner_path};
+use crate::core::bot::{check_bot_access_typed, BotAccessDenial};
 use crate::main_module::routes::anonymous_auth::{resolve_chat_user_uuid, resolve_token_user};
 
 fn escape_preview_text(input: &str) -> String {
@@ -61,8 +63,10 @@ fn mime_from_ext(ext: &str) -> &'static str {
 /// User uploads are staged in the bot's Drive `inbox/`. Callers authenticate
 /// with `Authorization: Bearer <token>` or the `gb-access-token` cookie. The
 /// legacy `access_token` query parameter is still accepted for compatibility
-/// but clients must not send it (URLs leak into history/logs). Office packages
-/// are converted to sanitized, script-free HTML with `office_html`.
+/// but clients must not send it (URLs leak into history/logs). The uploader is
+/// recorded beside the file; a caller may only preview an object it owns
+/// (#3644). Office packages are converted to sanitized, script-free HTML with
+/// `office_html`.
 ///
 /// When `download=1` is present the endpoint returns the **original bytes** of
 /// any stored attachment with the correct MIME type and a safe
@@ -126,6 +130,28 @@ pub async fn handle_attachment_preview(
         ));
     }
 
+    // #3644 — the caller must belong to the bot's tenant (or the bot must be
+    // public) before any inbox object is considered. A conversation UUID alone
+    // is not proof of access to a private bot whose membership was revoked.
+    // Run this before checking out the request connection so the helper's own
+    // connection cannot deadlock a one-slot pool.
+    match check_bot_access_typed(&state, &bot_name, user_uuid).await {
+        Ok(()) => {}
+        Err(BotAccessDenial::NotFound) => {
+            return Err((StatusCode::NOT_FOUND, "Bot not found".to_string()))
+        }
+        Err(BotAccessDenial::AuthRequired) => {
+            return Err((StatusCode::FORBIDDEN, "No access to this bot".to_string()))
+        }
+        Err(BotAccessDenial::Internal(error)) => {
+            log::error!("attachment preview access check failed: {error}");
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not verify access".to_string(),
+            ));
+        }
+    }
+
     let mut conn = state.conn.get().map_err(|error| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -168,6 +194,21 @@ pub async fn handle_attachment_preview(
         StatusCode::SERVICE_UNAVAILABLE,
         "Drive is not configured".to_string(),
     ))?;
+
+    // #3644 — `inbox/` is shared by every user of the bot. The uploader is
+    // recorded in a server-written sidecar at upload time; a missing marker,
+    // an unreadable marker or a different owner is indistinguishable from a
+    // missing file (404), so names from another conversation are not an oracle.
+    let owner_key = location.key_for(&attachment_owner_path(&name));
+    let owner = match drive.get_object(&location.bucket, &owner_key).await {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).trim().to_string(),
+        Err(_) => String::new(),
+    };
+    if !attachment_owner_matches(&owner, &user_uuid, &bot_id, &name) {
+        log::warn!("attachment preview denied: object is not owned by the verified caller");
+        return Err((StatusCode::NOT_FOUND, "Attachment not found".to_string()));
+    }
+
     let bytes = drive
         .get_object(&location.bucket, &key)
         .await
