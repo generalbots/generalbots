@@ -199,6 +199,55 @@ fn progress_counts_include_a_zero_percent_enrollment() {
 }
 
 #[test]
+fn zero_percent_enrollment_is_in_progress() {
+    // Regression for build 405d4cee: a fresh enrollment (0%) was filtered out
+    // by `progress_percent > 0.0`, so POST /enroll returned 200 while
+    // GET /progress still reported courses_in_progress = 0.
+    assert_eq!(enrollment_bucket(0.0), EnrollmentBucket::InProgress);
+    assert_eq!(enrollment_bucket(37.5), EnrollmentBucket::InProgress);
+}
+
+#[test]
+fn only_a_full_percentage_completes_a_course() {
+    assert_eq!(enrollment_bucket(99.9), EnrollmentBucket::InProgress);
+    assert_eq!(enrollment_bucket(100.0), EnrollmentBucket::Completed);
+    assert_eq!(enrollment_bucket(120.0), EnrollmentBucket::Completed);
+}
+
+#[test]
+fn a_course_without_lessons_still_counts_an_enrollment() {
+    // The UAT courses genuinely had no lessons. Enrolling must still surface as
+    // one course in progress instead of disappearing from the counters.
+    // Seed the catalog before adding, so this test cannot leave the shared
+    // process store without the demo courses other tests read.
+    list_courses();
+    let user = Uuid::new_v4();
+    let Ok(course) = create_course(CreateCourseRequest {
+        title: "UAT course without lessons".to_string(),
+        description: None,
+        category: "onboarding".to_string(),
+        difficulty: None,
+        duration_minutes: Some(10),
+        thumbnail_url: None,
+        is_mandatory: None,
+        due_days: None,
+    }) else {
+        return;
+    };
+    let Some(created) = enrollment(user, course.id) else {
+        return;
+    };
+    assert_eq!(course_progress(user, course.id).lesson_count, 0);
+    assert!(enrollments_for(user)
+        .iter()
+        .any(|entry| entry.id == created.id));
+    let (completed, in_progress, total) = progress_counts(user);
+    assert_eq!(completed, 0);
+    assert_eq!(in_progress, 1);
+    assert!(total >= 3);
+}
+
+#[test]
 fn lesson_from_another_course_is_rejected() {
     let user = Uuid::new_v4();
     let Some(first_course) = seeded("Integração de Novos Funcionários") else {
@@ -236,7 +285,7 @@ fn saved_content_can_be_listed_for_its_owner() {
     let Some(id) = item.get("id").and_then(Value::as_str) else {
         return;
     };
-    assert!(list_content(user).iter().any(|entry| {
-        entry.get("id").and_then(Value::as_str) == Some(id)
-    }));
+    assert!(list_content(user)
+        .iter()
+        .any(|entry| { entry.get("id").and_then(Value::as_str) == Some(id) }));
 }

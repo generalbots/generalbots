@@ -1,0 +1,227 @@
+"use strict";
+
+/*
+ * Learn enroll -> read-model refresh (UAT build 405d4cee).
+ *
+ * The UAT enrolled through POST /api/learn/courses/:id/enroll and got 200, but
+ * the Progress tab still read `courses_in_progress = 0` and the card still said
+ * "0 enrolled". This harness loads the real Learn modules against a stubbed DOM
+ * and a small in-memory API to pin the client half of the contract: after a
+ * successful enroll the console must re-read BOTH /api/learn/courses (card
+ * state) and /api/learn/progress (counters), and render the new state instead
+ * of keeping a cached progress object.
+ *
+ * The server half (`progress_counts`) is covered by the botlearn unit tests:
+ * a 0% enrollment, and a course with no lessons, both count as in progress.
+ */
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const MODULES = path.join(__dirname, "..", "ui", "suite", "learn");
+const TICK = 10;
+
+let passed = 0;
+let failed = 0;
+
+function assertTrue(cond, label) {
+  if (cond) {
+    passed += 1;
+  } else {
+    failed += 1;
+    console.error("FAIL " + label);
+  }
+}
+
+function makeElement(id) {
+  const classes = new Set();
+  return {
+    id: id,
+    textContent: "",
+    innerHTML: "",
+    value: "",
+    hidden: false,
+    disabled: false,
+    style: {},
+    onclick: null,
+    classList: {
+      add: function (name) { classes.add(name); },
+      remove: function (name) { classes.delete(name); },
+      toggle: function (name, force) {
+        if (force === undefined ? !classes.has(name) : force) classes.add(name);
+        else classes.delete(name);
+      },
+      contains: function (name) { return classes.has(name); },
+    },
+    setAttribute: function () {},
+    removeAttribute: function () {},
+    getAttribute: function () { return null; },
+    focus: function () {},
+    appendChild: function () {},
+  };
+}
+
+function boot() {
+  const ids = {};
+  const calls = [];
+  let enrolled = false;
+
+  const document = {
+    body: { appendChild: function () {} },
+    getElementById: function (id) {
+      if (!ids[id]) ids[id] = makeElement(id);
+      return ids[id];
+    },
+    querySelectorAll: function () { return []; },
+    querySelector: function () { return null; },
+    createElement: function () { return makeElement("created"); },
+  };
+
+  // The UAT courses genuinely had no lessons; enrollment alone must surface.
+  function course() {
+    return {
+      id: "course-uat",
+      title: "Course Without Lessons",
+      description: "Seeded by the UAT",
+      difficulty: "beginner",
+      duration_minutes: 30,
+      duration: "30 min",
+      enrolled_count: enrolled ? 1 : 0,
+      enrolled: enrolled,
+      enrollment_id: enrolled ? "enrollment-uat" : null,
+      completed: false,
+      progress: 0,
+      lesson_count: 0,
+      lessons_completed: 0,
+      current_lesson_id: null,
+      current_lesson_order: null,
+      lessons: [],
+    };
+  }
+
+  function progress() {
+    return {
+      user_id: "user-uat",
+      hours_learned: 0,
+      courses_completed: 0,
+      courses_in_progress: enrolled ? 1 : 0,
+      courses_total: 1,
+      streak: 0,
+      longest_streak: 0,
+      avg_session: 0,
+      badges: [],
+    };
+  }
+
+  function response(data) {
+    return {
+      ok: true,
+      status: 200,
+      text: async function () {
+        return data === null ? "" : JSON.stringify(data);
+      },
+    };
+  }
+
+  async function fetchStub(input, init) {
+    const url = String(input);
+    const method = (init && init.method) || "GET";
+    calls.push({ url: url, method: method });
+    if (url.endsWith("/api/learn/courses")) return response([course()]);
+    if (url.endsWith("/api/learn/certifications")) return response([]);
+    if (url.endsWith("/api/learn/progress")) return response(progress());
+    if (url.endsWith("/enroll") && method === "POST") {
+      enrolled = true;
+      return response({ id: "enrollment-uat", progress_percent: 0 });
+    }
+    return response(null);
+  }
+
+  const sandbox = {
+    document: document,
+    GBSession: { fetch: fetchStub },
+    GBIcons: { names: [], html: function () { return ""; } },
+    gbT: function (key, fallback, params) {
+      const text = String(fallback == null ? key : fallback);
+      return text.replace(/\{\s*\$?([^{}]+?)\s*\}/g, function (token, name) {
+        return params && Object.prototype.hasOwnProperty.call(params, name)
+          ? String(params[name])
+          : token;
+      });
+    },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    console: console,
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+
+  ["learn-creator.js", "learn-enroll.js", "learn-app.js"].forEach(function (file) {
+    vm.runInContext(fs.readFileSync(path.join(MODULES, file), "utf8"), sandbox, {
+      filename: file,
+    });
+  });
+
+  return { ids: ids, calls: calls, window: sandbox };
+}
+
+function settle() {
+  return new Promise(function (resolve) { setTimeout(resolve, TICK); });
+}
+
+(async function run() {
+  const app = boot();
+  await settle();
+
+  const ids = app.ids;
+  const api = app.window._learnApp;
+  assertTrue(Boolean(api), "Learn console API not exposed");
+  if (!api) return finish();
+
+  // Before enrolling the card offers the start action, not an enrolled badge.
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf("Start Course") >= 0, "unenrolled card must offer Start Course");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf(">Enrolled<") < 0, "card must not claim enrollment before the POST");
+
+  api.previewCourse("course-uat");
+  assertTrue(ids["la-enroll-btn"].textContent === "Enroll", "preview must offer Enroll");
+
+  const before = app.calls.length;
+  await api.enrollCourse();
+  await settle();
+
+  const during = app.calls.slice(before);
+  assertTrue(during.some(function (call) {
+    return call.method === "POST" && call.url.indexOf("/api/learn/courses/course-uat/enroll") >= 0;
+  }), "enroll must POST to the RESTful route");
+
+  const afterEnroll = during.slice(during.findIndex(function (call) {
+    return call.url.indexOf("/enroll") >= 0;
+  }) + 1);
+  assertTrue(afterEnroll.some(function (call) {
+    return call.method === "GET" && call.url === "/api/learn/courses";
+  }), "successful enroll must re-read the catalog (card state)");
+  assertTrue(afterEnroll.some(function (call) {
+    return call.method === "GET" && call.url === "/api/learn/progress";
+  }), "successful enroll must re-read progress (counters)");
+
+  // The refreshed read model is what the learner sees.
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf(">Enrolled<") >= 0, "card must show Enrolled after the refresh");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf("1 enrolled") >= 0, "card must show the new enrolled_count");
+  assertTrue(ids["la-stats-list"].innerHTML.indexOf("Courses In Progress") >= 0, "progress tab must list Courses In Progress");
+  assertTrue(/learn-app-stat-row-value">1</.test(ids["la-stats-list"].innerHTML), "progress tab must show 1 course in progress");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf("Continue") >= 0, "card action must switch to Continue");
+
+  finish();
+})().catch(function (error) {
+  console.error("FAIL learn enroll refresh:", error && error.message ? error.message : error);
+  process.exit(1);
+});
+
+function finish() {
+  if (failed > 0) {
+    console.error("FAIL learn enroll refresh: " + failed + " of " + (passed + failed) + " checks failed");
+    process.exit(1);
+  }
+  console.log("PASS learn enroll refresh: " + passed + " checks (catalog + progress re-read after 200)");
+}

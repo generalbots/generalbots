@@ -157,7 +157,11 @@ pub fn create_course(request: CreateCourseRequest) -> Result<Course, String> {
 
 pub fn publish_course(course_id: Uuid) -> Result<Course, String> {
     with_store(|store| {
-        let Some(course) = store.courses.iter_mut().find(|course| course.id == course_id) else {
+        let Some(course) = store
+            .courses
+            .iter_mut()
+            .find(|course| course.id == course_id)
+        else {
             return Err(format!("Course {course_id} not found"));
         };
         CourseService::publish_course(&mut *course)?;
@@ -224,9 +228,7 @@ pub fn course_progress(user_id: Uuid, course_id: Uuid) -> CourseProgress {
         let enrollment = store
             .enrollments
             .values()
-            .find(|enrollment| {
-                enrollment.user_id == user_id && enrollment.course_id == course_id
-            })
+            .find(|enrollment| enrollment.user_id == user_id && enrollment.course_id == course_id)
             .cloned();
         let lessons = lessons_in(store, course_id);
         let state = enrollment
@@ -284,6 +286,27 @@ pub fn hours_learned(user_id: Uuid) -> f32 {
     })
 }
 
+/// Aggregate bucket one enrollment contributes to. Kept as a pure predicate so
+/// the rule is testable without the process store and cannot drift between the
+/// catalog and the counters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnrollmentBucket {
+    Completed,
+    InProgress,
+}
+
+/// Enrolled and not finished is in progress **even at zero percent**: the
+/// learner already made the first decision. A fresh enrollment used to vanish
+/// from `courses_in_progress` because only a percentage above zero counted
+/// (build 405d4cee), which made a successful enroll look like a no-op.
+pub fn enrollment_bucket(progress_percent: f32) -> EnrollmentBucket {
+    if progress_percent >= 100.0 {
+        EnrollmentBucket::Completed
+    } else {
+        EnrollmentBucket::InProgress
+    }
+}
+
 pub fn progress_counts(user_id: Uuid) -> (usize, usize, usize) {
     let total = list_courses().len();
     with_store(|store| {
@@ -293,12 +316,9 @@ pub fn progress_counts(user_id: Uuid) -> (usize, usize, usize) {
             if enrollment.user_id != user_id {
                 continue;
             }
-            if enrollment.progress_percent >= 100.0 {
-                completed += 1;
-            } else {
-                // Enrolled and not finished is in progress even at zero percent:
-                // the learner already made the first decision.
-                in_progress += 1;
+            match enrollment_bucket(enrollment.progress_percent) {
+                EnrollmentBucket::Completed => completed += 1,
+                EnrollmentBucket::InProgress => in_progress += 1,
             }
         }
         (completed, in_progress, total)
@@ -316,9 +336,7 @@ pub fn record_lesson(
         let enrollment = store.enrollments.get(&enrollment_id)?.clone();
         let lessons = lessons_in(store, enrollment.course_id);
         let Some(index) = lessons.iter().position(|lesson| lesson.id == lesson_id) else {
-            return Some(Err(
-                "That lesson does not belong to this course".to_string()
-            ));
+            return Some(Err("That lesson does not belong to this course".to_string()));
         };
         let order = lessons[index].lesson_order;
         let (state, percent) = {
