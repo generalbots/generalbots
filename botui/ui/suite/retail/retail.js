@@ -1,6 +1,6 @@
 (function(){
 if (window.GBAppLifecycle) GBAppLifecycle.begin("retail");
-var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockTicket:0,alertReturnSearch:'',branchesLoaded:false,stockLoaded:false,promosLoaded:false,topProductsLoaded:false};
+var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockTicket:0,branchesTicket:0,promosTicket:0,topProductsTicket:0,alertReturnSearch:'',branchesLoaded:false,stockLoaded:false,promosLoaded:false,topProductsLoaded:false};
 
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
@@ -236,7 +236,9 @@ function renderPricing(){
 }
 
 async function loadBranches(){
+    var ticket=++state.branchesTicket;
     var result=await apiCall('/api/retail/branches'+scopeQuery());
+    if(ticket!==state.branchesTicket) return;
     if(!result.ok){
         state.branches=[];state.branchesLoaded=false;state.branchDenied=result.status===401||result.status===403;
         populateBranchFilter();renderBranches();renderDashboard();updateStats();
@@ -267,7 +269,9 @@ async function loadStock(){
 }
 
 async function loadPromos(){
+    var ticket=++state.promosTicket;
     var result=await apiCall('/api/retail/promotions'+scopeQuery());
+    if(ticket!==state.promosTicket) return;
     if(result.ok){
         var data=result.data;
         state.promos=Array.isArray(data)?data:(data.items||[]);state.promosLoaded=true;
@@ -282,7 +286,9 @@ async function loadSuppliers(){
 }
 
 async function loadTopProducts(){
+    var ticket=++state.topProductsTicket;
     var result=await apiCall('/api/retail/top-products'+scopeQuery());
+    if(ticket!==state.topProductsTicket) return;
     if(result.ok){
         var data=result.data;
         state.topProducts=Array.isArray(data)?data:(data.items||[]);state.topProductsLoaded=true;
@@ -434,6 +440,6 @@ function init(){
     loadAll();
 }
 
-window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,searchStock:searchStock,renderStock:renderStock,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
+window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,loadBranches:loadBranches,loadPromos:loadPromos,loadTopProducts:loadTopProducts,searchStock:searchStock,renderStock:renderStock,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
 init();
 })();
