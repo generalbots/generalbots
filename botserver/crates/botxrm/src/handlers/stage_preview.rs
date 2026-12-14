@@ -150,7 +150,7 @@ fn contact_for(
             xrm_contacts::last_name,
             xrm_contacts::email,
         ))
-        .first(&mut conn)
+        .first(conn)
         .ok();
     let (first, last, email) = row?;
     let name = [first, last]

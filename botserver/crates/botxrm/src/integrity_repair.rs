@@ -5,8 +5,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::integrity_rules::{
-    applies_to, custom_object, default_pipelines, issue, known_slugs, stage_map, RepairPlan,
-    Snapshot,
+    applies_to, custom_object, default_pipelines, issue, known_slugs, stage_map, text_field,
+    RepairPlan, Snapshot,
 };
 
 fn sanitize_key(raw: &str) -> String {

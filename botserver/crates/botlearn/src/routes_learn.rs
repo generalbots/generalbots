@@ -11,6 +11,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::certification::*;
+use crate::routes_learn_auth::user_id_from_headers;
 use crate::content_store;
 use crate::gamification::*;
 use crate::models::*;
