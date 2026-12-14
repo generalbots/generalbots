@@ -372,4 +372,79 @@ test("a successful retry dismisses the toast and never leaves aria-busy", functi
   });
 });
 
+function source(rel) {
+  return h.src(rel);
+}
+
+test("#3668: the three legacy toast stacks are gone and delegate to GBToasts", function () {
+  var settings = source("settings/main/01_state.js");
+  var tax = source("tax/tax.js");
+  var kit = source("js/gb-app-kit.js");
+  var html = source("tax/tax.html");
+  assert(settings.indexOf('document.querySelector(".toast")') === -1, "settings .toast lookup removed");
+  assert(settings.indexOf('toast.className = "toast toast-"') === -1, "settings toast builder removed");
+  assert(settings.indexOf("}, 3000);") === -1, "settings 3s timer removed");
+  assert(/window\.GBToasts\.show\(/.test(settings), "settings delegates to GBToasts");
+  assert(tax.indexOf("document.getElementById('toast')") === -1, "tax #toast write removed");
+  assert(tax.indexOf("toast.className = `toast ${type} show`") === -1, "tax restyle removed");
+  assert(tax.indexOf("toast.classList.remove('show')") === -1, "tax fade timer removed");
+  assert(/window\.GBToasts\.show\(/.test(tax), "tax delegates to GBToasts");
+  assert(html.indexOf('id="toast"') === -1, "tax.html #toast region removed");
+  assert(html.indexOf("/suite/js/gb-toasts.js") !== -1 &&
+    html.indexOf("/suite/js/gb-toasts.js") < html.indexOf("/suite/tax/tax.js"),
+    "tax.html loads GBToasts before tax.js");
+  assert(kit.indexOf("position:fixed;top:16px;right:16px") === -1, "app-kit fixed overlay removed");
+  assert(kit.indexOf('type === "error" ? "#ef4444" : "#22c55e"') === -1, "app-kit red/green paint removed");
+  assert(kit.indexOf('el.style.opacity = "0"') === -1, "app-kit fade timer removed");
+  assert(/global\.GBToasts\.show\(/.test(kit), "app-kit delegates to GBToasts");
+});
+
+test("#3668: settings.showToast keeps errors persistent through GBToasts", function () {
+  var doc = makeDocument();
+  var sandbox = makeSandbox(doc);
+  sandbox.raw.gbLogError = function () {};
+  load("js/gb-toasts.js", sandbox);
+  load("settings/main/01_state.js", sandbox);
+  var showToast = sandbox.context.__GBSettingsMain.showToast;
+  assert(typeof showToast === "function", "settings publishes showToast");
+  showToast("Disk full", "error");
+  var error = toastNodes(doc)[0];
+  assert(/gb-toast-error/.test(error.className), "the error kind is carried through");
+  assert(error.getAttribute("data-gb-toast-persistent") === "true", "error persists");
+  flush(sandbox, 12);
+  assert(error.parentNode === doc.body, "the error toast survives the dismiss timers");
+  showToast("Disk full", "error");
+  assert(toastNodes(doc).length === 1, "an identical error is coalesced");
+  var body = toastNodes(doc)[0].querySelector(".gb-toast-body");
+  var count = body.children.filter(function (node) {
+    return /gb-toast-count/.test(node.className);
+  })[0];
+  assert(count && /2/.test(count.textContent), "the repeat count is updated");
+  showToast("Saved", "success");
+  var success = toastNodes(doc).filter(function (node) {
+    return /gb-toast-success/.test(node.className);
+  })[0];
+  assert(success.getAttribute("data-gb-toast-persistent") === "false", "success is transient");
+  flush(sandbox, 12);
+  assert(success.parentNode === null, "a success toast still dismisses");
+});
+
+test("#3668: GBAppKit.showFeedback announces errors through GBToasts", function () {
+  var doc = makeDocument();
+  var sandbox = makeSandbox(doc);
+  sandbox.raw.gbLogError = function () {};
+  load("js/gb-toasts.js", sandbox);
+  load("js/gb-app-kit.js", sandbox);
+  var kit = sandbox.context.GBAppKit;
+  assert(kit && typeof kit.showFeedback === "function", "GBAppKit.showFeedback is published");
+  kit.showFeedback("retail", "Disk full", "error");
+  var nodes = toastNodes(doc);
+  assert(nodes.length === 1, "app feedback becomes one GBToasts toast");
+  assert(/gb-toast-error/.test(nodes[0].className), "app errors keep the error kind");
+  assert(nodes[0].getAttribute("data-gb-toast-persistent") === "true", "app errors persist");
+  assert(doc.getElementById("retail-feedback") === null, "the legacy per-app overlay is not created");
+  flush(sandbox, 12);
+  assert(nodes[0].parentNode === doc.body, "the app error toast survives the timers");
+});
+
 h.finish();

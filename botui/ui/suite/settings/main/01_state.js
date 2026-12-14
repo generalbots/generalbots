@@ -94,30 +94,22 @@ function debounce(func, wait) {
   };
 }
 
+// #3668 — the document-wide `.toast` stack is gone. Settings shares the one
+// announcement path: GBToasts owns the visible toast, dedupes identical
+// messages and keeps errors on screen until dismissed.
 function showToast(message, type) {
   type = type || "success";
-  var existing = document.querySelector(".toast");
-  if (existing) existing.remove();
-  var toast = document.createElement("div");
-  toast.className = "toast toast-" + type;
-  var isError = type === "error" || type === "danger";
-  toast.setAttribute("role", isError ? "alert" : "status");
-  toast.setAttribute("aria-live", isError ? "assertive" : "polite");
-  toast.setAttribute("aria-atomic", "true");
-  toast.innerHTML =
-    '<span class="toast-message">' +
-    message +
-    '</span><button class="toast-close" aria-label="Dismiss notification" onclick="this.parentElement.remove()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>';
-  document.body.appendChild(toast);
-  requestAnimationFrame(function () {
-    toast.classList.add("show");
-  });
-  setTimeout(function () {
-    toast.classList.remove("show");
-    setTimeout(function () {
-      toast.remove();
-    }, 300);
-  }, 3000);
+  var kind = type === "danger" ? "error" : type;
+  if (window.GBToasts && typeof window.GBToasts.show === "function") {
+    var title = (typeof window.gbT === "function")
+      ? window.gbT("settings-title", "Settings")
+      : "Settings";
+    window.GBToasts.show(title, String(message), kind);
+    return;
+  }
+  if (window.console && typeof window.console.error === "function") {
+    window.console.error("settings.showToast: GBToasts is unavailable", message);
+  }
 }
 
   S.STORAGE_KEYS = STORAGE_KEYS;

@@ -13,8 +13,9 @@
 //            disconnect, plus a failed disconnect that shows an inline error
 //            and leaves the account connected.
 //
-// The real gb-app-kit.js is loaded for o365 so the inline error comes from the
-// shipped feedback path, not from a test stub.
+// The real gb-app-kit.js is loaded for o365 so the failure travels the shipped
+// feedback path; GBToasts is stubbed because toast rendering is not this test's
+// subject.
 
 const assert = require("assert");
 const path = require("path");
@@ -215,6 +216,11 @@ function bootO365() {
         el.id = id;
         document.body.appendChild(el);
     });
+    // #3668 — app-kit feedback is rendered through GBToasts; this stub keeps
+    // the single visible region the assertions read.
+    const feedbackEl = document.createElement("div");
+    feedbackEl.id = "o365-feedback";
+    document.body.appendChild(feedbackEl);
     const calls = [];
     const assigns = [];
     const confirmations = [];
@@ -232,6 +238,9 @@ function bootO365() {
         clearTimeout() {},
         gbT: t,
         gbFormatDateTime: () => "now",
+        GBToasts: {
+            show(title, message) { feedbackEl.textContent = String(message); },
+        },
         GBModal: {
             confirm(message, callback) { confirmations.push(message); callback(); },
             alert() {},

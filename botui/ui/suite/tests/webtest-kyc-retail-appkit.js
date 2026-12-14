@@ -58,6 +58,9 @@ function loadKit(fetchImpl) {
     console: console,
     setTimeout: function () {},
     fetch: fetchImpl,
+    GBToasts: {
+      show: function (title, message) { calls.feedback.push(String(message)); }
+    },
     document: {
       getElementById: function () { return element; },
       createElement: function () { return fakeElement(); },

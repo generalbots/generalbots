@@ -9,22 +9,34 @@ const state = {
   drafts: {}
 };
 
-document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
-  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-});
+// #3673 — several app windows share one document. Resolve the window that
+// owns an element so tab and modal work never reaches into a sibling window.
+function appScope(el) {
+  return (el && el.closest &&
+    (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+}
 
-function activateTab(name) {
-  const tab = document.querySelector(`.tab[data-tab="${name}"]`);
+const taxRoot = appScope(document.currentScript);
+const currentDate = taxRoot.querySelector('#currentDate');
+if (currentDate) {
+  currentDate.textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+function activateTab(name, origin) {
+  const root = origin ? appScope(origin) : taxRoot;
+  const tab = root.querySelector(`.tab[data-tab="${name}"]`);
   if (!tab) return false;
-  const previousPanel = document.querySelector('.tab-panel.active');
+  const previousPanel = root.querySelector('.tab-panel.active');
   const previous = previousPanel ? previousPanel.id.replace('panel-', '') : null;
   if (previous && window.GBTaxValidation) {
     state.drafts[previous] = window.GBTaxValidation.snapshot(previous);
   }
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  root.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  root.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   tab.classList.add('active');
-  const panel = document.getElementById(`panel-${name}`);
+  const panel = root.querySelector(`#panel-${name}`);
   if (panel) panel.classList.add('active');
   if (window.GBTaxValidation) {
     if (state.drafts[name]) window.GBTaxValidation.restore(name, state.drafts[name]);
@@ -46,20 +58,20 @@ function tabFromDeepLink() {
   return null;
 }
 
-document.querySelectorAll('.tab').forEach(tab => {
-  tab.addEventListener('click', () => activateTab(tab.dataset.tab));
+taxRoot.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => activateTab(tab.dataset.tab, tab));
 });
 
 window.GBTaxActivateTab = activateTab;
 
-document.querySelectorAll('[data-close]').forEach(btn => {
+taxRoot.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
-    const modalId = btn.dataset.close;
-    document.getElementById(modalId).classList.remove('active');
+    const modal = taxRoot.querySelector(`#${btn.dataset.close}`);
+    if (modal) modal.classList.remove('active');
   });
 });
 
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
+taxRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.classList.remove('active');
   });
@@ -105,11 +117,17 @@ function spedRequestError(status) {
 // both actions stay disabled instead of promising a save that cannot happen.
 var SPED_SUPPORT = { generate: false, download: false, listRoute: '/api/tax/sped' };
 
+// #3668 — the fixed legacy toast node and its 3s timer are gone; tax shares
+// GBToasts, which dedupes identical messages and keeps errors persistent.
 function showToast(message, type = 'success') {
-  const toast = document.getElementById('toast');
-  toast.textContent = message;
-  toast.className = `toast ${type} show`;
-  setTimeout(() => toast.classList.remove('show'), 3000);
+  const kind = type === 'danger' ? 'error' : type;
+  if (window.GBToasts && typeof window.GBToasts.show === 'function') {
+    window.GBToasts.show(t('app-tax-name', 'Tax'), String(message), kind);
+    return;
+  }
+  if (window.console && typeof window.console.error === 'function') {
+    window.console.error('tax.showToast: GBToasts is unavailable', message);
+  }
 }
 
 function formatCurrency(value) {
