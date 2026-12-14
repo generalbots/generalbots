@@ -103,20 +103,41 @@
     const vw = Math.max(160, window.innerWidth);
     const vh = (vv && vv.height) ? vv.height : window.innerHeight;
     const offsetTop = (vv && vv.offsetTop) ? vv.offsetTop : 0;
-    let bottom = vh + offsetTop - margin;
-    const taskbar = document.getElementById("taskbar") || document.querySelector(".toolbar-v15");
-    if (taskbar) {
-      const tb = taskbar.getBoundingClientRect();
-      if (tb.top > 0 && tb.top < vh + offsetTop) bottom = Math.min(bottom, tb.top - margin);
+    const ws = typeof this.getWorkspace === "function" ? this.getWorkspace() : null;
+    const wsRect = ws && typeof ws.getBoundingClientRect === "function"
+      ? ws.getBoundingClientRect() : null;
+    let width = vw;
+    let height = Math.max(120, vh - margin * 2);
+    if (wsRect && wsRect.width > 0 && wsRect.height > 0) {
+      // #3661 — windows live inside #desktop-content: clamp to the workspace
+      // rect intersected with the visible viewport, never to the wider viewport.
+      const visibleLeft = Math.max(wsRect.left, 0);
+      const visibleRight = Math.min(wsRect.right, vw);
+      const visibleTop = Math.max(wsRect.top, offsetTop);
+      const visibleBottom = Math.min(wsRect.bottom, offsetTop + vh);
+      if (visibleRight - visibleLeft > 0) width = Math.min(wsRect.width, visibleRight - visibleLeft);
+      if (visibleBottom - visibleTop > 0) {
+        height = Math.max(120, Math.min(wsRect.height, visibleBottom - visibleTop) - margin * 2);
+      }
     }
-    if (bottom < offsetTop + margin + 120) bottom = offsetTop + margin + 120;
+    const taskbar = document.getElementById("taskbar")
+      || (typeof document.querySelector === "function" ? document.querySelector(".toolbar-v15") : null);
+    if (taskbar && typeof taskbar.getBoundingClientRect === "function") {
+      const tb = taskbar.getBoundingClientRect();
+      if (tb.top > 0 && tb.top < offsetTop + vh) {
+        const wsTop = wsRect && wsRect.width > 0 ? wsRect.top : 0;
+        const usable = tb.top - margin - wsTop - margin;
+        if (usable < height) height = Math.max(120, usable);
+      }
+    }
     return {
       margin,
       offsetTop,
-      width: vw,
-      top: margin + offsetTop,
-      bottom,
-      height: Math.max(120, bottom - margin - offsetTop),
+      width,
+      top: margin,
+      bottom: margin + height,
+      height,
+      workspaceRect: wsRect,
     };
   },
 
@@ -158,21 +179,35 @@
     win.style.maxWidth = "";
     win.style.maxHeight = "";
 
+    // READ PHASE —
     const rect = win.getBoundingClientRect();
     const curTop = parseInt(win.style.top || "0", 10) || 0;
     const curLeft = parseInt(win.style.left || "0", 10) || 0;
-    const availW = b.width - b.margin * 2;
+    // #3661 — the window is positioned relative to the workspace, so measure
+    // its offset inside the workspace and clamp against the workspace rect
+    // (`b.workspaceRect`), never against the wider viewport.
+    const wsRect = b.workspaceRect;
+    const originLeft = wsRect ? wsRect.left : 0;
+    const originTop = wsRect ? wsRect.top : 0;
+    const relLeft = rect.left - originLeft;
+    const relTop = rect.top - originTop;
+    const availW = Math.max(160, b.width - b.margin * 2);
     const clampH = rect.height > b.height ? Math.floor(b.height) : null;
     const clampW = rect.width > availW ? Math.floor(availW) : null;
     const finalH = clampH === null ? rect.height : clampH;
     const finalW = clampW === null ? rect.width : clampW;
-    let top = curTop;
-    let left = curLeft;
-    if (rect.top < b.top) top = curTop + (b.top - rect.top);
-    if (rect.left < b.margin) left = curLeft + (b.margin - rect.left);
-    if (rect.left + finalW > b.width - b.margin) left = curLeft - (rect.left + finalW - (b.width - b.margin));
-    if (rect.top + finalH > b.bottom) top = curTop - (rect.top + finalH - b.bottom);
+    let targetLeft = relLeft;
+    let targetTop = relTop;
+    if (relLeft < b.margin) targetLeft = b.margin;
+    if (relLeft + finalW > b.width - b.margin) targetLeft = b.width - b.margin - finalW;
+    if (relTop < b.margin) targetTop = b.margin;
+    if (relTop + finalH > b.margin + b.height) targetTop = b.margin + b.height - finalH;
+    targetLeft = Math.max(b.margin, targetLeft);
+    targetTop = Math.max(b.margin, targetTop);
+    const left = curLeft + (targetLeft - relLeft);
+    const top = curTop + (targetTop - relTop);
 
+    // WRITE PHASE
     if (clampH !== null) {
       win.style.height = `${clampH}px`;
       win.style.maxHeight = `${clampH}px`;
@@ -181,11 +216,12 @@
       win.style.width = `${clampW}px`;
       win.style.maxWidth = `${clampW}px`;
     }
-    win.style.top = `${Math.max(b.top, top)}px`;
+    win.style.top = `${Math.max(b.margin, top)}px`;
     win.style.left = `${Math.max(b.margin, left)}px`;
     this._syncWindowWidthState(id);
   },
 
+  // #2341 — universal per-app sanity affordance.
   _sanityButton(id) {
     const label = window.gbT ? window.gbT("app-actions", "App actions") : "App actions";
     return `<button type="button" class="window-sanity-btn" data-app-id="${id}" ` +

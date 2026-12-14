@@ -186,8 +186,26 @@ class WindowManager {
     };
     const defSize = APP_DEFAULT_SIZE[id];
     if (defSize) {
-      windowEl.style.width = `min(${defSize.width}px, calc(100vw - 40px))`;
-      windowEl.style.height = `min(${defSize.height}px, calc(100vh - 96px))`;
+      // #3661 — windows are absolutely positioned inside #desktop-content, so
+      // they must be sized against the workspace rect. Sizing against 100vw at
+      // a 1280px viewport can produce a 1240px window in a 1000px workspace,
+      // pushing its right/bottom edge off-screen.
+      const wsMargin = 8;
+      const wsWidth = Math.round(wRect.width) > 0
+        ? Math.round(wRect.width)
+        : Math.max(160, window.innerWidth);
+      const wsHeight = Math.round(wRect.height) > 0
+        ? Math.round(wRect.height)
+        : Math.max(120, window.innerHeight);
+      const maxWidth = Math.max(160, wsWidth - wsMargin * 2);
+      const maxHeight = Math.max(120, wsHeight - wsMargin * 2);
+      windowEl.style.width = `${Math.min(defSize.width, maxWidth)}px`;
+      windowEl.style.height = `${Math.min(defSize.height, maxHeight)}px`;
+    }
+    // Apply the workspace clamp immediately, before the idle settle pass, so
+    // the first painted frame already keeps the window inside the workspace.
+    if (typeof this._clampWindowIntoView === "function") {
+      this._clampWindowIntoView(id);
     }
     if (id === "settings" || id === "admin") {
       windowEl.classList.add("window-settings-modal");
