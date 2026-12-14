@@ -81,6 +81,12 @@ pub async fn trash_file(
     let prefix = resolve_scope_prefix(&scope, &uid);
     let relative = normalize_path(&req.path);
     let key = scoped_key(&prefix, &req.path);
+    // GHSA-p3r3-8r4v-hmp2: bot scope must not trash another user's tree.
+    if !crate::tenant_access::path_belongs_to_owner(&key, &uid)
+        && !is_platform_admin(&state, &user)
+    {
+        return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
+    }
     // #1640 — a distinct stamp per delete keeps repeated deletes of the same
     // path (and same-named files from different folders) from colliding.
     let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ").to_string();

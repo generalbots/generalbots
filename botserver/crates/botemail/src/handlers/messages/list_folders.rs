@@ -5,13 +5,21 @@ pub async fn list_folders(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
     Path(account_id): Path<String>,
-) -> Result<Json<ApiResponse<Vec<FolderInfo>>>, EmailError> {
-    let account_uuid =
-        Uuid::parse_str(&account_id).map_err(|_| EmailError("Invalid account ID".to_string()))?;
+) -> Result<Json<ApiResponse<Vec<FolderInfo>>>, (axum::http::StatusCode, String)> {
+    let account_uuid = Uuid::parse_str(&account_id).map_err(|_| {
+        (
+            axum::http::StatusCode::BAD_REQUEST,
+            "Invalid account ID".to_string(),
+        )
+    })?;
     // `user_id` is a diesel column/unit struct in this module's glob imports;
     // a same-named `let` would be a pattern, not a binding.
-    let caller_id = extract_user_from_session(&headers)
-        .map_err(|_| EmailError("Account not found".to_string()))?;
+    let caller_id = extract_user_from_session(&headers).map_err(|_| {
+        (
+            axum::http::StatusCode::UNAUTHORIZED,
+            "Sign in required".to_string(),
+        )
+    })?;
 
     let (imap_server, imap_port, username, encrypted_password) = {
         let pool = state.pool.clone();
@@ -31,7 +39,17 @@ pub async fn list_folders(
             Ok::<_, String>(result)
         })
         .await
-        .map_err(|e| EmailError(format!("Task join error: {e}")))?.map_err(EmailError)?;
+        .map_err(|e| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Task join error: {e}"),
+            )
+        })?
+        .map_err(|_| {
+            // A foreign or unknown account is indistinguishable from missing:
+            // do not disclose whether the UUID exists.
+            (axum::http::StatusCode::NOT_FOUND, "Account not found".to_string())
+        })?;
 
         (
             account_info.imap_server,
@@ -41,17 +59,18 @@ pub async fn list_folders(
         )
     };
 
-    let password = decrypt_password(&encrypted_password).map_err(EmailError)?;
+    let password = decrypt_password(&encrypted_password)
+        .map_err(|_| (axum::http::StatusCode::BAD_GATEWAY, "Mail account unavailable".to_string()))?;
     let client = imap::ClientBuilder::new(imap_server.as_str(), imap_port as u16)
         .connect()
-        .map_err(|e| EmailError(format!("Failed to connect to IMAP: {e:?}")))?;
+        .map_err(|_| (axum::http::StatusCode::BAD_GATEWAY, "Mail server unreachable".to_string()))?;
     let mut session = client
         .login(&username, &password)
-        .map_err(|e| EmailError(format!("Login failed: {e:?}")))?;
+        .map_err(|_| (axum::http::StatusCode::BAD_GATEWAY, "Mail sign-in failed".to_string()))?;
 
     let folders = session
         .list(None, Some("*"))
-        .map_err(|e| EmailError(format!("Failed to list folders: {e:?}")))?;
+        .map_err(|_| (axum::http::StatusCode::BAD_GATEWAY, "Folder listing failed".to_string()))?;
 
     let folder_list: Vec<FolderInfo> = folders
         .iter()
@@ -76,7 +95,7 @@ pub async fn list_folders(
 pub async fn list_folders(
     State(_state): State<Arc<AppState>>,
     Path(_account_id): Path<String>,
-) -> Result<Json<ApiResponse<Vec<FolderInfo>>>, EmailError> {
+) -> Result<Json<ApiResponse<Vec<FolderInfo>>>, (axum::http::StatusCode, String)> {
     Ok(Json(ApiResponse {
         success: false,
         data: Some(Vec::new()),

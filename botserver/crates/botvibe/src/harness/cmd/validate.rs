@@ -53,7 +53,17 @@ pub(super) fn validate_arg(arg: &str) -> Result<(), GuardError> {
 /// values are denied, so ordinary use of every allowlisted program keeps
 /// working; git's inert identity keys stay available (see
 /// `GIT_SAFE_CONFIG_KEYS`).
-const FIND_EXEC_FLAGS: [&str; 5] = ["-exec", "-execdir", "-ok", "-okdir", "-delete"];
+const FIND_EXEC_FLAGS: [&str; 9] = [
+    "-exec",
+    "-execdir",
+    "-ok",
+    "-okdir",
+    "-delete",
+    "-fprint",
+    "-fprint0",
+    "-fprintf",
+    "-fls",
+];
 
 /// Per-program argument denylist, applied after [`validate_arg`].
 pub(super) fn validate_program_args(program: &str, args: &[String]) -> Result<(), GuardError> {
@@ -88,6 +98,26 @@ fn validate_find_args(args: &[String]) -> Result<(), GuardError> {
 const GIT_SAFE_CONFIG_KEYS: [&str; 2] = ["user.name", "user.email"];
 
 fn validate_git_args(args: &[String]) -> Result<(), GuardError> {
+    // `git config alias.x '!cmd'` persists a shell escape that a later
+    // `git x` executes. The harness never needs the `config` subcommand (its
+    // own tools pass inert `-c user.name/user.email`), so refuse it outright.
+    let mut remaining = args.iter();
+    while let Some(arg) = remaining.next() {
+        if arg == "-c" {
+            // Skip the config assignment that follows `-c`.
+            remaining.next();
+            continue;
+        }
+        if arg.starts_with('-') {
+            continue;
+        }
+        if arg == "config" {
+            return Err(GuardError::InvalidArgument(
+                "git config can persist aliases or hooks that execute commands".to_string(),
+            ));
+        }
+        break;
+    }
     for (index, arg) in args.iter().enumerate() {
         // `-c name=value` before the subcommand is git's config injection.
         // A bare `-c` after the subcommand (e.g. `git commit -c HEAD`) is a

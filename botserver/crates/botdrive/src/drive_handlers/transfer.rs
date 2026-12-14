@@ -223,6 +223,12 @@ pub async fn upload_file_to_drive(
         format!("{parent}/{}", upload.filename)
     };
     let key = scoped_key(&prefix, &stored_path);
+    // GHSA-p3r3-8r4v-hmp2: bot scope must not write into another user's tree.
+    if !crate::tenant_access::path_belongs_to_owner(&key, &uid)
+        && !is_platform_admin(&state, &user)
+    {
+        return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
+    }
     // #2799 / GHSA-7g4m-qrx4-c49j — the overwrite below would otherwise let
     // an old public link serve the new bytes; revoke first, fail closed (500).
     revoke_links_for_key(&state, &bucket, &key)?;

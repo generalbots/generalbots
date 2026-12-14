@@ -78,8 +78,40 @@ struct PreferenceRow {
     value: Option<String>,
 }
 
+/// Resolves the caller from either a signed JWT claim or an opaque `gb_*`
+/// suite session.
+///
+/// The suite sends its opaque access token as a Bearer credential, so the
+/// JWT-only claim path returned 401 on every desktop boot (`/api/i18n/
+/// preference`) even though the same token authenticated every other API.
 fn caller_id(headers: &HeaderMap) -> Option<Uuid> {
-    crate::shared::tenant::user_id_from_claims(headers).and_then(|raw| Uuid::parse_str(&raw).ok())
+    if let Some(id) =
+        crate::shared::tenant::user_id_from_claims(headers).and_then(|raw| Uuid::parse_str(&raw).ok())
+    {
+        return Some(id);
+    }
+    let token = headers
+        .get("authorization")
+        .or_else(|| headers.get("Authorization"))
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            headers
+                .get_all("cookie")
+                .iter()
+                .filter_map(|value| value.to_str().ok())
+                .flat_map(|raw| raw.split(';'))
+                .find_map(|part| {
+                    let (name, value) = part.trim().split_once('=')?;
+                    (name.trim() == "gb-access-token" && !value.is_empty())
+                        .then(|| value.to_string())
+                })
+        })?;
+    botsecurity_core::lookup_session_cache(&token)
+        .and_then(|entry| Uuid::parse_str(&entry.user_id).ok())
 }
 
 /// `GET /api/i18n/preference` — the locale this user picked, so a new device or

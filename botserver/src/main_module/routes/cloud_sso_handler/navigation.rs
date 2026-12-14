@@ -88,7 +88,12 @@ pub(super) fn same_origin_navigation(headers: &HeaderMap) -> bool {
 /// redirect usable, but an external `Referer` is refused there too.
 pub(super) fn browser_top_level_navigation(headers: &HeaderMap) -> bool {
     match fetch_site(headers).as_deref() {
-        Some("cross-site") | None => referer_scope(headers) != RefererScope::Foreign,
+        // The cloud→tenant hop shares the platform site, so a genuinely
+        // cross-site navigation is never legitimate. Reject it even when the
+        // attacker suppressed Referer (rel=noreferrer).
+        Some("cross-site") => false,
+        // No header: a foreign Referer still proves the hop was hostile.
+        None => referer_scope(headers) != RefererScope::Foreign,
         _ => true,
     }
 }

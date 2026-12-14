@@ -582,8 +582,9 @@ fn calculate_tracking_stats(
         "SELECT COUNT(*) AS total_sent, \
                 COUNT(*) FILTER (WHERE t.is_read = true) AS total_read, \
                 COALESCE(SUM(t.eligible_read_count), 0) AS total_estimated, \
-                AVG(EXTRACT(EPOCH FROM (t.read_at - t.sent_at)) / 3600) \
-                    FILTER (WHERE t.is_read = true) AS avg_time_hours \
+                CAST(AVG(EXTRACT(EPOCH FROM (t.read_at - t.sent_at)) / 3600) \
+                    FILTER (WHERE t.is_read = true) AS DOUBLE PRECISION) \
+                    AS avg_time_hours \
          FROM sent_email_tracking t \
          JOIN user_email_accounts a ON a.id = t.account_id \
          WHERE a.user_id = $1 AND a.is_active = true",
