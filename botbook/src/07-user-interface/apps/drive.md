@@ -80,6 +80,7 @@ partially and the window says so.
 - **Breadcrumb**: Click any folder in the path to jump back
 - **Sidebar**: Quick access to My Drive, Starred, Recent, Trash
 - **Search**: Find files by name or content
+- **Large folders**: The first page of direct children renders first; **Load more** fetches the next page using the page cursor. Nested files are not enumerated to paint that first page.
 
 ### Starred and Recent
 

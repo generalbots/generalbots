@@ -126,3 +126,6 @@ drive-link-copied = 链接已复制到剪贴板
 drive-copy-failed = 无法将链接复制到剪贴板。
 drive-link-failed = 无法创建分享链接。
 drive-share-link-title = 分享链接
+
+# #3730 — next bounded page of immediate children
+drive-load-more = 加载更多

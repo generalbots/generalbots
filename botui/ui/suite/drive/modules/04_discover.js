@@ -15,21 +15,24 @@ async function probeLayout(bucket, path, scope) {
     var navigationId = ++driveNavigationId;
     driveProbeListing = null;
     try {
-        const items = await apiRequest(
-            "/list?bucket=" + encodeURIComponent(bucket) +
-            "&path=" + encodeURIComponent(path) +
-            "&scope=" + encodeURIComponent(probeScope)
-        );
-        var files = Array.isArray(items) ? items : [];
+        const params = driveListPageParams({
+            backend: "otterio",
+            bucket: bucket,
+            path: path,
+            scope: probeScope,
+        });
+        const payload = await apiRequest("/list?" + params.toString());
+        var page = drivePagePayload(payload);
         driveProbeListing = {
             navigationId: navigationId,
             bucket: bucket,
             path: path,
             scope: probeScope,
-            files: files,
+            files: page.items,
+            nextCursor: page.nextCursor,
             at: Date.now(),
         };
-        return files.length > 0 ? "content" : "empty";
+        return page.items.length > 0 ? "content" : "empty";
     } catch (err) {
         console.warn("Drive layout probe failed for " + bucket + "/" + path + ":", err);
         return "error";
@@ -43,7 +46,7 @@ function takeDriveProbeListing(bucket, path, scope) {
     if (probe.navigationId !== driveNavigationId) return null;
     if (probe.bucket !== bucket || probe.path !== path || probe.scope !== scope) return null;
     if (Date.now() - probe.at > DRIVE_PROBE_TTL_MS) return null;
-    return probe.files;
+    return { items: probe.files, nextCursor: probe.nextCursor || null };
 }
 
 async function discoverBuckets() {

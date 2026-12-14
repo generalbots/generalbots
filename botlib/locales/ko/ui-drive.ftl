@@ -125,3 +125,6 @@ drive-link-copied = 링크를 클립보드에 복사했습니다
 drive-copy-failed = 링크를 클립보드에 복사하지 못했습니다.
 drive-link-failed = 공유 링크를 만들지 못했습니다.
 drive-share-link-title = 공유 링크
+
+# #3730 — next bounded page of immediate children
+drive-load-more = 더 불러오기

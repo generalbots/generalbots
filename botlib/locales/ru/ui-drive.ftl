@@ -126,3 +126,6 @@ drive-link-copied = Ссылка скопирована в буфер обмен
 drive-copy-failed = Не удалось скопировать ссылку в буфер обмена.
 drive-link-failed = Не удалось создать ссылку для общего доступа.
 drive-share-link-title = Ссылка для общего доступа
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Загрузить ещё

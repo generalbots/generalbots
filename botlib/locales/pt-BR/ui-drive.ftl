@@ -126,3 +126,6 @@ drive-link-copied = Link copiado para a área de transferência
 drive-copy-failed = Não foi possível copiar o link para a área de transferência.
 drive-link-failed = Não foi possível criar o link de compartilhamento.
 drive-share-link-title = Link de compartilhamento
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Carregar mais

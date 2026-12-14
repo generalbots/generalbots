@@ -1,9 +1,10 @@
 "use strict";
 
-function renderFiles(files) {
+function renderFiles(files, options) {
     if (typeof cacheRecentFiles === "function") cacheRecentFiles(files || []);
     const content = document.getElementById("drive-content") || document.getElementById("file-grid");
     if (!content) return;
+    const pageOptions = options || {};
     if (!files || files.length === 0) {
         content.innerHTML = '<div class="empty-state drive-empty-folder" role="status" aria-live="polite">'
             + '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>'
@@ -19,13 +20,60 @@ function renderFiles(files) {
     const folders = files.filter(function(f) { return f.is_dir; }).sort(function(a, b) { return a.name.localeCompare(b.name); });
     const regularFiles = files.filter(function(f) { return !f.is_dir; }).sort(function(a, b) { return a.name.localeCompare(b.name); });
     const sorted = [].concat(folders).concat(regularFiles);
+    if (pageOptions.append) {
+        var list = content.querySelector(viewMode === "grid" ? ".file-grid" : ".file-list");
+        if (list) {
+            list.insertAdjacentHTML("beforeend", sorted.map(function(f) {
+                return viewMode === "grid" ? renderFileCard(f) : renderFileRow(f);
+            }).join(""));
+            renderDrivePageActions(content, pageOptions);
+            bindFileEvents();
+            updateSelectionBar();
+            return;
+        }
+    }
     if (viewMode === "grid") {
         content.innerHTML = '<div class="file-grid">' + sorted.map(function(f) { return renderFileCard(f); }).join("") + '</div>';
     } else {
         content.innerHTML = '<div class="file-list"><div class="file-list-header"><div class="file-col file-name-col" data-i18n="drive-state-name"></div><div class="file-col file-modified-col">Modified</div><div class="file-col file-size-col">Size</div><div class="file-col file-actions-col"></div></div>' + sorted.map(function(f) { return renderFileRow(f); }).join("") + '</div>';
     }
+    renderDrivePageActions(content, pageOptions);
     bindFileEvents();
     updateSelectionBar();
+}
+
+function drivePageLabel(key, fallback) {
+    return typeof gbT === "function" ? gbT(key, fallback) : fallback;
+}
+
+function renderDrivePageActions(content, options) {
+    if (!content || typeof content.querySelector !== "function" || !document.createElement) return;
+    var previous = content.querySelector(".drive-page-actions");
+    if (previous && previous.remove) previous.remove();
+    var pageOptions = options || {};
+    if (!pageOptions.hasMore && !pageOptions.loading && !pageOptions.error) return;
+    var box = document.createElement("div");
+    box.className = "drive-page-actions";
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+    if (pageOptions.loading) {
+        box.textContent = drivePageLabel("drive-loading-files", "Loading files...");
+    } else if (pageOptions.error) {
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn-secondary";
+        retry.textContent = drivePageLabel("action-retry", "Retry");
+        retry.addEventListener("click", function() { loadMoreFiles(); });
+        box.appendChild(retry);
+    } else if (pageOptions.hasMore) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn-secondary";
+        button.textContent = drivePageLabel("drive-load-more", "Load more");
+        button.addEventListener("click", function() { loadMoreFiles(); });
+        box.appendChild(button);
+    }
+    content.appendChild(box);
 }
 
 function renderFileCard(file) {

@@ -126,3 +126,6 @@ drive-link-copied = Link in die Zwischenablage kopiert
 drive-copy-failed = Der Link konnte nicht in die Zwischenablage kopiert werden.
 drive-link-failed = Der Freigabelink konnte nicht erstellt werden.
 drive-share-link-title = Freigabelink
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Mehr laden

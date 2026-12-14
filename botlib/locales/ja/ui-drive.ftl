@@ -126,3 +126,6 @@ drive-link-copied = リンクをクリップボードにコピーしました
 drive-copy-failed = リンクをクリップボードにコピーできませんでした。
 drive-link-failed = 共有リンクを作成できませんでした。
 drive-share-link-title = 共有リンク
+
+# #3730 — next bounded page of immediate children
+drive-load-more = さらに読み込む

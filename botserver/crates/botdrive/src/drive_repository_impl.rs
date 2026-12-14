@@ -1,5 +1,6 @@
 use botlib::traits::{
-    DriveListEntry, DriveListResult, DriveObjectInfo, DriveObjectMetadata, DriveRepository,
+    DriveChildrenPage, DriveListEntry, DriveListResult, DriveObjectInfo, DriveObjectMetadata,
+    DriveRepository,
 };
 use std::pin::Pin;
 
@@ -252,6 +253,23 @@ impl DriveRepository for S3Repository {
                 objects,
                 common_prefixes,
             })
+        })
+    }
+
+    fn list_children_page(
+        &self,
+        bucket: &str,
+        prefix: &str,
+        continuation: Option<String>,
+        limit: usize,
+    ) -> Pin<Box<dyn std::future::Future<Output = Result<DriveChildrenPage, String>> + Send>> {
+        let repo = self.clone();
+        let bucket = bucket.to_string();
+        let prefix = prefix.to_string();
+        Box::pin(async move {
+            repo.list_children_page(&bucket, &prefix, continuation.as_deref(), limit)
+                .await
+                .map_err(|e| e.to_string())
         })
     }
 

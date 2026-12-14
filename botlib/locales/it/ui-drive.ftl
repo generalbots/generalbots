@@ -126,3 +126,6 @@ drive-link-copied = Link copiato negli appunti
 drive-copy-failed = Impossibile copiare il link negli appunti.
 drive-link-failed = Impossibile creare il link di condivisione.
 drive-share-link-title = Link di condivisione
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Carica altri

@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use botlib::traits::{DriveChildrenPage, DriveListEntry};
 use hmac::{Hmac, Mac};
 use log::{debug, info, warn};
 use s3::Bucket;
@@ -267,6 +268,68 @@ impl S3Repository {
             common_prefixes
         );
         Ok(common_prefixes)
+    }
+
+    /// One page of immediate children, using `/` as the storage delimiter
+    /// (#3730). Unlike `list_objects_with_metadata`, this never walks the
+    /// descendants of a folder: the provider rolls them into common prefixes.
+    pub async fn list_children_page(
+        &self,
+        bucket: &str,
+        prefix: &str,
+        continuation: Option<&str>,
+        limit: usize,
+    ) -> Result<DriveChildrenPage> {
+        let target_bucket = self.bucket_for(bucket)?;
+        let (result, status) = tokio::time::timeout(
+            super::LIST_TIMEOUT,
+            target_bucket.list_page(
+                prefix.to_string(),
+                Some("/".to_string()),
+                continuation.map(String::from),
+                None,
+                Some(limit),
+            ),
+        )
+        .await
+        .map_err(|_| anyhow::anyhow!("List children timed out after {:?}", super::LIST_TIMEOUT))??;
+        if !(200..300).contains(&status) {
+            return Err(anyhow::anyhow!(
+                "List children failed with status {status} for '{prefix}'"
+            ));
+        }
+        let objects = result
+            .contents
+            .into_iter()
+            .map(|object| DriveListEntry {
+                key: object.key,
+                size: object.size,
+            })
+            .collect();
+        let common_prefixes = result
+            .common_prefixes
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| entry.prefix)
+            .collect();
+        let next_cursor = if result.is_truncated {
+            result.next_continuation_token
+        } else {
+            None
+        };
+        debug!(
+            "Listed one child page of {}/{}: {} objects, {} prefixes, next={:?}",
+            bucket,
+            prefix,
+            objects.len(),
+            common_prefixes.len(),
+            next_cursor
+        );
+        Ok(DriveChildrenPage {
+            objects,
+            common_prefixes,
+            next_cursor,
+        })
     }
 
     /// List objects with prefix, returning only keys

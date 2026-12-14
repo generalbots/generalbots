@@ -94,6 +94,7 @@ window.DriveModule = {
     init: init,
     getRecentFileNames: getRecentFileNames,
     loadFiles: loadFiles,
+    loadMoreFiles: loadMoreFiles,
     loadBotConfigs: loadBotConfigs,
     loadStorageInfo: loadStorageInfo,
     discoverBuckets: discoverBuckets,

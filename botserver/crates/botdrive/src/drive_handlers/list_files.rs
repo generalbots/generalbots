@@ -1,10 +1,16 @@
+use super::list_page::{
+    build_children_page_items, list_children_with_retry, list_recursive_with_retry, local_page,
+    page_limit, wants_page,
+};
 use super::*;
 
 pub async fn list_files(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Query(params): Query<ListFilesParams>,
-) -> Result<Json<Vec<FileListItem>>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<FileListResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let paginated = wants_page(&params);
+    let limit = page_limit(&params);
     // #1801 — one file API over local FS and OtterIO. A desktop request sets
     // backend=local (or passes a `local:<root>` bucket) and never reaches S3.
     if crate::local_fs::is_local_backend(params.backend.as_deref(), params.bucket.as_deref()) {
@@ -13,7 +19,14 @@ pub async fn list_files(
         let items = crate::local_fs::list_local_files(root, params.path.as_deref())
             .await
             .map_err(|e| err(StatusCode::BAD_REQUEST, &e))?;
-        return Ok(Json(items));
+        if paginated {
+            return Ok(Json(FileListResponse::Page(local_page(
+                items,
+                params.continuation.as_deref(),
+                limit,
+            ))));
+        }
+        return Ok(Json(FileListResponse::Legacy(items)));
     }
     let drive = get_drive(&state)?;
     let scope = params.scope.unwrap_or_else(FileScope::default);
@@ -41,6 +54,31 @@ pub async fn list_files(
         return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
     }
 
+    // #3730 — one delimiter page for the Explorer first fold. The legacy
+    // recursive path stays for callers that need every descendant, so copy,
+    // search and older API consumers keep their current behaviour.
+    if paginated {
+        let page = list_children_with_retry(
+            drive,
+            &bucket,
+            &full_prefix,
+            params.continuation.as_deref(),
+            limit,
+        )
+        .await
+        .map_err(|e| {
+            err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to list objects: {e}"),
+            )
+        })?;
+        let items = build_children_page_items(&full_prefix, &page.objects, &page.common_prefixes);
+        return Ok(Json(FileListResponse::Page(FileListPage {
+            items,
+            next_cursor: page.next_cursor,
+        })));
+    }
+
     // One LIST carries key + size, so the second, identical listing was pure
     // waste: `list_objects` is just `list_objects_with_metadata` mapped to
     // keys, meaning every folder navigation hit OtterIO twice for the same
@@ -48,29 +86,14 @@ pub async fn list_files(
     // HEAD it performs on every listing only matters when the bucket is
     // actually missing (a user's personal bucket), and paying for it on every
     // request starved the CPU the handler needs.
-    let objects = match drive
-        .list_objects_with_metadata(&bucket, Some(&full_prefix))
+    let objects = list_recursive_with_retry(drive, &bucket, &full_prefix)
         .await
-    {
-        Ok(objects) => objects,
-        Err(list_err) => {
-            // Ensures a personal bucket that has never been written to still
-            // renders as an empty folder instead of erroring.
-            botlog::safe_warn!("drive: listing '{full_prefix}' failed ({list_err}); ensuring bucket '{bucket}' exists");
-            if let Err(e) = drive.create_bucket_if_not_exists(&bucket).await {
-                log::warn!("Failed to ensure bucket '{bucket}' exists: {e}");
-            }
-            drive
-                .list_objects_with_metadata(&bucket, Some(&full_prefix))
-                .await
-                .map_err(|e| {
-                    err(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        &format!("Failed to list objects: {e}"),
-                    )
-                })?
-        }
-    };
+        .map_err(|e| {
+            err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to list objects: {e}"),
+            )
+        })?;
 
     // Internal prefixes are not user files: versions and trash would otherwise
     // appear as folders in the listing.
@@ -82,7 +105,7 @@ pub async fn list_files(
     let meta_map: HashMap<String, u64> = objects.into_iter().map(|o| (o.key, o.size)).collect();
 
     let items = build_file_list_items(&full_prefix, &keys, &meta_map);
-    Ok(Json(items))
+    Ok(Json(FileListResponse::Legacy(items)))
 }
 pub(super) fn guess_mime(file_name: &str) -> &'static str {
     let ext = file_name

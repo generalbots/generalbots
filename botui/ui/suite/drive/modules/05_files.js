@@ -24,27 +24,37 @@ async function loadFiles(path, bucket) {
     updateBreadcrumb();
 
     try {
-        const params = new URLSearchParams();
-        if (currentBackend === "local") {
-            params.set("backend", "local");
-            params.set("root", currentLocalRoot);
-            if (currentPath) params.set("path", currentPath);
-        } else {
-            const effectiveBucket = getEffectiveBucket();
-            if (effectiveBucket) params.set("bucket", effectiveBucket);
-            if (currentPath) params.set("path", currentPath);
-            params.set("scope", currentScope);
-        }
+        // #3730 — always ask for one bounded page of immediate children.
+        resetDrivePageState();
+        const params = driveListPageParams({
+            backend: currentBackend,
+            bucket: getEffectiveBucket(),
+            path: currentPath,
+            scope: currentScope,
+            localRoot: currentLocalRoot,
+        });
 
         var files = null;
+        var nextCursor = null;
         if (currentBackend !== "local" && typeof takeDriveProbeListing === "function") {
-            files = takeDriveProbeListing(getEffectiveBucket(), currentPath, currentScope);
+            var probe = takeDriveProbeListing(getEffectiveBucket(), currentPath, currentScope);
+            if (probe) {
+                files = probe.items;
+                nextCursor = probe.nextCursor;
+            }
         }
-        if (!files) files = await apiRequest("/list?" + params.toString());
+        if (!files) {
+            var payload = await apiRequest("/list?" + params.toString());
+            var page = drivePagePayload(payload);
+            files = page.items;
+            nextCursor = page.nextCursor;
+        }
 
         if (!isDriveListingCurrent(target)) return;
+        drivePageState.items = files.slice();
+        drivePageState.nextCursor = nextCursor;
         if (currentBackend !== "local" && window.DriveOfflineSync) DriveOfflineSync.cacheFileListing(getEffectiveBucket(), currentPath, files);
-        renderFiles(files);
+        renderFiles(files, { hasMore: !!nextCursor });
     } catch (err) {
         if (!isDriveListingCurrent(target)) return;
         var msg = err.message || '';
