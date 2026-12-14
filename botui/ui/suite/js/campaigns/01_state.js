@@ -39,6 +39,9 @@ window.CampStudio.state = {
   igCampaigns: [],
   monitorFilter: "all",
   validation: { ok: true, problems: [] },
+  // #3363 — idempotency of the current publish intent. Kept across a retry
+  // after a failed/lost response and rotated once the server accepted it.
+  publishIdempotencyKey: null,
 };
 
 window.CampStudio.api = {

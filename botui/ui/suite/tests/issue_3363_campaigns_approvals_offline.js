@@ -5,7 +5,9 @@
  * #3363 audit — campaign and approval failure paths, offline:
  *  row 6 campaigns/campaigns-recovery.js + campaigns.html:37 — failed/denied
  *  list load paints the app-root state and a working retry; publish fan-out is
- *  guarded by a publish-pending flag so concurrent calls send once.
+ *  guarded by a publish-pending flag so concurrent calls send once, and every
+ *  publish carries a client-generated idempotency key that a retry reuses so
+ *  the server replays the prior result instead of fanning out twice.
  *  row 8 approvals/modules/04_events.js:178,236-255 + 02_api.js:33 — a denied
  *  decide/sign keeps the record pending, restores the typed draft and shows
  *  inline feedback; a second click while pending sends no second decision.
@@ -18,41 +20,13 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const mini = require("../../../tests/lib/mini_dom.js");
+const { bootCampaigns, campaignFixture } = require("../../../tests/lib/campaigns_harness.js");
+const {
+    appRoot, deferred, element, escapeHtml, flush, t,
+} = require("../../../tests/lib/offline_utils.js");
 const SUITE = path.resolve(__dirname, "..");
 
 const src = (relative) => fs.readFileSync(path.join(SUITE, relative), "utf8");
-function flush(rounds) {
-    let chain = Promise.resolve();
-    for (let i = 0; i < (rounds || 20); i += 1) chain = chain.then(() => undefined);
-    return chain;
-}
-function t(key, fallback, params) {
-    let text = fallback === undefined ? key : String(fallback);
-    Object.keys(params || {}).forEach((name) => { text = text.split("{" + name + "}").join(String(params[name])); });
-    return text;
-}
-function escapeHtml(value) {
-    return String(value === null || value === undefined ? "" : value)
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function deferred() {
-    const box = {};
-    box.promise = new Promise((resolve, reject) => { box.resolve = resolve; box.reject = reject; });
-    return box;
-}
-function element(document, tag, id) {
-    const node = document.createElement(tag || "div");
-    if (id) node.setAttribute("id", id);
-    document.body.appendChild(node);
-    return node;
-}
-function appRoot(document, app) {
-    const node = document.createElement("div");
-    node.setAttribute("data-gb-app", app);
-    document.body.appendChild(node);
-    return node;
-}
 
 const results = { pass: 0, fail: 0 };
 async function test(name, fn) {
@@ -67,81 +41,6 @@ async function test(name, fn) {
 }
 
 /* ------------------------------------------------------------- campaigns */
-
-function campaignFixture() {
-    return [{
-        id: "c1", name: "Spring launch", campaign_type: "email", status: "draft",
-        created_at: "2026-12-01T10:00:00Z", metrics: { sent: 3, approval: { state: "none" } },
-    }];
-}
-
-function bootCampaigns(options) {
-    const document = mini.createDocument();
-    const root = appRoot(document, "campaigns");
-    const body = document.createElement("tbody");
-    body.setAttribute("id", "studio-monitor-body");
-    body.innerHTML = '<tr><td colspan="11">Loading campaigns…</td></tr>';
-    root.appendChild(body);
-    const totals = document.createElement("div");
-    totals.setAttribute("id", "studio-monitor-totals");
-    root.appendChild(totals);
-    const status = element(document, "p", "campaigns-status");
-    status.setAttribute("role", "status");
-    status.setAttribute("aria-live", "polite");
-    const dialog = element(document, "div", "studio-publish-dialog"); dialog.style.display = "flex";
-    const publishStatus = element(document, "div", "studio-publish-status"); publishStatus.style.display = "none";
-    const publishBtn = element(document, "button", "studio-publish-btn");
-    const listSel = document.createElement("select");
-    listSel.setAttribute("id", "studio-publish-list");
-    listSel.value = "list-1";
-    root.appendChild(listSel);
-    const channel = document.createElement("input");
-    channel.setAttribute("data-publish-channel", "email");
-    channel.checked = true;
-    root.appendChild(channel);
-    const ack = document.createElement("input");
-    ack.setAttribute("id", "studio-publish-live-ack");
-    ack.checked = true;
-    root.appendChild(ack);
-
-    const state = { warns: [], posts: [], listCalls: 0, publishCalls: 0 };
-    const handlers = {
-        list: async () => campaignFixture(),
-        instagram: async () => ({ campaigns: [] }),
-        recipients: async () => ({ recipients: 5, excluded: 0 }),
-        fetch: async (url) => (/\/api\/instagram\/campaigns$/.test(url)
-            ? { ok: true, json: async () => ({ campaigns: [] }) }
-            : { ok: true, json: async () => ({}) }),
-    };
-    const sandbox = {
-        document, Intl, Date, Math, JSON, Promise,
-        console: { log() {}, info() {}, warn(m) { state.warns.push(String(m)); }, error() {} },
-        setTimeout() { return 0; }, clearTimeout() {}, setInterval() { return 0; }, clearInterval() {},
-        localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
-        sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
-        escapeHtml, gbT: t,
-    };
-    sandbox.window = sandbox;
-    sandbox.fetch = (url, init) => handlers.fetch(url, init || {});
-    const context = vm.createContext(sandbox);
-    vm.runInContext(src("js/campaigns/01_state.js"), context, { filename: "js/campaigns/01_state.js" });
-    vm.runInContext(src("js/campaigns/04_monitor.js"), context, { filename: "js/campaigns/04_monitor.js" });
-    vm.runInContext(src("js/campaigns/05_actions.js"), context, { filename: "js/campaigns/05_actions.js" });
-
-    const cs = sandbox.CampStudio;
-    cs.api.list = () => { state.listCalls += 1; return handlers.list(); };
-    cs.api.listInstagram = () => handlers.instagram();
-    cs.api.recipients = () => handlers.recipients();
-    const h = {
-        cs, root, body, status, dialog, publishStatus, publishBtn, state, document, sandbox,
-        setList(fn) { handlers.list = fn; },
-        setInstagram(fn) { handlers.instagram = fn; },
-        setFetch(fn) { handlers.fetch = fn; },
-    };
-    if (options && options.beforeRecovery) options.beforeRecovery(h);
-    vm.runInContext(src("campaigns/campaigns-recovery.js"), context, { filename: "campaigns/campaigns-recovery.js" });
-    return h;
-}
 
 async function campaignFailedLoadShowsRetry() {
     const h = bootCampaigns();
@@ -226,8 +125,11 @@ async function campaignPublishPendingSingleSubmit() {
     const first = h.cs.actions.doPublish();
     const second = h.cs.actions.doPublish();
     assert.strictEqual(h.state.posts.length, 1, "publish: a double tap while pending sends one request");
-    assert.deepStrictEqual(h.state.posts[0].body, { list_id: "list-1", channels: ["email"] },
-        "publish: the single fan-out names the same list and channel pair");
+    const sent = h.state.posts[0].body;
+    assert.strictEqual(sent.list_id, "list-1", "publish: the single fan-out names the list");
+    assert.deepStrictEqual(sent.channels, ["email"], "publish: the single fan-out names the channel pair");
+    assert.strictEqual(typeof sent.idempotency_key, "string", "publish: the fan-out carries an idempotency key");
+    assert(sent.idempotency_key.length > 0, "publish: the idempotency key is not empty");
     assert.strictEqual(h.publishBtn.disabled, true, "publish: the button is disabled while pending");
     assert.strictEqual(h.publishBtn.getAttribute("aria-busy"), "true", "publish: the pending state is announced");
     assert.strictEqual(h.publishStatus.style.display, "block", "publish: the inline status is visible");
@@ -282,6 +184,85 @@ async function campaignPublishFailureResponseIsReported() {
     assert.strictEqual(posts, 1, "publish: a failed response sends one POST");
     assert(/Publish failed: provider down\. Nothing was sent\./.test(h.publishStatus.textContent), "publish: the provider failure is honest");
     assert.strictEqual(h.publishBtn.disabled, false, "publish: a failed response re-enables publish");
+}
+
+async function campaignPublishRetryReusesIdempotencyKey() {
+    const h = bootCampaigns();
+    let attempt = 0;
+    h.setFetch(async (url, init) => {
+        if (/\/publish$/.test(url)) {
+            h.state.posts.push({ url, body: JSON.parse(init.body) });
+            attempt += 1;
+            if (attempt === 1) {
+                return { ok: false, status: 502, json: async () => ({ error: "provider down" }) };
+            }
+            return { ok: true, json: async () => ({ channels: { email: { sent: 1, failed: 0, skipped: 0 } } }) };
+        }
+        return { ok: true, json: async () => ({ campaigns: [] }) };
+    });
+
+    await h.cs.actions.doPublish();
+    await flush(20);
+    assert.strictEqual(h.state.posts.length, 1, "publish retry: the failed attempt sends one POST");
+    await h.cs.actions.doPublish();
+    await flush(20);
+    assert.strictEqual(h.state.posts.length, 2, "publish retry: the retry sends a second POST");
+    assert.strictEqual(h.state.posts[1].body.idempotency_key, h.state.posts[0].body.idempotency_key,
+        "publish retry: the retry reuses the same idempotency key");
+    assert.deepStrictEqual(h.state.posts[1].body.channels, h.state.posts[0].body.channels,
+        "publish retry: the retry names the same channels");
+    assert(/Published: 1 sent/.test(h.status.textContent), "publish retry: the retry reports the send");
+    assert.strictEqual(h.cs.state.publishIdempotencyKey, null, "publish retry: a completed publish releases the key");
+}
+
+async function campaignPublishSameKeyReplaysAndNewKeyPublishes() {
+    const h = bootCampaigns();
+    // A tiny model of the server-side ledger: a key it has already accepted is
+    // replayed, and only a fresh key performs another fan-out.
+    const accepted = new Map();
+    let served = 0;
+    let loseFirstResponse = true;
+    h.setFetch(async (url, init) => {
+        if (!/\/publish$/.test(url)) return { ok: true, json: async () => ({ campaigns: [] }) };
+        const body = JSON.parse(init.body);
+        h.state.posts.push({ url, body });
+        if (!accepted.has(body.idempotency_key)) {
+            served += 1;
+            accepted.set(body.idempotency_key, {
+                ok: true,
+                json: async () => ({ channels: { email: { sent: 1, failed: 0, skipped: 0 } }, deduped: false }),
+            });
+            if (loseFirstResponse) {
+                loseFirstResponse = false;
+                throw new Error("connection reset after send");
+            }
+        }
+        return accepted.get(body.idempotency_key);
+    });
+
+    // The server published, but the client never saw the response.
+    await h.cs.actions.doPublish();
+    await flush(20);
+    assert.strictEqual(h.state.posts.length, 1, "idempotency: the first attempt sends one POST");
+    assert.strictEqual(served, 1, "idempotency: the server performed one publish");
+    assert(/connection reset/.test(h.publishStatus.textContent), "idempotency: the lost response is reported");
+
+    // Same intent: the reused key makes the server replay the prior result.
+    await h.cs.actions.doPublish();
+    await flush(20);
+    assert.strictEqual(h.state.posts.length, 2, "idempotency: the retry sends its own POST");
+    assert.strictEqual(h.state.posts[1].body.idempotency_key, h.state.posts[0].body.idempotency_key,
+        "idempotency: a retry reuses the same key");
+    assert.strictEqual(served, 1, "idempotency: the same key does not fan out twice");
+    assert(/Published: 1 sent/.test(h.status.textContent), "idempotency: the retry shows the prior result");
+
+    // A deliberate second publish is a new intent: new key, new fan-out.
+    await h.cs.actions.doPublish();
+    await flush(20);
+    assert.strictEqual(h.state.posts.length, 3, "idempotency: a new intent sends a third POST");
+    assert.notStrictEqual(h.state.posts[2].body.idempotency_key, h.state.posts[1].body.idempotency_key,
+        "idempotency: a new publish intent gets a new key");
+    assert.strictEqual(served, 2, "idempotency: two keys mean two publishes");
 }
 /* -------------------------------------------------------------- approvals */
 
@@ -437,6 +418,8 @@ async function main() {
     await test("row 6 · publish pending guard sends exactly one fan-out", campaignPublishPendingSingleSubmit);
     await test("row 6 · rejected publish surfaces inline and retries after settling", campaignPublishRejectionSurfacesAndRetries);
     await test("row 6 · failed publish response is reported inline", campaignPublishFailureResponseIsReported);
+    await test("row 6 · a publish retry reuses the idempotency key", campaignPublishRetryReusesIdempotencyKey);
+    await test("row 6 · same key replays, two keys publish twice", campaignPublishSameKeyReplaysAndNewKeyPublishes);
     await test("row 8 · denied approve keeps record pending, restores draft, shows feedback", approvalDeniedApproveKeepsPendingAndDraft);
     await test("row 8 · denied sign keeps record pending, restores draft, shows feedback", approvalDeniedSignKeepsPendingAndDraft);
     await test("row 8 · a denied decision is distinguishable from a transient failure", approvalDeniedDiffersFromTransientFailure);

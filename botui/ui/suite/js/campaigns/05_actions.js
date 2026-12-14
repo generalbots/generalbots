@@ -42,6 +42,22 @@ function campaignsNotify(message, isError) {
   }
 }
 
+/* #3363 — one key per logical publish. The server stores the result under it
+   so a retry returns the first outcome instead of fanning out again. */
+var campaignsPublishKeySeq = 0;
+function campaignsPublishKey() {
+  try {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+  } catch (e) {
+    console.error("CampStudio publish key:", e);
+  }
+  campaignsPublishKeySeq += 1;
+  return "pk-" + Date.now().toString(36) + "-" + campaignsPublishKeySeq + "-" +
+    Math.random().toString(36).slice(2, 10);
+}
+
 window.CampStudio.actions = {
 
   showModal(id) {
@@ -287,14 +303,27 @@ window.CampStudio.actions = {
     }
 
     say(campaignsT("campaigns-publishing", "Publishing…"));
+    // #3363 — one key per publish intent: a retry after a failed or lost
+    // response reuses it (the server replays the prior result). It is rotated
+    // only once the server accepted the publish, so a deliberate new send gets
+    // a new key and is not deduped.
+    if (!st.publishIdempotencyKey) st.publishIdempotencyKey = campaignsPublishKey();
+    var idempotencyKey = st.publishIdempotencyKey;
     try {
       var resp = await fetch("/api/xrm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
         method: "POST",
         headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ list_id: listId, channels: channels }),
+        body: JSON.stringify({
+          list_id: listId,
+          channels: channels,
+          idempotency_key: idempotencyKey,
+        }),
       });
       var data = await resp.json();
       if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
+      if (st.publishIdempotencyKey === idempotencyKey) {
+        st.publishIdempotencyKey = null;
+      }
       if (status) status.style.display = "none";
       this.closePublish();
       var totals = { sent: 0, failed: 0, skipped: 0 };

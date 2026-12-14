@@ -12,7 +12,6 @@ use axum::{
 };
 use diesel::prelude::*;
 use serde::Deserialize;
-use serde_json::Value;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -23,19 +22,20 @@ use crate::compliance::{
 use crate::email::EmailCampaignPayload;
 use crate::email_bulk::render_personalized;
 use crate::publish_support::{
-    channel_failure, hydrate_gate, log_state_result, merge_metrics, plain_text, publish_instagram,
-    record_skip_event, set_recipient_state,
+    abandon_publish, begin_publish, channel_failure, finish_publish, hydrate_gate,
+    log_state_result, merge_metrics, plain_text, publish_instagram, record_skip_event,
+    resolve_recipients, set_recipient_state,
 };
-use crate::schema::{
-    xrm_contacts, marketing_campaigns, marketing_contacts, marketing_list_contacts,
-    marketing_recipients,
-};
+use crate::schema::{marketing_campaigns, marketing_recipients};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
 pub struct PublishRequest {
     pub list_id: Option<Uuid>,
     pub channels: Option<Vec<String>>,
+    /// #3363 — client-generated key for this logical publish. A retry with the
+    /// same key replays the stored result instead of fanning out twice.
+    pub idempotency_key: Option<String>,
 }
 
 pub async fn publish_campaign(
@@ -72,91 +72,9 @@ pub async fn publish_campaign(
         (StatusCode::BAD_REQUEST, "list_id is required — choose a marketing list".to_string())
     })?;
 
-    // Resolve recipients from the list's marketing_contacts rows. #2537:
-    // consent and XRM suppression are applied here, at send time, so stale
-    // membership rows can never resurrect an opted-out recipient.
-    let mut contact_rows: Vec<(
-        Uuid,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<bool>,
-        Option<Value>,
-    )> = marketing_contacts::table
-        .filter(marketing_contacts::list_id.eq(list_id))
-        .select((
-            marketing_contacts::id,
-            marketing_contacts::email,
-            marketing_contacts::name,
-            marketing_contacts::phone,
-            marketing_contacts::subscribed,
-            marketing_contacts::metadata,
-        ))
-        .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
-
-    // #3074 — a segment list materializes membership into
-    // marketing_list_contacts, not marketing_contacts. Fall back to the XRM
-    // rows behind that membership so a saved segment can actually be sent.
-    if contact_rows.is_empty() {
-        let member_ids: Vec<Uuid> = marketing_list_contacts::table
-            .filter(marketing_list_contacts::list_id.eq(list_id))
-            .select(marketing_list_contacts::contact_id)
-            .load(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
-        let rows: Vec<(
-            Uuid,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-            Option<Value>,
-        )> = xrm_contacts::table
-            .filter(xrm_contacts::id.eq_any(member_ids))
-            .filter(xrm_contacts::branch_id.eq(campaign.branch_id))
-            .select((
-                xrm_contacts::id,
-                xrm_contacts::email,
-                xrm_contacts::first_name,
-                xrm_contacts::phone,
-                xrm_contacts::custom_fields,
-            ))
-            .load(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
-        contact_rows = rows
-            .into_iter()
-            .map(|(id, email, name, phone, custom)| {
-                let subscribed = crate::segment::consent_flags(custom.as_ref()).email;
-                (
-                    id,
-                    email.unwrap_or_else(Default::default),
-                    name,
-                    phone,
-                    subscribed,
-                    custom,
-                )
-            })
-            .collect();
-    }
-
-    let suppressed = crate::segment::suppressed_xrm_emails(&mut conn, campaign.branch_id)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
-    // #2536 — keep the consent columns on the contact tuple: the per-channel
-    // gate runs again immediately before each send, not just at list refresh.
-    let contacts: Vec<(
-        Uuid,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<bool>,
-        Option<Value>,
-    )> = contact_rows
-        .into_iter()
-        .filter(|(_, email, _, _, _, _)| !suppressed.contains(&email.trim().to_lowercase()))
-        .collect();
-
-    if contacts.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "No recipients resolved for this list".to_string()));
-    }
+    // #2537/#3074 — consent and XRM suppression are applied at send time so a
+    // stale membership row can never resurrect an opted-out recipient.
+    let contacts = resolve_recipients(&mut conn, &campaign, list_id)?;
 
     let channels: Vec<String> = match req.channels {
         Some(c) if !c.is_empty() => c,
@@ -167,6 +85,13 @@ pub async fn publish_campaign(
             _ => vec!["email".into()],
         },
     };
+
+    // #3363 — claim the client key before any mutation: a retry with the same
+    // key gets the stored result, while a different key is a new publish.
+    let idempotency_key = req.idempotency_key.as_deref();
+    if let Some(prior) = begin_publish(&mut conn, campaign_id, idempotency_key)? {
+        return Ok(Json(prior));
+    }
 
     // Rewrite tracking rows for this send: fresh queued state per recipient.
     diesel::delete(
@@ -482,17 +407,23 @@ pub async fn publish_campaign(
     // provider is an error, never a successful publish. Mixed requests keep
     // their per-channel typed errors in the success payload below.
     if total_sent == 0 && !channel_errors.is_empty() {
+        // Nothing was sent, so the key is free to be retried (for example
+        // after the provider is configured) instead of staying "in progress".
+        abandon_publish(&mut conn, campaign_id, idempotency_key);
         return Err((
             StatusCode::BAD_REQUEST,
             all_channels_failed_body(&channel_errors),
         ));
     }
 
-    Ok(Json(serde_json::json!({
+    let response = serde_json::json!({
         "success": channel_errors.is_empty(),
         "sent": total_sent,
         "failed": total_failed,
         "channels": totals,
         "channel_errors": channel_errors,
-    })))
+        "deduped": false,
+    });
+    finish_publish(&mut conn, campaign_id, idempotency_key, &response);
+    Ok(Json(response))
 }
