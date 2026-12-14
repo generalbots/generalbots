@@ -144,11 +144,64 @@ function renderThinkingSection(reasoning) {
 }
 
 
+/* #3626 — the marked output is sanitized before this runs, so any HTML built
+ * here bypasses GBSanitize completely. A markdown link URL therefore has to be
+ * validated and attribute-escaped instead of being pasted into `href="..."`:
+ * a quote in the URL would otherwise add arbitrary attributes (e.g.
+ * `[x](https://a/"onmouseover="alert(1))`). */
+function escapeChatLinkAttribute(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/* The sanitized text carries character references for the characters that
+ * matter inside an attribute. Decode them once before validating so `&quot;`
+ * is judged as the quote it represents and a legitimate `&amp;` query
+ * separator is not double-encoded. */
+function decodeChatLinkEntities(value) {
+  return String(value == null ? "" : value)
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*34;/g, '"')
+    .replace(/&#x0*22;/gi, '"')
+    .replace(/&#0*39;/g, "'")
+    .replace(/&#x0*27;/gi, "'")
+    .replace(/&amp;/gi, "&");
+}
+
+function safeChatLinkUrl(value) {
+  var candidate = decodeChatLinkEntities(value).trim();
+  if (!candidate) return "";
+  // No whitespace, control, quote, angle-bracket or backslash characters:
+  // browsers normalize `\` to `/`, and quotes/angles break the attribute.
+  if (/[\u0000-\u0020"'<>`\\]/.test(candidate)) return "";
+  if (!/^https?:\/\//i.test(candidate)) return "";
+  if (typeof URL === "function") {
+    try {
+      var parsed = new URL(candidate);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    } catch (e) {
+      return "";
+    }
+  }
+  return candidate;
+}
+
 function renderInlineMarkdown(html) {
   if (!html) return html;
   var out = html.replace(
     /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    function (match, label, href) {
+      var safeHref = safeChatLinkUrl(href);
+      if (!safeHref) return match;
+      return '<a href="' + escapeChatLinkAttribute(safeHref) +
+        '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    }
   );
   out = out.replace(/\*\*([^*<>]+)\*\*/g, "<strong>$1</strong>");
   return out;
