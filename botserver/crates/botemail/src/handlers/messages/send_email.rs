@@ -19,7 +19,7 @@ use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 pub(crate) async fn deliver_request(
     state: &Arc<AppState>,
     user_id: Uuid,
-    locale: &str,
+    locale: &botlib::i18n::Locale,
     headers: &axum::http::HeaderMap,
     request: SendEmailRequest,
 ) -> Result<String, EmailError> {

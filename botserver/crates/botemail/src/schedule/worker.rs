@@ -64,10 +64,11 @@ impl ScheduleSender for EmailSender {
         // back to the stored account and the send path itself only needs the
         // caller id, which the job carries.
         let headers = axum::http::HeaderMap::new();
+        let locale = botlib::i18n::locale_from_request(Some("en"), None);
         crate::handlers::messages::deliver_request(
             &self.state,
             job.user_id,
-            "en",
+            &locale,
             &headers,
             request,
         )
