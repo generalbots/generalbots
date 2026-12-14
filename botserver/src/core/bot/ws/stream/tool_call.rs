@@ -86,6 +86,25 @@ pub(super) async fn maybe_execute(
     };
 
     if !ast_content.is_empty() {
+        // #3574 — this legacy web-socket path has no current caller, but it
+        // must never remain an authority shortcut. A suggestion or model call
+        // only requests an action; the session association (`USE TOOL`) is the
+        // same grant the live `tool_exec::{direct,script}` paths require, and
+        // the shared gate decides it here too.
+        let associated = crate::core::bot::tool_context::is_tool_associated_with_session(
+            &state.conn,
+            &session_id,
+            &tool_name,
+        );
+        if let Err(denial) =
+            crate::core::bot::tool_authority::tool_action_is_authorized(associated, true)
+        {
+            botlog::safe_info!(
+                "LLM tool_call (legacy ws path): refusing '{tool_name}' for session {session_id}: {}",
+                denial.code()
+            );
+            return true;
+        }
         let state_for_tool = state.clone();
         let tool_name_cl = tool_name.clone();
         let work_path_for_mcp = work_path.clone();
