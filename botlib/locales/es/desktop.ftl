@@ -382,6 +382,11 @@ share-email-placeholder = nombre@ejemplo.com
 
 docs-export-denied = No tiene permiso para exportar este documento.
 docs-save-denied = No tiene permiso para editar este documento.
+docs-save-failed = Error al guardar
+docs-save-draft-kept = Error al guardar — borrador conservado localmente
+docs-save-draft-lost = Error al guardar — el borrador no se conservó
+docs-save-retry = Reintentar
+docs-offline-draft-saved = Estás sin conexión — los cambios se guardan localmente
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Aplicaciones principales

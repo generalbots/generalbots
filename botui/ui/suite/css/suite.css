@@ -224,6 +224,26 @@
     font-size: var(--text-2xs);
 }
 
+.save-status-retry {
+    margin-left: 6px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: var(--id-radius-sm, 4px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.save-status-retry:hover {
+    text-decoration: underline;
+}
+
+.save-status-retry:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
 
 /* #1978 — emoji were replaced by inline SVG in Slides, Docs, Player, Plan and
    Photos; keep those icons vertically centred in their controls. */

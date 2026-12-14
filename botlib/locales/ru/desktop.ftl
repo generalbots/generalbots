@@ -380,6 +380,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = У вас нет разрешения на экспорт этого документа.
 docs-save-denied = У вас нет разрешения на редактирование этого документа.
+docs-save-failed = Не удалось сохранить
+docs-save-draft-kept = Не удалось сохранить — черновик сохранён локально
+docs-save-draft-lost = Не удалось сохранить — черновик не сохранён
+docs-save-retry = Повторить
+docs-offline-draft-saved = Вы не в сети — изменения сохранены локально
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Основные приложения

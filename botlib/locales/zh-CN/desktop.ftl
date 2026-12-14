@@ -376,6 +376,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = 您没有权限导出此文档。
 docs-save-denied = 您没有权限编辑此文档。
+docs-save-failed = 保存失败
+docs-save-draft-kept = 保存失败 — 草稿已保存在本地
+docs-save-draft-lost = 保存失败 — 草稿未保存
+docs-save-retry = 重试
+docs-offline-draft-saved = 您已离线 — 更改已保存在本地
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = 主要应用

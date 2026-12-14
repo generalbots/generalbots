@@ -18,6 +18,22 @@ function setSaveStatus(text, isError) {
   }
 }
 
+// #3732 — a failed write must not claim a draft was kept. The failure is
+// explicit and offers a retry through the normal save path.
+function setSaveFailureStatus(text, retry) {
+  var el = document.getElementById("saveStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = SAVE_ERR_COLOR;
+  if (typeof retry !== "function") return;
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "save-status-retry";
+  button.textContent = docsT("docs-save-retry", "Retry");
+  button.addEventListener("click", function () { retry(); });
+  el.appendChild(button);
+}
+
 // Keep the queue across desktop window remounts. A delayed response from an
 // earlier revision must never clear a newer draft or change another tab's status.
 var docsWrites = window.docsWrites || (window.docsWrites = new Map());
@@ -149,12 +165,29 @@ function scheduleSave(id, content, title) {
           if (active()) setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
           return;
         }
-        if (window.GBOfflineDraft) window.GBOfflineDraft.save(docDraftKey(docId), content);
-        if (!active()) return;
-        setSaveStatus(window.GBOfflineDraft ? "Save failed — draft kept locally" : "Save failed", true);
+        var kept = false;
         if (window.GBOfflineDraft) {
-          window.GBOfflineDraft.showBanner("You're offline — changes are saved locally");
+          try {
+            kept = window.GBOfflineDraft.save(docDraftKey(docId), content) === true;
+          } catch (saveError) {
+            console.debug("[gb-docs] Draft write failed:", saveError);
+            kept = false;
+          }
         }
+        if (!active()) return;
+        if (kept) {
+          setSaveStatus(docsT("docs-save-draft-kept", "Save failed — draft kept locally"), true);
+          window.GBOfflineDraft.showBanner(
+            docsT("docs-offline-draft-saved", "You're offline — changes are saved locally")
+          );
+          return;
+        }
+        setSaveFailureStatus(
+          window.GBOfflineDraft
+            ? docsT("docs-save-draft-lost", "Save failed — draft not kept")
+            : docsT("docs-save-failed", "Save failed"),
+          function () { scheduleSave(docId, content, entry.title); }
+        );
       });
   };
   entry.timer = setTimeout(function () { flushDocSave(docId); }, SAVE_DEBOUNCE_MS);

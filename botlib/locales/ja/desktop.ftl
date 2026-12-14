@@ -376,6 +376,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = このドキュメントをエクスポートする権限がありません。
 docs-save-denied = このドキュメントを編集する権限がありません。
+docs-save-failed = 保存に失敗しました
+docs-save-draft-kept = 保存に失敗しました — 下書きはローカルに保持されています
+docs-save-draft-lost = 保存に失敗しました — 下書きは保持されていません
+docs-save-retry = 再試行
+docs-offline-draft-saved = オフラインです — 変更はローカルに保存されています
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = メインアプリ

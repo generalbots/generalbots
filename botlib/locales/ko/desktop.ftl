@@ -376,6 +376,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = 이 문서를 내보낼 권한이 없습니다.
 docs-save-denied = 이 문서를 편집할 권한이 없습니다.
+docs-save-failed = 저장 실패
+docs-save-draft-kept = 저장 실패 — 초안이 로컬에 보관됨
+docs-save-draft-lost = 저장 실패 — 초안이 보관되지 않음
+docs-save-retry = 다시 시도
+docs-offline-draft-saved = 오프라인 상태입니다 — 변경 사항이 로컬에 저장됩니다
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = 주요 앱

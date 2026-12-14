@@ -380,6 +380,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = You do not have permission to export this document.
 docs-save-denied = You do not have permission to edit this document.
+docs-save-failed = Save failed
+docs-save-draft-kept = Save failed — draft kept locally
+docs-save-draft-lost = Save failed — draft not kept
+docs-save-retry = Retry
+docs-offline-draft-saved = You're offline — changes are saved locally
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Main apps
