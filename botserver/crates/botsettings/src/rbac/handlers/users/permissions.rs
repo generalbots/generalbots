@@ -98,6 +98,26 @@ pub async fn list_users_with_roles(
     }
 }
 
+/// #3633 — gate for the self-service permissions route.
+///
+/// Returns the user whose permissions may be read, or the exact `403` response
+/// the handler must send. This lives in the handler module (not only in
+/// `access_policy`) so the route's own wiring is what the tests exercise: the
+/// path id is a target, never proof of identity.
+fn authorize_permission_read(
+    user: &AuthenticatedUser,
+    requested_user_id: Uuid,
+) -> Result<Uuid, axum::response::Response> {
+    botsecurity::access_policy::self_service_user_id(user, requested_user_id).map_err(|reason| {
+        log::warn!(
+            "rbac: user {} may not read effective permissions for another user: {}",
+            user.user_id,
+            reason.as_str()
+        );
+        (StatusCode::FORBIDDEN, "forbidden").into_response()
+    })
+}
+
 pub async fn get_effective_permissions(
     State(state): State<Arc<AppState>>,
     user: AuthenticatedUser,
@@ -107,16 +127,9 @@ pub async fn get_effective_permissions(
     // may only read their own effective permissions; an administrator may read
     // anyone. Before this check any authenticated user could enumerate UUIDs
     // and read every user's roles, groups and permissions.
-    let user_id = match botsecurity::access_policy::self_service_user_id(&user, user_id) {
+    let user_id = match authorize_permission_read(&user, user_id) {
         Ok(target) => target,
-        Err(reason) => {
-            log::warn!(
-                "rbac: user {} may not read effective permissions for another user: {}",
-                user.user_id,
-                reason.as_str()
-            );
-            return (StatusCode::FORBIDDEN, "forbidden").into_response();
-        }
+        Err(response) => return response,
     };
     let conn = state.conn.clone();
     let result = tokio::task::spawn_blocking(move || -> Result<Vec<RbacPermission>, String> {
@@ -339,3 +352,7 @@ pub async fn my_permissions(
             .into_response(),
     }
 }
+
+#[cfg(test)]
+#[path = "permissions_tests.rs"]
+mod tests;

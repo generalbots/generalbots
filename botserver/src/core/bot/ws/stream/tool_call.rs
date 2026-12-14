@@ -5,6 +5,23 @@ use uuid::Uuid;
 
 use super::{LlmTurn, WsSink};
 
+/// #3623 — the INFO line may name the tool and its argument *size*, never the
+/// argument values: they routinely carry connector API keys, mail passwords,
+/// connection strings and PII. `args_summary` derives the size (and, for a
+/// page fetch, its public site) without echoing the JSON.
+pub(super) fn tool_call_log_message(raw_tool_name: &str, tool_args: &str) -> String {
+    format!(
+        "LLM tool_call: executing tool '{raw_tool_name}' {}",
+        crate::core::bot::pipeline::tool_exec::args_summary(raw_tool_name, tool_args)
+    )
+}
+
+/// Emit the pre-execution line through the scrubbing facade so an accidental
+/// identifier in the tool name cannot reach INFO in clear text either.
+fn log_pending_tool_call(raw_tool_name: &str, tool_args: &str) {
+    botlog::safe_info!("{}", tool_call_log_message(raw_tool_name, tool_args));
+}
+
 /// Executes a `__tool_call__` emitted by the model for this web session.
 /// Returns `true` when the turn must stop before persisting its response (the
 /// tool name or its path failed validation), matching the original early
@@ -39,10 +56,7 @@ pub(super) async fn maybe_execute(
         .get("arguments")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    log::info!(
-        "LLM tool_call: executing tool '{raw_tool_name}' {}",
-        crate::core::bot::pipeline::tool_exec::args_summary(&raw_tool_name, tool_args)
-    );
+    log_pending_tool_call(&raw_tool_name, tool_args);
     if raw_tool_name.is_empty() {
         return false;
     }
@@ -227,4 +241,90 @@ pub(super) async fn maybe_execute(
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{log_pending_tool_call, tool_call_log_message};
+    use log::Level;
+
+    const TOOL_ARGS: &str = r#"{"api_key":"sk-live-4f9a2b7c8d","password":"hunter2-mail","contact_email":"ana.silva@example.org","contact_phone":"+55 11 98888-7777","dsn":"postgres://app:dbsecret@db.internal:5432/crm"}"#;
+    const SECRETS: [&str; 5] = [
+        "sk-live-4f9a2b7c8d",
+        "hunter2-mail",
+        "ana.silva@example.org",
+        "98888",
+        "dbsecret",
+    ];
+
+    fn assert_no_argument_value(line: &str) {
+        for secret in SECRETS {
+            assert!(
+                !line.contains(secret),
+                "tool argument value {secret:?} leaked at INFO: {line}"
+            );
+        }
+        for field in [
+            "api_key",
+            "password",
+            "contact_email",
+            "contact_phone",
+            "dsn",
+        ] {
+            assert!(
+                !line.contains(field),
+                "tool argument field {field:?} leaked at INFO: {line}"
+            );
+        }
+    }
+
+    #[test]
+    fn info_payload_reports_the_size_and_never_the_argument_values() {
+        let message = tool_call_log_message("send_mail", TOOL_ARGS);
+        assert!(message.contains("executing tool 'send_mail'"), "{message}");
+        assert!(
+            message.contains(&format!("args_bytes={}", TOOL_ARGS.len())),
+            "size marker missing: {message}"
+        );
+        assert_no_argument_value(&message);
+    }
+
+    #[test]
+    fn web_fetch_line_keeps_the_site_and_drops_the_query() {
+        let args = r#"{"url":"https://www.example.org/busca?cpf=12345678900&token=supersecret"}"#;
+        let message = tool_call_log_message("web_fetch", args);
+        assert!(message.contains("site=example.org"), "{message}");
+        assert!(!message.contains("cpf"), "{message}");
+        assert!(!message.contains("supersecret"), "{message}");
+    }
+
+    #[test]
+    fn emitted_info_record_never_contains_an_argument_value() {
+        let using_capture = crate::test_log_capture::install();
+        log_pending_tool_call("send_mail", TOOL_ARGS);
+
+        let snapshot = crate::test_log_capture::snapshot();
+        let records = if using_capture {
+            snapshot
+        } else {
+            // Another test owns the global logger: assert the exact payload
+            // handed to INFO instead of its unobservable output.
+            vec![(Level::Info, tool_call_log_message("send_mail", TOOL_ARGS))]
+        };
+        let info_lines: Vec<&String> = records
+            .iter()
+            .filter(|(level, text)| {
+                *level == Level::Info && text.contains("LLM tool_call: executing tool")
+            })
+            .map(|(_, text)| text)
+            .collect();
+        assert!(
+            !info_lines.is_empty(),
+            "the tool-call start line was not emitted at INFO: {records:?}"
+        );
+        for line in info_lines {
+            assert!(line.contains("args_bytes="), "{line}");
+            assert_no_argument_value(line);
+        }
+    }
 }

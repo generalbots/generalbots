@@ -264,6 +264,22 @@ pub async fn handle_export_org_data(
         "download_url": format!("/api/files/download?path={}", export_path)
     })))
 }
+
+/// #3623 — settings and contact bodies are arbitrary client JSON merged into
+/// `org-settings.json`: SMTP/API keys, webhook secrets and contact PII must
+/// never reach INFO. The operation and the number of fields stay visible.
+fn settings_update_log_message(action: &str, body: &serde_json::Value) -> String {
+    format!(
+        "{action}: {} field(s)",
+        body.as_object().map_or(0, |fields| fields.len())
+    )
+}
+
+/// Emit one settings-update line at INFO with the redacted payload.
+fn log_settings_update(action: &str, body: &serde_json::Value) {
+    info!("{}", settings_update_log_message(action, body));
+}
+
 pub async fn handle_update_organization(
     State(_state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
@@ -272,10 +288,7 @@ pub async fn handle_update_organization(
     // #3623 — the body is arbitrary client JSON merged into org-settings.json:
     // credential values (SMTP, API keys, webhook secrets) and contact PII must
     // never reach the log. Only the number of fields is operationally useful.
-    info!(
-        "Organization settings update: {} field(s)",
-        body.as_object().map_or(0, |fields| fields.len())
-    );
+    log_settings_update("Organization settings update", &body);
     let locale = botcore::i18n::locale_from_headers(&headers);
 
     let stack = botcore::shared::utils::get_stack_path();
@@ -374,10 +387,7 @@ pub async fn handle_update_organization_contact(
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
     // #3623 — contact fields include PII; log the field count, not the values.
-    info!(
-        "Organization contact update: {} field(s)",
-        body.as_object().map_or(0, |fields| fields.len())
-    );
+    log_settings_update("Organization contact update", &body);
     let result = handle_update_organization(State(state), headers, Json(body.clone())).await?;
     append_audit_log(
         "contact_updated",
@@ -393,7 +403,9 @@ pub async fn handle_update_organization_branding(
     headers: axum::http::HeaderMap,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
-    info!("Organization branding update: {:?}", body);
+    // #3623 — branding shares the settings body, so log the field count too;
+    // never `{:?}` the arbitrary client JSON.
+    log_settings_update("Organization branding update", &body);
     let result = handle_update_organization(State(state), headers, Json(body.clone())).await?;
     append_audit_log(
         "branding_updated",
@@ -404,3 +416,7 @@ pub async fn handle_update_organization_branding(
     );
     Ok(result)
 }
+
+#[cfg(test)]
+#[path = "handle_get_organization_tests.rs"]
+mod tests;

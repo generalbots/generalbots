@@ -3527,6 +3527,7 @@ dependencies = [
  "botcoredirectory",
  "botcoreoauth",
  "botcoresecrets",
+ "botlib",
  "botlog",
  "botschema",
  "botsecurity",
