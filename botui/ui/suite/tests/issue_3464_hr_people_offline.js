@@ -94,6 +94,13 @@ function makeHr() {
   ];
   const reviews = [];
   const posts = [];
+  const performance = {
+    source_updated_at: "2020-01-02T03:04:00Z",
+    review_cycles: [
+      { id: "cycle-h2", name: "H2 2026 Review", start_date: "2026-07-01", end_date: "2026-12-31", status: "active", completed: 2, total: 5 },
+      { id: "cycle-h1", name: "H1 2026 Review", start_date: "2026-01-01", end_date: "2026-06-30", status: "completed", completed: 4, total: 4 }
+    ]
+  };
 
   function hrFetch(url, options) {
     const opts = options || {};
@@ -103,7 +110,7 @@ function makeHr() {
     if (pathname === "/api/people/directory") return Promise.resolve(response(200, { items: directory }));
     if (pathname === "/api/hr/employees") return Promise.resolve(response(200, { items: employees }));
     if (pathname === "/api/hr/recruitment" && method === "GET") return Promise.resolve(response(200, { items: jobs }));
-    if (pathname === "/api/hr/performance") return Promise.resolve(response(200, { review_cycles: [] }));
+    if (pathname === "/api/hr/performance") return Promise.resolve(response(200, performance));
     if (pathname === "/api/hr/candidates" && method === "GET") return Promise.resolve(response(200, { items: reviews.slice() }));
     if (pathname.indexOf("/api/hr/candidates/") === 0 && method === "POST") {
       const contactId = decodeURIComponent(pathname.split("/").pop());
@@ -137,7 +144,11 @@ function makeHr() {
     localStorage: win.localStorage,
     GBAppLifecycle: win.GBAppLifecycle,
     gbT: gbT,
-    gbFormatDateTime: () => "2026-12-14 10:00",
+    gbFormatDateTime: (value) => {
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return "invalid";
+      return date.toISOString().slice(0, 16).replace("T", " ");
+    },
     gbFormatCurrency: (value) => String(value),
     GBModal: { confirm() {}, prompt() {} },
     URL: { createObjectURL: () => "", revokeObjectURL() {} },
@@ -158,7 +169,7 @@ function makeHr() {
   loadModule(sandbox, "hr/modules/06_boot.js");
   loadModule(sandbox, "hr/modules/07_candidate_actions.js");
 
-  return { app: win.__gbHr, doc: doc, win: win, sandbox: sandbox, employees: employees, jobs: jobs, posts: posts, reviews: reviews };
+  return { app: win.__gbHr, doc: doc, win: win, sandbox: sandbox, employees: employees, jobs: jobs, posts: posts, reviews: reviews, performance: performance };
 }
 
 async function runHr() {
@@ -178,6 +189,63 @@ async function runHr() {
     "the employee card carries the name and department");
   check(doc.getElementById("hr-stat-headcount").textContent === "3",
     "loadStats counts the loaded employees");
+
+  /* #3676 — cycle and freshness come from the scoped service payload. */
+  check(read("botui/ui/suite/hr/hr.html").indexOf("Q1 2025") === -1,
+    "the HR markup no longer hardcodes the Q1 2025 review cycle");
+  check(doc.getElementById("hrCycle").textContent === "H2 2026 Review",
+    "the declared cycle comes from the active /performance review cycle");
+  check(doc.getElementById("hr-stat-reviews").textContent === "3",
+    "pending reviews are scoped to the declared cycle (5 total - 2 completed)");
+  check(doc.getElementById("hrUpdated").textContent === "2020-01-02 03:04",
+    "Updated shows the service source time instead of the local clock");
+
+  /* A failed refresh keeps the prior authorized snapshot and marks it stale. */
+  const oldUpdated = doc.getElementById("hrUpdated").textContent;
+  const oldHeadcount = doc.getElementById("hr-stat-headcount").textContent;
+  const oldReqs = doc.getElementById("hrOpenPositions").textContent;
+  const hrRoot = doc.querySelector('[data-gb-app="hr"]');
+  const realHrApi = app.fetchApi;
+  app.fetchApi = () => Promise.reject(Object.assign(new Error("API error: 503"), { status: 503 }));
+  await app.loadStats();
+  await flush(8);
+  check(doc.getElementById("hrUpdated").textContent === oldUpdated,
+    "a failed refresh preserves the prior source time");
+  check(doc.getElementById("hr-stat-headcount").textContent === oldHeadcount &&
+    doc.getElementById("hrOpenPositions").textContent === oldReqs,
+    "a failed refresh keeps the prior dashboard counts");
+  check(hrRoot.getAttribute("data-gb-state") === "stale",
+    "a failed refresh marks the dashboard stale");
+  check(doc.getElementById("hrSyncStatus").textContent.indexOf("Stale") !== -1,
+    "a failed refresh explains that the shown data is stale");
+
+  /* A denied refresh is a permission state, not a silent empty dashboard. */
+  app.fetchApi = () => Promise.reject(Object.assign(new Error("API error: 403"), { status: 403 }));
+  await app.loadStats();
+  await flush(8);
+  check(hrRoot.getAttribute("data-gb-state") === "permission" &&
+    doc.getElementById("hrSyncStatus").textContent.indexOf("Access denied") !== -1,
+    "a denied refresh renders the permission state");
+  check(doc.getElementById("hrUpdated").textContent === oldUpdated,
+    "a denied refresh keeps the last authorized source time");
+
+  /* One failing endpoint is partial, not a complete aggregate. */
+  app.fetchApi = (url, options) => String(url) === "/performance"
+    ? realHrApi(url, options)
+    : Promise.reject(Object.assign(new Error("API error: 503"), { status: 503 }));
+  await app.loadStats();
+  await flush(8);
+  check(hrRoot.getAttribute("data-gb-state") === "partial-error" &&
+    doc.getElementById("hrSyncStatus").textContent.indexOf("Partial") !== -1,
+    "a partially loaded refresh renders the partial state");
+  check(doc.getElementById("hr-stat-headcount").textContent === oldHeadcount,
+    "a partial refresh keeps the counts it could not reload");
+
+  app.fetchApi = realHrApi;
+  await app.loadStats();
+  await flush(8);
+  check(hrRoot.getAttribute("data-gb-state") === null,
+    "a successful refresh clears the stale/partial/denied state");
 
   /* Recruitment load through the shipped tab wiring */
   const recTab = doc.querySelectorAll(".tab").find((tab) => tab.dataset.tab === "recruitment");

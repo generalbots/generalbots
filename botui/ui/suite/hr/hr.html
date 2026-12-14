@@ -6,9 +6,11 @@
 <header class="app-header">
 <h1 data-i18n="hr-management-title">HR Management</h1>
 <div class="header-meta">
-<span class="header-meta-item">Cycle: <strong data-i18n="hr-cycle-q1-2025-review">Q1 2025 review</strong></span>
+<span class="header-meta-item">Cycle: <strong id="hrCycle">--</strong></span>
 <span class="header-meta-item">Open positions: <strong id="hrOpenPositions">--</strong></span>
 <span class="header-meta-item">Updated: <strong id="hrUpdated">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-refreshed-label">Refreshed</span>: <strong id="hrRefreshed">--</strong></span>
+<span class="header-meta-item hr-sync-status" id="hrSyncStatus" role="status" aria-live="polite" hidden></span>
 </div>
 <button class="btn-refresh" id="refreshBtn">&#8635;</button>
 </header>

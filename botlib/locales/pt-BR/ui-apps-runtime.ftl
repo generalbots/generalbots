@@ -613,6 +613,14 @@ hr-management-title = Gestão de RH
 # semantic i18n key (#2542)
 hr-cycle-q1-2025-review = Avaliação do 1º tri de 2025
 
+hr-cycle-unconfigured = Nenhum ciclo de avaliação ativo (não configurado)
+hr-refreshed-label = Verificado
+hr-sync-denied-data = Acesso negado — exibindo os últimos dados autorizados.
+hr-sync-denied = Acesso negado — os dados de RH exigem um perfil autorizado.
+hr-sync-stale = Desatualizado — a atualização falhou; exibindo os últimos dados carregados.
+hr-sync-error = Indisponível — não foi possível carregar os dados de RH.
+hr-sync-partial = Parcial — alguns dados de RH não puderam ser carregados; os totais podem estar incompletos.
+
 # semantic i18n key (#2542)
 hr-tab-recruitment = Recrutamento
 
@@ -930,6 +938,9 @@ sheet-recalc-warning-cycle = { $count } delas estão em um ciclo de referência 
 sheet-recalc-warning-dismiss = Dispensar
 slides-deck-no-deck = Abra ou crie uma apresentação antes de refinar um slide.
 slides-deck-prompt-refused = O refinamento foi recusado. Tente outra instrução.
+slides-deck-read-retry = Não foi possível ler a apresentação. A apresentação atual não foi alterada — tente novamente.
+slides-deck-open-from-drive-retry = Não foi possível abrir o arquivo do Drive. A apresentação atual não foi alterada — tente novamente.
+slides-deck-rename-retry = Não foi possível renomear a apresentação. Suas edições foram mantidas — tente novamente.
 
 # #3362 — audit fixes
 project-load-failed = Não foi possível carregar o projeto selecionado.
@@ -1153,3 +1164,4 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = A pasta de trabalho anterior continua aberta e não foi alterada. Tente novamente para abrir o arquivo solicitado.

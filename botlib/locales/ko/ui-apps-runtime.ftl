@@ -386,6 +386,14 @@ hr-management-title = 인사 관리
 # semantic i18n key (#2542)
 hr-cycle-q1-2025-review = 2025년 1분기 평가
 
+hr-cycle-unconfigured = 활성 평가 주기가 없습니다(구성되지 않음)
+hr-refreshed-label = 확인됨
+hr-sync-denied-data = 액세스가 거부되었습니다 — 마지막으로 승인된 데이터를 표시합니다.
+hr-sync-denied = 액세스가 거부되었습니다 — HR 데이터에는 승인된 역할이 필요합니다.
+hr-sync-stale = 오래된 데이터 — 새로 고침에 실패했습니다. 마지막으로 로드된 데이터를 표시합니다.
+hr-sync-error = 사용할 수 없음 — HR 데이터를 로드할 수 없습니다.
+hr-sync-partial = 일부만 — 일부 HR 데이터를 로드할 수 없습니다. 합계가 불완전할 수 있습니다.
+
 # semantic i18n key (#2542)
 hr-tab-recruitment = 채용
 
@@ -906,6 +914,9 @@ sheet-recalc-warning-cycle = 그중 { $count }개는 순환 참조라 계산할 
 sheet-recalc-warning-dismiss = 닫기
 slides-deck-no-deck = 슬라이드를 다듬기 전에 프레젠테이션을 열거나 만드세요.
 slides-deck-prompt-refused = 다듬기가 거부되었습니다. 다른 지시를 시도하세요.
+slides-deck-read-retry = 프레젠테이션을 읽을 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
+slides-deck-open-from-drive-retry = Drive에서 파일을 열 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
+slides-deck-rename-retry = 프레젠테이션 이름을 바꿀 수 없습니다. 편집 내용은 유지되었습니다. 다시 시도하세요.
 
 # #3362 — audit fixes
 project-load-failed = 선택한 프로젝트를 불러오지 못했습니다.
@@ -1129,3 +1140,4 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = 이전 통합 문서는 계속 열려 있으며 변경되지 않았습니다. 요청한 파일을 열려면 다시 시도하세요.

@@ -614,6 +614,14 @@ hr-management-title = Управление людскими ресурсами
 # semantic i18n key (#2542)
 hr-cycle-q1-2025-review = Обзор в отношении вопросов 1-2025
 
+hr-cycle-unconfigured = Нет активного цикла оценки (не настроен)
+hr-refreshed-label = Проверено
+hr-sync-denied-data = Доступ запрещён — показаны последние авторизованные данные.
+hr-sync-denied = Доступ запрещён — для данных отдела кадров требуется авторизованная роль.
+hr-sync-stale = Устарело — обновление не удалось; показаны последние загруженные данные.
+hr-sync-error = Недоступно — не удалось загрузить данные отдела кадров.
+hr-sync-partial = Частично — часть данных отдела кадров не загружена; итоги могут быть неполными.
+
 # semantic i18n key (#2542)
 hr-tab-recruitment = Набор персонала
 
@@ -931,6 +939,9 @@ sheet-recalc-warning-cycle = { $count } из них входят в циклич
 sheet-recalc-warning-dismiss = Скрыть
 slides-deck-no-deck = Откройте или создайте презентацию, прежде чем уточнять слайд.
 slides-deck-prompt-refused = Уточнение отклонено. Попробуйте другую инструкцию.
+slides-deck-read-retry = Не удалось прочитать презентацию. Текущая презентация не изменена — повторите попытку.
+slides-deck-open-from-drive-retry = Не удалось открыть файл из Drive. Текущая презентация не изменена — повторите попытку.
+slides-deck-rename-retry = Не удалось переименовать презентацию. Ваши правки сохранены — повторите попытку.
 
 # #3362 — audit fixes
 project-load-failed = Не удалось загрузить выбранный проект.
@@ -1154,3 +1165,4 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = Предыдущая книга по-прежнему открыта и не изменена. Повторите попытку, чтобы открыть запрошенный файл.

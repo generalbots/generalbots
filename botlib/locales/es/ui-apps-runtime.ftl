@@ -614,6 +614,14 @@ hr-management-title = Gestión de RR. HH.
 # semantic i18n key (#2542)
 hr-cycle-q1-2025-review = Revisión del T1 2025
 
+hr-cycle-unconfigured = No hay un ciclo de evaluación activo (sin configurar)
+hr-refreshed-label = Verificado
+hr-sync-denied-data = Acceso denegado: se muestran los últimos datos autorizados.
+hr-sync-denied = Acceso denegado: los datos de RR. HH. requieren un rol autorizado.
+hr-sync-stale = Desactualizado: la actualización falló; se muestran los últimos datos cargados.
+hr-sync-error = No disponible: no se pudieron cargar los datos de RR. HH.
+hr-sync-partial = Parcial: algunos datos de RR. HH. no se pudieron cargar; es posible que los totales estén incompletos.
+
 # semantic i18n key (#2542)
 hr-tab-recruitment = Reclutamiento
 
@@ -924,6 +932,9 @@ sheet-recalc-warning-cycle = { $count } de ellas están en un ciclo de referenci
 sheet-recalc-warning-dismiss = Descartar
 slides-deck-no-deck = Abre o crea una presentación antes de refinar una diapositiva.
 slides-deck-prompt-refused = El refinamiento fue rechazado. Prueba otra instrucción.
+slides-deck-read-retry = No se pudo leer la presentación. Tu presentación actual no cambió; inténtalo de nuevo.
+slides-deck-open-from-drive-retry = No se pudo abrir el archivo desde Drive. Tu presentación actual no cambió; inténtalo de nuevo.
+slides-deck-rename-retry = No se pudo cambiar el nombre de la presentación. Tus cambios se conservaron; inténtalo de nuevo.
 
 # #3362 — audit fixes
 project-load-failed = No se pudo cargar el proyecto seleccionado.
@@ -1147,3 +1158,4 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = El libro anterior sigue abierto y no se ha modificado. Reintenta abrir el archivo solicitado.

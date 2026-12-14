@@ -405,6 +405,14 @@ hr-management-title = 人力资源管理
 # semantic i18n key (#2542)
 hr-cycle-q1-2025-review = 2025年第一季度评审
 
+hr-cycle-unconfigured = 没有活动的评估周期（未配置）
+hr-refreshed-label = 已核查
+hr-sync-denied-data = 访问被拒绝 — 显示最后获授权的数据。
+hr-sync-denied = 访问被拒绝 — HR 数据需要获授权的角色。
+hr-sync-stale = 数据已过期 — 刷新失败；显示最后加载的数据。
+hr-sync-error = 不可用 — 无法加载 HR 数据。
+hr-sync-partial = 部分加载 — 某些 HR 数据无法加载；总计可能不完整。
+
 # semantic i18n key (#2542)
 hr-tab-recruitment = 招聘
 
@@ -729,6 +737,9 @@ sheet-recalc-warning-cycle = 其中 { $count } 个处于循环引用中，无法
 sheet-recalc-warning-dismiss = 关闭
 slides-deck-no-deck = 在细化幻灯片之前，请打开或创建演示文稿。
 slides-deck-prompt-refused = 细化被拒绝，请换一条指令。
+slides-deck-read-retry = 无法读取演示文稿。当前幻灯片未被更改，请重试。
+slides-deck-open-from-drive-retry = 无法从 Drive 打开文件。当前幻灯片未被更改，请重试。
+slides-deck-rename-retry = 无法重命名演示文稿。你的编辑已保留，请重试。
 
 # #3362 — audit fixes
 project-load-failed = 无法加载所选项目。
@@ -955,3 +966,4 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = 之前的工作簿仍然打开且未被更改。请重试打开请求的文件。

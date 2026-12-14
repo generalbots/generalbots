@@ -614,6 +614,14 @@ hr-management-title = HR Management
 # semantic i18n key (#2542)
 hr-cycle-q1-2025-review = Q1 2025 review
 
+hr-cycle-unconfigured = No active review cycle (not configured)
+hr-refreshed-label = Refreshed
+hr-sync-denied-data = Access denied — showing the last authorized data.
+hr-sync-denied = Access denied — HR data requires an authorized role.
+hr-sync-stale = Stale — refresh failed; showing the last loaded data.
+hr-sync-error = Unavailable — HR data could not be loaded.
+hr-sync-partial = Partial — some HR data could not be loaded; totals may be incomplete.
+
 # semantic i18n key (#2542)
 hr-tab-recruitment = Recruitment
 
@@ -931,6 +939,9 @@ sheet-recalc-warning-cycle = { $count } of them sit in a reference cycle and can
 sheet-recalc-warning-dismiss = Dismiss
 slides-deck-no-deck = Open or create a deck before refining a slide.
 slides-deck-prompt-refused = The refinement was refused. Try a different instruction.
+slides-deck-read-retry = Could not read the presentation. Your current deck was not changed — try again.
+slides-deck-open-from-drive-retry = Could not open the file from Drive. Your current deck was not changed — try again.
+slides-deck-rename-retry = Could not rename the presentation. Your edits were kept — try again.
 
 # #3362 — audit fixes
 project-load-failed = Could not load the selected project.
@@ -1154,3 +1165,4 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = The previous workbook is still open and was not changed. Retry to open the requested file.

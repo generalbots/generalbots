@@ -405,6 +405,14 @@ hr-management-title = Personalverwaltung
 # semantic i18n key (#2542)
 hr-cycle-q1-2025-review = Bewertung Q1 2025
 
+hr-cycle-unconfigured = Kein aktiver Bewertungszyklus (nicht konfiguriert)
+hr-refreshed-label = Geprüft
+hr-sync-denied-data = Zugriff verweigert – die zuletzt autorisierten Daten werden angezeigt.
+hr-sync-denied = Zugriff verweigert – HR-Daten erfordern eine autorisierte Rolle.
+hr-sync-stale = Veraltet – die Aktualisierung ist fehlgeschlagen; die zuletzt geladenen Daten werden angezeigt.
+hr-sync-error = Nicht verfügbar – HR-Daten konnten nicht geladen werden.
+hr-sync-partial = Teilweise – einige HR-Daten konnten nicht geladen werden; Summen sind möglicherweise unvollständig.
+
 # semantic i18n key (#2542)
 hr-tab-recruitment = Rekrutierung
 
@@ -729,6 +737,9 @@ sheet-recalc-warning-cycle = { $count } davon liegen in einem Zirkelbezug und k�
 sheet-recalc-warning-dismiss = Ausblenden
 slides-deck-no-deck = Öffne oder erstelle eine Präsentation, bevor du eine Folie verfeinerst.
 slides-deck-prompt-refused = Die Verfeinerung wurde abgelehnt. Versuche eine andere Anweisung.
+slides-deck-read-retry = Die Präsentation konnte nicht gelesen werden. Dein aktuelles Deck wurde nicht geändert — versuche es erneut.
+slides-deck-open-from-drive-retry = Die Datei konnte nicht aus Drive geöffnet werden. Dein aktuelles Deck wurde nicht geändert — versuche es erneut.
+slides-deck-rename-retry = Die Präsentation konnte nicht umbenannt werden. Deine Änderungen wurden behalten — versuche es erneut.
 
 # #3362 — audit fixes
 project-load-failed = Das ausgewählte Projekt konnte nicht geladen werden.
@@ -955,3 +966,4 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = Die vorherige Arbeitsmappe ist weiterhin geöffnet und unverändert. Versuchen Sie erneut, die angeforderte Datei zu öffnen.
