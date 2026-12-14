@@ -37,9 +37,10 @@
            aria-live="polite" aria-atomic="true" hidden></p>
     </header>
 
-    <!-- #3471 — compact product summary: what this build is, whether an update
-         is known, and the support entry points. A failed build lookup stays
-         here (with Retry) while Help remains available below. -->
+    <!-- #3471/#3692 — compact product summary: what this build is, its update
+         channel and last verified check, and the support entry points. A
+         failed build lookup stays here (with Retry) while Help remains
+         available below. -->
     <section class="about-summary" aria-labelledby="about-summary-title">
         <div class="about-summary-head">
             <h2 id="about-summary-title" data-i18n="about-summary-title">Product summary</h2>
@@ -62,6 +63,14 @@
             <div>
                 <dt data-i18n="about-summary-edition">Edition</dt>
                 <dd id="about-summary-edition">—</dd>
+            </div>
+            <div>
+                <dt data-i18n="about-update-channel">Update channel</dt>
+                <dd id="about-summary-channel">—</dd>
+            </div>
+            <div>
+                <dt data-i18n="about-update-last-check">Last verified update check</dt>
+                <dd id="about-summary-last-check">—</dd>
             </div>
         </dl>
         <div class="about-diagnostics" id="about-diagnostics" hidden>
