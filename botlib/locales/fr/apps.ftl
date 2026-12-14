@@ -1931,3 +1931,18 @@ timer-plan-title = Planifier un bloc de concentration
 timer-plan-question = Aidez-moi à planifier un bloc de concentration et les pauses autour.
 timer-plan-context = {mode} · {minutes} min
 timer-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour planifier un bloc de concentration.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = Unités
+weather-observed-at = Observé à { $time }
+weather-updated-ago = Mis à jour il y a { $age }
+weather-age-unknown = inconnu
+weather-age-now = à l'instant
+weather-matches-title = Plusieurs lieux correspondent — choisissez-en un.
+weather-chat-title = Assistant météo
+weather-chat-question = Expliquez cet indicateur de prévision
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d

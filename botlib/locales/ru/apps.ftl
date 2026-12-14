@@ -1934,3 +1934,18 @@ timer-plan-title = Спланировать блок концентрации
 timer-plan-question = Помогите спланировать блок концентрации и перерывы вокруг него.
 timer-plan-context = {mode} · {minutes} мин
 timer-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спланировать блок концентрации.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = Единицы
+weather-observed-at = Наблюдение { $time }
+weather-updated-ago = Обновлено { $age } назад
+weather-age-unknown = неизвестно
+weather-age-now = только что
+weather-matches-title = Совпадает несколько мест — выберите одно.
+weather-chat-title = Помощник по погоде
+weather-chat-question = Объясните этот показатель прогноза
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d

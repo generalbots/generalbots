@@ -1,12 +1,15 @@
 "use strict";
 
 /*
- * #3548 — offline contract for keeping a forecast tied to the place it came
- * from. The shipped weather modules run in a DOM sandbox with a memory cache:
+ * #3548 — offline contract for the weather place header, unit switch and
+ * ambiguous-place chooser, on top of the earlier cache/retry guarantees.
+ *
+ * The shipped weather modules run in a DOM sandbox with a memory cache:
  *   - a failed search for another city never relabels the cached figures;
  *   - Retry targets the city the user asked for, not the cached one;
- *   - denied geolocation shows a manual search prompt with no invented data;
- *   - a manual search then renders real requested values.
+ *   - the header names the place, observation time, units and freshness;
+ *   - switching units re-renders every current and daily reading;
+ *   - a search matching several places asks before showing anything.
  *
  * Run: node botui/tests/issue_3548_weather_place.test.js
  */
@@ -18,7 +21,10 @@ const vm = require("vm");
 const dom = require("./lib/apps_dom");
 
 const SUITE = path.resolve(__dirname, "..", "ui", "suite");
-const IDS = ["weatherCity", "weatherGo", "weatherStatus", "weatherCurrent", "weatherForecast"];
+const IDS = [
+  "weatherCity", "weatherGo", "weatherStatus", "weatherCurrent", "weatherForecast",
+  "weatherMeta", "weatherUnit", "weatherMatches", "weatherChat",
+];
 
 function textOf(element) {
   return (element.textContent || "") + " " + (element.innerHTML || "") + " " +
@@ -29,6 +35,8 @@ function bootWeather(options) {
   const opts = options || {};
   const document = dom.makeDocument({ readyState: "complete" });
   IDS.forEach((id) => document.register(id));
+  const unit = document.getElementById("weatherUnit");
+  unit.value = "metric";
   if (opts.ids) {
     Object.keys(opts.ids).forEach((id) => {
       const node = document.getElementById(id);
@@ -104,7 +112,7 @@ function bootWeather(options) {
         });
       }
       if (route.indexOf("geocoding-api.open-meteo.com") !== -1) {
-        return Promise.resolve({ ok: true, json: async () => ({ results: [] }) });
+        return Promise.resolve({ ok: true, json: async () => ({ results: opts.geoResults || [] }) });
       }
       if (route.indexOf("/api/user/profile") === 0) {
         return Promise.resolve({ ok: true, text: async () => "" });
@@ -161,6 +169,8 @@ async function offlineWithoutCacheInventsNothing() {
     "an offline search without cache shows the offline state");
   assert(!/weather-temp/.test(current.innerHTML), "no temperature block is invented");
   assert(!/weather-city/.test(current.innerHTML), "no place label is invented");
+  assert.strictEqual(app.document.getElementById("weatherMeta").innerHTML, "",
+    "an offline state leaves no stale place header");
 }
 
 async function deniedGeolocationThenManualSearch() {
@@ -182,29 +192,127 @@ async function deniedGeolocationThenManualSearch() {
   assert(/[?&]city=Recife(&|$)/.test(weatherCall.url), "the manual search requests the typed city");
   assert(/Recife/.test(current.innerHTML), "the requested place is rendered after a manual search");
   assert(/28°C/.test(current.innerHTML), "the requested current temperature is rendered");
-  assert(/30°/.test(app.document.getElementById("weatherForecast").innerHTML),
+  assert(/30°C/.test(app.document.getElementById("weatherForecast").innerHTML),
     "the requested daily high is rendered");
   assert.strictEqual(storage.getItem("gb-weather-city"), "Recife", "the successful manual search saves the place");
 }
 
-function unitsAndFreshnessResidual() {
+async function unitSwitchUpdatesEveryReading() {
+  const storage = dom.memoryStorage();
+  const app = bootWeather({ storage });
+  app.document.getElementById("weatherCity").value = "Recife";
+  app.document.getElementById("weatherGo").click();
+  await dom.flush();
+
+  const current = app.document.getElementById("weatherCurrent");
+  const forecast = app.document.getElementById("weatherForecast");
+  const meta = app.document.getElementById("weatherMeta");
+  assert(/28°C/.test(current.innerHTML), "metric is the default unit");
+  assert(/11 km\/h/.test(current.innerHTML), "wind is shown in km/h by default");
+  assert(/24°C/.test(forecast.innerHTML) && /30°C/.test(forecast.innerHTML),
+    "daily readings use the same unit");
+  assert(/°C, km\/h/.test(textOf(meta)), "the header names the active unit");
+
+  const select = app.document.getElementById("weatherUnit");
+  select.value = "imperial";
+  select.dispatchEvent({ type: "change", target: select, preventDefault() {} });
+  await dom.flush();
+
+  assert(/82°F/.test(current.innerHTML), "switching units converts the current temperature");
+  assert(/7 mph/.test(current.innerHTML), "switching units converts the wind speed");
+  assert(/75°F/.test(forecast.innerHTML) && /86°F/.test(forecast.innerHTML),
+    "switching units converts every daily reading");
+  assert(/°F, mph/.test(textOf(meta)), "the header follows the unit switch");
+  assert.strictEqual(storage.getItem("gb-weather-units"), "imperial", "the unit preference is stored");
+  const cached = JSON.parse(storage.getItem("gb-weather-cache"));
+  assert.strictEqual(cached.temp, 28, "the cached record keeps its metric value");
+  assert.strictEqual(cached.wind, 11, "the cached wind keeps its metric value");
+}
+
+async function headerNamesPlaceObservationUnitsFreshness() {
+  const app = bootWeather({ storage: dom.memoryStorage() });
+  app.document.getElementById("weatherCity").value = "Recife";
+  app.document.getElementById("weatherGo").click();
+  await dom.flush();
+  const header = textOf(app.document.getElementById("weatherMeta"));
+  assert(/Recife/.test(header), "the header names the selected place");
+  assert(/Observed 10:00/.test(header), "the header names the observation time");
+  assert(/°C, km\/h/.test(header), "the header names the units");
+  assert(/Updated just now ago|Updated just now|just now/.test(header),
+    "the header names the freshness");
+}
+
+async function ambiguousPlaceAsksBeforeShowingFigures() {
+  const storage = dom.memoryStorage();
+  storage.setItem("gb-weather-cache", JSON.stringify({
+    city: "Lisbon", temp: 22, desc: "Sunny", emoji: "☀️",
+    humidity: 55, wind: 14, updated: 1000, daily: [],
+  }));
+  storage.setItem("gb-weather-city", "Lisbon");
+  const app = bootWeather({
+    storage,
+    weatherFails: true,
+    geoResults: [
+      { name: "Springfield", admin1: "Illinois", country: "United States", latitude: 39.8, longitude: -89.6 },
+      { name: "Springfield", admin1: "Missouri", country: "United States", latitude: 37.2, longitude: -93.3 },
+    ],
+  });
+  await app.sandbox.GBWeather.search("Springfield");
+  await dom.flush();
+
+  const matches = app.document.getElementById("weatherMatches");
+  assert.strictEqual(matches.hidden, false, "an ambiguous search reveals the chooser");
+  const buttons = matches.children.filter((child) => child.tagName === "BUTTON");
+  assert.strictEqual(buttons.length, 2, "every candidate place is offered");
+  assert(/Illinois/.test(buttons[0].textContent) && /Missouri/.test(buttons[1].textContent),
+    "each candidate is distinguished by region");
+  const current = app.document.getElementById("weatherCurrent");
+  assert(/Lisbon/.test(current.innerHTML) && !/Springfield/.test(current.innerHTML),
+    "the cached place keeps its own label while the user chooses");
+  assert.strictEqual(storage.getItem("gb-weather-city"), "Lisbon",
+    "an ambiguous search does not overwrite the saved place");
+
+  const before = app.calls.length;
+  buttons[1].click();
+  await dom.flush();
+  const retried = app.calls.slice(before).filter((call) => call.url.indexOf("/api/weather?") === 0);
+  assert(retried.length > 0, "choosing a candidate retries the search");
+  assert(decodeURIComponent(retried[0].url).indexOf("city=Springfield, Missouri, United States") !== -1,
+    "the retry targets the chosen place, including its region");
+}
+
+function sourceContract() {
   const render = fs.readFileSync(path.join(SUITE, "weather/weather-render.js"), "utf8");
   const html = fs.readFileSync(path.join(SUITE, "weather/weather.html"), "utf8");
   const js = fs.readFileSync(path.join(SUITE, "weather/weather.js"), "utf8");
-  assert(render.indexOf("+ \"\\u00b0C\"") !== -1, "the renderer currently hardcodes Celsius");
-  assert(render.indexOf("+ \" km/h\"") !== -1, "the renderer currently hardcodes km/h");
-  assert(html.indexOf("weatherUnit") === -1 && html.indexOf("weather-unit") === -1,
-    "there is no unit switch in the weather markup");
-  assert(js.indexOf("count=1") !== -1, "geocoding still asks for a single match");
+  const chat = fs.readFileSync(path.join(SUITE, "weather/weather-chat.js"), "utf8");
+
+  assert(render.indexOf("Math.round(n * 9 / 5 + 32)") !== -1,
+    "the renderer converts Celsius to Fahrenheit");
+  assert(render.indexOf("n * 0.621371") !== -1, "the renderer converts km/h to mph");
+  assert(render.indexOf("weather-updated-ago") !== -1, "the header is translated");
+  assert(render.indexOf("renderMatches") !== -1, "the renderer owns the chooser");
+  assert(html.indexOf('id="weatherUnit"') !== -1, "markup exposes the unit switch");
+  assert(html.indexOf('id="weatherMeta"') !== -1, "markup exposes the place header");
+  assert(html.indexOf('id="weatherMatches"') !== -1, "markup exposes the ambiguous-match list");
+  assert(html.indexOf("/suite/js/entity-chat.js") !== -1, "the app loads the shared Chat panel");
+  assert(js.indexOf("count=5") !== -1, "geocoding asks for several matches");
+  assert(js.indexOf("UNITS_KEY") !== -1 && js.indexOf("setUnits") !== -1,
+    "the unit preference is part of the module");
+  assert(chat.indexOf("window.GBEntityChat.attach") !== -1, "the Chat handoff uses the shared panel");
+  assert(!/latitude|longitude|city/i.test(chat.replace(/weather-chat-question/g, "")),
+    "the Chat context carries no place or coordinates");
 }
 
 async function main() {
   await failedSearchNeverRelabelsCache();
   await offlineWithoutCacheInventsNothing();
   await deniedGeolocationThenManualSearch();
-  unitsAndFreshnessResidual();
-  console.log("issue #3548 offline: PASS (cache stays with its place, Retry targets the request, denied geolocation -> manual search)");
-  console.log("issue #3548 residual: no selected-place/observation/units/freshness header, no unit switch (Celsius and km/h are hardcoded), no ambiguous-match list, and no GBEntityChat handoff.");
+  await unitSwitchUpdatesEveryReading();
+  await headerNamesPlaceObservationUnitsFreshness();
+  await ambiguousPlaceAsksBeforeShowingFigures();
+  sourceContract();
+  console.log("issue #3548 offline: PASS (place/observation/units/freshness header, unit switch, ambiguous-place chooser, cache stays with its place)");
 }
 
 main().catch((error) => {

@@ -2,19 +2,30 @@
      window manager injects this markup with innerHTML, so a full document would
      never fire DOMContentLoaded again and its script wiring would stay dead. -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/weather/weather.css" />
 
 <div class="gb-weather" id="gb-weather" data-gb-app="weather">
     <div class="weather-search">
         <input type="text" id="weatherCity" data-i18n-placeholder="weather-placeholder-search-city" autocomplete="off" />
         <button id="weatherGo" type="button" data-i18n="action-search">Search</button>
+        <select id="weatherUnit" data-i18n-aria-label="weather-units-label">
+            <option value="metric" data-i18n="weather-units-metric">°C, km/h</option>
+            <option value="imperial" data-i18n="weather-units-imperial">°F, mph</option>
+        </select>
     </div>
+    <div class="weather-meta-bar" id="weatherMeta" role="status" aria-live="polite"></div>
     <div class="weather-status" id="weatherStatus" role="status" aria-live="polite"></div>
+    <!-- #3548 — a search that matches several places asks before showing figures. -->
+    <div class="weather-matches" id="weatherMatches" role="group" aria-live="polite" hidden></div>
     <div class="weather-current" id="weatherCurrent">
         <div class="weather-empty" data-i18n="weather-search-prompt">Search for a city to see current conditions.</div>
     </div>
     <div class="weather-forecast" id="weatherForecast"></div>
+    <div class="weather-chat-host" id="weatherChat"></div>
 </div>
 
-<script src="/suite/weather/weather-render.js?v=2"></script>
-<script src="/suite/weather/weather.js?v=6"></script>
+<script src="/suite/weather/weather-render.js?v=3"></script>
+<script src="/suite/weather/weather.js?v=7"></script>
+<script src="/suite/js/entity-chat.js"></script>
+<script src="/suite/weather/weather-chat.js?v=1"></script>

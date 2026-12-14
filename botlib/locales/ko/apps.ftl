@@ -1934,3 +1934,18 @@ timer-plan-title = 집중 블록 계획
 timer-plan-question = 집중 블록과 그 주변 휴식 시간을 계획하도록 도와주세요.
 timer-plan-context = {mode} · {minutes}분
 timer-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 집중 블록을 계획하세요.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = 단위
+weather-observed-at = 관측 { $time }
+weather-updated-ago = { $age } 전 업데이트
+weather-age-unknown = 알 수 없음
+weather-age-now = 방금
+weather-matches-title = 여러 장소가 일치합니다 — 하나를 선택하세요.
+weather-chat-title = 날씨 도우미
+weather-chat-question = 이 예보 지표를 설명해 주세요
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d

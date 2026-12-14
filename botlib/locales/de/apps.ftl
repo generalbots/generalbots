@@ -1931,3 +1931,18 @@ timer-plan-title = Fokusblock planen
 timer-plan-question = Helfen Sie mir, einen Fokusblock und die Pausen darum herum zu planen.
 timer-plan-context = {mode} · {minutes} Min.
 timer-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um einen Fokusblock zu planen.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = Einheiten
+weather-observed-at = Beobachtet { $time }
+weather-updated-ago = Aktualisiert vor { $age }
+weather-age-unknown = unbekannt
+weather-age-now = gerade eben
+weather-matches-title = Mehrere Orte passen — wählen Sie einen.
+weather-chat-title = Wetter-Assistent
+weather-chat-question = Erklären Sie diesen Prognose-Indikator
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d

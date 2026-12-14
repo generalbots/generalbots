@@ -5,6 +5,7 @@
 
   const CACHE_KEY = "gb-weather-cache";
   const CITY_KEY = "gb-weather-city";
+  const UNITS_KEY = "gb-weather-units";
   const FALLBACK = [
     { city: "São Paulo", temp: 24, desc: "Partly cloudy", emoji: "⛅", humidity: 65, wind: 12 },
     { city: "Lisbon", temp: 22, desc: "Sunny", emoji: "☀️", humidity: 55, wind: 14 },
@@ -57,8 +58,10 @@
       var record = normalize(data);
       record.updated = Date.now();
       localStorage.setItem(CACHE_KEY, JSON.stringify(record));
+      return record;
     } catch (e) {
       debugLog("could not cache the forecast", e);
+      return null;
     }
   }
 
@@ -217,6 +220,7 @@
   }
 
   let discoverGeneration = 0;
+  let lastData = null;
 
   function search(city) {
     const label = safeStr(city).trim();
@@ -226,26 +230,43 @@
 
     return fetchForecastProxy({ city: label })
       .catch(function () {
-        const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(label) + "&count=1&language=en&format=json";
+        // Several places can share a name; ask for five and let the user pick
+        // instead of guessing one and leaving cached figures under it (#3548).
+        const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(label) + "&count=5&language=en&format=json";
         return fetch(geoUrl)
           .then(function (r) { return r.json(); })
           .then(function (geo) {
-            const hit = geo && geo.results && geo.results[0];
-            if (!hit) throw new Error("not found");
-            return fetchForecast(hit.latitude, hit.longitude, label);
+            const hits = (geo && geo.results) || [];
+            if (!hits.length) throw new Error("not found");
+            if (hits.length > 1) {
+              const ambiguous = new Error("ambiguous place");
+              ambiguous.hits = hits;
+              throw ambiguous;
+            }
+            return fetchForecast(hits[0].latitude, hits[0].longitude, label);
           });
       })
       .then(function (data) {
         if (generation !== discoverGeneration) return;
         GBWeatherRender.clearStatus();
-        writeCache(data);
+        GBWeatherRender.clearMatches();
+        const stamped = writeCache(data);
         const confirmed = safeStr(data.city) || label;
         writeCity(confirmed);
         syncInput(label, confirmed);
-        render(data);
+        // Render the stamped record so the header can name the observation
+        // time and freshness of the figures on screen (#3548).
+        render(stamped || data);
       })
       .catch(function (error) {
         if (generation !== discoverGeneration) return;
+        if (error && error.hits) {
+          GBWeatherRender.clearStatus();
+          GBWeatherRender.renderMatches(error.hits, function (hit) {
+            search(GBWeatherRender.matchLabel(hit));
+          });
+          return;
+        }
         debugLog("forecast search failed for " + label, error);
         searchFailed(label, function () { search(label); });
       });
@@ -343,8 +364,8 @@
       .then(function (data) {
         if (generation !== discoverGeneration) return;
         GBWeatherRender.clearStatus();
-        writeCache(data);
-        render(data);
+        const stamped = writeCache(data);
+        render(stamped || data);
       })
       .catch(function (error) {
         if (generation !== discoverGeneration) return;
@@ -354,7 +375,18 @@
   }
 
   function render(data) {
-    GBWeatherRender.render(normalize(data));
+    lastData = normalize(data);
+    GBWeatherRender.render(lastData);
+  }
+
+  // Units are a view preference: the cached record stays in Celsius and km/h.
+  function setUnits(value) {
+    try {
+      localStorage.setItem(UNITS_KEY, value === "imperial" ? "imperial" : "metric");
+    } catch (e) {
+      debugLog("could not store the unit preference", e);
+    }
+    if (lastData) GBWeatherRender.render(lastData);
   }
 
   function escapeHtml(s) {
@@ -382,6 +414,12 @@
     };
     if (btn) btn.addEventListener("click", doSearch);
     input.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+
+    const unitSelect = document.getElementById("weatherUnit");
+    if (unitSelect) {
+      unitSelect.value = GBWeatherRender.units();
+      unitSelect.addEventListener("change", function () { setUnits(unitSelect.value); });
+    }
 
     const cached = readCache();
     const saved = readCity();
@@ -412,5 +450,13 @@
     boot();
   }
 
-  window.GBWeather = { search: search, boot: boot, savedCity: readCity };
+  window.GBWeather = {
+    search: search,
+    boot: boot,
+    savedCity: readCity,
+    setUnits: setUnits,
+    units: GBWeatherRender.units,
+    unitLabel: GBWeatherRender.unitLabel,
+    last: function () { return lastData; },
+  };
 })();

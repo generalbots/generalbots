@@ -1931,3 +1931,18 @@ timer-plan-title = 规划专注时段
 timer-plan-question = 帮我规划一个专注时段及其周围的休息。
 timer-plan-context = {mode} · {minutes} 分钟
 timer-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来规划专注时段。
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = 单位
+weather-observed-at = 观测于 { $time }
+weather-updated-ago = 更新于 { $age } 前
+weather-age-unknown = 未知
+weather-age-now = 刚刚
+weather-matches-title = 有多个地点匹配 — 请选择一个。
+weather-chat-title = 天气助手
+weather-chat-question = 解释这个预报指标
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d

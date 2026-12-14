@@ -1,12 +1,48 @@
 (function () {
   "use strict";
 
+  // #3548 — every figure is rendered with the place it came from, the time it
+  // was observed, the unit it uses and how fresh it is. Units are a view
+  // preference only: the cached record always keeps Celsius and km/h.
+  var UNITS_KEY = "gb-weather-units";
   var ICONS = {
     "\u2600": "sun", "\u26C5": "cloud", "\u2601": "cloud", "\uD83C\uDF24": "sun",
     "\uD83C\uDF25": "cloud", "\uD83C\uDF26": "rain", "\uD83C\uDF27": "rain",
     "\uD83C\uDF28": "snow", "\uD83C\uDF29": "storm", "\u2744": "snow",
     "\uD83C\uDF19": "moon", "\uD83C\uDF1B": "moon", "\uD83C\uDF1C": "moon",
   };
+
+  function units() {
+    try {
+      return localStorage.getItem(UNITS_KEY) === "imperial" ? "imperial" : "metric";
+    } catch (error) {
+      return "metric";
+    }
+  }
+
+  function unitLabel() {
+    return units() === "imperial"
+      ? text("weather-units-imperial", "\u00b0F, mph")
+      : text("weather-units-metric", "\u00b0C, km/h");
+  }
+
+  function temp(value) {
+    if (value === null || value === undefined) return "\u2013";
+    var n = Number(value);
+    if (!isFinite(n)) return "\u2013";
+    return units() === "imperial"
+      ? Math.round(n * 9 / 5 + 32) + "\u00b0F"
+      : Math.round(n) + "\u00b0C";
+  }
+
+  function speed(value) {
+    if (value === null || value === undefined) return "\u2013";
+    var n = Number(value);
+    if (!isFinite(n)) return "\u2013";
+    return units() === "imperial"
+      ? Math.round(n * 0.621371) + " mph"
+      : Math.round(n) + " km/h";
+  }
 
   function conditionIcon(mark, size) {
     var key = String(mark || "").replace(/\uFE0F/g, "").trim();
@@ -40,14 +76,12 @@
       '<div class="weather-week">' +
       days
         .map(function (d, i) {
-          var min = d.min === null || d.min === undefined ? "\u2013" : d.min + "\u00b0";
-          var max = d.max === null || d.max === undefined ? "\u2013" : d.max + "\u00b0";
           return (
             '<div class="weather-week-row">' +
             '<span class="ww-day">' + escapeHtml(d.day || text("weather-day-fallback", "Day {day}", { day: i + 1 })) + "</span>" +
             '<span class="ww-icon" aria-hidden="true">' + conditionIcon(d.emoji, 16) + "</span>" +
-            '<span class="ww-min">' + min + "</span>" +
-            '<span class="ww-max">' + max + "</span>" +
+            '<span class="ww-min">' + temp(d.min) + "</span>" +
+            '<span class="ww-max">' + temp(d.max) + "</span>" +
             "</div>"
           );
         })
@@ -59,12 +93,12 @@
   function currentBlock(d) {
     return (
       '<div class="weather-emoji" aria-hidden="true">' + conditionIcon(d.emoji, 44) + "</div>" +
-      '<div class="weather-temp">' + (d.temp === null ? "\u2013" : d.temp + "\u00b0C") + "</div>" +
+      '<div class="weather-temp">' + temp(d.temp) + "</div>" +
       '<div class="weather-desc">' + escapeHtml(d.desc || text("weather-conditions-fallback", "Current conditions")) + "</div>" +
       '<div class="weather-city">' + escapeHtml(d.city || text("weather-current-location", "Current location")) + "</div>" +
       '<div class="weather-meta">' +
       "<span><span aria-hidden=\"true\">" + (window.GBIcons ? window.GBIcons.html("droplet", 13) : "") + "</span> " + (d.humidity === null ? "\u2013" : d.humidity + "%") + "</span>" +
-      "<span><span aria-hidden=\"true\">" + (window.GBIcons ? window.GBIcons.html("wind", 13) : "") + "</span> " + (d.wind === null ? "\u2013" : d.wind + " km/h") + "</span>" +
+      "<span><span aria-hidden=\"true\">" + (window.GBIcons ? window.GBIcons.html("wind", 13) : "") + "</span> " + speed(d.wind) + "</span>" +
       "</div>"
     );
   }
@@ -79,12 +113,80 @@
     return button;
   }
 
+  // ---- place / observation / units / freshness header ---------------------
+
+  function clock(updatedAt) {
+    if (!updatedAt) return text("weather-time-earlier", "an earlier visit");
+    return gbFormatTime(new Date(updatedAt), { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function age(updatedAt) {
+    if (!updatedAt) return text("weather-age-unknown", "unknown");
+    var minutes = Math.max(0, Math.round((Date.now() - Number(updatedAt)) / 60000));
+    if (minutes < 1) return text("weather-age-now", "just now");
+    if (minutes < 60) return text("weather-age-minutes", "{n} min", { n: minutes });
+    var hours = Math.round(minutes / 60);
+    if (hours < 24) return text("weather-age-hours", "{n} h", { n: hours });
+    return text("weather-age-days", "{n} d", { n: Math.round(hours / 24) });
+  }
+
+  function renderMeta(d) {
+    var host = document.getElementById("weatherMeta");
+    if (!host) return;
+    var parts = [
+      '<span class="wm-place">' + escapeHtml(d.city || text("weather-current-location", "Current location")) + "</span>",
+      "<span>" + escapeHtml(text("weather-observed-at", "Observed {time}", { time: clock(d.updated) })) + "</span>",
+      "<span>" + escapeHtml(unitLabel()) + "</span>",
+      "<span>" + escapeHtml(text("weather-updated-ago", "Updated {age} ago", { age: age(d.updated) })) + "</span>",
+    ];
+    host.innerHTML = parts.join('<span class="wm-sep" aria-hidden="true">\u00b7</span>');
+  }
+
+  // ---- ambiguous place matches -------------------------------------------
+
+  function clearMatches() {
+    var host = document.getElementById("weatherMatches");
+    if (!host) return;
+    host.hidden = true;
+    host.innerHTML = "";
+    while (host.children && host.children.length) host.removeChild(host.children[0]);
+  }
+
+  // A search that resolves to several places never reuses the cached figures
+  // under a guessed label: the user picks the place first (#3548).
+  function renderMatches(results, onPick) {
+    var host = document.getElementById("weatherMatches");
+    if (!host || typeof onPick !== "function") return;
+    clearMatches();
+    host.hidden = false;
+    var title = document.createElement("p");
+    title.className = "weather-matches-title";
+    title.textContent = text("weather-matches-title", "Several places match — choose one.");
+    host.appendChild(title);
+    (results || []).forEach(function (hit) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "weather-match";
+      button.textContent = matchLabel(hit);
+      button.addEventListener("click", function () { onPick(hit); });
+      host.appendChild(button);
+    });
+  }
+
+  function matchLabel(hit) {
+    if (!hit) return "";
+    var region = hit.admin1 ? String(hit.admin1) : "";
+    var country = hit.country ? String(hit.country) : "";
+    return [hit.name, region, country].filter(Boolean).join(", ");
+  }
+
   function render(d) {
     var current = document.getElementById("weatherCurrent");
     var forecast = document.getElementById("weatherForecast");
     if (!current) return;
     current.innerHTML = currentBlock(d);
     if (forecast) forecast.innerHTML = weekRows(d.daily);
+    renderMeta(d);
   }
 
   function clearStatus() {
@@ -105,11 +207,6 @@
     if (button) status.appendChild(button);
   }
 
-  function clock(updatedAt) {
-    if (!updatedAt) return text("weather-time-earlier", "an earlier visit");
-    return gbFormatTime(new Date(updatedAt), { hour: "2-digit", minute: "2-digit" });
-  }
-
   function renderStale(d, retry) {
     clearStatus();
     render(d);
@@ -119,7 +216,7 @@
     notice.className = "weather-stale";
     notice.setAttribute("role", "status");
     notice.setAttribute("aria-live", "polite");
-    notice.textContent = text("weather-stale-notice", "As of {time} \u2014 couldn't refresh.", {
+    notice.textContent = text("weather-stale-notice", "As of {time} — couldn't refresh.", {
       time: clock(d.updated),
     });
     var button = retryButton(retry);
@@ -148,15 +245,25 @@
     if (button) box.appendChild(button);
     current.appendChild(box);
     if (forecast) forecast.innerHTML = "";
+    var meta = document.getElementById("weatherMeta");
+    if (meta) meta.innerHTML = "";
   }
 
   window.GBWeatherRender = {
     render: render,
     renderStale: renderStale,
     renderOffline: renderOffline,
+    renderMatches: renderMatches,
+    clearMatches: clearMatches,
+    matchLabel: matchLabel,
     setStatus: setStatus,
     clearStatus: clearStatus,
     escapeHtml: escapeHtml,
-    text: text
+    text: text,
+    units: units,
+    unitLabel: unitLabel,
+    temp: temp,
+    speed: speed,
+    age: age,
   };
 })();

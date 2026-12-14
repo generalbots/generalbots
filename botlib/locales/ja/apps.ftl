@@ -1931,3 +1931,18 @@ timer-plan-title = 集中ブロックを計画
 timer-plan-question = 集中ブロックとその周りの休憩を計画するのを手伝ってください。
 timer-plan-context = {mode} · {minutes} 分
 timer-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて集中ブロックを計画してください。
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = 単位
+weather-observed-at = 観測 { $time }
+weather-updated-ago = { $age } 前に更新
+weather-age-unknown = 不明
+weather-age-now = たった今
+weather-matches-title = 複数の場所が一致します — 1 つ選択してください。
+weather-chat-title = 天気アシスタント
+weather-chat-question = この予報指標を説明してください
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d
