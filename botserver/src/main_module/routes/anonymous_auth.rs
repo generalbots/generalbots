@@ -67,8 +67,19 @@ pub async fn anonymous_auth_handler(
         }
     };
 
-    let role = if is_authenticated && auth_roles.iter().any(|r| is_admin_group_name(r)) {
-        crate::security::user_role::ROLE_ADMIN.to_string()
+    // GHSA-x7gf-79ph-f85m — report the role held **inside the found bot's
+    // tenant**, never the global one: an admin of tenant A opening tenant B's
+    // bot is `user` here (execution was already tenant-scoped). A token admin
+    // group claim says who the caller is, not what they may do in this tenant.
+    // Anonymous callers keep the global lookup (a guest UUID holds no group).
+    let claimed_admin = auth_roles.iter().any(|r| is_admin_group_name(r));
+    let role = if is_authenticated {
+        crate::security::user_role::resolve_user_role_for_bot(
+            &state.conn,
+            user_uuid,
+            found_bot_id,
+            None,
+        )
     } else {
         crate::security::user_role::resolve_user_role(&state.conn, user_uuid)
     };
@@ -118,8 +129,8 @@ pub async fn anonymous_auth_handler(
     }
 
     info!(
-        "Anonymous auth for bot: {}, session: {}, authenticated: {}",
-        bot_name, final_session_id, is_authenticated
+        "Anonymous auth for bot: {}, session: {}, authenticated: {}, role: {}, admin_claim: {}",
+        bot_name, final_session_id, is_authenticated, role, claimed_admin
     );
 
     (
