@@ -1532,6 +1532,9 @@ jobs:
           node botui/ui/suite/mail/tests/3468_3469_tracking_test.js
           node botui/ui/suite/mail/tests/3485_tone_review_test.js
           node botui/ui/suite/mail/tests/3486_thread_context_test.js
+          # #3746 — sender/folder/attachment/date/unread chips are independent
+          # request parameters, survive reload and continue past 50 rows.
+          node botui/ui/suite/tests/issue_3746_mail_search_offline.js
           node botui/ui/suite/tests/issue_3554_offline.js
 
       # #3361/#3363/#3383/#3464/#3614 — the app-audit, campaign-template and

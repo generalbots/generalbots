@@ -20,6 +20,15 @@
   var cached = null;
   var agentSettings = null;
 
+  /* #3671 — the runtime poller is owned by the exact Settings window. */
+  function settingsRuntimeInstance() {
+    var scope = document.getElementById("agent-runtime-card");
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function") {
+      return window.GBAppLifecycle.instanceId(scope) || "settings";
+    }
+    return "settings";
+  }
+
   function bridge() {
     return window.GBTAURI && window.GBTAURI.available && typeof window.GBTAURI.invoke === "function"
       ? window.GBTAURI : null;
@@ -74,6 +83,9 @@
   }
   function startPoll(panel) {
     stopPoll();
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+      window.GBAppLifecycle.onDispose(settingsRuntimeInstance(), stopPoll);
+    }
     pollTimer = setInterval(function () {
       if (!document.body.contains(panel)) { stopPoll(); return; }
       fetchStatus().then(function (status) {

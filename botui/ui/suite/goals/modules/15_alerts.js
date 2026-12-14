@@ -25,6 +25,7 @@
   // second poller or duplicate the header listeners on the same DOM.
   if (app.alerts) {
     app.alerts.load();
+    if (typeof app.alerts.start === "function") app.alerts.start();
     return;
   }
 
@@ -33,6 +34,32 @@
   let timer = null;
   // Alerts already pushed to the desktop notification centre this page load.
   const notified = new Set();
+
+  /* #3671 — the alert poller is owned by the exact Goals window instance. */
+  function goalsAlertsInstance() {
+    const root = typeof document.querySelector === "function"
+      ? document.querySelector('[data-gb-app="goals"]')
+      : null;
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function") {
+      return window.GBAppLifecycle.instanceId(root) || "goals";
+    }
+    return "goals";
+  }
+
+  function stopPoll() {
+    if (timer) {
+      window.clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  function startPoll() {
+    stopPoll();
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+      window.GBAppLifecycle.onDispose(goalsAlertsInstance(), stopPoll);
+    }
+    timer = window.setInterval(load, POLL_MS);
+  }
 
   function t(key, fallback, params) {
     return typeof app.t === "function" ? app.t(key, fallback, params) : fallback;
@@ -218,10 +245,10 @@
       });
     }
     load();
-    if (!timer) timer = window.setInterval(load, POLL_MS);
+    startPoll();
   }
 
-  app.alerts = { load, markDelivered, toggle, render, isNew, titleOf };
+  app.alerts = { load, markDelivered, toggle, render, isNew, titleOf, start: startPoll, stop: stopPoll };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

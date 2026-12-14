@@ -9,6 +9,31 @@
     return document.getElementById(id);
   }
 
+  var listPollTimer = null;
+  var listFallbackTimer = null;
+
+  /* #3671 — the list poller and its document listeners belong to the exact
+   * window instance, never to the app id shared by sibling windows. */
+  function tasksFiltersInstance() {
+    var scope = byId("task-list");
+    if (scope && typeof scope.closest === "function") {
+      scope = scope.closest('[data-gb-app="tasks"]') || scope;
+    }
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function") {
+      return window.GBAppLifecycle.instanceId(scope) || "tasks";
+    }
+    return "tasks";
+  }
+
+  function stopListPolling() {
+    if (listPollTimer) {
+      window.clearInterval(listPollTimer);
+      listPollTimer = null;
+    }
+    var list = byId("task-list");
+    if (list && list.dataset) list.dataset.gbPollBound = "0";
+  }
+
   function escapeText(text) {
     if (typeof escapeHtml === "function") return escapeHtml(String(text == null ? "" : text));
     return String(text == null ? "" : text)
@@ -138,7 +163,10 @@
     var list = byId("task-list");
     if (!list || list.dataset.gbPollBound === "1") return;
     list.dataset.gbPollBound = "1";
-    window.setInterval(function () {
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+      window.GBAppLifecycle.onDispose(tasksFiltersInstance(), stopListPolling);
+    }
+    listPollTimer = window.setInterval(function () {
       var current = byId("task-list");
       if (!current || !current.isConnected) return;
       var url = current.getAttribute("data-gb-list-url") || current.getAttribute("hx-get");
@@ -331,8 +359,17 @@
     return !!taskList.querySelector(".loading-state, .loading-spinner, [data-i18n='tasks-loading-tasks']");
   }
 
+  function stopListFallback() {
+    if (listFallbackTimer) {
+      window.clearTimeout(listFallbackTimer);
+      listFallbackTimer = null;
+    }
+  }
+
   function scheduleTaskListFallback() {
-    window.setTimeout(function () {
+    stopListFallback();
+    listFallbackTimer = window.setTimeout(function () {
+      listFallbackTimer = null;
       if (!taskListStillLoading()) return;
       fetch("/api/ui/tasks?filter=all", { credentials: "include" })
         .then(function (response) {
@@ -343,6 +380,9 @@
           showTaskListError(byId("task-list"), 0);
         });
     }, 3000);
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+      window.GBAppLifecycle.onDispose(tasksFiltersInstance(), stopListFallback);
+    }
   }
 
   window.showNewIntentModal = showNewIntentModal;
@@ -360,6 +400,23 @@
   document.addEventListener("htmx:sendError", onHtmxSendError);
   document.addEventListener("htmx:timeout", onHtmxTimeout);
   document.body.addEventListener("taskCreated", updateFilterCounts);
+
+  function disposeTasksFilters() {
+    document.removeEventListener("htmx:afterRequest", onHtmxAfterRequest);
+    document.removeEventListener("htmx:afterSwap", onHtmxAfterSwap);
+    document.removeEventListener("htmx:responseError", onHtmxResponseError);
+    document.removeEventListener("htmx:sendError", onHtmxSendError);
+    document.removeEventListener("htmx:timeout", onHtmxTimeout);
+    if (document.body && document.body.removeEventListener) {
+      document.body.removeEventListener("taskCreated", updateFilterCounts);
+    }
+    stopListFallback();
+    stopListPolling();
+  }
+
+  if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+    window.GBAppLifecycle.onDispose(tasksFiltersInstance(), disposeTasksFilters);
+  }
 
   function init() {
     initFilterPills();
