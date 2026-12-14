@@ -45,10 +45,17 @@ pub async fn list_folders(
                 format!("Task join error: {e}"),
             )
         })?
-        .map_err(|_| {
-            // A foreign or unknown account is indistinguishable from missing:
-            // do not disclose whether the UUID exists.
-            (axum::http::StatusCode::NOT_FOUND, "Account not found".to_string())
+        .map_err(|e| {
+            if e.starts_with("DB connection error") {
+                (
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "Mail account store unavailable".to_string(),
+                )
+            } else {
+                // A foreign or unknown account is indistinguishable from
+                // missing: do not disclose whether the UUID exists.
+                (axum::http::StatusCode::NOT_FOUND, "Account not found".to_string())
+            }
         })?;
 
         (

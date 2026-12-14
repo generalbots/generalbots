@@ -7,9 +7,9 @@
 //! the conversation wrote. It is pure: no repository, no Drive, no run row.
 //!
 //! The same authorization rule as the HTTP door applies: only the key result's
-//! owner (falling back to the objective owner) or an admin may author for it. A
-//! refused session gets a truthful answer with no marker, never a card it
-//! cannot approve.
+//! owner (falling back to the objective owner) or an admin **of this bot's
+//! tenant** may author for it. A refused session gets a truthful answer with no
+//! marker, never a card it cannot approve.
 //!
 //! Approval stays the only write path: the payload built here is exactly what
 //! `chat-goals.js` posts back to `POST /api/goals/automation/approve`.

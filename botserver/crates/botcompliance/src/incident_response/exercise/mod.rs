@@ -13,7 +13,7 @@ mod types;
 pub use service::IncidentExerciseService;
 pub use types::*;
 
-pub(crate) use super::IncidentSeverity;
+pub(crate) use super::{Arc, DateTime, HashMap, IncidentSeverity, RwLock, Utc, Uuid};
 
 /// Failure modes of the tabletop state machine.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

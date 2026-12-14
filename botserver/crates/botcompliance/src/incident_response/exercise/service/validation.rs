@@ -1,7 +1,7 @@
 use super::*;
 use std::collections::HashSet;
 
-fn validate_prepare(request: &PrepareExerciseRequest) -> Result<(), ExerciseError> {
+pub(super) fn validate_prepare(request: &PrepareExerciseRequest) -> Result<(), ExerciseError> {
     ensure_public_text(&request.title, "exercise title")?;
     ensure_public_text(&request.scenario.title, "scenario title")?;
     ensure_public_text(&request.scenario.narrative, "scenario narrative")?;
@@ -93,7 +93,7 @@ fn validate_roles(roles: &ExerciseRoles) -> Result<(), ExerciseError> {
     Ok(())
 }
 
-fn ensure_phase(
+pub(super) fn ensure_phase(
     exercise: &IncidentExercise,
     expected: ExercisePhase,
     action: &'static str,
@@ -108,7 +108,11 @@ fn ensure_phase(
     }
 }
 
-fn ensure_actor(actor: &str, expected: &str, action: &'static str) -> Result<(), ExerciseError> {
+pub(super) fn ensure_actor(
+    actor: &str,
+    expected: &str,
+    action: &'static str,
+) -> Result<(), ExerciseError> {
     if actor == expected {
         Ok(())
     } else {
@@ -119,7 +123,7 @@ fn ensure_actor(actor: &str, expected: &str, action: &'static str) -> Result<(),
     }
 }
 
-fn ensure_decision_owner(
+pub(super) fn ensure_decision_owner(
     exercise: &IncidentExercise,
     kind: DecisionKind,
     actor: &str,
@@ -133,7 +137,7 @@ fn ensure_decision_owner(
     }
 }
 
-fn push_log(
+pub(super) fn push_log(
     exercise: &mut IncidentExercise,
     at: DateTime<Utc>,
     event: ExerciseEventType,
@@ -155,7 +159,7 @@ fn push_log(
     Ok(())
 }
 
-fn ensure_public_text(value: &str, field: &str) -> Result<(), ExerciseError> {
+pub(super) fn ensure_public_text(value: &str, field: &str) -> Result<(), ExerciseError> {
     ensure_non_empty(value, field)?;
     let trimmed = value.trim();
     let lower = trimmed.to_ascii_lowercase();
@@ -178,7 +182,7 @@ fn ensure_public_text(value: &str, field: &str) -> Result<(), ExerciseError> {
     Ok(())
 }
 
-fn ensure_non_empty(value: &str, field: &str) -> Result<(), ExerciseError> {
+pub(super) fn ensure_non_empty(value: &str, field: &str) -> Result<(), ExerciseError> {
     if value.trim().is_empty() {
         return Err(ExerciseError::Validation(format!(
             "{field} must not be empty"
