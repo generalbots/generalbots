@@ -197,6 +197,20 @@ check(nested && nested.getAttribute("role") === "treeitem" && Number(nested.getA
 check(list.querySelector('[data-row-id="n1"]'), "an item inside a nested group is reachable");
 check(!list.querySelector('[data-row-id="n3::links"]'), "a disconnected item adds no links group");
 
+// Collapsing a group must actually remove its subtree from the tree, and a
+// second toggle must bring it back (#3601).
+check(list.querySelector('[data-row-id="g1a"]').getAttribute("aria-expanded") === "true",
+  "a nested group starts expanded");
+list.querySelector('[data-row-id="g1a"]').click();
+check(list.querySelector('[data-row-id="g1a"]').getAttribute("aria-expanded") === "false",
+  "clicking a group stores its collapsed state");
+check(!list.querySelector('[data-row-id="n1"]') && !list.querySelector('[data-row-id="n2"]'),
+  "a collapsed group hides its child rows");
+list.querySelector('[data-row-id="g1a"]').click();
+check(list.querySelector('[data-row-id="g1a"]').getAttribute("aria-expanded") === "true",
+  "clicking a collapsed group expands it again");
+check(!!list.querySelector('[data-row-id="n1"]'), "expanding a group restores its children");
+
 // Touching/clicking an item selects it in the editor.
 list.querySelector('[data-row-id="n1"]').click();
 check(selected[selected.length - 1] === "n1:outline", "clicking an item selects it from the outline");
