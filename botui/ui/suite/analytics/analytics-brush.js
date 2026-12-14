@@ -41,6 +41,10 @@
     return (container.closest && container.closest(".chart-panel")) || container.parentNode;
   }
 
+  function captureHistory(push) {
+    if (window.GBBrushHistory) window.GBBrushHistory.capture(push);
+  }
+
   function enhance(container) {
     var api = chart();
     if (!api) return null;
@@ -115,6 +119,7 @@
       model.selection = { from: 0, to: model.series.buckets.length - 1 };
       model.cursor = 0;
       renderUI(ui, model);
+      captureHistory(true);
       plot.focus();
     });
     actions.appendChild(resetBtn);
@@ -195,6 +200,7 @@
     model.selection = { from: Math.min(a, b), to: Math.max(a, b) };
     model.cursor = model.selection.from;
     renderUI(ui, model);
+    captureHistory(true);
   }
 
   function wirePlot(ui, plot, model) {
@@ -215,6 +221,7 @@
         try { plot.setPointerCapture(event.pointerId); } catch (e) { /* unsupported */ }
       }
       renderUI(ui, model);
+      captureHistory(false);
       event.preventDefault();
     });
     plot.addEventListener("pointermove", function (event) {
@@ -224,10 +231,13 @@
       model.cursor = index;
       model.selection = { from: model.dragAnchor, to: index };
       renderUI(ui, model);
+      captureHistory(false);
     });
     function stop() {
+      if (!dragging) return;
       dragging = false;
       model.dragAnchor = null;
+      captureHistory(true);
     }
     plot.addEventListener("pointerup", stop);
     plot.addEventListener("pointercancel", stop);
@@ -242,6 +252,7 @@
         if (event.shiftKey && model.selection) model.selection.to = next;
         else model.selection = { from: next, to: next };
         renderUI(ui, model);
+        captureHistory(false);
         return;
       }
       if (event.key === "Home" || event.key === "Escape") {
@@ -249,6 +260,7 @@
         model.selection = { from: 0, to: count - 1 };
         model.cursor = 0;
         renderUI(ui, model);
+        captureHistory(true);
         return;
       }
       if (event.key === "End") {
@@ -256,12 +268,14 @@
         model.cursor = count - 1;
         model.selection = { from: 0, to: count - 1 };
         renderUI(ui, model);
+        captureHistory(true);
         return;
       }
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         if (!model.selection) model.selection = { from: 0, to: count - 1 };
         renderUI(ui, model);
+        captureHistory(true);
         if (model.expanded) return;
       }
     });
@@ -276,9 +290,6 @@
     var from = Math.min(model.selection.from, model.selection.to);
     var to = Math.max(model.selection.from, model.selection.to);
     var selected = api.slice(series, from, to);
-    var total = api.aggregate(series, selected);
-    var before = api.baseline(series, from, to);
-    var full = from === 0 && to === count - 1;
 
     var described = api.describe(series, {
       from: from,
@@ -326,7 +337,7 @@
         total: api.fmt(series, api.aggregate(series, buckets)),
       }),
       t("analytics-brush-baseline-label", "Baseline: {baseline}", {
-        baseline: before == null ? "—" : api.fmt(series, before),
+        baseline: api.fmt(series, before),
       }),
       t("analytics-brush-permitted", "Permitted filters: {filters}", {
         filters: (series.filters || []).join(", "),
@@ -385,9 +396,11 @@
       }
       panel.__gbBrushUI = null;
       enhance(target);
+      restoreCurrent();
       return;
     }
     enhanceAll(target);
+    restoreCurrent();
   }
 
   document.addEventListener("htmx:afterSwap", onSwap);
@@ -406,9 +419,28 @@
     markStale: markStale,
   };
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { enhanceAll(document); });
-  } else {
+  function renderPanel(panel, model) {
+    if (panel && panel.__gbBrushUI) renderUI(panel.__gbBrushUI, model);
+  }
+
+  function restoreCurrent() {
+    var history = window.GBBrushHistory;
+    if (!history) return;
+    history.restore(window.history && window.history.state, false, renderPanel);
+  }
+
+  function boot() {
     enhanceAll(document);
+    var history = window.GBBrushHistory;
+    if (!history) return;
+    // A reload lands on a history entry that may already carry a filter/brush.
+    history.restore(window.history && window.history.state, false, renderPanel);
+    history.wire(renderPanel);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
   }
 })(window, document);
