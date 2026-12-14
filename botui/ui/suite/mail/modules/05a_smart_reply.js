@@ -281,16 +281,24 @@
     container.innerHTML = '<div class="smart-reply-label">' + escapeText(label) + "</div>" + chips;
   }
 
+  /* #3838 — choosing a suggestion is a selection, not a prefilled draft.
+   * openCompose() clears every composer field through resetComposeModel(), so
+   * writing the body first discarded the choice and let the 60 ms draft
+   * restore put an older message in its place. Open the composer first, then
+   * apply the chosen text and announce it as an edit like typing would. */
   function use(text) {
-    var body = document.getElementById("compose-body");
-    if (body) {
-      body.textContent = text;
-      body.focus();
-    }
+    var suggestion = String(text == null ? "" : text);
     if (typeof window.openCompose === "function") window.openCompose();
     else {
       var modal = document.getElementById("compose-modal");
       if (modal && modal.showModal) modal.showModal();
+    }
+    var body = document.getElementById("compose-body");
+    if (!body) return;
+    body.textContent = suggestion;
+    body.focus();
+    if (typeof body.dispatchEvent === "function" && typeof window.Event === "function") {
+      body.dispatchEvent(new window.Event("input", { bubbles: true }));
     }
   }
 
