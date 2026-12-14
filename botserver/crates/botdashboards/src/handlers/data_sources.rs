@@ -1,7 +1,9 @@
 use axum::{
     extract::{Path, State},
-    Json,
+    http::HeaderMap,
+    Extension, Json,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use chrono::Utc;
 use diesel::prelude::*;
 use std::sync::Arc;
@@ -16,20 +18,32 @@ use crate::types::{
 };
 use crate::DashboardsState;
 
+use super::scope::CallerScope;
+
 pub async fn handle_list_data_sources(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<DataSource>>, DashboardsError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
-        let branch_id = get_default_bot(&mut conn);
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        // No verified tenant means no data sources, so the caller can never
+        // read rows filed under another branch (#3631).
+        if !scope.has_tenant() {
+            return Ok::<Vec<DataSource>, DashboardsError>(Vec::new());
+        }
 
-        let db_sources: Vec<DbDataSource> = dashboard_data_sources::table
-            .filter(dashboard_data_sources::branch_id.eq(branch_id))
+        let mut query = dashboard_data_sources::table.into_boxed();
+        if !scope.sees_all {
+            query = query.filter(dashboard_data_sources::branch_id.eq(scope.branch_id));
+        }
+
+        let db_sources: Vec<DbDataSource> = query
             .order(dashboard_data_sources::created_at.desc())
             .load(&mut conn)
             .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
@@ -48,21 +62,28 @@ pub async fn handle_list_data_sources(
 
 pub async fn handle_create_data_source(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(req): Json<CreateDataSourceRequest>,
 ) -> Result<Json<DataSource>, DashboardsError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
-        let branch_id = get_default_bot(&mut conn);
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        // A data source must be filed under a tenant, never under nil.
+        if !scope.has_tenant() {
+            return Err(DashboardsError::Forbidden(
+                "No tenant scope for this caller".to_string(),
+            ));
+        }
         let now = Utc::now();
 
         let db_source = DbDataSource {
             id: Uuid::new_v4(),
-            org_id: Uuid::nil(),
+            org_id: scope.org_id,
             bot_id: Uuid::nil(),
             name: req.name,
             description: req.description,
@@ -75,7 +96,7 @@ pub async fn handle_create_data_source(
             status: "active".to_string(),
             created_at: now,
             updated_at: now,
-            branch_id,
+            branch_id: scope.write_branch(),
         };
 
         diesel::insert_into(dashboard_data_sources::table)
@@ -134,6 +155,8 @@ fn probe_connection(host: &str, port: u16) -> Result<(), String> {
 
 pub async fn handle_test_data_source(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(source_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, DashboardsError> {
     let pool = state.pool.clone();
@@ -142,19 +165,31 @@ pub async fn handle_test_data_source(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        if !scope.has_tenant() {
+            return Ok::<Option<serde_json::Value>, DashboardsError>(None);
+        }
 
         #[derive(diesel::QueryableByName)]
         struct ConfigRow {
             #[diesel(sql_type = diesel::sql_types::Jsonb)]
             connection: serde_json::Value,
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            branch_id: Uuid,
         }
-        let row: ConfigRow =
-            diesel::sql_query("SELECT connection FROM dashboard_data_sources WHERE id = $1")
-                .bind::<diesel::sql_types::Uuid, _>(source_id)
-                .get_result(&mut conn)
-                .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
+        let row: Option<ConfigRow> = diesel::sql_query(
+            "SELECT connection, branch_id FROM dashboard_data_sources WHERE id = $1",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(source_id)
+        .get_result(&mut conn)
+        .optional()
+        .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
 
-        Ok::<Option<serde_json::Value>, DashboardsError>(Some(row.connection))
+        // A source outside the caller's branch answers exactly like a missing
+        // id, so its existence never leaks (#3631).
+        Ok(row
+            .filter(|row| scope.allows(row.branch_id))
+            .map(|row| row.connection))
     })
     .await
     .map_err(|e: tokio::task::JoinError| DashboardsError::Internal(e.to_string()))??;
@@ -202,6 +237,8 @@ pub async fn handle_test_data_source_no_id(
 
 pub async fn handle_delete_data_source(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(source_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, DashboardsError> {
     let pool = state.pool.clone();
@@ -210,10 +247,34 @@ pub async fn handle_delete_data_source(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        if !scope.has_tenant() {
+            return Err(DashboardsError::NotFound(
+                "Data source not found".to_string(),
+            ));
+        }
 
-        diesel::delete(dashboard_data_sources::table.find(source_id))
+        let deleted = if scope.sees_all {
+            diesel::delete(
+                dashboard_data_sources::table.filter(dashboard_data_sources::id.eq(source_id)),
+            )
             .execute(&mut conn)
-            .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
+            .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?
+        } else {
+            diesel::delete(
+                dashboard_data_sources::table
+                    .filter(dashboard_data_sources::id.eq(source_id))
+                    .filter(dashboard_data_sources::branch_id.eq(scope.branch_id)),
+            )
+            .execute(&mut conn)
+            .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?
+        };
+
+        if deleted == 0 {
+            return Err(DashboardsError::NotFound(
+                "Data source not found".to_string(),
+            ));
+        }
 
         Ok::<(), DashboardsError>(())
     })
@@ -293,22 +354,30 @@ fn analyze_query_intent(query: &str) -> (WidgetType, String) {
 
 pub async fn handle_conversational_query(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(req): Json<ConversationalQueryRequest>,
 ) -> Result<Json<ConversationalQueryResponse>, DashboardsError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot;
     let query_text = req.query.clone();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
-        let branch_id = get_default_bot(&mut conn);
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        // Stored queries keep their tenant branch instead of the process
+        // default branch (#3631).
+        if !scope.has_tenant() {
+            return Err(DashboardsError::Forbidden(
+                "No tenant scope for this caller".to_string(),
+            ));
+        }
         let now = Utc::now();
 
         let db_query = DbConversationalQuery {
             id: Uuid::new_v4(),
-            org_id: Uuid::nil(),
+            org_id: scope.org_id,
             bot_id: Uuid::nil(),
             dashboard_id: None,
             user_id: Uuid::nil(),
@@ -316,7 +385,7 @@ pub async fn handle_conversational_query(
             generated_query: None,
             result_widget_config: None,
             created_at: now,
-            branch_id,
+            branch_id: scope.write_branch(),
         };
 
         diesel::insert_into(conversational_queries::table)

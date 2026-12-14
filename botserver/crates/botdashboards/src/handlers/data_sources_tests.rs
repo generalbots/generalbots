@@ -6,8 +6,48 @@
 //! language question. Both are pure: no socket is opened here.
 
 use super::{analyze_query_intent, connection_endpoint, host_port_from_url};
+use crate::handlers::scope::CallerScope;
 use crate::types::WidgetType;
 use serde_json::json;
+use uuid::Uuid;
+
+fn caller(branch: Uuid) -> CallerScope {
+    CallerScope {
+        branch_id: branch,
+        org_id: Uuid::new_v4(),
+        sees_all: false,
+    }
+}
+
+#[test]
+fn a_data_source_of_another_branch_is_hidden() {
+    let branch = Uuid::new_v4();
+    let tenant = caller(branch);
+    assert!(tenant.has_tenant());
+    assert!(tenant.allows(branch));
+    assert!(!tenant.allows(Uuid::new_v4()));
+}
+
+#[test]
+fn a_legacy_nil_branch_source_is_only_visible_to_an_admin() {
+    // Until the 6.9.60 backfill runs, a source filed under the nil sentinel is
+    // invisible to tenants (fail closed) but still reachable by an admin.
+    let tenant = caller(Uuid::new_v4());
+    assert!(!tenant.allows(Uuid::nil()));
+
+    let admin = CallerScope {
+        branch_id: Uuid::nil(),
+        org_id: Uuid::nil(),
+        sees_all: true,
+    };
+    assert!(admin.has_tenant());
+    assert!(admin.allows(Uuid::nil()));
+}
+
+#[test]
+fn an_unresolved_caller_cannot_hold_a_data_source() {
+    assert!(!caller(Uuid::nil()).has_tenant());
+}
 
 #[test]
 fn url_with_scheme_userinfo_and_port_is_parsed() {
