@@ -19,6 +19,8 @@ function bindTopTabs() {
             sessionStorage.setItem("drive-tab", currentTab);
             selectedFiles.clear();
             currentPath = "";
+            /* #3766 — a search belongs to the tab that started it. */
+            if (typeof clearDriveSearchState === "function") clearDriveSearchState();
             if (parseLocalBucket(currentBucket)) {
                 currentBucket = "";
                 currentGborgBucket = null;

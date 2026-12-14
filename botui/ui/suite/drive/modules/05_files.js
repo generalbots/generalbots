@@ -406,27 +406,30 @@ async function searchFiles(query, allBuckets) {
     const content = document.getElementById("drive-content") || document.getElementById("file-grid");
     if (!content) return;
     const everywhere = allBuckets !== false;
+    const request = beginDriveSearchRequest(query, everywhere);
     content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p>Searching ' + (everywhere ? 'every folder and bucket' : 'this folder') + '...</p></div>';
     try {
         const params = new URLSearchParams();
-        params.set("query", query);
-        params.set("all_buckets", everywhere ? "true" : "false");
+        params.set("query", request.query);
+        params.set("all_buckets", request.allBuckets ? "true" : "false");
         params.set("content", "true");
-        if (currentBackend === "local") {
+        if (request.backend === "local") {
             params.set("backend", "local");
             params.set("root", currentLocalRoot || "home");
         } else {
-            if (currentBucket) params.set("bucket", getEffectiveBucket());
-            params.set("scope", currentScope);
+            if (request.bucket) params.set("bucket", request.bucket);
+            params.set("scope", request.scope);
         }
         const files = await apiRequest("/search?" + params.toString());
+        if (!isDriveSearchCurrent(request)) return;
         if (!files || files.length === 0) {
-            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><h3>No matches for "' + escapeHtml(query) + '"</h3><p>Search covers file names and the text inside text, PDF, DOCX and XLSX files.</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Back to files</button></div>';
+            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><h3>No matches for "' + escapeHtml(request.query) + '"</h3><p>Search covers file names and the text inside text, PDF, DOCX and XLSX files.</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Back to files</button></div>';
             return;
         }
         renderFiles(files);
         showNotification("Found " + files.length + " result(s)", "success");
     } catch (err) {
+        if (!isDriveSearchCurrent(request)) return;
         content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-search-unavailable"></h3><p>' + escapeHtml(humanizeError(err.message)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Back to files</button></div>';
     }
 }

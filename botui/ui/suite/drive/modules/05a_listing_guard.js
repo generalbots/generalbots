@@ -47,6 +47,52 @@ function isDriveListingCurrent(target) {
 }
 
 /*
+ * #3766 — search owns the pane just like a listing. A result belongs to the
+ * query, tab, backend/bucket/path/scope and listing generation that were live
+ * when the search started. Any navigation bumps the listing generation, and a
+ * new search (or a tab switch) bumps the search generation, so an older
+ * success, empty result or failure is ignored instead of repainting the pane
+ * or announcing a stale notification.
+ */
+let driveSearchGeneration = 0;
+let driveSearchState = null;
+
+function clearDriveSearchState() {
+    driveSearchGeneration += 1;
+    driveSearchState = null;
+}
+
+function beginDriveSearchRequest(query, allBuckets) {
+    driveSearchGeneration += 1;
+    driveSearchState = {
+        query: String(query === undefined || query === null ? "" : query),
+        allBuckets: allBuckets !== false,
+        generation: driveSearchGeneration,
+        listingGeneration: driveListingGeneration,
+        mountGeneration: driveMountGeneration,
+        tab: currentTab,
+        backend: currentBackend,
+        bucket: getEffectiveBucket(),
+        path: currentPath,
+        scope: currentScope,
+    };
+    return driveSearchState;
+}
+
+function isDriveSearchCurrent(request) {
+    if (!request || request.generation !== driveSearchGeneration) return false;
+    if (request.listingGeneration !== driveListingGeneration) return false;
+    if (request.mountGeneration !== driveMountGeneration) return false;
+    return driveListingKey({
+        tab: currentTab,
+        backend: currentBackend,
+        bucket: getEffectiveBucket(),
+        path: currentPath,
+        scope: currentScope,
+    }) === driveListingKey(request);
+}
+
+/*
  * #3730 — the Explorer requests one bounded page of immediate children.
  * `next_cursor` belongs to this exact folder; any navigation resets it so a
  * stale token can never be replayed against another location.
