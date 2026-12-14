@@ -5,6 +5,9 @@
   if (!NS || !NS.contract) return;
   var contract = NS.contract;
   var MAX_EVENTS = 300;
+  // Fields a re-delivered envelope may refresh; key/seq/order stay put so the
+  // row is never duplicated or reordered by a repeat delivery.
+  var FIELDS = ["id", "type", "correlation", "occurredAt", "enqueuedAt", "subscription", "workspace", "actor", "rawId"];
 
   function tr(key, fallback, params) {
     return contract.tr(key, fallback, params);
@@ -29,19 +32,31 @@
     statusMessage: "",
     close: null,
     chat: null,
-    chatEventId: ""
+    chatEventId: "",
+    sequence: 0,
+    local: 0
   };
+
+  // Newest-first timeline order: the delivery time leads, occurrence breaks
+  // ties; an envelope without a timestamp sorts above dated ones.
+  function rank(value) {
+    var stamp = typeof value === "number" ? value : /^\d+$/.test(String(value || "")) ? Number(value) : Date.parse(value || "");
+    return isFinite(stamp) ? stamp : Infinity;
+  }
 
   function normalize(envelope) {
     var payload = envelope.payload || {};
     var occurred = payload.occurred_at || envelope.enqueued_at || "";
+    var id = envelope.event_id || payload.event_id || "";
     return {
-      id: envelope.event_id || payload.event_id || "",
+      key: id || envelope.id || "",
+      id: id,
       type: envelope.event_type || payload.type || "event",
       correlation: payload.doc_id || payload.workspace_id || payload.event_id ||
         envelope.event_id || "",
       occurredAt: occurred,
       enqueuedAt: envelope.enqueued_at || "",
+      order: rank(envelope.enqueued_at || occurred),
       subscription: envelope.subscription_id || "",
       workspace: payload.workspace_id || "",
       actor: payload.actor_id || "",
@@ -114,8 +129,7 @@
     var unread = document.getElementById("events-unread");
     if (unread) {
       unread.textContent = state.unread > 0
-        ? tr("events-unread", "{count} new while paused", { count: state.unread })
-        : "";
+        ? tr("events-unread", "{count} new while paused", { count: state.unread }) : "";
       unread.hidden = state.unread === 0;
     }
     var status = document.getElementById("events-stream-status");
@@ -139,17 +153,14 @@
     list.textContent = "";
     if (!visible.length) {
       var empty = state.status === "unavailable"
-        ? tr("events-stream-unavailable",
-          "The event stream is unavailable. Retry or publish an event to reconnect.")
+        ? tr("events-stream-unavailable", "The event stream is unavailable. Retry or publish an event to reconnect.")
         : state.status === "connecting"
           ? tr("events-stream-connecting", "Connecting to the event stream…")
-          : tr("events-timeline-empty",
-            "No events yet. Publish one or wait for a delivery to arrive.");
+          : tr("events-timeline-empty", "No events yet. Publish one or wait for a delivery to arrive.");
       list.appendChild(node("li", "events-timeline-empty", empty));
       return;
     }
-    var groups = [];
-    var index = {};
+    var groups = [], index = {};
     visible.forEach(function (event) {
       var key = event.correlation || "—";
       if (!index[key]) {
@@ -161,8 +172,7 @@
     groups.forEach(function (group) {
       var li = node("li", "events-group");
       var header = node("div", "events-group-head");
-      header.appendChild(node("span", "events-group-label",
-        tr("events-correlation", "Correlation reference")));
+      header.appendChild(node("span", "events-group-label", tr("events-correlation", "Correlation reference")));
       header.appendChild(node("code", "events-group-ref", group.key));
       li.appendChild(header);
       var items = node("ol", "events-group-events");
@@ -174,10 +184,9 @@
         button.type = "button";
         button.setAttribute("aria-pressed", state.selected && state.selected.id === event.id ? "true" : "false");
         button.appendChild(node("span", "events-event-type", event.type));
+        var when = event.occurredAt ? String(event.occurredAt).replace("T", " ").slice(0, 19) : "—";
         button.appendChild(node("span", "events-event-occurred",
-          tr("events-occurred", "Occurred {time}", {
-            time: event.occurredAt ? String(event.occurredAt).replace("T", " ").slice(0, 19) : "—"
-          })));
+          tr("events-occurred", "Occurred {time}", { time: when })));
         button.appendChild(node("span", "events-event-status", deliveryStatus(event)));
         button.addEventListener("click", function () { select(event); });
         row.appendChild(button);
@@ -218,10 +227,8 @@
     var letter = deadLetterFor(event.id);
     var scope = node("div", "events-replay-scope");
     scope.appendChild(node("p", "", letter
-      ? tr("events-replay-scope",
-        "Replay scope: one dead letter for this tenant, delivered at most once. Selecting an event never replays it.")
-      : tr("events-replay-scope-live",
-        "This event is not dead-lettered, so there is nothing to replay.")));
+      ? tr("events-replay-scope", "Replay scope: one dead letter for this tenant, delivered at most once. Selecting an event never replays it.")
+      : tr("events-replay-scope-live", "This event is not dead-lettered, so there is nothing to replay.")));
     if (letter) {
       var button = node("button", "events-btn primary");
       button.type = "button";
@@ -254,11 +261,8 @@
     NS.delivery.replay(letter.idempotency_key).then(function (result) {
       if (status) {
         status.textContent = result.status === "delivered"
-          ? tr("events-replay-delivered", "Delivered once for {key} (total {count}).",
-            { key: result.key, count: result.count })
-          : tr("events-replay-idempotent",
-            "Already delivered for {key} — no second delivery (total {count}).",
-            { key: result.key, count: result.count });
+          ? tr("events-replay-delivered", "Delivered once for {key} (total {count}).", { key: result.key, count: result.count })
+          : tr("events-replay-idempotent", "Already delivered for {key} — no second delivery (total {count}).", { key: result.key, count: result.count });
       }
       renderInspector();
       renderTimeline();
@@ -268,8 +272,7 @@
       if (status) {
         status.textContent = error && (error.status === 401 || error.status === 403)
           ? tr("events-replay-denied", "Not authorized to replay events. Ask an administrator.")
-          : tr("events-replay-unavailable",
-            "The replay service did not answer. Nothing was delivered — try again.");
+          : tr("events-replay-unavailable", "The replay service did not answer. Nothing was delivered — try again.");
       }
       button.disabled = false;
       button.focus();
@@ -290,8 +293,30 @@
       renderFilter();
     }
     var event = normalize(envelope);
-    if (!event.id) return;
-    state.events.unshift(event);
+    if (!event.key) event.key = "local:" + (state.local += 1);
+    var duplicate = null;
+    for (var d = 0; d < state.events.length && !duplicate; d += 1) {
+      if (state.events[d].key === event.key) duplicate = state.events[d];
+    }
+    if (duplicate) {
+      // A repeat delivery refreshes the newest payload in place: never a second
+      // row, never a jump, and never a second unread announcement.
+      if (duplicate.order <= event.order) {
+        FIELDS.forEach(function (name) { duplicate[name] = event[name]; });
+      }
+      if (state.selected && state.selected.key === duplicate.key) renderInspector();
+      if (!state.paused) renderTimeline();
+      return;
+    }
+    event.seq = state.sequence += 1;
+    var at = state.events.length;
+    for (var i = 0; i < state.events.length; i += 1) {
+      var row = state.events[i];
+      if (row.order < event.order || (row.order === event.order && row.seq < event.seq)) {
+        at = i; break;
+      }
+    }
+    state.events.splice(at, 0, event);
     if (state.events.length > MAX_EVENTS) state.events.length = MAX_EVENTS;
     if (state.paused) {
       state.unread += 1;

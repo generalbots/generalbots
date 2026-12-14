@@ -161,4 +161,42 @@ const api = read("events/00_api.js");
 assert(/types=.*encodeURIComponent\(selected\)/.test(api), "the admin stream subscribes to all types");
 assert(/gb-access-token/.test(api) || /same-origin/.test(api), "the socket is same-origin, no token in the URL");
 
-console.log("issue_3475_offline: all checks passed (pause/unread, correlation, explicit replay)");
+/* 6. A repeated event_id refreshes one row instead of rendering it twice. */
+incoming(envelope("e3", "sheet.exported", "2026-12-14T10:02:00Z", "doc-1"));
+assert.strictEqual(state.events.length, 3, "a genuinely new event is still added");
+assert.strictEqual(state.events[0].id, "e3", "the newest event leads the timeline");
+
+incoming(envelope("e3", "sheet.exported", "2026-12-14T10:02:00Z", "doc-2"));
+assert.strictEqual(state.events.length, 3, "a duplicate event_id does not add a second row");
+assert.strictEqual(state.events.filter((item) => item.id === "e3").length, 1,
+    "the event_id appears exactly once");
+assert.strictEqual(state.events[0].id, "e3", "the duplicate keeps its position");
+assert.strictEqual(state.events[0].correlation, "doc-2", "the newest payload replaces the older one");
+assert.strictEqual(state.events.map((item) => item.id).join(","), "e3,e2,e1",
+    "the order stays stable after a duplicate");
+
+/* 7. Paused announcements happen once per event, duplicates included. */
+ids["events-pause-btn"].click();
+assert.strictEqual(state.paused, true, "the timeline is paused again");
+incoming(envelope("e3", "sheet.exported", "2026-12-14T10:02:00Z", "doc-3"));
+assert.strictEqual(state.unread, 0, "a duplicate while paused is not counted as new");
+assert.strictEqual(state.events.length, 3, "the duplicate is still one row while paused");
+assert.strictEqual(state.events[0].correlation, "doc-3",
+    "a paused duplicate still keeps the newest payload");
+incoming(envelope("e4", "doc.uploaded", "2026-12-14T10:03:00Z", "doc-1"));
+assert.strictEqual(state.unread, 1, "a genuinely new event is announced exactly once");
+assert.strictEqual(state.events.length, 4, "the new event is buffered while paused");
+ids["events-pause-btn"].click();
+
+/* 8. Out-of-order delivery is placed by time, not by arrival. */
+incoming(envelope("e0", "sheet.exported", "2026-12-14T09:59:00Z", "doc-1"));
+assert.strictEqual(state.events.map((item) => item.id).join(","), "e4,e3,e2,e1,e0",
+    "an older late event lands after the newer rows");
+incoming(envelope("e2", "doc.uploaded", "2026-12-14T10:01:00Z", "doc-1"));
+assert.strictEqual(state.events.length, 5, "a late duplicate is not appended");
+assert.strictEqual(state.events.map((item) => item.id).join(","), "e4,e3,e2,e1,e0",
+    "a late duplicate leaves the order untouched");
+assert.strictEqual(state.selected && state.selected.id, "e1",
+    "the selection survives dedupe and out-of-order delivery");
+
+console.log("issue_3475_offline: all checks passed (pause/unread, correlation, explicit replay, dedupe/order)");
