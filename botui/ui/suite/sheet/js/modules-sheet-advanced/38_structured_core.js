@@ -272,6 +272,29 @@
     ).filter(function (node) { return node.offsetParent !== null || node === root; });
   }
 
+  // #3796 — clamp the body-level dialog to the visible viewport/window/taskbar.
+  function visibleRegion(owner) {
+    const vv = window.visualViewport;
+    const vw = vv && vv.width ? vv.width : window.innerWidth;
+    const vh = vv && vv.height ? vv.height : window.innerHeight;
+    const vx = vv && typeof vv.offsetLeft === "number" ? vv.offsetLeft : 0;
+    const vy = vv && typeof vv.offsetTop === "number" ? vv.offsetTop : 0;
+    if (!(vw > 0) || !(vh > 0)) return null;
+    const box = { left: vx, top: vy, right: vx + vw, bottom: vy + vh };
+    function clip(node) {
+      const r = node && typeof node.getBoundingClientRect === "function" ? node.getBoundingClientRect() : null;
+      if (!r || !(r.width > 0) || !(r.height > 0)) return;
+      box.left = Math.max(box.left, r.left); box.top = Math.max(box.top, r.top);
+      box.right = Math.min(box.right, r.right); box.bottom = Math.min(box.bottom, r.bottom);
+    }
+    const taskbar = document.getElementById("taskbar") || document.querySelector(".toolbar-v15");
+    [document.getElementById("desktop-content"), owner, taskbar].forEach(clip);
+    if (box.right - box.left < 240 || box.bottom - box.top < 240) {
+      box.left = vx; box.top = vy; box.right = vx + vw; box.bottom = vy + vh; clip(taskbar);
+    }
+    return { left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top };
+  }
+
   function setStatus(dialog, message, isError) {
     const region = dialog && dialog.querySelector(".ss-structured-status");
     if (!region) return;
@@ -281,7 +304,10 @@
 
   function createDialog(titleKey, titleFallback) {
     const restore = document.activeElement;
+    const owner = restore && typeof restore.closest === "function" ? restore.closest(".window-element, .window-element-glass, #desktop-content") : null;
     const dialog = document.createElement("div");
+    const layer = document.createElement("div");
+    layer.className = "sheet-dialog-layer";
     dialog.className = "ss-structured-dialog";
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
@@ -344,16 +370,33 @@
       if (!dialog.contains(event.target)) api.close();
     }
 
+    function place() {
+      const region = visibleRegion(owner);
+      if (!region) return;
+      ["top", "left", "width", "height"].forEach(function (key) {
+        layer.style.setProperty("--sheet-dialog-" + key, Math.round(region[key]) + "px");
+      });
+    }
+    function listen(on) {
+      const method = on + "EventListener";
+      [window, window.visualViewport, document].forEach(function (target) {
+        if (!target || typeof target[method] !== "function") return;
+        target[method]("resize", place);
+        target[method]("scroll", place, true);
+        target[method]("pointerup", place, true);
+      });
+    }
     const api = {
       dialog: dialog,
       body: body,
       footer: footer,
       status: status,
       close: function () {
-        if (!dialog.isConnected) return;
+        if (!layer.isConnected) return;
         document.removeEventListener("keydown", onKey, true);
         document.removeEventListener("pointerdown", onDown, true);
-        dialog.remove();
+        listen("remove");
+        layer.remove();
         if (restore && restore.isConnected && typeof restore.focus === "function") restore.focus();
       },
       setStatus: function (message, isError) { setStatus(dialog, message, isError); },
@@ -361,8 +404,10 @@
     close.addEventListener("click", api.close);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onDown, true);
-    const host = document.getElementById("sheet-modal-container") || document.body;
-    host.appendChild(dialog);
+    listen("add");
+    layer.appendChild(dialog);
+    (document.body || document.documentElement).appendChild(layer);
+    place();
     return api;
   }
 
