@@ -150,7 +150,11 @@ pub struct SyncError {
 pub struct ExternalAccount {
     pub id: Uuid, pub organization_id: Uuid, pub user_id: Uuid, pub provider: ExternalProvider,
     pub external_account_id: String, pub email: String, pub display_name: Option<String>,
-    pub access_token: String, pub refresh_token: Option<String>, pub token_expires_at: Option<DateTime<Utc>>,
+    #[serde(skip_serializing)]
+    pub access_token: String,
+    #[serde(skip_serializing)]
+    pub refresh_token: Option<String>,
+    pub token_expires_at: Option<DateTime<Utc>>,
     pub scopes: Vec<String>, pub sync_enabled: bool, pub sync_direction: SyncDirection,
     pub last_sync_at: Option<DateTime<Utc>>, pub last_sync_status: Option<String>,
     pub sync_cursor: Option<String>, pub created_at: DateTime<Utc>, pub updated_at: DateTime<Utc>,

@@ -91,3 +91,45 @@ fn stage_classification_ignores_case() {
     assert!(is_lead_stage(Some("NEW")));
     assert!(is_opportunity_stage(Some("Negotiation")));
 }
+
+#[test]
+fn xrm_contact_never_serializes_pass_hash() {
+    let contact = XrmContact {
+        id: Uuid::new_v4(),
+        org_id: Uuid::new_v4(),
+        bot_id: Uuid::new_v4(),
+        first_name: Some("Ada".to_string()),
+        last_name: Some("Lovelace".to_string()),
+        email: Some("ada@example.org".to_string()),
+        phone: None,
+        mobile: None,
+        company: None,
+        job_title: None,
+        source: None,
+        status: "active".to_string(),
+        tags: None,
+        custom_fields: None,
+        address_line1: None,
+        address_line2: None,
+        city: None,
+        state: None,
+        postal_code: None,
+        country: None,
+        notes: None,
+        owner_id: None,
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+        branch_id: Uuid::new_v4(),
+        pass_hash: Some("secret".to_string()),
+        category_slug: None,
+    };
+
+    let value = serde_json::to_value(&contact).expect("contact must serialize");
+    let object = value
+        .as_object()
+        .expect("contact must serialize to an object");
+    assert!(!object.contains_key("pass_hash"));
+    assert!(!serde_json::to_string(&contact)
+        .expect("contact must serialize")
+        .contains("secret"));
+}
