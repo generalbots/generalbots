@@ -1,6 +1,4 @@
 var CHAT_FRIENDLY_ERRORS = {
-  "Disconnected from chat server": "Chat disconnected. Reconnecting...",
-  "Failed to connect to chat server": "Could not reach the chat server. Retrying...",
   "WebSocket connection failed": "Connection lost. Trying to reconnect...",
 };
 
@@ -10,8 +8,6 @@ var CHAT_FRIENDLY_ERRORS = {
  * Sheet's App actions/Minimize/Fullscreen/Close. They now update the banner
  * inside the Chat window and never take part in window stacking. */
 var CHAT_RECONNECT_NOTICES = {
-  "Disconnected from chat server": true,
-  "Failed to connect to chat server": true,
   "WebSocket connection failed": true,
   "Message not delivered": true,
   "Message not delivered — reconnecting": true,
@@ -23,13 +19,13 @@ function isChatReconnectNotice(message, friendly) {
   var text = String(friendly == null ? "" : friendly);
   return CHAT_RECONNECT_NOTICES[raw] === true ||
     CHAT_RECONNECT_NOTICES[text] === true ||
-    /reconnect/i.test(raw) || /reconnect/i.test(text);
+    /reconnect|disconnect|failed to connect/i.test(raw) || /reconnect|disconnect|failed to connect/i.test(text);
 }
 
 function chatFriendlyError(message) {
   if (typeof gbT !== "function") return CHAT_FRIENDLY_ERRORS[message] || message;
-  if (message === "Disconnected from chat server") return gbT("chat-disconnected-reconnecting", "Chat disconnected. Reconnecting...");
-  if (message === "Failed to connect to chat server") return gbT("chat-connect-retrying", "Could not reach the chat server. Retrying...");
+  if (/disconnect/i.test(message)) return gbT("chat-disconnected-reconnecting", "Chat disconnected. Reconnecting...");
+  if (/failed to connect/i.test(message)) return gbT("chat-connect-retrying", "Could not reach the chat server. Retrying...");
   if (message === "WebSocket connection failed") return gbT("chat-connection-lost", "Connection lost. Trying to reconnect...");
   return CHAT_FRIENDLY_ERRORS[message] || message;
 }
@@ -255,7 +251,7 @@ function probeBotAccess(done) {
       ChatState.botAccess = "probe_error";
       chatAccessTerminal = "probe";
       if (typeof window.clearBlockedChatTurn === "function") window.clearBlockedChatTurn();
-      if (typeof window.gbRestoreBlockedComposer === "function" && window.gbRestoreBlockedComposer()) notify("Failed to connect to chat server", "error", { reconnect: true });
+      if (typeof window.gbRestoreBlockedComposer === "function" && window.gbRestoreBlockedComposer()) notify(gbT("chat-connect-retrying", "Could not reach the chat server. Retrying..."), "error", { reconnect: true });
       console.warn("[WS] bot access probe failed for '" + bot + "':", err);
       done("probe_error");
     });
