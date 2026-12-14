@@ -15,8 +15,10 @@ test("[BASELINE-OBSERVE] #2529: import cap is 50 MB and save/element routes carr
   assert(s.has(policy, "static SLIDES_IMPORT_LIMITS: UploadLimits"), "slides import class exists");
   assert(s.has(policy, "max_bytes: 50 * 1024 * 1024"), "cap is 50 MB");
   assert(s.has(transport, "DefaultBodyLimit::max(max_bytes(class))"), "body_limit resolves to that cap");
-  var limits = s.count(routes, "body_limit(upload_policy::UploadClass::PresentationImport)");
-  assert(limits >= 4, "save, element/add, element/update and import all have a body_limit");
+  var limits = s.count(routes, "upload_policy::body_limit(");
+  var classes = s.count(routes, "upload_policy::UploadClass::PresentationImport");
+  assert(limits >= 4 && classes >= 4,
+    "save, element/add, element/update and import all resolve a PresentationImport body_limit");
   note("FINDING (reported, not patched): the issue's 'no body limit / axum 2 MB default' claim is stale -- routes.rs already applies a 50 MB PresentationImport body_limit to save/element/import.");
 });
 

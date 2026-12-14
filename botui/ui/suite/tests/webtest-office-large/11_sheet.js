@@ -23,8 +23,11 @@ H.matrixCell("Sheets", "windowed_reads", "GAP", function () {
 H.matrixCell("Sheets", "progress_cancel", "GAP", function () {
   H.equal(M.scanAppJs(H, "Sheets", M.PATTERNS.progressCancel), 0,
     "no AbortController/progress-bar/cancel affordance in sheet code");
-  H.assert(anchor(INGEST, "All transitions are simulated").line > 0);
-}, anchor(INGEST, "All transitions are simulated"),
+  H.assert(anchor(INGEST, 'var STATUSES = \\["queued", "parsing", "review"').line > 0,
+    "batch exposes the queued/parsing/review status list");
+  H.assert(anchor(INGEST, "SheetIngestSim.ensureParse").line > 0,
+    "each file advances through the local simulated parse");
+}, anchor(INGEST, 'var STATUSES = \\["queued", "parsing", "review"'),
   "ingest exposes queued/parsing/review statuses only; no cancellable import with progress");
 
 H.matrixCell("Sheets", "virtualized_render", "PASS", function () {

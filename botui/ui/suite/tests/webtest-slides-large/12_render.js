@@ -11,7 +11,8 @@ test("[BASELINE-OBSERVE] #2529: presentation view renders exactly one requested 
   assert(s.has(src, "pub fn render_presentation_view(pres: &Presentation, requested: usize)"),
     "view renderer takes a requested slide index");
   assert(s.has(src, "pres.slides.get(current)"), "only one slide is selected");
-  assert(s.has(src, "current_slide.map(render_slide)"), "only the selected slide is rendered");
+  assert(s.has(src, "current_slide.map_or_else(String::new, render_slide)"),
+    "only the selected slide is rendered");
   assert(!s.has(src, "for (index, slide) in pres.slides.iter()"), "no all-slide loop in the view renderer");
 });
 

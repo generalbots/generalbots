@@ -38,7 +38,8 @@ H.matrixCell("Docs", "memory_caps", "PASS", function () {
   H.assert(anchor("botserver/crates/botdocs/src/handlers_api/admission.rs",
     "per-request memory admission").line > 0);
   H.assert(anchor("botserver/crates/botdocs/src/handlers_api/import.rs",
-    "import_budget").line > 0);
+    "admit\\(WorkClass::DocsImport").line > 0,
+    "import admits against the cgroup budget before any converter");
 }, anchor("botserver/crates/botdocs/src/handlers_api/admission.rs",
   "per-request memory admission"),
   "server has cgroup-derived per-request admission + import budget (#2530); UI large preview cap is still a local simulation");
