@@ -196,11 +196,17 @@ pub async fn set_campaign_approval(
         _ => return Err((StatusCode::BAD_REQUEST, "unknown approval action".to_string())),
     };
     if targeted(&campaign) {
-        let fingerprint = match req.action.as_str() {
-            "reject" => req.fingerprint.clone().or(previous_fingerprint.clone()),
-            _ => req.fingerprint.clone(),
+        let fingerprint: Option<Value> = match req.action.as_str() {
+            // On reject keep the previously reviewed fingerprint unless the
+            // caller supplied one; both sides are JSON strings.
+            "reject" => req
+                .fingerprint
+                .clone()
+                .map(Value::String)
+                .or(previous_fingerprint.clone()),
+            _ => req.fingerprint.clone().map(Value::String),
         };
-        approval["fingerprint"] = fingerprint.map(Value::String).unwrap_or(Value::Null);
+        approval["fingerprint"] = fingerprint.unwrap_or(Value::Null);
     }
     metrics.insert("approval".to_string(), approval.clone());
     let changed = diesel::update(

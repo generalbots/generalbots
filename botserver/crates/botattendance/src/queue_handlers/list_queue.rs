@@ -165,7 +165,7 @@ pub async fn list_queue(
     .await;
 
     match result {
-        Ok(Ok(queue_items)) => (StatusCode::OK, Json(queue_items)),
+        Ok(Ok(queue_items)) => (StatusCode::OK, Json(queue_items)).into_response(),
         Ok(Err(e)) => {
             log::error!("Queue list error: {e}");
             (
@@ -175,6 +175,7 @@ pub async fn list_queue(
                     "code": "QUEUE_UNAVAILABLE"
                 })),
             )
+                .into_response()
         }
         Err(e) => {
             log::error!("Queue list task error: {e}");
@@ -185,6 +186,7 @@ pub async fn list_queue(
                     "code": "QUEUE_TASK_FAILED"
                 })),
             )
+                .into_response()
         }
     }
 }

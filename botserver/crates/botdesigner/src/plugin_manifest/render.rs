@@ -93,7 +93,7 @@ fn render_runtime_registry(ctx: &ListContext<'_>) -> String {
                 r##" · <span data-i18n="plugins-usage-calls">Calls since start</span>: {calls}"##,
                 r##" · <span data-i18n="plugins-usage-bots">Bots</span>: {bots}"##,
                 r##" · <span data-i18n="plugins-usage-functions">Functions called</span>: {functions}"##,
-                "{error}</li>"##,
+                "{error}</li>",
             ),
             name = html_escape(name),
         ));
