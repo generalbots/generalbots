@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="/suite/products/products-catalog.css?v=1">
 <link rel="stylesheet" href="/suite/products/products-forms.css?v=1">
 <link rel="stylesheet" href="/suite/products/products-responsive.css?v=1">
-<link rel="stylesheet" href="/suite/products/products-compare.css?v=1">
+<link rel="stylesheet" href="/suite/products/products-compare.css?v=2">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -255,6 +255,15 @@
             <button type="button" class="products-compare-close" id="products-compare-close" aria-label="Close" data-i18n-aria-label="action-close">×</button>
         </div>
         <div class="products-compare-facts" id="products-compare-facts"></div>
+        <!-- #3464 — shown when the price-list service fails; the base price
+             stays usable and Retry re-fetches the lists in place. -->
+        <div class="products-compare-list-error" id="products-compare-list-error" hidden>
+            <p class="products-compare-list-error-text" id="products-compare-list-error-text"
+               role="status" aria-live="polite"
+               data-i18n="products-compare-lists-failed">Price lists could not be loaded. The base price still works — retry to load the lists.</p>
+            <button type="button" class="btn-secondary products-compare-retry" id="products-compare-retry"
+                    data-retry-price-lists="1" data-i18n="products-compare-lists-retry">Retry</button>
+        </div>
         <div class="products-compare-controls">
             <div class="form-group">
                 <label for="products-compare-date" data-i18n="products-compare-date">Price date</label>
@@ -421,4 +430,4 @@
 
 <script>if (window.GBAppLifecycle) GBAppLifecycle.begin("products");</script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/products/products-compare.js?v=1"></script>
+<script src="/suite/products/products-compare.js?v=2"></script>

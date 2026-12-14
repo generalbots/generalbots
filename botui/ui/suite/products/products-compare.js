@@ -7,6 +7,9 @@
     const state = {
         product: null,
         lists: [],
+        listsLoaded: false,
+        listsFailed: false,
+        listsRequest: null,
         date: "",
         pendingPrice: null,
         busy: false,
@@ -145,6 +148,7 @@
 
     function render() {
         if (!state.product) return;
+        renderListError();
         const dateInput = document.getElementById("products-compare-date");
         const date = (dateInput && dateInput.value) || state.date || today();
         state.date = date;
@@ -203,17 +207,47 @@
         });
     }
 
-    async function loadLists() {
-        if (state.lists.length) return;
-        try {
-            const response = await fetch("/api/products/price-lists", { credentials: "same-origin" });
-            if (!response.ok) throw new Error("lists " + response.status);
-            const lists = await response.json();
-            state.lists = Array.isArray(lists) ? lists : [];
-        } catch (error) {
-            window.console.warn("price lists unavailable", error);
-            state.lists = [];
+    /* #3464 — keep the base price usable when the price-list service fails; the
+       inline error retries the single request the review needs. */
+    function renderListError() {
+        const node = document.getElementById("products-compare-list-error");
+        if (!node) return;
+        node.hidden = !(state.listsFailed && !state.listsLoaded);
+        const retry = document.getElementById("products-compare-retry");
+        if (retry) retry.disabled = !!state.listsRequest;
+    }
+
+    /* A loaded list is never fetched again; a retry already in flight is shared. */
+    function loadLists() {
+        if (state.listsLoaded) return Promise.resolve();
+        if (!state.listsRequest) {
+            state.listsRequest = (async function () {
+                try {
+                    const response = await fetch("/api/products/price-lists", { credentials: "same-origin" });
+                    if (!response.ok) throw new Error("lists " + response.status);
+                    const lists = await response.json();
+                    state.lists = Array.isArray(lists) ? lists : [];
+                    state.listsFailed = false;
+                } catch (error) {
+                    window.console.warn("price lists unavailable", error);
+                    state.lists = [];
+                    state.listsFailed = true;
+                }
+                state.listsLoaded = !state.listsFailed;
+                state.listsRequest = null;
+            })();
         }
+        return state.listsRequest;
+    }
+
+    async function retryLists() {
+        if (!state.product || state.listsLoaded || state.listsRequest) return;
+        const pending = loadLists();
+        render();
+        await pending;
+        populate(document.getElementById("products-compare-list-a"), state.lists[0] ? String(state.lists[0].id) : "");
+        populate(document.getElementById("products-compare-list-b"), state.lists[1] ? String(state.lists[1].id) : (state.lists[0] ? String(state.lists[0].id) : ""));
+        render();
     }
 
     function cardFor(id) {
@@ -241,16 +275,15 @@
         document.getElementById("products-compare-item").textContent = state.product.name;
         const dateInput = document.getElementById("products-compare-date");
         if (dateInput) dateInput.value = today();
-        const listA = document.getElementById("products-compare-list-a");
-        const listB = document.getElementById("products-compare-list-b");
-        populate(listA, state.lists[0] ? String(state.lists[0].id) : "");
-        populate(listB, state.lists[1] ? String(state.lists[1].id) : (state.lists[0] ? String(state.lists[0].id) : ""));
+        populate(document.getElementById("products-compare-list-a"), state.lists[0] ? String(state.lists[0].id) : "");
+        populate(document.getElementById("products-compare-list-b"), state.lists[1] ? String(state.lists[1].id) : (state.lists[0] ? String(state.lists[0].id) : ""));
         const override = document.getElementById("products-compare-override-value");
         if (override) override.value = "";
         const apply = document.getElementById("products-compare-apply");
         if (apply) apply.textContent = t("products-compare-apply", "Apply override");
         host.hidden = false;
         setStatus("");
+        renderListError();
         render();
         host.scrollIntoView({ block: "nearest" });
         const close = document.getElementById("products-compare-close");
@@ -404,6 +437,8 @@
         if (apply) apply.addEventListener("click", applyOverride);
         const chat = document.getElementById("products-compare-chat");
         if (chat) chat.addEventListener("click", openChat);
+        const retry = document.getElementById("products-compare-retry");
+        if (retry) retry.addEventListener("click", retryLists);
         const date = document.getElementById("products-compare-date");
         if (date) date.value = today();
     };
