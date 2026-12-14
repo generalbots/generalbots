@@ -10,7 +10,6 @@
   const NUM = "(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))";
 
   let activeDialog = null;
-  let lastSolution = null;
 
   function fmt(value) {
     return String(Math.round(value * 1e6) / 1e6);
@@ -226,9 +225,48 @@
     host.innerHTML = html.join("");
   }
 
+  function upperRef(value) {
+    return String(value == null ? "" : value).trim().toUpperCase();
+  }
+
+  function sheetContext() {
+    let workbook = "current";
+    if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) workbook = String(window.__LOADED_SHEET.id);
+    else if (window.__SHEET_INITIAL_ID) workbook = String(window.__SHEET_INITIAL_ID);
+    let worksheet = 0;
+    try { worksheet = Math.max(0, parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10) || 0); } catch (_) {   }
+    return { workbook: workbook, worksheet: worksheet, grid: window.SheetVirtualGrid || null };
+  }
+
+  function cellText(row, col) {
+    const data = S.cellData(row, col);
+    if (!data) return "";
+    if (data.value != null && String(data.value) !== "") return String(data.value);
+    return data.formula ? String(data.formula) : "";
+  }
+
+  function formulaOf(row, col) {
+    const data = S.cellData(row, col);
+    return data && data.formula ? String(data.formula) : "";
+  }
+
+  // Freeze the destination, goal, source cell and workbook revision the user
+  // reviewed. Apply writes only this snapshot (#3797).
+  function capturePreview(target, goal, changing, solution) {
+    const targetPos = S.parseRef(target);
+    const changingPos = S.parseRef(changing);
+    if (!targetPos || !changingPos) return null;
+    const context = sheetContext();
+    return Object.freeze({
+      target: target, goal: goal, changing: changing, proposed: solution.value,
+      targetFormula: formulaOf(targetPos.row, targetPos.col),
+      changingStart: cellText(changingPos.row, changingPos.col),
+      workbook: context.workbook, worksheet: context.worksheet, grid: context.grid,
+    });
+  }
+
   function open() {
     if (activeDialog) activeDialog.close();
-    lastSolution = null;
     const dialog = S.createDialog("sheet-structured-goalseek", "Goal Seek");
     activeDialog = dialog;
     dialog.body.appendChild(S.localNote(
@@ -271,20 +309,88 @@
     const run = button("sheet-structured-goalseek-run", "Solve", "ss-structured-btn ss-structured-primary");
     const apply = button("sheet-structured-apply", "Apply", "ss-structured-btn");
     apply.disabled = true;
+
+    let lastSolution = null;
+    let reviewedPreview = null;
+    let stalePreview = false;
+
+    function resetApplyLabel() {
+      apply.textContent = t("sheet-structured-apply", "Apply");
+      apply.setAttribute("data-i18n", "sheet-structured-apply");
+    }
+
+    function currentInputs() {
+      return {
+        target: upperRef(targetInput.value),
+        goal: S.numeric(valueInput.value),
+        changing: upperRef(changingInput.value),
+      };
+    }
+
+    function previewStillValid() {
+      const preview = reviewedPreview;
+      if (!preview) return false;
+      const inputs = currentInputs();
+      if (inputs.target !== preview.target || inputs.changing !== preview.changing || inputs.goal !== preview.goal) return false;
+      const context = sheetContext();
+      if (context.workbook !== preview.workbook || context.worksheet !== preview.worksheet || context.grid !== preview.grid) return false;
+      const targetPos = S.parseRef(preview.target);
+      const changingPos = S.parseRef(preview.changing);
+      if (!targetPos || !changingPos) return false;
+      if (formulaOf(targetPos.row, targetPos.col) !== preview.targetFormula) return false;
+      if (cellText(changingPos.row, changingPos.col) !== preview.changingStart) return false;
+      return true;
+    }
+
+    // Drop the reviewed result so Apply can never write a solution that does
+    // not belong to the current destination (#3797). Editing after a solve
+    // leaves an explicit "solve again" state instead of a silent stale answer.
+    function clearPreview(announceStale) {
+      lastSolution = null;
+      reviewedPreview = null;
+      apply.disabled = true;
+      result.textContent = "";
+      iterations.innerHTML = "";
+      if (announceStale) {
+        stalePreview = true;
+        apply.textContent = t("sheet-structured-goalseek-apply-stale", "Re-solve first");
+        apply.setAttribute("data-i18n", "sheet-structured-goalseek-apply-stale");
+        const message = t("sheet-structured-goalseek-stale", "The inputs changed. Solve again.");
+        result.textContent = message;
+        dialog.setStatus(message, true);
+      } else {
+        stalePreview = false;
+        resetApplyLabel();
+      }
+    }
+
+    function invalidateFromInput() {
+      if (reviewedPreview || lastSolution || stalePreview) return clearPreview(true);
+      // A consumed solution is no longer valid for the edited inputs either.
+      result.textContent = "";
+      iterations.innerHTML = "";
+    }
+
+    form.addEventListener("input", invalidateFromInput);
+    form.addEventListener("change", invalidateFromInput);
+
     run.addEventListener("click", function () {
+      clearPreview(false);
       const targetValue = S.numeric(valueInput.value);
-      if (targetValue === null || !S.parseRef(targetInput.value) || !S.parseRef(changingInput.value)) {
+      const target = upperRef(targetInput.value);
+      const changing = upperRef(changingInput.value);
+      if (targetValue === null || !S.parseRef(target) || !S.parseRef(changing)) {
         dialog.setStatus(t("sheet-structured-goalseek-invalid", "Enter numeric values for the target and changing cells."), true);
         valueInput.focus();
         return;
       }
-      lastSolution = solve(targetInput.value.trim().toUpperCase(), targetValue, changingInput.value.trim().toUpperCase());
+      lastSolution = solve(target, targetValue, changing);
       engine.textContent = lastSolution.engine === "local"
         ? t("sheet-structured-goalseek-engine-local", "Engine: local formula evaluator.")
         : t("sheet-structured-goalseek-engine-simple", "Engine: simple-dependency mode (direct/linear).");
-      result.textContent = "";
       renderIterations(iterations, lastSolution.iterations);
       if (lastSolution.converged) {
+        reviewedPreview = capturePreview(target, targetValue, changing, lastSolution);
         result.textContent = t("sheet-structured-goalseek-result", "Solution") + ": " + fmt(lastSolution.value);
         dialog.setStatus(t("sheet-structured-goalseek-converged", "Converged in {count} iterations.", { count: String(lastSolution.iterations.length) }), false);
         apply.disabled = false;
@@ -296,15 +402,24 @@
         apply.disabled = true;
       }
     });
+
     apply.addEventListener("click", function () {
-      if (!lastSolution || !lastSolution.converged || apply.disabled) return;
-      const solution = lastSolution;
-      const changing = changingInput.value.trim().toUpperCase();
+      const reviewed = reviewedPreview;
+      if (!reviewed) {
+        clearPreview(true);
+        return;
+      }
+      if (!previewStillValid()) {
+        clearPreview(true);
+        return;
+      }
       apply.disabled = true;
-      Promise.resolve(S.writeValue(changing, fmt(solution.value), "sheet-structured-goalseek", "Goal Seek"))
+      const changing = reviewed.changing;
+      Promise.resolve(S.writeValue(changing, fmt(reviewed.proposed), "sheet-structured-goalseek", "Goal Seek"))
         .then(function (result) {
           if (!result || result.ok !== true) {
-            apply.disabled = false;
+            if (previewStillValid()) apply.disabled = false;
+            else clearPreview(true);
             const error = result && result.error ? result.error : t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
             const message = result && result.partial
               ? t("sheet-structured-partial-applied", "Applied {changed} of {total} changes; {error}. Review the remaining cells.", {
@@ -315,8 +430,11 @@
             S.notify(message, true);
             return;
           }
+          reviewedPreview = null;
+          lastSolution = null;
+          stalePreview = false;
           const message = t("sheet-structured-goalseek-applied", "Wrote {value} to {cell}; undo is available.", {
-            value: fmt(solution.value), cell: changing,
+            value: fmt(reviewed.proposed), cell: changing,
           });
           dialog.setStatus(message, false);
           S.notify(message, false);
