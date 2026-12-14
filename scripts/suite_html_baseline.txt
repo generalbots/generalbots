@@ -13,9 +13,7 @@ botui/ui/suite/admin/admin-dashboard.html:272: unclosed <a>
 botui/ui/suite/admin/admin-dashboard.html:272: unclosed <div>
 botui/ui/suite/admin/admin-dashboard.html:273: unclosed <svg>
 botui/ui/suite/admin/admin-dashboard.html:43: unclosed <div>
-botui/ui/suite/admin/contacts.html:10: block element <div> inside <head>
-botui/ui/suite/admin/contacts.html:11: block element <div> inside <head>
-botui/ui/suite/admin/contacts.html:18: unclosed <body>
+botui/ui/suite/admin/contacts.html:16: unclosed <body>
 botui/ui/suite/admin/contacts.html:19: unclosed <div>
 botui/ui/suite/admin/contacts.html:21: unclosed <aside>
 botui/ui/suite/admin/contacts.html:29: hx-target='#contactsList' is not defined in this file or a sibling partial
