@@ -74,7 +74,7 @@ pub(super) async fn mint_public_link(
 
     // GHSA-p3r3-8r4v-hmp2: the object must belong to the caller before a
     // public link can be minted; `scope=bot` is not proof of ownership.
-    if !crate::tenant_access::path_belongs_to_owner(&key, &uid) {
+    if !crate::tenant_access::path_belongs_to_owner(&key, uid) {
         return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
     }
     // The file must exist and belong to the caller before a link is minted.

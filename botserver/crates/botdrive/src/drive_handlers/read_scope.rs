@@ -227,10 +227,7 @@ pub(super) fn resolve_read_source(
             warn!("drive read: bot scope addressed another user's tree: {key}");
             return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
         }
-        return Ok(ReadTarget {
-            bucket,
-            key,
-        });
+        return Ok(ReadTarget { bucket, key });
     }
 
     match classify_owner(bucket, path, &caller) {

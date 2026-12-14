@@ -399,7 +399,7 @@ mod navigation_tests {
     use super::same_site_navigation;
     use axum::http::{header, HeaderMap, HeaderValue};
 
-    const HOST: &str = "pragmatismo.generalbots.org";
+    const HOST: &str = "app.example.test";
 
     fn headers(fetch_site: Option<&'static str>, referer: Option<&'static str>) -> HeaderMap {
         let mut headers = HeaderMap::new();
@@ -421,12 +421,12 @@ mod navigation_tests {
             (Some("none"), None, true),
             (Some(" SAME-SITE "), None, true),
             (Some("cross-site"), None, false),
-            (Some("cross-site"), Some("https://pragmatismo.generalbots.org/"), false),
+            (Some("cross-site"), Some("https://app.example.test/"), false),
             (Some("other"), None, false),
-            (None, Some("https://pragmatismo.generalbots.org:3000/drive"), true),
-            (None, Some("https://PRAGMATISMO.generalbots.org/"), true),
+            (None, Some("https://app.example.test:3000/drive"), true),
+            (None, Some("https://APP.example.test/"), true),
             (None, Some("https://evil.example/drive"), false),
-            (None, Some("https://pragmatismo.generalbots.org.evil.example/"), false),
+            (None, Some("https://app.example.test.evil.example/"), false),
             (None, Some("not a url"), false),
             (None, Some(""), false),
             (None, None, false),
@@ -439,7 +439,7 @@ mod navigation_tests {
             );
         }
         // No Host/x-forwarded-host: the Referer fallback cannot be judged.
-        let mut hostless = headers(None, Some("https://pragmatismo.generalbots.org/"));
+        let mut hostless = headers(None, Some("https://app.example.test/"));
         hostless.remove("x-forwarded-host");
         assert!(!same_site_navigation(&hostless));
     }
