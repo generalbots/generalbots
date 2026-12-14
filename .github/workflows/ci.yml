@@ -1354,6 +1354,9 @@ jobs:
           # #3670 — one readable-credential resolver: transport modules delegate
           # to GBSecurity.getToken(); a new independent token-key lookup fails.
           node botui/ui/suite/tests/issue_3670_transport_offline.js
+          # #3693 — the standalone analytics route loads htmx + htmx-auth itself
+          # and processes its hx-get panels; the desktop shell path stays intact.
+          node botui/ui/suite/tests/issue_3693_analytics_htmx_offline.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
           node botui/ui/suite/tests/webtest-mail-queue-status.js
@@ -1504,6 +1507,13 @@ jobs:
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/issue_3661_offline.js
+
+      # #3750 — Approvals and Translation long forms keep one scroll owner,
+      # a sticky primary-action footer and 44px targets at 360x640/390x844.
+      - name: "Guard: compact form scroll path and sticky actions (#3750)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3750_compact_forms_offline.js
 
       # #3669 — one transport lookup for the 71-app window-manager registry:
       # the 25 #2337 verdicts stay exact, every other registry app is listed as

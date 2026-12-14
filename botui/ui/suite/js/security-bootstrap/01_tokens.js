@@ -34,15 +34,14 @@
   Object.assign(GBSecurity, {
     initialized: false,
 
+    // #3670 — the one resolver for the whole suite. The actual storage reads
+    // (including the legacy `gb-ws-token`, `management_token`, `token`,
+    // `id_token`, `gb_token` keys) live in 01a_token_storage.js; a transport
+    // module that reads them on its own is an independent credential source
+    // again (see issue_3670_transport_offline.js).
     getToken: function () {
-      return (
-        S._accessToken ||
-        localStorage.getItem("gb-access-token") ||
-        localStorage.getItem("gb-ws-token") ||
-        localStorage.getItem("management_token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        null
-      );
+      if (S._accessToken) return S._accessToken;
+      return N.tokenStorage ? N.tokenStorage.readAccessToken() : null;
     },
 
     getSessionId: function () {
@@ -260,17 +259,11 @@
       if (window.__BOT_IS_PUBLIC__) return;
       console.warn("[GBSecurity] Unauthorized response from:", url);
 
-      if (
-        !S._accessToken &&
-        !localStorage.getItem("gb-access-token") &&
-        !localStorage.getItem("management_token") &&
-        !sessionStorage.getItem("gb-access-token") &&
-        !(
-          N.GBSession &&
-          typeof N.GBSession.isAuthenticated === "function" &&
-          N.GBSession.isAuthenticated()
-        )
-      ) {
+      var hasCookieSession =
+        N.GBSession &&
+        typeof N.GBSession.isAuthenticated === "function" &&
+        N.GBSession.isAuthenticated();
+      if (!this.getToken() && !hasCookieSession) {
         gbLog.debug("[GBSecurity] No token anywhere — skipping 401 (fresh visit)");
         return;
       }

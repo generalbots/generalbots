@@ -2,53 +2,47 @@
 (function () {
   "use strict";
 
-  const AUTH_TOKEN_KEY = "gb-access-token";
-  const REFRESH_TOKEN_KEY = "gb-refresh-token";
-  const SESSION_ID_KEY = "gb-session-id";
+  // #3670 — no credential storage is read here. GBSecurity (01_tokens.js) is
+  // the one resolver; this module only asks it for the token/session id so a
+  // new page can never grow a second, diverging auth path.
+  function sharedSecurity() {
+    return window.GBSecurity && typeof window.GBSecurity === "object"
+      ? window.GBSecurity
+      : null;
+  }
 
   function getAuthToken() {
-    if (window.getGBAccessToken) {
-      const token = window.getGBAccessToken();
-      if (token) return token;
+    const security = sharedSecurity();
+    if (security && typeof security.getToken === "function") {
+      return security.getToken() || null;
     }
-
-    const cookies = document.cookie.split(";");
-    for (const cookie of cookies) {
-      const [name, value] = cookie.trim().split("=");
-      if (name === "gb_session" || name === "session_id") {
-        return value;
-      }
+    if (typeof window.getGBAccessToken === "function") {
+      return window.getGBAccessToken() || null;
     }
-
-    let token = localStorage.getItem(AUTH_TOKEN_KEY);
-    if (token) return token;
-    token = sessionStorage.getItem(AUTH_TOKEN_KEY);
-    return token || null;
+    return null;
   }
 
   function clearAuthToken() {
-    localStorage.removeItem(AUTH_TOKEN_KEY);
-    sessionStorage.removeItem(AUTH_TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-    localStorage.removeItem(SESSION_ID_KEY);
-    sessionStorage.removeItem(SESSION_ID_KEY);
-    localStorage.removeItem("gb-token-expires");
-    sessionStorage.removeItem("gb-token-expires");
+    const security = sharedSecurity();
+    if (security && typeof security.clearReadableTokens === "function") {
+      security.clearReadableTokens();
+    } else if (security && typeof security.clearTokens === "function") {
+      security.clearTokens();
+    }
   }
 
   function getSessionId() {
-    return (
-      localStorage.getItem(SESSION_ID_KEY) ||
-      sessionStorage.getItem(SESSION_ID_KEY)
-    );
+    const security = sharedSecurity();
+    if (security && typeof security.getSessionId === "function") {
+      return security.getSessionId() || null;
+    }
+    return null;
   }
 
   function setSessionId(sessionId, persistent = true) {
-    if (persistent) {
-      localStorage.setItem(SESSION_ID_KEY, sessionId);
-    } else {
-      sessionStorage.setItem(SESSION_ID_KEY, sessionId);
+    const security = sharedSecurity();
+    if (security && typeof security.setSessionId === "function") {
+      security.setSessionId(sessionId, persistent);
     }
   }
 

@@ -17,15 +17,12 @@
 
   function sessionToken() {
     try {
-      if (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) {
-        return window.getGBAccessToken();
-      }
-      if (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) {
-        return window.GBSecurity.getToken();
-      }
-      return localStorage.getItem("gb-ws-token")
-        || localStorage.getItem("gb-access-token")
-        || "";
+      return (
+        (window.GBSecurity &&
+          typeof window.GBSecurity.getToken === "function" &&
+          window.GBSecurity.getToken()) ||
+        ""
+      );
     } catch (e) {
       return "";
     }
@@ -141,22 +138,14 @@
 
       var self = this;
 
-      var storedAccess =
-        localStorage.getItem(AUTH_KEYS.ACCESS_TOKEN) ||
-        sessionStorage.getItem(AUTH_KEYS.ACCESS_TOKEN) ||
-        localStorage.getItem("management_token") || null;
+      var storedAccess = this.getToken();
       if (storedAccess) {
         S._accessToken = storedAccess;
         gbLog.debug("[GBSecurity] Access token restored from sessionStorage/localStorage");
       }
-      var storedRefresh = sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN);
+      var storedRefresh = this.getRefreshToken();
       if (storedRefresh) {
         S._refreshToken = storedRefresh;
-      }
-      var localToken = localStorage.getItem(AUTH_KEYS.ACCESS_TOKEN);
-      if (localToken && localToken !== storedAccess) {
-        S._accessToken = localToken;
-        gbLog.debug("[GBSecurity] Promoted localStorage token over stale sessionStorage copy");
       }
       var storedExpires = sessionStorage.getItem(AUTH_KEYS.TOKEN_EXPIRES);
       if (storedExpires) {
