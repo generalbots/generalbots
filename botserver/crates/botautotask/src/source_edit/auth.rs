@@ -15,7 +15,7 @@ use botsecurity_auth::platform_admin::is_platform_admin_for_email;
 
 /// Returns `Ok(())` only when `user` may read (`write == false`) or edit the
 /// sources of `bot_id`.
-pub(super) async fn authorize_bot(
+pub(crate) async fn authorize_bot(
     api: &AutoTaskApi,
     user: &AuthenticatedUser,
     bot_id: Uuid,

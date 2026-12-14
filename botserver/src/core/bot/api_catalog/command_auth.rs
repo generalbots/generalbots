@@ -4,8 +4,18 @@
 //! execution path — never by prompt text, tool availability or an input filter.
 //! Role-resolution failures deny explicitly (fail closed) and the client only
 //! ever receives a fixed, sanitized message.
+//!
+//! SECURITY (GHSA-x7gf-79ph-f85m): the role is always resolved **for the bot
+//! the call targets** — `resolve_user_role_for_bot` over the bot's own
+//! organisation — never with the global `resolve_user_role`. An admin of
+//! tenant A talking to a public bot of tenant B is a regular user there, so the
+//! same catalog row cannot be listed and cannot be executed in that tenant.
 
 use super::*;
+use crate::security::user_role::{
+    admin_only_for_role, admin_only_routes, resolve_user_role_for_bot, AdminRoute, ROLE_ADMIN,
+    ROLE_USER,
+};
 
 /// Denial reasons. Kept typed so every caller renders the same stable,
 /// non-sensitive message instead of interpolating a command name, REST path or
@@ -54,13 +64,107 @@ pub(super) fn requires_admin(name: &str) -> bool {
         .any(|c| c.name == name && c.admin_only)
 }
 
-/// Resolves the role for an admin-gated call. The shared resolver degrades to
-/// `user` on a pool failure; probing the pool first lets this gate report a
-/// genuine unresolved-role denial instead of silently treating it as a user.
-pub(super) fn resolve_gated_role(state: &Arc<AppState>, user_id: Uuid) -> Option<String> {
+/// The organisation (`bots.org_id`) whose tenant owns `bot_id`.
+///
+/// GHSA-x7gf-79ph-f85m: the catalog judges the caller against the **target
+/// bot's** tenant, never the caller's own. `None` (unknown bot, nil bot id or
+/// a pool error) is fail-closed: `resolve_user_role_for_bot` then only grants
+/// `admin` to a platform admin.
+pub(super) fn bot_org(state: &Arc<AppState>, bot_id: Uuid) -> Option<Uuid> {
+    #[derive(diesel::QueryableByName)]
+    struct OrgRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        org_id: Uuid,
+    }
+    let mut conn = state.conn.get().ok()?;
+    diesel::sql_query("SELECT org_id FROM bots WHERE id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(bot_id)
+        .get_result::<OrgRow>(&mut conn)
+        .ok()
+        .map(|row| row.org_id)
+}
+
+/// Resolves the role for an admin-gated call **inside the target bot's
+/// tenant**. The shared resolver degrades to `user` on a pool failure; probing
+/// the pool first lets this gate report a genuine unresolved-role denial instead
+/// of silently treating it as a user.
+pub(super) fn resolve_gated_role(
+    state: &Arc<AppState>,
+    user_id: Uuid,
+    bot_id: Uuid,
+) -> Option<String> {
     state.conn.get().ok()?;
-    let role = crate::security::user_role::resolve_user_role(&state.conn, user_id);
+    let org_id = bot_org(state, bot_id);
+    let role = resolve_user_role_for_bot(&state.conn, user_id, bot_id, org_id);
     (!role.is_empty()).then_some(role)
+}
+
+/// The caller's role in one bot's tenant, plus the deployment's admin-only
+/// endpoint matrix read once.
+///
+/// `api.find` and `commands.list` classify dozens of rows per call; resolving
+/// the tenant role and reading `rbac_api_permissions` once keeps that cheap and
+/// keeps every row of one answer on the same role (GHSA-x7gf-79ph-f85m).
+pub(super) struct TenantRole {
+    role: String,
+    /// True only when the pool handed out a connection. An unresolved role is
+    /// denied for admin-gated verbs (`authorize_admin_command(None, true)`).
+    resolved: bool,
+    routes: Result<Vec<AdminRoute>, String>,
+}
+
+impl TenantRole {
+    pub(super) fn resolve(state: &Arc<AppState>, user_id: Uuid, bot_id: Uuid) -> Self {
+        let resolved_role = resolve_gated_role(state, user_id, bot_id);
+        let resolved = resolved_role.is_some();
+        let role = resolved_role.unwrap_or_else(|| ROLE_USER.to_string());
+        // An admin is never denied, so the matrix is not read for them (the
+        // same shortcut `commands.list` used before).
+        let routes = if role == ROLE_ADMIN {
+            Ok(Vec::new())
+        } else {
+            admin_only_routes(&state.conn)
+        };
+        Self {
+            role,
+            resolved,
+            routes,
+        }
+    }
+
+    pub(super) fn role(&self) -> &str {
+        &self.role
+    }
+
+    pub(super) fn is_admin(&self) -> bool {
+        self.role == ROLE_ADMIN
+    }
+
+    /// The role handed to [`authorize_admin_command`]: `None` (deny) when the
+    /// pool never resolved it.
+    pub(super) fn gate_role(&self) -> Option<&str> {
+        self.resolved.then_some(self.role.as_str())
+    }
+
+    /// True when `(method, path)` is administrator-only and this caller is not
+    /// an administrator **in this bot's tenant**. A matrix read failure denies
+    /// (fail closed, #2632).
+    pub(super) fn denies_endpoint(&self, method: &str, path: &str) -> bool {
+        admin_only_for_role(&self.routes, &self.role, method, path)
+    }
+}
+
+#[cfg(test)]
+impl TenantRole {
+    /// A role + matrix pair without a database, so the bot-scoped decision
+    /// table is testable where the rest of the gate is.
+    fn seeded(role: &str, routes: Result<Vec<AdminRoute>, String>) -> Self {
+        Self {
+            role: role.to_string(),
+            resolved: true,
+            routes,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -129,5 +233,49 @@ mod tests {
                 "database verb {name} needs admin_only"
             );
         }
+    }
+
+    /// GHSA-x7gf-79ph-f85m — a caller who is an admin of another tenant reaches
+    /// the catalog as `user`: the deployment matrix hides its rows from
+    /// `api.find`/`commands.list` and the executor refuses the verb.
+    #[test]
+    fn tenant_scoped_admin_hides_rows_and_denies_the_verb() {
+        let admin_elsewhere = TenantRole::seeded(
+            ROLE_USER,
+            Ok(vec![("*".to_string(), "/api/billing%".to_string())]),
+        );
+        assert!(!admin_elsewhere.is_admin());
+        assert!(admin_elsewhere.denies_endpoint("POST", "/api/billing/invoices"));
+        assert!(!admin_elsewhere.denies_endpoint("GET", "/api/chat/messages"));
+        assert_eq!(
+            authorize_admin_command(admin_elsewhere.gate_role(), true),
+            Err(CommandAuthError::AdminRequired)
+        );
+
+        // The admin of the target bot's own tenant keeps both surfaces.
+        let bot_admin = TenantRole::seeded(ROLE_ADMIN, Ok(Vec::new()));
+        assert!(bot_admin.is_admin());
+        assert!(!bot_admin.denies_endpoint("POST", "/api/billing/invoices"));
+        assert_eq!(authorize_admin_command(bot_admin.gate_role(), true), Ok(()));
+    }
+
+    /// A role the pool could not resolve is not a `user`: an admin-gated verb
+    /// is refused as unresolved and every endpoint stays denied.
+    #[test]
+    fn unresolved_tenant_role_fails_closed() {
+        let unresolved = TenantRole {
+            role: ROLE_USER.to_string(),
+            resolved: false,
+            routes: Err("pool closed".to_string()),
+        };
+        assert_eq!(unresolved.gate_role(), None);
+        assert_eq!(
+            authorize_admin_command(unresolved.gate_role(), true),
+            Err(CommandAuthError::RoleUnresolved)
+        );
+        assert!(
+            unresolved.denies_endpoint("GET", "/api/chat/messages"),
+            "a matrix read failure must deny every endpoint"
+        );
     }
 }

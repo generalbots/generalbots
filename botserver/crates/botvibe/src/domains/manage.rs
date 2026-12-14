@@ -140,6 +140,8 @@ pub(crate) struct ProjectRow {
     pub(crate) branch_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub(crate) name: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(crate) project_type: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub(crate) deploy_target: Option<String>,
 }

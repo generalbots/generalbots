@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::core::bot::api_catalog::{score_tokens, tokens_of};
+use crate::core::bot::api_catalog::{command_auth::TenantRole, score_tokens, tokens_of};
 
 /// One workspace route as the catalog advertises it.
 pub struct TranslationEndpoint {
@@ -215,28 +215,19 @@ pub fn translation_declared_routes() -> impl Iterator<Item = (&'static str, &'st
 
 /// Workspace matches for an `api.find` query, RBAC-filtered like every other
 /// entry: a deployment that gates `/api/translation` in `rbac_api_permissions`
-/// hides the route here too.
-pub fn translation_matches(
-    state: &Arc<AppState>,
-    user_id: Uuid,
-    role: &str,
-    query: &str,
-) -> Vec<Value> {
+/// hides the route from a caller who is not an admin **of the target bot's
+/// tenant** (GHSA-x7gf-79ph-f85m).
+pub fn translation_matches(role: &TenantRole, query: &str) -> Vec<Value> {
     let tokens = tokens_of(query);
     if tokens.is_empty() {
         return Vec::new();
     }
     let mut out: Vec<Value> = Vec::new();
     for endpoint in TRANSLATION_ENDPOINTS {
-        if endpoint.admin_only && role != crate::security::user_role::ROLE_ADMIN {
+        if endpoint.admin_only && !role.is_admin() {
             continue;
         }
-        if crate::security::user_role::is_admin_only_endpoint(
-            &state.conn,
-            user_id,
-            endpoint.method,
-            endpoint.path,
-        ) {
+        if role.denies_endpoint(endpoint.method, endpoint.path) {
             continue;
         }
         let hay = format!(

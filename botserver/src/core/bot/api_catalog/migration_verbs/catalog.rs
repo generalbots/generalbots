@@ -12,12 +12,9 @@
 //! (the executor applies the catalog's admin flag in `platform_routes.rs`). The
 //! reads stay open, so any session can still list what an import did.
 
-use botcore::shared::state::AppState;
 use serde_json::{json, Value};
-use std::sync::Arc;
-use uuid::Uuid;
 
-use crate::core::bot::api_catalog::{score_tokens, tokens_of};
+use crate::core::bot::api_catalog::{command_auth::TenantRole, score_tokens, tokens_of};
 
 /// One importer route as the catalog advertises it.
 pub struct MigrationEndpoint {
@@ -124,30 +121,20 @@ pub fn migration_declared_routes() -> impl Iterator<Item = (&'static str, &'stat
 }
 
 /// Importer matches for an `api.find` query, RBAC-filtered like every other
-/// entry: an admin-only route is never offered to a regular session, and a
-/// deployment that gates a whole prefix in `rbac_api_permissions` hides the
-/// route here too.
-pub fn migration_matches(
-    state: &Arc<AppState>,
-    user_id: Uuid,
-    role: &str,
-    query: &str,
-) -> Vec<Value> {
+/// entry: an admin-only route is never offered to a caller who is not an admin
+/// **of the target bot's tenant** (GHSA-x7gf-79ph-f85m), and a deployment that
+/// gates a whole prefix in `rbac_api_permissions` hides the route here too.
+pub fn migration_matches(role: &TenantRole, query: &str) -> Vec<Value> {
     let tokens = tokens_of(query);
     if tokens.is_empty() {
         return Vec::new();
     }
     let mut out: Vec<Value> = Vec::new();
     for endpoint in MIGRATION_ENDPOINTS {
-        if endpoint.admin_only && role != crate::security::user_role::ROLE_ADMIN {
+        if endpoint.admin_only && !role.is_admin() {
             continue;
         }
-        if crate::security::user_role::is_admin_only_endpoint(
-            &state.conn,
-            user_id,
-            endpoint.method,
-            endpoint.path,
-        ) {
+        if role.denies_endpoint(endpoint.method, endpoint.path) {
             continue;
         }
         let hay = format!(

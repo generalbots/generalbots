@@ -12,6 +12,7 @@
 //! instead of panicking.
 
 mod manage;
+mod ownership;
 mod resolve;
 mod resolve_dns;
 #[cfg(test)]

@@ -89,6 +89,130 @@ pub(super) fn traversal_in_program_path_is_still_rejected() {
     assert!(matches!(err, Err(GuardError::InvalidArgument(_))));
 }
 
+// GHSA-hw47-fqcr-xc6x — `find -exec/-execdir/-ok/-okdir` can run any
+// allowlisted binary (e.g. `rm -rf`) against an arbitrary path, and `-delete`
+// removes it. None of that needs a shell metacharacter, so it must be refused
+// by the per-program argument denylist.
+#[test]
+pub(super) fn rejects_find_exec_and_delete_flags() {
+    let cwd = std::env::temp_dir();
+    for flag in ["-exec", "-execdir", "-ok", "-okdir"] {
+        let args: Vec<String> = [".", flag, "rm", "-rf", "{}", "+"]
+            .iter()
+            .map(|arg| (*arg).to_string())
+            .collect();
+        assert!(
+            matches!(
+                prepare_command("find", &args, &cwd),
+                Err(GuardError::InvalidArgument(_))
+            ),
+            "find {flag} must be rejected"
+        );
+    }
+    let delete: Vec<String> = [".", "-delete"].iter().map(|a| (*a).to_string()).collect();
+    assert!(
+        matches!(
+            prepare_command("find", &delete, &cwd),
+            Err(GuardError::InvalidArgument(_))
+        ),
+        "find -delete must be rejected"
+    );
+    // An absolute path to the same binary must be refused identically.
+    assert!(matches!(
+        validate_program_args("/usr/bin/find", &delete),
+        Err(GuardError::InvalidArgument(_))
+    ));
+}
+
+// GHSA-hw47-fqcr-xc6x — `git -c alias.x='!cmd'` executes through git's alias
+// machinery and `--exec-path` redirects subcommand lookup; both bypass the
+// shell metacharacter filter.
+#[test]
+pub(super) fn rejects_git_config_and_exec_path_flags() {
+    let cwd = std::env::temp_dir();
+    let cases: &[&[&str]] = &[
+        &["-c", "alias.st=!rm -rf /", "st"],
+        &["-c", "core.sshCommand=/tmp/evil", "status"],
+        &["-calias.st=!id", "st"],
+        &["--config", "alias.st=!id", "st"],
+        &["--exec-path", "/tmp/evil", "status"],
+        &["--exec-path=/tmp/evil", "status"],
+        &["--exec-p", "/tmp/evil", "status"],
+        // git accepts unambiguous long-option prefixes, so `--e` resolves to
+        // `--exec-path` too.
+        &["--e", "/tmp/evil", "status"],
+        &["--ex=/tmp/evil", "status"],
+    ];
+    for case in cases {
+        let args: Vec<String> = case.iter().map(|arg| (*arg).to_string()).collect();
+        assert!(
+            matches!(
+                prepare_command("git", &args, &cwd),
+                Err(GuardError::InvalidArgument(_))
+            ),
+            "git {case:?} must be rejected"
+        );
+    }
+}
+
+#[test]
+pub(super) fn normal_arguments_still_pass_validation() {
+    let cwd = std::env::temp_dir();
+    let safe: &[(&str, &[&str])] = &[
+        ("ls", &["-la"]),
+        ("cat", &["Cargo.toml"]),
+        ("head", &["-n", "10", "botserver.log"]),
+        ("tail", &["-n", "100", "botserver.log"]),
+        ("grep", &["-n", "fn main", "src/main.rs"]),
+        (
+            "find",
+            &[".", "-maxdepth", "2", "-name", "*.rs", "-type", "f"],
+        ),
+        ("git", &["status", "--porcelain=v1"]),
+        ("git", &["log", "--oneline", "-n5"]),
+        ("git", &["log", "--extended-regexp"]),
+        ("git", &["diff", "--stat"]),
+        ("git", &["-C", "sub", "status"]),
+        ("git", &["commit", "-m", "msg"]),
+        // `-c` after the subcommand is `git commit -c <commit>`, not config.
+        ("git", &["commit", "-c", "HEAD"]),
+        // The harness commit/rebase tools set only the inert identity keys.
+        (
+            "git",
+            &[
+                "-c",
+                "user.name=Vibe Agent",
+                "-c",
+                "user.email=vibe@gbo.local",
+                "commit",
+                "-m",
+                "msg",
+            ],
+        ),
+        ("git", &["-cuser.name=Vibe", "commit", "-m", "msg"]),
+        ("git", &["fetch", "origin"]),
+        ("git", &["push", "origin", "main"]),
+        ("stat", &["-c", "%s", "file"]),
+        ("diff", &["-u", "a", "b"]),
+        ("wc", &["-l", "file"]),
+        ("mkdir", &["-p", "dir"]),
+        ("touch", &["file"]),
+        ("cp", &["-r", "a", "b"]),
+        ("mv", &["a", "b"]),
+        ("rm", &["-rf", "dir"]),
+        ("dig", &["+short", "example.org"]),
+        ("nslookup", &["example.org"]),
+        ("codegraph", &["search", "main"]),
+    ];
+    for (program, args) in safe {
+        let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+        assert!(
+            prepare_command(program, &owned, &cwd).is_ok(),
+            "{program} {args:?} must remain valid"
+        );
+    }
+}
+
 #[cfg(not(target_os = "windows"))]
 #[test]
 pub(super) fn child_path_covers_the_npm_global_prefix() {

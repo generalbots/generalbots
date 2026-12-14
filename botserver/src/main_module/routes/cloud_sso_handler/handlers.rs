@@ -2,7 +2,7 @@
 
 use axum::{
     extract::{Query, State},
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode},
     response::{Html, Response},
     Json,
 };
@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use super::jwt::{base64_url_decode, base64_url_encode, jwt_sign_inner};
+use super::navigation::{browser_top_level_navigation, same_origin_navigation};
 use super::pages::{
     redirect_needs_js_token, redirect_to_login, sanitize_redirect, session_cookie, sso_html,
 };
@@ -145,36 +146,6 @@ pub async fn handle_cloud_sso(
     }))
 }
 
-/// Host of a `Referer` header, reduced like [`request_host`].
-fn referer_host(headers: &HeaderMap) -> Option<String> {
-    let raw = headers.get(header::REFERER)?.to_str().ok()?.trim();
-    if raw.is_empty() {
-        return None;
-    }
-    url::Url::parse(raw).ok()?.host_str().map(str::to_string)
-}
-
-/// Whether the opaque `gb_*` hop was a browser-initiated same-site navigation.
-///
-/// GHSA-4632-79jh-vx6g — the opaque branch answered any caller with the
-/// credential `Set-Cookie`, so a cross-site page or a server-side `fetch` that
-/// learned the URL could mint a session. Accept `Sec-Fetch-Site` values
-/// `same-origin`, `same-site` and `none` (address-bar load); without the
-/// header, `Referer` must name this same host.
-fn same_site_navigation(headers: &HeaderMap) -> bool {
-    match headers
-        .get("sec-fetch-site")
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.trim().to_ascii_lowercase())
-    {
-        Some(value) => matches!(value.as_str(), "same-origin" | "same-site" | "none"),
-        None => match referer_host(headers) {
-            Some(host) => request_host(headers).is_some_and(|request| request == host),
-            None => false,
-        },
-    }
-}
-
 #[derive(Debug, Deserialize)]
 pub struct SuiteSsoQuery {
     pub token: String,
@@ -187,9 +158,11 @@ pub struct SuiteSsoQuery {
 /// claims) or a previously minted opaque `gb_*` Suite token, stores the
 /// suite token in localStorage via HTML+script, then redirects to a clean
 /// URL. Invalid, expired or incomplete credentials are rejected (#2364, #2365).
-/// The opaque branch additionally requires a browser-initiated same-site
-/// navigation (GHSA-4632-79jh-vx6g); the JWT branch is the cloud→tenant path
-/// and stays usable by the redirect that initiates it.
+/// Both branches answer with the credential `Set-Cookie`, so both refuse a hop
+/// a foreign page started (GHSA-4632-79jh-vx6g): the opaque branch requires a
+/// same-origin navigation, while the JWT branch keeps the documented
+/// cross-host cloud→tenant redirect and only refuses a `cross-site` navigation
+/// carrying an external `Referer`.
 pub async fn handle_suite_sso(
     State(state): State<Arc<AppState>>,
     Query(query): Query<SuiteSsoQuery>,
@@ -210,11 +183,11 @@ pub async fn handle_suite_sso(
     // the same token to the suite; never answer the main frame with a 400.
     if parts.len() != 3 {
         // GHSA-4632-79jh-vx6g — the opaque `gb_*` token is a browser session,
-        // not a bearer credential for arbitrary callers. Reject a cross-site
-        // or non-browser hop before the token is looked up and before any
-        // `Set-Cookie` can leave this handler.
-        if !same_site_navigation(&headers) {
-            log::warn!("suite-sso: opaque token hop rejected: not a same-site navigation");
+        // not a bearer credential for arbitrary callers. Reject a cross-site,
+        // cross-tenant or non-browser hop before the token is looked up and
+        // before any `Set-Cookie` can leave this handler.
+        if !same_origin_navigation(&headers) {
+            log::warn!("suite-sso: opaque token hop rejected: not a same-origin navigation");
             return Ok(redirect_to_login("invalid_token"));
         }
         if !query.token.starts_with("gb_") {
@@ -240,6 +213,17 @@ pub async fn handle_suite_sso(
             query.token.clone(),
             Html(sso_html(&query.token, &redirect, store_token)),
         ));
+    }
+
+    // GHSA-4632-79jh-vx6g — the JWT branch also answers with the credential
+    // `Set-Cookie`. The documented cloud→tenant redirect is `same-site` and
+    // keeps working, but a page on another site that drives the victim's
+    // browser here (cross-site with a foreign `Referer`) would fixate the
+    // session on the token's account. Refuse it before the token is verified
+    // and before any session is minted.
+    if !browser_top_level_navigation(&headers) {
+        log::warn!("suite-sso: JWT hop rejected: cross-site navigation with an external Referer");
+        return Ok(redirect_to_login("invalid_token"));
     }
 
     let verified = match verify_hs256_jwt(&query.token, &jwt_secret) {
@@ -392,55 +376,4 @@ pub async fn handle_unified_login(
         "user_id": user_id,
         "success": true,
     })))
-}
-
-#[cfg(test)]
-mod navigation_tests {
-    use super::same_site_navigation;
-    use axum::http::{header, HeaderMap, HeaderValue};
-
-    const HOST: &str = "app.example.test";
-
-    fn headers(fetch_site: Option<&'static str>, referer: Option<&'static str>) -> HeaderMap {
-        let mut headers = HeaderMap::new();
-        headers.insert("x-forwarded-host", HeaderValue::from_static(HOST));
-        if let Some(value) = fetch_site {
-            headers.insert("sec-fetch-site", HeaderValue::from_static(value));
-        }
-        if let Some(value) = referer {
-            headers.insert(header::REFERER, HeaderValue::from_static(value));
-        }
-        headers
-    }
-
-    #[test]
-    fn only_browser_initiated_same_site_hops_pass() {
-        let cases = [
-            (Some("same-origin"), None, true),
-            (Some("same-site"), None, true),
-            (Some("none"), None, true),
-            (Some(" SAME-SITE "), None, true),
-            (Some("cross-site"), None, false),
-            (Some("cross-site"), Some("https://app.example.test/"), false),
-            (Some("other"), None, false),
-            (None, Some("https://app.example.test:3000/drive"), true),
-            (None, Some("https://APP.example.test/"), true),
-            (None, Some("https://evil.example/drive"), false),
-            (None, Some("https://app.example.test.evil.example/"), false),
-            (None, Some("not a url"), false),
-            (None, Some(""), false),
-            (None, None, false),
-        ];
-        for (fetch_site, referer, expected) in cases {
-            assert_eq!(
-                same_site_navigation(&headers(fetch_site, referer)),
-                expected,
-                "{fetch_site:?} {referer:?}"
-            );
-        }
-        // No Host/x-forwarded-host: the Referer fallback cannot be judged.
-        let mut hostless = headers(None, Some("https://app.example.test/"));
-        hostless.remove("x-forwarded-host");
-        assert!(!same_site_navigation(&hostless));
-    }
 }

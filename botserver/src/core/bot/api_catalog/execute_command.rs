@@ -11,6 +11,11 @@ const LEARNED_UNAVAILABLE: &str =
 /// the RBAC matrix: admin-only commands and admin-only endpoints are denied
 /// to non-admin users.
 ///
+/// SECURITY (GHSA-x7gf-79ph-f85m): `bot_uuid` is not just the data scope, it is
+/// the **RBAC tenant**. Every admin check below resolves the caller's role
+/// inside that bot's organisation (`resolve_user_role_for_bot`), so an admin of
+/// tenant A cannot run a tenant-B admin command through a public tenant-B bot.
+///
 /// Consent is approved ONCE, upstream in `handle_api_call`, for the command
 /// the user actually saw (name + params). Every loopback hop here uses
 /// `exec_endpoint_trusted`: a gated hop would raise a *second* consent prompt
@@ -27,7 +32,9 @@ pub async fn execute_command(
     // #2448 — the catalog's `admin_only` flag is enforced here, in the trusted
     // in-process path. An unresolved role is denied, never treated as a user.
     let gated = requires_admin(name);
-    let role = gated.then(|| resolve_gated_role(state, user_id)).flatten();
+    let role = gated
+        .then(|| resolve_gated_role(state, user_id, bot_uuid))
+        .flatten();
     if let Err(error) = authorize_admin_command(role.as_deref(), gated) {
         botlog::safe_info!("command '{name}' denied: {}", error.sanitized_message());
         return Err(error.into());
@@ -144,14 +151,14 @@ pub async fn execute_command(
         | "skills.enable"
         | "skills.disable" => Err(LEARNED_UNAVAILABLE.to_string()),
         "api.find" => Ok(
-            json!({ "matches": find_api_entries(state, user_id, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
+            json!({ "matches": find_api_entries(state, user_id, bot_uuid, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
         ),
         // #3104 — the injected manifest is a shortlist; the model asked "which
         // translation routes exist?" and answered from it, dropping 11 routes
         // and their parameters. This read-only command enumerates the whole
         // surface for the caller's role, on demand and capped.
         name if super::list_catalog::handles(name) => {
-            super::list_catalog::execute(state, user_id, obj)
+            super::list_catalog::execute(state, user_id, bot_uuid, obj)
         }
         // Without the `sources` build the source-backed arms above are not
         // compiled, so the installed-skill listing is the reachable one.
@@ -254,7 +261,7 @@ pub async fn execute_command(
             // authority here too, so the loopback hop is denied in-process
             // before any HTTP call is made.
             if crate::apps::commands::admin_only_verb_binding(&method, &path) {
-                let role = resolve_gated_role(state, user_id);
+                let role = resolve_gated_role(state, user_id, bot_uuid);
                 if let Err(error) = authorize_admin_command(role.as_deref(), true) {
                     botlog::safe_info!(
                         "api.exec '{method} {path}' denied: {}",
@@ -268,7 +275,7 @@ pub async fn execute_command(
             // the catalog classification is the authority here: a regular
             // session is refused before the loopback hop is even built.
             if platform_route_admin(&method, &path) == Some(true) {
-                let role = resolve_gated_role(state, user_id);
+                let role = resolve_gated_role(state, user_id, bot_uuid);
                 if let Err(error) = authorize_admin_command(role.as_deref(), true) {
                     botlog::safe_info!(
                         "api.exec '{method} {path}' denied by the platform catalog: {}",

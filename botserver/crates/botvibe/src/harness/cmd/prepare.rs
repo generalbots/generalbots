@@ -15,6 +15,7 @@ pub(super) fn prepare_command(
     for arg in args {
         validate_arg(arg)?;
     }
+    validate_program_args(program, args)?;
 
     // #1534 — the spawned executable always comes from `harness_executable`,
     // i.e. a literal in `ALLOWED_COMMANDS`: request input selects an entry and

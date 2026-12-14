@@ -20,19 +20,13 @@ impl ProjectDomains {
         // and needs no TXT round-trip. Mark them verified so the deploy
         // pipeline's TLS stage can proceed (custom domains still require the
         // manual TXT token below).
-        if let Some(label) = domain.strip_suffix(&format!(".{}", crate::publish::published_domain())) {
-            // GHSA-79rf-pwwm-hg8j: verify ownership from the binding's project,
-            // not from the hostname suffix. One label, and it must match.
-            if label.is_empty() || label.contains('.') {
-                return Err("platform subdomain must have exactly one label".to_string());
-            }
+        if let Some(label) =
+            domain.strip_suffix(&format!(".{}", crate::publish::published_domain()))
+        {
+            // GHSA-79rf-pwwm-hg8j: verify ownership from the binding's project
+            // rows, never from the hostname suffix alone.
             let project = self.project_row(row.project_id)?;
-            if !label.eq_ignore_ascii_case(&project.name) {
-                return Err(format!(
-                    "platform subdomain '{label}' does not belong to project '{}'",
-                    project.name
-                ));
-            }
+            self.require_owned_platform_label(&project, label)?;
             let row_id = row.id;
             diesel::sql_query(
                 "UPDATE project_domains SET verified = true, updated_at = NOW() WHERE id = $1",
@@ -194,7 +188,7 @@ impl ProjectDomains {
     pub(crate) fn project_row(&self, project_id: Uuid) -> Result<ProjectRow, String> {
         let mut conn = self.conn()?;
         diesel::sql_query(
-            "SELECT org_id, branch_id, name, \
+            "SELECT org_id, branch_id, name, project_type, \
              payload->'deployments'->-1->>'deploy_target' AS deploy_target \
              FROM vibe_projects WHERE id = $1",
         )
