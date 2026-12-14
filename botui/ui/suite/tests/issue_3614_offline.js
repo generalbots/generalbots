@@ -9,7 +9,9 @@
  *   - each version shows the pinned content next to the proposed content;
  *   - changed variables, unmapped variables and approvals are flagged;
  *   - the card is preview-only (no send/enqueue path) and resolves only on
- *     an explicit confirm/cancel.
+ *     an explicit confirm/cancel;
+ *   - returning to a chosen campaign keeps the selected template revision and
+ *     unsaved editor fields, and reopening the Templates view restores them.
  *
  * Source checks pin the server side: the worker sends the campaign snapshot
  * (the honest pin), refuses to send when the pinned fingerprint no longer
@@ -222,6 +224,7 @@ function bootEditor(options) {
   vm.createContext(sandbox);
   vm.runInContext(readSuite("templates/templates-editor-preview.js"), sandbox, { filename: "templates-editor-preview.js" });
   vm.runInContext(readSuite("templates/templates-impact.js"), sandbox, { filename: "templates-impact.js" });
+  vm.runInContext(readSuite("templates/templates-editor-draft.js"), sandbox, { filename: "templates-editor-draft.js" });
   vm.runInContext(readSuite("templates/templates-editor.js"), sandbox, { filename: "templates-editor.js" });
   const editor = sandbox.GBTemplatesEditor.create({
     t: translate,
@@ -598,6 +601,10 @@ async function editorWiring() {
     "reopening restores the draft");
   check(tabs.includes("focusCampaignRow") && tabs.includes("focusCampaign"),
     "the return focuses the chosen campaign row");
+  const html = readSuite("campaigns/campaigns.html");
+  check(html.indexOf("templates-editor-draft.js") >= 0 &&
+    html.indexOf("templates-editor-draft.js") < html.indexOf("templates-editor.js"),
+  "Campaigns loads the draft helper before the editor");
 }
 
 function serverContract() {

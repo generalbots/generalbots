@@ -18,9 +18,6 @@
         var modal = null;
         var current = null;
         var insertTarget = null;
-        // #3614 — the Campaigns host remembers the campaign that sent the
-        // person back and keeps this draft until it is saved.
-        var campaign = null;
 
         function el(tag, className, text) {
             var node = document.createElement(tag);
@@ -102,8 +99,7 @@
                 }).join("") + "</div></div>" +
                 '<div class="tpl-form-status" role="status" aria-live="polite" hidden></div>' +
                 '<div class="xrm-form-actions">' +
-                '<button type="button" class="btn-secondary tpl-back-campaign" data-role="back-to-campaign" hidden>' +
-                esc(t("templates-impact-back-to-campaign", "Back to campaign")) + "</button>" +
+                '<button type="button" class="btn-secondary tpl-back-campaign" data-role="back-to-campaign" hidden>' + esc(t("templates-impact-back-to-campaign", "Back to campaign")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="ask">' + esc(t("templates-ask", "Ask why")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="cancel">' + esc(t("action-cancel", "Cancel")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="preview">' + esc(t("sources-template-preview", "Preview")) + "</button>" +
@@ -119,7 +115,7 @@
             });
             modal.querySelector('[data-role="ask"]').addEventListener("click", askAboutTemplate);
             modal.querySelector('[data-role="back-to-campaign"]').addEventListener("click", function () {
-                returnToCampaign(campaign);
+                returnToCampaign();
             });
             modal.querySelectorAll(".tpl-channel-tab").forEach(function (tab) {
                 tab.addEventListener("click", function () { setChannel(tab.getAttribute("data-channel")); });
@@ -428,11 +424,19 @@
             })
             : null;
 
+        var draft = window.GBTemplatesEditorDraft ? window.GBTemplatesEditorDraft.create({
+            deps: deps, t: t, state: state, field: field, channel: channel,
+            contentHash: contentHash, modal: function () { return modal; },
+            current: function () { return current; }, open: open,
+            hide: function () { if (modal) modal.style.display = "none"; },
+        }) : null;
+
         return {
             open: open,
             close: close,
             resume: resume,
             suspend: suspend,
+            isOpen: function () { return !!modal && modal.style.display !== "none"; },
             preview: function (row) { if (fullPreview) fullPreview.open(row); },
             remove: function (row) { if (actions) actions.remove(row); },
             duplicate: function (row) { if (actions) actions.duplicate(row); },
