@@ -7,10 +7,7 @@
 
 use super::*;
 
-use botcore::shared::state::AppState;
 use serde_json::{json, Value};
-use std::sync::Arc;
-use uuid::Uuid;
 
 use crate::core::bot::api_catalog::{command_auth::TenantRole, score_tokens, tokens_of};
 

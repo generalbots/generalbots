@@ -64,6 +64,23 @@ pub(super) fn requires_admin(name: &str) -> bool {
         .any(|c| c.name == name && c.admin_only)
 }
 
+/// Enforces the catalog's `admin_only` flag for the trusted in-process path
+/// (#2448), resolving the role **inside the target bot's tenant**
+/// (GHSA-x7gf-79ph-f85m). An unresolved role is denied, never treated as a
+/// user.
+pub(super) fn authorize_catalog_command(
+    state: &Arc<AppState>,
+    user_id: Uuid,
+    bot_id: Uuid,
+    name: &str,
+) -> Result<(), CommandAuthError> {
+    let gated = requires_admin(name);
+    let role = gated
+        .then(|| resolve_gated_role(state, user_id, bot_id))
+        .flatten();
+    authorize_admin_command(role.as_deref(), gated)
+}
+
 /// The organisation (`bots.org_id`) whose tenant owns `bot_id`.
 ///
 /// GHSA-x7gf-79ph-f85m: the catalog judges the caller against the **target
@@ -158,7 +175,7 @@ impl TenantRole {
 impl TenantRole {
     /// A role + matrix pair without a database, so the bot-scoped decision
     /// table is testable where the rest of the gate is.
-    fn seeded(role: &str, routes: Result<Vec<AdminRoute>, String>) -> Self {
+    pub(super) fn seeded(role: &str, routes: Result<Vec<AdminRoute>, String>) -> Self {
         Self {
             role: role.to_string(),
             resolved: true,
@@ -170,7 +187,6 @@ impl TenantRole {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::security::user_role::{ROLE_ADMIN, ROLE_USER};
 
     /// #2448 — an admin may run an admin-only verb; a regular user may not.
     #[test]

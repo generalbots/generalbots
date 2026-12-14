@@ -1,4 +1,4 @@
-use super::command_auth::{authorize_admin_command, requires_admin, resolve_gated_role};
+use super::command_auth::{authorize_admin_command, authorize_catalog_command, resolve_gated_role};
 use super::*;
 
 /// #3099 — the learning loop lives in the `sources` build. The commands stay in
@@ -7,14 +7,11 @@ use super::*;
 const LEARNED_UNAVAILABLE: &str =
     "learned skills are unavailable in this build (the sources feature is off)";
 
-/// Executes a catalog command in-process against the backend state. Enforces
-/// the RBAC matrix: admin-only commands and admin-only endpoints are denied
-/// to non-admin users.
+/// Executes a catalog command in-process against the backend state, enforcing
+/// the RBAC matrix: admin-only commands/endpoints are denied to non-admins.
 ///
-/// SECURITY (GHSA-x7gf-79ph-f85m): `bot_uuid` is not just the data scope, it is
-/// the **RBAC tenant**. Every admin check below resolves the caller's role
-/// inside that bot's organisation (`resolve_user_role_for_bot`), so an admin of
-/// tenant A cannot run a tenant-B admin command through a public tenant-B bot.
+/// SECURITY (GHSA-x7gf-79ph-f85m): `bot_uuid` is also the RBAC tenant — every
+/// admin check resolves the caller's role inside that bot's organisation.
 ///
 /// Consent is approved ONCE, upstream in `handle_api_call`, for the command
 /// the user actually saw (name + params). Every loopback hop here uses
@@ -30,12 +27,8 @@ pub async fn execute_command(
     params: &Value,
 ) -> Result<Value, String> {
     // #2448 — the catalog's `admin_only` flag is enforced here, in the trusted
-    // in-process path. An unresolved role is denied, never treated as a user.
-    let gated = requires_admin(name);
-    let role = gated
-        .then(|| resolve_gated_role(state, user_id, bot_uuid))
-        .flatten();
-    if let Err(error) = authorize_admin_command(role.as_deref(), gated) {
+    // in-process path, against the target bot's tenant.
+    if let Err(error) = authorize_catalog_command(state, user_id, bot_uuid, name) {
         botlog::safe_info!("command '{name}' denied: {}", error.sanitized_message());
         return Err(error.into());
     }
