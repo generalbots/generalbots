@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/timeclock/timeclock.css">
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="timeclock-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -10,6 +11,7 @@
         <h1 data-i18n="timeclock-title">Electronic Time Clock</h1>
         <div class="tc-header-actions">
             <button class="tc-btn" id="tc-ot-open" data-i18n="timeclock-overtime-request">Request Overtime</button>
+            <button class="tc-btn" id="tc-chat-open" type="button" data-i18n="timeclock-ask-chat">Ask about this step</button>
             <button class="tc-btn" hx-get="/suite/timeclock/fragments/dashboard" hx-target="#tc-content" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual" data-i18n="timeclock-refresh">Refresh</button>
         </div>
     </header>
@@ -73,4 +75,8 @@
 
 <p class="tc-status" id="tc-status" role="status" aria-live="polite"></p>
 
+<div class="tc-chat-host" id="tc-chat-host"></div>
+
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/timeclock/timeclock.js"></script>
+<script src="/suite/timeclock/timeclock-chat.js"></script>

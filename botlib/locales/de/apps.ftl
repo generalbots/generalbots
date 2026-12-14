@@ -1946,3 +1946,13 @@ weather-units-imperial = °F, mph
 weather-age-minutes = { $n } min
 weather-age-hours = { $n } h
 weather-age-days = { $n } d
+
+# #3534 #3546 — contextual Chat for Time Clock and Photos
+timeclock-ask-chat = Zu diesem Schritt fragen
+timeclock-chat-title = Zeiterfassungs-Assistent
+timeclock-chat-question = Wie beantrage ich eine Korrektur?
+photos-chat-ask = Hilf mir, die beste Anpassung zu wählen
+photos-chat-title = Foto-Assistent
+photos-chat-question = Hilf mir, die beste Anpassung zu wählen
+photos-chat-fit = Anpassung
+photos-chat-ratio = Seitenverhältnis

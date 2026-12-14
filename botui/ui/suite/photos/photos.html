@@ -5,6 +5,7 @@
     <title>Photos</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/photos/photos.css?v=2" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 </head>
 <body>
     <div class="gb-photos" id="gb-photos">
@@ -61,13 +62,17 @@
                 </label>
                 <button type="button" class="photos-retry" id="photosLbApply" data-i18n="photos-wallpaper-set">Set as background</button>
                 <button type="button" class="photos-retry" id="photosLbUndo" data-i18n="action-undo" hidden>Undo</button>
+                <button type="button" class="photos-retry" id="photosChatOpen" data-i18n="photos-chat-ask">Help me choose the best fit</button>
             </div>
             <p class="photos-lb-status" id="photosLbStatus" role="status" aria-live="polite" aria-atomic="true"></p>
         </div>
+        <div class="photos-chat-host" id="photosChat"></div>
     </div>
     <script src="/suite/photos/modules/01_wallpapers.js?v=3"></script>
     <script src="/suite/photos/modules/02_lightbox.js?v=2"></script>
     <script src="/suite/photos/modules/03_email.js?v=1"></script>
     <script src="/suite/photos/photos.js?v=3"></script>
+    <script src="/suite/js/entity-chat.js"></script>
+    <script src="/suite/photos/photos-chat.js?v=1"></script>
 </body>
 </html>

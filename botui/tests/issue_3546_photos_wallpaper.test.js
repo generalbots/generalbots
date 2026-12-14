@@ -236,13 +236,27 @@ function failedSaveKeepsSourceAndPreference() {
     "a failed built-in save keeps the previous paint");
 }
 
+function chatContract() {
+  const html = fs.readFileSync(path.join(SUITE, "photos/photos.html"), "utf8");
+  const chat = fs.readFileSync(path.join(SUITE, "photos/photos-chat.js"), "utf8");
+  assert(html.indexOf("/suite/js/entity-chat.js") !== -1, "the gallery loads the shared Chat panel");
+  assert(html.indexOf('id="photosChat"') !== -1, "markup exposes the Chat host");
+  assert(html.indexOf('id="photosChatOpen"') !== -1, "the preview offers the fit question");
+  assert(chat.indexOf("window.GBEntityChat.attach") !== -1, "the handoff uses the shared panel");
+  assert(chat.indexOf("naturalWidth") !== -1, "the context carries the aspect ratio");
+  assert(chat.indexOf("objectFit") !== -1, "the context carries the fit mode");
+  assert(chat.indexOf("drive/") === -1 && chat.indexOf(".path") === -1,
+    "no image path reaches the Chat context");
+  assert(!/sendMessage\s*\(/.test(chat), "the handoff never sends automatically");
+}
+
 async function main() {
   previewCancelAndReopen();
   undoRestoresPrevious();
   await previewAndApplyPhotoWithoutMutation();
   failedSaveKeepsSourceAndPreference();
-  console.log("issue #3546 offline: PASS (preview/cancel, apply+reopen, undo, failed save leaves source/preference intact)");
-  console.log("issue #3546 residual: no GBEntityChat handoff in photos/, so the 'Help me choose the best fit' context and the Chat-return path are still absent.");
+  chatContract();
+  console.log("issue #3546 offline: PASS (preview/cancel, apply+reopen, undo, failed save leaves source/preference intact, Chat fit handoff)");
 }
 
 main().catch((error) => {

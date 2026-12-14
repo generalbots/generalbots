@@ -218,6 +218,13 @@ function uiContract() {
   assert(html.indexOf('id="tc-punch-employee"') !== -1, "markup exposes the employee selection");
   assert(html.indexOf('hx-include="#tc-punch-employee, #tc-punch-employee-manual"') !== -1,
     "the dashboard fragment receives the punch employee");
+  const chat = read("botui/ui/suite/timeclock/timeclock-chat.js");
+  assert(html.indexOf("/suite/js/entity-chat.js") !== -1, "the app loads the shared Chat panel");
+  assert(html.indexOf('id="tc-chat-host"') !== -1, "markup exposes the Chat host");
+  assert(chat.indexOf("window.GBEntityChat.attach") !== -1, "the handoff uses the shared panel");
+  assert(chat.indexOf("data-tab-trigger") !== -1, "the Chat context is the selected workflow step");
+  assert(!/employee|tc-punch|tc-clock/.test(chat), "no employee identity, punch or clock data is attached");
+  assert(!/sendMessage\s*\(/.test(chat), "the handoff never sends automatically");
 }
 
 async function main() {
@@ -227,7 +234,7 @@ async function main() {
   await overtimeCarriesClientZone();
   uiContract();
   console.log("issue #3534 offline: PASS (next punch, reconciled timeline, repeat-punch guard, pending overtime, DST offset)");
-  console.log("issue #3534 residual: no GBEntityChat handoff in timeclock/; overnight punches are split by the UTC day bound, so one overnight interval is not reconciled as a single shift.");
+  console.log("issue #3534 residual: overnight punches are split by the UTC day bound, so one overnight interval is not reconciled as a single shift.");
 }
 
 main().catch((error) => {
