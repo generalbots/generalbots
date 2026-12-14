@@ -952,7 +952,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = Décrivez d’abord l’image.
 campaigns-image-applied = Image générée — elle est appliquée automatiquement à l’aperçu {channel}.
 campaigns-image-regenerate-prompt = Nouveau prompt pour cette image (régénérer) ?
@@ -989,6 +990,7 @@ collab-undo-deleted = deleted
 collab-undo-element-change = Element change
 sheet-open-failed-kept = Le classeur précédent reste ouvert et n'a pas été modifié. Réessayez d'ouvrir le fichier demandé.
 sheet-pivot-stale-sheet = Ce tableau croisé dynamique appartient à une autre feuille. Fermez-le et rouvrez-le.
+sheet-ai-stale-workbook = Cette demande d'IA appartient à un autre classeur. Fermez et rouvrez l'assistant.
 
 # Worksheet rename and cell-note dialogs (#3794)
 sheet-tab-rename-title = Rename worksheet

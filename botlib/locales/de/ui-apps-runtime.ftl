@@ -952,7 +952,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = Beschreiben Sie zuerst das Bild.
 campaigns-image-applied = Bild erstellt — es wird automatisch in die {channel}-Vorschau übernommen.
 campaigns-image-regenerate-prompt = Neuer Prompt für dieses Bild (neu erzeugen)?
@@ -989,6 +990,7 @@ collab-undo-deleted = deleted
 collab-undo-element-change = Element change
 sheet-open-failed-kept = Die vorherige Arbeitsmappe ist weiterhin geöffnet und unverändert. Versuchen Sie erneut, die angeforderte Datei zu öffnen.
 sheet-pivot-stale-sheet = Diese Pivot-Tabelle gehört zu einem anderen Arbeitsblatt. Schließen und öffnen Sie sie erneut.
+sheet-ai-stale-workbook = Diese KI-Anfrage gehört zu einer anderen Arbeitsmappe. Schließen und öffnen Sie den Assistenten erneut.
 
 # Worksheet rename and cell-note dialogs (#3794)
 sheet-tab-rename-title = Rename worksheet

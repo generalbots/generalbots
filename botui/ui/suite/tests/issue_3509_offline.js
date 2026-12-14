@@ -87,15 +87,15 @@ check(panel.includes("Status saved. Reloading the project") &&
 
 /* ── Contextual Chat: current project + milestone only, no auto-send ─── */
 check(html.includes("/suite/js/entity-chat.js"), "Projects uses the shared Chat surface");
-check(panel.includes("window.GBEntityChat.open") &&
+check(panel.includes("chat.handoff(") &&
   panel.includes('"Summarize the blockers for this milestone"'),
   "the requested blocker question is offered");
 check(panel.includes("Project {project} · milestone {milestone}"),
   "the context carries only the selected project and milestone");
 check(panel.includes("Use only this project and its tasks"),
   "the question keeps unrelated projects out of scope");
-check(panel.includes("resolve: function ()") && panel.includes("project-blockers-stale"),
-  "access is rechecked before the draft is resolved");
+check(panel.includes("checkAccess: function ()") && panel.includes("project-blockers-stale"),
+  "access is rechecked before the draft is staged");
 check(!/sendMessage\s*\(|\.send\s*\(|requestSubmit\s*\(/.test(panel),
   "the handoff never sends automatically");
 check(!/tasks\(\)\.map\(|allProjects|otherProjects/.test(panel.split("function openBlockerChat")[1]),

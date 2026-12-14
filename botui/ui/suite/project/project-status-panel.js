@@ -4,10 +4,14 @@
 // write happens only after acknowledgement.
 (function (window) {
   var PANEL_ID = "project-status-panel";
-  var state = { pendingStatus: "", open: [] };
+  var state = { pendingStatus: "", open: [], source: null };
 
   function t(key, fallback, params) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (text == null || text === "") text = fallback;
+    return String(text).replace(/\{(\w+)\}/g, function (match, name) {
+      return params && params[name] != null ? String(params[name]) : match;
+    });
   }
 
   function esc(value) {
@@ -78,6 +82,47 @@
     return upcoming[0] || null;
   }
 
+  function milestoneId(task) {
+    return task && task.id != null ? String(task.id) : "";
+  }
+
+  // The Chat draft must describe the blockers of the milestone that is on
+  // screen. Capture its ids and the task revision so a reload or a project
+  // switch between render and click cannot silently retarget the draft.
+  function taskRevision(projectTasks) {
+    return projectTasks.map(function (task) {
+      return [task.id, task.status,
+        task.percent_complete != null ? task.percent_complete : "",
+        dateOf(task.end_date || task.endDate),
+        dependencies(task).map(function (dep) {
+          return dep.predecessor_id || dep.id || "";
+        }).join(",")].join(":");
+    }).join("|");
+  }
+
+  function chatSource() {
+    var current = project();
+    var milestone = nextMilestone(tasks());
+    var id = milestoneId(milestone);
+    if (!loaded() || !current || !window.currentProjectId) return null;
+    if (!milestone || !isMilestone(milestone) || !id) return null;
+    return {
+      projectId: String(window.currentProjectId),
+      projectName: current.name || current.title || "",
+      milestoneId: id,
+      milestoneName: milestone.name || milestone.title || id,
+      revision: taskRevision(tasks()),
+    };
+  }
+
+  function sameSource(snapshot) {
+    if (!snapshot) return false;
+    var current = chatSource();
+    return !!current && current.projectId === snapshot.projectId &&
+      current.milestoneId === snapshot.milestoneId &&
+      current.revision === snapshot.revision;
+  }
+
   function ensurePanel() {
     var panel = document.getElementById(PANEL_ID);
     if (panel) return panel;
@@ -106,6 +151,7 @@
     if (!panel) return;
     var projectTasks = tasks();
     var milestone = nextMilestone(projectTasks);
+    state.source = chatSource();
     var linked = projectTasks.filter(function (task) { return dependencies(task).length; });
     var blocked = blockers(projectTasks);
     var open = projectTasks.filter(isOpen);
@@ -135,7 +181,9 @@
       '<section class="project-status-blockers"><h3>' + esc(t("project-blockers", "Blockers")) + "</h3>" +
       blockedHtml +
       '<button type="button" class="btn-secondary project-blockers-chat" data-blockers-chat>' +
-      esc(t("project-blockers-chat", "Summarize the blockers for this milestone")) + "</button></section>" +
+      esc(t("project-blockers-chat", "Summarize the blockers for this milestone")) +
+      (milestone ? ": " + esc(milestone.name || milestone.title || milestone.id) : "") +
+      "</button></section>" +
       "</div>" +
       '<p class="project-status-counts">' + esc(t("project-status-counts",
         "{open} open · {done} complete · {total} total",
@@ -151,27 +199,49 @@
   }
 
   function openBlockerChat() {
-    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") return;
-    if (!loaded()) return;
-    var current = project();
-    var milestone = nextMilestone(tasks());
-    window.GBEntityChat.open({
-      app: "project",
-      title: t("project-blockers-chat", "Summarize the blockers for this milestone"),
-      context: {
-        label: t("project-blockers-context", "Project {project} · milestone {milestone}", {
-          project: (current && (current.name || current.title)) || "—",
-          milestone: (milestone && (milestone.name || milestone.title)) || "—",
-        }),
-      },
-      question: t("project-blockers-question", "Summarize the blockers for this milestone. Use only this project and its tasks."),
-      placeholder: t("project-blockers-placeholder", "Ask about the blockers in this project"),
-      resolve: function () {
-        return loaded() && window.currentProjectId
-          ? { allowed: true }
-          : { allowed: false, message: t("project-blockers-stale", "The project changed, so the draft was not created.") };
-      },
-    });
+    var current = chatSource();
+    var previous = state.source;
+    if (!current) {
+      // A project without a real milestone has nothing to summarize. If the
+      // panel previously showed one, the selection changed under the click.
+      feedback(previous
+        ? t("project-blockers-stale", "The project changed. Select the milestone again.")
+        : t("project-blockers-no-milestone", "Select a milestone before summarizing its blockers."), "error");
+      return;
+    }
+    if (previous && (previous.projectId !== current.projectId ||
+        previous.milestoneId !== current.milestoneId || previous.revision !== current.revision)) {
+      feedback(t("project-blockers-stale", "The project changed. Select the milestone again."), "error");
+      return;
+    }
+    var chat = window.GBEntityChat;
+    if (!chat || typeof chat.handoff !== "function") {
+      feedback(t("app-service-unavailable", "Service unavailable"), "error");
+      return;
+    }
+    var result = chat.handoff(
+      "project",
+      t("project-blockers-context", "Project {project} · milestone {milestone}", {
+        project: current.projectName || "—",
+        milestone: current.milestoneName || "—",
+      }),
+      t("project-blockers-question", "Summarize the blockers for this milestone. Use only this project and its tasks."),
+      {
+        scope: {
+          projectId: current.projectId,
+          milestoneId: current.milestoneId,
+          revision: current.revision,
+        },
+        checkAccess: function () { return sameSource(current); },
+      }
+    );
+    if (!result || result.ok !== true) {
+      feedback((result && result.reason) ||
+        t("project-blockers-stale", "The project changed. Select the milestone again."), "error");
+      return;
+    }
+    // handoff only stages a draft: the person still edits and presses Send.
+    feedback(t("entity-chat-handed-off", "Added to Chat as a draft. Nothing is sent from here."), "success");
   }
 
   function feedback(message, tone) {
