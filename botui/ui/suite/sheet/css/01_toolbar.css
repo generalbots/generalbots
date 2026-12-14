@@ -377,6 +377,15 @@
     .sheet-toolbar .btn-icon { height: 44px; }
 }
 
+/* #3780 — an export notice names the workbook that was exported, so a long
+   name must wrap inside the viewport instead of stretching the toast. */
+#ss-export-toast {
+    max-inline-size: min(32rem, calc(100vw - 2rem));
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;

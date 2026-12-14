@@ -3,9 +3,24 @@
 (function () {
   let menu = null;
 
-  function currentSheetId() {
-    const loaded = window.__LOADED_SHEET;
-    if (loaded && loaded.id) return String(loaded.id);
+  function defaults() {
+    return window.SheetDefaults || null;
+  }
+
+  function activeInstance() {
+    const D = defaults();
+    if (!D || typeof D.getActiveSheetInstance !== "function") return null;
+    return D.getActiveSheetInstance() || null;
+  }
+
+  function currentSheetId(inst) {
+    const D = defaults();
+    if (D && typeof D.currentSheetId === "function") {
+      const bound = D.currentSheetId(inst || undefined);
+      if (isExportableId(String(bound || "").trim())) return String(bound).trim();
+    }
+    const sheet = (inst && inst.loadedSheet) || window.__LOADED_SHEET;
+    if (sheet && sheet.id) return String(sheet.id);
     if (window.SheetCore && typeof window.SheetCore.currentSheetId === "function") {
       const id = window.SheetCore.currentSheetId();
       if (id) return String(id);
@@ -17,10 +32,13 @@
     return !!id && id !== "current" && id !== "loading" && id !== "new";
   }
 
-  function currentName() {
-    const input = document.getElementById("sheetName");
+  function currentName(inst) {
+    const D = defaults();
+    let input = null;
+    if (D && typeof D.qInSheet === "function") input = D.qInSheet(inst || undefined, "#sheetName");
+    if (!input) input = document.getElementById("sheetName");
     if (input && input.value) return input.value.trim();
-    const sheet = window.__LOADED_SHEET;
+    const sheet = (inst && inst.loadedSheet) || window.__LOADED_SHEET;
     return (sheet && sheet.name) || "sheet";
   }
 
@@ -79,10 +97,39 @@
     return headers;
   }
 
+  // #3780 — an export request belongs to the workbook that started it. The id,
+  // the click-time name and the window binding generation are captured before
+  // either the network or the Blob wait; nothing at completion may look up the
+  // workbook that happens to be open then.
+  function exportJob(format, ext) {
+    const inst = activeInstance();
+    const id = currentSheetId(inst);
+    if (!isExportableId(id)) return null;
+    return Object.freeze({
+      id: id,
+      format: format,
+      filename: slug(currentName(inst)) + "." + ext,
+      windowId: inst ? String(inst.windowId || "") : "",
+      generation: inst ? Number(inst.bindEpoch || 0) : -1,
+    });
+  }
+
+  // The response may only be attributed to the live workbook when the very
+  // binding that started it is still in place. A newer open of any workbook
+  // increments `bindEpoch`, so a stale reply cannot land in the new one.
+  function jobStillBound(job) {
+    const inst = activeInstance();
+    const liveId = currentSheetId(inst);
+    if (!liveId || liveId !== job.id) return false;
+    if (!job.windowId) return true;
+    if (!inst || String(inst.windowId || "") !== job.windowId) return false;
+    return Number(inst.bindEpoch || 0) === job.generation;
+  }
+
   function exportFormat(format, ext) {
-    const id = currentSheetId();
+    const job = exportJob(format, ext);
     let exportHeaders = null;
-    if (!isExportableId(id)) {
+    if (!job) {
       showToast((typeof window.gbT === "function" ? window.gbT("sheet-export-no-sheet", "Save or open a sheet before exporting") : "Save or open a sheet before exporting"), false);
       return Promise.resolve();
     }
@@ -92,7 +139,7 @@
         "Content-Type": "application/json",
         "Accept": "application/octet-stream, */*"
       }),
-      body: JSON.stringify({ id: id, format: format }),
+      body: JSON.stringify({ id: job.id, format: job.format }),
     })
       .then(function (r) {
         if (!r.ok) {
@@ -107,22 +154,38 @@
         if (!blob || blob.size === 0) {
           throw new Error("Export returned an empty file");
         }
-        const filename = slug(currentName()) + "." + ext;
-        download(blob, filename);
-        if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "export", format);
+        // The bytes belong to job.id, so they always save under the name that
+        // workbook had when the user clicked Export. Switching workbooks in the
+        // meantime can never turn A's package into B's file.
+        download(blob, job.filename);
+        if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "export", job.format);
+        if (!jobStillBound(job)) {
+          // The editor moved on while the package was built. Discard the
+          // response's claim on the live workbook: do not write B's save state
+          // or replace B's notice with A's outcome. A's own name stays visible.
+          showToast(exportedLabel(job.filename), true);
+          return;
+        }
         if (window.GBOfficeSaveNotice && exportHeaders) {
-          window.GBOfficeSaveNotice.fromHeaders(exportHeaders, { filename: filename, app: "sheet" });
+          window.GBOfficeSaveNotice.fromHeaders(exportHeaders, { filename: job.filename, app: "sheet" });
         } else {
-          showToast((typeof window.gbT === "function" ? window.gbT("sheet-exported", "Exported") : "Exported") + " " + filename, true);
+          showToast(exportedLabel(job.filename), true);
         }
       })
       .catch(function (err) {
+        // A delayed failure that belongs to a workbook the editor already left
+        // is discarded: it must not surface over B or overwrite B's save state.
+        if (!jobStillBound(job)) return;
         const msg = (err && err.message) ? String(err.message) : "Export failed";
         showToast(msg, false);
         if (window.GBOfficeSaveNotice) {
           window.GBOfficeSaveNotice.show({ success: false, message: msg }, { kind: "export", app: "sheet" });
         }
       });
+  }
+
+  function exportedLabel(filename) {
+    return (typeof window.gbT === "function" ? window.gbT("sheet-exported", "Exported") : "Exported") + " " + filename;
   }
 
   function showToast(msg, ok) {
