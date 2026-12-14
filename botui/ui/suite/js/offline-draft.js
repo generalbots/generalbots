@@ -4,18 +4,49 @@
   var MAX_BYTES = 4 * 1024 * 1024;
   var banner = null;
   var bannerTimer = null;
+  // #3572 — the scope this tab loaded under. A write queued before a switch
+  // (a second tab changing the account) must not run under the new identity.
+  var capturedScope = identityScope();
 
   function store() {
     try { return window.localStorage; } catch (_) { return null; }
   }
   function key(k) { return PREFIX + k; }
 
+  function identityScope() {
+    try {
+      if (window.GBSessionIsolation &&
+          typeof window.GBSessionIsolation.currentScope === "function") {
+        return window.GBSessionIsolation.currentScope();
+      }
+      return window.localStorage.getItem("gb-local-identity") || "";
+    } catch (_) { return ""; }
+  }
+
+  // Adopts the first established scope; after that a change poisons the tab
+  // until it reloads, so a late write cannot recreate the old draft.
+  function scopeIsCurrent() {
+    var scope = identityScope();
+    if (!capturedScope) { capturedScope = scope; return true; }
+    if (!scope) return false;
+    if (window.GBSessionIsolation &&
+        typeof window.GBSessionIsolation.writeAllowed === "function") {
+      return window.GBSessionIsolation.writeAllowed(capturedScope);
+    }
+    return capturedScope === scope;
+  }
+
   function save(k, content) {
     var s = store();
     if (!s) return false;
     if (typeof content !== "string" || content.length > MAX_BYTES) return false;
+    if (!scopeIsCurrent()) return false;
     try {
-      s.setItem(key(k), JSON.stringify({ t: Date.now(), c: content }));
+      s.setItem(key(k), JSON.stringify({
+        t: Date.now(),
+        c: content,
+        s: capturedScope || "",
+      }));
       return true;
     } catch (_) { return false; }
   }
@@ -27,7 +58,10 @@
       var raw = s.getItem(key(k));
       if (!raw) return null;
       var obj = JSON.parse(raw);
-      return obj && typeof obj.c === "string" ? obj : null;
+      if (!obj || typeof obj.c !== "string") return null;
+      var scope = identityScope();
+      if (obj.s && obj.s !== scope) return null;
+      return obj;
     } catch (_) { return null; }
   }
 
