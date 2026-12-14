@@ -100,8 +100,14 @@ fn connection_endpoint_accepts_a_flat_config() {
 fn connection_endpoint_returns_none_without_an_endpoint() {
     assert_eq!(connection_endpoint(&json!({})), None);
     assert_eq!(connection_endpoint(&json!({ "connection": {} })), None);
-    assert_eq!(connection_endpoint(&json!({ "connection": "jdbc:unknown" })), None);
-    assert_eq!(connection_endpoint(&json!({ "connection": { "port": 5432 } })), None);
+    assert_eq!(
+        connection_endpoint(&json!({ "connection": "jdbc:unknown" })),
+        None
+    );
+    assert_eq!(
+        connection_endpoint(&json!({ "connection": { "port": 5432 } })),
+        None
+    );
 }
 
 #[test]
@@ -123,7 +129,11 @@ fn comparison_wording_selects_a_bar_chart() {
 
 #[test]
 fn share_wording_selects_a_pie_chart() {
-    for query in ["distribution of plans", "percentage of churn", "market share"] {
+    for query in [
+        "distribution of plans",
+        "percentage of churn",
+        "market share",
+    ] {
         let (widget, _) = analyze_query_intent(query);
         assert_eq!(widget, WidgetType::PieChart, "{query}");
     }
@@ -131,7 +141,12 @@ fn share_wording_selects_a_pie_chart() {
 
 #[test]
 fn aggregate_wording_selects_a_kpi() {
-    for query in ["total revenue", "count of orders", "sum of invoices", "kpi dashboard"] {
+    for query in [
+        "total revenue",
+        "count of orders",
+        "sum of invoices",
+        "kpi dashboard",
+    ] {
         let (widget, _) = analyze_query_intent(query);
         assert_eq!(widget, WidgetType::Kpi, "{query}");
     }
@@ -177,5 +192,8 @@ fn classification_is_case_insensitive_and_first_match_wins() {
         analyze_query_intent("compare total trend").0,
         WidgetType::LineChart
     );
-    assert_eq!(analyze_query_intent("compare total").0, WidgetType::BarChart);
+    assert_eq!(
+        analyze_query_intent("compare total").0,
+        WidgetType::BarChart
+    );
 }

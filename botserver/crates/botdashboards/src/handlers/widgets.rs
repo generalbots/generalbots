@@ -1,7 +1,9 @@
 use axum::{
     extract::{Path, State},
-    Json,
+    http::HeaderMap,
+    Extension, Json,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use chrono::Utc;
 use diesel::prelude::*;
 use std::sync::Arc;
@@ -13,8 +15,12 @@ use crate::storage::{db_widget_to_widget, DbWidget};
 use crate::types::{AddWidgetRequest, UpdateWidgetRequest, Widget, WidgetData, WidgetStyle};
 use crate::DashboardsState;
 
+use super::scope::authorize_dashboard;
+
 pub async fn handle_add_widget(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(dashboard_id): Path<Uuid>,
     Json(req): Json<AddWidgetRequest>,
 ) -> Result<Json<Widget>, DashboardsError> {
@@ -24,6 +30,8 @@ pub async fn handle_add_widget(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        // A widget may only be added to a dashboard this tenant owns (#3631).
+        authorize_dashboard(&mut conn, &headers, &user, dashboard_id)?;
         let now = Utc::now();
 
         let db_widget = DbWidget {
@@ -58,6 +66,8 @@ pub async fn handle_add_widget(
 
 pub async fn handle_update_widget(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path((dashboard_id, widget_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateWidgetRequest>,
 ) -> Result<Json<Widget>, DashboardsError> {
@@ -67,6 +77,7 @@ pub async fn handle_update_widget(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        authorize_dashboard(&mut conn, &headers, &user, dashboard_id)?;
 
         let mut db_widget: DbWidget = dashboard_widgets::table
             .filter(dashboard_widgets::id.eq(widget_id))
@@ -111,6 +122,8 @@ pub async fn handle_update_widget(
 
 pub async fn handle_delete_widget(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path((dashboard_id, widget_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<serde_json::Value>, DashboardsError> {
     let pool = state.pool.clone();
@@ -119,6 +132,7 @@ pub async fn handle_delete_widget(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        authorize_dashboard(&mut conn, &headers, &user, dashboard_id)?;
 
         let deleted = diesel::delete(
             dashboard_widgets::table

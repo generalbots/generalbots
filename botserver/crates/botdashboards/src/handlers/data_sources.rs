@@ -102,12 +102,18 @@ fn host_port_from_url(url: &str, default_port: u16) -> Option<(String, u16)> {
 }
 
 fn connection_endpoint(config: &serde_json::Value) -> Option<(String, u16)> {
-    let connection = config.get("connection").filter(|c| c.is_object()).unwrap_or(config);
+    let connection = config
+        .get("connection")
+        .filter(|c| c.is_object())
+        .unwrap_or(config);
     if let Some(url) = connection.get("url").and_then(|v| v.as_str()) {
         return host_port_from_url(url, 80);
     }
     let host = connection.get("host").and_then(|v| v.as_str())?;
-    let port = connection.get("port").and_then(|v| v.as_i64()).unwrap_or(80);
+    let port = connection
+        .get("port")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(80);
     Some((host.to_string(), port as u16))
 }
 
@@ -142,12 +148,11 @@ pub async fn handle_test_data_source(
             #[diesel(sql_type = diesel::sql_types::Jsonb)]
             connection: serde_json::Value,
         }
-        let row: ConfigRow = diesel::sql_query(
-            "SELECT connection FROM dashboard_data_sources WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(source_id)
-        .get_result(&mut conn)
-        .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
+        let row: ConfigRow =
+            diesel::sql_query("SELECT connection FROM dashboard_data_sources WHERE id = $1")
+                .bind::<diesel::sql_types::Uuid, _>(source_id)
+                .get_result(&mut conn)
+                .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
 
         Ok::<Option<serde_json::Value>, DashboardsError>(Some(row.connection))
     })

@@ -1,7 +1,9 @@
 use axum::{
     extract::{Path, Query, State},
-    Json,
+    http::HeaderMap,
+    Extension, Json,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use chrono::Utc;
 use diesel::prelude::*;
 use std::sync::Arc;
@@ -19,25 +21,34 @@ use crate::types::{
 };
 use crate::DashboardsState;
 
+use super::scope::CallerScope;
+
 pub async fn handle_list_dashboards(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Query(query): Query<ListDashboardsQuery>,
 ) -> Result<Json<Vec<Dashboard>>, DashboardsError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
-        let branch_id = get_default_bot(&mut conn);
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        // No verified tenant means no dashboards: answering an empty list keeps
+        // the caller from probing ids (and avoids a nil-branch default).
+        if !scope.sees_all && scope.branch_id.is_nil() {
+            return Ok::<Vec<Dashboard>, DashboardsError>(Vec::new());
+        }
 
         let limit = query.limit.unwrap_or(50);
         let offset = query.offset.unwrap_or(0);
 
-        let mut db_query = dashboards::table
-            .filter(dashboards::branch_id.eq(&branch_id))
-            .into_boxed();
+        let mut db_query = dashboards::table.into_boxed();
+        if !scope.sees_all {
+            db_query = db_query.filter(dashboards::branch_id.eq(scope.branch_id));
+        }
 
         if let Some(owner_id) = query.owner_id {
             db_query = db_query.filter(dashboards::owner_id.eq(owner_id));
@@ -88,16 +99,24 @@ pub async fn handle_list_dashboards(
 
 pub async fn handle_create_dashboard(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(req): Json<CreateDashboardRequest>,
 ) -> Result<Json<Dashboard>, DashboardsError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
-        let branch_id = get_default_bot(&mut conn);
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        // A dashboard must be filed under a tenant. A credential that resolves
+        // no branch may not create orphaned (nil-branch) rows.
+        if !scope.sees_all && scope.branch_id.is_nil() {
+            return Err(DashboardsError::Forbidden(
+                "No tenant scope for this caller".to_string(),
+            ));
+        }
         let now = Utc::now();
 
         let layout = req.layout.unwrap_or_else(DashboardLayout::default);
@@ -105,19 +124,24 @@ pub async fn handle_create_dashboard(
 
         let db_dashboard = DbDashboard {
             id: Uuid::new_v4(),
-            org_id: Uuid::nil(),
+            org_id: scope.org_id,
             bot_id: Uuid::nil(),
-            owner_id: Uuid::nil(),
+            owner_id: user.user_id,
             name: req.name,
             description: None,
             layout: layout_json,
             refresh_interval: None,
             is_public: req.is_public.unwrap_or(false),
             is_template: false,
-            tags: req.tags.unwrap_or_else(Vec::new).into_iter().map(Some).collect(),
+            tags: req
+                .tags
+                .unwrap_or_else(Vec::new)
+                .into_iter()
+                .map(Some)
+                .collect(),
             created_at: now,
             updated_at: now,
-            branch_id,
+            branch_id: scope.write_branch(),
         };
 
         diesel::insert_into(dashboards::table)
@@ -135,6 +159,8 @@ pub async fn handle_create_dashboard(
 
 pub async fn handle_get_dashboard(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(dashboard_id): Path<Uuid>,
 ) -> Result<Json<Option<Dashboard>>, DashboardsError> {
     let pool = state.pool.clone();
@@ -143,9 +169,18 @@ pub async fn handle_get_dashboard(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        if !scope.sees_all && scope.branch_id.is_nil() {
+            return Ok::<Option<Dashboard>, DashboardsError>(None);
+        }
 
-        let db_dash: Option<DbDashboard> = dashboards::table
-            .find(dashboard_id)
+        let mut query = dashboards::table
+            .filter(dashboards::id.eq(dashboard_id))
+            .into_boxed();
+        if !scope.sees_all {
+            query = query.filter(dashboards::branch_id.eq(scope.branch_id));
+        }
+        let db_dash: Option<DbDashboard> = query
             .first(&mut conn)
             .optional()
             .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
@@ -161,11 +196,14 @@ pub async fn handle_get_dashboard(
                     .load(&mut conn)
                     .unwrap_or_else(|_| Vec::new());
 
-                let widgets: Vec<Widget> = widgets_db.into_iter().map(db_widget_to_widget).collect();
+                let widgets: Vec<Widget> =
+                    widgets_db.into_iter().map(db_widget_to_widget).collect();
                 let filters: Vec<DashboardFilter> =
                     filters_db.into_iter().map(db_filter_to_filter).collect();
 
-                Ok::<Option<Dashboard>, DashboardsError>(Some(db_dashboard_to_dashboard(db, widgets, filters)))
+                Ok::<Option<Dashboard>, DashboardsError>(Some(db_dashboard_to_dashboard(
+                    db, widgets, filters,
+                )))
             }
             None => Ok(None),
         }
@@ -178,6 +216,8 @@ pub async fn handle_get_dashboard(
 
 pub async fn handle_update_dashboard(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(dashboard_id): Path<Uuid>,
     Json(req): Json<UpdateDashboardRequest>,
 ) -> Result<Json<Dashboard>, DashboardsError> {
@@ -187,9 +227,18 @@ pub async fn handle_update_dashboard(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        if !scope.sees_all && scope.branch_id.is_nil() {
+            return Err(DashboardsError::NotFound("Dashboard not found".to_string()));
+        }
 
-        let mut db_dash: DbDashboard = dashboards::table
-            .find(dashboard_id)
+        let mut query = dashboards::table
+            .filter(dashboards::id.eq(dashboard_id))
+            .into_boxed();
+        if !scope.sees_all {
+            query = query.filter(dashboards::branch_id.eq(scope.branch_id));
+        }
+        let mut db_dash: DbDashboard = query
             .first(&mut conn)
             .map_err(|_| DashboardsError::NotFound("Dashboard not found".to_string()))?;
 
@@ -242,6 +291,8 @@ pub async fn handle_update_dashboard(
 
 pub async fn handle_delete_dashboard(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(dashboard_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, DashboardsError> {
     let pool = state.pool.clone();
@@ -250,10 +301,24 @@ pub async fn handle_delete_dashboard(
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        if !scope.sees_all && scope.branch_id.is_nil() {
+            return Err(DashboardsError::NotFound("Dashboard not found".to_string()));
+        }
 
-        let deleted = diesel::delete(dashboards::table.find(dashboard_id))
+        let deleted = if scope.sees_all {
+            diesel::delete(dashboards::table.filter(dashboards::id.eq(dashboard_id)))
+                .execute(&mut conn)
+                .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?
+        } else {
+            diesel::delete(
+                dashboards::table
+                    .filter(dashboards::id.eq(dashboard_id))
+                    .filter(dashboards::branch_id.eq(scope.branch_id)),
+            )
             .execute(&mut conn)
-            .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
+            .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?
+        };
 
         if deleted == 0 {
             return Err(DashboardsError::NotFound("Dashboard not found".to_string()));
@@ -269,19 +334,27 @@ pub async fn handle_delete_dashboard(
 
 pub async fn handle_get_templates(
     State(state): State<Arc<DashboardsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<Dashboard>>, DashboardsError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| DashboardsError::Database(e.to_string()))?;
-        let branch_id = get_default_bot(&mut conn);
+        let scope = CallerScope::resolve(&mut conn, &headers, &user);
+        if !scope.sees_all && scope.branch_id.is_nil() {
+            return Ok::<Vec<Dashboard>, DashboardsError>(Vec::new());
+        }
 
-        let db_dashboards: Vec<DbDashboard> = dashboards::table
-            .filter(dashboards::branch_id.eq(&branch_id))
+        let mut query = dashboards::table
             .filter(dashboards::is_template.eq(true))
+            .into_boxed();
+        if !scope.sees_all {
+            query = query.filter(dashboards::branch_id.eq(scope.branch_id));
+        }
+        let db_dashboards: Vec<DbDashboard> = query
             .order(dashboards::created_at.desc())
             .load(&mut conn)
             .map_err(|e: diesel::result::Error| DashboardsError::Database(e.to_string()))?;
