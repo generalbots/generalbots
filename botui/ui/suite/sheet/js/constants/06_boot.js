@@ -263,12 +263,17 @@
     // #3210 — reconnect replays one merged `offline_replay` batch (06a).
     var offlineReplay = window.SheetOfflineReplay && typeof window.SheetOfflineReplay.wireSheet === "function"
       ? window.SheetOfflineReplay.wireSheet(docId, SV, gridFn, D) : null;
-    if (SV) {
-      // #3208 — every full load (boot or opening another workbook) shows the
-      // workbook at its current server version, so the cursor is re-seeded.
-      // A reconnect never re-seeds: it reconciles from the op log instead.
+    // #3208 — every full load (boot or opening another workbook) shows the
+    // workbook at its current server version, so the cursor is re-seeded.
+    // A reconnect never re-seeds: it reconciles from the op log instead.
+    // The boot sentinel "current" is an unsaved scratch workbook with no
+    // server session: `/version` and `/ws/sheet/:id` would 404/refuse. Wait
+    // for `loadSheet`/`newSheet` to bind a real id and call this again.
+    var realDoc = !D.isRealSheetId || D.isRealSheetId(docId);
+    if (SV && realDoc) {
       SV.refresh(docId);
     }
+    if (!realDoc) return;
     window.GBCollab.connect({
       app: "sheet",
       docId: docId,

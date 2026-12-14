@@ -70,6 +70,12 @@
       if (!withinBudget(normalized)) return Promise.resolve(null);
       var sheetId = sheetIdFor(ctx);
       if (!sheetId) return Promise.resolve(null);
+      // The unsaved "current" scratch workbook has no server session, so
+      // `/window` 404s; leave it to the original `/api/sheet/range` call,
+      // which serves the scratch workbook in memory.
+      if (typeof D.isRealSheetId === "function" && !D.isRealSheetId(sheetId)) {
+        return Promise.resolve(null);
+      }
       var ws = wsIndexFor(ctx);
       var key = String(sheetId) + "|" + ws + "|" + normalized;
       var prior = cache.get(key);

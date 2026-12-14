@@ -39,11 +39,21 @@ pub(crate) fn save_payload_bytes(req: &SaveRequest) -> u64 {
 }
 
 pub async fn handle_new_sheet(
-    State(_state): State<Arc<SheetState>>,
+    State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
 ) -> Result<Json<Spreadsheet>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
-    Ok(Json(create_new_spreadsheet(&user_id)))
+    let sheet = create_new_spreadsheet(&user_id);
+    // An unsaved workbook has no Drive object yet, so `get_or_load` would
+    // answer 404 for the first `/version`, `/window` and `/range` read and the
+    // collaboration socket could not address it. Register the in-memory
+    // session (tenant-scoped by user id) now; the first write or save
+    // persists the same document.
+    state
+        .sessions
+        .insert(&user_id, &sheet.id, sheet.clone())
+        .await;
+    Ok(Json(sheet))
 }
 
 pub async fn handle_list_sheets(

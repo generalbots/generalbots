@@ -116,7 +116,7 @@
 
   /** Adopts the server version as this browser's cursor (after a full load). */
   function refresh(docId) {
-    if (!docId) return Promise.resolve(0);
+    if (!docId || docId === "current") return Promise.resolve(0);
     return fetch(versionUrl(docId))
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
@@ -133,7 +133,7 @@
 
   /** Reconciles from the op log after a reconnect: missing ops applied once. */
   function reconcile(docId, gridFn) {
-    if (!docId) return Promise.resolve({ ok: false });
+    if (!docId || docId === "current") return Promise.resolve({ ok: false });
     var since = cursor(docId);
     return fetch(opsUrl(docId, since))
       .then(function (r) { return r.ok ? r.json() : null; })

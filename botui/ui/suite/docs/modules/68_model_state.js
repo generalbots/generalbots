@@ -59,6 +59,27 @@
     return "current";
   }
   NS.docId = docId;
+
+  // Server state (model/review/permissions) exists only for a document that
+  // was saved to Drive. `docId()` falls back to the title for an unsaved blank
+  // document, which made the first sync request
+  // `GET /api/docs/Untitled%20Document/collab` and 404. Only the article's
+  // persisted id may address the server.
+  function serverDocId(id) {
+    var target = id || "";
+    if (!target) {
+      var active = article();
+      target = (active && active.dataset && active.dataset.docId) || "";
+      if (target && typeof docsIsBlankDocUnsaved === "function" &&
+          docsIsBlankDocUnsaved(active)) {
+        return "";
+      }
+    }
+    if (!target || target === "current") return "";
+    return target;
+  }
+  NS.serverDocId = serverDocId;
+
   NS.docKey = function (name) { return PREFIX + docId() + ":" + name; };
 
   function readStore(name, fallback) {
@@ -140,8 +161,8 @@
   NS.applyServerModel = applyServerModel;
 
   function pushModel(id) {
-    var targetId = id || docId();
-    if (!targetId || targetId === "current" || !window.DocsCollab) return Promise.resolve(false);
+    var targetId = serverDocId(id);
+    if (!targetId || !window.DocsCollab) return Promise.resolve(false);
     NS.syncing = true;
     return window.DocsCollab.putModel(targetId, NS.version, serverPayload())
       .then(function (data) {
@@ -165,8 +186,8 @@
   NS.pushModel = pushModel;
 
   function syncFromServer(id) {
-    var targetId = id || docId();
-    if (!targetId || targetId === "current" || !window.DocsCollab) return Promise.resolve(false);
+    var targetId = serverDocId(id);
+    if (!targetId || !window.DocsCollab) return Promise.resolve(false);
     return window.DocsCollab.getState(targetId)
       .then(function (data) {
         var model = data && data.model ? data.model : null;
@@ -196,7 +217,7 @@
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(function () {
       pushTimer = null;
-      pushModel(docId());
+      pushModel(serverDocId());
     }, 800);
     return stored;
   };
