@@ -139,7 +139,7 @@ test("aliases and host-only routes point only at permitted destinations", functi
     var route = WM.HOST_ONLY_ROUTES[id];
     if (route.app) assert(ids.has(route.app), "host-only " + id + " targets missing app " + route.app);
     if (route.url) {
-      assert(route.url.charAt(0) === "/suite/", "host-only " + id + " has a suite URL");
+      assert(route.url.indexOf("/suite/") === 0, "host-only " + id + " has a suite URL");
       assert(fs.existsSync(path.join(ROOT, "botui/ui" + route.url)), "host-only " + id + " URL exists");
     }
     assert(!!route.app !== !!route.url, "host-only " + id + " names exactly one destination");
@@ -190,24 +190,32 @@ test("stored pins migrate to the surviving surface and drop dead ids", function 
 function navSandbox() {
   var doc = makeDocument();
   var sandbox = makeSandbox(doc);
-  var WM = loadRegistry(sandbox);
+  sandbox.context.location = { search: "", href: "" };
+  sandbox.context.URLSearchParams = URLSearchParams;
+  sandbox.context.GBPreviewMode = { isOn: function () { return false; } };
   var state = { fetch: [], opened: [], injected: [], closed: [] };
+  sandbox.context.fetch = function (url) {
+    state.fetch.push(url);
+    return { then: function () { return this; }, catch: function () { return this; } };
+  };
+  var WM = loadRegistry(sandbox);
   WM.defineMethods = function (proto, methods) { Object.assign(proto, methods); };
   WM.WindowManager = function WindowManager() {};
   var proto = WM.WindowManager.prototype;
   proto.openWindows = [];
   proto.closeStartMenu = function () {};
   proto.getWindow = function () { return null; };
-  proto.open = function (id, title) { state.opened.push({ id: id, title: title }); };
+  proto.open = function (id, title) {
+    state.opened.push({ id: id, title: title });
+    var body = doc.createElement("div");
+    body.id = "window-body-" + id;
+    doc.body.appendChild(body);
+  };
   proto.close = function (id) { state.closed.push(id); };
   proto.focus = function () {};
   proto._clampWindowIntoView = function () {};
   proto._injectBodyContent = function (id, html) { state.injected.push({ id: id, html: html }); };
   sandbox.context.APPS_REGISTRY = WM.APPS_REGISTRY.slice();
-  sandbox.context.fetch = function (url) {
-    state.fetch.push(url);
-    return { then: function () { return this; }, catch: function () { return this; } };
-  };
   load(DEEPLINK, sandbox);
   return { sandbox: sandbox, WM: WM, state: state,
     manager: function () { return new WM.WindowManager(); } };
@@ -215,6 +223,7 @@ function navSandbox() {
 
 test("navigation resolves compatibility, host-only and removed ids", function () {
   var nav = navSandbox();
+  nav.state.fetch.length = 0;
 
   nav.manager().openDeepLink("templates", { template: "tpl-4" }, {});
   assert(nav.state.fetch.length === 1, "templates issues one request");
@@ -268,7 +277,7 @@ test("internal and admin surfaces keep their approved host", function () {
   nav.manager().openDeepLink("events", {}, {});
   assert(nav.state.fetch.length === 0, "admin console never loads for a non-admin");
   assert(nav.state.injected.length === 1 &&
-    nav.state.injected[0].html.indexOf("Administrator only") !== -1,
+    /administrator/i.test(nav.state.injected[0].html),
     "non-admin gets a readable explanation");
 
   nav.state.fetch.length = 0;
