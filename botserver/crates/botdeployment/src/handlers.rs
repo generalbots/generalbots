@@ -195,6 +195,11 @@ pub async fn deploy_project(
             files: request.files,
         }
     };
+    // #3638 — the name becomes a directory under the temp root and every
+    // `files[].path` is joined below it. Refuse an escaping value up front.
+    if let Err(e) = generated_app.validate() {
+        return Err(DeploymentApiError::ValidationError(e.to_string()));
+    }
 
     let result = router.deploy(config, generated_app).await
         .map_err(|e| DeploymentApiError::DeploymentFailed(e.to_string()))?;

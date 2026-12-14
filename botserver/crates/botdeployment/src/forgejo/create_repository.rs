@@ -190,15 +190,7 @@ impl ForgejoClient {
         std::fs::create_dir_all(&temp_dir)
             .map_err(|e| DeploymentError::GitError(format!("Failed to create temp dir: {}", e)))?;
 
-        for file in &app.files {
-            let file_path = temp_dir.join(&file.path);
-            if let Some(parent) = file_path.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| DeploymentError::GitError(format!("Failed to create parent dir: {}", e)))?;
-            }
-            std::fs::write(&file_path, &file.content)
-                .map_err(|e| DeploymentError::GitError(format!("Failed to write file: {}", e)))?;
-        }
+        app.write_files_to(&temp_dir)?;
 
         // Empty projects (no source files yet, e.g. created from chat) must
         // still produce a valid initial commit: with an empty tree `git
