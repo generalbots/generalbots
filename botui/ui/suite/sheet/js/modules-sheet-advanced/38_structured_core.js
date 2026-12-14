@@ -143,31 +143,32 @@
     return Number.isFinite(n) ? n : null;
   }
 
-  function writeValues(entries, labelKey, labelFallback) {
-    const grid = activeGrid();
-    const keys = [];
-    const refs = [];
-    entries.forEach(function (entry) {
+  function prepareEntries(entries) {
+    const prepared = [];
+    (entries || []).forEach(function (entry) {
+      if (!entry) return;
       const pos = parseRef(entry.ref);
       if (!pos) return;
-      keys.push(pos.row + "," + pos.col);
-      refs.push(entry.ref);
+      prepared.push({
+        entry: entry,
+        key: pos.row + "," + pos.col,
+        value: String(entry.value == null ? "" : entry.value),
+      });
     });
-    if (!keys.length || !grid || !grid.cells) return false;
+    return prepared;
+  }
+
+  function applyGridWrites(grid, prepared, labelKey, labelFallback, bulkStarted) {
+    if (!prepared.length) return;
     const undo = window.SheetUndo;
     const previous = window.__gbSuspendUndo;
     window.__gbSuspendUndo = true;
     try {
-      if (undo && undo.beforeBulk) undo.beforeBulk(t(labelKey, labelFallback), keys);
-      entries.forEach(function (entry, index) {
-        if (index >= refs.length) return;
-        const pos = parseRef(entry.ref);
-        const value = String(entry.value);
-        grid.cells.set(pos.row + "," + pos.col, { value: value });
-        if (window.SheetAPI && window.SheetAPI.updateCell) {
-          const done = window.SheetAPI.updateCell(entry.ref, value);
-          if (done && typeof done.catch === "function") done.catch(function () {   });
-        }
+      if (!bulkStarted && undo && undo.beforeBulk) {
+        undo.beforeBulk(t(labelKey, labelFallback), prepared.map(function (item) { return item.key; }));
+      }
+      prepared.forEach(function (item) {
+        grid.cells.set(item.key, { value: item.value });
       });
       if (undo && undo.recordBulk) undo.recordBulk();
     } finally {
@@ -175,7 +176,84 @@
     }
     grid.lastRenderedRange = null;
     if (grid.requestRange) grid.requestRange();
-    return true;
+  }
+
+  function acceptedWrite(result) {
+    if (!result) return false;
+    if (result.success === true) return true;
+    return result.ok === true && result.success !== false;
+  }
+
+  function writeFailure(result) {
+    if (!result) return t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
+    if (result.error) return String(result.error);
+    if (result.stale) return t("sheet-structured-save-stale", "the workbook changed since this preview was built");
+    if (result.queued) return t("sheet-structured-save-offline", "the workbook is offline and did not accept the edit");
+    return t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
+  }
+
+  // Commit through the normal cell-write path. Nothing is mutated locally until
+  // the workbook acknowledges the write, so a preview or a refused/offline save
+  // can never leave a cell looking saved (#3809).
+  function writeValues(entries, labelKey, labelFallback) {
+    const grid = activeGrid();
+    const prepared = prepareEntries(entries);
+    if (!prepared.length || !grid || !grid.cells) {
+      return { ok: false, changed: 0, error: t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save") };
+    }
+    const writer = window.SheetAPI;
+    if (!writer || typeof writer.updateCell !== "function") {
+      // No workbook writer mounted (offline preview shell): keep the edit
+      // browser-local, the only place this path can still be truthful.
+      applyGridWrites(grid, prepared, labelKey, labelFallback);
+      return { ok: true, changed: prepared.length, local: true };
+    }
+    const undo = window.SheetUndo;
+    const bulkStarted = Boolean(undo && undo.beforeBulk);
+    if (bulkStarted) {
+      // Snapshot the values the user is replacing before the request leaves,
+      // so a collaboration echo cannot turn the undo entry into a no-op.
+      undo.beforeBulk(t(labelKey, labelFallback), prepared.map(function (item) { return item.key; }));
+    }
+    const requests = prepared.map(function (item) {
+      const previous = window.__gbSuspendUndo;
+      window.__gbSuspendUndo = true;
+      let request;
+      try {
+        request = writer.updateCell(item.entry.ref, item.value);
+      } catch (error) {
+        return Promise.resolve({ ok: false, success: false, error: error && error.message ? error.message : String(error) });
+      } finally {
+        window.__gbSuspendUndo = previous;
+      }
+      return Promise.resolve(request).then(function (result) {
+        return result || { ok: false, success: false };
+      }, function (error) {
+        return { ok: false, success: false, error: error && error.message ? error.message : String(error) };
+      });
+    });
+    return Promise.all(requests).then(function (results) {
+      const accepted = [];
+      const rejected = [];
+      results.forEach(function (result, index) {
+        if (acceptedWrite(result)) accepted.push(prepared[index]);
+        else rejected.push({ item: prepared[index], result: result });
+      });
+      if (accepted.length) applyGridWrites(grid, accepted, labelKey, labelFallback, bulkStarted);
+      else if (bulkStarted && undo.cancelBulk) undo.cancelBulk();
+      if (rejected.length) {
+        return {
+          ok: false,
+          success: false,
+          changed: accepted.length,
+          total: prepared.length,
+          partial: accepted.length > 0,
+          failed: rejected.map(function (entry) { return entry.item.entry.ref; }),
+          error: writeFailure(rejected[0].result),
+        };
+      }
+      return { ok: true, success: true, changed: accepted.length, total: prepared.length };
+    });
   }
 
   function writeValue(ref, value, labelKey, labelFallback) {
@@ -288,11 +366,13 @@
     return api;
   }
 
-  function localNote() {
+  function localNote(key, fallback) {
     const note = document.createElement("p");
+    const noteKey = key || "sheet-structured-local-note";
+    const noteFallback = fallback || "Local only — kept in this browser, not saved to the workbook.";
     note.className = "ss-structured-local-note";
-    note.textContent = t("sheet-structured-local-note", "Local only — kept in this browser, not saved to the workbook.");
-    note.setAttribute("data-i18n", "sheet-structured-local-note");
+    note.textContent = t(noteKey, noteFallback);
+    note.setAttribute("data-i18n", noteKey);
     return note;
   }
 

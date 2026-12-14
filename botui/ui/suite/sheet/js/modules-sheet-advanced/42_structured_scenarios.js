@@ -50,15 +50,30 @@
     return found ? found.value : "";
   }
 
-  function applyScenario(entry, dialog) {
+  function applyScenario(entry, dialog, trigger) {
     const entries = entry.values.map(function (item) {
       return { ref: item.ref, value: item.value };
     });
-    S.writeValues(entries, "sheet-structured-scenarios", "Scenarios");
-    const message = t("sheet-structured-scenario-applied", "Scenario {name} applied.", { name: entry.name });
-    if (dialog) dialog.setStatus(message, false);
-    S.notify(message, false);
-    render();
+    return Promise.resolve(S.writeValues(entries, "sheet-structured-scenarios", "Scenarios"))
+      .then(function (result) {
+        if (!result || result.ok !== true) {
+          if (trigger) trigger.disabled = false;
+          const error = result && result.error ? result.error : t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
+          const message = result && result.partial
+            ? t("sheet-structured-partial-applied", "Applied {changed} of {total} changes; {error}. Review the remaining cells.", {
+              changed: String(result.changed), total: String(result.total), error: error,
+            })
+            : t("sheet-structured-apply-failed", "Not applied: {error}. The preview is still available.", { error: error });
+          if (dialog) dialog.setStatus(message, true);
+          S.notify(message, true);
+          return false;
+        }
+        const message = t("sheet-structured-scenario-applied", "Scenario {name} applied.", { name: entry.name });
+        if (dialog) dialog.setStatus(message, false);
+        S.notify(message, false);
+        render();
+        return true;
+      });
   }
 
   function renderComparison(host, scenarios) {
@@ -124,7 +139,11 @@
           label.textContent = entry.name + " (" + entry.values.length + ")";
           row.appendChild(label);
           const recall = button("sheet-structured-scenario-recall", "Apply", "ss-structured-btn");
-          recall.addEventListener("click", function () { applyScenario(entry, dialog); });
+          recall.addEventListener("click", function () {
+            if (recall.disabled) return;
+            recall.disabled = true;
+            applyScenario(entry, dialog, recall);
+          });
           row.appendChild(recall);
           const remove = button("sheet-structured-scenario-delete", "Delete", "ss-structured-btn ss-structured-danger");
           remove.addEventListener("click", function () {
@@ -145,7 +164,10 @@
     closeActive();
     const dialog = S.createDialog("sheet-structured-scenarios", "Scenarios");
     activeDialog = dialog;
-    dialog.body.appendChild(S.localNote());
+    dialog.body.appendChild(S.localNote(
+      "sheet-structured-preview-note",
+      "Preview stays in this browser. Apply changes the workbook.",
+    ));
 
     const form = document.createElement("div");
     form.className = "ss-structured-form";

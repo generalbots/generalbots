@@ -231,7 +231,10 @@
     lastSolution = null;
     const dialog = S.createDialog("sheet-structured-goalseek", "Goal Seek");
     activeDialog = dialog;
-    dialog.body.appendChild(S.localNote());
+    dialog.body.appendChild(S.localNote(
+      "sheet-structured-preview-note",
+      "Preview stays in this browser. Apply changes the workbook.",
+    ));
 
     const form = document.createElement("div");
     form.className = "ss-structured-form";
@@ -294,14 +297,30 @@
       }
     });
     apply.addEventListener("click", function () {
-      if (!lastSolution || !lastSolution.converged) return;
+      if (!lastSolution || !lastSolution.converged || apply.disabled) return;
+      const solution = lastSolution;
       const changing = changingInput.value.trim().toUpperCase();
-      S.writeValue(changing, fmt(lastSolution.value), "sheet-structured-goalseek", "Goal Seek");
-      const message = t("sheet-structured-goalseek-applied", "Wrote {value} to {cell}; undo is available.", {
-        value: fmt(lastSolution.value), cell: changing,
-      });
-      dialog.setStatus(message, false);
-      S.notify(message, false);
+      apply.disabled = true;
+      Promise.resolve(S.writeValue(changing, fmt(solution.value), "sheet-structured-goalseek", "Goal Seek"))
+        .then(function (result) {
+          if (!result || result.ok !== true) {
+            apply.disabled = false;
+            const error = result && result.error ? result.error : t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
+            const message = result && result.partial
+              ? t("sheet-structured-partial-applied", "Applied {changed} of {total} changes; {error}. Review the remaining cells.", {
+                changed: String(result.changed), total: String(result.total), error: error,
+              })
+              : t("sheet-structured-apply-failed", "Not applied: {error}. The preview is still available.", { error: error });
+            dialog.setStatus(message, true);
+            S.notify(message, true);
+            return;
+          }
+          const message = t("sheet-structured-goalseek-applied", "Wrote {value} to {cell}; undo is available.", {
+            value: fmt(solution.value), cell: changing,
+          });
+          dialog.setStatus(message, false);
+          S.notify(message, false);
+        });
     });
     dialog.footer.appendChild(run);
     dialog.footer.appendChild(apply);
