@@ -3,10 +3,13 @@ use super::*;
 #[cfg(feature = "mail")]
 pub async fn list_folders(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
     Path(account_id): Path<String>,
 ) -> Result<Json<ApiResponse<Vec<FolderInfo>>>, EmailError> {
     let account_uuid =
         Uuid::parse_str(&account_id).map_err(|_| EmailError("Invalid account ID".to_string()))?;
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| EmailError("Account not found".to_string()))?;
 
     let (imap_server, imap_port, username, encrypted_password) = {
         let pool = state.pool.clone();
@@ -14,9 +17,12 @@ pub async fn list_folders(
             let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
 
             let result: ImapCredentialsRow = diesel::sql_query(
-                "SELECT imap_server, imap_port, username, password_encrypted FROM user_email_accounts WHERE id = $1 AND is_active = true"
+                "SELECT imap_server, imap_port, username, password_encrypted \
+                 FROM user_email_accounts \
+                 WHERE id = $1 AND user_id = $2 AND is_active = true"
             )
             .bind::<diesel::sql_types::Uuid, _>(account_uuid)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
             .get_result(&mut db_conn)
             .map_err(|e| format!("Account not found: {e}"))?;
 

@@ -33,6 +33,13 @@ pub async fn list_files(
     } else {
         format!("{}/", scoped_key(&prefix, &sub_path).trim_end_matches('/'))
     };
+    // GHSA-p3r3-8r4v-hmp2: a bot-scoped listing must not enumerate another
+    // user's `users/<owner>/` subtree in the shared bucket.
+    if !crate::tenant_access::path_belongs_to_owner(full_prefix.trim_end_matches('/'), &uid)
+        && !is_platform_admin(&state, &user)
+    {
+        return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
+    }
 
     // One LIST carries key + size, so the second, identical listing was pure
     // waste: `list_objects` is just `list_objects_with_metadata` mapped to

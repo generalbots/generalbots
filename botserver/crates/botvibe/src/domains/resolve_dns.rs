@@ -20,7 +20,19 @@ impl ProjectDomains {
         // and needs no TXT round-trip. Mark them verified so the deploy
         // pipeline's TLS stage can proceed (custom domains still require the
         // manual TXT token below).
-        if domain.ends_with(&format!(".{}", crate::publish::published_domain())) {
+        if let Some(label) = domain.strip_suffix(&format!(".{}", crate::publish::published_domain())) {
+            // GHSA-79rf-pwwm-hg8j: verify ownership from the binding's project,
+            // not from the hostname suffix. One label, and it must match.
+            if label.is_empty() || label.contains('.') {
+                return Err("platform subdomain must have exactly one label".to_string());
+            }
+            let project = self.project_row(row.project_id)?;
+            if !label.eq_ignore_ascii_case(&project.name) {
+                return Err(format!(
+                    "platform subdomain '{label}' does not belong to project '{}'",
+                    project.name
+                ));
+            }
             let row_id = row.id;
             diesel::sql_query(
                 "UPDATE project_domains SET verified = true, updated_at = NOW() WHERE id = $1",

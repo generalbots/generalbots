@@ -218,9 +218,18 @@ pub(super) fn resolve_read_source(
         let uid = effective_uid(state, user, user_id);
         let bucket = resolve_bucket(state, bucket, &scope, Some(&uid), None, user)?;
         let prefix = resolve_scope_prefix(&scope, &uid);
+        let key = scoped_key(&prefix, path);
+        // GHSA-p3r3-8r4v-hmp2: `scope=bot` must not make another user's
+        // `users/<owner>/` subtree readable through the shared default bucket.
+        if !crate::tenant_access::path_belongs_to_owner(&key, &caller)
+            && !is_platform_admin(state, user)
+        {
+            warn!("drive read: bot scope addressed another user's tree: {key}");
+            return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
+        }
         return Ok(ReadTarget {
             bucket,
-            key: scoped_key(&prefix, path),
+            key,
         });
     }
 

@@ -362,17 +362,24 @@ pub async fn list_email_accounts_htmx(
 
 pub async fn delete_email_account(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
     Path(account_id): Path<String>,
 ) -> Result<Json<ApiResponse<()>>, EmailError> {
     let account_uuid =
         Uuid::parse_str(&account_id).map_err(|_| EmailError("Invalid account ID".to_string()))?;
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| EmailError("Account not found".to_string()))?;
 
     let pool = state.pool.clone();
     tokio::task::spawn_blocking(move || {
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
 
-        diesel::sql_query("UPDATE user_email_accounts SET is_active = false WHERE id = $1")
+        diesel::sql_query(
+            "UPDATE user_email_accounts SET is_active = false \
+             WHERE id = $1 AND user_id = $2",
+        )
             .bind::<diesel::sql_types::Uuid, _>(account_uuid)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
             .execute(&mut db_conn)
             .map_err(|e| format!("Failed to delete account: {e}"))?;
 

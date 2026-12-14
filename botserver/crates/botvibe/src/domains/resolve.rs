@@ -188,6 +188,28 @@ impl ProjectDomains {
         }
         let project = self.project_row(project_id)?;
         let branch = project.branch_id;
+        // GHSA-79rf-pwwm-hg8j: a platform-managed hostname is only owned by the
+        // project whose slug is its single leftmost label. A suffix match is
+        // not ownership, and `auth.`, `api.` and friends are reserved.
+        if let Some(label) = domain.strip_suffix(&format!(".{}", crate::publish::published_domain())) {
+            const RESERVED_PLATFORM_LABELS: &[&str] = &[
+                "www", "auth", "login", "api", "admin", "app", "cloud", "cdn", "mail",
+                "smtp", "imap", "webmail", "status", "support", "docs", "proxy", "dns",
+            ];
+            if label.is_empty() || label.contains('.') {
+                return Err("platform subdomain must have exactly one label".to_string());
+            }
+            let lower = label.to_ascii_lowercase();
+            if RESERVED_PLATFORM_LABELS.contains(&lower.as_str()) {
+                return Err(format!("'{label}' is a reserved platform label"));
+            }
+            if !lower.eq_ignore_ascii_case(&project.name.to_ascii_lowercase()) {
+                return Err(format!(
+                    "platform subdomain '{label}' does not belong to project '{}'",
+                    project.name
+                ));
+            }
+        }
         // #1288 — bindings for proxy-published projects must never carry a
         // VM container name: apply_route would then dial the project VM's
         // IP (dead upstream for a site served from the proxy websites tree)
@@ -209,6 +231,14 @@ impl ProjectDomains {
         let mut conn = self.conn()?;
         match self.select_by_domain_env(&mut conn, &domain, &env) {
             Ok(row) => {
+                // GHSA-w6fw-jch8-xj6v: an existing (domain, env) binding belongs
+                // to its project. Destination-project admin rights are not
+                // authority over another project's verified hostname.
+                if row.project_id != project_id {
+                    return Err(format!(
+                        "domain '{domain}' is already bound to another project (ownership conflict)"
+                    ));
+                }
                 let row_id = row.id;
                 diesel::sql_query(
                     "UPDATE project_domains SET project_id = $2, container = $3, verify_token = $4, access = $5, allowed_emails = $6, updated_at = NOW() WHERE id = $1",

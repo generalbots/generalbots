@@ -26,6 +26,48 @@ pub async fn revoke_user_sessions(user_id: &str, email: &str, keep: Option<&str>
     if let Some(pool) = SESSION_POOL.get() {
         if let Ok(mut conn) = pool.get() {
             use diesel::RunQueryDsl;
+            // SECURITY (GHSA-557q-7mj9-p25h): deleting the session rows does
+            // not invalidate a cloud JWT that was minted from them. Read the
+            // token list first, blacklist every token's JTI through its
+            // original `exp`, then delete. Opaque suite tokens (no JWT
+            // payload) are covered by the row deletion alone.
+            #[derive(diesel::QueryableByName)]
+            struct TokenRow {
+                #[diesel(sql_type = diesel::sql_types::Text)]
+                token: String,
+            }
+            let doomed: Vec<String> = diesel::sql_query(
+                "SELECT token FROM login_sessions \
+                 WHERE token <> $3 \
+                   AND (($1 <> '' AND user_data->>'user_id' = $1) \
+                     OR ($2 <> '' AND lower(user_data->>'email') = lower($2)))",
+            )
+            .bind::<diesel::sql_types::Text, _>(user_id)
+            .bind::<diesel::sql_types::Text, _>(email.trim())
+            .bind::<diesel::sql_types::Text, _>(keep.unwrap_or(""))
+            .load::<TokenRow>(&mut conn)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|row| row.token)
+            .collect();
+
+            for token in &doomed {
+                if let Some((jti, expires_at)) = jwt_jti_and_expiry(token) {
+                    let entry = botsecurity_auth::blacklist::BlacklistEntry::new(
+                        jti.clone(),
+                        chrono::Utc::now(),
+                        expires_at,
+                    );
+                    if let Err(e) = botsecurity_auth::jwt::revocation::global_blacklist()
+                        .insert(entry)
+                        .await
+                    {
+                        warn!("Could not blacklist revoked JWT {jti}: {e}");
+                    }
+                    botsecurity_auth::jwt::revocation::record_local_revocation(&jti);
+                }
+            }
+
             persisted = diesel::sql_query(
                 "DELETE FROM login_sessions \
                  WHERE token <> $3 \
@@ -43,6 +85,24 @@ pub async fn revoke_user_sessions(user_id: &str, email: &str, keep: Option<&str>
         }
     }
     in_memory.max(persisted)
+}
+
+/// Extracts `(jti, exp)` from a signed JWT without trusting it for identity.
+///
+/// Revocation only ever denies a token, so reading the payload before a
+/// signature check is safe: a forged `jti` merely blacklists an id nobody
+/// holds. Opaque suite tokens have no three-part shape and return `None`.
+fn jwt_jti_and_expiry(token: &str) -> Option<(String, chrono::DateTime<chrono::Utc>)> {
+    use base64::Engine as _;
+    let payload = token.split('.').nth(1)?;
+    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload)
+        .ok()?;
+    let claims: serde_json::Value = serde_json::from_slice(&decoded).ok()?;
+    let jti = claims.get("jti")?.as_str()?.to_string();
+    let exp = claims.get("exp")?.as_i64()?;
+    let expires_at = chrono::DateTime::<chrono::Utc>::from_timestamp(exp, 0)?;
+    Some((jti, expires_at))
 }
 
 #[cfg(test)]

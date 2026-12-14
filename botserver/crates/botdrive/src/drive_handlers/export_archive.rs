@@ -190,6 +190,12 @@ pub async fn export_archive(
         // already carries users/{uid}/; concatenating both produced a prefix
         // that never matched (user-scope folder downloads returned 400).
         let folder_prefix = format!("{}/", scoped_key(&prefix, &folder).trim_end_matches('/'));
+        // GHSA-p3r3-8r4v-hmp2: never export a foreign users/<owner>/ subtree.
+        if !crate::tenant_access::path_belongs_to_owner(folder_prefix.trim_end_matches('/'), &uid)
+            && !is_platform_admin(&state, &user)
+        {
+            return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
+        }
         let keys = drive
             .list_objects(&bucket, Some(&folder_prefix))
             .await
