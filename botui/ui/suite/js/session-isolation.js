@@ -164,15 +164,28 @@
   function identityOf(user) {
     if (!user || typeof user !== "object") return "";
     var id = user.id || user.user_id || user.sub || user.email || "";
+    if (!id) return "";
     var workspace =
       user.workspace_id ||
       user.workspace ||
       user.org_id ||
       user.organization_id ||
-      user.branch_id ||
       "";
-    if (!id) return "";
-    return String(workspace) + "|" + String(id);
+    var branch = user.branch_id || "";
+    // #3665 — a branch is a scope boundary of its own. A workspace-only
+    // tenant keeps the same workspace/org id across a branch switch, so with
+    // the branch folded only as a fallback the marker never moved and the old
+    // branch's drafts and tokens stayed readable. The branch is now a segment
+    // of the marker whenever it is present, without adding one when it is
+    // absent (or it is already the scope), so no-branch tenants keep the
+    // exact `workspace|user` marker they had before.
+    var scope = workspace || branch;
+    var parts = [String(scope)];
+    if (branch && String(branch) !== String(scope)) {
+      parts.push(String(branch));
+    }
+    parts.push(String(id));
+    return parts.join("|");
   }
 
   function currentScope() {
