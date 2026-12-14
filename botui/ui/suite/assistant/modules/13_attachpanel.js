@@ -172,7 +172,7 @@ function renderDocPreview(body, name, html, fileOrInfo, opts) {
         (size ? '<span class="gb-attach-panel-doc-size">' + esc(fmtBytes(size)) + '</span>' : '') +
         '</div>';
     body.innerHTML = metaHtml +
-        '<iframe class="gb-attach-panel-doc-frame" sandbox="allow-same-origin" title="' +
+        '<iframe class="gb-attach-panel-doc-frame" sandbox="allow-scripts allow-forms allow-modals" title="' +
         esc(name) + '"></iframe>' + downloadBar(name, opts);
     var frame = body.querySelector("iframe");
     if (frame) {

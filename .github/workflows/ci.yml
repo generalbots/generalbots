@@ -2192,9 +2192,9 @@ jobs:
           - botlog
           - botbasic_types
           - botproducts
-          # #2540 — the retired /api/sales shims live in botcontacts/botsales;
+          # #2540 — the retired /api/sales shims live in botxrm/botsales;
           # their unit tests must run in CI, not just compile.
-          - botcontacts
+          - botxrm
           - botsales
           # #2389 — IANA/DST timezone helpers and their transition tests live
           # in botsettings; the matrix must actually run them.

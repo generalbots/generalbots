@@ -9,6 +9,8 @@
         var core = ctx.core;
         var API_BASE = ctx.apiBase;
         var LOAD_TIMEOUT_MS = ctx.timeoutMs;
+        var APP_FRAME_SANDBOX = "allow-same-origin allow-scripts allow-forms allow-popups";
+        var REMOTE_FRAME_SANDBOX = "allow-scripts allow-forms allow-popups allow-modals";
         var urlInput = q("browser-url");
 
         function activePage() {
@@ -56,6 +58,7 @@
             var host = pageEl(index);
             var iframe = core.ensureIframe(host);
             if (!host || !iframe) return false;
+            iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
             core.clearNotice(host);
             cancelPage(page);
             var token = page.loadToken;
@@ -223,7 +226,10 @@
                     return;
                 }
                 var iframe = core.ensureIframe(host);
-                if (iframe) iframe.srcdoc = embedKind === "text" ? plainTextDocument(content) : content;
+                if (iframe) {
+                    iframe.setAttribute("sandbox", REMOTE_FRAME_SANDBOX);
+                    iframe.srcdoc = embedKind === "text" ? plainTextDocument(content) : content;
+                }
                 page.embedKind = null;
                 page.title = String(data.title || core.titleFromUrl(url));
                 page.url = String(data.url || url);
@@ -295,7 +301,7 @@
             if (!page || !host) return;
             cancelPage(page);
             var iframe = core.ensureIframe(host);
-            if (iframe) { iframe.removeAttribute("srcdoc"); iframe.src = "about:blank"; }
+            if (iframe) { iframe.setAttribute("sandbox", APP_FRAME_SANDBOX); iframe.removeAttribute("srcdoc"); iframe.src = "about:blank"; }
             core.clearNotice(host);
             page.url = "";
             page.title = t("browser-new-tab", "New Tab");

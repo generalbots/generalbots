@@ -2,7 +2,7 @@
 
 use axum::{
     extract::{Query, State},
-    http::{HeaderMap, StatusCode},
+    http::{header, HeaderMap, StatusCode},
     response::{Html, Response},
     Json,
 };
@@ -145,6 +145,43 @@ pub async fn handle_cloud_sso(
     }))
 }
 
+/// Host of a `Referer` header, reduced like [`request_host`].
+fn referer_host(headers: &HeaderMap) -> Option<String> {
+    let raw = headers.get(header::REFERER)?.to_str().ok()?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    url::Url::parse(raw)
+        .ok()?
+        .host_str()
+        .map(str::to_string)
+}
+
+/// Whether the opaque `gb_*` hop was started by a browser on this site.
+///
+/// GHSA-4632-79jh-vx6g — the opaque branch redeemed any token handed to it and
+/// answered with the credential `Set-Cookie`, so a third-party page (or a
+/// server-side `fetch`) that learned the URL could make the response carry a
+/// brand-new authenticated session. The token is a browser credential and the
+/// cookie only makes sense inside the browser that started the flow, so the hop
+/// now requires a browser-initiated same-site navigation: Chromium and Firefox
+/// label it with `Sec-Fetch-Site` (`same-origin`, `same-site` or `none` for an
+/// address-bar load) and never `cross-site`. A browser that predates the header
+/// is judged by `Referer`, which must name this same host.
+fn same_site_navigation(headers: &HeaderMap) -> bool {
+    match headers
+        .get("sec-fetch-site")
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.trim().to_ascii_lowercase())
+    {
+        Some(value) => matches!(value.as_str(), "same-origin" | "same-site" | "none"),
+        None => match referer_host(headers) {
+            Some(host) => request_host(headers).is_some_and(|request| request == host),
+            None => false,
+        },
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct SuiteSsoQuery {
     pub token: String,
@@ -157,6 +194,9 @@ pub struct SuiteSsoQuery {
 /// claims) or a previously minted opaque `gb_*` Suite token, stores the
 /// suite token in localStorage via HTML+script, then redirects to a clean
 /// URL. Invalid, expired or incomplete credentials are rejected (#2364, #2365).
+/// The opaque branch additionally requires a browser-initiated same-site
+/// navigation (GHSA-4632-79jh-vx6g); the JWT branch is the cloud→tenant path
+/// and stays usable by the redirect that initiates it.
 pub async fn handle_suite_sso(
     State(state): State<Arc<AppState>>,
     Query(query): Query<SuiteSsoQuery>,
@@ -176,6 +216,14 @@ pub async fn handle_suite_sso(
     // not JWTs. Validate those against the directory session store and hand
     // the same token to the suite; never answer the main frame with a 400.
     if parts.len() != 3 {
+        // GHSA-4632-79jh-vx6g — the opaque `gb_*` token is a browser session,
+        // not a bearer credential for arbitrary callers. Reject a cross-site
+        // or non-browser hop before the token is looked up and before any
+        // `Set-Cookie` can leave this handler.
+        if !same_site_navigation(&headers) {
+            log::warn!("suite-sso: opaque token hop rejected: not a same-site navigation");
+            return Ok(redirect_to_login("invalid_token"));
+        }
         if !query.token.starts_with("gb_") {
             return Ok(redirect_to_login("invalid_token"));
         }
