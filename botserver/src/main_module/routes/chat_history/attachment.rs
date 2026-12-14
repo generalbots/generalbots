@@ -206,6 +206,31 @@ pub async fn handle_attachment_preview(
     };
     if !attachment_owner_matches(&owner, &user_uuid, &bot_id, &name) {
         log::warn!("attachment preview denied: object is not owned by the verified caller");
+        // #3644 follow-up — a file staged before owner markers existed has no
+        // trustworthy uploader on Drive. It stays fail-closed (404, so it is
+        // indistinguishable from a missing file); the header lets the chat
+        // surface explain why and ask for a re-upload instead of failing mute.
+        if owner.trim().is_empty() {
+            return Ok(axum::response::Response::builder()
+                .status(StatusCode::NOT_FOUND)
+                .header("X-GB-Attachment-Status", "owner-unrecorded")
+                .header(
+                    axum::http::header::CONTENT_TYPE,
+                    "text/plain; charset=utf-8",
+                )
+                .header(axum::http::header::CACHE_CONTROL, "no-store")
+                .body(axum::body::Body::from(
+                    "This attachment was uploaded before attachment ownership was \
+                     recorded, so it cannot be previewed or downloaded. Upload it \
+                     again to open it.",
+                ))
+                .map_err(|error| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        format!("response: {error}"),
+                    )
+                })?);
+        }
         return Err((StatusCode::NOT_FOUND, "Attachment not found".to_string()));
     }
 

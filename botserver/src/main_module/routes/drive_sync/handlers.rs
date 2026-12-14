@@ -8,7 +8,7 @@ use axum::{
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use serde_json::{json, Value};
 
-use super::*;
+use super::{owner, *};
 
 /// Localized error for the sync surface (#2094). `success` and the absence of a
 /// machine `code` are unchanged; only the human text is translated.
@@ -33,11 +33,7 @@ pub async fn list_jobs(Extension(user): Extension<AuthenticatedUser>) -> Json<Va
             log::warn!("defaulting after error at {}:{}", file!(), line!());
             Default::default()
         },
-        |jobs| {
-            jobs.into_iter()
-                .filter(|job| !owner.is_empty() && job.owner_id == owner)
-                .collect()
-        },
+        |jobs| owner::visible_jobs(jobs, &owner),
     );
     Json(json!({ "success": true, "jobs": jobs }))
 }
@@ -148,7 +144,7 @@ pub async fn update_job(
     let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut jobs = load();
-    let Some(index) = jobs.iter().position(|job| job.id == id) else {
+    let Some(index) = owner::owned_index(&jobs, &id, &owner) else {
         return failed(
             &locale,
             StatusCode::NOT_FOUND,
@@ -156,15 +152,6 @@ pub async fn update_job(
             &[("id", id.as_str())],
         );
     };
-    // #3630 — a job belongs to the caller that created it.
-    if jobs[index].owner_id.is_empty() || jobs[index].owner_id != owner {
-        return failed(
-            &locale,
-            StatusCode::NOT_FOUND,
-            "error-drive-sync-job-not-found",
-            &[("id", id.as_str())],
-        );
-    }
     let local = match clean_dir(
         &locale,
         &input.local_path,
@@ -222,11 +209,9 @@ pub async fn delete_job(
     let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut jobs = load();
-    let before = jobs.len();
     // #3630 — never delete another caller's job, and never a legacy job that
     // has no owner (nobody can prove ownership of it).
-    jobs.retain(|job| job.id != id || job.owner_id.is_empty() || job.owner_id != owner);
-    if jobs.len() == before {
+    if !owner::remove_owned(&mut jobs, &id, &owner) {
         return failed(
             &locale,
             StatusCode::NOT_FOUND,
@@ -289,16 +274,14 @@ pub async fn list_conflicts(
     let for_scan = locale.clone();
     let joined = tokio::task::spawn_blocking(move || -> Result<Vec<SyncConflict>, String> {
         let jobs = load();
-        let job = jobs
-            .iter()
-            .find(|job| job.id == id && !job.owner_id.is_empty() && job.owner_id == owner)
-            .ok_or_else(|| {
-                botcore::i18n::t_args(
-                    &for_scan,
-                    "error-drive-sync-job-not-found",
-                    &[("id", id.as_str())],
-                )
-            })?;
+        let Some(index) = owner::owned_index(&jobs, &id, &owner) else {
+            return Err(botcore::i18n::t_args(
+                &for_scan,
+                "error-drive-sync-job-not-found",
+                &[("id", id.as_str())],
+            ));
+        };
+        let job = &jobs[index];
         let local = clean_dir(
             &for_scan,
             &job.local_path,

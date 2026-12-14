@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use std::{path::PathBuf, sync::Once, time::Duration};
 
 mod handlers;
+mod owner;
 mod path_guard;
 mod rsync_engine;
 
@@ -155,10 +156,9 @@ fn run_job_blocking(
         botcore::i18n::t_args(locale, "error-drive-sync-job-not-found", &[("id", id)])
     })?;
     // #3630 — only the owner may run a job, and a legacy job without an owner
-    // is never run at all (the scheduler passes `None`).
-    let job_owner = jobs[index].owner_id.clone();
-    let allowed = !job_owner.is_empty() && owner.is_none_or(|caller| caller == job_owner);
-    if !allowed {
+    // is never run at all (the scheduler passes `None`). `owner::runnable_by`
+    // is the one gate shared with the other mutating paths.
+    if !owner::runnable_by(&jobs[index], owner) {
         return Err(botcore::i18n::t_args(
             locale,
             "error-drive-sync-job-not-found",
@@ -185,16 +185,9 @@ fn resolve_blocking(
     resolution: &str,
 ) -> Result<SyncJob, String> {
     let mut jobs = load();
-    let index = jobs.iter().position(|job| job.id == id).ok_or_else(|| {
+    let index = owner::owned_index(&jobs, id, owner).ok_or_else(|| {
         botcore::i18n::t_args(locale, "error-drive-sync-job-not-found", &[("id", id)])
     })?;
-    if jobs[index].owner_id.is_empty() || jobs[index].owner_id != owner {
-        return Err(botcore::i18n::t_args(
-            locale,
-            "error-drive-sync-job-not-found",
-            &[("id", id)],
-        ));
-    }
     let mut job = jobs[index].clone();
     let local = clean_dir(
         locale,
@@ -256,10 +249,7 @@ fn resolve_blocking(
 }
 
 fn status_snapshot(owner: &str) -> Value {
-    let jobs: Vec<SyncJob> = load()
-        .into_iter()
-        .filter(|job| !owner.is_empty() && job.owner_id == owner)
-        .collect();
+    let jobs = owner::visible_jobs(load(), owner);
     let syncing = jobs
         .iter()
         .filter(|job| job.last_status == "syncing")

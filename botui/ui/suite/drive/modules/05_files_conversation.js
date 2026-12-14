@@ -221,7 +221,12 @@ async function downloadDriveAttachment(name) {
         if (token) headers.Authorization = "Bearer " + token;
         var response = await fetch("/api/chat/attachments/preview?download=1&bot=" +
             encodeURIComponent(driveParityBot()) + "&name=" + encodeURIComponent(name), { headers: headers });
-        if (!response.ok) throw new Error("HTTP " + response.status);
+        if (!response.ok) {
+            var error = new Error("HTTP " + response.status);
+            error.ownerUnrecorded =
+                response.headers.get("X-GB-Attachment-Status") === "owner-unrecorded";
+            throw error;
+        }
         var blob = await response.blob();
         if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
             await window.GBShared.saveBlob(blob, name);
@@ -236,7 +241,10 @@ async function downloadDriveAttachment(name) {
             URL.revokeObjectURL(url);
         }
     } catch (err) {
-        showNotification(driveParityT("chat-parity-attach-download-failed", "Could not download the attachment.") +
+        var prefix = (err && err.ownerUnrecorded)
+            ? driveParityT("chat-attachment-owner-unrecorded", "This file was uploaded before attachment ownership was recorded, so it cannot be previewed or downloaded. Upload it again to open it.")
+            : driveParityT("chat-parity-attach-download-failed", "Could not download the attachment.");
+        showNotification(prefix +
             " " + (err && err.message ? err.message : ""), "error");
     }
 }

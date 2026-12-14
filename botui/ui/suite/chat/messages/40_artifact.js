@@ -136,7 +136,12 @@ function toggleUserAttachmentPreview(chip, name) {
   var headers = token ? { Authorization: "Bearer " + token } : {};
   fetch(userAttachmentPreviewUrl(name), { headers: headers, credentials: "same-origin" })
     .then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) {
+        var error = new Error("HTTP " + res.status);
+        error.ownerUnrecorded =
+          res.headers.get("X-GB-Attachment-Status") === "owner-unrecorded";
+        throw error;
+      }
       return res.blob();
     })
     .then(function (blob) {
@@ -145,11 +150,17 @@ function toggleUserAttachmentPreview(chip, name) {
       box.dataset.blobUrl = blobUrl;
       frame.src = blobUrl;
     })
-    .catch(function () {
+    .catch(function (error) {
       if (!box.isConnected) return;
       var note = document.createElement("div");
       note.className = "gb-attachment-inline-note";
-      note.textContent = (typeof gbT === "function") ? gbT("chat-preview-load-failed", "Could not load the preview.") : "Could not load the preview.";
+      var key = error && error.ownerUnrecorded
+        ? "chat-attachment-owner-unrecorded"
+        : "chat-preview-load-failed";
+      var fallback = error && error.ownerUnrecorded
+        ? "This file was uploaded before attachment ownership was recorded, so it cannot be previewed or downloaded. Upload it again to open it."
+        : "Could not load the preview.";
+      note.textContent = (typeof gbT === "function") ? gbT(key, fallback) : fallback;
       body.appendChild(note);
     });
 }

@@ -81,7 +81,12 @@
     if (state.controller) opts.signal = state.controller.signal;
     return fetch(url, opts).then(function (response) {
       if (!alive(gen)) throw new Error("closed");
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) {
+        var error = new Error("HTTP " + response.status);
+        error.ownerUnrecorded =
+          response.headers.get("X-GB-Attachment-Status") === "owner-unrecorded";
+        throw error;
+      }
       return response;
     });
   }
@@ -196,11 +201,16 @@
     frame.src = url.split("#")[0] + "#toolbar=0";
     body.appendChild(frame);
   }
-  function showMeta(body, item) {
+  function ownerUnrecordedNote(error) {
+    return error && error.ownerUnrecorded
+      ? gbT("chat-attachment-owner-unrecorded", "This file was uploaded before attachment ownership was recorded, so it cannot be previewed or downloaded. Upload it again to open it.")
+      : "";
+  }
+  function showMeta(body, item, noteText) {
     metaBar(body, item);
-    var note = item.blobUrl
+    var note = noteText || (item.blobUrl
       ? gbT("chat-preview-load-failed", "Could not load the preview.")
-      : gbT("chat-parity-attach-unavailable", "Content unavailable - use Download to open this file.");
+      : gbT("chat-parity-attach-unavailable", "Content unavailable - use Download to open this file."));
     body.appendChild(el("div", "gb-parity-attach-panel-note", note));
   }
 
@@ -218,7 +228,9 @@
         .then(function (blob) {
           if (alive(gen)) showImage(body, trackUrl(URL.createObjectURL(blob)), name);
         })
-        .catch(function () { if (alive(gen)) showMeta(body, item); })
+        .catch(function (error) {
+          if (alive(gen)) showMeta(body, item, ownerUnrecordedNote(error));
+        })
         .then(function () { if (alive(gen)) setStatus(""); });
       return;
     }
@@ -232,14 +244,18 @@
         fetch(item.blobUrl, { signal: state.controller ? state.controller.signal : undefined })
           .then(function (response) { return response.text(); })
           .then(function (text) { if (alive(gen)) showPre(body, item, text); })
-          .catch(function () { if (alive(gen)) showMeta(body, item); })
+          .catch(function (error) {
+          if (alive(gen)) showMeta(body, item, ownerUnrecordedNote(error));
+        })
           .then(function () { if (alive(gen)) setStatus(""); });
         return;
       }
       guardedFetch(previewUrl(name, item, false), {}, gen)
         .then(function (response) { return response.text(); })
         .then(function (text) { if (alive(gen)) showPre(body, item, text); })
-        .catch(function () { if (alive(gen)) showMeta(body, item); })
+        .catch(function (error) {
+          if (alive(gen)) showMeta(body, item, ownerUnrecordedNote(error));
+        })
         .then(function () { if (alive(gen)) setStatus(""); });
       return;
     }
@@ -261,7 +277,9 @@
             if (alive(gen)) showPre(body, item, text);
           });
         })
-        .catch(function () { if (alive(gen)) showMeta(body, item); })
+        .catch(function (error) {
+          if (alive(gen)) showMeta(body, item, ownerUnrecordedNote(error));
+        })
         .then(function () { if (alive(gen)) setStatus(""); });
       return;
     }
@@ -291,9 +309,12 @@
       .then(function (blob) {
         if (alive(gen)) triggerDownload(trackUrl(URL.createObjectURL(blob)), item.name);
       })
-      .catch(function () {
+      .catch(function (error) {
         if (alive(gen)) {
-          setStatus(gbT("chat-parity-attach-download-failed", "Could not download the attachment."));
+          setStatus(
+            ownerUnrecordedNote(error) ||
+              gbT("chat-parity-attach-download-failed", "Could not download the attachment.")
+          );
         }
       })
       .then(function () { if (alive(gen)) setStatus(""); });

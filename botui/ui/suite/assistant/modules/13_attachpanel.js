@@ -140,7 +140,12 @@ function loadServerPreview(body, name, fileOrInfo, opts) {
     fetch(url, {
         headers: token ? { "Authorization": "Bearer " + token } : {}
     }).then(function (r) {
-        if (!r.ok) { throw new Error("HTTP " + r.status); }
+        if (!r.ok) {
+            var error = new Error("HTTP " + r.status);
+            error.ownerUnrecorded =
+                r.headers.get("X-GB-Attachment-Status") === "owner-unrecorded";
+            throw error;
+        }
         var ct = r.headers.get("content-type") || "";
         if (ct.indexOf("text/html") >= 0) {
             return r.text().then(function (html) {
@@ -157,8 +162,16 @@ function loadServerPreview(body, name, fileOrInfo, opts) {
         });
     }).then(function () {
         bindDownloadButtons(body, name, opts);
-    }).catch(function () {
+    }).catch(function (error) {
         showMeta(body, name, fileOrInfo, opts);
+        if (error && error.ownerUnrecorded) {
+            var note = document.createElement("div");
+            note.className = "gb-attach-panel-note";
+            note.textContent = (typeof window.gbT === "function")
+                ? window.gbT("chat-attachment-owner-unrecorded", "This file was uploaded before attachment ownership was recorded, so it cannot be previewed or downloaded. Upload it again to open it.")
+                : "This file was uploaded before attachment ownership was recorded. Upload it again to open it.";
+            body.appendChild(note);
+        }
     });
 }
 
