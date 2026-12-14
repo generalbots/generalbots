@@ -110,7 +110,7 @@ mod allowlist_tests {
     #[cfg(not(target_os = "windows"))]
     #[test]
     fn builds_only_allowlisted_commands() {
-        for program in ["node", "npm", "npx"] {
+        for program in ["git", "cat", "ls", "tail"] {
             let command = prepare_command(
                 program,
                 &["--version".to_string()],
@@ -142,6 +142,6 @@ mod allowlist_tests {
     #[test]
     fn rejects_shell_metacharacters_in_arguments() {
         let args = vec!["ok".to_string(), "; rm -rf /".to_string()];
-        assert!(prepare_command("node", &args, std::path::Path::new("/tmp")).is_err());
+        assert!(prepare_command("git", &args, std::path::Path::new("/tmp")).is_err());
     }
 }

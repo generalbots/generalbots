@@ -351,22 +351,18 @@ pub(super) async fn main() -> std::io::Result<()> {
                             // `gb_` secret created via the settings UI resolves
                             // to its owning user + scopes, so keys work against
                             // the API without a login session.
-                            if let Some((user_id, scopes)) =
+                            if let Some((user_id, _scopes)) =
                                 botsettings::settings_credentials::resolve_api_key(
                                     &session_pool,
                                     token,
                                 )
                             {
-                                let mut roles = Vec::new();
-                                if scopes
-                                    .as_array()
-                                    .map(|a| a.iter().any(|s| s.as_str() == Some("admin")))
-                                    .unwrap_or(false)
-                                {
-                                    roles.push("admin".to_string());
-                                } else {
-                                    roles.push("user".to_string());
-                                }
+                                // SECURITY (GHSA-9rfj-5v5f-43xh): a personal
+                                // API key is low-privilege. Its stored scope text
+                                // must never become an interactive `admin` role;
+                                // elevated work requires a real login session
+                                // whose roles are derived from membership.
+                                let roles = vec!["user".to_string()];
                                 return Some(botsecurity_core::SessionCacheEntry {
                                     user_id: user_id.to_string(),
                                     email: String::new(),

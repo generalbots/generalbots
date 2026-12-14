@@ -4,6 +4,7 @@ use super::*;
 /// `auto_tasks` row (the row's script path resolved through the repository).
 pub async fn get_item_source(
     State(api): State<Arc<AutoTaskApi>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(item_id): Path<String>,
 ) -> Json<ItemSourceResponse> {
     let item_id_for_fail = item_id.clone();
@@ -53,6 +54,9 @@ pub async fn get_item_source(
             _ => return fail("This item has no recorded source path", "not found".to_string()),
         }
     };
+    if let Err(reason) = authorize_bot(&api, &user, row_bot_id, false).await {
+        return fail("Not authorized to read this bot", reason);
+    }
     let sources = match api.state().source_ops() {
         Some(sources) => sources,
         None => return fail("No source repository for this bot", "git sources unavailable".to_string()),
@@ -106,6 +110,7 @@ pub async fn get_item_source(
 /// that owns the repository, so a row action can open one in the editor.
 pub async fn list_sources(
     State(api): State<Arc<AutoTaskApi>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Query(query): Query<BotQuery>,
 ) -> Json<SourceListResponse> {
     let bot_id = canonical_bot_id(query.bot_id.clone());
@@ -118,6 +123,9 @@ pub async fn list_sources(
             error: Some(error),
         })
     };
+    if let Err(reason) = authorize_bot(&api, &user, bot_id, false).await {
+        return fail("Not authorized to read this bot", reason);
+    }
     let sources = match api.state().source_ops() {
         Some(sources) => sources,
         None => return fail("No source repository for this bot", "git sources unavailable".to_string()),
@@ -142,10 +150,14 @@ pub async fn list_sources(
 /// its schema instead of embedding DDL in the tool script.
 pub async fn attach_tables(
     State(api): State<Arc<AutoTaskApi>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<AttachTablesRequest>,
 ) -> Json<SourceResponse> {
     const FILE: &str = "tables.bas";
     let bot_id = canonical_bot_id(req.bot_id.clone());
+    if let Err(reason) = authorize_bot(&api, &user, bot_id, true).await {
+        return fail(FILE, "Not authorized to edit this bot", &reason);
+    }
     let sources = match api.state().source_ops() {
         Some(sources) => sources,
         None => return fail(FILE, "No source repository for this bot", "git sources unavailable"),

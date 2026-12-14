@@ -400,20 +400,27 @@ pub fn resolve_api_key(
     Some((row.user_id, row.scopes))
 }
 
+/// Scopes a self-service key may carry.
+///
+/// SECURITY (GHSA-9rfj-5v5f-43xh): a personal key is low-privilege by
+/// definition. `admin`, `superadmin` and any future unknown value are dropped
+/// instead of being stored verbatim; the authorization layer must never turn
+/// caller-controlled text into an interactive role.
+const SELF_SERVICE_SCOPES: &[&str] = &["user"];
+
 /// Parses a comma-separated scope string into a JSON array.
 /// Falls back to the default `["user"]` scope.
 fn parse_scopes(raw: Option<&str>) -> serde_json::Value {
-    let scopes: Vec<String> = raw
+    let mut scopes: Vec<String> = raw
         .map(|s| {
             s.split(',')
-                .map(|p| p.trim().to_string())
-                .filter(|p| !p.is_empty())
+                .map(|p| p.trim().to_ascii_lowercase())
+                .filter(|p| SELF_SERVICE_SCOPES.contains(&p.as_str()))
                 .collect()
         })
-        .unwrap_or_else(Vec::new);
+        .unwrap_or_default();
     if scopes.is_empty() {
-        serde_json::json!(["user"])
-    } else {
-        serde_json::Value::Array(scopes.into_iter().map(serde_json::Value::String).collect())
+        scopes.push("user".to_string());
     }
+    serde_json::Value::Array(scopes.into_iter().map(serde_json::Value::String).collect())
 }

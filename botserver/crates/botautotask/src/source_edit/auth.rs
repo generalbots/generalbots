@@ -1,0 +1,59 @@
+//! Caller authorization for AutoTask source operations (GHSA-79mq-3mpf-q8p6).
+//!
+//! `PUT /api/autotask/source` used to accept a caller-selected `bot_id` with no
+//! membership check, so any authenticated user could commit a `start.bas` into
+//! another tenant's bot and have it executed on the next chat connection. Every
+//! read, edit and rephrase now resolves the bot's organization server-side and
+//! requires the caller to be a member of it; writes additionally require an
+//! owner or admin role. A platform/global admin may still operate across
+//! tenants.
+
+use super::*;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
+
+/// Returns `Ok(())` only when `user` may read (`write == false`) or edit the
+/// sources of `bot_id`.
+pub(super) async fn authorize_bot(
+    api: &AutoTaskApi,
+    user: &AuthenticatedUser,
+    bot_id: Uuid,
+    write: bool,
+) -> Result<(), String> {
+    if user.is_admin() || user.is_super_admin() {
+        return Ok(());
+    }
+    let pool = api.state().db_pool().clone();
+    let user_id = user.user_id;
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|e| format!("DB connection error: {e}"))?;
+        #[derive(diesel::QueryableByName)]
+        struct RoleRow {
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            role: String,
+        }
+        let roles: Vec<RoleRow> = diesel::sql_query(
+            "SELECT uo.role AS role FROM bots b \
+             JOIN user_organizations uo ON uo.org_id = b.org_id \
+             WHERE b.id = $1 AND uo.user_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(bot_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .load(&mut conn)
+        .map_err(|e| format!("membership lookup failed: {e}"))?;
+        if roles.is_empty() {
+            return Err("caller is not a member of the bot's organization".to_string());
+        }
+        if write
+            && !roles
+                .iter()
+                .any(|row| matches!(row.role.as_str(), "owner" | "admin"))
+        {
+            return Err("editing bot sources requires an owner or admin role".to_string());
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("authorization task failed: {e}"))?
+}

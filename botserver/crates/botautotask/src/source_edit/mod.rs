@@ -8,11 +8,12 @@
 //! pull monitor compiles it.
 
 pub(crate) use std::sync::Arc;
-pub(crate) use axum::{extract::Path, extract::Query, extract::State, Json};
+pub(crate) use axum::{extract::Extension, extract::Path, extract::Query, extract::State, Json};
 pub(crate) use diesel::RunQueryDsl;
 pub(crate) use log::{info, warn};
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use uuid::Uuid;
+pub(crate) use botsecurity_auth::auth_api::types::AuthenticatedUser;
 pub(crate) use crate::api::AutoTaskApi;
 pub(crate) use crate::handlers::{canonical_bot_id, err_msg};
 
@@ -110,8 +111,10 @@ mod tests {
     }
 }
 
+mod auth;
 mod fail;
 mod get_item_source;
 
 pub use fail::*;
 pub use get_item_source::*;
+pub(super) use auth::authorize_bot;

@@ -44,7 +44,14 @@ impl ScriptService {
         engine.set_allow_anonymous_fn(true);
         engine.set_allow_looping(true);
 
-        let role = crate::security::user_role::resolve_user_role(&state.conn, user.user_id);
+        // GHSA-x7gf-79ph-f85m — resolve `ROLE` in the target bot's tenant, not
+        // globally: a tenant-A admin must enter a public tenant-B bot as `user`.
+        let role = crate::security::user_role::resolve_user_role_for_bot(
+            &state.conn,
+            user.user_id,
+            user.bot_id,
+            user.org_id,
+        );
 
         let state_for_local = state.clone();
         let runtime: Arc<dyn BasicRuntime> = Arc::new(AppStateBasicRuntime(state));

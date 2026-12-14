@@ -28,6 +28,14 @@ pub(super) fn sh_is_not_allowlisted() {
 }
 
 #[test]
+pub(super) fn interpreters_and_host_orchestrators_are_not_allowlisted() {
+    for cmd in ["node", "npm", "npx", "python", "python3", "cargo", "incus", "caddy",
+                "botserver", "botc", "wsl"] {
+        assert!(!ALLOWED_COMMANDS.contains(cmd), "{cmd} must not run on the host");
+    }
+}
+
+#[test]
 pub(super) fn runs_allowlisted_command() {
     let cwd = std::env::temp_dir();
     let out = run("git", &["--version".to_string()], &cwd, 30);
@@ -38,7 +46,7 @@ pub(super) fn runs_allowlisted_command() {
 
 #[test]
 pub(super) fn allowlist_contains_harness_commands() {
-    for cmd in ["git", "cat", "ls", "tail", "npm", "cargo", "python3"] {
+    for cmd in ["git", "cat", "ls", "tail", "dig", "nslookup"] {
         assert!(ALLOWED_COMMANDS.contains(cmd), "{cmd} must be allowlisted");
     }
 }
@@ -65,31 +73,6 @@ pub(super) fn traversal_in_program_path_is_still_rejected() {
     let cwd = std::env::temp_dir();
     let err = run("/usr/local/../bin/git", &[], &cwd, 5);
     assert!(matches!(err, Err(GuardError::InvalidArgument(_))));
-}
-
-// #1489 — the child must be able to resolve a binary that lives only under
-// `/usr/local/bin` (the npm global prefix), which `confstr(_CS_PATH)` does
-// not cover. `node` is used as the stand-in because it is allowlisted and
-// present on every supported host; the assertion is that PATH reaches the
-// child at all, which is what was broken.
-#[cfg(not(target_os = "windows"))]
-#[test]
-pub(super) fn child_receives_a_path() {
-    let cwd = std::env::temp_dir();
-    let out = run(
-        "node",
-        &["-p".to_string(), "process.env.PATH".to_string()],
-        &cwd,
-        30,
-    );
-    let out = out.expect("node should run");
-    assert_eq!(out.exit_code, Some(0));
-    let reported = out.stdout.trim();
-    assert!(!reported.is_empty(), "child PATH must not be empty");
-    assert_eq!(
-        reported, CHILD_PATH,
-        "child must get the constant guard PATH, not an inherited one"
-    );
 }
 
 #[cfg(not(target_os = "windows"))]

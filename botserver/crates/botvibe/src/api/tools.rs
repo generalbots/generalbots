@@ -322,6 +322,23 @@ pub(crate) async fn execute_tool_direct(
     Json(body): Json<DirectToolRequest>,
 ) -> Response {
     let tool_name = params.name;
+    // SECURITY (GHSA-hw47-fqcr-xc6x): the direct path has no project run,
+    // approval surface or VM boundary. Host-executing tools must go through
+    // the caller-authorized project VM instead; refusing them here closes the
+    // `POST /api/vibe/tools/call?name=shell/run` RCE path before any process
+    // is spawned.
+    if matches!(tool_name.as_str(), "shell/run" | "test/run") {
+        warn!("Vibe direct tool '{tool_name}' refused: host execution requires a project VM run");
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "success": false,
+                "tool": tool_name,
+                "error": "this tool executes commands and is only available through an authorized project run"
+            })),
+        )
+            .into_response();
+    }
     // Audit line: only a short prefix of the user id goes to the log; the
     // full id remains on the call record (on_behalf_of_user) for tracing.
     botlog::safe_info!(

@@ -16,6 +16,7 @@ botlog = { workspace = true }
 botschema = { workspace = true, features = ["autotask"] }
 async-trait = { workspace = true }
 botlib = { workspace = true, features = ["database"] }
+botsecurity-auth = { workspace = true }
 botcore = { workspace = true }
 botbasic_compiler = { workspace = true }
 botbasic_core = { workspace = true }

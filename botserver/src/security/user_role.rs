@@ -122,6 +122,80 @@ pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
 /// derived id finds no groups and every role-gated endpoint 403s even for
 /// real admins. Matching the canonical row by email keeps role resolution
 /// robust to identity-id derivation drift.
+/// Resolves the role a caller may claim **inside one bot's tenant**.
+///
+/// SECURITY (GHSA-x7gf-79ph-f85m): the global resolver returns `admin` for any
+/// admin-named RBAC group, which also holds plain org admins. A public bot in
+/// another tenant used to hand that role straight to `start.bas`, letting an
+/// admin of tenant A run role-gated `USE TOOL`/TOOL_EXEC in tenant B. A caller
+/// is `admin` here only when they are a platform admin (member of the root
+/// org) or an owner/admin of the target bot's own organisation.
+pub fn resolve_user_role_for_bot(
+    pool: &DbPool,
+    user_id: Uuid,
+    bot_id: Uuid,
+    session_org: Option<Uuid>,
+) -> String {
+    if resolve_user_role(pool, user_id) != ROLE_ADMIN {
+        return ROLE_USER.to_string();
+    }
+    let mut conn = match pool.get() {
+        Ok(c) => c,
+        Err(e) => {
+            debug!("resolve_user_role_for_bot: DB pool error for user {user_id}: {e}");
+            return ROLE_USER.to_string();
+        }
+    };
+    #[derive(diesel::QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    let target_org: Option<Uuid> = session_org.or_else(|| {
+        diesel::sql_query("SELECT org_id AS id FROM bots WHERE id = $1 LIMIT 1")
+            .bind::<diesel::sql_types::Uuid, _>(bot_id)
+            .get_result::<IdRow>(&mut conn)
+            .ok()
+            .map(|row| row.id)
+    });
+    let root_org: Option<Uuid> = diesel::sql_query(
+        "SELECT org_id AS id FROM organizations WHERE slug = $1 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Text, _>("default")
+    .get_result::<IdRow>(&mut conn)
+    .ok()
+    .map(|row| row.id);
+
+    #[derive(diesel::QueryableByName)]
+    struct CountRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        count: i64,
+    }
+    let is_tenant_admin = |conn: &mut diesel::PgConnection, org: Uuid| -> bool {
+        diesel::sql_query(
+            "SELECT COUNT(*) AS count FROM user_organizations              WHERE user_id = $1 AND org_id = $2                AND lower(role) IN ('owner', 'admin')",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .get_result::<CountRow>(conn)
+        .map(|row| row.count > 0)
+        .unwrap_or(false)
+    };
+
+    if let Some(root) = root_org {
+        if is_tenant_admin(&mut conn, root) {
+            return ROLE_ADMIN.to_string();
+        }
+    }
+    if let Some(org) = target_org {
+        if is_tenant_admin(&mut conn, org) {
+            return ROLE_ADMIN.to_string();
+        }
+    }
+    debug!("resolve_user_role_for_bot: user {user_id} is not admin of bot {bot_id}'s organisation");
+    ROLE_USER.to_string()
+}
+
 pub fn resolve_user_role_with_email(pool: &DbPool, user_id: Uuid, email: Option<&str>) -> String {
     if resolve_user_role(pool, user_id) == ROLE_ADMIN {
         return ROLE_ADMIN.to_string();
