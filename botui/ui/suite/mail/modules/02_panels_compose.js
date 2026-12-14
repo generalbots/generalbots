@@ -272,82 +272,21 @@
     input.click();
   }
 
+  // #3830 — the insert form lives inside the composer dialog (02e module).
+  // GBModal.prompt appended its backdrop to document.body, behind the modal
+  // dialog, so the field could not be reached by mouse or touch.
   function insertLink() {
-    var modal = window.GBModal;
-    if (!modal || typeof modal.prompt !== "function") {
-      return;
+    if (window.GBMailInsertDialog && typeof window.GBMailInsertDialog.open === "function") {
+      return window.GBMailInsertDialog.open("link");
     }
-    var selection = window.getSelection();
-    var savedRange = null;
-    if (selection && selection.rangeCount) {
-      savedRange = selection.getRangeAt(0).cloneRange();
-    }
-    modal.prompt("Enter URL:", "https://", "Insert link", function (url) {
-      if (!url) {
-        return;
-      }
-      var sel = window.getSelection();
-      var range = savedRange;
-      if (!range && sel && sel.rangeCount) {
-        range = sel.getRangeAt(0).cloneRange();
-      }
-      if (!range) {
-        return;
-      }
-      var a = document.createElement("a");
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      if (range.collapsed) {
-        a.textContent = url;
-        range.insertNode(a);
-      } else {
-        try {
-          range.surroundContents(a);
-        } catch (e) {
-          var contents = range.extractContents();
-          a.appendChild(contents);
-          range.insertNode(a);
-        }
-      }
-      var body = document.getElementById("compose-body");
-      if (body) {
-        body.focus();
-      }
-    });
+    return false;
   }
 
   function insertImage() {
-    var modal = window.GBModal;
-    if (!modal || typeof modal.prompt !== "function") {
-      return;
+    if (window.GBMailInsertDialog && typeof window.GBMailInsertDialog.open === "function") {
+      return window.GBMailInsertDialog.open("image");
     }
-    var selection = window.getSelection();
-    var savedRange = null;
-    if (selection && selection.rangeCount) {
-      savedRange = selection.getRangeAt(0).cloneRange();
-    }
-    modal.prompt("Enter image URL:", "https://", "Insert image", function (url) {
-      if (!url) {
-        return;
-      }
-      var sel = window.getSelection();
-      var range = savedRange;
-      if (!range && sel && sel.rangeCount) {
-        range = sel.getRangeAt(0).cloneRange();
-      }
-      if (!range) {
-        return;
-      }
-      var img = document.createElement("img");
-      img.src = url;
-      img.style.maxWidth = "100%";
-      range.insertNode(img);
-      var body = document.getElementById("compose-body");
-      if (body) {
-        body.focus();
-      }
-    });
+    return false;
   }
 
   function saveDraft() {
