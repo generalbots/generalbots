@@ -113,7 +113,7 @@ impl ProjectImportService {
         let headers: Vec<String> = match csv_reader.headers() {
             Ok(headers) => headers
                 .iter()
-                .map(|header| normalise_header(header.as_str()))
+                .map(normalise_header)
                 .collect(),
             Err(_) => return Err("Failed to parse the CSV header row".to_string()),
         };
