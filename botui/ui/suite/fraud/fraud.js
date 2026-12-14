@@ -4,22 +4,33 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("fraud");
 const API_BASE = '/api/fraud';
 const state = { transactions: [], rules: [], blocklist: [], reports: [], events: [] };
 
-document.querySelectorAll('.tab').forEach(tab => {
+// #3673 — several app windows share one document. Resolve the window that
+// owns an element so tab and modal work never reaches into a sibling window.
+function appScope(el) {
+  return (el && el.closest &&
+    (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+}
+
+const fraudRoot = appScope(document.currentScript);
+
+fraudRoot.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    fraudRoot.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    fraudRoot.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     tab.classList.add('active');
-    document.getElementById(`panel-${tab.dataset.tab}`).classList.add('active');
+    const panel = fraudRoot.querySelector(`#panel-${tab.dataset.tab}`);
+    if (panel) panel.classList.add('active');
   });
 });
 
-document.querySelectorAll('[data-close]').forEach(btn => {
+fraudRoot.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.getElementById(btn.dataset.close).classList.remove('active');
+    const modal = fraudRoot.querySelector(`#${btn.dataset.close}`);
+    if (modal) modal.classList.remove('active');
   });
 });
 
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
+fraudRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.classList.remove('active');
   });

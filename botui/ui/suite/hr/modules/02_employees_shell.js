@@ -1,10 +1,35 @@
 
 (function (app) {
 'use strict';
-const { fetchApi, nameParts, esc, openModal, closeModal, showFeedback } = app;
+const { fetchApi, nameParts, esc, openModal, closeModal, showFeedback,
+  hrTr: tr, normalizeCycle, configuredCycle, cycleFromPerformance, cycleLabel,
+  sourceTimeFromResults, formatSourceTime } = app;
+
+// #3673 — several app windows share one document. Resolve the window that
+// owns this module so tab work never reaches into a sibling window.
+function appScope(el) {
+return (el && el.closest &&
+(el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+}
+
+const moduleRoot = appScope(document.currentScript);
 
 let currentTab = 'employees';
 let employeesData = [];
+
+// #3676 — the header used to declare a fixed cycle and stamp `new Date()` as
+// the data time on every load. Keep the last authorized snapshot here so a
+// failed/partial refresh can keep showing its real source time instead of the
+// local clock or an empty dashboard.
+const statsState = {
+  hasData: false,
+  cycle: null,
+  sourceUpdatedAt: null,
+  lastRefreshAt: null,
+  values: null,
+  status: 'idle'
+};
+let statsLoadTicket = 0;
 
 const loadPayroll = (...args) => app.loadPayroll(...args);
 const loadBenefits = (...args) => app.loadBenefits(...args);
@@ -46,13 +71,14 @@ if (exp) { showFeedback('Payslip export not available', 'error'); return; }
 }
 
 function initTabs() {
-document.querySelectorAll('.tab').forEach(tab => {
+moduleRoot.querySelectorAll('.tab').forEach(tab => {
 tab.addEventListener('click', () => {
-document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+moduleRoot.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+moduleRoot.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
 tab.classList.add('active');
 const tabName = tab.dataset.tab;
-document.getElementById('panel-' + tabName).classList.add('active');
+const panel = moduleRoot.querySelector('#panel-' + tabName);
+if (panel) panel.classList.add('active');
 currentTab = tabName;
 loadTab(tabName);
 });
@@ -79,26 +105,131 @@ document.getElementById('startReviewBtn').addEventListener('click', startReview)
 document.getElementById('addCourseBtn').addEventListener('click', addCourse);
 }
 
+function setSyncStatus(state, message) {
+  const root = document.querySelector('[data-gb-app="hr"]');
+  const marker = state === 'fresh' ? '' : state === 'partial' ? 'partial-error' :
+    state === 'denied' ? 'permission' : state;
+  if (root) {
+    if (marker) root.setAttribute('data-gb-state', marker);
+    else root.removeAttribute('data-gb-state');
+  }
+  const status = document.getElementById('hrSyncStatus');
+  if (status) {
+    status.textContent = message || '';
+    status.hidden = !message;
+    if (state) status.setAttribute('data-state', state);
+    else status.removeAttribute('data-state');
+  }
+  if (message && window.GBAppLifecycle && typeof window.GBAppLifecycle.announce === 'function') {
+    try { window.GBAppLifecycle.announce(message); } catch (e) {}
+  }
+}
+
+function renderCycle(cycle) {
+  const el = document.getElementById('hrCycle');
+  if (!el) return;
+  el.textContent = cycleLabel(cycle);
+  const range = cycle && [cycle.start_date, cycle.end_date].filter(Boolean).join(' – ');
+  if (range) el.setAttribute('title', range);
+  else el.removeAttribute('title');
+}
+
+function renderStats(values) {
+  const cells = { headcount: 'hr-stat-headcount', onLeave: 'hr-stat-leave',
+    openReqs: 'hr-stat-reqs', pendingReviews: 'hr-stat-reviews',
+    turnover: 'hr-stat-turnover' };
+  Object.keys(cells).forEach(key => {
+    const el = document.getElementById(cells[key]);
+    if (el && values[key] !== undefined && values[key] !== null) el.textContent = values[key];
+  });
+  const open = document.getElementById('hrOpenPositions');
+  if (open && values.openReqs !== undefined && values.openReqs !== null) open.textContent = values.openReqs;
+}
+
+function renderFreshness() {
+  const updated = document.getElementById('hrUpdated');
+  if (updated) updated.textContent = formatSourceTime(statsState.sourceUpdatedAt);
+  const refreshed = document.getElementById('hrRefreshed');
+  if (refreshed) refreshed.textContent = formatSourceTime(statsState.lastRefreshAt);
+}
+
+function statsStatus(failures, total, hasData) {
+  if (!failures.length) return { status: 'fresh', message: '' };
+  const denied = failures.some(f => {
+    const code = f.reason && (f.reason.status || String(f.reason.message || '').match(/\b(401|403)\b/)?.[1]);
+    return String(code) === '401' || String(code) === '403';
+  });
+  if (denied) {
+    return { status: 'denied', message: hasData
+      ? tr('hr-sync-denied-data', 'Access denied — showing the last authorized data.')
+      : tr('hr-sync-denied', 'Access denied — HR data requires an authorized role.') };
+  }
+  if (failures.length === total) {
+    return { status: hasData ? 'stale' : 'error', message: hasData
+      ? tr('hr-sync-stale', 'Stale — refresh failed; showing the last loaded data.')
+      : tr('hr-sync-error', 'Unavailable — HR data could not be loaded.') };
+  }
+  return { status: 'partial', message: tr('hr-sync-partial',
+    'Partial — some HR data could not be loaded; totals may be incomplete.') };
+}
+
 async function loadStats() {
+  const ticket = ++statsLoadTicket;
+  let results;
   try {
-    const [emp, rec, perf] = await Promise.allSettled([
-      fetchApi('/employees'), fetchApi('/recruitment'), fetchApi('/performance')
+    results = await Promise.allSettled([
+      app.fetchApi('/employees'), app.fetchApi('/recruitment'), app.fetchApi('/performance')
     ]);
-    const emps = emp.status === 'fulfilled' ? (emp.value.items || []) : [];
-    const recs = rec.status === 'fulfilled' ? (rec.value.items || []) : [];
-    const cycles = perf.status === 'fulfilled' ? (perf.value.review_cycles || []) : [];
-    const openReqs = recs.filter(r => (r.status || '') === 'open').length;
-    const onLeave = emps.filter(e => (e.status || '') === 'on_leave').length;
-    const pendingReviews = cycles.filter(c => (c.status || '') === 'active').reduce((s, c) => s + ((c.total || 0) - (c.completed || 0)), 0);
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('hr-stat-headcount', emps.length);
-    set('hr-stat-leave', onLeave);
-    set('hr-stat-reqs', openReqs);
-    set('hr-stat-reviews', pendingReviews);
-    set('hr-stat-turnover', emps.length ? ((emps.filter(e => (e.status || '') === 'terminated').length / emps.length) * 100).toFixed(0) + '%' : '0%');
-    set('hrOpenPositions', openReqs);
-    set('hrUpdated', gbFormatDateTime(new Date()));
-  } catch (e) {   }
+  } catch (e) {
+    results = [{ status: 'rejected', reason: e }, { status: 'rejected', reason: e },
+      { status: 'rejected', reason: e }];
+  }
+  if (ticket !== statsLoadTicket) return;
+
+  const [emp, rec, perf] = results;
+  const failures = results.filter(r => r && r.status === 'rejected');
+  const next = Object.assign({}, statsState.values || {});
+  if (emp.status === 'fulfilled') {
+    const emps = (emp.value && emp.value.items) || [];
+    next.headcount = emps.length;
+    next.onLeave = emps.filter(e => (e.status || '') === 'on_leave').length;
+    next.turnover = emps.length
+      ? ((emps.filter(e => (e.status || '') === 'terminated').length / emps.length) * 100).toFixed(0) + '%'
+      : '0%';
+  }
+  if (rec.status === 'fulfilled') {
+    const recs = (rec.value && rec.value.items) || [];
+    next.openReqs = recs.filter(r => (r.status || '') === 'open').length;
+  }
+
+  // Declared cycle: explicit deployment configuration or the active cycle the
+  // scoped /performance response returns for this branch.
+  let cycle = configuredCycle();
+  if (!cycle && perf.status === 'fulfilled') cycle = cycleFromPerformance(perf.value);
+  if (!cycle && perf.status !== 'fulfilled') cycle = statsState.cycle;
+  if (perf.status === 'fulfilled') {
+    const cycles = (perf.value && perf.value.review_cycles) || [];
+    const selected = cycle && cycle.id
+      ? cycles.find(c => String(c && c.id) === String(cycle.id)) : null;
+    const total = Number((selected || cycle || {}).total);
+    const completed = Number((selected || cycle || {}).completed);
+    next.pendingReviews = Number.isFinite(total) && Number.isFinite(completed)
+      ? Math.max(0, total - completed) : null;
+  }
+
+  const sourceUpdatedAt = failures.length && statsState.sourceUpdatedAt !== null
+    ? statsState.sourceUpdatedAt : sourceTimeFromResults(results);
+  const hasData = statsState.hasData || failures.length < results.length;
+  const state = statsStatus(failures, results.length, hasData);
+  Object.assign(statsState, {
+    values: next, cycle: cycle || null, sourceUpdatedAt: sourceUpdatedAt,
+    lastRefreshAt: failures.length ? statsState.lastRefreshAt : new Date(),
+    hasData: hasData, status: state.status
+  });
+  renderStats(next);
+  renderCycle(statsState.cycle);
+  renderFreshness();
+  setSyncStatus(state.status, state.message);
 }
 
 async function loadTab(tab) {
@@ -245,6 +376,7 @@ Object.assign(app, {
   initTabs,
   initEvents,
   loadStats,
+  statsState,
   loadTab,
   loadEmployees,
   renderEmployees,

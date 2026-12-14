@@ -16,6 +16,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   };
   var TABS = { ocr: true, objects: true, damage: true, plates: true };
 
+  // #3673 — several app windows share one document. Resolve the window that
+  // owns an element so tab work never reaches into a sibling window.
+  function appScope(el) {
+    return (el && el.closest &&
+      (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+  }
+
+  var bootRoot = appScope(document.currentScript);
+
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -356,10 +365,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
   }
 
-  document.querySelectorAll(".tab").forEach(function (tab) {
+  bootRoot.querySelectorAll(".tab").forEach(function (tab) {
     tab.addEventListener("click", function () {
       if (!TABS[tab.dataset.tab]) return;
-      document.querySelectorAll(".tab").forEach(function (other) {
+      bootRoot.querySelectorAll(".tab").forEach(function (other) {
         other.classList.remove("active");
         other.setAttribute("aria-selected", "false");
       });
