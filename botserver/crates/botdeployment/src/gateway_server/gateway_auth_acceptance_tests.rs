@@ -58,6 +58,35 @@ fn configured_key_is_accepted() {
     assert!(validate_deploy_key(&headers_with_key(KEY), &state).is_ok());
 }
 
+#[test]
+fn only_an_exact_key_matches_any_configured_key() {
+    // #3624 — the compare is constant-time, but the acceptance rule must stay
+    // exact: prefixes, suffixes, a same-length substitution and a case change
+    // all fail, and a second configured key is still accepted.
+    let mut state = state_with_key(KEY);
+    state
+        .deploy_keys
+        .push("secondValidKey0000000000000000000".to_string());
+    for wrong in [
+        &KEY[..KEY.len() - 1],
+        "aB3dE7gH1jK4mN8pQ2rS6tV9xZ5cF0wM",
+        "aB3dE7gH1jK4mN8pQ2rS6tV9xZ5cF0wL-extra",
+        "AB3DE7GH1JK4MN8PQ2RS6TV9XZ5CF0WL",
+        "",
+    ] {
+        assert_eq!(
+            validate_deploy_key(&headers_with_key(wrong), &state),
+            Err(StatusCode::UNAUTHORIZED),
+            "wrong key must be rejected: {wrong}"
+        );
+    }
+    assert!(validate_deploy_key(
+        &headers_with_key("secondValidKey0000000000000000000"),
+        &state
+    )
+    .is_ok());
+}
+
 #[tokio::test]
 async fn rotation_is_refused_with_501_and_unauthenticated_stays_401() {
     let state = Arc::new(state_with_key(KEY));

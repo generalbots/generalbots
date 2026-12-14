@@ -22,7 +22,14 @@ pub(super) fn validate_deploy_key(headers: &HeaderMap, state: &GatewayState) -> 
         .get("X-Deploy-Key")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    if state.deploy_keys.contains(&key.to_string()) {
+    // #3624 — String equality short-circuits on the first differing byte, so
+    // a remote caller could recover the key byte by byte from response timing.
+    // Compare every configured key in constant time and do not stop at the
+    // first match: the matching index is not secret either.
+    let matched = state.deploy_keys.iter().fold(false, |matched, expected| {
+        matched | botsecurity_core::constant_time::eq_str(expected, key)
+    });
+    if matched {
         Ok(())
     } else {
         log::warn!("Invalid deploy key attempted");
