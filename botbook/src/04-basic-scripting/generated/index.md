@@ -93,7 +93,7 @@ match (a name that only starts a longer registration).
 | `ADD SUGGESTION` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD SUGGESTION "probe"` | verified |
 | `ADD SWITCHER` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD SWITCHER "probe", "probe"` | verified |
 | `ADD_SUGGESTION_TOOL` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD_SUGGESTION_TOOL "probe", "probe"` | verified |
-| `AGGREGATE` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:261` | `AGGREGATE 1 , 1 , 1` | verified |
+| `AGGREGATE` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:273` | `AGGREGATE 1 , 1 , 1` | verified |
 | `BOOK` | syntax | 5 | `feature = "calendar"` | `botserver/crates/botbasic_comms/src/keywords/book/book_keyword.rs:7` | `BOOK 1 , 1 , 1 , 1 , 1` | verified |
 | `BROADCAST` | syntax | 2 | `core` | `botserver/crates/botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs:191` | `BROADCAST 1 TO 1` | verified |
 | `CLEAR HEADERS` | syntax | 0 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:64` | `CLEAR HEADERS` | verified |
@@ -109,7 +109,7 @@ match (a name that only starts a longer registration).
 | `CREATE SITE` | syntax | 3 | `feature = "drive"` | `botserver/crates/botbasic_system/src/keywords/create_site/llm_impl/create_site_keyword.rs:8` | `CREATE SITE 1 , 1 , 1` | verified |
 | `CREATE TASK` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `CREATE TASK "probe"` | verified |
 | `DELEGATE TO` | syntax | 1 | `feature = "chat"` | `botserver/crates/botbasic_comms/src/keywords/add_bot/list_bots_keyword.rs:138` | `DELEGATE TO 1` | verified |
-| `DELETE` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:9` | `DELETE 1 , 1` | verified |
+| `DELETE` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:18` | `DELETE 1 , 1` | verified |
 | `DELETE FILE` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/trap_or_raise.rs:161` | `DELETE FILE 1` | verified |
 | `DELETE HTTP` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:50` | `DELETE HTTP 1` | verified |
 | `DESCRIBE IMAGE` | syntax | 1 | `feature = "multimodal"` | `botserver/crates/botbasic_ai/src/keywords/multimodal/register_multimodal_keywords.rs:48` | `DESCRIBE IMAGE 1` | verified |
@@ -119,8 +119,8 @@ match (a name that only starts a longer registration).
 | `ESCALATE` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/chatbot_handoff.rs:184` | `ESCALATE 1 PRIORITY 1` | verified |
 | `EXIT FOR` | syntax | 0 | `core` | `botserver/crates/botbasic_core/src/keywords/for_next.rs:8` | `EXIT FOR` | verified |
 | `EXTRACT` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_extract_keyword.rs:8` | `EXTRACT 1 , 1` | verified |
-| `FILL` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:201` | `FILL 1 , 1` | verified |
-| `FILTER` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:241` | `FILTER 1 , 1` | verified |
+| `FILL` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:213` | `FILL 1 , 1` | verified |
+| `FILTER` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:253` | `FILTER 1 , 1` | verified |
 | `FIND` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/find.rs:114` | `FIND 1 , 1` | verified |
 | `FIRST` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/first.rs:6` | `FIRST 1` | verified |
 | `FOR EACH` | syntax | 4 | `core` | `botserver/crates/botbasic_core/src/keywords/for_next.rs:15` | `FOR EACH probe IN 1 let __binding_probe = 1; NEXT probe` | verified |
@@ -128,6 +128,7 @@ match (a name that only starts a longer registration).
 | `GENERATE PDF` | syntax | 3 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/pdf.rs:52` | `GENERATE PDF 1 , 1 , 1` | verified |
 | `GET` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/get/register_get_keyword.rs:93` | `GET 1` | verified |
 | `GET BOT MEMORY` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `GET BOT MEMORY "probe"` | verified |
+| `GET REFLECTION INSIGHTS` | function | 0 | `core` | `botserver/crates/botbasic_ai/src/keywords/agent_reflection/register_reflection_keywords.rs:137` | `GET REFLECTION INSIGHTS()` | verified |
 | `GET USER MEMORY` | function | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/user_memory.rs:61` | `GET USER MEMORY("probe")` | verified |
 | `GRAPHQL` | syntax | 3 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:95` | `GRAPHQL 1 , 1 , 1` | verified |
 | `GROUP BY` | preprocess-alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` | `GROUP BY 1 , 1` | compile-time-directive |
@@ -136,14 +137,14 @@ match (a name that only starts a longer registration).
 | `INSERT` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/query_table_field.rs:180` | `INSERT 1 , 1` | verified |
 | `INSTR` | function | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:8` | `INSTR("probe", "probe")` | verified |
 | `IS NUMERIC` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:59` | `IS_NUMERIC("probe")` | verified |
-| `JOIN` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:282` | `JOIN 1 , 1 , 1` | verified |
+| `JOIN` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:294` | `JOIN 1 , 1 , 1` | verified |
 | `LAST` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:169` | `LAST("probe")` | verified |
 | `LCASE` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:126` | `LCASE("probe")` | verified |
 | `LEFT` | function | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:168` | `LEFT("probe", "probe")` | verified |
 | `LEN` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:49` | `LEN("probe")` | verified |
 | `LIST` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_copy_keyword.rs:128` | `LIST 1` | verified |
 | `LLM` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/enhanced_llm.rs:13` | `LLM "probe"` | verified |
-| `MAP` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:221` | `MAP 1 , 1` | verified |
+| `MAP` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:233` | `MAP 1 , 1` | verified |
 | `MERGE` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs:242` | `MERGE 1` | verified |
 | `MERGE PDF` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/pdf.rs:129` | `MERGE PDF 1 , 1` | verified |
 | `MOVE` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_copy_keyword.rs:68` | `MOVE 1 , 1` | verified |
@@ -159,6 +160,7 @@ match (a name that only starts a longer registration).
 | `READ` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/trap_or_raise.rs:38` | `READ 1` | verified |
 | `READ TEXT` | syntax | 1 | `feature = "multimodal"` | `botserver/crates/botbasic_ai/src/keywords/multimodal/register_multimodal_keywords.rs:98` | `READ TEXT 1` | verified |
 | `RECALL` | syntax | 1 | `feature = "llm"` | `botserver/crates/botbasic_ai/src/keywords/remember.rs:113` | `RECALL 1` | verified |
+| `REFLECT ON` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/agent_reflection/register_reflection_keywords.rs:72` | `REFLECT ON 1` | verified |
 | `REMEMBER` | syntax | 3 | `feature = "llm"` | `botserver/crates/botbasic_ai/src/keywords/remember.rs:16` | `REMEMBER 1 , 1 , 1` | verified |
 | `REMEMBER USER FACT` | syntax | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/user_memory.rs:81` | `REMEMBER USER FACT 1` | verified |
 | `REPLACE` | function | 3 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:232` | `REPLACE("probe", "probe", "probe")` | verified |
@@ -176,6 +178,7 @@ match (a name that only starts a longer registration).
 | `SET` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/set.rs:14` | `SET 1 , 1 , 1` | verified |
 | `SET ANSWER MODE` | syntax | 1 | `core` | `botserver/src/basic/keywords/set_answer_mode.rs:13` | `SET ANSWER MODE 1` | verified |
 | `SET BOT MEMORY` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/bot_memory.rs:20` | `SET BOT MEMORY 1 , 1` | verified |
+| `SET BOT REFLECTION` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/agent_reflection/register_reflection_keywords.rs:13` | `SET BOT REFLECTION 1` | verified |
 | `SET CONTEXT` | syntax | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/set_context.rs:11` | `SET CONTEXT 1 AS 1` | verified |
 | `SET HEADER` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:9` | `SET HEADER 1 , 1` | verified |
 | `SET SCHEDULE` | directive | 1 | `core` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` | `SET SCHEDULE "probe"` | compile-time-directive |

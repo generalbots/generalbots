@@ -163,9 +163,6 @@ pub mod vibe_agent;
 pub fn get_all_keywords() -> Vec<String> {
     vec![
         "ADD BOT".to_string(),
-        // The bare `BOT REFLECTION` form is not registered. The implemented
-        // surface is `SET BOT REFLECTION`, `REFLECT ON` and
-        // `GET REFLECTION INSIGHTS()`; see `get_unavailable_keywords`.
         "DELEGATE TO".to_string(),
         "ADD MEMBER".to_string(),
         "CREATE DRAFT".to_string(),
@@ -293,6 +290,12 @@ pub fn get_all_keywords() -> Vec<String> {
         "SEND TO".to_string(),
         // Session memory.
         "RECALL".to_string(),
+        // Agent reflection: the bare `BOT REFLECTION` label is not a command
+        // (see `get_unavailable_keywords`); these are the forms that register
+        // in `agent_reflection/register_reflection_keywords.rs`.
+        "SET BOT REFLECTION".to_string(),
+        "REFLECT ON".to_string(),
+        "GET REFLECTION INSIGHTS".to_string(),
         // Perception / media: enough to generate a classify-and-file tool from
         // the catalog alone (no shipped implementation required). The bare
         // `CLASSIFY` text form is deliberately absent: `CLASSIFY IMAGE` shares

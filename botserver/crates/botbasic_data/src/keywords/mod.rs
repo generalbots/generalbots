@@ -58,4 +58,7 @@ pub fn register_data_keywords(
     think_kb::register_think_kb_keyword(state.clone(), user.clone(), engine);
     use_account::register_use_account_keyword(state.clone(), user.clone(), engine);
     use_kb::register_use_kb_keyword(state.clone(), user.clone(), engine);
+    // #3558/#3564 — the module existed but was never called, so GET USER FACTS
+    // and the USER MEMORY statements were advertised yet unreachable.
+    user_memory::register_user_memory_keywords(state.clone(), user.clone(), engine);
 }

@@ -88,6 +88,36 @@ class BasicAvailabilityTest(unittest.TestCase):
             "a name cannot be both advertised and unavailable",
         )
 
+    def test_security_helpers_register_no_rhai_syntax(self) -> None:
+        # The eight `SECURITY …` names are helper functions, not language
+        # operations. This is the registry inspection #3563 asks for: the
+        # module may expose async helpers, but it must not register syntax.
+        path = (basic_parse.CRATES / "botbasic_system" / "src" / "keywords"
+                / "security_protection.rs")
+        source = path.read_text(encoding="utf-8", errors="replace")
+        self.assertIn("pub fn register_security_keywords(", source)
+        self.assertNotIn("register_custom_syntax", source)
+        self.assertNotIn("register_fn(", source)
+
+    def test_mcp_modules_register_no_rhai_syntax(self) -> None:
+        # Client infrastructure is not a BASIC operation (#3565): no connector
+        # module may register a callable verb.
+        base = basic_parse.CRATES / "botbasic_ai" / "src" / "keywords"
+        for module in ("mcp_client", "mcp_directory"):
+            files = sorted((base / module).rglob("*.rs"))
+            self.assertTrue(files, f"{module} has no sources")
+            for path in files:
+                source = path.read_text(encoding="utf-8", errors="replace")
+                self.assertNotIn("register_custom_syntax", source, path.as_posix())
+                self.assertNotIn("register_fn(", source, path.as_posix())
+
+    def test_reflection_registration_is_wired(self) -> None:
+        # #3564: the module declaration alone is not proof; the crate's
+        # registration entry point must call it.
+        path = (basic_parse.CRATES / "botbasic_ai" / "src" / "keywords" / "mod.rs")
+        source = path.read_text(encoding="utf-8", errors="replace")
+        self.assertIn("agent_reflection::register_reflection_keywords", source)
+
 
 if __name__ == "__main__":
     unittest.main()

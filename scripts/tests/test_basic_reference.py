@@ -64,6 +64,17 @@ class BasicReferenceTest(unittest.TestCase):
     def test_issue_3569_on_change_is_unavailable(self) -> None:
         self.assert_unavailable(3569, GROUPS[3569])
 
+    def test_unavailable_names_are_not_runtime_directives(self) -> None:
+        # `ON CHANGE` has a Directive enum arm and a row in the conflict table,
+        # but `preprocess_basic.rs` never inserts it (#3569). The generated
+        # inventory must list only directives the preprocessor consumes.
+        directives = {normalize(entry["name"]) for entry in self.inv["directives"]}
+        self.assertNotIn("ON CHANGE", directives)
+        self.assertNotIn("ON EMAIL FROM", directives)
+        for consumed in ("SET SCHEDULE", "ON EVENT", "ON UPDATE OF", "WEBHOOK",
+                         "USE WEBSITE"):
+            self.assertIn(consumed, directives)
+
     def test_proven_messaging_forms_stay_available(self) -> None:
         self.assertIn("BROADCAST", self.advertised)
         self.assertIn("TRANSFER TO HUMAN", self.advertised)

@@ -67,6 +67,9 @@ const SIGNATURES: &[(&str, &str)] = &[
     ),
     ("SET BOT MEMORY", r#"SET BOT MEMORY "key" = value"#),
     ("GET BOT MEMORY", r#"value = GET BOT MEMORY "key""#),
+    ("SET BOT REFLECTION", r#"SET BOT REFLECTION true"#),
+    ("REFLECT ON", r#"summary = REFLECT ON "session""#),
+    ("GET REFLECTION INSIGHTS", r#"insights = GET REFLECTION INSIGHTS()"#),
     ("SET CONTEXT", r#"SET CONTEXT "key" = value"#),
     ("REMEMBER", r#"REMEMBER "key" = value"#),
     ("RECALL", r#"value = RECALL "key""#),
@@ -225,6 +228,21 @@ mod tests {
     }
 
     #[test]
+    fn reflection_forms_are_taught_but_short_labels_are_not() {
+        // `BOT REFLECTION` is only a label: the registered commands are the
+        // three forms below, so the model must see those and never the label
+        // as a callable verb (#3564).
+        let reference = basic_keyword_reference();
+        assert!(reference.contains("SET BOT REFLECTION true"));
+        assert!(reference.contains("summary = REFLECT ON \"session\""));
+        assert!(reference.contains("insights = GET REFLECTION INSIGHTS()"));
+        assert!(signature_of("BOT REFLECTION").is_none());
+        assert!(signature_of("USER FACTS").is_none());
+        assert!(!taught_as_statement(&reference, "BOT REFLECTION"));
+        assert!(!taught_as_statement(&reference, "USER FACTS"));
+    }
+
+    #[test]
     fn directives_are_not_executable_signatures() {
         // `SET SCHEDULE`, `ON EVENT`, `WEBHOOK`, `ON UPDATE OF` and
         // `USE WEBSITE` are consumed by the compiler; teaching them as runtime
@@ -286,6 +304,21 @@ mod tests {
         }
     }
 
+    /// True when `name` is taught as a statement of its own. A longer
+    /// statement that merely contains the words (e.g. `SET BOT REFLECTION`
+    /// for the retired label `BOT REFLECTION`) is not an alias.
+    fn taught_as_statement(reference: &str, name: &str) -> bool {
+        reference.lines().any(|line| {
+            let line = line.trim_start_matches("- ").trim();
+            line.len() >= name.len()
+                && line[..name.len()].eq_ignore_ascii_case(name)
+                && line[name.len()..]
+                    .chars()
+                    .next()
+                    .map_or(true, |next| next == ' ' || next == '(' || next == '"')
+        })
+    }
+
     #[test]
     fn unavailable_verbs_are_never_advertised() {
         // The catalog is the closed set the model may emit. A verb that has no
@@ -305,7 +338,7 @@ mod tests {
                 "unavailable verb '{name}' must not be in the catalog"
             );
             assert!(
-                !reference.contains(name),
+                !taught_as_statement(&reference, name),
                 "the generator reference advertises unavailable verb '{name}'"
             );
             assert!(
