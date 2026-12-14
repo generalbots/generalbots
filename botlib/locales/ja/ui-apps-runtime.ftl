@@ -989,3 +989,23 @@ collab-undo-deleted = deleted
 collab-undo-element-change = Element change
 sheet-open-failed-kept = 前のブックは開いたままで、変更されていません。要求したファイルを開くには再試行してください。
 sheet-pivot-stale-sheet = このピボットは別のワークシートに属しています。ピボットを閉じて開き直してください。
+
+# Worksheet rename and cell-note dialogs (#3794)
+sheet-tab-rename-title = Rename worksheet
+sheet-tab-rename-prompt = Worksheet name
+sheet-tab-rename-action = Rename
+sheet-tab-rename-empty = Enter a worksheet name.
+sheet-tab-rename-duplicate = A worksheet with that name already exists.
+sheet-tab-rename-error = The worksheet could not be renamed. Try again.
+sheet-tab-rename-offline = You are offline. The worksheet was not renamed.
+sheet-note-add = Add note
+sheet-note-edit = Edit note
+sheet-note-clear = Clear note
+sheet-note-clear-error = The note could not be cleared. Try again.
+sheet-note-comment = Note
+sheet-note-empty = No note on this cell.
+sheet-note-error = The note could not be saved. Try again.
+sheet-note-offline = You are offline. The note was not saved.
+sheet-note-prompt = Note text
+sheet-note-save = Save note
+sheet-note-dialog-title = Note on { $ref }
