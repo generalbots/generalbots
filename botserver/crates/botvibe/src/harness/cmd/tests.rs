@@ -234,3 +234,116 @@ pub(super) fn refuses_npm_on_the_host() {
         "npm must not run on the host: {out:?}"
     );
 }
+
+// GHSA-hw47-fqcr-xc6x — `git config alias.x '!cmd'` persists a shell escape a
+// later `git x` executes, so the `config` subcommand is refused outright (the
+// harness tools only use inert `-c user.name/user.email`).
+#[test]
+pub(super) fn rejects_git_config_subcommand() {
+    let cwd = std::env::temp_dir();
+    let cases: &[&[&str]] = &[
+        &["config", "alias.st", "!id"],
+        &["config", "--global", "core.hooksPath", "/tmp/hooks"],
+        &["-c", "user.name=Bot", "config", "alias.x", "!id"],
+        &["-cuser.name=Bot", "config", "core.pager", "/tmp/pager"],
+    ];
+    for case in cases {
+        let args: Vec<String> = case.iter().map(|arg| (*arg).to_string()).collect();
+        assert!(
+            matches!(
+                prepare_command("git", &args, &cwd),
+                Err(GuardError::InvalidArgument(_))
+            ),
+            "git {case:?} must be rejected"
+        );
+    }
+    // An absolute path to the same binary is refused identically.
+    let config: Vec<String> = ["config", "alias.st", "!id"]
+        .iter()
+        .map(|arg| (*arg).to_string())
+        .collect();
+    assert!(matches!(
+        validate_program_args("/usr/bin/git", &config),
+        Err(GuardError::InvalidArgument(_))
+    ));
+}
+
+// `git -c alias.x='!cmd'` (separate or joined) executes through the alias
+// machinery; the hook/pager/credential keys can spawn a binary just the same.
+// Only the inert identity keys survive.
+#[test]
+pub(super) fn rejects_git_alias_and_hook_config_keys() {
+    let cwd = std::env::temp_dir();
+    let cases: &[&[&str]] = &[
+        &["-c", "alias.st=!sh -c id", "st"],
+        &["-calias.st=!rm -rf /", "st"],
+        &["--config=alias.st=!id", "st"],
+        &["-c", "core.hooksPath=/tmp/hooks", "commit", "-m", "x"],
+        &["-c", "core.pager=/tmp/pager", "log"],
+        &["-c", "credential.helper=/tmp/helper", "fetch"],
+    ];
+    for case in cases {
+        let args: Vec<String> = case.iter().map(|arg| (*arg).to_string()).collect();
+        assert!(
+            matches!(
+                prepare_command("git", &args, &cwd),
+                Err(GuardError::InvalidArgument(_))
+            ),
+            "git {case:?} must be rejected"
+        );
+    }
+}
+
+// `find -fprint*`/`-fls` write attacker-chosen paths (a file-write primitive
+// without a shell metacharacter), so they join `-exec`/`-delete` in the
+// denylist while `-print`/`-ls` stay usable.
+#[test]
+pub(super) fn rejects_find_fprint_and_fls_flags() {
+    let cwd = std::env::temp_dir();
+    for flag in ["-fprint", "-fprint0", "-fprintf", "-fls"] {
+        let args: Vec<String> = [".", flag, "/tmp/find-out"]
+            .iter()
+            .map(|arg| (*arg).to_string())
+            .collect();
+        assert!(
+            matches!(
+                prepare_command("find", &args, &cwd),
+                Err(GuardError::InvalidArgument(_))
+            ),
+            "find {flag} must be rejected"
+        );
+        assert!(matches!(
+            validate_program_args("/usr/bin/find", &args),
+            Err(GuardError::InvalidArgument(_))
+        ));
+    }
+}
+
+#[test]
+pub(super) fn safe_git_and_find_arguments_still_pass() {
+    let cwd = std::env::temp_dir();
+    let safe: &[(&str, &[&str])] = &[
+        ("find", &[".", "-print"]),
+        ("find", &[".", "-ls"]),
+        (
+            "find",
+            &[".", "-maxdepth", "1", "-name", "*.rs", "-type", "f"],
+        ),
+        ("git", &["status", "--porcelain=v1"]),
+        ("git", &["log", "-n5", "--oneline"]),
+        // `-c` after the subcommand is `git commit -c <commit>`, not config.
+        ("git", &["commit", "-c", "HEAD"]),
+        (
+            "git",
+            &["-c", "user.name=Vibe Agent", "commit", "-m", "msg"],
+        ),
+        ("git", &["-cuser.name=Vibe", "commit", "-m", "msg"]),
+    ];
+    for (program, args) in safe {
+        let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+        assert!(
+            prepare_command(program, &owned, &cwd).is_ok(),
+            "{program} {args:?} must remain valid"
+        );
+    }
+}

@@ -37,7 +37,15 @@ pub async fn handle_list_tasks(
 ) -> impl IntoResponse {
     let session_user = match get_user_id_from_headers(&state, &headers) {
         Ok(id) => id,
-        Err(e) => return Json(serde_json::json!({"error": e})).into_response(),
+        // A failed identity lookup is an auth failure, not a successful list
+        // of zero tasks with an error body.
+        Err(_) => {
+            return (
+                axum::http::StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({"error": "authentication required"})),
+            )
+                .into_response()
+        }
     };
 
     let engine = TaskEngine::new(state.clone());
@@ -48,17 +56,15 @@ pub async fn handle_list_tasks(
 
     // `assigned_to=me` resolves to the session's own user id, and the assignee
     // predicate is ANDed with the branch scope inside the engine (#3211).
-    let assignee_filter = match parse_assignee_filter(
-        query.assigned_to.as_deref(),
-        query.assignee_id.as_deref(),
-    ) {
-        AssigneeFilter::Any => None,
-        AssigneeFilter::Me => Some(session_user),
-        AssigneeFilter::Id(id) => Some(id),
-        AssigneeFilter::Invalid => {
-            return bad_request_response("Invalid assignee filter".to_string())
-        }
-    };
+    let assignee_filter =
+        match parse_assignee_filter(query.assigned_to.as_deref(), query.assignee_id.as_deref()) {
+            AssigneeFilter::Any => None,
+            AssigneeFilter::Me => Some(session_user),
+            AssigneeFilter::Id(id) => Some(id),
+            AssigneeFilter::Invalid => {
+                return bad_request_response("Invalid assignee filter".to_string())
+            }
+        };
 
     match engine.list_tasks(Some(branch_id), assignee_filter) {
         Ok(tasks) => Json(serde_json::json!({"tasks": tasks})).into_response(),

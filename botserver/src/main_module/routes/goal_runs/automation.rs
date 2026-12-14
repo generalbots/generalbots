@@ -294,7 +294,8 @@ fn load_scope(
 }
 
 /// Only the key result's owner (falling back to the objective owner) or an
-/// admin may author and bind an automation for it.
+/// admin **of this bot's tenant** may author and bind an automation for it
+/// (GHSA-x7gf-79ph-f85m: an admin of another tenant is a regular user here).
 fn ensure_may_bind(
     state: &Arc<AppState>,
     locale: &Locale,
@@ -304,8 +305,13 @@ fn ensure_may_bind(
     if user == scope.owner_id {
         return Ok(());
     }
-    let role = crate::security::user_role::resolve_user_role(&state.conn, user);
-    if role.eq_ignore_ascii_case("admin") {
+    let role = crate::security::user_role::resolve_user_role_for_bot(
+        &state.conn,
+        user,
+        scope.bot_id,
+        None,
+    );
+    if role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN) {
         return Ok(());
     }
     Err(api_error(

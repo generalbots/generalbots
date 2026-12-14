@@ -4,6 +4,7 @@
 //! JSONB document. #3588 records the request → deploy → rollback provenance
 //! here; #3589 bounds the derived history so it cannot grow forever.
 
+use diesel::RunQueryDsl;
 use uuid::Uuid;
 
 use super::registry::ProjectRegistry;

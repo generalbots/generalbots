@@ -1,6 +1,6 @@
 //! `domains::tests` — split per #1443.
 
-use super::ownership::{platform_label_is_owned, PlatformLabelFacts};
+use super::ownership::{platform_label_is_owned, PlatformLabelFacts, RESERVED_PLATFORM_LABELS};
 use super::*;
 
 #[test]
@@ -191,4 +191,68 @@ fn empty_bot_slug_never_matches() {
     let mut case = bot_case("-test");
     case.bot_slug = "";
     assert!(!case.check());
+}
+
+/// A [`ProjectDomains`] whose pool is never dialed: the cases below all return
+/// before `self.conn()`. r2d2 builds lazily with `build_unchecked`, so no
+/// database — not even a TCP attempt — is involved.
+fn unconnected_domains() -> ProjectDomains {
+    let manager = diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new(
+        "postgres://127.0.0.1:1/nonexistent",
+    );
+    ProjectDomains::new(diesel::r2d2::Pool::builder().build_unchecked(manager))
+}
+
+fn project_named(name: &str) -> ProjectRow {
+    ProjectRow {
+        org_id: Uuid::nil(),
+        branch_id: Uuid::new_v4(),
+        name: name.to_string(),
+        project_type: "apps".to_string(),
+        deploy_target: None,
+    }
+}
+
+/// Reserved platform labels stay unownable even for a project whose own name
+/// normalizes to that label: `require_owned_platform_label` refuses them before
+/// any ownership lookup, so the branch-tagged fast path never runs.
+#[test]
+fn reserved_platform_labels_are_never_owned() {
+    for reserved in ["www", "auth", "api", "admin", "status"] {
+        assert!(
+            RESERVED_PLATFORM_LABELS.contains(&reserved),
+            "{reserved} must stay reserved"
+        );
+    }
+    let domains = unconnected_domains();
+    let api_project = project_named("api");
+    for label in ["www", "api", "Admin"] {
+        let err = domains
+            .require_owned_platform_label(&api_project, label)
+            .expect_err("reserved labels must be rejected");
+        assert!(
+            err.contains("reserved platform label"),
+            "{label} must be refused as reserved, got: {err}"
+        );
+    }
+}
+
+/// The same entry point rejects a non-single-label before touching the DB, and
+/// still accepts the project's own branch-tagged slug/twin without one.
+#[test]
+fn platform_label_entry_point_checks_shape_and_tagged_slug() {
+    let domains = unconnected_domains();
+    let project = project_named("Shop");
+    assert!(domains.require_owned_platform_label(&project, "").is_err());
+    assert!(domains
+        .require_owned_platform_label(&project, "shop.example")
+        .is_err());
+
+    let slug = crate::proxy_sites::site_slug(&project.name, project.branch_id);
+    assert!(domains
+        .require_owned_platform_label(&project, &slug)
+        .is_ok());
+    assert!(domains
+        .require_owned_platform_label(&project, &format!("{slug}-test"))
+        .is_ok());
 }

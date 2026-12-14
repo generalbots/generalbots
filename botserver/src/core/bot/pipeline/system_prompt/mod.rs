@@ -112,7 +112,12 @@ pub(super) fn build(
     #[cfg(not(feature = "sources"))]
     let skills_block = String::new();
     let system_prompt = format!("{system_prompt}{skills_block}");
-    let role = crate::security::user_role::resolve_user_role(&state.conn, user_id);
+    // GHSA-x7gf-79ph-f85m — the catalogue manifest is injected **for the bot
+    // this turn runs on**, so an admin of another tenant enters a public bot as
+    // a regular user and never sees its admin-only commands. The executor
+    // (`api_catalog::command_auth`) applies the same tenant scope.
+    let role =
+        crate::security::user_role::resolve_user_role_for_bot(&state.conn, user_id, bot_uuid, None);
     // #2033 — the REST catalogue is a capability of the deployment, not of the
     // build flavour. A `desktop-local` binary served over the network (the
     // production bot) still answers REST requests, so suppressing the catalogue

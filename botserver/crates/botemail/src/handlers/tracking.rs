@@ -365,6 +365,14 @@ pub async fn get_tracking_status(
     Ok(Json(ApiResponse { success: true, data: Some(record), message: None }))
 }
 
+/// Kept as one string so the offline guard can verify the owner join (#GHSA-r5vx-4997-379x).
+const TRACKING_RECORD_SQL: &str =
+    "SELECT t.tracking_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
+     t.eligible_read_count, t.last_activity_at, t.revoked_at \
+     FROM sent_email_tracking t \
+     JOIN user_email_accounts a ON a.id = t.account_id \
+     WHERE t.tracking_id = $1 AND a.user_id = $2 AND a.is_active = true";
+
 pub(crate) fn get_tracking_record(
     pool: Arc<crate::models::DbPool>,
     user_id: Uuid,
@@ -392,17 +400,11 @@ pub(crate) fn get_tracking_record(
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
         revoked_at: Option<DateTime<Utc>>,
     }
-    let row: Row = diesel::sql_query(
-        "SELECT t.tracking_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
-                t.eligible_read_count, t.last_activity_at, t.revoked_at \
-         FROM sent_email_tracking t \
-         JOIN user_email_accounts a ON a.id = t.account_id \
-         WHERE t.tracking_id = $1 AND a.user_id = $2 AND a.is_active = true",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(tracking_id)
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .get_result(&mut conn)
-    .map_err(|error| format!("Tracking record not found: {error}"))?;
+    let row: Row = diesel::sql_query(TRACKING_RECORD_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result(&mut conn)
+        .map_err(|error| format!("Tracking record not found: {error}"))?;
     Ok(status_from_row(TrackingFacts {
         tracking_id: row.tracking_id,
         to_email: row.to_email,
@@ -562,6 +564,17 @@ pub async fn get_tracking_stats(
     Ok(Json(ApiResponse { success: true, data: Some(stats), message: None }))
 }
 
+/// Kept as one string so the offline guard can verify the owner join (#GHSA-r5vx-4997-379x).
+const TRACKING_STATS_SQL: &str = "SELECT COUNT(*) AS total_sent, \
+                COUNT(*) FILTER (WHERE t.is_read = true) AS total_read, \
+                COALESCE(SUM(t.eligible_read_count), 0) AS total_estimated, \
+                CAST(AVG(EXTRACT(EPOCH FROM (t.read_at - t.sent_at)) / 3600) \
+                    FILTER (WHERE t.is_read = true) AS DOUBLE PRECISION) \
+                    AS avg_time_hours \
+         FROM sent_email_tracking t \
+         JOIN user_email_accounts a ON a.id = t.account_id \
+         WHERE a.user_id = $1 AND a.is_active = true";
+
 fn calculate_tracking_stats(
     pool: Arc<crate::models::DbPool>,
     user_id: Uuid,
@@ -578,20 +591,10 @@ fn calculate_tracking_stats(
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
         avg_time_hours: Option<f64>,
     }
-    let stats: StatsRow = diesel::sql_query(
-        "SELECT COUNT(*) AS total_sent, \
-                COUNT(*) FILTER (WHERE t.is_read = true) AS total_read, \
-                COALESCE(SUM(t.eligible_read_count), 0) AS total_estimated, \
-                CAST(AVG(EXTRACT(EPOCH FROM (t.read_at - t.sent_at)) / 3600) \
-                    FILTER (WHERE t.is_read = true) AS DOUBLE PRECISION) \
-                    AS avg_time_hours \
-         FROM sent_email_tracking t \
-         JOIN user_email_accounts a ON a.id = t.account_id \
-         WHERE a.user_id = $1 AND a.is_active = true",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .get_result(&mut conn)
-    .map_err(|error| format!("Stats query failed: {error}"))?;
+    let stats: StatsRow = diesel::sql_query(TRACKING_STATS_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result(&mut conn)
+        .map_err(|error| format!("Stats query failed: {error}"))?;
     let read_rate = if stats.total_sent > 0 {
         (stats.total_read as f64 / stats.total_sent as f64) * 100.0
     } else {

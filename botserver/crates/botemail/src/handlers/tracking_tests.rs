@@ -29,12 +29,145 @@ const TRACKING_ID: &str = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 #[test]
 fn tracking_list_sql_scopes_to_the_authenticated_user() {
     let sql = tracking_list_sql("");
-    assert!(sql.contains("a.user_id = $1"));
-    assert!(sql.contains("LIMIT $2 OFFSET $3"));
-    assert_eq!(sql.matches("$1").count(), 1);
-    assert_eq!(sql.matches("$2").count(), 1);
-    assert_eq!(sql.matches("$3").count(), 1);
-    assert!(tracking_list_sql(" AND t.is_read = true").contains("t.is_read = true"));
+    assert!(
+        sql.contains("JOIN user_email_accounts a ON a.id = t.account_id"),
+        "listing must join the owning mailbox: {sql}"
+    );
+    assert!(
+        sql.contains("WHERE a.user_id = $1 AND a.is_active = true"),
+        "listing must filter by the authenticated owner: {sql}"
+    );
+    assert_eq!(
+        sql.matches("a.user_id").count(),
+        1,
+        "the owner scope must appear exactly once: {sql}"
+    );
+    let owner_at = sql.find("a.user_id = $1").unwrap_or(usize::MAX);
+    let page_at = sql.find("LIMIT $2 OFFSET $3").unwrap_or(0);
+    assert!(
+        owner_at < page_at,
+        "the owner binds as $1 before the page window ($2/$3): {sql}"
+    );
+    for filter in [
+        "",
+        " AND t.is_read = true",
+        " AND t.is_read = false",
+        " AND t.eligible_read_count = 0 AND t.read_count > 0",
+    ] {
+        let scoped = tracking_list_sql(filter);
+        assert!(
+            scoped.contains("a.user_id = $1"),
+            "filter {filter:?} dropped the owner scope: {scoped}"
+        );
+        assert!(
+            filter.is_empty() || scoped.contains(filter),
+            "filter {filter:?} was not applied: {scoped}"
+        );
+        assert_eq!(
+            scoped.matches("$1").count(),
+            1,
+            "filter {filter:?} rebinds $1: {scoped}"
+        );
+        assert_eq!(
+            scoped.matches("$2").count(),
+            1,
+            "filter {filter:?} rebinds $2: {scoped}"
+        );
+        assert_eq!(
+            scoped.matches("$3").count(),
+            1,
+            "filter {filter:?} rebinds $3: {scoped}"
+        );
+        assert!(
+            !scoped.contains("OR $"),
+            "filter {filter:?} widened the owner scope: {scoped}"
+        );
+    }
+}
+
+#[test]
+fn tracking_list_binds_the_owner_before_the_page_window() {
+    let source = include_str!("tracking.rs");
+    let list = source
+        .split("pub(crate) fn list_tracking_records")
+        .nth(1)
+        .expect("list_tracking_records must exist in tracking.rs");
+    let owner = list
+        .find(".bind::<diesel::sql_types::Uuid, _>(user_id)")
+        .expect("the list query must bind the authenticated user first");
+    let limit = list
+        .find(".bind::<diesel::sql_types::BigInt, _>(limit)")
+        .expect("the list query must bind the page limit second");
+    let offset = list
+        .find(".bind::<diesel::sql_types::BigInt, _>(offset)")
+        .expect("the list query must bind the page offset third");
+    assert!(
+        owner < limit && limit < offset,
+        "binds must stay $1=user, $2=limit, $3=offset"
+    );
+}
+
+#[test]
+fn tracking_record_and_stats_queries_join_the_owner() {
+    let source = include_str!("tracking.rs");
+    assert!(
+        source.contains("diesel::sql_query(TRACKING_RECORD_SQL)"),
+        "the status query must execute the owner-scoped constant"
+    );
+    assert!(
+        source.contains("diesel::sql_query(TRACKING_STATS_SQL)"),
+        "the stats query must execute the owner-scoped constant"
+    );
+    assert!(
+        TRACKING_RECORD_SQL.contains("JOIN user_email_accounts a ON a.id = t.account_id"),
+        "status lookup must join the owning mailbox: {TRACKING_RECORD_SQL}"
+    );
+    assert!(
+        TRACKING_RECORD_SQL
+            .contains("WHERE t.tracking_id = $1 AND a.user_id = $2 AND a.is_active = true"),
+        "status lookup must scope to the authenticated owner: {TRACKING_RECORD_SQL}"
+    );
+    assert!(
+        TRACKING_STATS_SQL.contains("JOIN user_email_accounts a ON a.id = t.account_id"),
+        "stats query must join the owning mailbox: {TRACKING_STATS_SQL}"
+    );
+    assert!(
+        TRACKING_STATS_SQL.contains("WHERE a.user_id = $1 AND a.is_active = true"),
+        "stats query must scope to the authenticated owner: {TRACKING_STATS_SQL}"
+    );
+    for sql in [TRACKING_RECORD_SQL, TRACKING_STATS_SQL] {
+        assert!(
+            !sql.contains("OR $"),
+            "owner scope must not be widened: {sql}"
+        );
+        assert!(
+            !sql.contains("00000000-0000-0000-0000-000000000000"),
+            "owner scope must not fall back to the nil sentinel: {sql}"
+        );
+    }
+}
+
+/// GHSA-r5vx-4997-379x: a caller-scoped query must never regain the
+/// `$1 = nil` / nil-UUID escape hatch that returned every account's rows.
+#[test]
+fn tracking_sql_has_no_nil_sentinel_scope() {
+    let source = include_str!("tracking.rs").to_lowercase();
+    for forbidden in [
+        "or $1",
+        "$1 = nil",
+        "$1 = null",
+        "or a.user_id",
+        "or t.user_id",
+    ] {
+        assert!(
+            !source.contains(forbidden),
+            "tracking.rs must not reintroduce the nil sentinel scope: {forbidden}"
+        );
+    }
+    assert!(
+        !source.contains("or $1 = '00000000-0000-0000-0000-000000000000'"),
+        "tracking.rs must not fall back to the nil UUID sentinel for $1"
+    );
 }
 
 #[test]
