@@ -168,7 +168,7 @@ function dialChatSocket(seq) {
     clearChatConnectTimeout();
     updateConnectionStatus("disconnected");
     if (!ChatState.disconnectNotified) {
-      notify((typeof window.gbT === "function" ? window.gbT("chat-disconnected", "Disconnected from chat server") : "Disconnected from chat server"), "error");
+      notify("Disconnected from chat server", "error", { reconnect: true });
       ChatState.disconnectNotified = true;
     }
     ChatState.reconnectAttempts++;

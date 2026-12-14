@@ -13,7 +13,7 @@ function queueOfflineMessage(payload) {
   if (!Array.isArray(ChatState.offlineQueue)) ChatState.offlineQueue = [];
   ChatState.offlineQueue.push(payload);
   if (ChatState.offlineQueue.length > 50) ChatState.offlineQueue.shift();
-  notify((typeof gbT === "function") ? gbT("chat-reconnecting-queued", "Reconnecting — your message will be sent when the connection is back.") : "Reconnecting — your message will be sent when the connection is back.", "info");
+  notify((typeof gbT === "function") ? gbT("chat-reconnecting-queued", "Reconnecting — your message will be sent when the connection is back.") : "Reconnecting — your message will be sent when the connection is back.", "info", { reconnect: true });
   if (typeof updateConnectionStatus === "function") updateConnectionStatus("connecting");
   if (ChatState.reconnectAttempts >= ChatState.maxReconnectAttempts) {
     ChatState.reconnectAttempts = 0;
@@ -90,7 +90,7 @@ window.gbResendChatPayload = function (originalPayload) {
       }
       if (pending.attempts >= 3) {
         ChatState.pendingSend = null;
-        notify((typeof gbT === "function") ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting") : "Message not delivered — reconnecting", "error");
+        notify((typeof gbT === "function") ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting") : "Message not delivered — reconnecting", "error", { reconnect: true });
         return;
       }
       ChatState.pendingSend = {

@@ -602,7 +602,9 @@ stylesheets.
    exists; the panel asks for sign-in instead of retrying (`chat-websocket_b.js`,
    `showAuthRequired`).
 3. A dropped socket reconnects with backoff; sending again while the strip says
-   `connecting` only queues a retry.
+   `connecting` only queues a retry. The reconnect warning is part of the Chat
+   window: it never becomes a desktop-wide overlay, never covers another app's
+   title-bar controls, and clears itself as soon as the socket is back.
 
 ### Voice Not Working
 

@@ -4,6 +4,28 @@ var CHAT_FRIENDLY_ERRORS = {
   "WebSocket connection failed": "Connection lost. Trying to reconnect...",
 };
 
+/* #3755 — connection state is Chat's own status, not a desktop notification.
+ * These messages used to become a fixed toast in the top-right corner, over
+ * the title bar of whichever window was in front, so a background Chat hid a
+ * Sheet's App actions/Minimize/Fullscreen/Close. They now update the banner
+ * inside the Chat window and never take part in window stacking. */
+var CHAT_RECONNECT_NOTICES = {
+  "Disconnected from chat server": true,
+  "Failed to connect to chat server": true,
+  "WebSocket connection failed": true,
+  "Message not delivered": true,
+  "Message not delivered — reconnecting": true,
+  "Reconnecting — your message will be sent when the connection is back.": true,
+};
+
+function isChatReconnectNotice(message, friendly) {
+  var raw = String(message == null ? "" : message);
+  var text = String(friendly == null ? "" : friendly);
+  return CHAT_RECONNECT_NOTICES[raw] === true ||
+    CHAT_RECONNECT_NOTICES[text] === true ||
+    /reconnect/i.test(raw) || /reconnect/i.test(text);
+}
+
 function chatFriendlyError(message) {
   if (typeof gbT !== "function") return CHAT_FRIENDLY_ERRORS[message] || message;
   if (message === "Disconnected from chat server") return gbT("chat-disconnected-reconnecting", "Chat disconnected. Reconnecting...");
@@ -12,9 +34,23 @@ function chatFriendlyError(message) {
   return CHAT_FRIENDLY_ERRORS[message] || message;
 }
 
-function notify(message, type) {
+function notify(message, type, options) {
   type = type || "info";
   var friendly = chatFriendlyError(message);
+  /* #3755 — the reconnect warning stays in the Chat window. It is a status
+   * band, not a modal/top-layer surface: one element, updated in place, so
+   * repeated attempts never stack toasts over other apps. Producers that
+   * already localized their text pass `{ reconnect: true }`, so the routing
+   * never depends on an English substring. */
+  var reconnect = (options && options.reconnect === true) || isChatReconnectNotice(message, friendly);
+  if (reconnect) {
+    if (showChatReconnectBanner(friendly)) return;
+    /* No Chat window to own the warning: announce it once and keep it out of
+     * window stacking instead of reviving a desktop toast. */
+    if (typeof document !== "undefined" && document && document.body) announceChatStatus(friendly);
+    console.info(friendly);
+    return;
+  }
   if (window.GBAlerts) {
     if (type === "error") {
       window.GBAlerts.warning("Chat", friendly);
@@ -46,6 +82,67 @@ function notifySteering(message) {
   console.info(message);
 }
 
+function chatAppRoot() {
+  if (typeof document === "undefined" || !document) return null;
+  return document.getElementById("chat-app") ||
+    (document.querySelector ? document.querySelector(".chat-layout.gb-app") : null);
+}
+
+function chatReconnectBanner() {
+  var root = chatAppRoot();
+  if (!root) return null;
+  var banner = root.querySelector(".chat-reconnect-banner") ||
+    root.querySelector("#connectionStatus");
+  return banner && root.contains(banner) ? banner : null;
+}
+
+/* The banner is a child of #chat-app, so it scrolls/clips with the Chat
+ * window and can never paint over another window's title bar. Repeated
+ * reconnect attempts reuse the same node instead of stacking notices. */
+function showChatReconnectBanner(message) {
+  var root = chatAppRoot();
+  if (!root) return false;
+  var banner = chatReconnectBanner();
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "chatReconnectBanner";
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    banner.setAttribute("aria-atomic", "true");
+    root.appendChild(banner);
+  }
+  var text = banner.querySelector(".connection-text");
+  if (!text) {
+    text = document.createElement("span");
+    text.className = "connection-text";
+    banner.appendChild(text);
+  }
+  text.textContent = String(message || "");
+  banner.className = "connection-status disconnected chat-reconnect-banner";
+  banner.style.display = "flex";
+  banner.setAttribute("data-gb-connection", "reconnecting");
+  return true;
+}
+
+function hideChatReconnectBanner() {
+  var root = chatAppRoot();
+  if (!root) return;
+  var created = root.querySelectorAll(".chat-reconnect-banner");
+  for (var i = 0; i < created.length; i += 1) {
+    if (created[i].id === "chatReconnectBanner") created[i].remove();
+    else {
+      created[i].classList.remove("chat-reconnect-banner");
+      created[i].style.display = "none";
+    }
+  }
+  var statusEl = root.querySelector("#connectionStatus");
+  if (statusEl) {
+    statusEl.classList.remove("chat-reconnect-banner");
+    statusEl.style.display = "none";
+    statusEl.removeAttribute("data-gb-connection");
+  }
+}
+
 function updateConnectionStatus(status) {
   var statusEl = document.getElementById("connectionStatus");
   if (statusEl) {
@@ -58,6 +155,7 @@ function updateConnectionStatus(status) {
       label = tr("chat-online", "Connected");
       if (statusText) statusText.textContent = label;
       if (statusEl) statusEl.style.display = "none";
+      hideChatReconnectBanner();
       if (window.GBAppLifecycle) {
         GBAppLifecycle.setState(null, label);
       } else {
@@ -157,7 +255,7 @@ function probeBotAccess(done) {
       ChatState.botAccess = "probe_error";
       chatAccessTerminal = "probe";
       if (typeof window.clearBlockedChatTurn === "function") window.clearBlockedChatTurn();
-      if (typeof window.gbRestoreBlockedComposer === "function" && window.gbRestoreBlockedComposer()) notify(chatFriendlyError("Failed to connect to chat server"), "error");
+      if (typeof window.gbRestoreBlockedComposer === "function" && window.gbRestoreBlockedComposer()) notify("Failed to connect to chat server", "error", { reconnect: true });
       console.warn("[WS] bot access probe failed for '" + bot + "':", err);
       done("probe_error");
     });

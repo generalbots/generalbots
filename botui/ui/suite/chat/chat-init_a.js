@@ -251,7 +251,7 @@ function proceedWithChatInit() {
       });
     })
     .catch(function () {
-      notify("Failed to connect to chat server", "error");
+      notify("Failed to connect to chat server", "error", { reconnect: true });
       var retries = Number(window.__gbChatInitRetries || 0);
       if (retries >= 20) return;  
       window.__gbChatInitRetries = retries + 1;
