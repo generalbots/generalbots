@@ -54,6 +54,15 @@ pub fn find_or_create_session_for_bot(
 /// it is bound to the same bot — a Telegram chat id belongs to one bot, so a
 /// binding mismatch means the chat must get a session for the bot the
 /// delivery actually targets.
+/// Deterministic platform identity for a Telegram conversation (#3644). The
+/// session row and the attachment owner marker must derive it the same way.
+pub fn telegram_user_id(chat_id: &str) -> Uuid {
+    Uuid::new_v5(
+        &Uuid::NAMESPACE_OID,
+        format!("telegram:{chat_id}").as_bytes(),
+    )
+}
+
 fn find_or_create_session_scoped(
     state: &Arc<ChannelState>,
     bot_id: Option<Uuid>,
@@ -62,8 +71,7 @@ fn find_or_create_session_scoped(
 ) -> Result<UserSession, Box<dyn std::error::Error + Send + Sync>> {
     let mut conn = state.conn.get()?;
 
-    let telegram_user_uuid =
-        Uuid::new_v5(&Uuid::NAMESPACE_OID, format!("telegram:{}", chat_id).as_bytes());
+    let telegram_user_uuid = telegram_user_id(chat_id);
 
     let telegram_user_id = telegram_user_uuid.to_string();
 
@@ -82,8 +90,8 @@ fn find_or_create_session_scoped(
         diesel::update(
             user_sessions::table.filter(crate::schema::user_sessions::id.eq(session.id)),
         )
-            .set(crate::schema::user_sessions::updated_at.eq(Utc::now()))
-            .execute(&mut conn)?;
+        .set(crate::schema::user_sessions::updated_at.eq(Utc::now()))
+        .execute(&mut conn)?;
         return Ok(session);
     }
 
@@ -123,7 +131,8 @@ fn find_or_create_session_scoped(
 
     botlog::safe_info!(
         "Created new Telegram session {} for chat_id {}",
-        session_uuid, chat_id
+        session_uuid,
+        chat_id
     );
 
     let new_session = user_sessions::table
@@ -148,19 +157,21 @@ struct BotScopeRow {
 /// bot handle, so the row is looked up by bot id or by branch id. Without this
 /// lookup the session stored the handle as its `bot_id` and `Uuid::nil()` as its
 /// `branch_id`, leaving channel work unscoped.
-pub(crate) fn resolve_bot_scope(state: &Arc<ChannelState>, conn: &mut PgConnection) -> (Uuid, Uuid) {
+pub(crate) fn resolve_bot_scope(
+    state: &Arc<ChannelState>,
+    conn: &mut PgConnection,
+) -> (Uuid, Uuid) {
     let handle = (state.get_default_bot)(conn);
 
     if handle.0.is_nil() {
         return (handle.0, Uuid::nil());
     }
 
-    let row = diesel::sql_query(
-        "SELECT id, branch_id FROM bots WHERE id = $1 OR branch_id = $1 LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(handle.0)
-    .get_result::<BotScopeRow>(&mut *conn)
-    .optional();
+    let row =
+        diesel::sql_query("SELECT id, branch_id FROM bots WHERE id = $1 OR branch_id = $1 LIMIT 1")
+            .bind::<diesel::sql_types::Uuid, _>(handle.0)
+            .get_result::<BotScopeRow>(&mut *conn)
+            .optional();
 
     match row {
         Ok(Some(row)) => (row.id, row.branch_id),
@@ -224,11 +235,8 @@ pub async fn route_to_bot(
     let (tx, mut rx) = tokio::sync::mpsc::channel::<BotResponse>(10);
     let handle = (state.stream_response)(user_message, tx);
 
-    let adapter = TelegramAdapter::new(
-        state.conn.clone(),
-        session.bot_id,
-        state.get_config.clone(),
-    );
+    let adapter =
+        TelegramAdapter::new(state.conn.clone(), session.bot_id, state.get_config.clone());
     let chat_id_clone = chat_id.to_string();
 
     tokio::spawn(async move {
@@ -241,34 +249,30 @@ pub async fn route_to_bot(
                 chunk_count += 1;
             }
 
-            if (response.is_complete || chunk_count >= 5)
-                && !accumulated_content.is_empty() {
-                    let tg_response = BotResponse::new(
-                        response.bot_id,
-                        response.session_id,
-                        chat_id_clone.clone(),
-                        accumulated_content.clone(),
-                        "telegram",
-                    );
+            if (response.is_complete || chunk_count >= 5) && !accumulated_content.is_empty() {
+                let tg_response = BotResponse::new(
+                    response.bot_id,
+                    response.session_id,
+                    chat_id_clone.clone(),
+                    accumulated_content.clone(),
+                    "telegram",
+                );
 
-                    if let Err(e) = adapter.send_bot_response(tg_response).await {
-                        log::error!("Failed to send Telegram response: {}", e);
-                    }
-
-                    accumulated_content.clear();
-                    chunk_count = 0;
+                if let Err(e) = adapter.send_bot_response(tg_response).await {
+                    log::error!("Failed to send Telegram response: {}", e);
                 }
+
+                accumulated_content.clear();
+                chunk_count = 0;
+            }
         }
     });
 
     if let Err(e) = handle.await {
         log::error!("Bot processing error: {:?}", e);
 
-        let adapter = TelegramAdapter::new(
-            state.conn.clone(),
-            session.bot_id,
-            state.get_config.clone(),
-        );
+        let adapter =
+            TelegramAdapter::new(state.conn.clone(), session.bot_id, state.get_config.clone());
         let locale = botlib::i18n::locale_from_config(|key| {
             (state.get_config)(&session.bot_id, key, None).ok()
         });
@@ -328,4 +332,17 @@ pub fn route_to_attendant(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::telegram_user_id;
+
+    #[test]
+    fn a_chat_id_always_maps_to_the_same_owner() {
+        let first = telegram_user_id("123456");
+        let second = telegram_user_id("123456");
+        assert_eq!(first, second);
+        assert_ne!(first, telegram_user_id("654321"));
+    }
 }

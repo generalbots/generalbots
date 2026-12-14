@@ -1,10 +1,10 @@
 use crate::adapter::TelegramAdapter;
 use crate::media::message_content;
-use crate::state::ChannelState;
 use crate::session::{
     find_or_create_session_for_bot, resolve_bot_scope, resolve_bot_scope_by_name,
     route_to_attendant, route_to_bot,
 };
+use crate::state::ChannelState;
 use crate::types::{TelegramCallbackQuery, TelegramMessage, TelegramUpdate};
 use crate::webhook_gate::{self, DeliveryAuth};
 
@@ -151,10 +151,7 @@ pub fn configure() -> Router<Arc<ChannelState>> {
     Router::new()
         .route("/webhook/telegram", post(handle_webhook))
         // axum 0.7 path-param syntax (":name"); "{name}" is axum 0.8+.
-        .route(
-            "/webhook/telegram/:bot_name",
-            post(handle_webhook_for_bot),
-        )
+        .route("/webhook/telegram/:bot_name", post(handle_webhook_for_bot))
         .route("/api/telegram/send", post(crate::handlers::send_message))
 }
 
@@ -323,15 +320,14 @@ async fn process_message(
 
     let session = find_or_create_session_for_bot(&state, bot_id, &chat_id, &user_name)?;
 
-    let adapter = TelegramAdapter::new(
-        state.conn.clone(),
-        session.bot_id,
-        state.get_config.clone(),
-    );
+    let adapter =
+        TelegramAdapter::new(state.conn.clone(), session.bot_id, state.get_config.clone());
 
     // Media is fetched into Drive before routing, so the bot receives the
-    // stored path instead of a placeholder.
-    let content = message_content(&state, &adapter, message, session.bot_id).await;
+    // stored path instead of a placeholder. The session owner is the channel
+    // principal that also owns the staged upload (#3644).
+    let owner_id = Some(crate::session::telegram_user_id(&chat_id));
+    let content = message_content(&state, &adapter, message, session.bot_id, owner_id).await;
 
     if content.is_empty() {
         debug!("Empty message content, skipping");
@@ -342,7 +338,9 @@ async fn process_message(
 
     botlog::safe_info!(
         "Processing Telegram message from {} (chat_id={}): {}",
-        user_name, chat_id, preview
+        user_name,
+        chat_id,
+        preview
     );
 
     let assigned_to = session

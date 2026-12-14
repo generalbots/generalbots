@@ -66,6 +66,7 @@ chat-preview = Просмотр
 chat-consent-affected-count = Затрагиваемые записи
 chat-close-preview = Закрыть просмотр
 chat-preview-load-failed = Невозможно загрузить предварительный просмотр.
+chat-attachment-owner-unrecorded = Этот файл был загружен до того, как был записан владелец вложения, поэтому его нельзя просмотреть или скачать. Загрузите его снова, чтобы открыть.
 chat-show-more = Показать больше
 chat-show-less = Показать меньше
 chat-tool = инструмент

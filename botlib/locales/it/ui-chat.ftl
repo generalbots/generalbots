@@ -66,6 +66,7 @@ chat-preview = Anteprima
 chat-consent-affected-count = Record interessati
 chat-close-preview = Chiudi anteprima
 chat-preview-load-failed = Non è stato possibile caricare l'anteprima.
+chat-attachment-owner-unrecorded = Questo file è stato caricato prima che la proprietà dell'allegato fosse registrata, quindi non può essere visualizzato né scaricato. Caricalo di nuovo per aprirlo.
 chat-show-more = Mostra di più
 chat-show-less = Mostra meno
 chat-tool = strumento

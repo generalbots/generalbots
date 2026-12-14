@@ -38,8 +38,10 @@ pub async fn message_content(
     adapter: &TelegramAdapter,
     message: &TelegramMessage,
     bot_id: Uuid,
+    owner_id: Option<Uuid>,
 ) -> String {
-    let locale = botlib::i18n::locale_from_config(|key| (state.get_config)(&bot_id, key, None).ok());
+    let locale =
+        botlib::i18n::locale_from_config(|key| (state.get_config)(&bot_id, key, None).ok());
 
     let Some(media) = select_media(message) else {
         return extract_message_content(&locale, message);
@@ -51,7 +53,7 @@ pub async fn message_content(
         Some(size) if size > MAX_DOWNLOAD_BYTES => Err(format!(
             "larger than the {MAX_DOWNLOAD_BYTES} byte Telegram download limit"
         )),
-        _ => store_media(state, adapter, bot_id, &media).await,
+        _ => store_media(state, adapter, bot_id, owner_id, &media).await,
     };
 
     match stored {
@@ -60,7 +62,10 @@ pub async fn message_content(
             marker(media.kind, &path, caption)
         }
         Err(reason) => {
-            warn!("Telegram {} for bot {bot_id} not stored: {reason}", media.kind);
+            warn!(
+                "Telegram {} for bot {bot_id} not stored: {reason}",
+                media.kind
+            );
             marker(media.kind, &format!("(not stored: {reason})"), caption)
         }
     }
@@ -127,6 +132,7 @@ async fn store_media(
     state: &Arc<ChannelState>,
     adapter: &TelegramAdapter,
     bot_id: Uuid,
+    owner_id: Option<Uuid>,
     media: &InboundMedia,
 ) -> Result<String, String> {
     // Telegram file endpoints are served by a CDN front that occasionally
@@ -179,7 +185,7 @@ async fn store_media(
         .clone()
         .unwrap_or_else(|| "application/octet-stream".to_string());
 
-    (state.put_media)(bot_id, relative_path, bytes, Some(content_type)).await
+    (state.put_media)(bot_id, owner_id, relative_path, bytes, Some(content_type)).await
 }
 
 fn marker(kind: &str, target: &str, caption: &str) -> String {
@@ -235,7 +241,10 @@ mod tests {
         let message = message_with_photo(vec![photo("small", 90), photo("large", 1280)]);
         let selected = select_media(&message);
 
-        assert_eq!(selected.map(|media| media.file_id), Some("large".to_string()));
+        assert_eq!(
+            selected.map(|media| media.file_id),
+            Some("large".to_string())
+        );
     }
 
     #[test]
@@ -245,7 +254,10 @@ mod tests {
         message.text = Some("bom dia".to_string());
 
         assert!(select_media(&message).is_none());
-        assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &message), "bom dia");
+        assert_eq!(
+            extract_message_content(&botlib::i18n::Locale::default(), &message),
+            "bom dia"
+        );
     }
 
     #[test]

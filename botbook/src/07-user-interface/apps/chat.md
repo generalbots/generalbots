@@ -167,6 +167,23 @@ a new browser tab: images, PDFs, text, audio and video use the raw file
 endpoint, while Office documents use the sanitized server-side preview. The
 explicit **Download** button keeps the save-to-disk behavior.
 
+A chat upload is private to the person who staged it. The server writes a
+server-authenticated owner marker beside the item under `inbox/.owners/`; the
+preview and download routes read that marker and answer `404` when it is
+missing, unreadable or belongs to somebody else, so a shared `inbox/` is not a
+name-guessing oracle. Files uploaded before ownership tracking existed have no
+marker and remain fail-closed: the chat says the file predates owner tracking
+and asks for a re-upload instead of showing or downloading it. The same rule
+applies to files older than the marker rollout on messaging channels. Channel
+adapters write the marker for new media using the deterministic channel
+identity of the conversation, so a channel upload is never left unowned by the
+current code; a web caller has a different identity, so a channel-owned item
+stays fail-closed outside that channel principal. There is no safe automatic
+backfill for an older file: neither the Drive object nor the visible
+`[image] inbox/...` message text carries a server-authenticated uploader, and
+inferring one from message content would let a user claim a name they merely
+saw. Re-uploading is the only recovery the UI offers.
+
 **Attach from Drive** opens the Drive picker. Besides browsing, previewing and
 attaching an existing file, the picker header carries an **Upload** control: the
 chosen files are written to the folder the picker is showing through

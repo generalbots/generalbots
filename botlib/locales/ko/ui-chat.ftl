@@ -58,6 +58,7 @@ chat-preview = 미리보기
 chat-consent-affected-count = 영향 받는 레코드
 chat-close-preview = 미리보기 닫기
 chat-preview-load-failed = 미리보기를 불러올 수 없습니다.
+chat-attachment-owner-unrecorded = 이 파일은 첨부 파일 소유자가 기록되기 전에 업로드되었으므로 미리 보기나 다운로드를 할 수 없습니다. 다시 업로드하여 여세요.
 chat-show-more = 더 보기
 chat-show-less = 간단히 보기
 chat-tool = 도구

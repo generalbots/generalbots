@@ -58,6 +58,7 @@ chat-preview = Pré-visualizar
 chat-consent-affected-count = Registros afetados
 chat-close-preview = Fechar pré-visualização
 chat-preview-load-failed = Não foi possível carregar a pré-visualização.
+chat-attachment-owner-unrecorded = Este arquivo foi enviado antes de o proprietário do anexo ser registrado; por segurança, não pode ser visualizado nem baixado. Envie-o novamente para abri-lo.
 chat-show-more = Mostrar mais
 chat-show-less = Mostrar menos
 chat-tool = ferramenta

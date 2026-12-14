@@ -58,6 +58,7 @@ chat-preview = Aperçu
 chat-consent-affected-count = Enregistrements concernés
 chat-close-preview = Fermer l'aperçu
 chat-preview-load-failed = Impossible de charger l'aperçu.
+chat-attachment-owner-unrecorded = Ce fichier a été téléversé avant l’enregistrement du propriétaire de la pièce jointe ; il ne peut donc être ni prévisualisé ni téléchargé. Téléversez-le à nouveau pour l’ouvrir.
 chat-show-more = Afficher plus
 chat-show-less = Afficher moins
 chat-tool = outil

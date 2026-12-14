@@ -65,7 +65,10 @@ fn text_wins_over_every_attachment() {
     update.photo = Some(photo());
     update.document = Some(document());
 
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &update), "olá");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &update),
+        "olá"
+    );
 }
 
 #[test]
@@ -74,7 +77,10 @@ fn caption_is_used_when_the_text_is_absent() {
     update.caption = Some("legenda da foto".to_string());
     update.photo = Some(photo());
 
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &update), "legenda da foto");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &update),
+        "legenda da foto"
+    );
 }
 
 #[test]
@@ -86,18 +92,27 @@ fn an_empty_text_falls_back_to_the_caption() {
     // Pinned: the empty text is returned verbatim, so the caller sees "" and
     // drops the turn instead of routing the caption. Telegram never sends an
     // empty `text`, so this only documents the current branch order.
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &update), "");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &update),
+        ""
+    );
 }
 
 #[test]
 fn each_media_kind_maps_to_its_marker() {
     let mut photo_update = message();
     photo_update.photo = Some(photo());
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &photo_update), "[Photo received]");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &photo_update),
+        "[Photo received]"
+    );
 
     let mut document_update = message();
     document_update.document = Some(document());
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &document_update), "[Document received]");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &document_update),
+        "[Document received]"
+    );
 
     let mut voice_update = message();
     voice_update.voice = Some(TelegramVoice {
@@ -107,7 +122,10 @@ fn each_media_kind_maps_to_its_marker() {
         mime_type: Some("audio/ogg".to_string()),
         file_size: Some(512),
     });
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &voice_update), "[Voice message received]");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &voice_update),
+        "[Voice message received]"
+    );
 
     let mut audio_update = message();
     audio_update.audio = Some(TelegramAudio {
@@ -119,7 +137,10 @@ fn each_media_kind_maps_to_its_marker() {
         mime_type: Some("audio/mpeg".to_string()),
         file_size: Some(4096),
     });
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &audio_update), "[Audio message received]");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &audio_update),
+        "[Audio message received]"
+    );
 
     let mut video_update = message();
     video_update.video = Some(TelegramVideo {
@@ -131,7 +152,10 @@ fn each_media_kind_maps_to_its_marker() {
         mime_type: Some("video/mp4".to_string()),
         file_size: Some(8192),
     });
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &video_update), "[Video received]");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &video_update),
+        "[Video received]"
+    );
 }
 
 #[test]
@@ -140,7 +164,10 @@ fn photo_wins_over_document_when_both_are_present() {
     update.photo = Some(photo());
     update.document = Some(document());
 
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &update), "[Photo received]");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &update),
+        "[Photo received]"
+    );
 }
 
 #[test]
@@ -171,7 +198,10 @@ fn location_and_contact_render_their_fields() {
 
 #[test]
 fn a_message_without_content_yields_an_empty_string() {
-    assert_eq!(extract_message_content(&botlib::i18n::Locale::default(), &message()), "");
+    assert_eq!(
+        extract_message_content(&botlib::i18n::Locale::default(), &message()),
+        ""
+    );
 }
 
 fn registry() -> DedupRegistry {

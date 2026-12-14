@@ -58,6 +58,7 @@ chat-preview = 预览
 chat-consent-affected-count = 受影响的记录
 chat-close-preview = 关闭预览
 chat-preview-load-failed = 无法加载预览。
+chat-attachment-owner-unrecorded = 此文件在上传时尚未记录附件所有者，因此无法预览或下载。请重新上传后再打开。
 chat-show-more = 显示更多
 chat-show-less = 显示更少
 chat-tool = 工具

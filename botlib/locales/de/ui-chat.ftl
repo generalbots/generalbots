@@ -58,6 +58,7 @@ chat-preview = Vorschau
 chat-consent-affected-count = Betroffene Datensätze
 chat-close-preview = Vorschau schließen
 chat-preview-load-failed = Vorschau konnte nicht geladen werden.
+chat-attachment-owner-unrecorded = Diese Datei wurde hochgeladen, bevor der Besitzer des Anhangs erfasst wurde. Sie kann daher weder angezeigt noch heruntergeladen werden. Laden Sie sie erneut hoch, um sie zu öffnen.
 chat-show-more = Mehr anzeigen
 chat-show-less = Weniger anzeigen
 chat-tool = Werkzeug

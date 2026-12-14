@@ -58,6 +58,7 @@ chat-preview = プレビュー
 chat-consent-affected-count = 影響を受けるレコード
 chat-close-preview = プレビューを閉じる
 chat-preview-load-failed = プレビューを読み込めませんでした。
+chat-attachment-owner-unrecorded = このファイルは添付ファイルの所有者が記録される前にアップロードされたため、プレビューもダウンロードもできません。もう一度アップロードして開いてください。
 chat-show-more = もっと見る
 chat-show-less = 表示を減らす
 chat-tool = ツール

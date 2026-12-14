@@ -6,8 +6,8 @@ use axum::Router;
 use botcore::shared::state::AppState;
 use uuid::Uuid;
 
-use diesel::RunQueryDsl;
 use crate::core::bot::pipeline::{self, ChannelSink, PipelineError, PipelineResult};
+use diesel::RunQueryDsl;
 
 #[derive(diesel::QueryableByName)]
 struct BotLookupRow {
@@ -32,13 +32,15 @@ fn find_first_active_bot(pool: &DbPool) -> Option<(Uuid, String)> {
     let mut conn = pool.get_timeout(std::time::Duration::from_secs(2)).ok()?;
     // Prefer cristo bot if it exists and is active
     if let Ok(row) = diesel::sql_query(
-        "SELECT id, name FROM bots WHERE name = 'cristo' AND is_active = true LIMIT 1"
-    ).get_result::<BotLookupRow>(&mut conn) {
+        "SELECT id, name FROM bots WHERE name = 'cristo' AND is_active = true LIMIT 1",
+    )
+    .get_result::<BotLookupRow>(&mut conn)
+    {
         return Some((row.id, row.name));
     }
     // Fallback to first active bot
     diesel::sql_query(
-        "SELECT id, name FROM bots WHERE is_active = true ORDER BY created_at ASC LIMIT 1"
+        "SELECT id, name FROM bots WHERE is_active = true ORDER BY created_at ASC LIMIT 1",
     )
     .get_result::<BotLookupRow>(&mut conn)
     .ok()
@@ -56,9 +58,15 @@ fn strip_html(s: &str) -> String {
             _ => {}
         }
     }
-    let decoded = result.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ");
-    let cleaned = decoded.lines()
+    let decoded = result
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ");
+    let cleaned = decoded
+        .lines()
         .map(|l| l.trim())
         .filter(|l| !l.is_empty())
         .collect::<Vec<_>>()
@@ -75,14 +83,18 @@ struct WABufferedSink {
 
 #[async_trait::async_trait]
 impl ChannelSink for WABufferedSink {
-    async fn send_bot_response(&self, response: &botlib::models::BotResponse) -> PipelineResult<()> {
+    async fn send_bot_response(
+        &self,
+        response: &botlib::models::BotResponse,
+    ) -> PipelineResult<()> {
         let mut buf = self.buffer.lock().await;
         let clean = strip_html(&response.content);
         buf.push_str(&clean);
         if response.is_complete {
             let full = std::mem::take(&mut *buf);
             if !full.is_empty() {
-                (self.send_msg)(&self.phone, &full, &self.bot_name).await
+                (self.send_msg)(&self.phone, &full, &self.bot_name)
+                    .await
                     .map_err(PipelineError::Transport)?;
             }
         }
@@ -95,15 +107,22 @@ impl ChannelSink for WABufferedSink {
         buf.push_str(&clean);
         let full = std::mem::take(&mut *buf);
         if !full.is_empty() {
-            (self.send_msg)(&self.phone, &full, &self.bot_name).await
+            (self.send_msg)(&self.phone, &full, &self.bot_name)
+                .await
                 .map_err(PipelineError::Transport)?;
         }
         Ok(())
     }
 
-    fn channel_type(&self) -> &str { "whatsapp" }
-    fn supports_streaming(&self) -> bool { false }
-    fn supports_suggestions(&self) -> bool { false }
+    fn channel_type(&self) -> &str {
+        "whatsapp"
+    }
+    fn supports_streaming(&self) -> bool {
+        false
+    }
+    fn supports_suggestions(&self) -> bool {
+        false
+    }
 }
 
 /// Every WhatsApp credential and setting the adapter needs, resolved from the
@@ -125,8 +144,7 @@ struct WhatsAppSettings {
 
 fn load_whatsapp_settings(pool: &DbPool, bot_id: &Uuid) -> WhatsAppSettings {
     let read = |key: &str| {
-        botintegrations::runtime_credentials::read_legacy_key(pool, bot_id, key)
-            .unwrap_or_default()
+        botintegrations::runtime_credentials::read_legacy_key(pool, bot_id, key).unwrap_or_default()
     };
     let settings = WhatsAppSettings {
         api_url: read("whatsapp_api_url"),
@@ -146,9 +164,13 @@ fn load_whatsapp_settings(pool: &DbPool, bot_id: &Uuid) -> WhatsAppSettings {
 
 pub fn configure(app_state: &Arc<AppState>) -> Router<()> {
     let pool = app_state.conn.clone();
-    let default_bot = find_first_active_bot(&pool)
-        .unwrap_or_else(|| (Uuid::nil(), "default".to_string()));
-    log::info!("WhatsApp module: default bot_id={} name='{}'", default_bot.0, default_bot.1);
+    let default_bot =
+        find_first_active_bot(&pool).unwrap_or_else(|| (Uuid::nil(), "default".to_string()));
+    log::info!(
+        "WhatsApp module: default bot_id={} name='{}'",
+        default_bot.0,
+        default_bot.1
+    );
 
     let settings = load_whatsapp_settings(&pool, &default_bot.0);
     let default_api_url = "https://graph.facebook.com/v21.0".to_string();
@@ -171,46 +193,60 @@ pub fn configure(app_state: &Arc<AppState>) -> Router<()> {
     let sm_key = cfg_api_key.clone();
     let sm_url = cfg_api_url.clone();
 
-    let send_message_fn: botwhatsapp::state::SendMessageFn = Arc::new(move |to: &str, message: &str, _bot_name: &str| {
-        let pni = sm_pni.clone();
-        let key = sm_key.clone();
-        let burl = sm_url.clone();
-        let to = to.to_string();
-        let message = message.to_string();
-        Box::pin(async move {
-            if pni.is_empty() || key.is_empty() {
-                log::warn!("WhatsApp not configured: missing phone_number_id or api_key");
-                return Err("WhatsApp not configured".to_string());
-            }
-            let url = format!("{}/{}/messages", burl, pni);
-            let body = serde_json::json!({
-                "messaging_product": "whatsapp",
-                "to": to,
-                "type": "text",
-                "text": { "body": message }
-            });
-            let cl = reqwest::Client::builder()
-                .user_agent("GeneralBots/1.0")
-                .build().map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
-            let resp = cl
-                .post(&url)
-                .header("Authorization", format!("Bearer {}", key))
-                .json(&body)
-                .send()
-                .await
-                .map_err(|e| format!("HTTP send error: {}", e))?;
-            let status = resp.status();
-            if status.is_success() {
-                log::info!("WhatsApp message sent to {}", to);
-                Ok(())
-            } else {
-                let body_text = resp.text().await.map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
-                let err_msg = format!("WhatsApp API error {}: {}", status, body_text);
-                log::error!("{}", err_msg);
-                Err(err_msg)
-            }
-        })
-    });
+    let send_message_fn: botwhatsapp::state::SendMessageFn =
+        Arc::new(move |to: &str, message: &str, _bot_name: &str| {
+            let pni = sm_pni.clone();
+            let key = sm_key.clone();
+            let burl = sm_url.clone();
+            let to = to.to_string();
+            let message = message.to_string();
+            Box::pin(async move {
+                if pni.is_empty() || key.is_empty() {
+                    log::warn!("WhatsApp not configured: missing phone_number_id or api_key");
+                    return Err("WhatsApp not configured".to_string());
+                }
+                let url = format!("{}/{}/messages", burl, pni);
+                let body = serde_json::json!({
+                    "messaging_product": "whatsapp",
+                    "to": to,
+                    "type": "text",
+                    "text": { "body": message }
+                });
+                let cl = reqwest::Client::builder()
+                    .user_agent("GeneralBots/1.0")
+                    .build()
+                    .map_or_else(
+                        |_| {
+                            log::warn!("defaulting after error at {}:{}", file!(), line!());
+                            Default::default()
+                        },
+                        |v| v,
+                    );
+                let resp = cl
+                    .post(&url)
+                    .header("Authorization", format!("Bearer {}", key))
+                    .json(&body)
+                    .send()
+                    .await
+                    .map_err(|e| format!("HTTP send error: {}", e))?;
+                let status = resp.status();
+                if status.is_success() {
+                    log::info!("WhatsApp message sent to {}", to);
+                    Ok(())
+                } else {
+                    let body_text = resp.text().await.map_or_else(
+                        |_| {
+                            log::warn!("defaulting after error at {}:{}", file!(), line!());
+                            Default::default()
+                        },
+                        |v| v,
+                    );
+                    let err_msg = format!("WhatsApp API error {}: {}", status, body_text);
+                    log::error!("{}", err_msg);
+                    Err(err_msg)
+                }
+            })
+        });
 
     let sm_for_process = send_message_fn.clone();
 
@@ -267,38 +303,54 @@ pub fn configure(app_state: &Arc<AppState>) -> Router<()> {
         process_message: {
             let app_state = app_state.clone();
             let sm_fn = sm_for_process.clone();
-            Arc::new(move |bot_id_str: String, phone: String, content: String, session_id_str: String, bot_name: String| {
-                let state = app_state.clone();
-                let sm = sm_fn.clone();
-                Box::pin(async move {
-                    log::info!("WhatsApp process msg from {} for bot '{}' (name={}): {}", phone, bot_id_str, bot_name, content);
+            Arc::new(
+                move |bot_id_str: String,
+                      phone: String,
+                      content: String,
+                      session_id_str: String,
+                      bot_name: String| {
+                    let state = app_state.clone();
+                    let sm = sm_fn.clone();
+                    Box::pin(async move {
+                        log::info!(
+                            "WhatsApp process msg from {} for bot '{}' (name={}): {}",
+                            phone,
+                            bot_id_str,
+                            bot_name,
+                            content
+                        );
 
-                    let session_id = Uuid::parse_str(&session_id_str).unwrap_or_else(|_| Uuid::new_v4());
-                    let user_id = Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("wa:{}", phone).as_bytes());
+                        let session_id =
+                            Uuid::parse_str(&session_id_str).unwrap_or_else(|_| Uuid::new_v4());
+                        let user_id = botwhatsapp::message_processing::sender_user_id(&phone);
 
-                    let msg = botlib::models::UserMessage::text(
-                        bot_name, user_id.to_string(), session_id.to_string(),
-                        "whatsapp", &content,
-                    );
+                        let msg = botlib::models::UserMessage::text(
+                            bot_name,
+                            user_id.to_string(),
+                            session_id.to_string(),
+                            "whatsapp",
+                            &content,
+                        );
 
-                    let sink = WABufferedSink {
-                        send_msg: sm,
-                        bot_name: bot_id_str.clone(),
-                        phone: phone.clone(),
-                        buffer: Arc::new(tokio::sync::Mutex::new(String::new())),
-                    };
+                        let sink = WABufferedSink {
+                            send_msg: sm,
+                            bot_name: bot_id_str.clone(),
+                            phone: phone.clone(),
+                            buffer: Arc::new(tokio::sync::Mutex::new(String::new())),
+                        };
 
-                    if let Err(e) = pipeline::run_pipeline_for_channel(&state, &msg, &sink).await {
-                        log::debug!("whatsapp pipeline failed: {e}");
-                    }
+                        if let Err(e) =
+                            pipeline::run_pipeline_for_channel(&state, &msg, &sink).await
+                        {
+                            log::debug!("whatsapp pipeline failed: {e}");
+                        }
 
-                    Ok(())
-                })
-            })
+                        Ok(())
+                    })
+                },
+            )
         },
-        user_lookup: Arc::new(|_identifier: &str| {
-            Box::pin(async move { Ok(None::<String>) })
-        }),
+        user_lookup: Arc::new(|_identifier: &str| Box::pin(async move { Ok(None::<String>) })),
         user_create: Arc::new(
             |_identifier: &str, _display_name: &str, _email: &str, _phone: Option<&str>| {
                 Box::pin(async move { Ok("00000000-0000-0000-0000-000000000000".to_string()) })

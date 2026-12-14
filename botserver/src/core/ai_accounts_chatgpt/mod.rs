@@ -24,6 +24,17 @@ use botcore::shared::utils::DbPool;
 
 use crate::core::ai_accounts;
 
+/// Escape the provider error before it reaches the callback page. The text can
+/// echo redirect parameters supplied by the OAuth provider (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 const AUTHORIZE_URL: &str = "https://auth.openai.com/oauth/authorize";
 const TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
 const DEFAULT_CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
@@ -234,7 +245,7 @@ async fn callback(
             .into_response(),
         Err(error) => {
             log::warn!("chatgpt oauth exchange failed: {error}");
-            Html(format!("<h2>ChatGPT sign-in failed</h2><p>{error}</p>")).into_response()
+            Html(format!("<h2>ChatGPT sign-in failed</h2><p>{}</p>", html_escape(&error))).into_response()
         }
     }
 }

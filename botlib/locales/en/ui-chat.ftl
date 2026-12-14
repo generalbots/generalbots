@@ -66,6 +66,7 @@ chat-preview = Preview
 chat-consent-affected-count = Affected records
 chat-close-preview = Close preview
 chat-preview-load-failed = Could not load the preview.
+chat-attachment-owner-unrecorded = This file was uploaded before attachment ownership was recorded, so it cannot be previewed or downloaded. Upload it again to open it.
 chat-show-more = Show more
 chat-show-less = Show less
 chat-tool = tool
