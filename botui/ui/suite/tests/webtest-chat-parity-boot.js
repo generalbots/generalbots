@@ -169,6 +169,50 @@ check("css-contract", function () {
   assert(open === close, "assistant-parity.css braces are unbalanced");
 });
 
+check("workshop-label-fit", function () {
+  var JS = read(PARITY + "01_workshop.js");
+  var CSS = read(PARITY + "assistant-parity.css");
+
+  /* The toolbar action must always expose an accessible name and a tooltip. */
+  assert(/button\.setAttribute\("aria-label", label\)/.test(JS),
+    "workshop button must keep an aria-label so icon-only mode is still named");
+  assert(/button\.title = label/.test(JS),
+    "workshop button must keep a title tooltip");
+
+  /* Wide header: the button grows with the label, so the 44px square is a
+     minimum, never a fixed width next to a nowrap span. */
+  var base = /#chat-app \.gb-parity-workshop-btn\s*\{([^}]*)\}/.exec(CSS);
+  assert(base, "assistant-parity.css must style .gb-parity-workshop-btn");
+  assert(/min-width\s*:/.test(base[1]),
+    "workshop button must keep a 44px min-width hit target");
+  assert(!/(^|[;{])\s*width\s*:/.test(base[1]),
+    "workshop button must not pin a fixed width while its label is visible");
+
+  /* Any stylesheet that keeps a nowrap label must not fix the button width. */
+  var injected = /'(\.gb-parity-workshop-btn\{[\s\S]*?\.gb-parity-workshop-lbl\{display:none\}\})'/.exec(JS);
+  assert(injected, "01_workshop.js must keep the injected workshop styles");
+  [CSS, injected[1]].forEach(function (styles, index) {
+    var hasNowrap = /\.gb-parity-workshop-lbl[^{]*\{[^}]*white-space\s*:\s*nowrap/.test(styles);
+    if (!hasNowrap) return;
+    var block = /(?:#chat-app\s+)?\.gb-parity-workshop-btn\s*\{([^}]*)\}/.exec(styles);
+    assert(block, (index ? "injected" : "static") +
+      " workshop stylesheet must style the button next to the nowrap label");
+    assert(!/(^|[;{])\s*width\s*:/.test(block[1]),
+      (index ? "injected" : "static") +
+      " workshop button pins width while the label is nowrap — the label would clip");
+  });
+
+  /* Narrow header: icon-only, label hidden, but the 44px square survives. */
+  var narrow = /@media \(max-width: 1100px\) \{([\s\S]*?)\n\}/.exec(CSS);
+  assert(narrow, "assistant-parity.css must keep the 1100px workshop breakpoint");
+  assert(/\.gb-parity-workshop-lbl\s*\{\s*display:\s*none/.test(narrow[1]),
+    "narrow header must hide the workshop label");
+  assert(/width:\s*calc\(var\(--id-space-10\) \+ var\(--id-space-1\)\)/.test(narrow[1]),
+    "narrow header must keep the 44px square target");
+  assert(/@media \(max-width:1100px\)/.test(injected[1]),
+    "injected workshop styles must keep the same narrow breakpoint");
+});
+
 check("line-limit", function () {
   Object.keys(EXPORTS).forEach(function (file) {
     assert(lines(PARITY + file) <= 450, file + " is " + lines(PARITY + file) + " lines (limit 450)");
@@ -182,5 +226,5 @@ if (failures.length) {
   console.error("webtest-chat-parity-boot: " + failures.length + " failure(s)");
   process.exit(1);
 }
-console.log("webtest-chat-parity-boot: " + (Object.keys(EXPORTS).length + 6) +
-  " checks passed (exports, merge, tags, late lists, stylesheets, CSS contract, size)");
+console.log("webtest-chat-parity-boot: " + (Object.keys(EXPORTS).length + 7) +
+  " checks passed (exports, merge, tags, late lists, stylesheets, CSS contract, workshop label, size)");
