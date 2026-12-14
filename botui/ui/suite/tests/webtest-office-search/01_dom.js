@@ -52,33 +52,96 @@ function find(root, selector, all) {
   return all ? out : (out[0] || null);
 }
 
+var VOID_TAGS = {
+  AREA: true, BASE: true, BR: true, COL: true, EMBED: true, HR: true, IMG: true,
+  INPUT: true, LINK: true, META: true, OPTION: true, PARAM: true, SOURCE: true,
+  TRACK: true, WBR: true,
+};
+
+function applyParsedAttrs(node, attrText) {
+  var re = /([a-zA-Z_:][\w:.-]*)="([^"]*)"/g;
+  var match = re.exec(attrText);
+  while (match) {
+    var name = match[1];
+    node._attrs[name] = match[2];
+    if (name === "id") node.id = match[2];
+    if (name === "class") node.className = match[2];
+    if (name === "value") node.value = match[2];
+    match = re.exec(attrText);
+  }
+}
+
+function attrPattern(name) {
+  return new RegExp("(^|\\s)" + String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "=\"[^\"]*\"");
+}
+
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function mergeAttr(raw, name, value) {
+  var next = name + '="' + escapeAttr(value) + '"';
+  var pattern = attrPattern(name);
+  if (pattern.test(raw)) return raw.replace(pattern, function (match, lead) { return lead + next; });
+  return raw ? raw + " " + next : next;
+}
+
+function serializeNode(node) {
+  if (node.tagName === "#TEXT") return node._text;
+  var attrs = node._rawAttrs ? " " + String(node._rawAttrs).trim() : "";
+  var tag = String(node.tagName).toLowerCase();
+  var open = "<" + tag + attrs + ">";
+  if (VOID_TAGS[node.tagName]) return open;
+  var inner = node.children.length
+    ? node.children.map(serializeNode).join("")
+    : escapeText(node._text);
+  return open + inner + "</" + tag + ">";
+}
+
 function parseChildren(node, html) {
   node.children = [];
-  var re = /<([a-zA-Z][\w-]*)([^>]*)>/g;
-  var match = re.exec(html);
+  node._text = "";
+  var source = String(html == null ? "" : html);
+  var stack = [node];
+  var re = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:\s+[^<>]*?)?)\/?>|([^<]+)/g;
+  var match = re.exec(source);
   while (match) {
-    var child = new FakeNode(match[1], node._ownerDoc);
-    var attrs = match[2] || "";
-    var idm = attrs.match(/\bid="([^"]*)"/);
-    var clm = attrs.match(/\bclass="([^"]*)"/);
-    var dim = attrs.match(/\bdata-index="([^"]*)"/);
-    if (idm) child.id = idm[1];
-    if (clm) child.className = clm[1];
-    if (dim) child.setAttribute("data-index", dim[1]);
-    child.parentNode = node;
-    node.children.push(child);
-    match = re.exec(html);
+    if (match[1]) {
+      var closing = match[1].toUpperCase();
+      for (var i = stack.length - 1; i > 0; i--) {
+        if (stack[i].tagName === closing) { stack.length = i; break; }
+      }
+    } else if (match[2]) {
+      var child = new FakeNode(match[2], node._ownerDoc);
+      child._rawAttrs = match[3] || "";
+      applyParsedAttrs(child, child._rawAttrs);
+      var parent = stack[stack.length - 1];
+      child.parentNode = parent;
+      parent.children.push(child);
+      if (!VOID_TAGS[child.tagName] && !/\/\s*>$/.test(match[0])) stack.push(child);
+    } else if (match[4] && match[4].length) {
+      var textNode = new FakeNode("#text", node._ownerDoc);
+      textNode._text = match[4];
+      var textParent = stack[stack.length - 1];
+      textNode.parentNode = textParent;
+      textParent.children.push(textNode);
+    }
+    match = re.exec(source);
   }
 }
 
 function FakeNode(tag, ownerDoc) {
   this.tagName = String(tag || "").toUpperCase();
+  this.nodeType = this.tagName === "#TEXT" ? 3 : 1;
   this.children = [];
   this.parentNode = null;
   this._attrs = {};
   this._classes = [];
   this._text = "";
   this._html = "";
+  this._rawAttrs = "";
   this.listeners = {};
   this.value = "";
   this.id = "";
@@ -143,10 +206,12 @@ Object.defineProperty(FakeNode.prototype, "textContent", {
 
 Object.defineProperty(FakeNode.prototype, "innerHTML", {
   get: function () {
+    // Serialize the live tree, never a stale snapshot: a delegated re-render
+    // that only rewrites an inner container must stay visible to assertions
+    // (and to the module itself) on the stable root.
+    if (this.children.length) return this.children.map(serializeNode).join("");
     if (this._html) return this._html;
-    return this.children.length
-      ? this.children.map(function (child) { return child.innerHTML; }).join("")
-      : escapeText(this._text);
+    return escapeText(this._text);
   },
   set: function (value) {
     this._text = "";
@@ -186,6 +251,7 @@ FakeNode.prototype.remove = function () {
 
 FakeNode.prototype.setAttribute = function (name, value) {
   this._attrs[name] = String(value);
+  this._rawAttrs = mergeAttr(this._rawAttrs, name, value);
   if (name === "class") this.className = value;
   if (name === "id") this.id = String(value);
 };
@@ -204,7 +270,20 @@ FakeNode.prototype.removeEventListener = function (type, fn) {
   if (index >= 0) list.splice(index, 1);
 };
 FakeNode.prototype.dispatchEvent = function (event) {
-  (this.listeners[event.type] || []).slice().forEach(function (fn) { fn(event); });
+  // Real DOM events bubble from the target to the document. Delegated
+  // handlers on a stable ancestor (e.g. the command palette root) only work
+  // if the fixture does the same, so walk the parent chain and finish at the
+  // owner document (its own listeners are dispatched there).
+  if (event.target == null) event.target = this;
+  var node = this;
+  while (node) {
+    (node.listeners[event.type] || []).slice().forEach(function (fn) { fn(event); });
+    if (node._isDocumentBody && node._ownerDoc) {
+      node._ownerDoc.dispatchEvent(event);
+      break;
+    }
+    node = node.parentNode;
+  }
   return true;
 };
 FakeNode.prototype.contains = function (node) {
