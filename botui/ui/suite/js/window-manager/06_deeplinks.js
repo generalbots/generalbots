@@ -333,14 +333,15 @@
     if (obj.isMinimized) this.toggleMinimize(id);
     if (obj.isMaximized) this.toggleMaximize(id);
     if (obj.snapLayout) {
+      // #3742 — `floatingState` is the snapshot taken before the *first*
+      // snap. It is never overwritten by later snaps, so Restore returns the
+      // user's floating rectangle (and radius), not the snapped one.
       const el = document.getElementById(`window-${id}`);
-      if (el && obj.previousState) {
-        el.style.left = obj.previousState.left;
-        el.style.top = obj.previousState.top;
-        el.style.width = obj.previousState.width;
-        el.style.height = obj.previousState.height;
-        delete obj.snapLayout;
+      if (el && obj.floatingState && typeof this._restoreFloatingState === "function") {
+        this._restoreFloatingState(el, obj.floatingState);
       }
+      obj.snapLayout = null;
+      obj.floatingState = null;
     }
     this._ensureWindowStyles(id);
     this._syncWindowWidthState(id);
@@ -352,30 +353,27 @@
     if (!obj) return;
     const el = document.getElementById(`window-${id}`);
     if (!el) return;
-    const L = {
-      left: { x: 0, y: 0, w: 0.5, h: 1 },
-      right: { x: 0.5, y: 0, w: 0.5, h: 1 },
-      top: { x: 0, y: 0, w: 1, h: 0.5 },
-      bottom: { x: 0, y: 0.5, w: 1, h: 0.5 },
-      "top-left": { x: 0, y: 0, w: 0.5, h: 0.5 },
-      "top-right": { x: 0.5, y: 0, w: 0.5, h: 0.5 },
-      "bottom-left": { x: 0, y: 0.5, w: 0.5, h: 0.5 },
-      "bottom-right": { x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
-      "third-left": { x: 0, y: 0, w: 1 / 3, h: 1 },
-      "third-right": { x: 1 / 3, y: 0, w: 2 / 3, h: 1 },
-    };
-    const l = L[layout];
-    if (!l) return;
+    if (typeof this.resolveSnapRect !== "function") return;
+    const rect = this.resolveSnapRect(layout);
+    if (!rect) return;
     if (obj.isMaximized) this.toggleMaximize(id);
-    const pad = 4;
-    el.style.left = `${l.x * window.innerWidth + pad}px`;
-    el.style.top = `${l.y * window.innerHeight + pad}px`;
-    el.style.width = `${l.w * window.innerWidth - pad * 2}px`;
-    el.style.height = `${l.h * window.innerHeight - pad * 2}px`;
-    el.style.borderRadius = "0";
+    // Snapshot the floating rectangle before the first mutation only. A second
+    // snap must not capture the already-snapped geometry (that made Restore
+    // keep the snapped rectangle).
+    if (!obj.snapLayout || !obj.floatingState) {
+      obj.floatingState = this._readFloatingState(el);
+    }
+    this._applySnapRect(el, rect);
     obj.isMaximized = false;
     obj.snapLayout = layout;
-    obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left };
+    // #3661 — a snap is workspace-relative too: finish with the workspace
+    // clamp so the snapped rectangle never exceeds its right/bottom edge.
+    if (typeof this._clampWindowIntoView === "function") {
+      this._clampWindowIntoView(id);
+    }
+    if (typeof this._syncWindowWidthState === "function") {
+      this._syncWindowWidthState(id);
+    }
     this.focus(id);
   },
   });

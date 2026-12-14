@@ -17,34 +17,31 @@ window.GBSnapAssist = window.GBSnapAssist || {};
   var dragState = null;
   var EDGE = 12;  
 
-  var LAYOUTS = {
-    left: { x: 0, y: 0, w: 0.5, h: 1 },
-    right: { x: 0.5, y: 0, w: 0.5, h: 1 },
-    top: { x: 0, y: 0, w: 1, h: 0.5 },
-    bottom: { x: 0, y: 0.5, w: 1, h: 0.5 },
-    "top-left": { x: 0, y: 0, w: 0.5, h: 0.5 },
-    "top-right": { x: 0.5, y: 0, w: 0.5, h: 0.5 },
-    "bottom-left": { x: 0, y: 0.5, w: 0.5, h: 0.5 },
-    "bottom-right": { x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
-    "third-left": { x: 0, y: 0, w: 1 / 3, h: 1 },
-    "third-right": { x: 2 / 3, y: 0, w: 1 / 3, h: 1 },
-    "two-thirds": { x: 1 / 3, y: 0, w: 2 / 3, h: 1 },
-    full: { x: 0, y: 0, w: 1, h: 1 },
-  };
+  var WM = window.__GBWindowManager || {};
+  // #3742 — the canonical table lives in window-manager/03b_snap_geometry.js
+  // so keyboard, picker, preview and drag cannot drift apart.
+  var LAYOUTS = WM.SNAP_LAYOUTS || window.GBSnapLayouts || {};
 
   function wm() {
     return window.WindowManager || null;
+  }
+
+  function compactMode(manager) {
+    return !!(manager && typeof manager._isCompactLayout === "function" &&
+      manager._isCompactLayout());
   }
 
 
   var picker = null;
 
   function snapBtn(layout, label) {
-    return '<button data-layout="' + layout + '" title="' +
-      esc(T("snap-layout-" + layout, label)) + '"></button>';
+    var text = esc(T("snap-layout-" + layout, label));
+    return '<button type="button" data-layout="' + layout + '" title="' + text +
+      '" aria-label="' + text + '"></button>';
   }
 
   function openPicker(id, anchorEl) {
+    if (compactMode(wm())) return;
     closePicker();
     var app = (window.APPS_REGISTRY || []).find(function (a) { return a.id === id; });
     var title = app ? app.title : id;
@@ -89,6 +86,7 @@ window.GBSnapAssist = window.GBSnapAssist || {};
   function applyLayout(id, layout) {
     var manager = wm();
     if (!manager || !LAYOUTS[layout]) return;
+    if (compactMode(manager)) return;
     var obj = manager.openWindows.find(function (w) { return w.id === id; });
     if (!obj) return;
     var el = document.getElementById("window-" + id);
@@ -97,7 +95,7 @@ window.GBSnapAssist = window.GBSnapAssist || {};
       if (!obj.isMaximized) manager.toggleMaximize(id);
       return;
     }
-    manager.snapWindow(id, layout === "two-thirds" ? "third-right" : layout);
+    manager.snapWindow(id, layout);
     if (layout === "left" || layout === "right") {
       mod.pendingSide = layout === "left" ? "right" : "left";
     }
@@ -115,13 +113,33 @@ window.GBSnapAssist = window.GBSnapAssist || {};
 
   function applyGhostGeometry(layout) {
     if (!ghost) return;
-    var l = LAYOUTS[layout];
-    if (!l) return;
-    var pad = 4;
-    ghost.style.left = (l.x * window.innerWidth + pad) + "px";
-    ghost.style.top = (l.y * window.innerHeight + pad) + "px";
-    ghost.style.width = (l.w * window.innerWidth - pad * 2) + "px";
-    ghost.style.height = (l.h * window.innerHeight - pad * 2) + "px";
+    var manager = wm();
+    var rect = manager && typeof manager.resolveSnapRect === "function"
+      ? manager.resolveSnapRect(layout)
+      : null;
+    if (!rect) {
+      var l = LAYOUTS[layout];
+      if (!l) return;
+      var pad = 4;
+      rect = {
+        left: l.x * window.innerWidth + pad,
+        top: l.y * window.innerHeight + pad,
+        width: l.w * window.innerWidth - pad * 2,
+        height: l.h * window.innerHeight - pad * 2,
+      };
+    }
+    var originLeft = 0, originTop = 0;
+    if (manager && typeof manager._viewportBounds === "function") {
+      var b = manager._viewportBounds();
+      if (b && b.workspaceRect) {
+        originLeft = b.workspaceRect.left || 0;
+        originTop = b.workspaceRect.top || 0;
+      }
+    }
+    ghost.style.left = (rect.left + originLeft) + "px";
+    ghost.style.top = (rect.top + originTop) + "px";
+    ghost.style.width = rect.width + "px";
+    ghost.style.height = rect.height + "px";
   }
 
   function hideGhost() {
@@ -152,6 +170,7 @@ window.GBSnapAssist = window.GBSnapAssist || {};
 
   function beginDrag(id, el) {
     var manager = wm();
+    if (compactMode(manager)) return;
     var obj = manager.openWindows.find(function (w) { return w.id === id; });
     if (obj && obj.snapLayout) {
       manager.restoreWindow(id);
@@ -178,21 +197,10 @@ window.GBSnapAssist = window.GBSnapAssist || {};
     var layout = layoutForPointer(dragState.x, dragState.y);
     if (layout) {
       var manager = wm();
-      var el = document.getElementById("window-" + dragState.id);
-      if (el && manager) {
-        var l = LAYOUTS[layout];
-        var pad = 4;
-        el.style.left = (l.x * window.innerWidth + pad) + "px";
-        el.style.top = (l.y * window.innerHeight + pad) + "px";
-        el.style.width = (l.w * window.innerWidth - pad * 2) + "px";
-        el.style.height = (l.h * window.innerHeight - pad * 2) + "px";
-        el.style.borderRadius = "0";
-        var obj = manager.openWindows.find(function (w) { return w.id === dragState.id; });
-        if (obj) {
-          obj.isMaximized = false;
-          obj.snapLayout = layout;
-          obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left };
-        }
+      if (manager && typeof manager.snapWindow === "function") {
+        // #3742 — the same resolver snapshots the floating rectangle before
+        // mutating it, so Restore returns the dragged rectangle.
+        manager.snapWindow(dragState.id, layout);
         if (layout === "left" || layout === "right") {
           mod.pendingSide = layout === "left" ? "right" : "left";
         }
@@ -210,6 +218,7 @@ window.GBSnapAssist = window.GBSnapAssist || {};
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     var manager = wm();
     if (!manager || !manager.activeWindowId) return;
+    if (compactMode(manager)) return;
     var key = e.key;
     var shift = e.shiftKey;
     var layout = null;
