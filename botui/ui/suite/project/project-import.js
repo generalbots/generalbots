@@ -357,6 +357,10 @@ function projectListEsc(value) {
         .replace(/'/g, '&#39;');
 }
 
+function projectListText(key, fallback) {
+    return typeof projectT === 'function' ? projectT(key, fallback) : fallback;
+}
+
 function beginProjectListRequest(container, query) {
     projectListRequestSeq += 1;
     projectListRequestCurrent = {
@@ -392,24 +396,24 @@ function bindProjectListAction(request, selector, handler) {
 
 function renderProjectListLoading(container) {
     container.innerHTML = '<div class="loading-placeholder" role="status">' +
-        projectListEsc(projectT('project-loading-projects', 'Loading projects...')) + '</div>';
+        projectListEsc(projectListText('project-loading-projects', 'Loading projects...')) + '</div>';
 }
 
 function renderProjectListEmpty(container) {
     container.innerHTML = '<div class="empty-state-inline project-list-state" role="status">' +
-        projectListEsc(projectT('project-list-empty', 'No projects found')) + '</div>';
+        projectListEsc(projectListText('project-list-empty', 'No projects found')) + '</div>';
 }
 
 function renderProjectListError(request, messageKey, fallback, unauthorized) {
     var container = request.container;
     var label = unauthorized
-        ? projectT('project-list-sign-in', 'Sign in')
-        : projectT('project-list-retry', 'Retry');
+        ? projectListText('project-list-sign-in', 'Sign in')
+        : projectListText('project-list-retry', 'Retry');
     var actionClass = unauthorized ? 'project-list-sign-in' : 'project-list-retry';
     container.innerHTML =
         '<div class="empty-state-inline project-list-state project-list-error' +
             (unauthorized ? ' project-list-unauthorized' : '') + '" role="alert">' +
-            '<p>' + projectListEsc(projectT(messageKey, fallback)) + '</p>' +
+            '<p>' + projectListEsc(projectListText(messageKey, fallback)) + '</p>' +
             '<button type="button" class="btn-secondary ' + actionClass + '">' +
                 projectListEsc(label) + '</button>' +
         '</div>';
@@ -457,7 +461,7 @@ async function loadProjectList(query) {
     renderProjectListLoading(container);
 
     try {
-        const url = request.query ? `/api/projects?q=${encodeURIComponent(request.query)}` : '/api/projects';
+        const url = query ? `/api/projects?q=${encodeURIComponent(query)}` : '/api/projects';
         const resp = await fetch(url);
         if (!isCurrentProjectListRequest(request)) return;
 
@@ -487,7 +491,11 @@ async function loadProjectList(query) {
         renderProjectListError(request, 'project-list-error', 'Error loading projects', false);
         clearProjectListBusy(request);
     } finally {
-        if (isCurrentProjectListRequest(request)) clearProjectListBusy(request);
+        // This is the last word on the request's own busy state: success,
+        // HTTP failure and thrown errors all pass through here.
+        if (isCurrentProjectListRequest(request)) {
+            request.container.setAttribute('aria-busy', 'false');
+        }
     }
 }
 

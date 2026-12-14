@@ -85,6 +85,29 @@
     color: var(--text-primary);
 }
 
+.project-list-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0.75rem;
+}
+
+.project-list-state p {
+    margin: 0;
+}
+
+.project-list-state button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 0.5rem 1rem;
+}
+
+.project-list-state button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
 .project-item-meta {
     font-size: var(--id-text-xs);
     color: var(--text-muted);
