@@ -72,5 +72,21 @@ assert(reverse.indexOf("CHECKIN_SOURCE_REVERSAL") !== -1,
 const write = read("botserver/crates/botanalytics/src/goals/run_store_write.rs");
 assert(write.indexOf("goal-run:{}:{}") !== -1,
     "automatic check-ins carry the ledger marker");
+const outcome = read("botui/ui/suite/goals/modules/18_autotask_outcome.js");
+assert(outcome.indexOf("/tasks?task_id=") !== -1 && outcome.indexOf("data-task-id=") !== -1,
+    "the bound task opens with a link carrying the task id");
+assert(outcome.indexOf("goals-outcome-next-run") !== -1,
+    "the review shows the next run");
+assert(outcome.indexOf("goals-review-owner") !== -1,
+    "the review names the responsible owner");
+assert(outcome.indexOf("No measured change is waiting for review") !== -1,
+    "a run without evidence shows no proposal");
+assert(outcome.indexOf("Only the key result or objective owner can confirm this outcome.") !== -1,
+    "review is restricted to the authorized owner");
+const runs = read("botui/ui/suite/goals/modules/04_runs.js");
+assert(runs.indexOf("goals-runs-next-fix") !== -1 && runs.indexOf("run-next-action") !== -1,
+    "a blocked run names the next action");
+assert(runs.indexOf("goals-runs-owner") !== -1,
+    "the run list names the owner");
 
 console.log("3375 autotask outcome: PASS");
