@@ -339,6 +339,79 @@ def self_test() -> int:
         expect_ok("trust file allowed", run(allow_extra={"provenance.slsa.json"}))
         trust.unlink()
 
+        # Rollback is a promotion of bytes that were already verified once: the
+        # same gate must accept the old record and reject a rebuilt artifact
+        # that tries to reuse it. This is the offline equivalent of re-publishing
+        # a known-good release after a bad one was withdrawn.
+        def stage(directory: Path, tag: str, commit: str, run_id: str,
+                  payload: bytes) -> tuple[Path, Path]:
+            directory.mkdir()
+            staged_asset = directory / asset.name
+            staged_asset.write_bytes(payload)
+            staged_manifest = {
+                "schema": 1,
+                "release": tag,
+                "commit": commit,
+                "ref": f"refs/tags/{tag}",
+                "repository": "generalbots/generalbots",
+                "run_id": run_id,
+                "run_attempt": "1",
+                "assets": {
+                    staged_asset.name: {
+                        "sha256": sha256_file(staged_asset),
+                        "size": staged_asset.stat().st_size,
+                    }
+                },
+            }
+            staged_manifest_path = directory / "MANIFEST.json"
+            staged_manifest_path.write_text(json.dumps(staged_manifest), encoding="utf-8")
+            (directory / "SHA256SUMS").write_text(
+                f"{sha256_file(staged_asset)}  {staged_asset.name}\n",
+                encoding="utf-8",
+            )
+            staged_tested_path = directory.parent / (directory.name + "-TESTED.json")
+            staged_tested_path.write_text(json.dumps({
+                "schema": 1,
+                "release": tag,
+                "commit": commit,
+                "ref": f"refs/tags/{tag}",
+                "run_id": run_id,
+                "run_attempt": "1",
+                "job": "linux",
+                "test": "first-run-provision",
+                "assets": {staged_asset.name: sha256_file(staged_asset)},
+            }), encoding="utf-8")
+            return staged_manifest_path, staged_tested_path
+
+        previous = Path(tmp) / "previous"
+        previous_manifest, previous_tested = stage(
+            previous, "v7.0.39", "old123", "41", b"previously verified payload"
+        )
+
+        def rollback(tag: str = "v7.0.39", commit: str = "old123",
+                     tested_path: Path = previous_tested) -> list[str]:
+            return verify(
+                previous,
+                previous_manifest,
+                tag,
+                commit,
+                set(),
+                ref="refs/tags/v7.0.39",
+                repository="generalbots/generalbots",
+                run_id="41",
+                run_attempt="1",
+                tested_path=tested_path,
+            )
+
+        expect_ok("rollback to an already verified release", rollback())
+
+        (previous / asset.name).write_bytes(b"rebuilt payload")
+        expect_fail(
+            "rebuilt artifact cannot reuse a prior approval",
+            rollback(),
+            "SHA-256",
+        )
+
         (dist / "SHA256SUMS").write_text(
             f"{'0' * 64}  {asset.name}\n{sha256_file(extra)}  {extra.name}\n",
             encoding="utf-8",
