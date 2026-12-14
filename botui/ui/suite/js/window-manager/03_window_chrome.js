@@ -106,37 +106,31 @@
     const ws = typeof this.getWorkspace === "function" ? this.getWorkspace() : null;
     const wsRect = ws && typeof ws.getBoundingClientRect === "function"
       ? ws.getBoundingClientRect() : null;
-    let width = vw;
-    let height = Math.max(120, vh - margin * 2);
+    let left = 0, top = 0, width = vw, height = Math.max(120, vh - margin * 2);
     if (wsRect && wsRect.width > 0 && wsRect.height > 0) {
-      // #3661 — windows live inside #desktop-content: clamp to the workspace
-      // rect intersected with the visible viewport, never to the wider viewport.
-      const visibleLeft = Math.max(wsRect.left, 0);
-      const visibleRight = Math.min(wsRect.right, vw);
-      const visibleTop = Math.max(wsRect.top, offsetTop);
-      const visibleBottom = Math.min(wsRect.bottom, offsetTop + vh);
-      if (visibleRight - visibleLeft > 0) width = Math.min(wsRect.width, visibleRight - visibleLeft);
-      if (visibleBottom - visibleTop > 0) {
-        height = Math.max(120, Math.min(wsRect.height, visibleBottom - visibleTop) - margin * 2);
-      }
+      // #3661 — clamp to the workspace padding box (border/scrollbar inset),
+      // intersected with the visible viewport, never to the wider viewport.
+      left = wsRect.left + (ws.clientLeft || 0);
+      top = wsRect.top + (ws.clientTop || 0);
+      const innerW = ws.clientWidth || wsRect.width;
+      const innerH = ws.clientHeight || wsRect.height;
+      const right = Math.min(left + innerW, vw);
+      const bottom = Math.min(top + innerH, offsetTop + vh);
+      if (right - left > 0) width = right - left;
+      if (bottom - top > 0) height = Math.max(120, bottom - top - margin * 2);
     }
     const taskbar = document.getElementById("taskbar")
       || (typeof document.querySelector === "function" ? document.querySelector(".toolbar-v15") : null);
     if (taskbar && typeof taskbar.getBoundingClientRect === "function") {
       const tb = taskbar.getBoundingClientRect();
       if (tb.top > 0 && tb.top < offsetTop + vh) {
-        const wsTop = wsRect && wsRect.width > 0 ? wsRect.top : 0;
-        const usable = tb.top - margin - wsTop - margin;
+        const usable = tb.top - margin - top - margin;
         if (usable < height) height = Math.max(120, usable);
       }
     }
     return {
-      margin,
-      offsetTop,
-      width,
-      top: margin,
-      bottom: margin + height,
-      height,
+      margin, offsetTop, width, height,
+      top: margin, bottom: margin + height,
       workspaceRect: wsRect,
     };
   },
@@ -183,31 +177,30 @@
 
     // READ PHASE —
     const rect = win.getBoundingClientRect();
-    const curTop = parseInt(win.style.top || "0", 10) || 0;
-    const curLeft = parseInt(win.style.left || "0", 10) || 0;
-    // #3661 — the window is positioned relative to the workspace, so measure
-    // its offset inside the workspace and clamp against the workspace rect
-    // (`b.workspaceRect`), never against the wider viewport.
-    const wsRect = b.workspaceRect;
-    const originLeft = wsRect ? wsRect.left : 0;
-    const originTop = wsRect ? wsRect.top : 0;
-    const relLeft = rect.left - originLeft;
-    const relTop = rect.top - originTop;
+    const curTop = parseFloat(win.style.top || "0") || 0;
+    const curLeft = parseFloat(win.style.left || "0") || 0;
+    // #3661 — use transform-free layout metrics. `getBoundingClientRect` still
+    // includes winOpenIn's scale(0.98)/translate when the idle settle runs
+    // during the open animation, so a 1216px window measured ~1192px and its
+    // left landed at 20 instead of 8. offsetWidth/Height and the workspace-
+    // relative style offset are the real geometry.
+    const layoutW = win.offsetWidth || rect.width;
+    const layoutH = win.offsetHeight || rect.height;
     const availW = Math.max(160, b.width - b.margin * 2);
-    const clampH = rect.height > b.height ? Math.floor(b.height) : null;
-    const clampW = rect.width > availW ? Math.floor(availW) : null;
-    const finalH = clampH === null ? rect.height : clampH;
-    const finalW = clampW === null ? rect.width : clampW;
-    let targetLeft = relLeft;
-    let targetTop = relTop;
-    if (relLeft < b.margin) targetLeft = b.margin;
-    if (relLeft + finalW > b.width - b.margin) targetLeft = b.width - b.margin - finalW;
-    if (relTop < b.margin) targetTop = b.margin;
-    if (relTop + finalH > b.margin + b.height) targetTop = b.margin + b.height - finalH;
+    const clampH = layoutH > b.height ? Math.floor(b.height) : null;
+    const clampW = layoutW > availW ? Math.floor(availW) : null;
+    const finalH = clampH === null ? layoutH : clampH;
+    const finalW = clampW === null ? layoutW : clampW;
+    let targetLeft = curLeft;
+    let targetTop = curTop;
+    if (curLeft < b.margin) targetLeft = b.margin;
+    if (curLeft + finalW > b.width - b.margin) targetLeft = b.width - b.margin - finalW;
+    if (curTop < b.margin) targetTop = b.margin;
+    if (curTop + finalH > b.margin + b.height) targetTop = b.margin + b.height - finalH;
     targetLeft = Math.max(b.margin, targetLeft);
     targetTop = Math.max(b.margin, targetTop);
-    const left = curLeft + (targetLeft - relLeft);
-    const top = curTop + (targetTop - relTop);
+    const left = targetLeft;
+    const top = targetTop;
 
     // WRITE PHASE
     if (clampH !== null) {

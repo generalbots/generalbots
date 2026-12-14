@@ -141,10 +141,10 @@ h.staticTest("#2933 window clamp batches its single geometry read before one wri
     "one bounded read phase precedes the write phase");
   h.assertEqual(countIn(clamp, "getBoundingClientRect("), 1,
     "the post-resize re-read is gone");
-  contains(clamp, "const finalH = clampH === null ? rect.height : clampH;",
-    "clamped height is derived from the captured rect");
-  contains(clamp, "const finalW = clampW === null ? rect.width : clampW;",
-    "clamped width is derived from the captured rect");
+  contains(clamp, "const finalH = clampH === null ? layoutH : clampH;",
+    "clamped height is derived from the transform-free layout height");
+  contains(clamp, "const finalW = clampW === null ? layoutW : clampW;",
+    "clamped width is derived from the transform-free layout width");
   noLayout(span(clamp, "// WRITE PHASE", "  },"),
     "the clamp write phase");
 });

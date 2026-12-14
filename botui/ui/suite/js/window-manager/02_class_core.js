@@ -191,17 +191,12 @@ class WindowManager {
       sheet: { width: 1260, height: 840 },
     };
     const defSize = APP_DEFAULT_SIZE[id];
-    // #3661 — windows are absolutely positioned inside #desktop-content, so
-    // every size (default or explicit `opts.width/height`) is clamped to the
-    // workspace rect. Sizing against 100vw at a 1280px viewport can produce a
-    // 1240px window in a 1000px workspace, pushing its right/bottom edge off.
+    // #3661 — windows are positioned inside #desktop-content: clamp every size
+    // (default or explicit) to the workspace client box (border/scrollbar
+    // inset), not the viewport.
     const wsMargin = 8;
-    const wsWidth = Math.round(wRect.width) > 0
-      ? Math.round(wRect.width)
-      : Math.max(160, window.innerWidth);
-    const wsHeight = Math.round(wRect.height) > 0
-      ? Math.round(wRect.height)
-      : Math.max(120, window.innerHeight);
+    const wsWidth = Math.max(160, Math.round(workspace.clientWidth || wRect.width || window.innerWidth));
+    const wsHeight = Math.max(120, Math.round(workspace.clientHeight || wRect.height || window.innerHeight));
     const maxWidth = Math.max(160, wsWidth - wsMargin * 2);
     const maxHeight = Math.max(120, wsHeight - wsMargin * 2);
     const wantWidth = typeof opts.width === "number"
