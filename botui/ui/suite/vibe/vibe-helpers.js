@@ -37,6 +37,26 @@ d.textContent = text || "";
 return d.innerHTML;
 }
 
+/* #3627 — every HTML string that reaches an innerHTML assignment goes through
+ * the shared allowlist sanitizer first. `marked` passes raw HTML through, and
+ * the text is LLM/agent output (including tool results and fetched pages), so
+ * it is untrusted. If the sanitizer failed to load we fail closed to escaped
+ * text instead of injecting the markup. */
+function vibeSanitizeHtml(html) {
+    if (window.GBSanitize && typeof window.GBSanitize.html === "function") {
+        return window.GBSanitize.html(html);
+    }
+    return esc(html);
+}
+
+function vibeRenderMarkdown(text) {
+    var raw = text == null ? "" : String(text);
+    if (typeof marked !== "undefined" && marked.parse) {
+        return vibeSanitizeHtml(marked.parse(raw));
+    }
+    return esc(raw);
+}
+
 function vibeAddMsg(role, text) {
 var isChat = role === "user" || role === "bot";
 var box = isChat ? vibeChatMirrorEl() : document.getElementById("vibeRunnerLogList");
@@ -49,16 +69,14 @@ div.textContent = text;
 } else if (role === "system") {
 div.style.cssText =
 "align-self:flex-start;color:var(--id-accent-text,#84d669);padding:2px 0;font-size: var(--id-text-xs);line-height:1.5;word-wrap:break-word;";
-div.innerHTML = text;
+/* System lines echo server errors that can embed user-supplied names; they
+ * are plain text, never markup. */
+div.textContent = text == null ? "" : String(text);
 } else {
 div.style.cssText =
 "align-self:flex-start;background:var(--surface-hover,transparent);color:var(--text,#263630);padding:6px 10px;border-radius: var(--id-radius-sm) var(--id-radius-sm) var(--id-radius-sm) 0;max-width:92%;word-wrap:break-word;font-size: var(--id-text-xs);line-height:1.5;border:1px solid var(--border,transparent);";
 div.className = "vibe-bot-msg";
-if (typeof marked !== "undefined" && marked.parse) {
-div.innerHTML = marked.parse(text);
-} else {
-div.textContent = text;
-}
+div.innerHTML = vibeRenderMarkdown(text);
 }
 box.appendChild(div);
 box.scrollTop = box.scrollHeight;
@@ -88,11 +106,7 @@ function vibeUpdateStream(content) {
 vibeStreamContent += content || "";
 var el = document.getElementById(vibeStreamId);
 if (!el) return;
-if (typeof marked !== "undefined" && marked.parse) {
-el.innerHTML = marked.parse(vibeStreamContent);
-} else {
-el.textContent = vibeStreamContent;
-}
+el.innerHTML = vibeRenderMarkdown(vibeStreamContent);
 var box = document.getElementById("vibeChatMirror");
 if (box) box.scrollTop = box.scrollHeight;
 }
@@ -100,11 +114,7 @@ if (box) box.scrollTop = box.scrollHeight;
 function vibeFinalizeStream() {
 var el = document.getElementById(vibeStreamId);
 if (el) {
-if (typeof marked !== "undefined" && marked.parse) {
-el.innerHTML = marked.parse(vibeStreamContent);
-} else {
-el.textContent = vibeStreamContent;
-}
+el.innerHTML = vibeRenderMarkdown(vibeStreamContent);
 el.removeAttribute("id");
 }
 vibeStreamId = null;
