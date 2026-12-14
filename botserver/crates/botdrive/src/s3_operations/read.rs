@@ -298,7 +298,7 @@ impl S3Repository {
                 "List children failed with status {status} for '{prefix}'"
             ));
         }
-        let objects = result
+        let objects: Vec<DriveListEntry> = result
             .contents
             .into_iter()
             .map(|object| DriveListEntry {
