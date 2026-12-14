@@ -37,6 +37,10 @@ const RENDER = repo("botserver/crates/botdesigner/src/plugin_manifest/render.rs"
 const AUDIT = repo("botserver/crates/botdesigner/src/plugin_manifest/audit.rs");
 const DISCOVERY = repo("botserver/crates/botcorepkg/src/plugin_discovery.rs");
 const RELOAD = repo("botserver/crates/botdesigner/src/plugin_manifest/reload.rs");
+const RBAC_UI = repo("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/ui.rs");
+const RBAC_APP = repo("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs");
+const RBAC_PLUGIN_TESTS = repo("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes_plugins_tests.rs");
+const CALL_TESTS = repo("botserver/crates/botbasic_system/src/keywords/plugin_call_tests.rs");
 const WORKFLOW = repo("botui/ui/suite/plugins/plugins-workflow.js");
 const PAGE = repo("botui/ui/suite/plugins/plugins.html");
 const REGISTRY = repo("botui/ui/suite/js/window-manager/01_registry.js");
@@ -52,7 +56,7 @@ function check(name, run) {
 
 check("every PLUGIN_CALL records the bot, function and outcome", () => {
     must(CALL, "registry.record_call(", "the keyword must report usage");
-    must(CALL, "&call_user.bot_id.to_string()", "the calling bot id is recorded");
+    must(CALL, "&user.bot_id.to_string()", "the calling bot id is recorded");
     must(CALL, "fn_name", "the exposed function is recorded");
     must(CALL, "result.strip_prefix(\"PluginError: \")", "denials are recorded as errors");
     must(CALL, "let error = result.strip_prefix", "the outcome is classified before recording");
@@ -279,6 +283,81 @@ check("the server marks #plugin-list as supported", () => {
         "this build does not ship the unsupported state");
 });
 
+check("the plugin API is administrator-only in the RBAC matrix", () => {
+    // #3383 — the launcher already hides Plugins from non-admins, but the
+    // server must enforce it too. The route table is the first gate; a
+    // signed-in ordinary user is denied with "Insufficient role" (HTTP 403)
+    // before any handler runs.
+    const pluginRules = /RoutePermission::new\("\/api\/ui\/plugins\/\*\*", "(?:GET|POST|DELETE)", ""\)[\s\S]{0,80}\.with_roles\(vec!\["Admin"\.into\(\), "SuperAdmin"\.into\(\)\]\)/g;
+    const matches = RBAC_UI.match(pluginRules) || [];
+    assert.strictEqual(matches.length, 3,
+        "GET, POST and DELETE /api/ui/plugins/** must each require Admin and SuperAdmin");
+    for (const method of ["GET", "POST", "DELETE"]) {
+        const rule = new RegExp(
+            'RoutePermission::new\\("/api/ui/plugins/\\*\\*", "' + method +
+            '", ""\\)\\s*\\n\\s*\\.with_roles\\(vec!\\["Admin"\\.into\\(\\), "SuperAdmin"\\.into\\(\\)\\]\\)',
+        );
+        assert(rule.test(RBAC_UI), method + " /api/ui/plugins/** must carry the admin role gate");
+    }
+    must(RBAC_UI, "plugins_prefix_covers_mounted_verbs_with_admin_role",
+        "the catalogue test pins the admin role requirement");
+    must(RBAC_UI, "plugins_endpoints_allow_admin_and_deny_user_and_anonymous",
+        "the decision table denies a signed-in non-admin");
+    must(RBAC_UI, "must be denied for a signed-in non-admin",
+        "the Rust test asserts the 403 path");
+
+    // The suite page shell and legacy page live behind /suite/plugins, whose
+    // specific rules must precede the broad /suite/** grant (first match wins).
+    must(RBAC_APP, 'RoutePermission::new("/suite/plugins", "GET", "")',
+        "the legacy plugin page is gated");
+    must(RBAC_APP, 'RoutePermission::new("/suite/plugins/**", "GET", "")',
+        "the plugin page shell is gated");
+    const pluginPage = RBAC_APP.indexOf('RoutePermission::new("/suite/plugins/**", "GET", "")');
+    const suiteWildcard = RBAC_APP.indexOf('RoutePermission::new("/suite/**", "GET", "")');
+    assert(pluginPage !== -1 && suiteWildcard !== -1 && pluginPage < suiteWildcard,
+        "the plugin rule must be declared before the /suite/** wildcard");
+    must(RBAC_APP, 'mod plugin_catalogue_tests;', "the plugin page test module is wired");
+    must(RBAC_PLUGIN_TESTS, "plugin_suite_page_denies_non_admin_before_the_wildcard",
+        "the Rust test exercises the real route table");
+    must(RBAC_PLUGIN_TESTS, '"/suite/plugins/plugins.html"',
+        "the Rust test covers the shipped page shell");
+    must(RBAC_PLUGIN_TESTS, "must be denied for a signed-in non-admin",
+        "the suite page is denied to a non-admin");
+});
+
+check("PLUGIN_CALL runs discovery to usage offline through a stub transport", () => {
+    // #3383 residual: a source-only chain does not prove the handler can run.
+    // The keyword now sends through a transport seam; the Rust test drives the
+    // same `call_and_record` entry point with a stub, so discovery, authorize,
+    // request building, invocation and telemetry are exercised without a
+    // network, TLS certificate or allowlisted public host.
+    must(CALL, "pub(crate) trait PluginTransport", "the network send is behind a seam");
+    must(CALL, "fn send<'a>(&'a self, request: plugin::PluginRequest) -> TransportFuture<'a>",
+        "the transport receives the built request");
+    must(CALL, "call_and_record(registry, &call_user, name, fn_name, &ReqwestTransport)",
+        "the registered Rhai keyword enters the tested entry point");
+    must(CALL, "registry.record_call(", "the shared entry point records usage");
+    must(CALL, 'error_text("plugin is not authorized")', "authorize failures are reported");
+    must(CALL, 'error_text("plugin request could not be built")', "lookup failures are reported");
+    must(CALL, "validate_url_ssrf_strict(&request.url)", "the SSRF gate stays in the shared path");
+    must(CALL, '#[path = "plugin_call_tests.rs"]', "the offline test module is wired");
+
+    must(CALL_TESTS, "plugin::discover_from_loader", "the test starts at discovery");
+    must(CALL_TESTS, "PluginRegistry::with_policy", "the test uses a fail-closed registry");
+    must(CALL_TESTS, "impl PluginTransport for StubTransport", "the stub replaces the network");
+    must(CALL_TESTS, 'call_and_record(&registry, &caller, "sample", "lookup", &stub)',
+        "the test invokes the keyword path");
+    must(CALL_TESTS, 'assert_eq!(request.url, "https://api.example.com/lookup")',
+        "the built request is checked");
+    must(CALL_TESTS, "usage_snapshot()", "usage telemetry is read back");
+    must(CALL_TESTS, "assert_eq!(stats.calls, 1)", "one call is recorded");
+    must(CALL_TESTS, 'stats.functions.get("lookup")', "the function is recorded");
+    must(CALL_TESTS, "stats.bots.get(bot.as_str())", "the calling bot is recorded");
+    must(CALL_TESTS, "last_success_at.is_some()", "success has a timestamp");
+    must(CALL_TESTS, "plugin_call_records_denied_calls_as_failures",
+        "denied calls are recorded as failures too");
+});
+
 // Residuals the committed code still does not cover. These are reported, not
 // asserted: the test must stay green while the gaps are tracked on the issue.
 const residuals = [];
@@ -288,8 +367,11 @@ if (!/reload/i.test(HANDLERS) && !/reload/i.test(WORKFLOW)) {
 if (!/StatusCode|IntoResponse with status|status\(StatusCode/.test(HANDLERS)) {
     residuals.push("denied uploads return HTTP 200 with data-plugin-upload=denied instead of a real error status");
 }
-if (!/\bplugin_call\b/.test(WORKFLOW) && !/\bPLUGIN_CALL\b/.test(WORKFLOW)) {
+if (!/impl PluginTransport for StubTransport/.test(CALL_TESTS)) {
     residuals.push("no end-to-end runtime-adoption test executes PLUGIN_CALL; this file pins the source chain only");
+}
+if (!/with_roles\(vec!\["Admin"\.into\(\), "SuperAdmin"\.into\(\)\]\)/.test(RBAC_UI)) {
+    residuals.push("the plugin API is auth-only, not administrator-only");
 }
 
 console.log(`\nissue #3383 offline: PASS (${checks.length} checks)`);

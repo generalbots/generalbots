@@ -202,6 +202,16 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/tasks/**", "PUT", ""),
         RoutePermission::new("/api/tasks/**", "PATCH", ""),
         RoutePermission::new("/api/tasks/**", "DELETE", ""),
+        // #3383 — the Plugin Manager page (`/suite/plugins` and the suite shell
+        // `/suite/plugins/plugins.html`) is administrator-only, like its
+        // `/api/ui/plugins/**` data. These specific rules MUST stay before the
+        // broad `/suite/**` grant below: `check_route_access` returns on the
+        // first matching rule, so a later entry would be shadowed and a
+        // non-admin would be admitted by the wildcard.
+        RoutePermission::new("/suite/plugins", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/suite/plugins/**", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         // HTMX app fragments. /suite/docs/fragments/*, /suite/slides/fragments/*
         // and friends are rendered by botserver behind the botui proxy, but no
         // /suite prefix existed in the catalogue — default-deny answered
@@ -425,3 +435,8 @@ mod agent_mode_catalogue_tests;
 #[cfg(test)]
 #[path = "app_routes_automations_tests.rs"]
 mod automations_catalogue_tests;
+
+// #3383 — the Plugin Manager suite page is administrator-only.
+#[cfg(test)]
+#[path = "app_routes_plugins_tests.rs"]
+mod plugin_catalogue_tests;

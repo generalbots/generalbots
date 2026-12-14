@@ -46,12 +46,19 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // GET /api/ui/plugins, POST .../upload, POST .../:id/toggle and
         // DELETE /api/ui/plugins/:id. The prefix was missing from the
         // default-deny matrix, so `handle_list_plugins` never ran and the app
-        // opened with a 403. Every handler scopes manifests to the
-        // server-owned bucket (`state.bucket_name`), so the matrix only has to
-        // gate authentication: authenticated callers pass, anonymous stay out.
-        RoutePermission::new("/api/ui/plugins/**", "GET", ""),
-        RoutePermission::new("/api/ui/plugins/**", "POST", ""),
-        RoutePermission::new("/api/ui/plugins/**", "DELETE", ""),
+        // opened with a 403.
+        //
+        // #3383 — installing a plugin changes what this server executes and
+        // reaches Drive/signing secrets, so the app is administrator-only. The
+        // launcher already hides it from non-admins; the server must not rely
+        // on that. A signed-in ordinary user is denied here, before any
+        // handler runs, with `Insufficient role` → HTTP 403.
+        RoutePermission::new("/api/ui/plugins/**", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/ui/plugins/**", "POST", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/ui/plugins/**", "DELETE", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/ui/dashboards/**", "GET", ""),
         RoutePermission::new("/api/ui/xrm/**", "GET", ""),
         RoutePermission::new("/api/ui/billing/**", "GET", ""),
@@ -96,11 +103,12 @@ mod tests {
     use uuid::Uuid;
 
     /// The catalogue must admit every verb mounted by
-    /// `plugin_manifest::handlers::configure_plugin_routes` to an authenticated
-    /// caller, without a role/permission gate and without anonymous access —
-    /// tenant scoping is owned by the handler's server-owned bucket.
+    /// `plugin_manifest::handlers::configure_plugin_routes` to an
+    /// administrator and deny a signed-in ordinary user (#3383). Anonymous
+    /// access stays closed; tenant scoping is owned by the handler's
+    /// server-owned bucket, but role scoping is owned by this matrix.
     #[test]
-    fn plugins_prefix_covers_mounted_verbs_without_anonymous() {
+    fn plugins_prefix_covers_mounted_verbs_with_admin_role() {
         let routes = build_default_route_permissions();
         for method in ["GET", "POST", "DELETE"] {
             let route = routes
@@ -111,7 +119,14 @@ mod tests {
                 "/api/ui/plugins/** {method} must be in the RBAC catalogue"
             );
             if let Some(route) = route {
-                assert!(route.required_roles.is_empty(), "{method} role gate");
+                assert!(
+                    route.required_roles.iter().any(|role| role == "Admin"),
+                    "{method} must require Admin"
+                );
+                assert!(
+                    route.required_roles.iter().any(|role| role == "SuperAdmin"),
+                    "{method} must require SuperAdmin too"
+                );
                 assert!(
                     route.required_permission.is_empty(),
                     "{method} permission gate"
@@ -122,15 +137,21 @@ mod tests {
     }
 
     /// Offline decision table: a signed-in admin reaches each endpoint the
-    /// Plugins app polls or mutates; the same rules deny an anonymous caller.
+    /// Plugins app polls or mutates; a signed-in ordinary user and an anonymous
+    /// caller are both denied. The ordinary-user denial is the #3383 gap: the
+    /// launcher hid the app, but the API itself accepted any session.
     #[tokio::test]
-    async fn plugins_endpoints_allow_admin_and_deny_anonymous() {
+    async fn plugins_endpoints_allow_admin_and_deny_user_and_anonymous() {
         let manager = RbacManager::with_defaults();
         manager
             .register_routes(build_default_route_permissions())
             .await;
         let admin = AuthenticatedUser::new(Uuid::new_v4(), "admin@example.com".to_string())
             .with_role(Role::Admin);
+        let super_admin = AuthenticatedUser::new(Uuid::new_v4(), "root@example.com".to_string())
+            .with_role(Role::SuperAdmin);
+        let user = AuthenticatedUser::new(Uuid::new_v4(), "user@example.com".to_string())
+            .with_role(Role::User);
         let anonymous = AuthenticatedUser::anonymous();
 
         let cases = [
@@ -138,17 +159,31 @@ mod tests {
             ("POST", "/api/ui/plugins/upload"),
             ("POST", "/api/ui/plugins/sample/toggle"),
             ("DELETE", "/api/ui/plugins/sample"),
+            ("POST", "/api/ui/plugins/reload"),
         ];
         for (method, path) in cases {
-            let allowed = manager.check_route_access(path, method, &admin).await;
-            assert!(
-                allowed.is_allowed(),
-                "{method} {path} must be allowed for an admin: {}",
-                allowed.reason
-            );
-            let denied = manager.check_route_access(path, method, &anonymous).await;
+            for privileged in [&admin, &super_admin] {
+                let allowed = manager.check_route_access(path, method, privileged).await;
+                assert!(
+                    allowed.is_allowed(),
+                    "{method} {path} must be allowed for an admin: {}",
+                    allowed.reason
+                );
+            }
+            let denied = manager.check_route_access(path, method, &user).await;
             assert!(
                 !denied.is_allowed(),
+                "{method} {path} must be denied for a signed-in non-admin: {}",
+                denied.reason
+            );
+            assert!(
+                denied.reason.to_lowercase().contains("role"),
+                "{method} {path} must be denied by the role gate, got: {}",
+                denied.reason
+            );
+            let anonymous_denied = manager.check_route_access(path, method, &anonymous).await;
+            assert!(
+                !anonymous_denied.is_allowed(),
                 "{method} {path} must stay closed to anonymous callers"
             );
         }
