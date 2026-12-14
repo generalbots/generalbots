@@ -15,6 +15,45 @@ function isDriveOfficePath(value) {
   return /\.(pptx|ppt|odp|key|pdf)$/i.test(value);
 }
 
+var slidesOpenState = window.__gbSlidesOpenState || (window.__gbSlidesOpenState = {
+  generation: 0,
+  deckId: '',
+  viewDeckId: '',
+  railDeckId: '',
+  // Set only while an explicit open is in flight. A late blank-deck response
+  // is then recognisable and can never replace the deck the user selected.
+  pendingId: '',
+  // The deck we just navigated away from. A response for it that arrives after
+  // the new view has settled is still stale and must not take over (#3756).
+  supersededId: ''
+});
+
+function beginDeckOpen() {
+  slidesOpenState.generation += 1;
+  return slidesOpenState.generation;
+}
+
+function deckOpenIsCurrent(generation) {
+  return generation === slidesOpenState.generation;
+}
+
+function deckFileStem(file) {
+  var base = String(file || '').split('/').pop() || '';
+  return base.replace(/\.(pptx|ppt|odp|key|pdf)$/i, '');
+}
+
+function deckDisplayName(presentation, fallbackFile) {
+  var name = presentation && typeof presentation.name === 'string'
+    ? presentation.name.trim()
+    : '';
+  var placeholder = !name || name === 'Untitled Presentation' ||
+    name === 'Imported Presentation';
+  if (!placeholder) return name;
+  var fromFile = deckFileStem(fallbackFile);
+  if (fromFile) return fromFile;
+  return name;
+}
+
 function pointDeckAt(id) {
   if (!id || id === 'current' || id === 'new') {
     id = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || id;
@@ -24,8 +63,148 @@ function pointDeckAt(id) {
   var titleEl = slidesScope().querySelector('#presTitle');
   if (titleEl) {
     titleEl.setAttribute('hx-vals', JSON.stringify({ id: id, action: 'rename' }));
-    if (window.htmx) htmx.process(titleEl);
+    if (window.htmx && typeof htmx.process === 'function') htmx.process(titleEl);
   }
+}
+
+function bindDeckTitle(id, name, scope) {
+  var titleEl = (scope || slidesScope()).querySelector('#presTitle');
+  if (!titleEl) return;
+  if (name) titleEl.value = name;
+  titleEl.setAttribute('hx-vals', JSON.stringify({ id: id, action: 'rename' }));
+  // Programmatic binding must not look like a user edit: no input/change
+  // event is dispatched, so the close hook does not POST a rename.
+  if (window.htmx && typeof htmx.process === 'function') htmx.process(titleEl);
+}
+
+function requestDeckThumbnails(id) {
+  slidesOpenState.railDeckId = id;
+  if (!window.htmx) return;
+  htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' + encodeURIComponent(id),
+    { target: '#sidebar-thumbs', swap: 'innerHTML' });
+}
+
+function requestDeckView(id) {
+  if (!window.htmx) return;
+  htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
+    { target: '#slides-content', swap: 'innerHTML' });
+}
+
+function openedDeckStatus(text, scope) {
+  var el = (scope || slidesScope()).querySelector('#saveStatus') ||
+    (scope || slidesScope()).querySelector('#slides-tools-status');
+  if (el) el.textContent = text;
+}
+
+/// The one binding used by every successful open (Files card, deep link and
+/// Drive/PPTX import). It retargets saves, adopts the verified title and asks
+/// for both the canvas and the filmstrip for the same id (#3756).
+function applyOpenedDeck(presentation, id, options) {
+  options = options || {};
+  var scope = slidesScope();
+  if (slidesOpenState.deckId && slidesOpenState.deckId !== id) {
+    slidesOpenState.supersededId = slidesOpenState.deckId;
+  }
+  slidesOpenState.deckId = id;
+  slidesOpenState.viewDeckId = id;
+  slidesOpenState.railDeckId = id;
+  slidesOpenState.pendingId = id;
+  pointDeckAt(id);
+  bindDeckTitle(id, deckDisplayName(presentation, options.fallbackFile), scope);
+  if (window.SlidesAnimationPersistence && presentation) {
+    if (options.reset) window.SlidesAnimationPersistence.resetDeck();
+    else if (typeof window.SlidesAnimationPersistence.hydrate === 'function') {
+      window.SlidesAnimationPersistence.hydrate(presentation);
+    }
+  }
+  openedDeckStatus(options.status || 'Opened deck', scope);
+  requestDeckView(id);
+  requestDeckThumbnails(id);
+}
+
+/// Adopt a view fragment that htmx already swapped (the metadata-card fallback
+/// when the click handler was not installed). Keeps the title field, save
+/// target and filmstrip in step with the rendered deck (#3756).
+function syncOpenedDeckView(view) {
+  if (!view || !view.dataset) return false;
+  var adopted = view.dataset.presentationId;
+  if (!adopted || adopted === 'current' || adopted === 'new') return false;
+  if (slidesOpenState.pendingId && adopted !== slidesOpenState.pendingId) {
+    // A stale response for the previous/blank deck finished after an explicit
+    // open. Put the requested deck back instead of showing the wrong rail.
+    requestDeckView(slidesOpenState.pendingId);
+    requestDeckThumbnails(slidesOpenState.pendingId);
+    return false;
+  }
+  if (slidesOpenState.deckId && adopted !== slidesOpenState.deckId &&
+      adopted === slidesOpenState.supersededId) {
+    // The explicit view already settled; this late response belongs to the
+    // deck we navigated away from.
+    slidesOpenState.pendingId = slidesOpenState.deckId;
+    requestDeckView(slidesOpenState.deckId);
+    requestDeckThumbnails(slidesOpenState.deckId);
+    return false;
+  }
+  if (slidesOpenState.pendingId === adopted) slidesOpenState.pendingId = '';
+  // A direct server swap is user-driven and therefore authoritative.
+  if (!slidesOpenState.pendingId) {
+    if (slidesOpenState.deckId && slidesOpenState.deckId !== adopted) {
+      slidesOpenState.supersededId = slidesOpenState.deckId;
+    }
+    slidesOpenState.deckId = adopted;
+  }
+  var scope = slidesScope();
+  var titleEl = scope.querySelector('#presTitle');
+  var heading = view.querySelector && view.querySelector('.sl-view-header h2');
+  var headingName = heading && heading.textContent ? heading.textContent.trim() : '';
+  var currentTitle = titleEl && typeof titleEl.value === 'string' ? titleEl.value.trim() : '';
+  var firstView = slidesOpenState.viewDeckId !== adopted;
+  if (headingName && (firstView || !currentTitle || currentTitle === 'Untitled Presentation')) {
+    bindDeckTitle(adopted, headingName, scope);
+  }
+  slidesOpenState.viewDeckId = adopted;
+  pointDeckAt(adopted);
+  if (slidesOpenState.railDeckId !== adopted) requestDeckThumbnails(adopted);
+  return true;
+}
+
+/// Mark the filmstrip fragment that actually landed. A late blank-deck rail is
+/// rejected and the requested deck is loaded again.
+function noteOpenedRail(railId) {
+  if (!railId) return true;
+  if (slidesOpenState.deckId && railId !== slidesOpenState.deckId) {
+    requestDeckThumbnails(slidesOpenState.deckId);
+    return false;
+  }
+  slidesOpenState.railDeckId = railId;
+  return true;
+}
+
+function bindDeckCardOpener() {
+  if (window.__gbSlidesCardOpenBound || typeof document.addEventListener !== 'function') return;
+  window.__gbSlidesCardOpenBound = true;
+  document.addEventListener('click', function (event) {
+    var node = event.target;
+    if (node && node.closest && node.closest('button, a, input, select, textarea')) return;
+    var card = node && node.closest ? node.closest('[data-slides-deck-id]') : null;
+    if (!card) return;
+    var id = card.getAttribute('data-slides-deck-id');
+    if (!id) return;
+    if (event.preventDefault) event.preventDefault();
+    if (event.stopPropagation) event.stopPropagation();
+    loadDeckById(id);
+  }, true);
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    var node = event.target;
+    if (node && node.closest && node.closest('button, a, input, select, textarea')) return;
+    var card = node && node.closest ? node.closest('[data-slides-deck-id]') : null;
+    if (!card) return;
+    var id = card.getAttribute('data-slides-deck-id');
+    if (!id) return;
+    if (event.preventDefault) event.preventDefault();
+    loadDeckById(id);
+  });
 }
 
 function deckReadFailure(response) {
@@ -47,46 +226,36 @@ function renderedDeckView(scope) {
 
 function loadDeckById(id) {
   if (!id || id === 'current' || id === 'new') return;
+  var generation = beginDeckOpen();
   var scope = slidesScope();
   var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
     ? window.GBSidebarConvos.authHeaders()
     : {};
-  var setStatus = function (text) {
-    var el = scope.querySelector('#saveStatus') || scope.querySelector('#slides-tools-status');
-    if (el) el.textContent = text;
-  };
   // A first open may point at the deck before the read: there is nothing to
   // preserve. A re-open only retargets after the deck was read (#3734).
   var hasRenderedDeck = !!renderedDeckView(scope);
   if (!hasRenderedDeck) pointDeckAt(id);
-  setStatus('Opening deck…');
+  openedDeckStatus('Opening deck…', scope);
   fetch('/api/slides/' + encodeURIComponent(id), { headers: headers })
     .then(function (r) {
       if (!r.ok) return deckReadFailure(r);
       return r.json();
     })
     .then(function (presentation) {
+      if (!deckOpenIsCurrent(generation)) return;
       // #3734 — a re-open points at the new deck only after it was read, so a
       // failed re-open never retargets saves away from the edited deck.
       if (hasRenderedDeck) pointDeckAt(id);
-      var titleEl = scope.querySelector('#presTitle');
-      if (titleEl && presentation && presentation.name) titleEl.value = presentation.name;
-      if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(presentation);
-      setStatus('Opened deck');
-      if (window.htmx) {
-        htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
-          { target: '#slides-content', swap: 'innerHTML' });
-        htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' + encodeURIComponent(id),
-          { target: '#sidebar-thumbs', swap: 'innerHTML' });
-      }
+      applyOpenedDeck(presentation, id, { status: 'Opened deck' });
     })
     .catch(function (err) {
+      if (!deckOpenIsCurrent(generation)) return;
       var retryable = !!(err && err.retryable);
       var msg = retryable
         ? (window.gbT ? window.gbT('slides-deck-read-retry', 'Could not read the presentation. Your current deck was not changed — try again.')
           : 'Could not read the presentation. Your current deck was not changed — try again.')
         : (err && err.message ? err.message : 'Deck not found');
-      setStatus(msg);
+      openedDeckStatus(msg, scope);
       // #3734 — keep the deck the user is editing on screen. Only a first open
       // with nothing rendered may show the error fragment.
       if (renderedDeckView(scope)) return;
@@ -105,6 +274,13 @@ function loadNewBlankDeck() {
   var id = (window.crypto && typeof window.crypto.randomUUID === "function")
     ? window.crypto.randomUUID()
     : "deck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  beginDeckOpen();
+  slidesOpenState.deckId = id;
+  slidesOpenState.viewDeckId = id;
+  slidesOpenState.railDeckId = id;
+  // A blank deck is not an explicit file open: leave pendingId empty so a
+  // later Files selection can adopt its own verified view.
+  slidesOpenState.pendingId = '';
   pointDeckAt(id);
   if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
   if (!window.htmx) return;
@@ -128,12 +304,9 @@ function loadDrivePresentationIntoApp(linkParams) {
   }
   if (!file) return;
 
+  var generation = beginDeckOpen();
   var scope = document.querySelector('[id^="window-body-slides"]') || document;
-  var setStatus = function (text) {
-    var el = scope.querySelector('#saveStatus') || scope.querySelector('#slides-tools-status');
-    if (el) el.textContent = text;
-  };
-  setStatus('Opening from Drive…');
+  openedDeckStatus('Opening from Drive…', scope);
 
   fetch('/api/files/download-inline', {
     method: 'POST',
@@ -159,25 +332,16 @@ function loadDrivePresentationIntoApp(linkParams) {
       return r.json();
     })
     .then(function (presentation) {
+      if (!deckOpenIsCurrent(generation)) return;
       var id = presentation && presentation.id;
       if (!id) throw new Error('import returned no id');
-      pointDeckAt(id);
-      if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(presentation);
-      var titleEl = scope.querySelector('#presTitle');
-      if (titleEl) {
-        titleEl.value = presentation.name || file.split('/').pop();
-        titleEl.setAttribute('hx-vals', JSON.stringify({ id: id, action: 'rename' }));
-        if (window.htmx) htmx.process(titleEl);
-      }
-      if (window.htmx) {
-        htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
-          { target: '#slides-content', swap: 'innerHTML' });
-        htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' + encodeURIComponent(id),
-          { target: '#sidebar-thumbs', swap: 'innerHTML' });
-      }
-      setStatus('Opened from Drive');
+      applyOpenedDeck(presentation, id, {
+        fallbackFile: file,
+        status: 'Opened from Drive'
+      });
     })
     .catch(function (err) {
+      if (!deckOpenIsCurrent(generation)) return;
       // #3734 — an import/read failure must not replace the deck being edited.
       // Nothing below this point changes __SLIDES_PRESENTATION_ID or the
       // rendered view; the status line offers the retry.
@@ -186,14 +350,22 @@ function loadDrivePresentationIntoApp(linkParams) {
         ? (window.gbT ? window.gbT('slides-deck-open-from-drive-retry', 'Could not open the file from Drive. Your current deck was not changed — try again.')
           : 'Could not open the file from Drive. Your current deck was not changed — try again.')
         : 'Failed to open from Drive: ' + (err && err.message ? err.message : 'unknown error');
-      setStatus(message);
+      openedDeckStatus(message, scope);
     });
 }
+
+window.gbSlidesOpenDeck = function (id) { loadDeckById(id); };
+window.gbSlidesOpenDeckById = loadDeckById;
+window.gbSlidesOpenFromDrive = loadDrivePresentationIntoApp;
+window.gbSlidesSyncOpenedView = syncOpenedDeckView;
+window.gbSlidesRailOpened = noteOpenedRail;
+window.gbSlidesRequestThumbnails = requestDeckThumbnails;
 
 function slidesInit() {
   injectCanvasStyles();
   initSidebar();
   initAuth();
+  bindDeckCardOpener();
   window.SlidesCanvas = SlideCanvas;
   if (window.SlidesPresenter && window.SlidesPresenter.refreshPresenterStatus) {
     window.SlidesPresenter.refreshPresenterStatus();

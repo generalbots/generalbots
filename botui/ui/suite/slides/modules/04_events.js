@@ -391,27 +391,51 @@ function initCollab() {
 }
 
 document.addEventListener("htmx:afterSwap", function (e) {
-  if (e.target.id === "slides-content" || (e.target.closest && e.target.closest("#slides-content"))) {
+  var target = (e.detail && e.detail.target) || e.target;
+  if (!target) return;
+  var viewHost = target.id === "slides-content"
+    ? target
+    : (target.closest ? target.closest("#slides-content") : null);
+  if (viewHost) {
     var view = document.getElementById("slides-view");
+    if (!view && viewHost.querySelector) {
+      view = viewHost.querySelector(".sl-view[data-presentation-id]") ||
+        viewHost.querySelector(".sl-view");
+    }
     if (view && view.dataset.presentationId) {
-      var adopted = view.dataset.presentationId;
-      if (adopted && adopted !== "current" && adopted !== "new") {
-        window.__SLIDES_PRESENTATION_ID = adopted;
-        var titleInput = document.getElementById("presTitle");
-        if (titleInput) {
-          titleInput.setAttribute(
-            "hx-vals",
-            JSON.stringify({ id: adopted, action: "rename" })
-          );
-          if (window.htmx) htmx.process(titleInput);
+      // #3756 — a metadata-card swap must bind the title, save target and
+      // filmstrip together. The explicit open path also lands here and is
+      // idempotent, so both paths share this sync.
+      if (window.gbSlidesSyncOpenedView) {
+        window.gbSlidesSyncOpenedView(view);
+      } else {
+        var adopted = view.dataset.presentationId;
+        if (adopted && adopted !== "current" && adopted !== "new") {
+          window.__SLIDES_PRESENTATION_ID = adopted;
+          var titleInput = document.getElementById("presTitle");
+          if (titleInput) {
+            titleInput.setAttribute(
+              "hx-vals",
+              JSON.stringify({ id: adopted, action: "rename" })
+            );
+            if (window.htmx && typeof htmx.process === "function") htmx.process(titleInput);
+          }
+          if (window.gbSlidesRequestThumbnails) window.gbSlidesRequestThumbnails(adopted);
         }
       }
     }
-    SlideCanvas.attach(document.getElementById("slides-content"));
+    SlideCanvas.attach(viewHost);
     if (typeof checkSlidesDraftOnLoad === "function") checkSlidesDraftOnLoad();
   }
-  if (e.target.id === "sidebar-thumbs" || (e.target.closest && e.target.closest("#sidebar-thumbs"))) {
-    $$(".sl-thumb", e.target).forEach(function (thumb) {
+  var thumbsHost = target.id === "sidebar-thumbs"
+    ? target
+    : (target.closest ? target.closest("#sidebar-thumbs") : null);
+  if (thumbsHost) {
+    var rail = thumbsHost.querySelector ? thumbsHost.querySelector("[data-deck-id]") : null;
+    var railId = rail && rail.getAttribute ? rail.getAttribute("data-deck-id") : "";
+    // Reject a late blank-deck rail; the requested deck is fetched again.
+    if (railId && window.gbSlidesRailOpened && window.gbSlidesRailOpened(railId) === false) return;
+    $$(".sl-thumb", thumbsHost).forEach(function (thumb) {
       thumb.addEventListener("click", function () {
         var slideId = thumb.dataset.slide;
         var view = document.getElementById("slides-content");

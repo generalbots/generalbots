@@ -195,8 +195,13 @@ pub(super) async fn load_or_blank<D: DriveOps>(
 }
 
 fn thumbnails_html(pres: &Presentation) -> Html<String> {
-    let mut html =
-        String::from(r#"<div style="display:flex;flex-direction:column;gap:8px;padding:8px;">"#);
+    // #3756 — the rail carries the deck identity it was rendered for, so a
+    // late blank-deck response can be rejected instead of replacing the
+    // selected deck's thumbnails.
+    let mut html = format!(
+        r#"<div class="sl-thumb-rail" data-deck-id="{}" style="display:flex;flex-direction:column;gap:8px;padding:8px;">"#,
+        html_escape(&pres.id)
+    );
     if pres.slides.is_empty() {
         html.push_str(&super::empty_fragment(
             "No slides. Add a slide to get started.",

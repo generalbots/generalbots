@@ -283,6 +283,7 @@ pub async fn handle_import_presentation<D: DriveOps>(
         .next_back()
         .unwrap_or(&filename)
         .to_string();
+    let source_name = name.clone();
 
     let user_id = user.owner_id().to_string();
     // Stable per-source identity: opening the same Drive object twice must
@@ -320,6 +321,13 @@ pub async fn handle_import_presentation<D: DriveOps>(
                 if existing.source_bucket.is_none() || existing.source_path.is_none() {
                     existing.source_bucket = Some(source_bucket.clone());
                     existing.source_path = Some(source_path.clone());
+                }
+                // #3756 — an early import could leave the blank-deck
+                // placeholder in place. The filename is the title of a file
+                // open; only substitute when no real title exists, so a user
+                // rename on a later reopen is preserved.
+                if existing.name.trim().is_empty() || existing.name == "Untitled Presentation" {
+                    existing.name = source_name.clone();
                 }
                 // #2041 — a deck imported before the original package was kept
                 // (JSON only) gets it on the next open, so its first save already

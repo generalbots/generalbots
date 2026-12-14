@@ -156,7 +156,7 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
 <button hx-post="/api/slides/presenter/start" hx-vals='{{"presentation_id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful && window.GBSlidesStartPresent) GBSlidesStartPresent()" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">▶ Apresentar</button>
 </div>
 </div>
-<div class="sl-canvas-container" id="slides-content" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
+<div class="sl-canvas-container" id="slides-canvas-container" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
 <div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" style="aspect-ratio:16/9;width:100%;max-width:960px;background:{bg};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);">{slide_html}</div>
 </div>
 <div class="sl-status-bar" style="padding:8px 12px;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;font-size:12px;color:#94a3b8;">
@@ -195,7 +195,7 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         .and_then(|s| s.background.color.clone())
         .unwrap_or_else(|| "#0f172a".to_string());
     Html(format!(
-        r##"<div class="sl-canvas-container" id="slides-content" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
+        r##"<div class="sl-canvas-container" id="slides-canvas-container" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
 <div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" style="aspect-ratio:16/9;width:100%;max-width:960px;background:{bg};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);">{slide_html}</div>
 </div>
 <input type="hidden" id="current-presentation" value="{pid}" />
