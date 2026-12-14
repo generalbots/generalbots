@@ -165,7 +165,7 @@
                     <button class="btn-icon" id="endnoteBtn" hx-post="/suite/docs/modals/endnote" hx-vals='{"id":"current"}' hx-target="#docs-modal-container" hx-swap="innerHTML" title="Insert Endnote" aria-label="Insert endnote">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h12M3 18h18"></path></svg>
                     </button>
-                    <button class="btn-icon" id="compareBtn" hx-post="/suite/docs/modals/compare" hx-vals='{"id":"current"}' hx-target="#docs-modal-container" hx-swap="innerHTML" title="Compare Documents" aria-label="Compare documents">
+                    <button class="btn-icon" id="compareBtn" type="button" data-gb-review-open="compare" title="Compare Documents" aria-label="Compare documents" data-i18n-title="docs-review-compare" data-i18n-aria-label="docs-review-compare">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
                     </button>
                     <button class="btn-icon" id="templateBtn" hx-post="/suite/docs/modals/template" hx-vals='{"id":"current"}' hx-target="#docs-modal-container" hx-swap="innerHTML" title="From Template" aria-label="From template">
