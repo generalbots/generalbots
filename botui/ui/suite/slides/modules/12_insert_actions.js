@@ -29,14 +29,74 @@ SlidesInsertHub.findItem = function (id) {
   return siFind(id);
 };
 
+SlidesInsertHub.activeSource = function (item) {
+  if (this.mediaSourceChoice) return this.mediaSourceChoice;
+  return item && item.mediaSource ? item.mediaSource : "";
+};
+
+SlidesInsertHub.stagedSrc = function (item) {
+  var source = this.activeSource(item);
+  var cache = this.optionCache;
+  if (source === "url") return this.optionValue("url");
+  if (source === "drive" || source === "file") {
+    return cache && cache.source === source ? cache.src || "" : "";
+  }
+  return (cache && cache.src) || this.optionValue("url") || "";
+};
+
+SlidesInsertHub.clearOtherSources = function (keep) {
+  var self = this;
+  var names = { url: ["drivePath", "file"], drive: ["url", "file"], file: ["url", "drivePath"] }[keep] || [];
+  names.forEach(function (name) {
+    var field = self.options.querySelector('[data-si-name="' + name + '"]');
+    if (field) field.value = "";
+  });
+};
+
+SlidesInsertHub.stageSource = function (source, src) {
+  this.mediaGeneration += 1;
+  this.mediaSourceChoice = source;
+  this.optionCache = src ? { source: source, src: src } : null;
+  this.clearOtherSources(source);
+};
+
+SlidesInsertHub.isSelectionReady = function (item) {
+  if (!item) return false;
+  var source = this.activeSource(item);
+  if (!source) return true;
+  if (source === "url") return this.optionValue("url").trim() !== "";
+  if (source === "drive") {
+    return this.optionValue("drivePath").trim() !== "" || this.stagedSrc(item) !== "";
+  }
+  if (source === "file") return this.stagedSrc(item) !== "";
+  return true;
+};
+
+SlidesInsertHub.syncInsertState = function (item) {
+  if (!this.insertBtn) return false;
+  var ready = this.isSelectionReady(item);
+  this.insertBtn.disabled = !ready;
+  return ready;
+};
+
+SlidesInsertHub.resetMedia = function () {
+  this.optionCache = null;
+  this.mediaGeneration += 1;
+  this.mediaSourceChoice = "";
+  if (this.preview) this.preview.textContent = "";
+  if (this.insertBtn) this.insertBtn.disabled = true;
+};
+
 SlidesInsertHub.select = function (id) {
   var item = this.findItem(id);
   if (!item) return;
+  if (this.selectedId !== id) this.resetMedia();
   this.selectedId = id;
+  this.mediaSourceChoice = item.mediaSource || "";
   this.markSelected(id);
-  this.insertBtn.disabled = false;
-  this.renderPreview(item);
   this.renderOptions(item);
+  this.renderPreview(item);
+  this.syncInsertState(item);
   this.setStatus(siT("slides-insert-status-selected", "{name} selected", {
     name: item.kind === "reuse" ? siT(item.key, item.fallback) : siLabel(item),
   }));
@@ -47,13 +107,32 @@ SlidesInsertHub.optionValues = function () {
   Array.prototype.forEach.call(this.options.querySelectorAll("[data-si-name]"), function (field) {
     values[field.dataset.siName] = field.value;
   });
-  return Object.assign(values, this.optionCache || {});
+  var item = this.findItem(this.selectedId);
+  var source = this.activeSource(item);
+  var cache = this.optionCache;
+  if (!source) return Object.assign(values, cache || {});
+  delete values.url;
+  delete values.drivePath;
+  delete values.file;
+  if (source === "url") {
+    if (this.optionValue("url").trim()) values.src = this.optionValue("url");
+  } else if (cache && cache.source === source && cache.src) {
+    values.src = cache.src;
+  }
+  if (source === "drive" && this.optionValue("drivePath").trim()) {
+    values.drivePath = this.optionValue("drivePath");
+  }
+  return values;
 };
 
 SlidesInsertHub.doInsert = function () {
   var self = this;
   var item = this.findItem(this.selectedId);
   if (!item) {
+    this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
+    return;
+  }
+  if (!this.syncInsertState(item)) {
     this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
     return;
   }

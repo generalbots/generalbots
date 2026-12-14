@@ -8,6 +8,8 @@ var SlidesInsertHub = {
   selectedId: null,
   reuseItems: [],
   optionCache: null,
+  mediaGeneration: 0,
+  mediaSourceChoice: "",
 };
 
 SlidesInsertHub.el = function (tag, className, text) {
@@ -24,6 +26,8 @@ SlidesInsertHub.open = function (opener) {
   this.query = "";
   this.selectedId = null;
   this.optionCache = null;
+  this.mediaGeneration += 1;
+  this.mediaSourceChoice = "";
   var host = document.getElementById("slides-modal-container") || document.body;
   this.dialog = this.build();
   host.appendChild(this.dialog);
@@ -42,6 +46,8 @@ SlidesInsertHub.close = function () {
   }
   this.opener = null;
   this.optionCache = null;
+  this.mediaGeneration += 1;
+  this.mediaSourceChoice = "";
 };
 
 SlidesInsertHub.build = function () {
@@ -258,7 +264,7 @@ SlidesInsertHub.renderPreview = function (item) {
   var frame = this.el("div", "sl-insert-preview-frame");
   var stage = this.el("div", "sl-insert-preview-stage");
   if (item.kind === "image") {
-    var src = (this.optionCache && this.optionCache.src) || this.optionValue("url") || "";
+    var src = this.stagedSrc(item);
     if (src) {
       var img = this.el("img", "sl-insert-preview-image");
       img.src = src;
@@ -347,25 +353,36 @@ SlidesInsertHub.renderOptions = function (item) {
       field.addEventListener("change", function () {
         var file = field.files && field.files[0];
         if (!file) return;
+        self.stageSource("file", "");
         if (file.size > 1024 * 1024) {
           self.setStatus(siT("slides-insert-file-too-large", "Images larger than 1 MB cannot be inserted offline."));
           field.value = "";
+          self.renderPreview(item);
+          self.syncInsertState(item);
           return;
         }
+        var generation = self.mediaGeneration;
         var reader = new FileReader();
         reader.onload = function () {
-          self.optionCache = self.optionCache || {};
-          self.optionCache.src = String(reader.result || "");
+          if (generation !== self.mediaGeneration || !self.dialog) return;
+          self.optionCache = { source: "file", src: String(reader.result || "") };
           self.renderPreview(item);
+          self.syncInsertState(item);
         };
         reader.readAsDataURL(file);
       });
     } else {
       field.addEventListener("input", function () {
-        if (option.name === "url" || option.name === "src") {
-          self.optionCache = self.optionCache || {};
-          self.optionCache.src = field.value;
+        if (option.type === "drive") {
+          self.stageSource("drive", "");
           self.renderPreview(item);
+          self.syncInsertState(item);
+          return;
+        }
+        if (option.name === "url" || option.name === "src") {
+          self.stageSource("url", field.value);
+          self.renderPreview(item);
+          self.syncInsertState(item);
         }
       });
     }
@@ -375,13 +392,16 @@ SlidesInsertHub.renderOptions = function (item) {
       var resolve = self.el("button", "sl-insert-resolve", siT("slides-insert-resolve-drive", "Attach Drive file"));
       resolve.type = "button";
       resolve.addEventListener("click", function () {
+        var generation = self.mediaGeneration;
         SlidesInsertPlace.resolveDrive(field.value).then(function (url) {
+          if (generation !== self.mediaGeneration || !self.dialog || self.selectedId !== item.id) return;
           if (!url) throw new Error("missing link");
-          self.optionCache = self.optionCache || {};
-          self.optionCache.src = url;
+          self.stageSource("drive", url);
           self.renderPreview(item);
+          self.syncInsertState(item);
           self.setStatus(siT("slides-insert-drive-attached", "Drive file attached."));
         }).catch(function () {
+          if (generation !== self.mediaGeneration || !self.dialog) return;
           self.setStatus(siT("slides-insert-drive-link-failed", "Could not create a Drive link for this file."));
         });
       });

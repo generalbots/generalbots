@@ -72,10 +72,10 @@ var SI_IMAGE_OPTIONS = [
     ["crop", "slides-insert-fit-crop", "Crop"],
   ] },
 ];
-siAdd("media-image", "media", "slides-insert-media-url", "Image from URL", "image", "photo picture url", { glyph: "image", w: 420, h: 260, options: SI_IMAGE_OPTIONS });
-siAdd("media-drive", "media", "slides-insert-media-drive", "Image from Drive", "image", "drive file storage", { glyph: "folder", w: 420, h: 260, options: SI_IMAGE_OPTIONS });
-siAdd("media-upload", "media", "slides-insert-media-upload", "Upload image", "image", "upload local file", { glyph: "upload", w: 420, h: 260, options: SI_IMAGE_OPTIONS });
-siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "video", "movie mp4 link", { glyph: "video", w: 480, h: 270, options: SI_IMAGE_OPTIONS });
+siAdd("media-image", "media", "slides-insert-media-url", "Image from URL", "image", "photo picture url", { glyph: "image", w: 420, h: 260, mediaSource: "url", options: SI_IMAGE_OPTIONS });
+siAdd("media-drive", "media", "slides-insert-media-drive", "Image from Drive", "image", "drive file storage", { glyph: "folder", w: 420, h: 260, mediaSource: "drive", options: SI_IMAGE_OPTIONS });
+siAdd("media-upload", "media", "slides-insert-media-upload", "Upload image", "image", "upload local file", { glyph: "upload", w: 420, h: 260, mediaSource: "file", options: SI_IMAGE_OPTIONS });
+siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "video", "movie mp4 link", { glyph: "video", w: 480, h: 270, mediaSource: "url", options: SI_IMAGE_OPTIONS });
 
 [["rectangle", "slides-insert-shape-rectangle", "Rectangle", "rect square"],
  ["rounded", "slides-insert-shape-rounded", "Rounded rectangle", "rounded corners"],
