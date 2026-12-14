@@ -14,8 +14,6 @@ pub async fn anonymous_auth_handler(
         .get("bot_name")
         .cloned()
         .map_or_else(Default::default, |v| v);
-    let existing_session_id = params.get("session_id").cloned();
-    let had_session_id = existing_session_id.is_some();
     let existing_user_id = params.get("user_id").cloned();
     // Phase 1 cross-browser sync: when authenticated and no explicit session
     // is provided, reuse the user's most recent session for this bot if it
@@ -35,13 +33,45 @@ pub async fn anonymous_auth_handler(
         std::hint::black_box(existing_user_id);
         uuid::Uuid::new_v4().to_string()
     };
+    let user_uuid = resolve_chat_user_uuid(&user_id);
+
+    // #3572 — `session_id` is client-supplied and may name another account's
+    // conversation. Reuse it only when its stored owner is this caller; any
+    // other value (unknown id, another owner, malformed UUID) is ignored and a
+    // fresh session is minted. Unauthenticated callers got a fresh `user_uuid`
+    // above, so this keeps their guest flow minting new sessions as before.
+    let supplied_session_id = params.get("session_id").cloned();
+    // Any explicit id suppresses the "most recent session" fallback, even when
+    // it is rejected: the caller asked for a conversation, and a rejected one
+    // must be replaced with a new session rather than a different old one.
+    let had_session_id = supplied_session_id.is_some();
+    let existing_session_id = supplied_session_id.and_then(|sid| {
+        let session_uuid = uuid::Uuid::parse_str(&sid).ok()?;
+        let owner = state
+            .session_manager
+            .get_session_by_id(session_uuid)
+            .ok()
+            .flatten()
+            .map(|sess| sess.user_id);
+        if botcoresession::session_manager::session_owned_by(owner, user_uuid) {
+            Some(sid)
+        } else {
+            if owner.is_some() {
+                botlog::safe_warn!(
+                    "Ignoring session {} supplied by {}: owner mismatch",
+                    session_uuid,
+                    user_uuid
+                );
+            }
+            None
+        }
+    });
     let session_id = existing_session_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
 
     let session_uuid = match uuid::Uuid::parse_str(&session_id) {
         Ok(uuid) => uuid,
         Err(_) => uuid::Uuid::new_v4(),
     };
-    let user_uuid = resolve_chat_user_uuid(&user_id);
     if is_authenticated {
         repair_poisoned_identity(&state, user_uuid, &request);
     }

@@ -275,59 +275,42 @@
     return null;
   }
 
-  function confirmLeave(course) {
-    var message = t("learn-app-unenroll-confirm", "Leave {course}? Your progress in this course will be removed.", {
-      course: course && course.title ? course.title : "",
-    });
-    if (window.GBModal && typeof window.GBModal.confirm === "function") {
-      try {
-        var answer = window.GBModal.confirm(message, {
-          title: t("learn-app-unenroll-title", "Leave course"),
-          confirmLabel: t("learn-app-unenroll", "Unenroll"),
-          cancelLabel: t("action-cancel", "Cancel"),
-          destructive: true,
-        });
-        if (answer && typeof answer.then === "function") {
-          return answer.then(function (value) { return value === true; }, function () { return false; });
-        }
-        return Promise.resolve(answer === true);
-      } catch (e) {
-        return Promise.resolve(false);
-      }
-    }
-    if (typeof window.confirm === "function") return Promise.resolve(window.confirm(message));
-    return Promise.resolve(true);
-  }
-
   async function unenrollCourse(courseId) {
-    var course = courseId
-      ? courseList().find(function (entry) { return entry.id === courseId; })
-      : selected;
+    var course = courseId ? courseList().find(function (entry) { return entry.id === courseId; }) : selected;
     // Only an enrolled course can be left, and only once at a time.
     if (!course || !isEnrolled(course) || unenrolling) return null;
-    var confirmed = await confirmLeave(course);
-    if (!confirmed) return null;
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      var confirmed = await window.GBModal.confirm(t("learn-app-unenroll-confirm", "Leave {course}? Your progress in this course will be removed.", {
+        course: course.title || "",
+      }), {
+        title: t("learn-app-unenroll-title", "Leave course"),
+        confirmLabel: t("learn-app-unenroll", "Unenroll"),
+        cancelLabel: t("action-cancel", "Cancel"),
+        destructive: true,
+      });
+      if (confirmed !== true) return null;
+    }
     unenrolling = true;
     setPreviewStatus(t("learn-app-unenrolling", "Leaving course…"));
     var data = await api.post("/api/learn/courses/" + course.id + "/enroll", { method: "DELETE" });
     unenrolling = false;
-    if (data) {
-      course.enrolled = false;
-      course.enrollment_id = null;
-      course.progress = 0;
-      course.completed = false;
-      course.lessons_completed = 0;
-      course.current_lesson_id = null;
-      course.current_lesson_order = null;
-      if (typeof api.upsertCourse === "function") api.upsertCourse(course);
-      setPreviewStatus(t("learn-app-unenrolled-ok", "You left the course. You can enroll again at any time."));
-      api.loadCourses();
-      api.loadProgress();
-      return course;
+    if (!data) {
+      // Nothing was removed on a rejected request: the card must stay Enrolled.
+      setPreviewStatus(t("learn-app-unenroll-failed", "The course could not be left. Check your session and try again."), true);
+      return null;
     }
-    // Nothing was removed on a rejected request: the card must stay Enrolled.
-    setPreviewStatus(t("learn-app-unenroll-failed", "The course could not be left. Check your session and try again."), true);
-    return null;
+    course.enrolled = false;
+    course.enrollment_id = null;
+    course.progress = 0;
+    course.completed = false;
+    course.lessons_completed = 0;
+    course.current_lesson_id = null;
+    course.current_lesson_order = null;
+    if (typeof api.upsertCourse === "function") api.upsertCourse(course);
+    setPreviewStatus(t("learn-app-unenrolled-ok", "You left the course. You can enroll again at any time."));
+    api.loadCourses();
+    api.loadProgress();
+    return course;
   }
 
   async function openLesson(lessonId) {
