@@ -57,3 +57,32 @@ pub(super) async fn deliver_with_retry(
     }
     Err(last)
 }
+
+/// `POST /api/email/send` — the immediate send entry point.
+///
+/// Identity and locale are resolved here; the delivery itself is
+/// [`super::send_email::deliver_request`], which the scheduled worker
+/// (#3805) calls too.
+pub async fn send_email(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Json(request): Json<SendEmailRequest>,
+) -> Result<Json<ApiResponse<()>>, EmailError> {
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| EmailError("Authentication required".to_string()))?;
+    let locale = botlib::i18n::locale_from_request(
+        headers
+            .get(botlib::i18n::LOCALE_HEADER)
+            .and_then(|value| value.to_str().ok()),
+        headers
+            .get("accept-language")
+            .and_then(|value| value.to_str().ok()),
+    );
+    let message =
+        super::send_email::deliver_request(&state, user_id, &locale, &headers, request).await?;
+    Ok(Json(ApiResponse {
+        success: true,
+        data: Some(()),
+        message: Some(message),
+    }))
+}

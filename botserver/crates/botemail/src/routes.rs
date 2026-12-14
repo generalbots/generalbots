@@ -37,6 +37,14 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/oauth/callback", get(oauth::mail_oauth_callback))
         .route("/api/email/list", post(messages::list_emails))
         .route("/api/email/send", post(messages::send_email))
+        // #3805 — deliver at a chosen instant. The composer posts here instead
+        // of `/api/email/send`, so a future time can never fall through to an
+        // immediate send. The delete cancels a job that has not been claimed.
+        .route("/api/email/schedule", post(schedule::schedule_email))
+        .route(
+            "/api/email/schedule/:id",
+            delete(schedule::cancel_scheduled_email),
+        )
         // #3298 — what the outbound spool still holds, with each message's
         // waiting time and next retry. Answers 503 (not an empty list) when the
         // spool cannot be read.
@@ -288,6 +296,11 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         "/api/email/accounts/:account_id/sync",
         post(messages::sync_account_now),
     );
+
+    // #3805 — resume scheduled jobs whose instant passed while the process was
+    // down. `spawn` is once-per-process and is also started lazily by the first
+    // schedule request, so a router built outside a runtime is not a problem.
+    crate::schedule::spawn(state.clone());
 
     router.with_state(state)
 }

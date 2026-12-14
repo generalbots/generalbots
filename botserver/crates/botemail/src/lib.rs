@@ -30,6 +30,7 @@ mod poller_fetch;
 #[path = "poller_manual.rs"]
 mod poller_manual;
 pub mod routes;
+pub mod schedule;
 pub mod schema;
 pub mod search_handler;
 pub mod search_query;

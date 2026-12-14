@@ -2370,6 +2370,9 @@ jobs:
           - botpaper
           - botsheet
           - botdrive
+          # #3805 — the scheduled-send claim/send/cancel tests live in botemail;
+          # without this entry they compile but never run.
+          - botemail
           - botchannels
           # Inbound channel webhooks: each crate owns the unit tests for its
           # authenticity gate (#2113, #2142), so the gate must actually run them.

@@ -11,29 +11,20 @@ use super::*;
 use lettre::message::header::ContentType;
 use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 
-pub async fn send_email(
-    State(state): State<Arc<AppState>>,
-    headers: axum::http::HeaderMap,
-    Json(request): Json<SendEmailRequest>,
-) -> Result<Json<ApiResponse<()>>, EmailError> {
+/// Build and deliver one message after identity and locale are resolved.
+///
+/// Shared by the composer (`POST /api/email/send`) and the scheduled-send
+/// worker (#3805): a message accepted for a future instant is delivered by the
+/// exact same code path as an immediate one.
+pub(crate) async fn deliver_request(
+    state: &Arc<AppState>,
+    user_id: Uuid,
+    locale: &str,
+    headers: &axum::http::HeaderMap,
+    request: SendEmailRequest,
+) -> Result<String, EmailError> {
     let account_uuid = Uuid::parse_str(&request.account_id)
         .map_err(|_| EmailError("Invalid account ID".to_string()))?;
-
-    // #3083 — the whole send path reports by setting name instead of the old
-    // generic "Check your connection".
-    let locale = botlib::i18n::locale_from_request(
-        headers
-            .get(botlib::i18n::LOCALE_HEADER)
-            .and_then(|value| value.to_str().ok()),
-        headers
-            .get("accept-language")
-            .and_then(|value| value.to_str().ok()),
-    );
-
-    // #3206 — send only from a mailbox the caller owns; the account id used to
-    // be trusted on its own.
-    let user_id = extract_user_from_session(&headers)
-        .map_err(|_| EmailError("Authentication required".to_string()))?;
 
     let pool = state.pool.clone();
     let account_info = tokio::task::spawn_blocking(move || {
@@ -55,7 +46,7 @@ pub async fn send_email(
     .map_err(|e| EmailError(format!("Task join error: {e}")))?
     .map_err(|error| {
         log::warn!("Mail send: account {account_uuid} could not be loaded: {error}");
-        super::smtp_settings::not_configured(&locale, &["email", "smtp_server", "smtp_port", "username", "password"])
+        super::smtp_settings::not_configured(locale, &["email", "smtp_server", "smtp_port", "username", "password"])
     })?;
 
     let (from_email, display_name, smtp_port, smtp_server, username, encrypted_password, auth_mode) = (
@@ -81,7 +72,7 @@ pub async fn send_email(
             "Mail send failed for account {account_uuid}: missing {}",
             missing.join(", ")
         );
-        return Err(super::smtp_settings::not_configured(&locale, &missing));
+        return Err(super::smtp_settings::not_configured(locale, &missing));
     }
 
     // Password accounts authenticate with the stored password. OAuth2 accounts
@@ -101,7 +92,7 @@ pub async fn send_email(
             // A missing/expired token is a reconnect, not a delivery failure;
             // the provider detail stays in the log.
             log::warn!("Mail send: OAuth2 token unavailable for account {account_uuid}: {error}");
-            super::smtp_settings::oauth_not_connected(&locale)
+            super::smtp_settings::oauth_not_connected(locale)
         })?;
         (Credentials::new(username.clone(), token), true)
     } else {
@@ -111,7 +102,7 @@ pub async fn send_email(
             log::warn!(
                 "Mail send: stored password for account {account_uuid} is unreadable: {error}"
             );
-            super::smtp_settings::not_configured(&locale, &["password"])
+            super::smtp_settings::not_configured(locale, &["password"])
         })?;
         (Credentials::new(username.clone(), password), false)
     };
@@ -194,7 +185,7 @@ pub async fn send_email(
     // origin is a usable HTTPS origin, the message is HTML and the sender
     // explicitly opted in and acknowledged the uncertainty.
     let mut pixel_enabled = tracking::tracking_allowed(
-        &state,
+        state,
         None,
         request.track_opens,
         request.tracking_disclosure,
@@ -202,7 +193,7 @@ pub async fn send_email(
         &request.body,
     );
     let final_body = if pixel_enabled {
-        match tracking::inject_tracking_pixel(&request.body, &tracking_id.to_string(), &state) {
+        match tracking::inject_tracking_pixel(&request.body, &tracking_id.to_string(), state) {
             Some(html) => html,
             None => {
                 pixel_enabled = false;
@@ -215,7 +206,7 @@ pub async fn send_email(
     // #3484 — the delivered signature is appended once and travels as an
     // inline JPEG; the editable vector is never sent.
     let signature = crate::signature_delivery::for_send(
-        &state,
+        state,
         user_id,
         account_uuid,
         request.in_reply_to.is_some(),
@@ -330,7 +321,7 @@ pub async fn send_email(
     let mailer = crate::smtp_transport::build(&smtp_server, smtp_port, credentials, oauth2)
         .map_err(|error| {
             log::warn!("Mail send: {error}");
-            super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error)
+            super::smtp_settings::delivery_failed(locale, &smtp_server, smtp_port, &error)
         })?;
 
     // #3163 — a relay that is not reachable must not lose the message and must
@@ -346,7 +337,7 @@ pub async fn send_email(
                 "Mail send refused for account {account_uuid} via {smtp_server}:{smtp_port}: {reason}"
             );
             return Err(super::smtp_settings::delivery_failed(
-                &locale,
+                locale,
                 &smtp_server,
                 smtp_port,
                 &reason,
@@ -382,7 +373,7 @@ pub async fn send_email(
                 Ok(Err(error)) => {
                     log::error!("Mail {message_id} could not be spooled: {error}");
                     return Err(super::smtp_settings::delivery_failed(
-                        &locale,
+                        locale,
                         &smtp_server,
                         smtp_port,
                         &reason,
@@ -391,7 +382,7 @@ pub async fn send_email(
                 Err(error) => {
                     log::error!("Mail {message_id} spool task failed: {error}");
                     return Err(super::smtp_settings::delivery_failed(
-                        &locale,
+                        locale,
                         &smtp_server,
                         smtp_port,
                         &reason,
@@ -405,8 +396,8 @@ pub async fn send_email(
     // timeline, local Sent copy) live in `after_send`, which also keeps this
     // handler inside the 450-line limit.
     after_send::record(
-        &state,
-        &headers,
+        state,
+        headers,
         &request,
         &after_send::SentSummary {
             account_id: account_uuid,
@@ -432,14 +423,10 @@ pub async fn send_email(
     // #3163 — a spooled message is accepted, not failed: the composer keeps it
     // and the user is told it will go out on its own.
     let message = if queued_for_delivery {
-        botlib::i18n::translate(&locale, "mail-ui-queued", &[])
+        botlib::i18n::translate(locale, "mail-ui-queued", &[])
     } else {
         "Email sent successfully".to_string()
     };
 
-    Ok(Json(ApiResponse {
-        success: true,
-        data: Some(()),
-        message: Some(message),
-    }))
+    Ok(message)
 }
