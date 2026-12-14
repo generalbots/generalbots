@@ -71,12 +71,27 @@
         var parsed = new DOMParser().parseFromString(String(svgText), "image/svg+xml");
         var root = parsed.documentElement;
         if (!root || root.nodeName.toLowerCase() !== "svg") return "";
-        parsed.querySelectorAll("script, foreignObject").forEach(function (node) { node.remove(); });
+        /* The generated design is LLM/project output. Keep it to static vector
+         * shapes: drop executable/embedded/animating elements and every
+         * event-handler attribute. `<a>`/`<use>` may load a document, so their
+         * references must be local fragments or image data. */
+        var blocked = /^(script|style|foreignobject|iframe|object|embed|audio|video|animate|animatemotion|animatetransform|set|discard)$/i;
         parsed.querySelectorAll("*").forEach(function (node) {
+            if (blocked.test(node.nodeName)) {
+                node.remove();
+                return;
+            }
             Array.prototype.slice.call(node.attributes).forEach(function (attribute) {
-                if (/^on/i.test(attribute.name)) node.removeAttribute(attribute.name);
-                if ((attribute.name === "href" || attribute.name === "xlink:href") && /^javascript:/i.test(attribute.value)) {
+                var name = attribute.name.toLowerCase();
+                if (/^on/i.test(name)) {
                     node.removeAttribute(attribute.name);
+                    return;
+                }
+                if (name === "href" || name === "xlink:href") {
+                    var target = String(attribute.value).replace(/[\u0000-\u0020]/g, "").toLowerCase();
+                    var local = target.charAt(0) === "#";
+                    var image = /^data:image\/(png|jpe?g|gif|webp)[;,]/.test(target);
+                    if (!local && !image) node.removeAttribute(attribute.name);
                 }
             });
         });

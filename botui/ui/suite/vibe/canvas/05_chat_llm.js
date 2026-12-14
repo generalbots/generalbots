@@ -2,6 +2,15 @@
     "use strict";
     var V = window.VibeDesign;
 
+    function escSvg(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
     function chatFeedback(msg) {
         var bar = document.getElementById("vibeDesignChatLog");
         if (bar) {
@@ -192,13 +201,13 @@
             var y = 130;
             items.slice(0, 5).forEach(function (item) {
                 h += '<rect x="' + (x + 14) + '" y="' + (y - 14) + '" width="157" height="22" rx="6" fill="#f1f5f9"/>';
-                h += '<text x="' + (x + 24) + '" y="' + y + '" font-family="monospace" font-size="11" fill="#334155">' + item + "</text>";
+                h += '<text x="' + (x + 24) + '" y="' + y + '" font-family="monospace" font-size="11" fill="#334155">' + escSvg(item) + "</text>";
                 y += 32;
             });
         });
         return '<svg viewBox="0 0 960 520" xmlns="http://www.w3.org/2000/svg">' +
             '<rect x="16" y="20" width="928" height="480" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>' +
-            '<text x="40" y="48" font-family="system-ui" font-size="16" font-weight="700" fill="#0f172a">' + (title || "Architecture") + "</text>" +
+            '<text x="40" y="48" font-family="system-ui" font-size="16" font-weight="700" fill="#0f172a">' + escSvg(title || "Architecture") + "</text>" +
             h + "</svg>";
     }
 

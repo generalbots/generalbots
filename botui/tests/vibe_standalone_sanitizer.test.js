@@ -82,6 +82,41 @@ check(
   "vibe-helpers.js falls back to escaped text when GBSanitize is absent",
 );
 
+const designSurface = fs.readFileSync(
+  path.join(UI, "vibe", "canvas", "03_design_surface.js"),
+  "utf8",
+);
+check(
+  /function safeGeneratedSvg\s*\(/.test(designSurface),
+  "canvas design surface routes generated SVG through a sanitizer",
+);
+check(
+  /VibeCanvasViews\.sanitizeSvg/.test(designSurface),
+  "canvas design surface uses the shared SVG sanitizer",
+);
+check(
+  /return "";/.test(designSurface),
+  "canvas design surface fails closed without the sanitizer",
+);
+
+const canvasViews = fs.readFileSync(
+  path.join(UI, "vibe", "vibe-canvas-views.js"),
+  "utf8",
+);
+check(
+  /sanitizeSvg: sanitizeSvg,/.test(canvasViews),
+  "vibe-canvas-views.js exports its SVG sanitizer",
+);
+
+for (const relative of [
+  "vibe/canvas/04_load_save_init.js",
+  "vibe/canvas/05_chat_llm.js",
+]) {
+  const text = fs.readFileSync(path.join(UI, relative), "utf8");
+  check(/escSvg\(item\)/.test(text), relative + " escapes SVG item labels");
+  check(/escSvg\(title/.test(text), relative + " escapes the SVG title");
+}
+
 if (failed > 0) {
   console.error(failed + " test(s) failed, " + passed + " passed");
   process.exit(1);
