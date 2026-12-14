@@ -10,6 +10,24 @@
  * Shell: sidebar + main, and a list/detail split that adapts to the   *
  * window it is embedded in (container query, not viewport sniffing).  *
  * ------------------------------------------------------------------ */
+/* #3757 — the window shell gives Mail a fixed block size, but the slot that
+ * receives this layout was auto-sized. A percentage block-size inside an auto
+ * parent resolves to auto, so 150 rows stretched the whole window body to
+ * 12,215px. Give the slot a definite block size and a zero floor, then let the
+ * single grid row (minmax(0, 1fr)) and the pane flex children shrink. */
+[data-gb-window-app="mail"] #mailTplSlot1,
+:is(.window-body, .window-body-glass) #mailTplSlot1 {
+    block-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
+}
+
+#mailTplSlot1 > .mail-layout {
+    block-size: 100%;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+}
+
 .mail-layout {
     display: grid;
     grid-template-columns: 224px minmax(0, 1fr);
@@ -209,10 +227,19 @@
  * ------------------------------------------------------------------ */
 .mail-panes {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
     flex-direction: row;
+}
+
+/* #3757 — the list and reader own their scrolling. Their flex ancestors must
+ * be allowed to shrink, and overscroll stays inside the pane instead of
+ * chaining to the window body. */
+#mailTplSlot1 :is(#mail-list, #mail-content, .mail-rail-body) {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .mail-panes > #mail-list {
