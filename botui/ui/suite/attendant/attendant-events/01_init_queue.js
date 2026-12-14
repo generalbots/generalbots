@@ -246,6 +246,8 @@ async function claimNextConversation() {
 }
 
 async function selectConversation(sessionId) {
+    // #3478 — park the previous thread's unsent text, restore this one's.
+    if (window.GBAttendantDrafts) window.GBAttendantDrafts.swapThread(sessionId);
     currentSessionId = sessionId;
     conversationHistory = [];
     const conv = conversations.find((item) => item.session_id === sessionId);
