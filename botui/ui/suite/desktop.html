@@ -17,21 +17,21 @@
 <!-- #3366 — text size is applied before paint, exactly like /assistant, so
      the desktop and the reference shell share one type scale on first paint. -->
 <script src="/suite/identity/textsize.js"></script>
-<!-- #3364/#3366 — first paint resolves the saved theme before body markup is
-     parsed, the same way assistant.html does. The identity tokens above are
-     already the reference palette, so the boot splash paints Default rather
-     than a legacy palette; ThemeManager then attaches the theme stylesheet
-     (end of head, unchanged cascade) before the shell is revealed. First
-     launch (no stored choice) is the Default identity, the same surface
-     /assistant renders; Reset to Default re-runs this path with id "default"
-     and repaints from the same tokens. -->
+<script src="/suite/identity/theme.js"></script>
+<!-- #3656 — first paint uses the same theme-state resolver as assistant.html.
+     A stored value is "system" or a named theme id; the resolver returns the
+     actual named id and the resolved scheme as separate axes. First launch (no
+     stored choice) is the Default identity, the same surface /assistant
+     renders; ThemeManager then attaches the theme stylesheet (end of head,
+     unchanged cascade) before the shell is revealed. -->
 <script>
 (function () {
     "use strict";
+    var state = window.GBThemeState;
     var get = function (key) {
         try { return localStorage.getItem(key); } catch (e) { return null; }
     };
-    var id = get("gb-theme");
+    var id = get(state.STORAGE_KEY);
     if (!id) {
         /* First launch: Default. ThemeManager migrates a legacy per-bot key
            when it exists, so first paint reads the same key here instead of
@@ -48,19 +48,13 @@
             /* No choice has ever been stored: persist Default so the theme
                owner resolves the same id after paint (Reset to Default is the
                same path) instead of falling back to a different accent. */
-            id = "default";
-            try { localStorage.setItem("gb-theme", id); } catch (e) { }
+            id = state.DEFAULT_ID;
+            try { localStorage.setItem(state.STORAGE_KEY, id); } catch (e) { }
         }
     }
-    if (id === "dark") { id = "carbon"; }
-    /* "system" is the one preference that depends on the OS at paint time;
-       ThemeManager resolves it right after boot. Shipped HTML must not read
-       the OS media query itself (webtest-ui-bootbudget), so leave that
-       resolution there and keep the identity fallback painted for this
-       first frame. */
-    if (id === "system") { return; }
-    if (!/^[a-z0-9-]+$/.test(id)) { id = "default"; }
-    document.documentElement.setAttribute("data-theme", id);
+    var resolved = state.resolve(id);
+    document.documentElement.setAttribute("data-color-scheme", resolved.scheme);
+    document.documentElement.setAttribute("data-theme", resolved.themeId);
 })();
 </script>
 <link rel="stylesheet" href="/suite/css/save-menu.css?v=1" /> <!-- #2047 save target menu -->
@@ -77,13 +71,14 @@
 <link rel="stylesheet" href="/suite/js/chrome.css?v=2" /> <!-- Local JS requirements per AGENTS.md / UI.md -->
 <script src="/suite/js/boot-budget.js?v=2"></script> <script>window.GBBootBudget && window.GBBootBudget.init("desktop");</script>
 <script src="/suite/js/office-perf-marks.js?v=1"></script> <!-- #2459 first-party office perf marks (no PII) -->
-<script src="/suite/js/vendor/htmx.min.js"></script> <script src="/suite/js/gb-shared_a.js"></script> <script src="/suite/js/gb-shared_b.js"></script> <script src="/suite/js/gb-send-email.js?v=1"></script> <script src="/suite/js/gestures.js?v=1"></script> <script src="/suite/js/error-reporter.js?v=2"></script> <script src="/suite/js/gb-icons.js?v=2"></script>
-<script src="/suite/js/i18n.js?v=9"></script> <script src="/suite/js/i18n-elements.js?v=1"></script> <script src="/suite/js/app-i18n.js?v=1"></script> <script src="/suite/js/i18n-format.js?v=1"></script> <script src="/suite/js/form-field-identity.js?v=1"></script>
+<script src="/suite/js/vendor/htmx.min.js"></script> <script src="/suite/js/gb-shared_a.js"></script> <script src="/suite/js/gb-shared_b.js"></script> <script src="/suite/js/gb-open.js?v=1"></script> <script src="/suite/js/gb-send-email.js?v=1"></script> <script src="/suite/js/gestures.js?v=1"></script> <script src="/suite/js/error-reporter.js?v=2"></script> <script src="/suite/js/gb-icons.js?v=2"></script>
+<script src="/suite/js/i18n.js?v=9"></script> <script src="/suite/js/i18n-elements.js?v=1"></script> <script src="/suite/js/command-registry.js?v=1"></script> <script src="/suite/js/app-i18n.js?v=1"></script> <script src="/suite/js/i18n-format.js?v=1"></script> <script src="/suite/js/form-field-identity.js?v=1"></script>
 <script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 one composition/dialog/editor/shortcut precedence --> <script src="/suite/js/input-mode.js?v=1"></script> <!-- #3611 visible exit/keyboard-release bar and nested input-mode stack --> <link rel="stylesheet" href="/suite/css/tour.css?v=2" /> <script src="/suite/js/tour.js?v=4"></script> <script src="/suite/settings/tour.js?v=1"></script> <script src="/suite/about/tour.js?v=1"></script> <script src="/suite/store/tour.js?v=1"></script> <script src="/suite/plugins/tour.js?v=1"></script> <script src="/suite/mail/tour.js?v=1"></script> <script src="/suite/learn/tour.js?v=1"></script> <script src="/suite/js/session-isolation.js?v=2"></script>
 <script src="/suite/js/security-bootstrap/01_tokens.js?v=9"></script>
+<script src="/suite/js/security-bootstrap/01a_token_storage.js?v=1"></script>
 <script src="/suite/js/security-bootstrap/02_interceptors.js?v=8"></script> <script src="/suite/js/security-bootstrap/99_init.js?v=8"></script>
 <script src="/suite/js/htmx-auth.js?v=1"></script>
-<script src="/suite/js/vendor/marked.min.js"></script> <script src="/suite/js/window-manager/01_registry.js?v=132"></script>
+<script src="/suite/js/vendor/marked.min.js"></script> <script src="/suite/js/app-transport.js?v=2"></script> <script src="/suite/js/window-manager/01_registry.js?v=133"></script>
 <script src="/suite/js/window-manager/01b_compat.js?v=1"></script>
 <script src="/suite/js/window-manager/02_class_core.js?v=131"></script> <script src="/suite/js/window-manager/03_window_chrome.js?v=133"></script>
 <script src="/suite/js/window-manager/04_window_state.js?v=132"></script> <script src="/suite/js/window-manager/04b_close_all.js?v=1"></script> <script src="/suite/js/window-manager/05_start_menu.js?v=131"></script>
@@ -116,7 +111,7 @@
 <script src="/suite/js/taskbar-previews.js?v=1"></script> <script src="/suite/js/gb-toasts.js?v=5"></script> <script src="/suite/js/gb-notification-center.js?v=1"></script> <script src="/suite/js/gb-notifications-sync.js?v=2"></script> <script src="/suite/js/activity/01_data.js?v=1"></script> <script src="/suite/js/activity/02_render.js?v=1"></script> <script src="/suite/js/activity/03_actions.js?v=1"></script> <script src="/suite/js/activity/99_init.js?v=1"></script> <script src="/suite/js/gb-alerts.js?v=1"></script> <script src="/suite/js/base/03_htmx_errors.js?v=3"></script> <script src="/suite/js/gb-modal.js?v=2"></script>
 <script src="/suite/js/gb-datetime.js?v=3"></script>
 <!-- #2516/#2416 — tiny, phone-critical, must not wait for the deferred batch -->
-<script src="/suite/js/app-transport.js?v=1"></script> <script src="/suite/js/shell-mode.js?v=1"></script> <script src="/suite/js/mobile-viewport.js?v=1"></script> <script src="/suite/js/mobile-nav.js?v=1"></script>
+<script src="/suite/js/shell-mode.js?v=1"></script> <script src="/suite/js/mobile-viewport.js?v=1"></script> <script src="/suite/js/mobile-nav.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=2"></script> <script src="/suite/js/entity-chat-goal.js?v=1"></script> <script src="/suite/js/agent-executor.js?v=2"></script> <link rel="stylesheet" href="/suite/css/agent-control.css?v=1" />
 <script src="/suite/js/agent-control.js?v=1"></script> <script src="/suite/js/proactivity.js?v=4"></script>
 <script src="/suite/js/workspace-tabs.js?v=1"></script> <link rel="stylesheet" href="/suite/desktop-inline/02_base_layout.css">

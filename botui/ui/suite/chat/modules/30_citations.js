@@ -49,7 +49,7 @@
       chip.appendChild(dateLabel);
     }
     chip.addEventListener("click", function () {
-      window.open(url, "_blank", "noopener,noreferrer");
+      window.GBOpen.external(url);
     });
     return chip;
   }
@@ -59,7 +59,7 @@
     if (c && (c.url || c.href)) {
       var citUrl = c.url || c.href;
       if (!/^https?:\/\//i.test(citUrl)) return;
-      window.open(citUrl, "_blank", "noopener,noreferrer");
+      window.GBOpen.external(citUrl);
     }
   }
 

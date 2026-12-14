@@ -14,12 +14,21 @@ function gbConfirm(message, title) {
     return Promise.resolve(false);
 }
 
+// #3673 — two app windows share one document; scope the switch to the window
+// that owns the clicked button.
+function alertsScope(el) {
+    return (el && el.closest &&
+        (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+}
+
 function switchTab(tab, btn) {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    const root = alertsScope(btn);
+    root.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
 
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    document.getElementById(`${tab}-panel`).classList.add('active');
+    root.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    const panel = root.querySelector(`#${tab}-panel`);
+    if (panel) panel.classList.add('active');
 }
 
 function filterAlerts() {
@@ -154,7 +163,7 @@ async function deleteRule(ruleId) {
 
 function exportHistory() {
     const timeFilter = document.getElementById('history-time-filter').value;
-    window.open(`/api/monitoring/alerts/history/export?range=${timeFilter}`, '_blank', 'noopener,noreferrer');
+    window.GBOpen.external(`/api/monitoring/alerts/history/export?range=${timeFilter}`);
 }
 
 document.addEventListener('keydown', function(e) {

@@ -187,7 +187,7 @@
 
     function openAttachment(item) {
         var preview = PREVIEWABLE.indexOf(extensionOf(item)) >= 0;
-        var target = preview ? window.open("about:blank", "_blank") : null;
+        var target = preview ? window.GBOpen.popup("about:blank") : null;
         if (target) target.opener = null;
         showStatus(t("xrm-loading", "Loading…"));
         fetch("/api/files/download-inline", {

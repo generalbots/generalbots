@@ -345,7 +345,7 @@
     };
 
     window.playRecording = function (recordingId) {
-        var win = window.open("", "_blank");
+        var win = window.GBOpen.popup("about:blank");
         if (!win) {
             announce(t("meet-recording-open-failed", "Allow pop-ups to play the recording"));
             return;

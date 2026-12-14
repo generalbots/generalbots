@@ -247,7 +247,7 @@ function flowParts(el, a) {
 function openOutside(url) {
   var tauri = window.__TAURI_INTERNALS__;
   if (!tauri || typeof tauri.invoke !== "function" || !/^https:\/\//.test(url)) { return false; }
-  tauri.invoke("plugin:opener|open_url", { url: url }).catch(function () { window.open(url, "_blank", "noopener"); });
+  tauri.invoke("plugin:opener|open_url", { url: url }).catch(function () { window.GBOpen.external(url); });
   return true;
 }
 

@@ -12,44 +12,43 @@
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/identity/lockup.css" />
 
-<!-- Theme id: the standalone shell obeys the suite theme selector. Only the
-     theme stylesheet (the seven accent tokens) is attached here; structure,
-     type and spacing stay in identity-tokens.css. -->
+<!-- Theme id: the standalone shell obeys the suite theme selector. The shared
+     resolver (#3656) maps the stored preference to one named theme id and one
+     resolved scheme. Only the theme stylesheet (the seven accent tokens) is
+     attached here; structure, type and spacing stay in identity-tokens.css. -->
+<script src="/suite/identity/theme.js"></script>
 <script>
 (function () {
     "use strict";
-    var id = null;
-    try { id = localStorage.getItem("gb-theme"); } catch (e) { }
-    if (!id) { return; }
-    window.__GB_THEME_EXPLICIT__ = id;
-    if (id === "system" && window.matchMedia) {
-        id = window.matchMedia("(prefers-color-scheme: dark)").matches ? "carbon" : "light";
-    }
-    if (id === "dark") { id = "carbon"; }
-    if (!/^[a-z0-9-]+$/.test(id) || id === "default") { return; }
-    document.documentElement.setAttribute("data-theme", id);
+    var state = window.GBThemeState;
+    var raw = null;
+    try { raw = localStorage.getItem(state.STORAGE_KEY); } catch (e) { }
+    var resolved = state.resolve(raw);
+    window.__GB_THEME_EXPLICIT__ = resolved.preference;
+    document.documentElement.setAttribute("data-color-scheme", resolved.scheme);
+    document.documentElement.setAttribute("data-theme", resolved.themeId);
+    if (resolved.themeId === state.DEFAULT_ID) { return; }
     var link = document.createElement("link");
     link.rel = "stylesheet";
     link.id = "theme-css";
-    link.href = "/suite/public/themes/" + id + ".css?v=3";
-    link.setAttribute("data-gb-theme-id", id);
+    link.href = "/suite/public/themes/" + resolved.themeId + ".css?v=3";
+    link.setAttribute("data-gb-theme-id", resolved.themeId);
     document.head.appendChild(link);
 })();
 </script>
 
 <!-- Theme + text-size: apply before first paint to avoid flash -->
 <script src="/suite/js/tauri-api.js?v=1"></script>
-<script src="/suite/identity/theme.js"></script>
 <script>
-/* An explicitly selected theme is an accent-only paper theme: the OS dark
-   setting must not repaint its surfaces. "system"/"dark" keep following the
-   user's scheme preference. */
+/* Scheme and accent are separate: the resolver decides the scheme for the
+   stored preference ("system" follows the OS; named accent themes paint on
+   paper), while the named id above decides the accent stylesheet. */
 (function () {
     "use strict";
+    var state = window.GBThemeState;
     var raw = window.__GB_THEME_EXPLICIT__;
-    if (raw && raw !== "system" && raw !== "dark") {
-        document.documentElement.setAttribute("data-color-scheme", "light");
-    }
+    var resolved = state.resolve(raw);
+    document.documentElement.setAttribute("data-color-scheme", resolved.scheme);
 })();
 </script>
 <script src="/suite/identity/textsize.js"></script>
@@ -94,6 +93,7 @@
 <!-- Central helpers used by the parity modules: formatters, storage reader and the gbLog the security bootstrap logs through. -->
 <script src="/suite/js/gb-shared_a.js"></script>
 <script src="/suite/js/gb-shared_b.js"></script>
+<script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 composition/dialog precedence for the assistant shell -->
 
 <!-- Security bootstrap: only the token module is needed; the fetch
@@ -102,6 +102,7 @@
      The assistant shell manages auth headers in 02_api.js instead. -->
 <script src="/suite/js/session-isolation.js"></script>
 <script src="/suite/js/security-bootstrap/01_tokens.js"></script>
+<script src="/suite/js/security-bootstrap/01a_token_storage.js?v=1"></script>
 
 <!-- Assistant i18n dictionaries ship with the shell for first paint and
      offline use. The server catalogue remains available for assistant and

@@ -44,7 +44,7 @@
       params.set("labels", "feedback");
       var full = url + "?" + params.toString();
       try {
-        window.open(full, "_blank", "noopener");
+        window.GBOpen.external(full);
       } catch (e) {
         window.location.href = full;
       }

@@ -195,7 +195,7 @@
         var openTab = function(sessionId, capability) {
             var target = "/suite/browser/browser.html?session_id=" +
                 encodeURIComponent(sessionId) + "&url=" + encodeURIComponent(url);
-            var opened = window.open(target, "_blank", "noopener");
+            var opened = window.GBOpen.external(target);
             if (opened && typeof opened.focus === "function") opened.focus();
             if (typeof window.loadXrmTasks === "function") window.loadXrmTasks();
             return { sessionId: sessionId, capability: capability };
