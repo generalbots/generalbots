@@ -1407,6 +1407,14 @@ jobs:
           node botui/ui/suite/tests/webtest-office-search.js
           node botui/ui/suite/tests/webtest-office-translate.js
 
+      # #3724 — paste/replace must emit the pasted text at the PRE-edit
+      # selection, never the following characters at the post-edit caret. Runs
+      # the shipped docs state/editor modules in a Node vm/MiniNode: no server.
+      - name: "Guard: Docs paste/replace delta payload (#3724)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3724_docs_paste_offline.js
+
       # #2531 — large-document degradation harnesses were only run ad-hoc.
       # Both are offline Node suites over the shipped suite modules, so a
       # regression in the docs/office GAP matrix fails the PR.

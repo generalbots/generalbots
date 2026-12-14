@@ -122,6 +122,47 @@ function updatePageCount() {
   );
 }
 
+function docsCollabEditPayload(article, pendingEdit, lastTextLength) {
+  var text = article.textContent || "";
+  var newLength = text.length;
+  var edit = pendingEdit || {};
+  var oldLength = typeof edit.textLength === "number" ? edit.textLength : lastTextLength;
+  var start = typeof edit.selectionStart === "number" ? edit.selectionStart : null;
+  var end = typeof edit.selectionEnd === "number" ? edit.selectionEnd : null;
+  var inputType = edit.inputType || "";
+
+  if (start !== null && end !== null) {
+    start = Math.max(0, Math.min(start, oldLength));
+    end = Math.max(start, Math.min(end, oldLength));
+    // #3724 — a collapsed deletion is the one case where the post-edit caret
+    // is the useful anchor: Backspace leaves it before the removed run and
+    // Delete leaves it after the same run. Keep the length-delta branch.
+    if (start === end && newLength < oldLength && inputType.indexOf("delete") >= 0) {
+      return { position: getCaretCharacterOffsetWithin(article), content: "", removeLength: oldLength - newLength };
+    }
+    // The selection was [start, end) before the mutation, so applyDeltaEdit
+    // must remove exactly that span at preStart. The inserted text is the
+    // slice that makes old[:start] + inserted + old[end:] equal the new text.
+    var removeLength = end - start;
+    var insertedEnd = newLength - oldLength + end;
+    var content = insertedEnd > start ? text.substring(start, insertedEnd) : "";
+    if (content.length > 0 || removeLength > 0) {
+      return { position: start, content: content, removeLength: removeLength };
+    }
+  }
+
+  // Programmatic fills, undo/redo and browsers without "beforeinput" have no
+  // pre-edit selection; keep the previous post-caret delta fallback.
+  var pos = getCaretCharacterOffsetWithin(article);
+  var delta = newLength - oldLength;
+  if (delta > 0) {
+    var fallback = text.substring(pos, pos + delta);
+    return fallback.length > 0 ? { position: pos, content: fallback, removeLength: 0 } : null;
+  }
+  if (delta < 0) return { position: pos, content: "", removeLength: -delta };
+  return null;
+}
+
 function attachEditorHandlers(host) {
   if (!host) return;
   var article = host.querySelector("article[contenteditable]");
@@ -137,35 +178,28 @@ function attachEditorHandlers(host) {
   var lastTextLength = getPlainTextLength(article);
   var pendingEdit = null;
   article.addEventListener("beforeinput", function (e) {
-    pendingEdit = { inputType: e.inputType, data: e.data, targetRanges: e.getTargetRanges ? e.getTargetRanges() : [] };
+    // #3724 — the mutation has not happened yet, so this is the only place
+    // where the real pre-edit selection is still readable. The old code read
+    // the caret during "input" (after the browser moved it) and sliced forward,
+    // which turned "paste XY at 3" into "insert de at 5" for peers.
+    var selection = getSelectionCharacterOffsets(article);
+    pendingEdit = {
+      inputType: e.inputType,
+      data: e.data,
+      targetRanges: e.getTargetRanges ? e.getTargetRanges() : [],
+      selectionStart: selection.start,
+      selectionEnd: selection.end,
+      textLength: getPlainTextLength(article)
+    };
   });
   article.addEventListener("input", function (e) {
     scheduleSave(article.dataset.docId, article.innerHTML);
     updatePageCount();
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-      var sel = window.getSelection();
-      var pos = sel && sel.rangeCount ? getCaretCharacterOffsetWithin(article) : 0;
-      var newLength = getPlainTextLength(article);
-      var ed = pendingEdit || {};
-      var content = null;
-      var removeLen = 0;
-      if (ed.inputType === "insertText" && ed.data) {
-        content = ed.data;
-      } else if (ed.inputType === "insertFromPaste" || ed.inputType === "insertFromDrop") {
-        content = (article.textContent || "").substring(pos, pos + (newLength - lastTextLength));
-      } else if (ed.inputType === "deleteContentBackward") {
-        removeLen = lastTextLength - newLength;
-      } else if (ed.inputType === "deleteContentForward") {
-        removeLen = lastTextLength - newLength;
-      } else if (ed.inputType && ed.inputType.indexOf("delete") >= 0) {
-        removeLen = lastTextLength - newLength;
-      } else if (newLength !== lastTextLength) {
-        content = (article.textContent || "").substring(pos, pos + Math.max(0, newLength - lastTextLength));
-        removeLen = Math.max(0, lastTextLength - newLength);
-      }
-      if (content !== null || removeLen > 0) {
-        window.GBCollab.debouncedTypingStart(pos);
-        window.GBCollab.sendEdit({ position: pos, content: content, length: content ? content.length : 0, removeLength: removeLen });
+      var edit = docsCollabEditPayload(article, pendingEdit, lastTextLength);
+      if (edit) {
+        window.GBCollab.debouncedTypingStart(edit.position);
+        window.GBCollab.sendEdit({ position: edit.position, content: edit.content, length: edit.content.length, removeLength: edit.removeLength });
       }
     }
     lastTextLength = getPlainTextLength(article);
