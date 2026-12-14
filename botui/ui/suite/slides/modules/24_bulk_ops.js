@@ -22,8 +22,46 @@
   function restoreOrder(thumbs) {
     var rail = O.$("#sidebar-thumbs");
     if (!rail || !thumbs.length) return;
-    thumbs.forEach(function (thumb) { if (thumb.parentNode) rail.appendChild(thumb); });
+    // No parentNode guard: a removed slide is detached and must be appended
+    // back when its undo snapshot is restored.
+    thumbs.forEach(function (thumb) { if (thumb) rail.appendChild(thumb); });
     O.save(STORE.order, thumbs.map(function (thumb) { return thumb.getAttribute("data-index"); }));
+  }
+  function sameOrder(first, second) {
+    if (first.length !== second.length) return false;
+    for (var i = 0; i < first.length; i += 1) {
+      if (first[i] !== second[i]) return false;
+    }
+    return true;
+  }
+  function swap(nodes, at) {
+    var held = nodes[at];
+    nodes[at] = nodes[at + 1];
+    nodes[at + 1] = held;
+  }
+  // #3806 — compute the next order from the immutable list of thumbs. Moving
+  // down walks backwards and moving up walks forwards, so an adjacent selected
+  // pair is never swapped twice (which used to restore the original order).
+  // A selected block that touches the edge keeps its neighbours in place.
+  function reordered(nodes, moving, direction) {
+    var next = nodes.slice();
+    var i;
+    if (direction > 0) {
+      for (i = next.length - 2; i >= 0; i -= 1) {
+        if (moving.indexOf(next[i]) >= 0 && moving.indexOf(next[i + 1]) < 0) swap(next, i);
+      }
+    } else {
+      for (i = 1; i < next.length; i += 1) {
+        if (moving.indexOf(next[i]) >= 0 && moving.indexOf(next[i - 1]) < 0) swap(next, i - 1);
+      }
+    }
+    return next;
+  }
+  function reselect(host, indices) {
+    indices.forEach(function (index) {
+      var box = O.$('input[data-bulk-index="' + index + '"]', host);
+      if (box) box.checked = true;
+    });
   }
 
   function requireSelection(host) {
@@ -48,22 +86,31 @@
   function move(host, direction) {
     var indices = requireSelection(host);
     if (!indices) return;
-    var thumbs = indices.map(thumbFor).filter(Boolean);
-    var before = snapshot();
     var rail = O.$("#sidebar-thumbs");
-    if (!rail || !thumbs.length) return;
-    thumbs.forEach(function (thumb) {
-      var siblings = Array.prototype.slice.call(rail.children);
-      var position = siblings.indexOf(thumb);
-      var target = position + direction;
-      if (target < 0 || target >= siblings.length) return;
-      rail.insertBefore(thumb, direction > 0 ? siblings[target].nextSibling : siblings[target]);
+    if (!rail) return;
+    var nodes = snapshot();
+    var moving = [];
+    indices.forEach(function (index) {
+      var thumb = thumbFor(index);
+      if (thumb && thumb.parentNode === rail && nodes.indexOf(thumb) >= 0 && moving.indexOf(thumb) < 0) {
+        moving.push(thumb);
+      }
     });
-    var after = snapshot(); restoreOrder(after);
+    if (!nodes.length || !moving.length) return;
+    var before = nodes.slice();
+    var after = reordered(nodes, moving, direction);
+    // No success path for an unchanged order: a block already at the edge
+    // must not add a history entry that undoes to the same state.
+    if (sameOrder(before, after)) return;
+    restoreOrder(after);
+    renderRows(host);
+    reselect(host, indices);
     O.pushUndo({
       label: O.t("slides-outline-action-bulk-move", "move slides"),
-      undo: function () { restoreOrder(before); },
-      redo: function () { restoreOrder(after); }
+      // One entry restores the exact previous node order (including local
+      // duplicates), and the panel list follows the rail on both directions.
+      undo: function () { restoreOrder(before); renderRows(host); reselect(host, indices); },
+      redo: function () { restoreOrder(after); renderRows(host); reselect(host, indices); }
     });
     O.status(O.t("slides-outline-bulk-moved", "Slides moved locally"));
   }
@@ -96,6 +143,7 @@
   function remove(host) {
     confirmAction(host, "slides-outline-bulk-del-title", "Delete slides",
       "slides-outline-bulk-delete", "Delete", "delete", function (indices) {
+        var before = snapshot();
         var stored = O.load(STORE.removed, []);
         var removed = [];
         indices.forEach(function (index) {
@@ -108,13 +156,19 @@
         O.save(STORE.removed, stored);
         O.pushUndo({
           label: O.t("slides-outline-action-bulk-delete", "delete slides"),
+          // #3806 — restore the whole before snapshot instead of inserting a
+          // node before a sibling that was removed with it; the detached pair
+          // then comes back in its original order.
           undo: function () {
-            removed.forEach(function (item) { item.parent.insertBefore(item.node, item.next); });
+            restoreOrder(before);
             O.save(STORE.removed, O.load(STORE.removed, []).filter(function (i) { return removed.map(function (r) { return r.index; }).indexOf(i) === -1; }));
+            renderRows(host);
+            reselect(host, indices);
           },
           redo: function () {
             removed.forEach(function (item) { if (item.node.parentNode) item.node.parentNode.removeChild(item.node); });
             O.save(STORE.removed, stored);
+            renderRows(host);
           }
         });
         O.status(O.t("slides-outline-bulk-deleted", "Slides removed locally"));
