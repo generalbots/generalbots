@@ -306,7 +306,7 @@ impl S3Repository {
                 size: object.size,
             })
             .collect();
-        let common_prefixes = result
+        let common_prefixes: Vec<String> = result
             .common_prefixes
             .unwrap_or_default()
             .into_iter()
