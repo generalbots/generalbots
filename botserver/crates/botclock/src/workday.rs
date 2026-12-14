@@ -4,7 +4,7 @@
 //! raw [`PunchKind`] sequence into worked/break minutes, keeps the open
 //! interval live, and names the next punch that keeps the sequence valid.
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::punch::PunchKind;
@@ -164,6 +164,71 @@ impl WorkdayTimeline {
     }
 }
 
+/// Groups chronological punches into work runs.
+///
+/// An `In` opens a run and its `Out` closes it; breaks stay inside the run.
+/// A run that crosses midnight stays one run, so an overnight interval is
+/// reconciled as a single shift (#3534).
+pub fn workday_runs(punches: &[WorkdayPunch]) -> Vec<Vec<WorkdayPunch>> {
+    let mut ordered = punches.to_vec();
+    ordered.sort_by_key(|punch| punch.at);
+    let mut runs: Vec<Vec<WorkdayPunch>> = Vec::new();
+    let mut current: Option<Vec<WorkdayPunch>> = None;
+    for punch in ordered {
+        if punch.kind == PunchKind::In {
+            if let Some(run) = current.take() {
+                runs.push(run);
+            }
+            current = Some(vec![punch]);
+            continue;
+        }
+        let kind = punch.kind;
+        let mut run = current.take().unwrap_or_default();
+        run.push(punch);
+        if kind == PunchKind::Out {
+            runs.push(run);
+        } else {
+            current = Some(run);
+        }
+    }
+    if let Some(run) = current.take() {
+        runs.push(run);
+    }
+    runs
+}
+
+/// The punches that belong to `date`: every run that clocks in on that day.
+pub fn punches_for_day(punches: &[WorkdayPunch], date: NaiveDate) -> Vec<WorkdayPunch> {
+    workday_runs(punches)
+        .into_iter()
+        .filter(|run| {
+            run.first()
+                .map(|punch| punch.at.date_naive() == date)
+                .unwrap_or(false)
+        })
+        .flatten()
+        .collect()
+}
+
+/// The workday `now` belongs to: the start date of the run that is still open
+/// or that touched `now`'s date, else `now`'s date. An overnight shift
+/// therefore keeps its starting day before and just after clock-out.
+pub fn workday_date(punches: &[WorkdayPunch], now: DateTime<Utc>) -> NaiveDate {
+    let runs = workday_runs(punches);
+    if let Some(run) = runs.last() {
+        let last = run.last();
+        let keep = last
+            .map(|punch| punch.kind != PunchKind::Out || punch.at.date_naive() == now.date_naive())
+            .unwrap_or(false);
+        if keep {
+            if let Some(first) = run.first() {
+                return first.at.date_naive();
+            }
+        }
+    }
+    now.date_naive()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,6 +273,24 @@ mod tests {
         assert_eq!(timeline.worked_min, 480);
         assert_eq!(timeline.break_min, 60);
         assert_eq!(timeline.entries.len(), 4);
+    }
+
+    #[test]
+    fn an_overnight_shift_is_one_run() {
+        let clock_out = at(6, 0) + Duration::days(1);
+        let punches = [
+            punch(PunchKind::In, 22, 0),
+            WorkdayPunch::new(PunchKind::Out, clock_out),
+        ];
+        let timeline = WorkdayTimeline::reconcile_at(&punches, clock_out);
+        assert_eq!(timeline.worked_min, 480, "the interval is not split at UTC midnight");
+        assert_eq!(workday_runs(&punches).len(), 1, "one In..Out is one run");
+        let start = at(22, 0).date_naive();
+        assert_eq!(punches_for_day(&punches, start).len(), 2, "both punches belong to the start day");
+        assert_eq!(workday_date(&punches[..1], at(2, 0) + Duration::days(1)), start,
+            "the open run keeps its starting day after midnight");
+        assert_eq!(workday_date(&punches, clock_out), start,
+            "the run that just clocked out still belongs to its starting day");
     }
 
     #[test]

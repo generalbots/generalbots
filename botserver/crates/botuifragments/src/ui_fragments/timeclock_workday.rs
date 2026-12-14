@@ -22,7 +22,9 @@ fn parse_employee(q: &PunchQuery) -> Option<Uuid> {
 }
 
 fn timeline_for(employee_id: Uuid) -> Result<WorkdayTimeline, (StatusCode, String)> {
-    bottimeclock::timeline_for_day(Uuid::nil(), employee_id, Utc::now().date_naive())
+    let now = Utc::now();
+    let day = bottimeclock::workday_date_for(Uuid::nil(), employee_id, now)?;
+    bottimeclock::timeline_for_day(Uuid::nil(), employee_id, day)
 }
 
 fn format_minutes(minutes: i64) -> String {

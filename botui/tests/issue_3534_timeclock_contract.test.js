@@ -135,12 +135,24 @@ function nextPunchAndTimelineSource() {
   const shift = read("botserver/crates/botclock/src/shift.rs");
   assert(shift.indexOf("// Crosses midnight.") !== -1,
     "shift duration supports a shift that crosses midnight");
+
+  const reconcile = read("botserver/crates/bottimeclock/src/reconcile.rs");
+  assert(reconcile.indexOf("pub fn workday_date_for") !== -1,
+    "the server resolves the open run's starting day");
+  assert(reconcile.indexOf("fn select_workday") !== -1,
+    "only the run that starts on the selected day is reconciled");
+  assert(workday.indexOf("pub fn workday_runs") !== -1 && workday.indexOf("pub fn punches_for_day") !== -1,
+    "an overnight In..Out is grouped as one run");
+  assert(workday.indexOf("fn an_overnight_shift_is_one_run") !== -1,
+    "a botclock unit test pins the overnight run");
 }
 
 function idempotentPunchSource() {
   const handlers = read("botserver/crates/bottimeclock/src/handlers.rs");
-  assert(handlers.indexOf("reconcile::events_for_day(branch, req.employee_id, now.date_naive())") !== -1,
-    "the server rechecks the day before accepting a punch");
+  assert(handlers.indexOf("let day = reconcile::workday_date_for(branch, req.employee_id, now)?;") !== -1,
+    "the server resolves the open run's starting day before accepting a punch");
+  assert(handlers.indexOf("reconcile::events_for_day(branch, req.employee_id, day)") !== -1,
+    "the server rechecks the workday before accepting a punch");
   assert(handlers.indexOf("let duplicate = last.kind == kind") !== -1,
     "a repeated kind is detected against the last stored punch");
   assert(handlers.indexOf("chrono::Duration::seconds(120)") !== -1,
@@ -151,7 +163,7 @@ function idempotentPunchSource() {
   const insert = handlers.indexOf("INSERT INTO timeclock_events");
   assert(ensure !== -1 && insert !== -1 && ensure < insert,
     "the sequence is validated before the single insert");
-  assert(handlers.indexOf("reconcile::reconcile_record(branch, req.employee_id, now.date_naive())") !== -1,
+  assert(handlers.indexOf("reconcile::reconcile_record(branch, req.employee_id, day)") !== -1,
     "the day's record is rewritten from the event log after a punch");
   assert(handlers.indexOf("status, branch_id)\n         VALUES ($1, $2, $3, $4, $5, 'pending', $6)") !== -1,
     "an overtime request is stored as pending");
@@ -234,7 +246,7 @@ async function main() {
   await overtimeCarriesClientZone();
   uiContract();
   console.log("issue #3534 offline: PASS (next punch, reconciled timeline, repeat-punch guard, pending overtime, DST offset)");
-  console.log("issue #3534 residual: overnight punches are split by the UTC day bound, so one overnight interval is not reconciled as a single shift.");
+  console.log("issue #3534 overnight: one In..Out run is reconciled as a single shift; the botclock unit test pins it.");
 }
 
 main().catch((error) => {
