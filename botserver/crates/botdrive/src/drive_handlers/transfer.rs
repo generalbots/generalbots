@@ -224,8 +224,7 @@ pub async fn upload_file_to_drive(
     };
     let key = scoped_key(&prefix, &stored_path);
     // GHSA-p3r3-8r4v-hmp2: bot scope must not write into another user's tree.
-    if !crate::tenant_access::path_belongs_to_owner(&key, &uid)
-        && !is_platform_admin(&state, &user)
+    if !crate::tenant_access::path_belongs_to_owner(&key, &uid) && !is_platform_admin(&state, &user)
     {
         return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
     }
@@ -380,6 +379,7 @@ pub async fn download_file_inline(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tenant_access::path_belongs_to_owner;
 
     #[test]
     fn drive_response_omits_notices_for_a_clean_upload() {
@@ -409,5 +409,85 @@ mod tests {
             assert_eq!(notices[0]["count"], 1);
             assert_eq!(notices[0]["parts"][0], "ppt/vbaproject.bin");
         }
+    }
+
+    const OWNER: &str = "6f1c2f9e-0000-4000-8000-000000000001";
+    const OTHER: &str = "6f1c2f9e-0000-4000-8000-000000000002";
+
+    /// GHSA-p3r3-8r4v-hmp2 — exactly the key `upload_file_to_drive` hands to
+    /// `path_belongs_to_owner`: the scope prefix joined to the stored path
+    /// (normalized parent folder plus sanitized basename). With a clean
+    /// basename the stored path equals the normalized request, so calling this
+    /// with the raw request yields the same guarded key.
+    fn upload_key(scope: &FileScope, owner: &str, requested: &str) -> String {
+        scoped_key(&resolve_scope_prefix(scope, owner), requested)
+    }
+
+    #[test]
+    fn upload_key_under_the_callers_users_prefix_is_accepted() {
+        let key = upload_key(&FileScope::User, OWNER, "docs/report.docx");
+        assert_eq!(key, format!("users/{OWNER}/docs/report.docx"));
+        assert!(path_belongs_to_owner(&key, OWNER));
+    }
+
+    #[test]
+    fn upload_key_under_another_users_prefix_is_rejected() {
+        let path = format!("users/{OTHER}/docs/report.docx");
+        let key = upload_key(&FileScope::Bot, OWNER, &path);
+        assert_eq!(key, path);
+        assert!(!path_belongs_to_owner(&key, OWNER));
+    }
+
+    #[test]
+    fn bot_scope_upload_key_inside_the_callers_users_prefix_is_accepted() {
+        for path in [
+            format!("users/{OWNER}/docs/report.docx"),
+            format!("/users/{OWNER}/docs/report.docx"),
+            "main.gbai/acme.gbdrive/budget.xlsx".to_string(),
+        ] {
+            let key = upload_key(&FileScope::Bot, OWNER, &path);
+            assert!(
+                path_belongs_to_owner(&key, OWNER),
+                "path={path:?} key={key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn upload_traversal_cannot_promote_a_foreign_owner_to_the_caller() {
+        // `normalize_path` removes `.`/`..` without stepping the key upwards,
+        // so traversal can only collapse the path. Whatever still names
+        // `users/<other>/` is refused, encoded segments included.
+        let foreign = [
+            format!("../users/{OTHER}/private.txt"),
+            format!("users/../{OTHER}/private.txt"),
+            format!("users/./{OTHER}/private.txt"),
+            format!("/users/{OTHER}/private.txt"),
+            format!("users/%2e%2e%2f{OTHER}/private.txt"),
+            format!("users/{OWNER}%2f..%2f{OTHER}/private.txt"),
+        ];
+        for path in foreign {
+            let key = upload_key(&FileScope::Bot, OWNER, &path);
+            assert!(
+                !path_belongs_to_owner(&key, OWNER),
+                "path={path:?} key={key:?}"
+            );
+        }
+        // Traversal written inside the caller's user scope is contained in the
+        // caller's prefix instead of retargeting the other owner.
+        let contained = upload_key(
+            &FileScope::User,
+            OWNER,
+            &format!("../../{OTHER}/private.txt"),
+        );
+        assert!(
+            contained.starts_with(&format!("users/{OWNER}/")),
+            "{contained:?}"
+        );
+        assert!(
+            !contained.contains(&format!("users/{OTHER}/")),
+            "{contained:?}"
+        );
+        assert!(path_belongs_to_owner(&contained, OWNER));
     }
 }
