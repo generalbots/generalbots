@@ -117,7 +117,6 @@ APP_FEATURES: dict[str, str | None] = {
     "store": None,
     "tasks": "tasks",
     "tax": "tax",
-    "templates": "templates",
     "terminal": "terminal",
     "tickets": "tickets",
     "timeclock": "timeclock",
