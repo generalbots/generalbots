@@ -103,9 +103,10 @@ fn render_citations_html(docs: &[KbDocumentRow]) -> String {
 /// SQL and optional bind value for the Sources pane category filter.
 ///
 /// `all`, `kb` and `knowledge` list the whole knowledge base in the caller's
-/// scope; `web` lists documents that carry a URL in their metadata; any other
-/// value filters on the collection name. Kept separate from the handler so the
-/// branch selection is testable without a database (#3350).
+/// scope; `web` lists documents that carry a URL in their metadata; `docs` is
+/// the complementary "Documents" category (everything that is not a web
+/// source); any other value filters on the collection name. Kept separate from
+/// the handler so the branch selection is testable without a database (#3350).
 pub(super) fn sources_query(category: &str, scope: &str) -> (String, Option<String>) {
     let category = category.trim().to_ascii_lowercase();
     match category.as_str() {
@@ -119,6 +120,13 @@ pub(super) fn sources_query(category: &str, scope: &str) -> (String, Option<Stri
         "web" => (
             format!(
                 "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE ((metadata ? 'url') OR (metadata ? 'source_url') OR (metadata ? 'href')){} ORDER BY file_path ASC LIMIT 50",
+                scope
+            ),
+            None,
+        ),
+        "docs" | "documents" => (
+            format!(
+                "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE (NOT COALESCE(((metadata ? 'url') OR (metadata ? 'source_url') OR (metadata ? 'href')), FALSE)){} ORDER BY file_path ASC LIMIT 50",
                 scope
             ),
             None,
@@ -380,10 +388,22 @@ mod sources_tests {
     }
 
     #[test]
-    fn a_category_filters_on_the_collection_name() {
-        let (sql, bind) = sources_query("docs", " AND bot_id = 'x'");
+    fn the_documents_category_lists_non_web_sources() {
+        for category in ["docs", "Documents"] {
+            let (sql, bind) = sources_query(category, " AND bot_id = 'x'");
+            assert!(!sql.contains("collection_name ILIKE"), "{category}");
+            assert!(sql.contains("NOT COALESCE"), "{category}");
+            assert!(sql.contains("metadata ? 'url'"), "{category}");
+            assert!(sql.contains("bot_id = 'x'"), "{category}");
+            assert!(bind.is_none(), "{category}");
+        }
+    }
+
+    #[test]
+    fn a_collection_category_filters_on_the_collection_name() {
+        let (sql, bind) = sources_query("contracts", " AND bot_id = 'x'");
         assert!(sql.contains("collection_name ILIKE $1"));
         assert!(sql.contains("bot_id = 'x'"));
-        assert_eq!(bind.as_deref(), Some("%docs%"));
+        assert_eq!(bind.as_deref(), Some("%contracts%"));
     }
 }
