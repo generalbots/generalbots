@@ -44,6 +44,12 @@ pub struct VerifiedJwt {
     pub email: Option<String>,
     pub org_id: Option<Uuid>,
     pub branch_id: Option<Uuid>,
+    /// Bot scope carried by a signed service assertion (#3642).
+    ///
+    /// `X-Bot-ID` is caller-controlled, so it is never trusted on its own. The
+    /// `api.exec` loopback hop mints this claim into its short-lived assertion;
+    /// only a value that passed the signature check can select a current bot.
+    pub bot_id: Option<Uuid>,
     /// Roles the issuer signed into the token (`role`, plus the `roles`
     /// array), trimmed and lowercased, without duplicates.
     ///
@@ -189,6 +195,9 @@ pub fn verify_hs256_jwt(token: &str, secret: &str) -> Result<VerifiedJwt, JwtVer
         // both spellings name the `.gborg` tenant.
         org_id: uuid_claim(&payload, "org_id").or_else(|| uuid_claim(&payload, "organization_id")),
         branch_id: uuid_claim(&payload, "branch_id"),
+        // #3642 — a bot selected by a request header is not a credential; a
+        // signed `bot_id` claim is. The service assertion (api.exec) sets it.
+        bot_id: uuid_claim(&payload, "bot_id"),
         roles: role_claims(&payload),
         exp,
         jti: string_claim(&payload, "jti"),

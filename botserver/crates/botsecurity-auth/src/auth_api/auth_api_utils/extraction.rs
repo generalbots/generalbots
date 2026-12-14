@@ -77,7 +77,7 @@ pub fn extract_user_from_request(
         match identity_from_token_sync(&token, config) {
             Ok(user) => {
                 return Ok(match extract_bot_id_from_request(request, config) {
-                    Some(bot_id) => user.with_current_bot(bot_id),
+                    Some(bot_id) => user.with_authorized_bot(bot_id),
                     None => user,
                 })
             }
@@ -143,6 +143,8 @@ pub fn extract_bot_id_from_request(
     request: &axum::http::Request<Body>,
     config: &AuthConfig,
 ) -> Option<Uuid> {
+    // #3642 — the value is caller-controlled and is only a *requested* scope.
+    // Its consumer must call `with_authorized_bot`, never `with_current_bot`.
     request
         .headers()
         .get(&config.bot_id_header)

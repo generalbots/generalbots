@@ -1,6 +1,7 @@
 //! `api::run` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use botsecurity_auth::access_policy::bot_access_allowed;
 use botsecurity_core::scope::branch_from_jwt_pool;
 
 /// Upper bound on a single run's intent text (#925). Rejects oversized
@@ -47,23 +48,25 @@ pub(crate) fn resolve_effective_bot_id(
 }
 
 /// #918 — a caller may run against a bot they hold an explicit grant for, the
-/// bot their session authenticated against, or an active bot of their own
-/// organization. Dev/SSO users without Zitadel `bot:` grants must still be able
-/// to run vibe on the domain bot they logged in through.
+/// bot they are themselves, or an active bot of their own organization.
+/// Dev/SSO users without Zitadel `bot:` grants must still be able to run vibe on
+/// the domain bot they logged in through.
+///
+/// #3642 — `current_bot_id` is not proof of access: the auth layer can set it
+/// from the caller-supplied `X-Bot-ID` header. Access is decided by the shared
+/// policy ([`bot_access_allowed`]): an explicit grant, the bot's own identity,
+/// an admin role, or the bot's organization matching the caller.
 pub(crate) fn bot_accessible_to_user(
     pool: &crate::types::DbPool,
     user: &AuthenticatedUser,
     bid: &Uuid,
 ) -> bool {
-    if user.bot_access.contains_key(bid) {
+    if bot_access_allowed(user, *bid, None).is_allowed() {
         return true;
     }
-    if user.current_bot_id.as_ref() == Some(bid) {
-        return true;
-    }
-    let Some(org_id) = user.organization_id else {
+    if user.organization_id.is_none() {
         return false;
-    };
+    }
     let mut conn = match pool.get() {
         Ok(c) => c,
         Err(_) => return false,
@@ -73,14 +76,14 @@ pub(crate) fn bot_accessible_to_user(
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         org_id: Uuid,
     }
-    diesel::sql_query("SELECT org_id FROM bots WHERE id = $1 AND is_active = true")
+    let bot_org = diesel::sql_query("SELECT org_id FROM bots WHERE id = $1 AND is_active = true")
         .bind::<diesel::sql_types::Uuid, _>(bid)
         .get_result::<OrgRow>(&mut conn)
         .optional()
         .ok()
         .flatten()
-        .map(|r| r.org_id == org_id)
-        .unwrap_or(false)
+        .map(|r| r.org_id);
+    bot_access_allowed(user, *bid, bot_org).is_allowed()
 }
 
 /// Resolves the `(project_id, project_name)` a run operates on. An explicit

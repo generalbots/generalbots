@@ -132,6 +132,21 @@ impl AuthenticatedUser {
         self
     }
 
+    /// Apply a *request-supplied* bot scope only when the caller is already
+    /// authorized for that bot (#3642).
+    ///
+    /// `X-Bot-ID` is a plain header, so it must never mint an access grant. It
+    /// may only narrow the caller to a bot that an explicit grant, an admin /
+    /// service role, or the caller's own bot identity already covers. Unknown
+    /// values are ignored, leaving `current_bot_id` untouched.
+    pub fn with_authorized_bot(mut self, bot_id: Uuid) -> Self {
+        let is_own_bot = self.is_bot() && self.user_id == bot_id;
+        if is_own_bot || self.can_access_bot(&bot_id) {
+            self.current_bot_id = Some(bot_id);
+        }
+        self
+    }
+
     pub fn with_session(mut self, session_id: impl Into<String>) -> Self {
         self.session_id = Some(session_id.into());
         self

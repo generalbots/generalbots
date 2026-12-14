@@ -59,6 +59,37 @@ fn test_anonymous_user() {
     assert!(!anon.has_permission(&Permission::Read));
 }
 
+/// #3642 — `X-Bot-ID` is a request, not a grant. Only a bot the caller already
+/// has access to may become `current_bot_id`.
+#[test]
+fn test_requested_bot_scope_requires_existing_access() {
+    let victim = uuid::Uuid::new_v4();
+    let user = AuthenticatedUser::new(uuid::Uuid::new_v4(), "analyst".to_string());
+    assert_eq!(
+        user.clone().with_authorized_bot(victim).current_bot_id,
+        None
+    );
+
+    let granted = user
+        .clone()
+        .with_bot_access(BotAccess::viewer(victim))
+        .with_authorized_bot(victim);
+    assert_eq!(granted.current_bot_id, Some(victim));
+
+    let admin = user
+        .clone()
+        .with_role(Role::Admin)
+        .with_authorized_bot(victim);
+    assert_eq!(admin.current_bot_id, Some(victim));
+
+    // A bot may select itself, but not an arbitrary other bot.
+    let bot = AuthenticatedUser::bot_user(victim, "worker").with_authorized_bot(victim);
+    assert_eq!(bot.current_bot_id, Some(victim));
+    let other = uuid::Uuid::new_v4();
+    let bot = AuthenticatedUser::bot_user(victim, "worker").with_authorized_bot(other);
+    assert_eq!(bot.current_bot_id, Some(victim));
+}
+
 #[test]
 fn test_desktop_local_user() {
     let local = AuthenticatedUser::desktop_local();

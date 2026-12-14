@@ -40,8 +40,9 @@ fn an_hour_ago() -> i64 {
 fn a_valid_token_yields_the_expected_identity() {
     let branch = Uuid::new_v4();
     let org = Uuid::new_v4();
+    let bot = Uuid::new_v4();
     let payload = format!(
-        r#"{{"sub":"123456789","email":"admin@example.com","org_id":"{org}","branch_id":"{branch}","exp":{}}}"#,
+        r#"{{"sub":"123456789","email":"admin@example.com","org_id":"{org}","branch_id":"{branch}","bot_id":"{bot}","exp":{}}}"#,
         in_an_hour()
     );
     let claims = verify_hs256_jwt(&token(&payload, SECRET), SECRET).expect("valid token");
@@ -50,6 +51,11 @@ fn a_valid_token_yields_the_expected_identity() {
     assert_eq!(claims.email.as_deref(), Some("admin@example.com"));
     assert_eq!(claims.org_id, Some(org));
     assert_eq!(claims.branch_id, Some(branch));
+    assert_eq!(claims.bot_id, Some(bot));
+
+    let without_bot = format!(r#"{{"sub":"123456789","exp":{}}}"#, in_an_hour());
+    let claims = verify_hs256_jwt(&token(&without_bot, SECRET), SECRET).expect("valid token");
+    assert_eq!(claims.bot_id, None, "a missing bot scope is not invented");
 }
 
 #[test]
