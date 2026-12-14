@@ -25,6 +25,14 @@ function syncColorScheme() {
   document.documentElement.setAttribute("data-color-scheme", gbSchemeSnapshot);
 }
 
+/* #3656 — the theme owner resolves the scheme from the stored preference and
+   pins it here before the bridge reads the token values. Without this pin the
+   cached snapshot from the previous theme would overwrite System → dark. */
+function setScheme(value) {
+  gbSchemeSnapshot = value === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-color-scheme", gbSchemeSnapshot);
+}
+
 function watchColorScheme() {
   const observe = () => {
     if (typeof MutationObserver !== "function") return;
@@ -149,6 +157,7 @@ function bridge(themeId, themeName, onDone) {
   window.GBThemeScheme = {
     isDarkBackground: backgroundLuminanceIsDark,
     sync: syncColorScheme,
+    setScheme: setScheme,
     watch: watchColorScheme,
     clearInline: clearInline,
     bridge: bridge,

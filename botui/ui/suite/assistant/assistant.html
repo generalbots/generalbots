@@ -96,7 +96,7 @@
 <script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 composition/dialog precedence for the assistant shell -->
 
-<!-- Security bootstrap: only the token module is needed; the fetch
+<!-- Security bootstrap: only the token resolver modules are needed; the fetch
      interceptor is omitted because it redirects on 401 from endpoints
      that do not accept session tokens (e.g. i18n/preference).
      The assistant shell manages auth headers in 02_api.js instead. -->

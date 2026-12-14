@@ -3,10 +3,15 @@ const ThemeManager = (() => {
   const LIGHT_ID = "light";
   const DARK_ID = "carbon";
   const SYSTEM = "system";
+  const DEFAULT_ID = "default";
   const VALID_PREF = { light: 1, dark: 1, system: 1 };
   let currentThemeId = "default";
+  let currentPreference = "default";
+  let currentSchemeId = "light";
+  let pendingPreference = null;
   let subscribers = [];
   let mediaQuery = null;
+  const state = window.GBThemeState || null;
 
   const botThemeMap = { default: "default", cristo: "typewriter", salesianos: "light" };
 
@@ -52,19 +57,36 @@ const ThemeManager = (() => {
   ];
 
   const scheme = window.GBThemeScheme || {
-    sync: () => {}, watch: () => {}, clearInline: () => {}, bridge: () => {},
+    sync: () => {}, setScheme: () => {}, watch: () => {}, clearInline: () => {}, bridge: () => {},
   };
   const syncColorScheme = scheme.sync;
 
   function known(id) { return themes.some((t) => t.id === id); }
 
+  function resolvePreference(value) {
+    if (state && typeof state.preference === "function") return state.preference(value);
+    if (VALID_PREF[value] || known(value)) return value;
+    return DEFAULT_ID;
+  }
+
+  function resolveScheme(pref) {
+    if (state && typeof state.scheme === "function") return state.scheme(pref, osDark());
+    if (pref === SYSTEM) return osDark() ? "dark" : "light";
+    if (pref === "dark") return "dark";
+    return "light";
+  }
+
   function applyThemeId(id) {
     scheme.clearInline();
     document.documentElement.setAttribute("data-theme", id);
     if (document.body) document.body.removeAttribute("data-theme");
+    currentSchemeId = resolveScheme(currentPreference);
+    if (typeof scheme.setScheme === "function") scheme.setScheme(currentSchemeId);
     syncColorScheme();
   }
 
+  /* Read one key, migrate the legacy per-bot shapes, then return the
+     preference in the shared "system" or named-theme-id vocabulary. */
   function storedPreference() {
     let value = null;
     try {
@@ -82,7 +104,7 @@ const ThemeManager = (() => {
       }
     } catch (e) {   }
     if (VALID_PREF[value] || known(value)) return value;
-    return SYSTEM;
+    return DEFAULT_ID;
   }
 
   function osDark() {
@@ -102,8 +124,9 @@ const ThemeManager = (() => {
   }
 
   function setPreference(pref) {
-    const value = VALID_PREF[pref] || known(pref) ? pref : SYSTEM;
+    const value = resolvePreference(pref);
     try { localStorage.setItem(STORAGE_KEY, value); } catch (e) {   }
+    pendingPreference = value;
     loadTheme(resolve(value));
   }
 
@@ -132,6 +155,9 @@ const ThemeManager = (() => {
   }
 
   function loadTheme(id) {
+    const preference = pendingPreference === null ? id : pendingPreference;
+    pendingPreference = null;
+    const previousPreference = currentPreference;
     const theme = themes.find((t) => t.id === id);
     if (!theme) {
       console.warn("Theme not found:", id);
@@ -142,6 +168,7 @@ const ThemeManager = (() => {
       loadSeq += 1;
       discardLink(pendingThemeLink);
       pendingThemeLink = null;
+      currentPreference = preference;
       applyThemeId(theme.id);
       currentThemeId = theme.id;
       updateDropdown();
@@ -152,6 +179,7 @@ const ThemeManager = (() => {
       discardLink(pendingThemeLink);
       pendingThemeLink = null;
       if (old) old.remove();
+      currentPreference = preference;
       applyThemeId(theme.id);
       currentThemeId = theme.id;
       scheme.bridge(theme.id, theme.name, announce);
@@ -162,6 +190,7 @@ const ThemeManager = (() => {
     discardLink(pendingThemeLink);
     pendingThemeLink = null;
     const previousAttr = document.documentElement.getAttribute("data-theme");
+    if (!old) currentPreference = preference;
     if (!old) applyThemeId(theme.id);
     const link = document.createElement("link");
     link.rel = "stylesheet";
@@ -176,6 +205,7 @@ const ThemeManager = (() => {
       }
       pendingThemeLink = null;
       link.media = "all";
+      currentPreference = preference;
       applyThemeId(theme.id);
       if (old && old !== link) old.remove();
       link.id = "theme-css";
@@ -192,6 +222,7 @@ const ThemeManager = (() => {
       pendingThemeLink = null;
       discardLink(link);
       if (!old && previousAttr && known(previousAttr) && previousAttr !== theme.id) {
+        currentPreference = previousPreference;
         applyThemeId(previousAttr);
       }
       themeLoadFailed(theme);
@@ -233,7 +264,9 @@ const ThemeManager = (() => {
     const botId = getCurrentBotId();
     loadSavedTheme();
     const pref = storedPreference();
-    const saved = pref || botThemeMap[botId] || "default";
+    const saved = pref || botThemeMap[botId] || DEFAULT_ID;
+    pendingPreference = saved;
+    currentPreference = saved;
     currentThemeId = resolve(saved);
     loadTheme(currentThemeId);
     const container = document.getElementById("themeSelectorContainer");
@@ -295,7 +328,10 @@ const ThemeManager = (() => {
     try {
       if (!mediaQuery) mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
       mediaQuery.addEventListener("change", () => {
-        if (storedPreference() === SYSTEM) loadTheme(resolve(SYSTEM));
+        if (storedPreference() === SYSTEM) {
+          pendingPreference = SYSTEM;
+          loadTheme(resolve(SYSTEM));
+        }
       });
     } catch (e) {   }
   }
@@ -309,7 +345,8 @@ const ThemeManager = (() => {
     getAvailableThemes: () => themes,
     set: setPreference,
     get: storedPreference,
-    current: () => (currentThemeId === LIGHT_ID ? "light" : "dark"),
+    current: () => currentThemeId,
+    currentScheme: () => currentSchemeId,
     resolve,
     currentThemeId: () => currentThemeId,
   };
