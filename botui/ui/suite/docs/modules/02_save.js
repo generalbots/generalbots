@@ -171,7 +171,15 @@ function bindDocsClose(article) {
     var warning = pending.sourceUnchanged && !pending.failed
       ? "The Docs copy was saved, but the original file was not updated. Close anyway?"
       : "This document was not saved. Close anyway?";
-    if (!window.confirm(warning)) return false;
+    var confirmed = await new Promise(function (resolve) {
+      if (window.GBModal && typeof window.GBModal.confirm === "function") {
+        var title = window.gbT ? window.gbT("docs-unsaved-title", "Unsaved changes") : "Unsaved changes";
+        window.GBModal.confirm(warning, title, function () { resolve(true); }, function () { resolve(false); });
+      } else {
+        resolve(false);
+      }
+    });
+    if (!confirmed) return false;
     docsWrites.delete(id);
     return true;
   };

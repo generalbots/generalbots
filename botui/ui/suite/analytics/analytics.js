@@ -177,5 +177,5 @@ document.querySelectorAll(".chart-btn").forEach((btn) => {
 });
 
 (function(){ var __cb = () => {
-    gbLog.debug("Analytics Dashboard initialized");
+    if (window.gbLog) window.gbLog.debug("Analytics Dashboard initialized");
 }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

@@ -95,7 +95,7 @@
             if (u && u.roles && u.roles.length) {
                 try {
                     var stored = {};
-                    try { stored = gbStoreGet('gb-user', {}) || {}; } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }
+                    try { stored = (typeof window.gbStoreGet === 'function' ? window.gbStoreGet('gb-user', {}) : JSON.parse(localStorage.getItem('gb-user') || '{}')) || {}; } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }
                     stored.roles = u.roles;
                     localStorage.setItem('gb-user', JSON.stringify(stored));
                 } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }

@@ -223,8 +223,16 @@
       var inst = D.getSheetInstance && D.getSheetInstance(app);
       var id = sheetIdFor(inst);
       if (!writes.has(id) && !revisions.has(id) && !(title && title.dataset.modified)) return true;
-      return await window.saveSheet(app) === true ||
-        window.confirm(gbT("confirm-discard-changes", "You have unsaved changes. Are you sure you want to discard them?"));
+      if (await window.saveSheet(app) === true) return true;
+      return await new Promise(function (resolve) {
+        if (window.GBModal && typeof window.GBModal.confirm === "function") {
+          var title = window.gbT ? window.gbT("sheet-unsaved-title", "Unsaved changes") : "Unsaved changes";
+          window.GBModal.confirm(gbT("confirm-discard-changes", "You have unsaved changes. Are you sure you want to discard them?"), title,
+            function () { resolve(true); }, function () { resolve(false); });
+        } else {
+          resolve(false);
+        }
+      });
     };
   });
 })();

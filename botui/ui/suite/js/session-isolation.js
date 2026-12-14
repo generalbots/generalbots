@@ -47,6 +47,8 @@
   // Prefixes used by suite apps for per-user/workspace caches, drafts and
   // notification dedupe. Anything under one of these belongs to a scope.
   var SENSITIVE_PREFIXES = [
+    "docs2425:",
+    "docs2425",
     "gb-offline-draft:",
     "gb-offline-draft",
     "gb-notifications-",
