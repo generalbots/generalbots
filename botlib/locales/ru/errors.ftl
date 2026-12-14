@@ -250,6 +250,7 @@ error-drive-sync-field-required = { $field }требуется.
 error-drive-sync-field-absolute = { $field }Должно быть, это абсолютный путь.
 error-drive-sync-field-parent = { $field }не должны содержать "..".
 error-drive-sync-field-not-folder = { $field }не является папкой на этом механизме:{ $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-local-folder = Местная папка
 error-drive-sync-field-drive-folder = Папка Движок
 error-drive-sync-job-not-found = Синхронизация работы{ $id }не нашли.

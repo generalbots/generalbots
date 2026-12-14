@@ -3,8 +3,9 @@
 use axum::{
     extract::Path as AxumPath,
     http::{HeaderMap, StatusCode},
-    Json,
+    Extension, Json,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use serde_json::{json, Value};
 
 use super::*;
@@ -25,20 +26,29 @@ fn failed(
     (status, Json(json!({ "success": false, "error": message })))
 }
 
-pub async fn list_jobs() -> Json<Value> {
-    let jobs = tokio::task::spawn_blocking(load).await.map_or_else(
+pub async fn list_jobs(Extension(user): Extension<AuthenticatedUser>) -> Json<Value> {
+    let owner = user.user_id.to_string();
+    let jobs: Vec<SyncJob> = tokio::task::spawn_blocking(load).await.map_or_else(
         |_| {
             log::warn!("defaulting after error at {}:{}", file!(), line!());
             Default::default()
         },
-        |v| v,
+        |jobs| {
+            jobs.into_iter()
+                .filter(|job| !owner.is_empty() && job.owner_id == owner)
+                .collect()
+        },
     );
     Json(json!({ "success": true, "jobs": jobs }))
 }
 
-pub async fn status(headers: HeaderMap) -> Json<Value> {
+pub async fn status(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
+) -> Json<Value> {
     let locale = botcore::i18n::locale_from_headers(&headers);
-    match tokio::task::spawn_blocking(status_snapshot).await {
+    let owner = user.user_id.to_string();
+    match tokio::task::spawn_blocking(move || status_snapshot(&owner)).await {
         Ok(value) => Json(value),
         Err(error) => {
             let message = botcore::i18n::t_args(
@@ -52,9 +62,11 @@ pub async fn status(headers: HeaderMap) -> Json<Value> {
 }
 
 pub async fn create_job(
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Json(input): Json<JobInput>,
 ) -> (StatusCode, Json<Value>) {
+    let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let local = clean_dir(
         &locale,
@@ -86,6 +98,7 @@ pub async fn create_job(
     }
     let job = SyncJob {
         id: uuid::Uuid::new_v4().to_string(),
+        owner_id: owner.clone(),
         name: name.to_string(),
         local_path: local.display().to_string(),
         drive_path: drive.display().to_string(),
@@ -103,7 +116,10 @@ pub async fn create_job(
         conflicts: Vec::new(),
     };
     let mut jobs = load();
-    if jobs.iter().any(|existing| existing.name == job.name) {
+    if jobs
+        .iter()
+        .any(|existing| existing.owner_id == owner && existing.name == job.name)
+    {
         return failed(
             &locale,
             StatusCode::CONFLICT,
@@ -124,10 +140,12 @@ pub async fn create_job(
 }
 
 pub async fn update_job(
+    Extension(user): Extension<AuthenticatedUser>,
     AxumPath(id): AxumPath<String>,
     headers: HeaderMap,
     Json(input): Json<JobInput>,
 ) -> (StatusCode, Json<Value>) {
+    let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut jobs = load();
     let Some(index) = jobs.iter().position(|job| job.id == id) else {
@@ -138,6 +156,15 @@ pub async fn update_job(
             &[("id", id.as_str())],
         );
     };
+    // #3630 — a job belongs to the caller that created it.
+    if jobs[index].owner_id.is_empty() || jobs[index].owner_id != owner {
+        return failed(
+            &locale,
+            StatusCode::NOT_FOUND,
+            "error-drive-sync-job-not-found",
+            &[("id", id.as_str())],
+        );
+    }
     let local = match clean_dir(
         &locale,
         &input.local_path,
@@ -188,13 +215,17 @@ pub async fn update_job(
 }
 
 pub async fn delete_job(
+    Extension(user): Extension<AuthenticatedUser>,
     AxumPath(id): AxumPath<String>,
     headers: HeaderMap,
 ) -> (StatusCode, Json<Value>) {
+    let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut jobs = load();
     let before = jobs.len();
-    jobs.retain(|job| job.id != id);
+    // #3630 — never delete another caller's job, and never a legacy job that
+    // has no owner (nobody can prove ownership of it).
+    jobs.retain(|job| job.id != id || job.owner_id.is_empty() || job.owner_id != owner);
     if jobs.len() == before {
         return failed(
             &locale,
@@ -213,12 +244,15 @@ pub async fn delete_job(
 }
 
 pub async fn run_job(
+    Extension(user): Extension<AuthenticatedUser>,
     AxumPath(id): AxumPath<String>,
     headers: HeaderMap,
 ) -> (StatusCode, Json<Value>) {
+    let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let for_run = locale.clone();
-    let joined = tokio::task::spawn_blocking(move || run_job_blocking(&for_run, &id)).await;
+    let joined =
+        tokio::task::spawn_blocking(move || run_job_blocking(&for_run, Some(&owner), &id)).await;
     match joined {
         Ok(Ok(job)) => (
             StatusCode::OK,
@@ -246,20 +280,25 @@ fn job_last_status(job: &SyncJob) -> &str {
 }
 
 pub async fn list_conflicts(
+    Extension(user): Extension<AuthenticatedUser>,
     AxumPath(id): AxumPath<String>,
     headers: HeaderMap,
 ) -> (StatusCode, Json<Value>) {
+    let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let for_scan = locale.clone();
     let joined = tokio::task::spawn_blocking(move || -> Result<Vec<SyncConflict>, String> {
         let jobs = load();
-        let job = jobs.iter().find(|job| job.id == id).ok_or_else(|| {
-            botcore::i18n::t_args(
-                &for_scan,
-                "error-drive-sync-job-not-found",
-                &[("id", id.as_str())],
-            )
-        })?;
+        let job = jobs
+            .iter()
+            .find(|job| job.id == id && !job.owner_id.is_empty() && job.owner_id == owner)
+            .ok_or_else(|| {
+                botcore::i18n::t_args(
+                    &for_scan,
+                    "error-drive-sync-job-not-found",
+                    &[("id", id.as_str())],
+                )
+            })?;
         let local = clean_dir(
             &for_scan,
             &job.local_path,
@@ -292,14 +331,16 @@ pub async fn list_conflicts(
 }
 
 pub async fn resolve_conflict(
+    Extension(user): Extension<AuthenticatedUser>,
     AxumPath(id): AxumPath<String>,
     headers: HeaderMap,
     Json(input): Json<ResolveInput>,
 ) -> (StatusCode, Json<Value>) {
+    let owner = user.user_id.to_string();
     let locale = botcore::i18n::locale_from_headers(&headers);
     let for_resolve = locale.clone();
     let joined = tokio::task::spawn_blocking(move || {
-        resolve_blocking(&for_resolve, &id, &input.path, &input.resolution)
+        resolve_blocking(&for_resolve, &owner, &id, &input.path, &input.resolution)
     })
     .await;
     match joined {

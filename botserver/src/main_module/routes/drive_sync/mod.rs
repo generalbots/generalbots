@@ -6,20 +6,20 @@
 //! duration, a transferred summary and — when both sides changed the same file
 //! — a conflict list the Sync dialog can resolve.
 //!
-//! Safety: paths must be absolute, `..`-free directories that exist; `rsync`
-//! runs through `SafeCommand` (never a shell) with an explicit argument list;
-//! one run per job at a time; every failure comes back with its reason.
+//! Safety: paths must be absolute, `..`-free directories inside the caller's
+//! workspace (symlinks resolved and confined); `rsync` runs through
+//! `SafeCommand` (never a shell) with an explicit argument list; one run per
+//! job at a time; every failure comes back with its reason.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{
-    path::{Component, PathBuf},
-    sync::Once,
-    time::Duration,
-};
+use std::{path::PathBuf, sync::Once, time::Duration};
 
 mod handlers;
+mod path_guard;
 mod rsync_engine;
+
+use path_guard::{clean_dir, confined_conflict_path};
 
 pub use handlers::*;
 
@@ -29,6 +29,10 @@ const TICK_SECONDS: u64 = 30;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SyncJob {
     pub id: String,
+    /// Verified caller that owns the job (#3630). Legacy jobs written before
+    /// this field existed have an empty owner and are never listed or run.
+    #[serde(default)]
+    pub owner_id: String,
     pub name: String,
     pub local_path: String,
     pub drive_path: String,
@@ -141,57 +145,26 @@ fn save(jobs: &[SyncJob]) -> Result<(), String> {
     std::fs::rename(&tmp, store_file()).map_err(|e| format!("replace the job store: {e}"))
 }
 
-/// A sync folder must be an absolute, existing directory with no `..`.
-///
-/// `field_key` names the folder in the response language (#2094), so the
-/// message is localized while the caller keeps its own label.
-fn clean_dir(
+fn run_job_blocking(
     locale: &botcore::i18n::Locale,
-    input: &str,
-    field_key: &str,
-) -> Result<PathBuf, String> {
-    let field = botcore::i18n::t(locale, field_key);
-    let trimmed = input.trim();
-    if trimmed.is_empty() {
-        return Err(botcore::i18n::t_args(
-            locale,
-            "error-drive-sync-field-required",
-            &[("field", field.as_str())],
-        ));
-    }
-    let path = PathBuf::from(trimmed);
-    if !path.is_absolute() {
-        return Err(botcore::i18n::t_args(
-            locale,
-            "error-drive-sync-field-absolute",
-            &[("field", field.as_str())],
-        ));
-    }
-    if path.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(botcore::i18n::t_args(
-            locale,
-            "error-drive-sync-field-parent",
-            &[("field", field.as_str())],
-        ));
-    }
-    if !path.is_dir() {
-        return Err(botcore::i18n::t_args(
-            locale,
-            "error-drive-sync-field-not-folder",
-            &[
-                ("field", field.as_str()),
-                ("path", path.display().to_string().as_str()),
-            ],
-        ));
-    }
-    Ok(path)
-}
-
-fn run_job_blocking(locale: &botcore::i18n::Locale, id: &str) -> Result<SyncJob, String> {
+    owner: Option<&str>,
+    id: &str,
+) -> Result<SyncJob, String> {
     let mut jobs = load();
     let index = jobs.iter().position(|job| job.id == id).ok_or_else(|| {
         botcore::i18n::t_args(locale, "error-drive-sync-job-not-found", &[("id", id)])
     })?;
+    // #3630 — only the owner may run a job, and a legacy job without an owner
+    // is never run at all (the scheduler passes `None`).
+    let job_owner = jobs[index].owner_id.clone();
+    let allowed = !job_owner.is_empty() && owner.is_none_or(|caller| caller == job_owner);
+    if !allowed {
+        return Err(botcore::i18n::t_args(
+            locale,
+            "error-drive-sync-job-not-found",
+            &[("id", id)],
+        ));
+    }
     let mut job = jobs[index].clone();
     let outcome = rsync_engine::perform(locale, &mut job);
     if let Err(error) = &outcome {
@@ -206,6 +179,7 @@ fn run_job_blocking(locale: &botcore::i18n::Locale, id: &str) -> Result<SyncJob,
 
 fn resolve_blocking(
     locale: &botcore::i18n::Locale,
+    owner: &str,
     id: &str,
     path: &str,
     resolution: &str,
@@ -214,6 +188,13 @@ fn resolve_blocking(
     let index = jobs.iter().position(|job| job.id == id).ok_or_else(|| {
         botcore::i18n::t_args(locale, "error-drive-sync-job-not-found", &[("id", id)])
     })?;
+    if jobs[index].owner_id.is_empty() || jobs[index].owner_id != owner {
+        return Err(botcore::i18n::t_args(
+            locale,
+            "error-drive-sync-job-not-found",
+            &[("id", id)],
+        ));
+    }
     let mut job = jobs[index].clone();
     let local = clean_dir(
         locale,
@@ -225,21 +206,15 @@ fn resolve_blocking(
         &job.drive_path,
         "error-drive-sync-field-drive-folder",
     )?;
-    let relative = path.trim_start_matches("./").trim_start_matches('/');
-    if relative.is_empty() {
+    if path.trim().is_empty() {
         return Err(botcore::i18n::t(
             locale,
             "error-drive-sync-conflict-path-required",
         ));
     }
-    let local_target = local.join(relative);
-    let drive_target = drive.join(relative);
-    if !local_target.starts_with(&local) || !drive_target.starts_with(&drive) {
-        return Err(botcore::i18n::t(
-            locale,
-            "error-drive-sync-conflict-path-escape",
-        ));
-    }
+    let escape = || botcore::i18n::t(locale, "error-drive-sync-conflict-path-escape");
+    let local_target = confined_conflict_path(&local, path).map_err(|_| escape())?;
+    let drive_target = confined_conflict_path(&drive, path).map_err(|_| escape())?;
     match resolution {
         "local" => {
             let parent = drive_target.parent().ok_or("conflict path has no parent")?;
@@ -257,7 +232,7 @@ fn resolve_blocking(
         }
         "both" => {
             let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
-            let keep = local.join(format!("{relative}.local-{stamp}"));
+            let keep = local.join(format!("{path}.local-{stamp}"));
             std::fs::copy(&local_target, &keep).map_err(|e| format!("keep the local copy: {e}"))?;
             std::fs::copy(&drive_target, &local_target)
                 .map_err(|e| format!("copy Drive copy into the local folder: {e}"))?;
@@ -280,8 +255,11 @@ fn resolve_blocking(
     Ok(job)
 }
 
-fn status_snapshot() -> Value {
-    let jobs = load();
+fn status_snapshot(owner: &str) -> Value {
+    let jobs: Vec<SyncJob> = load()
+        .into_iter()
+        .filter(|job| !owner.is_empty() && job.owner_id == owner)
+        .collect();
     let syncing = jobs
         .iter()
         .filter(|job| job.last_status == "syncing")
@@ -321,12 +299,17 @@ pub fn start_scheduler() {
                     if !job.enabled || !due(&job) {
                         continue;
                     }
+                    // #3630 — a legacy job without an owner is never run.
+                    if job.owner_id.is_empty() {
+                        continue;
+                    }
                     let id = job.id.clone();
                     let name = job.name.clone();
                     // Background tick: no request, so the process default (en)
-                    // is the only locale available (#2094).
+                    // is the only locale available (#2094). `None` means the
+                    // scheduler acts for the job's stored owner.
                     let joined = tokio::task::spawn_blocking(move || {
-                        run_job_blocking(&botcore::i18n::Locale::default(), &id)
+                        run_job_blocking(&botcore::i18n::Locale::default(), None, &id)
                     })
                     .await;
                     match joined {

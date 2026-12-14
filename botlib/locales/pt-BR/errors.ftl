@@ -252,6 +252,7 @@ error-drive-sync-field-required = { $field } é obrigatório.
 error-drive-sync-field-absolute = { $field } deve ser um caminho absoluto.
 error-drive-sync-field-parent = { $field } não pode conter '..'.
 error-drive-sync-field-not-folder = { $field } não é uma pasta nesta máquina: { $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-local-folder = A pasta local
 error-drive-sync-field-drive-folder = A pasta do Drive
 error-drive-sync-job-not-found = A tarefa de sincronização { $id } não foi encontrada.

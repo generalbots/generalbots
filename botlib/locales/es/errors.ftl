@@ -248,6 +248,7 @@ error-drive-sync-field-required = { $field } es obligatorio.
 error-drive-sync-field-absolute = { $field } debe ser una ruta absoluta.
 error-drive-sync-field-parent = { $field } no puede contener '..'.
 error-drive-sync-field-not-folder = { $field } no es una carpeta en esta máquina: { $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-local-folder = La carpeta local
 error-drive-sync-field-drive-folder = La carpeta de Drive
 error-drive-sync-job-not-found = La tarea de sincronización { $id } no se encontró.
