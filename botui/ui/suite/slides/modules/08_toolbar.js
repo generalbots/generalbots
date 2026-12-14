@@ -181,6 +181,78 @@
   }
 })();
 
+// #3744 — a print document must keep the deck's own page geometry. The HTML
+// export already draws every slide at its logical CSS size (960×540 for a
+// deck, 960×1358 for a portrait poster), but the old print stylesheet forced
+// every sheet to 960×540. The browser then split a portrait slide across three
+// landscape pages. Read each slide's logical width/height from its own style,
+// give each distinct size a named CSS page and pin the slide to that page.
+function gbSlideStylePixels(style, property) {
+  var match = String(style || "").match(
+    new RegExp("(?:^|;)\\s*" + property + "\\s*:\\s*([0-9]*\\.?[0-9]+)\\s*px", "i")
+  );
+  return match ? parseFloat(match[1]) : null;
+}
+
+function gbSlidePageName(width, height) {
+  function clean(value) {
+    return String(Math.round(value * 100) / 100).replace(/\./g, "-");
+  }
+  return "gb-slide-" + clean(width) + "x" + clean(height);
+}
+
+function gbBuildSlidesPrintDocument(html) {
+  var source = String(html == null ? "" : html);
+  var pages = [];
+  var byName = {};
+
+  var withPage = source.replace(/<div\b([^>]*)>/gi, function (tag, attrs) {
+    if (!/\bclass\s*=\s*["'][^"']*\bslide\b[^"']*["']/i.test(attrs)) return tag;
+    var styleMatch = attrs.match(/\bstyle\s*=\s*["']([^"']*)["']/i);
+    if (!styleMatch) return tag;
+    var style = styleMatch[1];
+    var width = gbSlideStylePixels(style, "width");
+    var height = gbSlideStylePixels(style, "height");
+    if (!(width > 0) || !(height > 0)) return tag;
+    var name = gbSlidePageName(width, height);
+    if (!byName[name]) {
+      byName[name] = { name: name, width: width, height: height };
+      pages.push(byName[name]);
+    }
+    var nextStyle = style.replace(/;?\s*$/, "") + "; page: " + name + ";";
+    return tag.replace(styleMatch[0], 'style="' + nextStyle + '"');
+  });
+
+  var pageRules = pages.map(function (page) {
+    return "@page " + page.name + " { size: " + page.width + "px " + page.height + "px; margin: 0; }";
+  }).join("");
+  // A single logical size also gets the default page, so an engine that
+  // ignores the `page` property still prints one correctly sized sheet rather
+  // than falling back to a landscape default.
+  if (pages.length === 1) {
+    pageRules =
+      "@page { size: " + pages[0].width + "px " + pages[0].height + "px; margin: 0; }" +
+      pageRules;
+  }
+
+  var printCss =
+    "<style>" + pageRules +
+    "html,body{margin:0!important;padding:0!important;background:var(--id-surface-solid,#fff)!important;}" +
+    "@media print{" +
+    ".slide{margin:0!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid;overflow:hidden;}" +
+    ".slide + .slide{break-before:page;page-break-before:always;}" +
+    "}" +
+    "</style>";
+  var doc = withPage.replace(/<\/head>/i, printCss + "</head>");
+  if (doc === withPage) doc = printCss + doc;
+  return doc;
+}
+
+window.GBSlidesPrint = {
+  pageNameFor: gbSlidePageName,
+  buildDocument: gbBuildSlidesPrintDocument
+};
+
 window.GBSlidesExport = function (event) {
   event.preventDefault();
   var form = event.target;
@@ -240,14 +312,7 @@ window.GBSlidesExport = function (event) {
         return response.text();
       })
       .then(function (html) {
-        var printCss =
-          "<style>@page{size:960px 540px;margin:0;}" +
-          "html,body{margin:0!important;padding:0!important;background:var(--id-surface-solid)!important;}" +
-          ".slide{margin:0!important;box-shadow:none!important;" +
-          "page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid;}" +
-          ".slide:last-child{page-break-after:auto;break-after:auto;}</style>";
-        var doc = html.replace(/<\/head>/i, printCss + "</head>");
-        gbPrintHtml(doc);
+        gbPrintHtml(window.GBSlidesPrint.buildDocument(html));
         closeExportModal();
       })
       .catch(function (error) {

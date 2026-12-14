@@ -426,11 +426,37 @@ fn the_odp_export_keeps_the_chart_data() {
     assert!(content.contains("Point 3: 9"));
 }
 
-// #3095 — a poster is a single print page, not a 16:9 slide. The PDF page box
-// follows the slide's layout so the printed sheet keeps the 1:√2 ratio.
+/// The size of every page box in a PDF, in document order. The PDF writer emits
+/// one `/MediaBox` per slide page, so this is also the page count.
+fn pdf_page_boxes(pdf: &[u8]) -> Vec<(f32, f32)> {
+    let text = String::from_utf8_lossy(pdf);
+    let needle = "/MediaBox [0 0 ";
+    let mut boxes = Vec::new();
+    let mut rest: &str = text.as_ref();
+    while let Some(start) = rest.find(needle) {
+        let tail = &rest[start + needle.len()..];
+        let end = match tail.find(']') {
+            Some(end) => end,
+            None => break,
+        };
+        let mut numbers = tail[..end].split_whitespace();
+        let width = numbers.next().and_then(|value| value.parse::<f32>().ok());
+        let height = numbers.next().and_then(|value| value.parse::<f32>().ok());
+        if let (Some(width), Some(height)) = (width, height) {
+            boxes.push((width, height));
+        }
+        rest = &tail[end..];
+    }
+    boxes
+}
+
+// #3095/#3744 — a poster is a single print page, not a 16:9 slide. The PDF page
+// box follows the slide's layout, so the sheet keeps the 1:√2 portrait ratio
+// instead of splitting the poster across several landscape pages.
 #[test]
 fn a_poster_exports_on_a_portrait_pdf_page() {
     let poster = crate::layouts::create_poster_slide(&theme());
+    let page = crate::layouts::page_for_slide(&poster);
     let pdf = export_to_pdf(&presentation("Poster", vec![poster])).expect("pdf");
     let text = String::from_utf8_lossy(&pdf);
     assert!(
@@ -441,4 +467,63 @@ fn a_poster_exports_on_a_portrait_pdf_page() {
         !text.contains("/MediaBox [0 0 960 540]"),
         "a poster must not letterbox on a 16:9 page"
     );
+
+    let boxes = pdf_page_boxes(&pdf);
+    assert_eq!(boxes.len(), 1, "one portrait slide must stay one page");
+    let (width, height) = boxes[0];
+    assert!(height > width, "the poster page is portrait");
+    assert!(
+        (width / height - page.aspect_ratio()).abs() < 0.001,
+        "the PDF page must keep the slide's width/height ratio"
+    );
+}
+
+// #3744 — a normal deck slide is still one landscape page, and no extra break
+// or page is added when the PDF writer walks the deck.
+#[test]
+fn a_landscape_slide_exports_as_one_landscape_page() {
+    let wide = crate::utils::create_content_slide(&theme());
+    let page = crate::layouts::page_for_slide(&wide);
+    let pdf = export_to_pdf(&presentation("Deck", vec![wide])).expect("pdf");
+
+    let boxes = pdf_page_boxes(&pdf);
+    assert_eq!(boxes.len(), 1, "one landscape slide must stay one page");
+    let (width, height) = boxes[0];
+    assert!(width > height, "the deck page is landscape");
+    assert!(
+        (width / height - page.aspect_ratio()).abs() < 0.001,
+        "the PDF page must keep the slide's width/height ratio"
+    );
+}
+
+// #3744 — a deck may mix logical page sizes. Every slide still gets exactly one
+// page, with the size/orientation of that slide rather than a fixed 16:9 box.
+#[test]
+fn a_mixed_deck_gets_one_page_per_slide_in_each_own_size() {
+    let theme = theme();
+    let slides = vec![
+        crate::layouts::create_poster_slide(&theme),
+        crate::utils::create_content_slide(&theme),
+    ];
+    let expected = slides
+        .iter()
+        .map(crate::layouts::page_for_slide)
+        .collect::<Vec<_>>();
+    let pdf = export_to_pdf(&presentation("Mixed", slides)).expect("pdf");
+
+    let boxes = pdf_page_boxes(&pdf);
+    assert_eq!(boxes.len(), expected.len(), "one page per slide");
+    for (index, (box_width, box_height)) in boxes.iter().enumerate() {
+        let page = expected[index];
+        let portrait = page.height > page.width;
+        assert_eq!(
+            *box_height > *box_width,
+            portrait,
+            "page {index} follows its slide orientation"
+        );
+        assert!(
+            (*box_width / *box_height - page.aspect_ratio()).abs() < 0.001,
+            "page {index} must keep the slide's width/height ratio"
+        );
+    }
 }
