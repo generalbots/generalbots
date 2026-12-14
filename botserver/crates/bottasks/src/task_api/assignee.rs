@@ -172,7 +172,10 @@ mod tests {
     use uuid::Uuid;
 
     fn active(id: Uuid) -> UserCandidate {
-        UserCandidate { id, is_active: true }
+        UserCandidate {
+            id,
+            is_active: true,
+        }
     }
 
     #[test]

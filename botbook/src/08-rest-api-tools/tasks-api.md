@@ -65,7 +65,7 @@ does list (`generated/api-tasks.md:12-57`, `generated/api-contacts.md:12-18`).
 
 | Caller | What happens | Source |
 |---|---|---|
-| No `x-session-id` header and no `session_id=` cookie, `GET /api/tasks` | `{"error":"No session header found"}` | `handlers.rs:65-68`, `task_api/utils.rs:7-43` |
+| No `x-session-id` header and no `session_id=` cookie, `GET /api/tasks` | 401 `{"error":"authentication required"}` | `handlers_read.rs:41-52`, `task_api/utils.rs:7-43` |
 | Any other `/api/tasks` route | no session lookup at all — only the branch scope below | `handlers.rs:82-409` |
 | Authenticated, any role | allowed; the RBAC table lists the prefix with an empty role list for GET/POST/PUT/PATCH/DELETE | `botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs:172-176` |
 | `GET /api/ui/tasks*` | anonymous allowed (`.with_anonymous(true)`) | `botsecurity-auth/src/rbac_middleware/routes_user/ui.rs:7-11` |
@@ -89,6 +89,7 @@ foreign task id is reported as not found rather than modified.
 | Method | Path | Answer | Source |
 |---|---|---|---|
 | GET | `/api/tasks` | `{"tasks":[…]}` — every column, no pagination | `handlers.rs:60-80` |
+| GET | `/api/tasks/stats` | `{"total","completed","active","overdue","due_soon"}` | `task_api/stats.rs` |
 | POST | `/api/tasks` | `{"task":{…}}` | `handlers.rs:82-120` |
 | GET | `/api/tasks/:id` | `{"task":{…}}` or `{"error":"…"}` | `handlers.rs:122-138` |
 | PATCH | `/api/tasks/:id` | `{"task":{…}}` | `handlers.rs:226-244` |
@@ -102,7 +103,7 @@ foreign task id is reported as not found rather than modified.
 | GET | `/api/tasks/:id/terminal` | HTML terminal | `handlers.rs:351-373`, `html_renderers_terminal.rs:1-83` |
 | GET | `/api/tasks/:id/log` | `{"log":[{"text","type"}]}` | `handlers.rs:375-409` |
 | GET | `/api/ui/tasks` | HTML task cards | `task_api/ui_fragments.rs:143-317` |
-| GET | `/api/ui/tasks/stats` | HTML stat bar | `task_api/ui_fragments.rs:319-381` |
+| GET | `/api/ui/tasks/stats` | HTML stat bar | `task_api/ui_fragments.rs:334-354` |
 
 There is no `/api/tasks/:id/status`, no `/assign`, no `/priority` and no
 `/comments` route in this router. Those paths exist in the `botproject` router
@@ -158,10 +159,13 @@ never used, `handlers.rs:19-22,70-76`) and returns every row of the caller's
 branch with no ordering, limit, offset or total: `{"tasks":[…]}`.
 
 `GET /api/tasks/:id` returns `{"task":{…}}`. An id that does not parse yields
-200 with `{"error":"Invalid task ID"}` (`handlers.rs:129-132`); an id that
-parses but does not resolve yields **200** with Diesel's error text
-`{"error":"Query error: …"}` — not 404 (`handlers.rs:134-137`,
-`engine.rs:110-113`).
+400 with `{"error":"Invalid task ID"}` (`handlers_read.rs:85-88`); an id that
+parses but does not resolve yields **404** with `{"error":"Task not found"}`
+(`handlers_read.rs:90-93`, `engine.rs:37-42`).
+
+`GET /api/tasks/stats` returns the same five numbers as the Tasks app stat bar —
+`total`, `completed`, `active`, `overdue`, `due_soon` — as JSON, computed by the
+same two-query implementation the fragment uses (`task_api/stats.rs`).
 
 ## Update, complete, reopen, delete
 
@@ -185,11 +189,10 @@ branch filter re-applied on the `UPDATE` (`engine.rs:151-209`).
   `completed_at=now` and returns the row (`engine.rs:212-235`).
 - `POST /api/tasks/:id/reopen` sets `status='pending'` and clears
   `completed_at` (`engine.rs:238-260`).
-- `DELETE /api/tasks/:id` returns `{"status":"deleted"}` unconditionally: the
-  engine does not inspect the affected row count (`engine.rs:262-276`), so
-  deleting an unknown or foreign id still reports success. The cached manifest
-  is not deleted either (`engine_persist.rs:62-73` is never called from a
-  handler).
+- `DELETE /api/tasks/:id` returns `{"status":"deleted"}`; an unknown or foreign
+  id affects zero rows and is answered with 404 `{"error":"Task not found"}`
+  instead of a false success (`engine.rs:339-347`). The cached manifest is not
+  deleted either (`engine_persist.rs:62-73` is never called from a handler).
 
 ## Execute, cancel and the manifest
 
@@ -212,9 +215,11 @@ manifest cancelled when one exists, and returns `{"status":"cancelled"}`
 (`handlers.rs:192-224`, `scheduler_exec.rs:54-60`). Neither route cancels a
 process: there is no registry of running work.
 
-Both are the only task routes that answer a real 404 — a foreign or unknown id
-returns `404 {"error":"Task not found"}` (`handlers.rs:42-48`, `:155-157`,
-`:206-208`).
+A foreign or unknown id returns `404 {"error":"Task not found"}` on execute and
+cancel (`handlers.rs:42-48`, `:155-157`, `:206-208`). The other JSON task routes
+answer the same 404 (`handlers_read.rs:90-93`, `:108-110`, `:184-186`); the
+cards/terminal HTML fragments keep their 200 error `<div>` so HTMX still swaps
+it into the page.
 
 ## Manifest, cards, terminal and log
 
@@ -223,10 +228,10 @@ All four read the same cache entry and first re-check branch ownership
 
 | Route | Answer | Failure answer |
 |---|---|---|
-| `/manifest` | `{"manifest":{…}}` | 200 `{"error":"Task not found"}` / `{"error":"Manifest not found"}` |
+| `/manifest` | `{"manifest":{…}}` | 404 `{"error":"Task not found"}` / 404 `{"error":"Manifest not found"}`, 500 on a store error |
 | `/cards` | HTML card list rendered from the manifest | 200 HTML `<div class="error">…</div>` |
 | `/terminal` | HTML terminal view | same |
-| `/log` | `{"log":[{"text","type"}]}`, type taken from the line's `line_type` | 200 JSON error |
+| `/log` | `{"log":[{"text","type"}]}`, type taken from the line's `line_type` | 404 JSON error on an unknown task/manifest, 500 on a store error |
 
 The cache key is `task_manifest:<uuid>` with no tenant prefix, which is why each
 handler performs the branch check first (`engine_persist.rs:18-23,40-43`).
@@ -261,7 +266,9 @@ app shows the empty state instead of an error (`ui_fragments.rs:203-206`).
 
 `/api/ui/tasks/stats` counts rows by status and computes overdue / due-soon in
 a single SQL pass, rendering `total`, `active`, `done`, `overdue`, `due soon`
-as an HTML stat bar (`ui_fragments.rs:319-381`).
+as an HTML stat bar. `GET /api/tasks/stats` serves the same computation as JSON
+through `task_api::stats::load_task_stats`, so the fragment and the REST route
+cannot drift (`ui_fragments.rs`, `task_api/stats.rs`).
 
 ## Contact-task integration
 
@@ -392,17 +399,22 @@ registered anywhere. The compiler's multi-word transform table rewrites
 
 ## Error shape
 
-Every JSON error is `{"error": "<text>"}`. Only execute and cancel use a
-non-200 status:
+Every JSON error is `{"error": "<text>"}` with a status that matches the
+failure:
 
 | Situation | Status | Body |
 |---|---|---|
-| Unparseable id | 200 | `{"error":"Invalid task ID"}` |
-| Unknown/foreign id on GET, PATCH, complete, reopen, manifest, log | 200 | `{"error":"Query error: …"}` or `{"error":"Task not found"}` |
+| Unparseable id | 400 | `{"error":"Invalid task ID"}` |
+| Malformed `assigned_to`/`assignee_id` filter | 400 | `{"error":"Invalid assignee filter"}` |
+| Unknown/foreign id on GET, PATCH, complete, reopen, manifest, log | 404 | `{"error":"Task not found"}` |
+| Missing cached manifest on manifest/log | 404 | `{"error":"Manifest not found"}` |
 | Unknown/foreign id on execute, cancel | 404 | `{"error":"Task not found"}` |
-| `GET /api/tasks` without a session header | 200 | `{"error":"No session header found"}` |
+| `GET /api/tasks` without a resolvable session | 401 | `{"error":"authentication required"}` |
+| Pool, insert/update or store failure | 500 | `{"error":"…"}` |
 
-(`handlers.rs:29-58`, `:129-137`, `:315-317`, `:387-389`.)
+(`handlers.rs:37-80`, `handlers_read.rs:41-52`, `engine.rs:34-42`.) The
+cards/terminal HTML fragments still answer 200 with an error `<div>` so HTMX
+swaps the message instead of discarding the response.
 
 ## Not present
 
@@ -420,7 +432,7 @@ non-200 status:
 | `/templates`, `/tasks/from-template` | no route |
 | `/workflows`, `/workflows/{id}/status` | no route |
 | `/automations` rules | no route; scheduling is the `auto_tasks` row created by `schedule` on POST |
-| `/tasks/analytics` | no route; the only aggregate is the `/api/ui/tasks/stats` HTML bar |
+| `/tasks/analytics` | no route; the aggregates are `GET /api/tasks/stats` (JSON) and the `/api/ui/tasks/stats` HTML bar |
 | `/tasks/{id}/pause`, `/tasks/{id}/decide` called by the app | not registered in any router |
 | Per-operation rate limits (100/h create, …) | none; only the global limiter applies (`botserver/src/main_module/server/run_axum_server.rs:136-137`) |
 | Notifications on assignment/comment | none in this family |

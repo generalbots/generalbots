@@ -56,28 +56,14 @@ struct TaskRow {
 }
 
 #[derive(diesel::QueryableByName)]
-struct StatusCountRow {
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    s: String,
-    #[diesel(sql_type = diesel::sql_types::BigInt)]
-    n: i64,
-}
-
-#[derive(diesel::QueryableByName)]
-struct AtRiskRow {
-    #[diesel(sql_type = diesel::sql_types::BigInt)]
-    overdue: i64,
-    #[diesel(sql_type = diesel::sql_types::BigInt)]
-    due_soon: i64,
-}
-
-#[derive(diesel::QueryableByName)]
 struct UuidRowNamed {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     id: Uuid,
 }
 
-fn resolve_branch(conn: &mut diesel::PgConnection, hint: Option<String>) -> Uuid {
+/// Branch scope shared by the Tasks UI list and the stat bar: the verified JWT
+/// branch when present, otherwise the first bot flagged `is_default_for_branch`.
+pub(crate) fn resolve_ui_branch(conn: &mut diesel::PgConnection, hint: Option<String>) -> Uuid {
     if let Some(h) = hint {
         if let Ok(id) = Uuid::parse_str(&h) {
             return id;
@@ -160,7 +146,7 @@ pub async fn handle_ui_tasks_list(
     let viewer_headers = headers.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| e.to_string())?;
-        let branch_id = caller_branch.unwrap_or_else(|| resolve_branch(&mut conn, None));
+        let branch_id = caller_branch.unwrap_or_else(|| resolve_ui_branch(&mut conn, None));
 
         let assignee_id = match parse_assignee_filter(
             query.assigned_to.as_deref(),
@@ -349,55 +335,7 @@ pub async fn handle_ui_tasks_stats(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    let pool = state.pool.clone();
-    let caller_branch = botsecurity_core::scope::branch_from_jwt_pool(&headers, &pool);
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| e.to_string())?;
-        let branch_id = caller_branch.unwrap_or_else(|| resolve_branch(&mut conn, None));
-
-        let counts: Vec<StatusCountRow> = diesel::sql_query(
-            "SELECT status AS s, count(*) AS n FROM tasks WHERE branch_id = $1 GROUP BY status",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .load(&mut conn)
-        .map_err(|e| e.to_string())?;
-
-        let total: i64 = counts.iter().map(|r| r.n).sum();
-        let completed: i64 = counts
-            .iter()
-            .filter(|r| matches!(r.s.as_str(), "done" | "complete" | "completed" | "resolved"))
-            .map(|r| r.n)
-            .sum();
-        let active: i64 = counts
-            .iter()
-            .filter(|r| matches!(r.s.as_str(), "active" | "running" | "in_progress" | "in-progress"))
-            .map(|r| r.n)
-            .sum();
-
-        let at_risk = diesel::sql_query(
-            "SELECT \
-               count(*) FILTER (WHERE status NOT IN ('done','complete','completed','resolved') AND due_date IS NOT NULL AND due_date < NOW()) AS overdue, \
-               count(*) FILTER (WHERE status NOT IN ('done','complete','completed','resolved') AND due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours') AS due_soon \
-             FROM tasks WHERE branch_id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .get_result::<AtRiskRow>(&mut conn)
-        .map_err(|e| e.to_string())?;
-
-        Ok::<(i64, i64, i64, i64, i64), String>((
-            total,
-            completed,
-            active,
-            at_risk.overdue,
-            at_risk.due_soon,
-        ))
-    })
-    .await
-    .ok()
-    .and_then(Result::ok)
-    .unwrap_or((0, 0, 0, 0, 0));
-
-    let (total, completed, active, overdue, due_soon) = result;
+    let stats = crate::task_api::stats::load_task_stats(&state, &headers).await;
     Html(format!(
         r#"<div class="task-stats">
   <span class="stat"><b>{total}</b> all</span>
@@ -405,7 +343,12 @@ pub async fn handle_ui_tasks_stats(
   <span class="stat"><b>{completed}</b> done</span>
   <span class="stat stat-overdue"><b>{overdue}</b> overdue</span>
   <span class="stat stat-due-soon"><b>{due_soon}</b> due soon</span>
-</div>"#
+</div>"#,
+        total = stats.total,
+        active = stats.active,
+        completed = stats.completed,
+        overdue = stats.overdue,
+        due_soon = stats.due_soon,
     ))
     .into_response()
 }

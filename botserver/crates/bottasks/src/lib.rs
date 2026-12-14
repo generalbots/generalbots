@@ -1,9 +1,9 @@
-pub mod schema;
-pub mod state;
-pub mod types;
 pub mod scheduler;
 pub mod scheduler_exec;
+pub mod schema;
+pub mod state;
 pub mod task_api;
+pub mod types;
 
 pub use state::TasksState;
 pub use task_api::TaskEngine;
@@ -16,10 +16,12 @@ use axum::{
 use std::sync::Arc;
 
 use task_api::handlers::*;
+use task_api::stats::handle_tasks_stats;
 use task_api::ui_fragments::*;
 
 pub const TASKS_LIST: &str = "/api/tasks";
 pub const TASKS_CREATE: &str = "/api/tasks";
+pub const TASKS_STATS: &str = "/api/tasks/stats";
 pub const TASKS_BY_ID: &str = "/api/tasks/:id";
 pub const TASKS_EXECUTE: &str = "/api/tasks/:id/execute";
 pub const TASKS_CANCEL: &str = "/api/tasks/:id/cancel";
@@ -36,6 +38,9 @@ pub fn configure_tasks_routes() -> Router<Arc<TasksState>> {
     Router::new()
         .route(TASKS_LIST, get(handle_list_tasks))
         .route(TASKS_CREATE, post(handle_create_task))
+        // Static route before the `:id` family so `/api/tasks/stats` is never
+        // parsed as a task id.
+        .route(TASKS_STATS, get(handle_tasks_stats))
         .route(
             TASKS_BY_ID,
             get(handle_get_task)
@@ -53,4 +58,14 @@ pub fn configure_tasks_routes() -> Router<Arc<TasksState>> {
         // HTMX fragment routes for the Tasks app UI
         .route("/api/ui/tasks", get(handle_ui_tasks_list))
         .route("/api/ui/tasks/stats", get(handle_ui_tasks_stats))
+}
+
+#[cfg(test)]
+mod tests {
+    /// Building the router proves the static `/api/tasks/stats` route can sit
+    /// beside the `/api/tasks/:id` family without a matchit conflict.
+    #[test]
+    fn the_stats_route_is_registered_alongside_the_id_family() {
+        super::configure_tasks_routes();
+    }
 }

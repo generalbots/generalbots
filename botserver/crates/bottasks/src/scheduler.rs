@@ -36,7 +36,10 @@ impl TaskScheduler {
         tokio::spawn(async move {
             start_scheduler(state, config).await;
         });
-        info!("TaskScheduler started with interval {}s", self.config.check_interval_secs);
+        info!(
+            "TaskScheduler started with interval {}s",
+            self.config.check_interval_secs
+        );
     }
 }
 
@@ -76,10 +79,7 @@ pub async fn start_scheduler(state: Arc<TasksState>, config: SchedulerConfig) {
 }
 
 fn get_due_tasks(state: &Arc<TasksState>) -> Result<Vec<AutoTask>, String> {
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| format!("Pool error: {}", e))?;
+    let mut conn = state.pool.get().map_err(|e| format!("Pool error: {}", e))?;
 
     auto_tasks::table
         .filter(auto_tasks::is_active.eq(true))
@@ -115,9 +115,10 @@ fn should_run_now(schedule_expr: &str) -> bool {
     match schedule_expr.parse::<Schedule>() {
         Ok(schedule) => {
             let now = Utc::now();
-            schedule.upcoming(Utc).next().is_some_and(|next| {
-                (next - now).num_seconds() < 60
-            })
+            schedule
+                .upcoming(Utc)
+                .next()
+                .is_some_and(|next| (next - now).num_seconds() < 60)
         }
         Err(_) => {
             log::error!("Invalid cron expression: {}", schedule_expr);
@@ -133,10 +134,7 @@ pub fn create_auto_task(
     name: &str,
     schedule: Option<&str>,
 ) -> Result<AutoTask, String> {
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| format!("Pool error: {}", e))?;
+    let mut conn = state.pool.get().map_err(|e| format!("Pool error: {}", e))?;
 
     let new_task = NewAutoTask {
         id: Uuid::new_v4(),
@@ -165,10 +163,7 @@ pub fn update_auto_task_enabled(
     task_id: Uuid,
     enabled: bool,
 ) -> Result<(), String> {
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| format!("Pool error: {}", e))?;
+    let mut conn = state.pool.get().map_err(|e| format!("Pool error: {}", e))?;
 
     diesel::update(auto_tasks::table.find(task_id))
         .set(auto_tasks::is_active.eq(enabled))
@@ -179,10 +174,7 @@ pub fn update_auto_task_enabled(
 }
 
 pub fn delete_auto_task(state: &Arc<TasksState>, task_id: Uuid) -> Result<(), String> {
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| format!("Pool error: {}", e))?;
+    let mut conn = state.pool.get().map_err(|e| format!("Pool error: {}", e))?;
 
     diesel::delete(auto_tasks::table.find(task_id))
         .execute(&mut conn)

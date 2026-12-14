@@ -21,9 +21,13 @@ impl EnginePersistence {
     /// belongs to the caller's verified branch via the branch-scoped
     /// `TaskEngine::get_task(id, branch_id)` (issue #2822). Every manifest
     /// write path in `task_api::handlers` does so before reaching this method.
-    pub async fn save_manifest(&self, task_id: Uuid, manifest: &TaskManifest) -> Result<(), String> {
-        let manifest_json = serde_json::to_string(manifest)
-            .map_err(|e| format!("Serialize error: {}", e))?;
+    pub async fn save_manifest(
+        &self,
+        task_id: Uuid,
+        manifest: &TaskManifest,
+    ) -> Result<(), String> {
+        let manifest_json =
+            serde_json::to_string(manifest).map_err(|e| format!("Serialize error: {}", e))?;
 
         (self.state.cache_set)(
             format!("task_manifest:{}", task_id),
@@ -48,8 +52,8 @@ impl EnginePersistence {
 
         match cached {
             Some(json) => {
-                let manifest: TaskManifest = serde_json::from_str(&json)
-                    .map_err(|e| format!("Deserialize error: {}", e))?;
+                let manifest: TaskManifest =
+                    serde_json::from_str(&json).map_err(|e| format!("Deserialize error: {}", e))?;
                 Ok(Some(manifest))
             }
             None => {
@@ -60,23 +64,15 @@ impl EnginePersistence {
     }
 
     pub async fn delete_manifest(&self, task_id: Uuid) -> Result<(), String> {
-        (self.state.cache_set)(
-            format!("task_manifest:{}", task_id),
-            String::new(),
-            Some(0),
-        )
-        .await
-        .map_err(|e| format!("Cache delete error: {}", e))?;
+        (self.state.cache_set)(format!("task_manifest:{}", task_id), String::new(), Some(0))
+            .await
+            .map_err(|e| format!("Cache delete error: {}", e))?;
 
         info!("Manifest deleted for task {}", task_id);
         Ok(())
     }
 
-    pub async fn update_manifest_status(
-        &self,
-        task_id: Uuid,
-        status: &str,
-    ) -> Result<(), String> {
+    pub async fn update_manifest_status(&self, task_id: Uuid, status: &str) -> Result<(), String> {
         let mut manifest = self
             .load_manifest(task_id)
             .await?

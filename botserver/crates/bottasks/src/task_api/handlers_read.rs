@@ -15,7 +15,10 @@ use uuid::Uuid;
 use crate::state::TasksState;
 use crate::task_api::engine::TaskEngine;
 use crate::task_api::engine_persist::EnginePersistence;
-use crate::task_api::handlers::{bad_request_response, resolve_branch};
+use crate::task_api::handlers::{
+    bad_request_response, engine_error_response, internal_error_response, invalid_task_id_response,
+    not_found_response, resolve_branch,
+};
 use crate::task_api::html_renderers_cards::render_cards;
 use crate::task_api::html_renderers_terminal::render_terminal;
 use crate::task_api::utils::{get_user_id_from_headers, html_escape};
@@ -68,7 +71,7 @@ pub async fn handle_list_tasks(
 
     match engine.list_tasks(Some(branch_id), assignee_filter) {
         Ok(tasks) => Json(serde_json::json!({"tasks": tasks})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Err(e) => engine_error_response(e),
     }
 }
 
@@ -81,12 +84,12 @@ pub async fn handle_get_task(
     let branch_id = resolve_branch(&state, &headers);
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
 
     match engine.get_task(id, branch_id) {
         Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Err(e) => engine_error_response(e),
     }
 }
 
@@ -97,20 +100,20 @@ pub async fn handle_get_manifest(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
 
     let branch_id = resolve_branch(&state, &headers);
     let engine = TaskEngine::new(state.clone());
-    if engine.get_task(id, branch_id).is_err() {
-        return Json(serde_json::json!({"error": "Task not found"})).into_response();
+    if let Err(e) = engine.get_task(id, branch_id) {
+        return engine_error_response(e);
     }
 
     let persistence = EnginePersistence::new(state.clone());
     match persistence.load_manifest(id).await {
         Ok(Some(manifest)) => Json(serde_json::json!({"manifest": manifest})).into_response(),
-        Ok(None) => Json(serde_json::json!({"error": "Manifest not found"})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Ok(None) => not_found_response("Manifest not found".to_string()),
+        Err(e) => internal_error_response(e),
     }
 }
 
@@ -173,13 +176,13 @@ pub async fn handle_get_log(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
 
     let branch_id = resolve_branch(&state, &headers);
     let engine = TaskEngine::new(state.clone());
-    if engine.get_task(id, branch_id).is_err() {
-        return Json(serde_json::json!({"error": "Task not found"})).into_response();
+    if let Err(e) = engine.get_task(id, branch_id) {
+        return engine_error_response(e);
     }
 
     let persistence = EnginePersistence::new(state.clone());
@@ -197,7 +200,7 @@ pub async fn handle_get_log(
                 .collect();
             Json(serde_json::json!({"log": log_entries})).into_response()
         }
-        Ok(None) => Json(serde_json::json!({"error": "Manifest not found"})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Ok(None) => not_found_response("Manifest not found".to_string()),
+        Err(e) => internal_error_response(e),
     }
 }

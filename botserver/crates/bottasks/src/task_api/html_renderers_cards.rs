@@ -110,7 +110,8 @@ fn render_stats_card(manifest: &TaskManifest) -> String {
     html
 }
 
-fn render_section_card(title: &str, items: &[String]) -> String {    let mut html = String::new();
+fn render_section_card(title: &str, items: &[String]) -> String {
+    let mut html = String::new();
     html.push_str("<div class=\"task-card section-card\">");
     html.push_str("<div class=\"card-header\">");
     html.push_str("<span class=\"card-icon\">📂</span>");

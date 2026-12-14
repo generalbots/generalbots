@@ -6,11 +6,11 @@ use axum::{
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::scheduler_exec;
 use crate::state::TasksState;
 use crate::task_api::engine::{TaskEngine, TASK_NOT_FOUND};
 use crate::task_api::engine_persist::EnginePersistence;
 use crate::types::{CreateTaskRequest, TaskManifest, UpdateTaskRequest};
-use crate::scheduler_exec;
 
 // The list and per-task projections live in `handlers_read` (issue #3211).
 pub use crate::task_api::handlers_read::{
@@ -34,34 +34,49 @@ pub(crate) fn resolve_branch(state: &Arc<TasksState>, headers: &HeaderMap) -> Uu
         .unwrap_or_else(Uuid::nil)
 }
 
+/// Renders a JSON error with a real HTTP status. Every REST error path uses
+/// this so a refused request can never masquerade as a successful 200.
+fn json_error_response(status: StatusCode, message: String) -> Response {
+    (status, Json(serde_json::json!({"error": message}))).into_response()
+}
+
+/// An id that does not parse is the caller's fault: 400, never a 200 whose
+/// body clients deserialize as if it were a task.
+pub(crate) fn invalid_task_id_response() -> Response {
+    json_error_response(StatusCode::BAD_REQUEST, "Invalid task ID".to_string())
+}
+
 /// A task id that does not resolve inside the caller's verified branch is a
 /// 404 — it must never fall through to a manifest read or write (issue #2822).
 fn task_not_found_response() -> Response {
-    (
-        StatusCode::NOT_FOUND,
-        Json(serde_json::json!({"error": TASK_NOT_FOUND})),
-    )
-        .into_response()
+    json_error_response(StatusCode::NOT_FOUND, TASK_NOT_FOUND.to_string())
+}
+
+/// A generic JSON 404 for a resource that exists conceptually but not for this
+/// caller (e.g. a missing manifest).
+pub(crate) fn not_found_response(message: String) -> Response {
+    json_error_response(StatusCode::NOT_FOUND, message)
+}
+
+/// A pool, store or query failure is the server's fault: 500.
+pub(crate) fn internal_error_response(message: String) -> Response {
+    json_error_response(StatusCode::INTERNAL_SERVER_ERROR, message)
 }
 
 /// Maps the branch-scoped engine's not-found sentinel to 404, leaving every
-/// other failure on the established JSON error path.
-fn engine_error_response(error: String) -> Response {
+/// other failure on the 500 JSON error path.
+pub(crate) fn engine_error_response(error: String) -> Response {
     if error == TASK_NOT_FOUND {
         task_not_found_response()
     } else {
-        Json(serde_json::json!({"error": error})).into_response()
+        internal_error_response(error)
     }
 }
 
 /// A rejected assignee (unknown, inactive or foreign user) is the caller's
 /// fault: 400 with the refusal message, never a silent unassigned task.
 pub(crate) fn bad_request_response(message: String) -> Response {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(serde_json::json!({"error": message})),
-    )
-        .into_response()
+    json_error_response(StatusCode::BAD_REQUEST, message)
 }
 
 pub async fn handle_create_task(
@@ -116,7 +131,7 @@ pub async fn handle_create_task(
 
             Json(serde_json::json!({"task": task})).into_response()
         }
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Err(e) => engine_error_response(e),
     }
 }
 
@@ -127,7 +142,7 @@ pub async fn handle_execute_task(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
     let branch_id = resolve_branch(&state, &headers);
 
@@ -135,8 +150,8 @@ pub async fn handle_execute_task(
     // Defense in depth: prove the task belongs to the caller's verified branch
     // before touching the shared manifest cache. `resolve_branch` ignores
     // client-supplied org/branch, so a foreign id is refused here (#2822).
-    if engine.get_task(id, branch_id).is_err() {
-        return task_not_found_response();
+    if let Err(e) = engine.get_task(id, branch_id) {
+        return engine_error_response(e);
     }
     if let Err(e) = engine.update_task_status(id, branch_id, "running") {
         return engine_error_response(e);
@@ -167,7 +182,7 @@ pub async fn handle_execute_task(
             if let Err(e) = persistence.save_manifest(id, &manifest).await {
                 log::warn!("Failed to save failed-task manifest: {e}");
             }
-            Json(serde_json::json!({"error": e})).into_response()
+            internal_error_response(e)
         }
     }
 }
@@ -179,15 +194,15 @@ pub async fn handle_cancel_task(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
     let branch_id = resolve_branch(&state, &headers);
 
     let engine = TaskEngine::new(state.clone());
     // Defense in depth: same ownership check as execute — never load, mutate
     // or save a manifest for a task outside the caller's branch (#2822).
-    if engine.get_task(id, branch_id).is_err() {
-        return task_not_found_response();
+    if let Err(e) = engine.get_task(id, branch_id) {
+        return engine_error_response(e);
     }
     if let Err(e) = engine.update_task_status(id, branch_id, "cancelled") {
         return engine_error_response(e);
@@ -214,7 +229,7 @@ pub async fn handle_update_task(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
 
     let branch_id = resolve_branch(&state, &headers);
@@ -230,7 +245,7 @@ pub async fn handle_update_task(
 
     match engine.update_task(id, branch_id, &payload) {
         Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Err(e) => engine_error_response(e),
     }
 }
 
@@ -241,7 +256,7 @@ pub async fn handle_complete_task(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
 
     let branch_id = resolve_branch(&state, &headers);
@@ -249,7 +264,7 @@ pub async fn handle_complete_task(
 
     match engine.complete_task(id, branch_id) {
         Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Err(e) => engine_error_response(e),
     }
 }
 
@@ -260,7 +275,7 @@ pub async fn handle_reopen_task(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
 
     let branch_id = resolve_branch(&state, &headers);
@@ -268,7 +283,7 @@ pub async fn handle_reopen_task(
 
     match engine.reopen_task(id, branch_id) {
         Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Err(e) => engine_error_response(e),
     }
 }
 
@@ -279,7 +294,7 @@ pub async fn handle_delete_task(
 ) -> impl IntoResponse {
     let id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
+        Err(_) => return invalid_task_id_response(),
     };
 
     let branch_id = resolve_branch(&state, &headers);
@@ -287,6 +302,6 @@ pub async fn handle_delete_task(
 
     match engine.delete_task(id, branch_id) {
         Ok(()) => Json(serde_json::json!({"status": "deleted"})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
+        Err(e) => engine_error_response(e),
     }
 }

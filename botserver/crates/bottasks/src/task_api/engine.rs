@@ -31,6 +31,16 @@ fn status_update_outcome(rows_affected: usize) -> Result<(), &'static str> {
     }
 }
 
+/// Normalizes a row lookup so a missing (or foreign) row becomes the shared
+/// [`TASK_NOT_FOUND`] sentinel instead of leaking Diesel's `NotFound` text and
+/// letting the handler answer 200 (issue #2822).
+fn fetch_error(error: diesel::result::Error) -> String {
+    match error {
+        diesel::result::Error::NotFound => TASK_NOT_FOUND.to_string(),
+        other => format!("Query error: {other}"),
+    }
+}
+
 pub struct TaskEngine {
     state: Arc<TasksState>,
 }
@@ -101,7 +111,7 @@ impl TaskEngine {
         tasks
             .find(new_task.id)
             .first::<Task>(&mut conn)
-            .map_err(|e| format!("Fetch error: {}", e))
+            .map_err(fetch_error)
     }
 
     /// Lists tasks inside a branch, optionally narrowed to one assignee.
@@ -159,7 +169,7 @@ impl TaskEngine {
         let task = tasks
             .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
             .first::<Task>(&mut conn)
-            .map_err(|e| format!("Query error: {}", e))?;
+            .map_err(fetch_error)?;
 
         // Defense in depth: the SQL filter above already scopes the row to the
         // caller's branch, but re-check the loaded value so a future refactor
@@ -171,7 +181,12 @@ impl TaskEngine {
         Ok(task)
     }
 
-    pub fn update_task_status(&self, task_id: Uuid, task_branch_id: Uuid, new_status: &str) -> Result<(), String> {
+    pub fn update_task_status(
+        &self,
+        task_id: Uuid,
+        task_branch_id: Uuid,
+        new_status: &str,
+    ) -> Result<(), String> {
         use crate::schema::tasks::dsl::*;
 
         let mut conn = self
@@ -180,10 +195,11 @@ impl TaskEngine {
             .get()
             .map_err(|e| format!("Pool error: {}", e))?;
 
-        let rows_affected = diesel::update(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
-            .set((status.eq(new_status.to_string()), updated_at.eq(Utc::now())))
-            .execute(&mut conn)
-            .map_err(|e| format!("Update error: {}", e))?;
+        let rows_affected =
+            diesel::update(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
+                .set((status.eq(new_status.to_string()), updated_at.eq(Utc::now())))
+                .execute(&mut conn)
+                .map_err(|e| format!("Update error: {}", e))?;
 
         // A foreign/unknown id updates zero rows. Treating that as success was
         // the ownership gate in execute/cancel and let callers reach another
@@ -214,7 +230,7 @@ impl TaskEngine {
         let current = tasks
             .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
             .first::<Task>(&mut conn)
-            .map_err(|e| format!("Query error: {}", e))?;
+            .map_err(fetch_error)?;
 
         let new_title = match &update.title {
             Some(t) if !t.trim().is_empty() => t.clone(),
@@ -224,7 +240,10 @@ impl TaskEngine {
             None => current.description.clone(),
             Some(inner) => inner.clone(),
         };
-        let new_priority = update.priority.clone().unwrap_or_else(|| current.priority.clone());
+        let new_priority = update
+            .priority
+            .clone()
+            .unwrap_or_else(|| current.priority.clone());
         let new_assignee_id = match &update.assignee_id {
             None => current.assignee_id,
             Some(inner) => *inner,
@@ -254,7 +273,7 @@ impl TaskEngine {
         tasks
             .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
             .first::<Task>(&mut conn)
-            .map_err(|e| format!("Fetch error: {}", e))
+            .map_err(fetch_error)
     }
 
     /// Marks a task completed, recording the completion timestamp (issue #877).
@@ -280,7 +299,7 @@ impl TaskEngine {
         tasks
             .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
             .first::<Task>(&mut conn)
-            .map_err(|e| format!("Fetch error: {}", e))
+            .map_err(fetch_error)
     }
 
     /// Reopens a completed task, clearing the completion timestamp (issue #877).
@@ -305,7 +324,7 @@ impl TaskEngine {
         tasks
             .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
             .first::<Task>(&mut conn)
-            .map_err(|e| format!("Fetch error: {}", e))
+            .map_err(fetch_error)
     }
 
     pub fn delete_task(&self, task_id: Uuid, task_branch_id: Uuid) -> Result<(), String> {
@@ -317,24 +336,35 @@ impl TaskEngine {
             .get()
             .map_err(|e| format!("Pool error: {}", e))?;
 
-        diesel::delete(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
-            .execute(&mut conn)
-            .map_err(|e| format!("Delete error: {}", e))?;
+        let rows_affected =
+            diesel::delete(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
+                .execute(&mut conn)
+                .map_err(|e| format!("Delete error: {}", e))?;
 
-        Ok(())
+        // Deleting a foreign/unknown id affects zero rows and must not be
+        // reported as a successful deletion (issue #2822).
+        status_update_outcome(rows_affected).map_err(|e| e.to_string())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{new_task_row, status_update_outcome, task_owned_by_branch, TASK_NOT_FOUND};
+    use super::{
+        fetch_error, new_task_row, status_update_outcome, task_owned_by_branch, TASK_NOT_FOUND,
+    };
     use uuid::Uuid;
 
     #[test]
     fn a_new_task_keeps_the_assignee_it_was_created_with() {
         let branch = Uuid::new_v4();
         let assignee = Uuid::new_v4();
-        let row = new_task_row(Uuid::new_v4(), branch, "Ship the inbox", None, Some(assignee));
+        let row = new_task_row(
+            Uuid::new_v4(),
+            branch,
+            "Ship the inbox",
+            None,
+            Some(assignee),
+        );
         assert_eq!(row.assignee_id, Some(assignee));
         assert_eq!(row.branch_id, branch);
         assert_eq!(row.status, "todo");
@@ -342,7 +372,13 @@ mod tests {
 
     #[test]
     fn a_new_task_without_an_assignee_stays_unassigned() {
-        let row = new_task_row(Uuid::new_v4(), Uuid::new_v4(), "Triage", Some("later"), None);
+        let row = new_task_row(
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            "Triage",
+            Some("later"),
+            None,
+        );
         assert_eq!(row.assignee_id, None);
         assert_eq!(row.description.as_deref(), Some("later"));
     }
@@ -350,6 +386,11 @@ mod tests {
     #[test]
     fn zero_rows_affected_is_reported_as_not_found() {
         assert_eq!(status_update_outcome(0), Err(TASK_NOT_FOUND));
+    }
+
+    #[test]
+    fn a_missing_row_is_reported_as_not_found_not_a_query_error() {
+        assert_eq!(fetch_error(diesel::result::Error::NotFound), TASK_NOT_FOUND);
     }
 
     #[test]
