@@ -432,7 +432,11 @@ jobs:
     name: Structural adequacy baseline
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 5 used to be enough; the i18n catalogue scan added below walks every
+    # HTML/JS file under botui/ui and measured 85 s (cold) to 266 s (loaded
+    # local disk). 15 keeps a slow runner from timing out instead of failing
+    # on a real violation.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -913,14 +917,35 @@ jobs:
           python3 scripts/capacity_envelope.py --self-test
           python3 scripts/soak_gate.py --self-test
 
+      # #1811/#2120, #2088, #2082 — the three repository-wide static gates.
+      # Before this step each one lived in a different job: the product profile
+      # in `check`, the locale catalogue in `i18n` (via check-i18n.sh) and the
+      # BotBook guards in `reindex`, which only runs when botbook paths change.
+      # Consolidating them here gives one cheap, always-on job that fails on a
+      # product-profile, catalogue or BotBook drift, and `.github/workflows/
+      # srv1-bot-deploy.yml` runs exactly the same three commands in its fast
+      # deploy lane. Pure Python: no cargo, network, server or database. The
+      # duplication with `check`/`i18n` is deliberate so a single job name is
+      # the contract for "these gates ran".
+      - name: "Guard: product profiles, i18n catalog and BotBook (#1811/#2088/#2082)"
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          python3 scripts/product_profile_check.py
+          python3 scripts/i18n_lint.py --check
+          python3 scripts/botbook_guards.py --check
+
   # #2543 — the three error-handling lints stay `warn` in Cargo.toml because
   # workspace lints cannot express a per-file baseline exclusion. This is the
   # equivalent blocking gate: clippy emits JSON diagnostics, the script keeps
   # only non-test files under botserver/src and botserver/crates, and fails when
-  # a count grows against botserver/clippy-baseline.toml [clippy]. botapp and
-  # botdevice are excluded (they need Tauri/webkit system libs and are out of
-  # the ratchet scope); plain clippy targets are lib + bin, so #[cfg(test)]
-  # modules are not compiled and cannot trip the gate.
+  # a count grows against botserver/clippy-baseline.toml [clippy]. botapp is
+  # excluded (it needs Tauri/webkit system libs and is out of the ratchet
+  # scope); botdevice is a standalone Tauri app listed in the root
+  # `workspace.exclude`, so `--workspace` never selects it and it must not be
+  # named with `--exclude` (cargo rejects excludes that are not members). Plain
+  # clippy targets are lib + bin, so #[cfg(test)] modules are not compiled and
+  # cannot trip the gate.
   clippy-baseline:
     name: Clippy error-handling baseline (#2543)
     if: ${{ github.server_url == 'https://github.com' }}
@@ -937,7 +962,7 @@ jobs:
       - name: Enforce the clippy diagnostic baseline
         run: |
           set -euo pipefail
-          cargo clippy --workspace --exclude botapp --exclude botdevice \
+          cargo clippy --workspace --exclude botapp \
             --message-format=json > /tmp/clippy-baseline.json 2>/tmp/clippy-baseline.err
           python3 scripts/check_clippy_baseline.py /tmp/clippy-baseline.json
 

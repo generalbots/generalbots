@@ -73,6 +73,30 @@ env:
   CARGO_NET_RETRY: "10"
 
 jobs:
+  # #1811/#2120, #2088, #2082 — the same three repository-wide static gates as
+  # ci.yml's `guard` job. The fast lane used to run none of them, so the tree
+  # shipped red product profiles / catalogues / BotBook for several commits
+  # while only the full CI fan-out (which does not watch `dev2`) noticed.
+  # Pure Python, no cargo, network, server or database; the `deploy` job needs
+  # this job, so a failing guard blocks the deploy instead of only colouring the
+  # run red after the binaries were already pushed.
+  guards:
+    name: Static guards (product, i18n, BotBook)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+
+      - name: "Guard: product profiles, i18n catalog and BotBook (#1811/#2088/#2082)"
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 scripts/product_profile_check.py
+          python3 scripts/i18n_lint.py --check
+          python3 scripts/botbook_guards.py --check
+
   botserver:
     name: Build botserver (debug)
     runs-on: ubuntu-latest
@@ -144,7 +168,7 @@ jobs:
 
   deploy:
     name: Deploy to srv1 bot container
-    needs: [botserver, botui]
+    needs: [guards, botserver, botui]
     if: github.event_name != 'workflow_dispatch' || inputs.deploy == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
