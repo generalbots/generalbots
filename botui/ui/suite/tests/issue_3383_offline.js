@@ -11,6 +11,11 @@
 // documented chain is removed or renamed, not if a route behaves differently
 // in a running server.
 //
+// It also pins the two #3383 gaps closed here: a refusal answers with a real
+// HTTP status while keeping the same fragment, and install/remove now have a
+// reload path that re-discovers Drive manifests and leaves the runtime
+// registry on removal.
+//
 // Run: node botui/ui/suite/tests/issue_3383_offline.js
 //
 // The UI upload/preview contract itself is covered by issue_3525_offline.js.
@@ -30,8 +35,12 @@ const USAGE = repo("botserver/crates/botcorepkg/src/plugin_usage.rs");
 const HANDLERS = repo("botserver/crates/botdesigner/src/plugin_manifest/handlers.rs");
 const RENDER = repo("botserver/crates/botdesigner/src/plugin_manifest/render.rs");
 const AUDIT = repo("botserver/crates/botdesigner/src/plugin_manifest/audit.rs");
+const DISCOVERY = repo("botserver/crates/botcorepkg/src/plugin_discovery.rs");
+const RELOAD = repo("botserver/crates/botdesigner/src/plugin_manifest/reload.rs");
 const WORKFLOW = repo("botui/ui/suite/plugins/plugins-workflow.js");
+const PAGE = repo("botui/ui/suite/plugins/plugins.html");
 const REGISTRY = repo("botui/ui/suite/js/window-manager/01_registry.js");
+const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
 const checks = [];
 function check(name, run) {
@@ -144,6 +153,65 @@ must(routes[0], '.route("/api/ui/plugins/:id", delete(handle_remove_plugin))', "
 must(routes[0], '.route("/api/ui/plugins/upload", post(handle_upload_manifest))', "the upload route exists");
 checks.push("the installed lifecycle exposes list, upload, toggle and remove");
 console.log("PASS: the installed lifecycle exposes list, upload, toggle and remove");
+
+check("a refusal carries a real HTTP status and keeps the same fragment", () => {
+    must(HANDLERS, "http::StatusCode", "the handlers import the status type");
+    must(HANDLERS, "fn fragment(status: StatusCode, body: String) -> Response",
+        "one helper maps a status onto the existing fragment");
+    assert(/pub async fn handle_upload_manifest\([\s\S]{0,160}\) -> Response \{/.test(HANDLERS),
+        "upload answers with a typed response");
+    assert(/pub async fn handle_toggle_plugin\([\s\S]{0,160}\) -> Response \{/.test(HANDLERS),
+        "toggle answers with a typed response");
+    assert(/pub async fn handle_remove_plugin\([\s\S]{0,160}\) -> Response \{/.test(HANDLERS),
+        "remove answers with a typed response");
+
+    must(HANDLERS, 'fragment(StatusCode::FORBIDDEN, format!("{notice}{view}"))',
+        "a refused toggle is 403");
+    must(HANDLERS, "fragment(StatusCode::BAD_REQUEST, view)",
+        "a toggle with an unsafe name is 400");
+    assert(/StatusCode::FORBIDDEN,[\s\S]{0,120}render::signing_missing_panel/.test(HANDLERS),
+        "an unsigned upload is 403 with the signing panel");
+    assert(/StatusCode::BAD_REQUEST[\s\S]{0,120}upload_error/.test(HANDLERS),
+        "a malformed upload is 400 with the error fragment");
+    assert(/StatusCode::BAD_GATEWAY[\s\S]{0,160}upload_error/.test(HANDLERS),
+        "a Drive write failure is 502, not a success");
+    assert(/fragment\(\s*StatusCode::OK,/.test(HANDLERS), "success stays 200");
+    assert(!/return Html\(upload_error/.test(HANDLERS),
+        "no refusal returns a bare Html 200");
+    must(HANDLERS, 'data-plugin-upload="denied"', "refusals keep the denied marker");
+
+    must(WORKFLOW, "event.detail.xhr", "the client reads the real error body");
+    must(WORKFLOW, "noticeText(body)", "the client surfaces the server notice");
+    assert(/return response\.text\(\);/.test(WORKFLOW),
+        "the upload parses the refusal fragment instead of throwing on !ok");
+});
+
+check("reload re-discovers Drive manifests and remove leaves the registry", () => {
+    must(HANDLERS, '.route("/api/ui/plugins/reload", post(handle_reload_plugins))',
+        "the reload route exists");
+    must(HANDLERS, "pub use super::reload::handle_reload_plugins;",
+        "the routing module re-exports the reload handler");
+    must(RELOAD, "pub async fn handle_reload_plugins",
+        "the reload handler is its own module");
+    must(RELOAD, "botcorepkg::plugin::discover_from_loader",
+        "reload uses the shared discovery step");
+    must(RELOAD, "StatusCode::NOT_IMPLEMENTED", "a build without a registry answers 501");
+    must(RELOAD, "StatusCode::BAD_GATEWAY", "an unreadable Drive scan answers 502");
+    must(HANDLERS, "registry.unregister(&manifest.name).await",
+        "remove drops the runtime registry entry");
+    must(DISCOVERY, "pub async fn discover_from_loader", "discovery offers a loader entry point");
+    must(DISCOVERY, "async fn register_text", "both scans share the same gates");
+    must(DISCOVERY, "registry.register(manifest).await", "reload still passes the registry gates");
+    must(PAGE, 'hx-post="/api/ui/plugins/reload"', "the manager exposes the reload action");
+    must(PAGE, 'data-i18n="plugins-action-reload"', "the reload action is translated");
+    for (const locale of LOCALES) {
+        const catalog = repo(`botlib/locales/${locale}/suite-system.ftl`);
+        for (const key of ["plugins-action-reload", "plugins-reload-done",
+            "plugins-reload-failed", "plugins-reload-unsupported"]) {
+            must(catalog, key + " =", `${locale} carries ${key}`);
+        }
+    }
+});
 
 // Residuals the committed code still does not cover. These are reported, not
 // asserted: the test must stay green while the gaps are tracked on the issue.

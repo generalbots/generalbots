@@ -116,3 +116,18 @@ are not executable by `PLUGIN_CALL`, and the manager reports them as
 **unknown** rather than claiming they are used. The runtime registry section of
 the page lists every plugin this process can actually reach.
 
+The **Reload** action (`POST /api/ui/plugins/reload`) re-runs the same scan
+through `discover_from_loader` without restarting the server, so a runtime
+manifest that arrived out of band becomes reachable. It registers zero entries
+for designer-schema manifests by design; the listing itself is always read
+fresh from Drive. Removing a plugin deletes `plugins/<name>.json` and calls
+`PluginRegistry::unregister`, so `PLUGIN_CALL` stops resolving it in the same
+process instead of keeping the manifest until the next boot.
+
+A refused operation answers with an HTTP error, not a `200`: an upload without
+a signing key is `403`, a malformed or unsafe upload is `400`, an unsafe
+toggle/remove is `400`, a Drive read/write failure is `502`, and a reload on a
+build without a plugin registry is `501`. The response body is still the same
+`#plugin-list` fragment, so the HTMX contract is unchanged and the workflow
+module applies the fragment while it shows the server's notice.
+

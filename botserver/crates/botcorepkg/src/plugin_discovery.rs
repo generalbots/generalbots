@@ -51,28 +51,86 @@ pub async fn discover_from_drive(
                 continue;
             }
         };
-        if is_designer_manifest(&text) {
-            log::debug!(
-                "Plugin manifest {key} uses the designer schema; it is installable but not executable by PLUGIN_CALL"
-            );
+        if register_text(registry, &key, &text).await {
+            registered += 1;
+        }
+    }
+    Ok(registered)
+}
+
+/// #3383 — re-discovery through a synchronous loader.
+///
+/// The designer state already exposes Drive as a `Fn(bucket, key) ->
+/// Result<String, String>` closure, so the Plugin Manager can re-run the same
+/// gates without a second `DriveRepository`. `discover_from_drive` and this
+/// function share [`register_text`], so a reload can never be more permissive
+/// than the boot scan: signature, host, bot scope and work-dir gates apply.
+///
+/// An empty (or absent) `plugins/` prefix is an empty listing, so a reload
+/// reports "0 registered" rather than an error. A listing that really fails
+/// (Drive unavailable) stays an error: the caller must not claim success when
+/// nothing was read.
+pub async fn discover_from_loader<F>(
+    registry: &PluginRegistry,
+    bucket: &str,
+    load: F,
+) -> Result<usize, String>
+where
+    F: Fn(&str, &str) -> Result<String, String>,
+{
+    let listing = load(bucket, DISCOVERY_PREFIX)
+        .map_err(|error| format!("list plugin manifests: {error}"))?;
+
+    let mut registered = 0usize;
+    for line in listing.lines() {
+        // The repository lists full keys; the designer closure strips the
+        // prefix. Accept both shapes so one loader contract covers them.
+        let name = line.trim().trim_start_matches(DISCOVERY_PREFIX);
+        if name.is_empty() || !name.ends_with(".json") {
             continue;
         }
-        let mut manifest: super::PluginManifest = match serde_json::from_str(&text) {
-            Ok(manifest) => manifest,
+        let key = format!("{DISCOVERY_PREFIX}{name}");
+        let text = match load(bucket, &key) {
+            Ok(text) => text,
             Err(error) => {
                 log::warn!("Skipping plugin manifest {key}: {error}");
                 continue;
             }
         };
-        if manifest.source_path.is_none() {
-            manifest.source_path = Some(key.clone());
-        }
-        match registry.register(manifest).await {
-            Ok(()) => registered += 1,
-            Err(error) => log::warn!("Plugin manifest {key} rejected: {error}"),
+        if register_text(registry, &key, &text).await {
+            registered += 1;
         }
     }
     Ok(registered)
+}
+
+/// Parses one manifest document and registers it behind the fail-closed gates.
+/// Designer-schema entries are installable but not executable, so they are
+/// skipped with a debug line instead of aborting the scan.
+async fn register_text(registry: &PluginRegistry, key: &str, text: &str) -> bool {
+    if is_designer_manifest(text) {
+        log::debug!(
+            "Plugin manifest {key} uses the designer schema; it is installable but not executable by PLUGIN_CALL"
+        );
+        return false;
+    }
+    let mut manifest: super::PluginManifest = match serde_json::from_str(text) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            log::warn!("Skipping plugin manifest {key}: {error}");
+            return false;
+        }
+    };
+    if manifest.source_path.is_none() {
+        manifest.source_path = Some(key.to_string());
+    }
+    match registry.register(manifest).await {
+        Ok(()) => true,
+        Err(error) => {
+            log::warn!("Plugin manifest {key} rejected: {error}");
+            false
+        }
+    }
 }
 
 /// The designer schema is recognisable by its `auth_type` field; the runtime

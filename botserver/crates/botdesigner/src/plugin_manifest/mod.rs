@@ -1,6 +1,8 @@
 pub mod handlers;
 mod audit;
 mod page;
+mod paths;
+mod reload;
 mod render;
 
 use serde::{Deserialize, Serialize};

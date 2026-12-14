@@ -1,6 +1,7 @@
 use axum::{
     extract::{Multipart, Path, State},
-    response::{Html, IntoResponse},
+    http::StatusCode,
+    response::{Html, IntoResponse, Response},
     routing::{delete, get, post},
     Router,
 };
@@ -9,64 +10,25 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::DesignerState;
+use super::paths::plugin_object_key;
 use super::render::{self, ListContext};
 use super::{
     audit, html_escape, load_manifests_from_drive, parse_manifest, sign_manifest,
-    DEFAULT_PLUGINS_PREFIX,
 };
-
-/// #2832 — `PluginStateEntry` deliberately does not carry the Drive source
-/// object key, so the toggle/remove sinks must rebuild it. Rebuilding is only
-/// safe if the manifest name is first reduced to a strict slug: without this
-/// check a signed manifest named `"../start"` made the sink write/delete an
-/// object outside the server-owned `plugins/` prefix.
-///
-/// Rejects `..`, `/`, `\` and NUL explicitly, then enforces an ASCII allowlist
-/// so no other separator, control character or absolute-path marker survives.
-fn manifest_slug(name: &str) -> Result<&str, String> {
-    if name.is_empty() {
-        return Err("Plugin manifest name is empty".to_string());
-    }
-    if name.len() > 128 {
-        return Err("Plugin manifest name is too long".to_string());
-    }
-    for forbidden in ["..", "/", "\\", "\0"] {
-        if name.contains(forbidden) {
-            return Err(format!(
-                "Plugin manifest name contains forbidden sequence {forbidden:?}"
-            ));
-        }
-    }
-    let bytes = name.as_bytes();
-    if !bytes[0].is_ascii_alphanumeric() {
-        return Err("Plugin manifest name must start with a letter or digit".to_string());
-    }
-    if !bytes
-        .iter()
-        .all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-    {
-        return Err("Plugin manifest name contains invalid characters".to_string());
-    }
-    Ok(name)
-}
-
-/// Builds the Drive object key from the **server-owned** bucket and a strictly
-/// validated manifest slug. The bucket argument must come from
-/// `state.bucket_name` (server config, never the query string); the returned
-/// key is always confined to `{DEFAULT_PLUGINS_PREFIX}/<slug>.json`.
-fn plugin_object_key(bucket: &str, name: &str) -> Result<String, String> {
-    if bucket.is_empty() {
-        return Err("Drive bucket is empty".to_string());
-    }
-    let slug = manifest_slug(name)?;
-    Ok(format!("{DEFAULT_PLUGINS_PREFIX}/{slug}.json"))
-}
 
 fn signing_key() -> Result<String, String> {
     std::env::var("GB_PLUGIN_SIGNING_KEY")
         .ok()
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| "plugin signing key is not configured".to_string())
+}
+
+/// #3383 — a refusal keeps the exact HTMX fragment the client already parses,
+/// but the response carries the status the operation actually had. A scripted
+/// client must see `400`/`403`/`502` instead of a misleading `200`, while the
+/// browser still receives the `#plugin-list` replacement plus the status region.
+pub(super) fn fragment(status: StatusCode, body: String) -> Response {
+    (status, Html(body)).into_response()
 }
 
 pub async fn handle_list_plugins(State(state): State<Arc<DesignerState>>) -> Html<String> {
@@ -113,17 +75,18 @@ async fn render_listing(state: &Arc<DesignerState>, upload: Option<&str>) -> Str
 pub async fn handle_toggle_plugin(
     State(state): State<Arc<DesignerState>>,
     Path(plugin_id): Path<Uuid>,
-) -> impl IntoResponse {
+) -> Response {
     let bucket = &state.bucket_name;
     let plugins = match load_manifests_from_drive(bucket, &state.load_from_drive) {
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for toggle: {error}");
-            return handle_list_plugins(State(state.clone())).await;
+            return handle_list_plugins(State(state.clone())).await.into_response();
         }
     };
 
     let mut notice = String::new();
+    let mut failure: Option<StatusCode> = None;
     let mut matched = None;
     for entry in &plugins {
         if entry.manifest.id == plugin_id {
@@ -144,7 +107,7 @@ pub async fn handle_toggle_plugin(
                     "Plugin signing is not configured on the server",
                 );
                 let view = handle_list_plugins(State(state.clone())).await.0;
-                return Html(format!("{notice}{view}"));
+                return fragment(StatusCode::FORBIDDEN, format!("{notice}{view}"));
             }
         };
         let manifest_path = match plugin_object_key(bucket, &updated.name) {
@@ -153,7 +116,7 @@ pub async fn handle_toggle_plugin(
                 log::error!("Refusing to save plugin manifest with unsafe name: {error}");
                 audit::record("denied", &updated.name, "unsafe manifest name");
                 let view = handle_list_plugins(State(state.clone())).await.0;
-                return Html(view);
+                return fragment(StatusCode::BAD_REQUEST, view);
             }
         };
         updated.enabled = !updated.enabled;
@@ -169,7 +132,10 @@ pub async fn handle_toggle_plugin(
                 "Could not change the plugin state",
             );
             let view = handle_list_plugins(State(state.clone())).await.0;
-            return Html(format!("{notice}{view}"));
+            return fragment(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("{notice}{view}"),
+            );
         }
 
         match serde_json::to_string_pretty(&updated) {
@@ -192,6 +158,7 @@ pub async fn handle_toggle_plugin(
                     Err(error) => {
                         log::error!("Failed to save plugin toggle state: {error}");
                         audit::record("denied", &updated.name, "Drive write failed");
+                        failure = Some(StatusCode::BAD_GATEWAY);
                         notice = render::oob_status(
                             "plugins-toggle-failed",
                             "warning",
@@ -203,6 +170,7 @@ pub async fn handle_toggle_plugin(
             Err(error) => {
                 log::error!("Failed to serialize plugin manifest: {error}");
                 audit::record("denied", &updated.name, "serialize failed");
+                failure = Some(StatusCode::INTERNAL_SERVER_ERROR);
                 notice = render::oob_status(
                     "plugins-toggle-failed",
                     "warning",
@@ -213,23 +181,28 @@ pub async fn handle_toggle_plugin(
     }
 
     let view = handle_list_plugins(State(state.clone())).await.0;
-    Html(format!("{notice}{view}"))
+    let status = match failure {
+        Some(status) => status,
+        None => StatusCode::OK,
+    };
+    fragment(status, format!("{notice}{view}"))
 }
 
 pub async fn handle_remove_plugin(
     State(state): State<Arc<DesignerState>>,
     Path(plugin_id): Path<Uuid>,
-) -> impl IntoResponse {
+) -> Response {
     let bucket = &state.bucket_name;
     let plugins = match load_manifests_from_drive(bucket, &state.load_from_drive) {
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for removal: {error}");
-            return handle_list_plugins(State(state.clone())).await;
+            return handle_list_plugins(State(state.clone())).await.into_response();
         }
     };
 
     let mut notice = String::new();
+    let mut failure: Option<StatusCode> = None;
     let mut matched = None;
     for entry in &plugins {
         if entry.manifest.id == plugin_id {
@@ -247,6 +220,12 @@ pub async fn handle_remove_plugin(
                         manifest.name,
                         bucket
                     );
+                    // #3383 — removal must also leave the runtime registry, or
+                    // `PLUGIN_CALL` keeps resolving a manifest that no longer
+                    // exists in Drive. `unregister` only drops the map entry.
+                    if let Some(registry) = botcorepkg::plugin::global_registry() {
+                        registry.unregister(&manifest.name).await;
+                    }
                     audit::record("remove", &manifest.name, &manifest.version);
                     notice = render::oob_status(
                         "plugins-remove-done",
@@ -257,6 +236,7 @@ pub async fn handle_remove_plugin(
                 Err(error) => {
                     log::error!("Failed to remove plugin manifest: {error}");
                     audit::record("denied", &manifest.name, "Drive delete failed");
+                    failure = Some(StatusCode::BAD_GATEWAY);
                     notice = render::oob_status(
                         "plugins-remove-failed",
                         "warning",
@@ -267,6 +247,7 @@ pub async fn handle_remove_plugin(
             Err(error) => {
                 log::error!("Refusing to remove plugin manifest with unsafe name: {error}");
                 audit::record("denied", &manifest.name, "unsafe manifest name");
+                failure = Some(StatusCode::BAD_REQUEST);
                 notice = render::oob_status(
                     "plugins-remove-failed",
                     "warning",
@@ -277,13 +258,17 @@ pub async fn handle_remove_plugin(
     }
 
     let view = handle_list_plugins(State(state.clone())).await.0;
-    Html(format!("{notice}{view}"))
+    let status = match failure {
+        Some(status) => status,
+        None => StatusCode::OK,
+    };
+    fragment(status, format!("{notice}{view}"))
 }
 
 pub async fn handle_upload_manifest(
     State(state): State<Arc<DesignerState>>,
     mut multipart: Multipart,
-) -> Html<String> {
+) -> Response {
     let bucket = state.bucket_name.clone();
     let mut uploaded: Option<Vec<u8>> = None;
 
@@ -292,9 +277,10 @@ pub async fn handle_upload_manifest(
             match field.bytes().await {
                 Ok(bytes) => uploaded = Some(bytes.to_vec()),
                 Err(error) => {
-                    return Html(upload_error(&format!(
-                        "Could not read the uploaded file: {error}"
-                    )))
+                    return fragment(
+                        StatusCode::BAD_REQUEST,
+                        upload_error(&format!("Could not read the uploaded file: {error}")),
+                    )
                 }
             }
             break;
@@ -302,23 +288,39 @@ pub async fn handle_upload_manifest(
     }
 
     let Some(bytes) = uploaded else {
-        return Html(upload_error("Choose a .json manifest to upload."));
+        return fragment(
+            StatusCode::BAD_REQUEST,
+            upload_error("Choose a .json manifest to upload."),
+        );
     };
     let text = match String::from_utf8(bytes) {
         Ok(text) => text,
-        Err(_) => return Html(upload_error("The manifest must be UTF-8 JSON.")),
+        Err(_) => {
+            return fragment(
+                StatusCode::BAD_REQUEST,
+                upload_error("The manifest must be UTF-8 JSON."),
+            )
+        }
     };
     let mut manifest = match parse_manifest(&text) {
         Ok(manifest) => manifest,
-        Err(error) => return Html(upload_error(&format!("Invalid manifest: {error}"))),
+        Err(error) => {
+            return fragment(
+                StatusCode::BAD_REQUEST,
+                upload_error(&format!("Invalid manifest: {error}")),
+            )
+        }
     };
     let key = match signing_key() {
         Ok(key) => key,
         Err(error) => {
             audit::record("denied", &manifest.name, "signing not configured");
-            return Html(render::signing_missing_panel(&format!(
-                "Plugin signing is not configured on the server: {error}"
-            )));
+            return fragment(
+                StatusCode::FORBIDDEN,
+                render::signing_missing_panel(&format!(
+                    "Plugin signing is not configured on the server: {error}"
+                )),
+            );
         }
     };
 
@@ -329,26 +331,45 @@ pub async fn handle_upload_manifest(
         || manifest.name.contains("..")
     {
         audit::record("denied", &manifest.name, "unsafe manifest name");
-        return Html(upload_error("The plugin name must not contain path separators."));
+        return fragment(
+            StatusCode::BAD_REQUEST,
+            upload_error("The plugin name must not contain path separators."),
+        );
     }
     if let Err(error) = sign_manifest(&mut manifest, &key) {
         audit::record("denied", &manifest.name, "signing failed");
-        return Html(upload_error(&format!("Could not sign the manifest: {error}")));
+        return fragment(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            upload_error(&format!("Could not sign the manifest: {error}")),
+        );
     }
 
     let path = match plugin_object_key(&bucket, &manifest.name) {
         Ok(path) => path,
-        Err(error) => return Html(upload_error(&format!("Unsafe manifest path: {error}"))),
+        Err(error) => {
+            return fragment(
+                StatusCode::BAD_REQUEST,
+                upload_error(&format!("Unsafe manifest path: {error}")),
+            )
+        }
     };
     let json = match serde_json::to_string_pretty(&manifest) {
         Ok(json) => json,
-        Err(error) => return Html(upload_error(&format!("Could not serialize manifest: {error}"))),
+        Err(error) => {
+            return fragment(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                upload_error(&format!("Could not serialize manifest: {error}")),
+            )
+        }
     };
     if let Err(error) = (state.write_to_drive)(&bucket, &path, json.as_bytes(), "application/json")
     {
         log::error!("Failed to persist uploaded plugin manifest: {error}");
         audit::record("denied", &manifest.name, "Drive write failed");
-        return Html(upload_error(&format!("Could not save the manifest: {error}")));
+        return fragment(
+            StatusCode::BAD_GATEWAY,
+            upload_error(&format!("Could not save the manifest: {error}")),
+        );
     }
 
     log::info!(
@@ -358,11 +379,14 @@ pub async fn handle_upload_manifest(
     );
     audit::record("install", &manifest.name, &manifest.version);
     let view = render_listing(&state, Some("installed")).await;
-    Html(format!(
-        "{}{}",
-        render::oob_status("plugins-install-done", "success", "Plugin installed"),
-        view
-    ))
+    fragment(
+        StatusCode::OK,
+        format!(
+            "{}{}",
+            render::oob_status("plugins-install-done", "success", "Plugin installed"),
+            view
+        ),
+    )
 }
 
 fn upload_error(message: &str) -> String {
@@ -373,6 +397,7 @@ fn upload_error(message: &str) -> String {
 }
 
 pub use super::page::handle_plugins_page;
+pub use super::reload::handle_reload_plugins;
 
 pub fn configure_plugin_routes() -> Router<Arc<DesignerState>> {
     Router::new()
@@ -380,53 +405,10 @@ pub fn configure_plugin_routes() -> Router<Arc<DesignerState>> {
         .route("/api/ui/plugins/:id/toggle", post(handle_toggle_plugin))
         .route("/api/ui/plugins/:id", delete(handle_remove_plugin))
         .route("/api/ui/plugins/upload", post(handle_upload_manifest))
+        .route("/api/ui/plugins/reload", post(handle_reload_plugins))
         .route("/suite/plugins", get(handle_plugins_page))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::DEFAULT_PLUGINS_PREFIX;
-    use super::{manifest_slug, plugin_object_key};
-
-    #[test]
-    fn manifest_slug_accepts_safe_names() {
-        for name in ["sample", "my-plugin", "my_plugin", "v1.2.3", "a"] {
-            assert_eq!(manifest_slug(name).ok(), Some(name));
-        }
-    }
-
-    #[test]
-    fn manifest_slug_rejects_traversal_and_absolute_payloads() {
-        for name in [
-            "../start",
-            "..",
-            "a/../b",
-            "a/b",
-            "a\\b",
-            "C:\\windows\\system32",
-            "/etc/passwd",
-            "a\0b",
-            "",
-            ".hidden",
-            "with space",
-        ] {
-            assert!(manifest_slug(name).is_err(), "must reject {name:?}");
-        }
-    }
-
-    #[test]
-    fn plugin_object_key_is_confined_to_plugins_prefix() {
-        let key = plugin_object_key("botbucket", "sample").expect("valid slug");
-        assert_eq!(key, format!("{DEFAULT_PLUGINS_PREFIX}/sample.json"));
-        assert!(key.starts_with(&format!("{DEFAULT_PLUGINS_PREFIX}/")));
-        assert!(!key.contains(".."));
-
-        for name in ["../start", "/etc/passwd", "a\\b", "a\0b"] {
-            assert!(
-                plugin_object_key("botbucket", name).is_err(),
-                "must not build a key from {name:?}"
-            );
-        }
-        assert!(plugin_object_key("", "sample").is_err());
-    }
-}
+#[path = "handlers_tests.rs"]
+mod tests;
