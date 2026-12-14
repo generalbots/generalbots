@@ -6,6 +6,11 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/analytics/analytics-brush.css?v=1" />
 
+<!-- #3693 — this route is also opened directly (no desktop shell), where
+     nothing provides htmx: load it plus the auth transports, then process the
+     hx-get panels. Must run before the placeholders below are parsed. -->
+<script src="/suite/analytics/analytics-bootstrap.js?v=1"></script>
+
 <div class="analytics-container" id="analytics-app" data-gb-app="analytics">
     <header class="analytics-header">
         <div class="header-title">
