@@ -149,7 +149,7 @@
           M.status(C.whyDisabled("verify-report"), "error");
           return Promise.resolve(false);
         }
-        window.open(M.cutoverApi.reportUrl("verification"), "_blank", "noopener");
+        window.GBOpen.external(M.cutoverApi.reportUrl("verification"));
         M.status(M.t("migration-cutover-verify-downloading",
           "The verification report is opening in a new tab."), "ok");
         return Promise.resolve(true);

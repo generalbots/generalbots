@@ -284,7 +284,7 @@
         var button = panel.querySelector("#gbCheckUpdate");
         button.onclick = async function () {
             if (!tauri || typeof tauri.invoke !== "function") {
-                window.open(releases, "_blank", "noopener,noreferrer");
+                window.GBOpen.external(releases);
                 return;
             }
             A.renderAbout(panel, "checking");

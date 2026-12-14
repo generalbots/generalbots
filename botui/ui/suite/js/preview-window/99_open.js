@@ -196,7 +196,7 @@
         fetchPreviewFile(state.conversation, state.path).then(function (bytes) {
           var blob = new Blob([bytes], { type: mimeOf(state.path) });
           var blobUrl = URL.createObjectURL(blob);
-          window.open(blobUrl, "_blank", "noopener");
+          window.GBOpen.external(blobUrl);
           setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
         }).catch(function (err) {
           status("Open failed: " + err.message, "error");

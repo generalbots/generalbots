@@ -22,20 +22,14 @@
     return "q" + (Math.floor(new Date().getMonth() / 3) + 1) + "-" + new Date().getFullYear();
   }
 
-  function ask(message, fallback) {
+  function ask(message) {
     return new Promise(function (resolve) {
-      if (window.GBModal && typeof window.GBModal.confirm === "function") {
-        let settled = false;
-        const result = window.GBModal.confirm(
-          message,
-          t("modal-confirm-title", "Confirm Action"),
-          function () { settled = true; resolve(true); },
-          function () { settled = true; resolve(false); }
-        );
-        if (!settled && typeof result === "boolean") resolve(result);
-        return;
-      }
-      resolve(window.confirm(message));
+      window.GBModal.confirm(
+        message,
+        t("modal-confirm-title", "Confirm Action"),
+        function () { resolve(true); },
+        function () { resolve(false); }
+      );
     });
   }
 

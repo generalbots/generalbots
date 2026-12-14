@@ -200,7 +200,7 @@
     openFolder: function () { return Promise.resolve(); },
     openUrl: function (url) {
       if (isDesktop) { return invoke("wizard_open_url", { url: url }); }
-      window.open(url, "_blank", "noopener");
+      window.GBOpen.external(url);
       return Promise.resolve();
     },
     finish: function () { return Promise.resolve({ ok: true }); },

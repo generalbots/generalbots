@@ -205,7 +205,7 @@
       say(nextStatus === "error" ? "warn" : "info", message);
     }
     if (data && data.url) {
-      var w = window.open(data.url, "_blank", "noopener,noreferrer");
+      var w = window.GBOpen.external(data.url);
       if (w) { try { w.opener = null; } catch (e) { /* the opener is already null */ } }
     }
   }

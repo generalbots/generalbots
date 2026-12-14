@@ -107,7 +107,7 @@
             if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
                 window.WindowManager.openDeepLink("terminal", {});
             } else {
-                window.open("/suite/desktop.html?app=terminal", "_blank", "noopener");
+                window.GBOpen.app("terminal", {});
             }
         });
         takeoverRow.appendChild(takeoverBtn);

@@ -63,7 +63,7 @@
 
     function previewApp() {
         if (!M.state.projectId) return;
-        var previewWindow = window.open("about:blank", "_blank");
+        var previewWindow = window.GBOpen.popup("about:blank");
         if (previewWindow) { try { previewWindow.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "previewApp") : console.error("previewApp", e); } }
         if (!previewWindow) {
             var grid = document.getElementById("vibeDeployMain");

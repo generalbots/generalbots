@@ -344,11 +344,6 @@
 
     function exportDashboard() {
         if (currentDashboardId) {
-            var w = window.open(
-                `/api/dashboards/${currentDashboardId}/export?format=pdf`,
-                "_blank",
-                "noopener,noreferrer",
-            );
-            if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "exportDashboard") : console.error("exportDashboard", e); } }
+            window.GBOpen.external(`/api/dashboards/${currentDashboardId}/export?format=pdf`);
         }
     }

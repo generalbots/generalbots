@@ -123,15 +123,16 @@
         if (!jobs || !job || !body || jobs.actionBusy) {
             return;
         }
-        var confirmed = false;
-        try {
-            confirmed = window.confirm(t(
-                "integrations-jobs-conflict-confirm",
-                "Replace the provider copy with the GB copy? The provider version must still be the one shown."
-            ));
-        } catch (error) {
-            confirmed = false;
-        }
+        var confirmed = await new Promise(function (resolve) {
+            window.GBModal.confirm(
+                t(
+                    "integrations-jobs-conflict-confirm",
+                    "Replace the provider copy with the GB copy? The provider version must still be the one shown."
+                ),
+                function () { resolve(true); },
+                function () { resolve(false); }
+            );
+        });
         if (!confirmed) {
             return;
         }
@@ -227,16 +228,14 @@
         if (!jobs || !job || jobs.actionBusy) {
             return;
         }
-        var value = "";
-        try {
-            value = window.prompt(
+        var value = await new Promise(function (resolve) {
+            window.GBModal.prompt(
                 t("integrations-jobs-schedule-prompt", "cron: minute hour day month weekday, every:minutes or once:RFC3339"),
-                job.schedule || "every:1440"
-            ) || "";
-        } catch (ignore) {
-            value = "";
-        }
-        value = value.trim();
+                job.schedule || "every:1440",
+                function (next) { resolve(next); }
+            );
+        });
+        value = String(value == null ? "" : value).trim();
         if (!value) {
             return;
         }

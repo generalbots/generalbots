@@ -121,10 +121,10 @@
     var url = releaseUrl(info);
     if (isDesktop()) {
       invoke("open_release_url", { url: url }).catch(function () {
-        window.open(url, "_blank", "noopener,noreferrer");
+        window.GBOpen.external(url);
       });
     } else {
-      window.open(url, "_blank", "noopener,noreferrer");
+      window.GBOpen.external(url);
     }
   }
 

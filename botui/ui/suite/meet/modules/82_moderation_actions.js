@@ -28,39 +28,43 @@
     /** Moderator delete of a message written by somebody else. */
     MM.removeForeignMessage = function (message) {
         if (!message || !MM.state.roomId) return Promise.resolve();
-        var reason = window.prompt(
-            MM.t("meet-msg-mod-reason", "Reason for removing this message"),
-            ""
-        );
-        if (reason === null) return Promise.resolve();
-        return MM.api("/" + MM.state.roomId + "/messages/" + message.id + "/delete", {
-            method: "POST",
-            body: JSON.stringify({ reason: reason || "moderation" })
-        })
-            .then(function (result) {
-                var files = result && result.retained_attachments;
-                var text = files && files.length
-                    ? MM.t("meet-msg-files-retained", "Files kept in Drive after the delete")
-                    : MM.t("meet-msg-mod-removed-ok", "Message removed");
-                // The panel is rebuilt from the reloaded messages, so the status
-                // is written after the reload instead of being wiped by it.
-                return MM.loadMessages().then(function () {
-                    if (typeof MM.setModerationStatus === "function") {
-                        MM.setModerationStatus(text);
-                    }
-                    MM.setStatus(text);
-                });
-            })
-            .catch(function (error) {
-                var text = error && error.status === 403
-                    ? MM.t(
-                        "meet-error-mod-refused",
-                        "Only the room owner or a moderator can remove someone else's message"
-                    )
-                    : MM.errorText(error);
-                if (typeof MM.setModerationStatus === "function") MM.setModerationStatus(text);
-                MM.setStatus(text);
-            });
+        return new Promise(function (resolve) {
+            window.GBModal.prompt(
+                MM.t("meet-msg-mod-reason", "Reason for removing this message"),
+                "",
+                function (reason) {
+                    if (reason === null) { resolve(); return; }
+                    resolve(MM.api("/" + MM.state.roomId + "/messages/" + message.id + "/delete", {
+                        method: "POST",
+                        body: JSON.stringify({ reason: reason || "moderation" })
+                    })
+                        .then(function (result) {
+                            var files = result && result.retained_attachments;
+                            var text = files && files.length
+                                ? MM.t("meet-msg-files-retained", "Files kept in Drive after the delete")
+                                : MM.t("meet-msg-mod-removed-ok", "Message removed");
+                            // The panel is rebuilt from the reloaded messages, so the status
+                            // is written after the reload instead of being wiped by it.
+                            return MM.loadMessages().then(function () {
+                                if (typeof MM.setModerationStatus === "function") {
+                                    MM.setModerationStatus(text);
+                                }
+                                MM.setStatus(text);
+                            });
+                        })
+                        .catch(function (error) {
+                            var text = error && error.status === 403
+                                ? MM.t(
+                                    "meet-error-mod-refused",
+                                    "Only the room owner or a moderator can remove someone else's message"
+                                )
+                                : MM.errorText(error);
+                            if (typeof MM.setModerationStatus === "function") MM.setModerationStatus(text);
+                            MM.setStatus(text);
+                        }));
+                }
+            );
+        });
     };
 
     function removeAction(message) {

@@ -154,7 +154,7 @@ async function deleteRule(ruleId) {
 
 function exportHistory() {
     const timeFilter = document.getElementById('history-time-filter').value;
-    window.open(`/api/monitoring/alerts/history/export?range=${timeFilter}`, '_blank', 'noopener,noreferrer');
+    window.GBOpen.external(`/api/monitoring/alerts/history/export?range=${timeFilter}`);
 }
 
 document.addEventListener('keydown', function(e) {

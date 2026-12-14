@@ -132,7 +132,7 @@
       return;
     }
     if (item.kind === "web") {
-      if (item.url) window.open(item.url, "_blank", "noopener");
+      if (item.url) window.GBOpen.external(item.url);
       return;
     }
     if (item.kind === "widget") {

@@ -11,37 +11,23 @@
 
   function gbConfirm(message) {
     return new Promise(function (resolve) {
-      if (window.GBModal && typeof window.GBModal.confirm === "function") {
-        var settled = false;
-        var result = window.GBModal.confirm(
-          message,
-          t("modal-confirm-title", "Confirm Action"),
-          function () { settled = true; resolve(true); },
-          function () { settled = true; resolve(false); },
-        );
-        if (!settled && typeof result === "boolean") { resolve(result); }
-        return;
-      }
-      resolve(false);
+      window.GBModal.confirm(
+        message,
+        t("modal-confirm-title", "Confirm Action"),
+        function () { resolve(true); },
+        function () { resolve(false); },
+      );
     });
   }
 
   function gbAsk(message, fallback) {
     return new Promise(function (resolve) {
-      if (window.GBModal && typeof window.GBModal.prompt === "function") {
-        var settled = false;
-        var result = window.GBModal.prompt(
-          message,
-          fallback,
-          t("modal-input-title", "Input"),
-          function (value) { settled = true; resolve(value == null ? null : String(value)); },
-        );
-        if (!settled && result !== undefined) {
-          resolve(result == null ? null : String(result));
-        }
-        return;
-      }
-      resolve(null);
+      window.GBModal.prompt(
+        message,
+        fallback,
+        t("modal-input-title", "Input"),
+        function (value) { resolve(value == null ? null : String(value)); },
+      );
     });
   }
 

@@ -45,7 +45,7 @@
 
   function exportData() {
     const timeRange = document.getElementById("time-range").value;
-    window.open(`/api/monitoring/export?range=${timeRange}`, "_blank", "noopener,noreferrer");
+    window.GBOpen.external(`/api/monitoring/export?range=${timeRange}`);
   }
 
   (function(){ var __cb = function () {

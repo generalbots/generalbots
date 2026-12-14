@@ -320,7 +320,7 @@ function closeListModal() {
 
 async function saveList() {
     var name = document.getElementById('list-name').value.trim();
-    if (!name) { alert(t('campaigns-list-name-required','List name is required')); return; }
+    if (!name) { window.GBModal.alert(t('campaigns-list-name-required','List name is required')); return; }
     var payload = {
         name: name,
         list_type: document.getElementById('list-type').value || 'static',
@@ -332,16 +332,16 @@ async function saveList() {
         loadLists();
     } catch (err) {
         console.error('Save list failed:', err);
-        alert(t('campaigns-failed-save-list','Failed to save list'));
+        window.GBModal.alert(t('campaigns-failed-save-list','Failed to save list'));
     }
 }
 
 async function deleteList(id) {
-    if (!confirm(t('campaigns-delete-list-confirm','Delete this list?'))) return;
+    if (!(await window.GBModal.confirm(t('campaigns-delete-list-confirm','Delete this list?')))) return;
     try {
         await campaignsApi('/api/crm/lists/' + id, { method: 'DELETE' });
         loadLists();
-    } catch (err) { console.error('Delete list failed:', err); alert(t('campaigns-failed-delete-list','Failed to delete list')); }
+    } catch (err) { console.error('Delete list failed:', err); window.GBModal.alert(t('campaigns-failed-delete-list','Failed to delete list')); }
 }
 
 async function loadLists() {
@@ -374,7 +374,7 @@ function closeTemplateModal() {
 
 async function saveTemplate() {
     var name = document.getElementById('template-name').value.trim();
-    if (!name) { alert(t('campaigns-template-name-required','Template name is required')); return; }
+    if (!name) { window.GBModal.alert(t('campaigns-template-name-required','Template name is required')); return; }
     var payload = {
         name: name,
         channel: document.getElementById('template-channel').value || 'email',
@@ -387,16 +387,16 @@ async function saveTemplate() {
         loadTemplates();
     } catch (err) {
         console.error('Save template failed:', err);
-        alert(t('campaigns-failed-save-template','Failed to save template'));
+        window.GBModal.alert(t('campaigns-failed-save-template','Failed to save template'));
     }
 }
 
 async function deleteTemplate(id) {
-    if (!confirm(t('campaigns-delete-template-confirm','Delete this template?'))) return;
+    if (!(await window.GBModal.confirm(t('campaigns-delete-template-confirm','Delete this template?')))) return;
     try {
         await campaignsApi('/api/crm/templates/' + id, { method: 'DELETE' });
         loadTemplates();
-    } catch (err) { console.error('Delete template failed:', err); alert(t('campaigns-failed-delete-template','Failed to delete template')); }
+    } catch (err) { console.error('Delete template failed:', err); window.GBModal.alert(t('campaigns-failed-delete-template','Failed to delete template')); }
 }
 
 async function loadTemplates() {

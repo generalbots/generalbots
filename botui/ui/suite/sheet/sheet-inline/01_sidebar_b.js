@@ -149,11 +149,7 @@ function deleteCurrentSheet(arg) {
     var prompt = typeof gbT === 'function'
         ? gbT('sheet-delete-confirm', 'Delete this workbook for everyone it is shared with?')
         : 'Delete this workbook for everyone it is shared with?';
-    if (window.GBModal && window.GBModal.confirm) {
-        window.GBModal.confirm(prompt, done);
-    } else if (window.confirm(prompt)) {
-        done();
-    }
+    window.GBModal.confirm(prompt, done);
 }
 document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {

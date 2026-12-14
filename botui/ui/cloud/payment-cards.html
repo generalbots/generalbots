@@ -54,6 +54,8 @@
 <div class="toast" id="toast"></div>
 
 <script src="/cloud/js/gb-shared.js"></script>
+<script src="/suite/js/gb-open.js?v=1"></script>
+<script src="/suite/js/gb-modal.js?v=1"></script>
 <script src="/cloud/js/cloud.js"></script>
 <script>
 (function() {
@@ -137,7 +139,7 @@
   };
 
   window.deleteCard = async function(pmId) {
-    if (!confirm(gbT('cloud-cards-remove-confirm', 'Remove this card?'))) return;
+    if (!(await window.GBModal.confirm(gbT('cloud-cards-remove-confirm', 'Remove this card?')))) return;
     try {
       const res = await fetch('/api/cloud/payment-cards/' + pmId, {
         method: 'DELETE',

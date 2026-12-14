@@ -167,12 +167,12 @@ if (!window.newProject) {
         },
         create: async function() {
             if (!this.selectedType) {
-                alert('Please select a project type');
+                window.GBModal.alert('Please select a project type');
                 return;
             }
             const name = document.getElementById('newProjectName').value.trim();
             if (!name) {
-                alert('Please enter a project name');
+                window.GBModal.alert('Please enter a project name');
                 return;
             }
 

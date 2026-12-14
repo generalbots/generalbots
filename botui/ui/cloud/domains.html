@@ -103,6 +103,8 @@
   </main>
 
 <script src="/cloud/js/gb-shared.js"></script>
+<script src="/suite/js/gb-open.js?v=1"></script>
+<script src="/suite/js/gb-modal.js?v=1"></script>
 <script src="/cloud/js/cloud.js"></script>
 <script>
 (async function() {
@@ -217,7 +219,7 @@
   };
 
   window.deleteDomain = async function(id) {
-    if (!confirm(gbT('cloud-domains-delete-confirm', 'Delete this domain mapping?'))) return;
+    if (!(await window.GBModal.confirm(gbT('cloud-domains-delete-confirm', 'Delete this domain mapping?')))) return;
     try {
       const res = await fetch(`/api/cloud/domains/${id}`, {
         method: 'DELETE',

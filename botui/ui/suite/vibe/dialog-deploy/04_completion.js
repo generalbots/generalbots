@@ -64,7 +64,7 @@
     }
 
     function openAppTab(envName) {
-        var w = window.open("about:blank", "_blank");
+        var w = window.GBOpen.popup("about:blank");
         if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openAppTab") : console.error("openAppTab", e); } }
         if (!w) {
             var grid = document.getElementById("vibeDeployMain");

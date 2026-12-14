@@ -97,7 +97,7 @@
 
   function openUrl(url) {
     try {
-      window.open(url, "_blank", "noopener,noreferrer");
+      window.GBOpen.external(url);
     } catch (err) {
       window.location.href = url;
     }

@@ -281,7 +281,7 @@
     }
 
     function openDocument(path, name) {
-        var target = window.open("about:blank", "_blank");
+        var target = window.GBOpen.popup("about:blank");
         if (target) target.opener = null;
         fetch("/api/files/download-inline", {
             method: "POST",
@@ -328,11 +328,7 @@
 
     function askApproval(contactId, caseId) {
         var message = t("crm-kyc-confirm-approve", "Approve this KYC case? The decision is recorded on the customer timeline.");
-        if (window.GBModal && typeof window.GBModal.confirm === "function") {
-            window.GBModal.confirm(message, function() { decide(contactId, caseId, "approve", null); });
-            return;
-        }
-        if (globalThis.confirm(message)) decide(contactId, caseId, "approve", null);
+        window.GBModal.confirm(message, function() { decide(contactId, caseId, "approve", null); });
     }
 
     function askRejection(contactId, caseId) {
@@ -345,11 +341,7 @@
             }
             decide(contactId, caseId, "reject", value);
         }
-        if (window.GBModal && typeof window.GBModal.prompt === "function") {
-            window.GBModal.prompt(message, "", function(reason) { submit(reason); });
-            return;
-        }
-        submit(globalThis.prompt(message, ""));
+        window.GBModal.prompt(message, "", function(reason) { submit(reason); });
     }
 
     document.addEventListener("crm:record-opened", function(event) {

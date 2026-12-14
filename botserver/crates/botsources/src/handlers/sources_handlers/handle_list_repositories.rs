@@ -15,6 +15,7 @@ pub async fn handle_list_repositories(State(_state): State<Arc<AppState>>) -> im
     }];
 
     let mut html = String::new();
+    html.push_str("<script src=\"/suite/js/gb-open.js?v=1\"></script>");
     html.push_str("<div class=\"repos-grid\">");
 
     for repo in &repos {
@@ -50,7 +51,7 @@ pub async fn handle_list_repositories(State(_state): State<Arc<AppState>>) -> im
             <span class="repo-meta-item">Last sync: {}</span>
             </div>
             <div class="repo-actions">
-            <button class="btn-browse" onclick="window.open('{}', '_blank')">Browse</button>
+            <button class="btn-browse" onclick="window.GBOpen.external('{}')">Browse</button>
             </div></div>"#,
             html_escape(&repo.name),
             html_escape(&repo.owner),

@@ -128,7 +128,7 @@
           if (window.GBUiOrchestrator) {
             window.GBUiOrchestrator.focusEntity(r);
           } else {
-            var w = window.open(r.url, "_blank", "noopener,noreferrer");
+            var w = window.GBOpen.external(r.url);
             if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "onclick") : console.error("onclick", e); } }
           }
         };

@@ -110,7 +110,7 @@
     if (n && n.action) {
       try {
         if (typeof n.action === "function") n.action();
-        else if (typeof n.action === "string") { var w = window.open(n.action, "_blank", "noopener,noreferrer"); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "handleAction") : console.error("handleAction", e); } } }
+        else if (typeof n.action === "string") { var w = window.GBOpen.external(n.action); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "handleAction") : console.error("handleAction", e); } } }
       } catch (e) { window.gbLogError ? gbLogError(e, "handleAction") : console.error("handleAction", e); }
     }
     dismiss(index);

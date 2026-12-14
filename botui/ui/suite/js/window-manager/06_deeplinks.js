@@ -199,7 +199,7 @@
     const qs = Object.keys(params || {}).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join("&");
     const sep = url.indexOf("?") === -1 ? "?" : "&";
     url = url + sep + (qs ? qs + "&" : "") + "isolated=1";
-    window.open(url, "_blank", "noopener");
+    window.GBOpen.external(url);
   },
 
   getApp(appId) {

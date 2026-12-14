@@ -279,7 +279,7 @@
         "This report has no downloadable source in the current mode."), "error");
       return;
     }
-    window.open(url, "_blank", "noopener");
+    window.GBOpen.external(url);
     M.status(M.t("migration-dryrun-download-started", "The signed report is opening in a new tab."), "ok");
   }
 

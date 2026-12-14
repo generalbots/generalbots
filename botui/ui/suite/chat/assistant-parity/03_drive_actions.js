@@ -342,7 +342,7 @@
     }).then(function (response) { return response.blob(); })
       .then(function (blob) {
         var url = URL.createObjectURL(blob);
-        var win = window.open(url, "_blank", "noopener,noreferrer");
+        var win = window.GBOpen.external(url);
         if (!win) saveBlob(blob, data.name);
         setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
         setStatus("");

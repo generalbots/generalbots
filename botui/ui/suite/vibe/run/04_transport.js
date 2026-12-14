@@ -121,7 +121,7 @@
             return;
         }
         if (!previewTab || previewTab.window.closed) {
-            var previewWindow = window.open("about:blank", "_blank");
+            var previewWindow = window.GBOpen.popup("about:blank");
             if (!previewWindow) {
                 uiMsg("⚠️ Allow pop-ups to open the project preview.");
                 return;
@@ -204,7 +204,7 @@
         var slug = String(projectName || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
         var host = (window.location.hostname || "").split(".").slice(-2).join(".");
         var direct = slug ? "https://" + slug + "." + host + "/" : null;
-        var w = window.open("about:blank", "_blank");
+        var w = window.GBOpen.popup("about:blank");
         if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openProdTab") : console.error("openProdTab", e); } }
         if (!w) {
             if (typeof vibeSafeMsg === "function") {

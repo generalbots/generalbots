@@ -118,8 +118,7 @@ async function loadCertificates(){
 }
 
 function confirmDecision(message, onConfirm){
-    if(window.GBModal && typeof window.GBModal.confirm==='function'){ window.GBModal.confirm(message, onConfirm); return; }
-    if(window.confirm(message)) onConfirm();
+    window.GBModal.confirm(message, onConfirm);
 }
 
 async function verifyUser(id){
@@ -144,8 +143,7 @@ async function rejectUser(id){
             body:JSON.stringify({confirmed:true,reason:value})
         }).then(function(data){ if(data){showFeedback(gbT('crm-kyc-rejected','User rejected'),'success');loadVerifications();} });
     }
-    if(window.GBModal && typeof window.GBModal.prompt==='function'){ window.GBModal.prompt(message,'',submit); return; }
-    submit(window.prompt(message,''));
+    window.GBModal.prompt(message,'',submit);
 }
 
 function openSignaturePad(docId){

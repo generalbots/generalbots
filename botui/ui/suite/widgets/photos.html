@@ -1,3 +1,4 @@
+<script src="/suite/js/gb-open.js?v=1"></script>
 <div class="gb-system-widget" data-gb-widget="photos">
   <div class="gb-wphotos">
     <div class="gb-wphotos-grid">
@@ -42,7 +43,11 @@
               .catch(function () {});
           }
         } else {
-          window.open("/suite/desktop.html?app=photos", "_blank", "noopener");
+          var opener = window.GBOpen;
+          if (!opener) {
+            try { opener = window.parent && window.parent.GBOpen; } catch (e) { opener = null; }
+          }
+          if (opener) opener.app("photos", {});
         }
       });
     }

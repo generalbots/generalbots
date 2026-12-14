@@ -107,6 +107,7 @@ pub async fn handle_meet_room_page(
             </div>
         </div>
     </div>
+    <script src="/suite/js/gb-open.js?v=1"></script>
     <script>
         const roomId = '{room_id_safe}';
         let micEnabled = true;
@@ -168,7 +169,7 @@ pub async fn handle_meet_room_page(
         }}
 
         function toggleWhiteboard() {{
-            window.open(`/suite/meet/room/${{roomId}}/whiteboard`, '_blank', 'width=1200,height=800');
+            window.GBOpen.popup(`/suite/meet/room/${{roomId}}/whiteboard`, '_blank', 'width=1200,height=800');
         }}
 
         function toggleRecord() {{

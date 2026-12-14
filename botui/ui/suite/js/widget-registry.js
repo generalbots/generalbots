@@ -363,7 +363,7 @@
       var inst = byId(id);
       if (!inst) return;
       if (inst.kind === "web" && inst.url) {
-        window.open(inst.url, "_blank", "noopener");
+        window.GBOpen.external(inst.url);
         return;
       }
       var partial = inst.partial;
@@ -373,7 +373,7 @@
       }
       if (!partial) return;
       var sep = partial.indexOf("?") === -1 ? "?" : "&";
-      window.open(partial + sep + "isolated=1", "_blank", "noopener");
+      window.GBOpen.external(partial + sep + "isolated=1");
     },
   };
 

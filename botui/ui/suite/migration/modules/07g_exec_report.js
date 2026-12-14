@@ -192,7 +192,7 @@
         "This report has no downloadable source in the current mode."), "error");
       return;
     }
-    window.open(url, "_blank", "noopener");
+    window.GBOpen.external(url);
     M.status(t("migration-exec-report-download", "The report is opening in a new tab."), "ok");
   }
 

@@ -261,16 +261,17 @@
             rename.className = "mm-btn-link";
             rename.textContent = t("meet-msg-rename", "Rename");
             rename.addEventListener("click", function () {
-                var name = window.prompt(t("meet-msg-rename", "Rename"), channel.name);
-                if (!name) return;
-                channelApi("/" + channel.id, {
-                    method: "POST",
-                    body: JSON.stringify({ name: name })
-                })
-                    .then(function () { return loadChannels(true); })
-                    .catch(function (error) {
-                        setStatus(MM.errorText(error));
-                    });
+                window.GBModal.prompt(t("meet-msg-rename", "Rename"), channel.name, function (name) {
+                    if (!name) return;
+                    channelApi("/" + channel.id, {
+                        method: "POST",
+                        body: JSON.stringify({ name: name })
+                    })
+                        .then(function () { return loadChannels(true); })
+                        .catch(function (error) {
+                            setStatus(MM.errorText(error));
+                        });
+                });
             });
             item.appendChild(rename);
 
@@ -321,20 +322,21 @@
                 addMember.className = "mm-btn-link";
                 addMember.textContent = t("meet-msg-add-member", "Add member");
                 addMember.addEventListener("click", function () {
-                    var input = window.prompt(t("meet-msg-user-id-or-email", "User id or email"));
-                    if (!input) return;
-                    var body = { role: "member" };
-                    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input)) {
-                        body.user_id = input;
-                    } else {
-                        body.email = input;
-                    }
-                    channelApi("/" + channel.id + "/members", {
-                        method: "POST",
-                        body: JSON.stringify(body)
-                    })
-                        .then(function () { return loadChannels(true); })
-                        .catch(function (error) { setStatus(MM.errorText(error)); });
+                    window.GBModal.prompt(t("meet-msg-user-id-or-email", "User id or email"), "", function (input) {
+                        if (!input) return;
+                        var body = { role: "member" };
+                        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input)) {
+                            body.user_id = input;
+                        } else {
+                            body.email = input;
+                        }
+                        channelApi("/" + channel.id + "/members", {
+                            method: "POST",
+                            body: JSON.stringify(body)
+                        })
+                            .then(function () { return loadChannels(true); })
+                            .catch(function (error) { setStatus(MM.errorText(error)); });
+                    });
                 });
                 item.appendChild(addMember);
             }
