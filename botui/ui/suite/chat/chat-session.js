@@ -135,6 +135,16 @@ window.ChatSwitchBot = function (botName) {
       ChatState.currentBotName = botName;
       try {
         localStorage.setItem("gb_chat_" + botName, JSON.stringify({ user_id: auth.user_id }));
+        if (window.GBSessionIsolation &&
+            typeof window.GBSessionIsolation.writeChatSession === "function") {
+          window.GBSessionIsolation.writeChatSession(
+            botName,
+            auth.session_id,
+            auth.user_id,
+          );
+        } else {
+          localStorage.setItem("gb.chat.session." + botName, auth.session_id);
+        }
       } catch (e) { window.gbLogError ? gbLogError(e, "ChatSwitchBot") : console.error("ChatSwitchBot", e); }
 
       hideThinkingIndicator();

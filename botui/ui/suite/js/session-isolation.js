@@ -79,10 +79,15 @@
     "gb-unlock:",
     "gb-undo-",
     "gb-media-permission-",
+    "gb-clock-stopwatch:",
     "gb:new-conversation",
     "gb-badge-count",
     "gb_sync_",
     "gb-index-",
+    // Chat tab state keeps session ids and a scrollback copy of the old
+    // account's conversation, so it belongs to the identity scope too.
+    "gb.tabs.",
+    "gb.multichat.",
     // Un-namespaced legacy user settings (no `:<user id>` segment).
     "gb-user-settings",
     "gb_launcher_disabled_apps",
@@ -177,6 +182,114 @@
     }
   }
 
+  var CHAT_SESSION_PREFIX = "gb.chat.session.";
+  var CHAT_HISTORY_PREFIX = "gb_chat_history_";
+
+  function chatSessionKey(botName) {
+    return CHAT_SESSION_PREFIX + (botName || "default");
+  }
+
+  function parseChatSession(raw) {
+    if (!raw) return null;
+    try {
+      var record = JSON.parse(raw);
+      if (!record || typeof record.scope !== "string" ||
+          typeof record.session_id !== "string" ||
+          !record.scope || !record.session_id) {
+        return null;
+      }
+      return record;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function removeChatHistory(local, sessionId) {
+    if (!local || !sessionId) return;
+    try {
+      local.removeItem(CHAT_HISTORY_PREFIX + sessionId);
+    } catch (e) {
+      /* Blocked storage: nothing to remove. */
+    }
+  }
+
+  /**
+   * Reads the chat session id persisted for a bot. The record carries the
+   * same `gb-local-identity` marker #3572 writes, so a different identity
+   * (or a marker that no longer matches) gets "" and the stale id plus its
+   * cached history are removed. No second marker key is introduced.
+   */
+  function readChatSession(botName) {
+    var local = storageOf("local");
+    if (!local) return "";
+    var key = chatSessionKey(botName);
+    var raw = null;
+    try {
+      raw = local.getItem(key);
+    } catch (e) {
+      return "";
+    }
+    var record = parseChatSession(raw);
+    var scope = currentScope();
+    if (!record || !scope || record.scope !== scope) {
+      try {
+        local.removeItem(key);
+      } catch (e) {
+        /* Blocked storage: the reader still refuses the value below. */
+      }
+      removeChatHistory(local, record && record.session_id);
+      return "";
+    }
+    return record.session_id;
+  }
+
+  /**
+   * Persists the current chat session id under the identity marker. An
+   * explicit `userId` covers the first boot before the auth refresh has
+   * written the marker, so the record is still owned by that account.
+   */
+  function writeChatSession(botName, sessionId, userId) {
+    var local = storageOf("local");
+    if (!local || !sessionId) return false;
+    var scope = currentScope();
+    if (!scope && userId) scope = "|" + String(userId);
+    if (!scope) return false;
+    try {
+      local.setItem(
+        chatSessionKey(botName),
+        JSON.stringify({ scope: scope, session_id: String(sessionId) }),
+      );
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Drops the persisted session for a bot and its cached local history. */
+  function forgetChatSession(botName) {
+    var local = storageOf("local");
+    if (!local) return;
+    var key = chatSessionKey(botName);
+    var raw = null;
+    try {
+      raw = local.getItem(key);
+    } catch (e) {
+      raw = null;
+    }
+    var record = parseChatSession(raw);
+    try {
+      local.removeItem(key);
+    } catch (e) {
+      /* Blocked storage: nothing to remove. */
+    }
+    removeChatHistory(local, record && record.session_id);
+  }
+
+  function chatSessionIdOf(raw) {
+    var record = parseChatSession(raw);
+    return record ? record.session_id : "";
+  }
+
   /**
    * A queued write may outlive the identity it was created for (a slow timer
    * in a second tab). Writers capture the scope at start and ask this before
@@ -259,6 +372,10 @@
     currentScope: currentScope,
     isSensitive: isSensitive,
     writeAllowed: writeAllowed,
+    readChatSession: readChatSession,
+    writeChatSession: writeChatSession,
+    forgetChatSession: forgetChatSession,
+    chatSessionIdOf: chatSessionIdOf,
     applyIdentity: applyIdentity,
     clearAll: clearAll,
   };

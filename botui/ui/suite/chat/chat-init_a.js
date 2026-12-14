@@ -55,11 +55,10 @@ function proceedWithChatInit() {
       }
     } catch (e) {   }
   }
-  if (!requestedSession) {
-    try {
-      requestedSession = localStorage.getItem("gb.chat.session." + botName) || "";
-    } catch (e) {   }
-  }
+  // A persisted chat session id is never resumed before /api/auth: it may
+  // belong to the previous account on this browser profile. The server
+  // resolves the signed-in user's own recent session, and the identity-scoped
+  // record is verified afterwards (#3572 marker).
 
   try {
     var qs = new URLSearchParams(window.location.search);
@@ -142,9 +141,8 @@ function proceedWithChatInit() {
   } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
 
   var authUrl = "/api/auth?bot_name=" + encodeURIComponent(botName);
-  if (requestedSession) {
-    authUrl += "&session_id=" + encodeURIComponent(requestedSession);
-  }
+  // Never forward a client-supplied session id: a persisted id from the
+  // previous account used to come back as the new account's session (#UAT).
 
   var authHeaders = {};
   var gbToken = null;
@@ -197,15 +195,34 @@ function proceedWithChatInit() {
       window.__gbBotFallbackFor = null;
       try {
         localStorage.setItem(storageKey, JSON.stringify({ user_id: auth.user_id }));
-        localStorage.setItem("gb.chat.session." + botName, auth.session_id);
       } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
+      // Re-scope the persisted session id to the identity /api/auth just
+      // returned. A record owned by another account (or still carrying the
+      // previous marker before the auth refresh) is discarded with its cached
+      // history, so it can never become a request for this account.
+      if (window.GBSessionIsolation &&
+          typeof window.GBSessionIsolation.readChatSession === "function") {
+        var scopedSession = window.GBSessionIsolation.readChatSession(botName);
+        if (scopedSession && scopedSession !== auth.session_id) {
+          window.GBSessionIsolation.forgetChatSession(botName);
+        }
+        window.GBSessionIsolation.writeChatSession(
+          botName,
+          auth.session_id,
+          auth.user_id,
+        );
+      } else {
+        try {
+          localStorage.setItem("gb.chat.session." + botName, auth.session_id);
+        } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
+      }
 
       window.dispatchEvent(new CustomEvent("gb-chat-session-changed", {
         detail: { session_id: auth.session_id },
       }));
 
-      var readyToConnect = requestedSession
-        ? loadSessionHistory(requestedSession, true)
+      var readyToConnect = auth.session_id
+        ? loadSessionHistory(auth.session_id, true)
         : Promise.resolve();
       readyToConnect.then(function () {
 
