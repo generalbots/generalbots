@@ -22,6 +22,10 @@ Checks:
           and no unsupported certification claim.
   D1..D3  assessment and review dates are real ISO dates and not expired.
 
+A current operating claim must satisfy ``start <= today <= end``. Historical
+entries keep their old dates. A next-review due date counts as expired on the
+due date itself; the following day is expired too.
+
 The committed example is synthetic; a real index stays in restricted storage.
 Usage:
     python3 scripts/check_iso27001_assurance.py
@@ -104,6 +108,39 @@ def parse_date(value: object) -> date | None:
         return None
 
 
+def check_period(
+    period: object, where: str, today: date, current: bool
+) -> tuple[date | None, date | None, list[str]]:
+    """Validate one operating/review period.
+
+    A current operating claim must satisfy ``start <= today <= end``. Historical
+    entries stay valid on their old dates; only their shape and chronology are
+    checked. The end date itself is still current, the following day is expired.
+    """
+    if not isinstance(period, dict):
+        return None, None, [f"{where}: period must be an object"]
+    start = parse_date(period.get("start"))
+    end = parse_date(period.get("end"))
+    if start is None or end is None:
+        return start, end, [f"{where}: period start/end must be ISO dates"]
+    if start > end:
+        return start, end, [
+            f"{where}: invalid operating period is inverted "
+            f"(start {start} is after end {end})"
+        ]
+    if current and end < today:
+        return start, end, [
+            f"{where}: invalid operating period is expired "
+            f"(ended {end}, today {today})"
+        ]
+    if current and start > today:
+        return start, end, [
+            f"{where}: invalid operating period is in the future "
+            f"(starts {start}, today {today})"
+        ]
+    return start, end, []
+
+
 def read(root: Path, rel: Path) -> str:
     try:
         return (root / rel).read_text(encoding="utf-8")
@@ -119,7 +156,9 @@ def load_json(path: Path) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-def check_index(doc: dict, label: str) -> list[str]:
+def check_index(doc: dict, label: str, today: date | None = None) -> list[str]:
+    if today is None:
+        today = date.today()
     errors: list[str] = []
     if doc.get("schema") != "generalbots.assurance.evidence-index/1.0":
         errors.append(f"{label}: schema must be generalbots.assurance.evidence-index/1.0")
@@ -156,17 +195,15 @@ def check_index(doc: dict, label: str) -> list[str]:
         if not str(entry.get("restricted_artifact_ref", "")).startswith("restricted://"):
             errors.append(f"{where}: restricted_artifact_ref must start restricted://")
 
+        operating_claim = (
+            isinstance(entry.get("states"), dict)
+            and entry["states"].get("operating_over_time") is True
+        )
         period = entry.get("period")
-        if not isinstance(period, dict):
-            errors.append(f"{where}: period must be an object")
-            start = end = None
-        else:
-            start = parse_date(period.get("start"))
-            end = parse_date(period.get("end"))
-            if start is None or end is None:
-                errors.append(f"{where}: period start/end must be ISO dates")
-            elif start > end:
-                errors.append(f"{where}: period start is after end")
+        start, end, period_problems = check_period(
+            period, where, today, operating_claim
+        )
+        errors.extend(period_problems)
         next_review = parse_date(entry.get("next_review"))
         if next_review is None:
             errors.append(f"{where}: next_review must be an ISO date")
@@ -196,8 +233,12 @@ def check_index(doc: dict, label: str) -> list[str]:
                 errors.append(f"{where}: operating_record.state is invalid")
             if not str(record.get("reference", "")).startswith(("restricted://", "none")):
                 errors.append(f"{where}: operating_record.reference must be restricted:// or none")
-            if not isinstance(record.get("period"), dict):
-                errors.append(f"{where}: operating_record.period is missing")
+            record_period = record.get("period")
+            record_current = operating_claim or record.get("state") == "operating_over_time"
+            _, _, record_problems = check_period(
+                record_period, f"{where}: operating_record", today, record_current
+            )
+            errors.extend(record_problems)
 
         operating = states.get("operating_over_time") is True
         if states.get("expired") and operating:
@@ -271,14 +312,16 @@ def check_compliance(text: str, today: date) -> list[str]:
     return errors
 
 
-def check_production(text: str) -> list[str]:
+def check_production(text: str, today: date | None = None) -> list[str]:
+    if today is None:
+        today = date.today()
     label = PRODUCTION.as_posix()
     errors: list[str] = []
     required = (
         "Evidence class:",
         "independently tested, point-in-time",
         "not an operating-over-time record",
-        "Assessment date: 2026-11-06",
+        "Assessment date:",
         "Owner role:",
         "Review period:",
         "Next review:",
@@ -291,6 +334,39 @@ def check_production(text: str) -> list[str]:
     for marker in required:
         if marker.lower() not in text.lower():
             errors.append(f"{label}: missing marker {marker!r}")
+
+    # Dates are parsed, not matched literally, so a refreshed assessment date
+    # passes without a source change. The due date itself already counts as
+    # expired; the following day is expired too.
+    assessment = re.search(
+        r"Assessment date:\s*(\d{4}-\d{2}-\d{2})", text, re.IGNORECASE
+    )
+    assessment_date = parse_date(assessment.group(1)) if assessment else None
+    if assessment is None:
+        errors.append(f"{label}: Assessment date is missing")
+    elif assessment_date is None:
+        errors.append(
+            f"{label}: Assessment date is not a real ISO date ({assessment.group(1)})"
+        )
+    elif assessment_date > today:
+        errors.append(
+            f"{label}: Assessment date {assessment_date} is in the future (today {today})"
+        )
+
+    review = re.search(r"Next review:\s*\**\s*(\d{4}-\d{2}-\d{2})", text, re.IGNORECASE)
+    review_date = parse_date(review.group(1)) if review else None
+    if review is None:
+        errors.append(f"{label}: Next review is missing")
+    elif review_date is None:
+        errors.append(f"{label}: Next review is not a real ISO date ({review.group(1)})")
+    else:
+        if assessment_date is not None and review_date <= assessment_date:
+            errors.append(
+                f"{label}: Next review {review_date} must be after the "
+                f"assessment date {assessment_date}"
+            )
+        if review_date <= today:
+            errors.append(f"{label}: Next review is expired ({review_date})")
     return errors
 
 
@@ -365,7 +441,7 @@ def check_published(root: Path, today: date) -> list[str]:
         if IPV4.search(summary):
             errors.append(f"{rel.as_posix()}: internal IP address in the assurance summary")
     errors.extend(check_compliance(texts[COMPLIANCE], today))
-    errors.extend(check_production(texts[PRODUCTION]))
+    errors.extend(check_production(texts[PRODUCTION], today))
     errors.extend(check_soc2(texts[SOC2]))
     errors.extend(check_editions(root))
     return errors
@@ -375,7 +451,7 @@ def run(root: Path, index_path: Path, today: date) -> list[str]:
     doc = load_json(index_path)
     errors = [] if doc is not None else [f"{index_path}: missing or unreadable index"]
     if doc is not None:
-        errors.extend(check_index(doc, index_path.as_posix()))
+        errors.extend(check_index(doc, index_path.as_posix(), today))
     errors.extend(check_published(root, today))
     return errors
 
@@ -383,13 +459,21 @@ def run(root: Path, index_path: Path, today: date) -> list[str]:
 def self_test() -> int:
     today = date(2026, 12, 13)
 
-    def entry(area: str, operating: bool = False) -> dict:
+    def entry(
+        area: str, operating: bool = False, period: dict | None = None
+    ) -> dict:
+        if period is None:
+            period = (
+                {"start": "2026-10-01", "end": "2026-12-31"}
+                if operating
+                else {"start": "2026-07-01", "end": "2026-09-30"}
+            )
         return {
             "id": f"{area}-2026Q3",
             "scope": "repository:test",
             "claim_area": area,
             "control": f"{area} control",
-            "period": {"start": "2026-07-01", "end": "2026-09-30"},
+            "period": dict(period),
             "owner_role": "Security lead",
             "test_method": "automated_test",
             "revision": "abcdef123",
@@ -411,7 +495,7 @@ def self_test() -> int:
                 "operating_record": {
                     "state": "operating_over_time" if operating else "unverified",
                     "reference": f"restricted://assurance/{area}",
-                    "period": {"start": "2026-10-01", "end": "2026-12-31"},
+                    "period": dict(period),
                 },
             },
         }
@@ -494,6 +578,28 @@ This is not a certification.
         operating_path.write_text(json.dumps(operating), encoding="utf-8")
         expect("current operating evidence passes", run(root, operating_path, today) == [])
 
+        period_cases = {
+            "valid": ({"start": "2026-10-01", "end": "2026-12-31"}, None),
+            "starts today": ({"start": "2026-12-13", "end": "2026-12-31"}, None),
+            "ends today": ({"start": "2026-11-01", "end": "2026-12-13"}, None),
+            "expired": ({"start": "2026-07-01", "end": "2026-09-30"}, "expired"),
+            "future": ({"start": "2027-01-01", "end": "2027-01-10"}, "future"),
+            "inverted": ({"start": "2026-12-31", "end": "2026-10-01"}, "inverted"),
+        }
+        for name, (period, reason) in period_cases.items():
+            case = copy.deepcopy(operating)
+            case["entries"][0] = entry("access_control", operating=True, period=period)
+            case_path = root / f"period-{name.replace(' ', '-')}.json"
+            case_path.write_text(json.dumps(case), encoding="utf-8")
+            case_errors = run(root, case_path, today)
+            if reason is None:
+                expect(f"{name} operating period passes", case_errors == [])
+            else:
+                expect(
+                    f"{name} operating period fails with explicit reason",
+                    any(reason in error for error in case_errors),
+                )
+
         expired = copy.deepcopy(operating)
         expired["entries"][0]["states"]["expired"] = True
         expired_path = root / "expired.json"
@@ -530,6 +636,46 @@ This is not a certification.
         )
         stale_index = tree(root / "stale", stale_docs, good)
         expect("expired document review fails", run(root / "stale", stale_index, today) != [])
+
+        refreshed_docs = documents()
+        refreshed_docs[PRODUCTION] = (
+            refreshed_docs[PRODUCTION]
+            .replace("Assessment date: 2026-11-06", "Assessment date: 2026-12-01")
+            .replace("Next review: 2027-05-06", "Next review: 2027-06-01")
+        )
+        refreshed_index = tree(root / "refreshed", refreshed_docs, good)
+        expect(
+            "refreshed assessment date passes",
+            run(root / "refreshed", refreshed_index, today) == [],
+        )
+
+        invalid_date_docs = documents()
+        invalid_date_docs[PRODUCTION] = invalid_date_docs[PRODUCTION].replace(
+            "Assessment date: 2026-11-06", "Assessment date: 2027-02-30"
+        )
+        invalid_date_index = tree(root / "invalid-date", invalid_date_docs, good)
+        expect(
+            "invalid calendar date fails with explicit reason",
+            any(
+                "not a real ISO date" in error
+                for error in run(root / "invalid-date", invalid_date_index, today)
+            ),
+        )
+
+        for name, check_day in (
+            ("exact production review due date", date(2027, 5, 6)),
+            ("production review day after due date", date(2027, 5, 7)),
+        ):
+            overdue_docs = documents()
+            overdue_root = root / f"overdue-{check_day.isoformat()}"
+            overdue_index = tree(overdue_root, overdue_docs, good)
+            expect(
+                f"{name} fails",
+                any(
+                    "Next review is expired" in error
+                    for error in run(overdue_root, overdue_index, check_day)
+                ),
+            )
 
         bad_edition = documents()
         bad_edition[EDITIONS / "ops/content.en.p09.json"] = json.dumps(
