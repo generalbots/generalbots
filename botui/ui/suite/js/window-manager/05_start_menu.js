@@ -114,20 +114,36 @@
     const recent = this.getRecentApps();
     const categories = ["ai", "business", "office", "dev", "system"];
 
-    const enabledApps = window.productConfig && window.productConfig.apps
-      ? new Set(window.productConfig.apps
-          .map(function (a) { return a.toLowerCase(); })
-          .filter(function (a) {
-            return !(typeof window.isAppHidden === "function" && window.isAppHidden(a));
-          }))
+    const product = window.productConfig || null;
+    const productApps = product && Array.isArray(product.apps) ? product.apps : null;
+    const productPreviewApps = product && Array.isArray(product.preview_apps)
+      ? product.preview_apps
       : null;
+    const allowedIds = (list) => new Set((list || [])
+      .map(function (a) { return String(a).toLowerCase(); })
+      .filter(function (a) {
+        return !(typeof window.isAppHidden === "function" && window.isAppHidden(a));
+      }));
+    const enabledApps = productApps ? allowedIds(productApps) : null;
+    // #3363 — a preview surface is listable only when preview mode is on AND
+    // the product opted in (`apps=` or `preview_apps=`). A missing or empty
+    // registry is not permission, so the preview launchers stay hidden.
+    const previewAllowed = allowedIds(productApps);
+    allowedIds(productPreviewApps).forEach(function (id) { previewAllowed.add(id); });
     const previewOn = !!(window.GBPreviewMode && window.GBPreviewMode.isOn());
+    const isPreviewEntry = (app) =>
+      app.preview === true ||
+      app.launcher_visibility === "preview" ||
+      !!(WM.isPreviewId && WM.isPreviewId(app.id));
     const listable = (app) => {
       // #3377/#3378/#3436 — internal surfaces (Preview, Minutes) and
       // administrator consoles are never start-menu tiles.
       if (app.internal === true || app.launcher_visibility === "internal") return false;
       if (app.admin === true || app.launcher_visibility === "admin") {
         return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+      }
+      if (isPreviewEntry(app)) {
+        return previewOn && previewAllowed.has(String(app.id).toLowerCase());
       }
       return true;
     };
@@ -144,7 +160,7 @@
       recent.forEach(function (app) {
         var inRegistry = (window.APPS_REGISTRY || APPS_REGISTRY).some(function (a) { return a.id === app.id; });
         if (!listable(app)) return;
-        if (!enabledApps || enabledApps.has(app.id) || inRegistry || (app.launcher_visibility === "always")) {
+        if (!enabledApps || enabledApps.has(app.id) || isPreviewEntry(app) || inRegistry || (app.launcher_visibility === "always")) {
           html += this._appTileHTML(app);
         }
       }.bind(this));
@@ -159,10 +175,10 @@
       });
       if (enabledApps) {
         apps = apps.filter(function (a) {
+          // listable() already enforced preview mode + product opt-in.
+          if (isPreviewEntry(a)) return true;
           if (a.id.startsWith("bot-") || a.id.startsWith("vibeapp-") || isCoreAppId(a.id)) return true;
           if (a.launcher_visibility === "always") return true;
-          if (a.preview && !(window.GBPreviewMode && window.GBPreviewMode.isOn())) return false;
-          if (a.preview) return true;
           return enabledApps.has(a.id);
         });
       }

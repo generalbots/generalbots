@@ -4,11 +4,13 @@
  * #3363 — runtime confirmation of rows 9 and 11.
  *
  * Row 9  Lists + Message Templates
- *        lists/lists.js:292-350 (guarded bindings + window handler exports)
+ *        lists/lists.js:292-350 (one delegated submit binding + window handler exports)
  *        templates/templates.js:11-17 (forwarding redirect)
  *        The lists fragment is mounted, driven (create / filter / import),
  *        torn down and mounted again; the second mount must resolve the same
- *        handlers and must not double-fire the submit handler.
+ *        handlers and must not double-fire the submit handler. Re-running the
+ *        module over the same live form must stay at one submit -> one POST,
+ *        and the binding must exist when the script runs before the markup.
  *
  * Row 11 Launchers
  *        assistant/assistant-launcher.js:4-20
@@ -317,9 +319,11 @@ async function testLists() {
     check(state.getLists === 1, "re-init loads the list again");
     check(typeof runtime.sandbox.filterLists === "function", "re-init exports filterLists");
     check(typeof runtime.sandbox.processImport === "function", "re-init exports processImport");
-    check(dom.form._listeners.submit && dom.form._listeners.submit.length === 1,
-        "the re-mounted form has one submit handler",
-        "handlers=" + (dom.form._listeners.submit || []).length);
+    check((doc._listeners.submit || []).length === 1,
+        "the re-mounted form has one delegated submit handler",
+        "handlers=" + (doc._listeners.submit || []).length);
+    check(!dom.form._listeners.submit,
+        "the form itself carries no submit listener (delegation owns it)");
     doc.getElementById("list-form-name").value = "Delta";
     submitForm(dom.form);
     await flush(10);
@@ -331,26 +335,26 @@ async function testLists() {
     check(dom.target.querySelectorAll("option").length === 2, "import still resolves after re-init");
     runtime.sandbox.hideImportModal();
 
-    /* Limitation probe: this module has no teardown hook. Re-running it over
-     * the SAME live nodes stacks a second submit listener. The desktop path is
-     * safe only because it replaces the fragment (new form element) on reopen. */
+    /* Idempotence: re-running the module over the SAME live nodes must not
+     * stack a second submit handler, so one submit still posts once. */
     run(runtime.sandbox, "lists/lists.js");
     await flush(10);
-    const stacked = dom.form._listeners.submit.length;
+    check((doc._listeners.submit || []).length === 1,
+        "re-running over the same live form keeps one submit handler",
+        "handlers=" + (doc._listeners.submit || []).length);
     state.created = [];
     doc.getElementById("list-form-name").value = "Epsilon";
     submitForm(dom.form);
     await flush(10);
-    if (stacked === 1 && state.created.length === 1) {
-        check(true, "re-running over the same nodes stays idempotent");
-    } else {
-        note("re-running lists.js over the same live form stacks submit handlers",
-            "handlers=" + stacked + ", POSTs=" + state.created.length + " — reopening must replace the fragment");
-    }
+    check(state.created.length === 1,
+        "re-running over the same live form posts exactly one list",
+        "POSTs=" + state.created.length);
+    check(state.created[0] && state.created[0].name === "Epsilon",
+        "the single POST carries the form values");
 
-    /* Limitation probe: if the script runs before the form is in the DOM the
-     * guard lets the module finish (exports resolve), but the submit binding is
-     * skipped for good. The real fragment ships its script with the markup. */
+    /* Script-before-markup: the fragment ships its <script> above the modal
+     * markup. Delegation binds before the form exists, so create-from-form
+     * still posts once the late markup arrives. */
     const earlyDoc = createDocument();
     element(earlyDoc, "div", "listsList", earlyDoc.body);
     const earlyState = listsState([]);
@@ -359,17 +363,19 @@ async function testLists() {
     await flush(8);
     check(typeof early.sandbox.showListModal === "function",
         "script-before-markup still exports the modal handler (no module abort)");
+    check(!earlyDoc.getElementById("list-form"),
+        "the form is still absent when the script finishes");
     buildListsDom(earlyDoc);
     earlyState.created = [];
+    const lateForm = earlyDoc.getElementById("list-form");
     earlyDoc.getElementById("list-form-name").value = "Late";
-    submitForm(earlyDoc.getElementById("list-form"));
+    submitForm(lateForm);
     await flush(8);
-    if (earlyState.created.length === 0) {
-        note("script-before-markup leaves the form submit unbound",
-            "create from the form does not post; only the inline window handlers resolve");
-    } else {
-        check(true, "the submit binding reattaches when the form appears later");
-    }
+    check(earlyState.created.length === 1,
+        "create from the late form posts exactly one list",
+        "POSTs=" + earlyState.created.length);
+    check(earlyState.created[0] && earlyState.created[0].name === "Late",
+        "the late-form POST carries the typed name");
 }
 
 /* ── Row 9: Message Templates forwarding ──────────────────────────────── */
@@ -760,18 +766,36 @@ function testLaunchers() {
     check(listed(html, "events") === false, "the admin surface is hidden from the start menu for a normal role");
     check(listed(html, "preview") === false, "the internal preview surface is hidden from the start menu");
 
-    /* Limitation probe: the start menu only applies its preview gate inside the
-     * product-app allow-list branch. With no /api/product apps list it lists
-     * preview launchers even while preview mode is off. */
+    /* #3363 row 11 gap — preview entries need BOTH preview mode and the
+     * product app registry. With preview mode off and no /api/product apps
+     * list the start menu used to list the four preview launchers. */
     const productConfig = boot.sandbox.productConfig;
     delete boot.sandbox.productConfig;
     html = tiles();
-    if (listed(html, "assistant")) {
-        note("the start menu lists preview launchers without a product app registry",
-            "preview mode off + no productConfig.apps still lists the four preview entries");
-    } else {
-        check(true, "preview launchers stay hidden without a product app registry");
-    }
+    LAUNCHERS.forEach((launcher) => {
+        check(listed(html, launcher.id) === false,
+            launcher.id + " stays hidden with preview off and no product registry");
+    });
+    check(listed(html, "settings") === true,
+        "core apps still list with no product registry");
+
+    /* A missing registry is not permission: turning preview mode on without
+     * an apps list must not reveal the preview launchers either. */
+    boot.local["gb-preview-mode"] = "1";
+    html = tiles();
+    LAUNCHERS.forEach((launcher) => {
+        check(listed(html, launcher.id) === false,
+            launcher.id + " stays hidden with preview on but no product registry");
+    });
+
+    /* An empty `apps` array is equivalent to a missing registry. */
+    boot.sandbox.productConfig = { apps: [] };
+    html = tiles();
+    LAUNCHERS.forEach((launcher) => {
+        check(listed(html, launcher.id) === false,
+            launcher.id + " stays hidden with an empty product registry");
+    });
+
     boot.sandbox.productConfig = productConfig;
 
     boot.local["gb-preview-mode"] = "1";

@@ -289,14 +289,14 @@ function processImport() {
     reader.readAsText(file);
 }
 
-// #3363 — guard the bindings: the fragment scripts can run before the form is
-// inserted, and an unguarded getElementById(...).addEventListener aborted the
-// whole module (and therefore every handler export) with a TypeError.
-const listFormEl = document.getElementById('list-form');
-if (listFormEl) listFormEl.addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const formData = new FormData(this);
-    const data = Object.fromEntries(formData);
+// #3363 — the fragment ships this script ABOVE its markup, and the desktop
+// shell re-runs it whenever the app is reopened over live nodes. A form-level
+// binding either missed the form entirely (script ran first) or stacked a
+// second listener on the same live form (two submit handlers -> two POSTs).
+// One delegated listener per document fixes both: it is attached before the
+// form exists and re-running the module is a no-op.
+async function saveListForm(form) {
+    const data = Object.fromEntries(new FormData(form));
     const id = data.id;
     const url = id ? '/api/xrm/lists/' + id : '/api/xrm/lists';
     const method = id ? 'PUT' : 'POST';
@@ -311,13 +311,31 @@ if (listFormEl) listFormEl.addEventListener('submit', async function(e) {
             loadLists();
         }
     } catch (err) { console.error('saveList:', err); }
-});
+}
 
-const listTypeEl = document.getElementById('list-form-type');
-if (listTypeEl) listTypeEl.addEventListener('change', function() {
+function onListsSubmit(event) {
+    const form = event && event.target;
+    if (!form || form.id !== 'list-form') return;
+    event.preventDefault();
+    // Capture phase means this runs before the form's own htmx submit
+    // listener; stopping propagation keeps htmx from issuing a second POST
+    // for the same submit (the form also carries hx-post).
+    if (typeof event.stopPropagation === 'function') event.stopPropagation();
+    saveListForm(form);
+}
+
+function onListsTypeChange(event) {
+    const select = event && event.target;
+    if (!select || select.id !== 'list-form-type') return;
     const group = document.getElementById('query-group');
-    if (group) group.style.display = this.value === 'dynamic' ? 'block' : 'none';
-});
+    if (group) group.style.display = select.value === 'dynamic' ? 'block' : 'none';
+}
+
+if (!document.__gbListsDelegated) {
+    document.__gbListsDelegated = true;
+    document.addEventListener('submit', onListsSubmit, true);
+    document.addEventListener('change', onListsTypeChange);
+}
 
 window.GBListsRefresh = loadLists;
 // #3363 — every control in lists.html is an inline onclick. The handlers used
