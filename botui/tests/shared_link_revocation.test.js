@@ -93,8 +93,8 @@ async function run() {
     );
   }
 
-  // A revoked link (404/410/403) clears the rendered body and never renders.
-  for (const status of [403, 404, 410]) {
+  // A revoked link (401/403/404/410) clears the rendered body and never renders.
+  for (const status of [401, 403, 404, 410]) {
     const target = node();
     let rendered = false;
     let revoked = false;
