@@ -6,7 +6,14 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 release=RELEASE.2026-11-25T20-30-00Z
 cache="$BOTSERVER_INSTALLERS_PATH/otterio"
 work="$(mktemp -d "$TMPDIR/drive-build.XXXXXX")"
-trap 'rm -rf -- "$work"' EXIT
+# Go deliberately makes downloaded module files read-only. Restore owner write
+# permission before cleanup so a successful compatibility build does not turn
+# into a launcher failure from the EXIT trap.
+cleanup() {
+  chmod -R u+w "$work" 2>/dev/null || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
 install -m 700 "$cache" "$work/otterio"
 if "$work/otterio" --version >"$work/probe.log" 2>&1; then exit 0; fi
 grep -q 'cmd.mustGetLocalIP4' "$work/probe.log" || { cat "$work/probe.log" >&2; exit 1; }
