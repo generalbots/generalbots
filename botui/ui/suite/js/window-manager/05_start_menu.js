@@ -7,6 +7,31 @@
   var CATEGORY_LABELS = WM.CATEGORY_LABELS;
   var isCoreAppId = WM.isCoreAppId;
 
+  // Launch resolution is not the launcher list. `window.APPS_REGISTRY` is the
+  // product-filtered view the start menu renders from, so an app the product
+  // does not list (`apps=`/`preview_apps=`) is missing there even though the
+  // shell still serves its route and deep link. The unfiltered
+  // `WM.APPS_REGISTRY` keeps every addressable app, so a programmatic or
+  // restored launch resolves `hxGet` there instead of returning an empty
+  // shell. Menu visibility is unchanged: this lookup never adds tiles.
+  function resolveLaunchApp(id) {
+    var visible = window.APPS_REGISTRY || APPS_REGISTRY || [];
+    var full = WM.APPS_REGISTRY || [];
+    var fallback = null;
+    for (var j = 0; j < full.length; j += 1) {
+      if (full[j] && full[j].id === id) { fallback = full[j]; break; }
+    }
+    for (var i = 0; i < visible.length; i += 1) {
+      if (!visible[i] || visible[i].id !== id) continue;
+      // A filtered entry that cannot name its own content still leaves the
+      // unfiltered entry as the authority for this id.
+      if (typeof visible[i].hxGet === "string" || !fallback) return visible[i];
+      break;
+    }
+    return fallback;
+  }
+  WM.resolveLaunchApp = resolveLaunchApp;
+
   WM.defineMethods(WindowManager.prototype, {
   toggleStartMenu() {
     if (this.startMenuOpen) {
@@ -266,7 +291,12 @@
     }
     opts = opts || {};
     this.closeStartMenu();
-    const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === id);
+    const app = resolveLaunchApp(id);
+    // A restored launcher or a programmatic call may pass only the id. The
+    // registry still names the window, so fill the title from it.
+    if (!title && app) {
+      title = window.gbAppTitle ? window.gbAppTitle(app) : app.title;
+    }
     const hasLaunchOptions = Object.keys(opts).some((key) => key !== "noMaximize");
     if (!hasLaunchOptions && app && app.deep_link_params && Object.keys(app.deep_link_params).length) {
       this.openDeepLink(id, app.deep_link_params);
