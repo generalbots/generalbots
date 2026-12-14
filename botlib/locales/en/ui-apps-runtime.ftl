@@ -1027,6 +1027,9 @@ templates-impact-untracked = No pinned content
 templates-impact-changed = Changed variables: { $vars }
 templates-impact-missing = Unmapped variables: { $vars }
 templates-impact-approval = Approval is not renewed: the proposed content is not covered by the existing approval.
+templates-impact-back-to-campaign = Back to campaign
+campaigns-template-draft-kept = Back to { $campaign }. Your template draft is kept.
+campaigns-template-draft-restored = Restored your unsaved template draft for { $template }.
 
 # #3593 — data table names, result count and sort direction
 table-result-count = { $count } results

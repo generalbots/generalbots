@@ -825,6 +825,9 @@ templates-impact-untracked = Kein angehefteter Inhalt
 templates-impact-changed = Geänderte Variablen: { $vars }
 templates-impact-missing = Nicht zugeordnete Variablen: { $vars }
 templates-impact-approval = Die Freigabe wird nicht erneuert: Der vorgeschlagene Inhalt ist von der bestehenden Freigabe nicht abgedeckt.
+templates-impact-back-to-campaign = Zurück zur Kampagne
+campaigns-template-draft-kept = Zurück zu { $campaign }. Der Vorlagenentwurf bleibt erhalten.
+campaigns-template-draft-restored = Nicht gespeicherter Entwurf der Vorlage { $template } wiederhergestellt.
 
 # #3593 — Tabellennamen, Ergebnisanzahl und Sortierrichtung
 table-result-count = { $count } Ergebnisse

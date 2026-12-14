@@ -1026,6 +1026,9 @@ templates-impact-untracked = Nenhum conteúdo fixado
 templates-impact-changed = Variáveis alteradas: { $vars }
 templates-impact-missing = Variáveis sem mapeamento: { $vars }
 templates-impact-approval = A aprovação não é renovada: o conteúdo proposto não está coberto pela aprovação existente.
+templates-impact-back-to-campaign = Voltar para a campanha
+campaigns-template-draft-kept = Voltar para { $campaign }. O rascunho do template foi mantido.
+campaigns-template-draft-restored = Rascunho não salvo do template { $template } restaurado.
 
 # #3593 — nomes de grade, contagem de resultados e direção da ordenação
 table-result-count = { $count } resultados

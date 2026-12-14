@@ -243,7 +243,7 @@
         return wrap;
     }
 
-    function rowNode(row, t) {
+    function rowNode(row, t, onBack) {
         var channel = String(row.channel || "email");
         var item = el("li", "tpl-impact-row");
         item.appendChild(el("strong", "tpl-impact-name", row.name || t("templates-unnamed", "Unnamed")));
@@ -255,10 +255,25 @@
             meta.appendChild(el("span", "tpl-impact-tag tpl-impact-approved", t("campaigns-approval-approved", "Approved")));
         }
         item.appendChild(meta);
+        // #3614 — a return link that keeps the editor draft and points back at
+        // this campaign and the pinned template revision it still sends.
+        if (typeof onBack === "function") {
+            var back = el("button", "btn-secondary tpl-impact-back",
+                t("templates-impact-back-to-campaign", "Back to campaign"));
+            back.type = "button";
+            back.setAttribute("data-role", "back-to-campaign");
+            back.setAttribute("data-campaign-id", String(row.campaign_id || row.id || ""));
+            if (row.pinned_version) back.setAttribute("data-pinned-version", row.pinned_version);
+            back.addEventListener("click", function () {
+                close(false);
+                onBack(row);
+            });
+            item.appendChild(back);
+        }
         return item;
     }
 
-    function groupNode(group, proposed, variables, template, esc, t) {
+    function groupNode(group, proposed, variables, template, esc, t, onBack) {
         var section = el("section", "tpl-impact-group");
         var head = el("h3", "tpl-impact-group-title", stateLabel(group.state));
         head.appendChild(el("span", "tpl-impact-count", String(group.count)));
@@ -279,7 +294,7 @@
                 block.appendChild(flagList);
             }
             var list = el("ul", "tpl-impact-list");
-            versionGroup.rows.forEach(function (row) { list.appendChild(rowNode(row, t)); });
+            versionGroup.rows.forEach(function (row) { list.appendChild(rowNode(row, t, onBack)); });
             block.appendChild(list);
             section.appendChild(block);
         });
@@ -300,6 +315,7 @@
         };
         var variables = Array.isArray(opts.variables) ? opts.variables : null;
         var affected = Array.isArray(opts.affected) ? opts.affected : [];
+        var onBack = typeof opts.onBackToCampaign === "function" ? opts.onBackToCampaign : null;
         if (!modal) build(root, t, esc);
 
         var summary = modal.querySelector(".tpl-impact-summary");
@@ -316,7 +332,7 @@
         var host = modal.querySelector(".tpl-impact-groups");
         host.textContent = "";
         groupRows(affected).forEach(function (group) {
-            host.appendChild(groupNode(group, proposed, variables, template, esc, t));
+            host.appendChild(groupNode(group, proposed, variables, template, esc, t, onBack));
         });
 
         modal.querySelector('[data-role="confirm"]').textContent = t(

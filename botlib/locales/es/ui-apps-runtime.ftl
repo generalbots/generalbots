@@ -1020,6 +1020,9 @@ templates-impact-untracked = Sin contenido fijado
 templates-impact-changed = Variables cambiadas: { $vars }
 templates-impact-missing = Variables sin asignar: { $vars }
 templates-impact-approval = La aprobación no se renueva: el contenido propuesto no está cubierto por la aprobación existente.
+templates-impact-back-to-campaign = Volver a la campaña
+campaigns-template-draft-kept = Volver a { $campaign }. Se conserva el borrador de la plantilla.
+campaigns-template-draft-restored = Se restauró el borrador sin guardar de la plantilla { $template }.
 
 # #3593 — nombres de tabla, recuento de resultados y dirección de orden
 table-result-count = { $count } resultados

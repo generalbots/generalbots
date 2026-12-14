@@ -825,6 +825,9 @@ templates-impact-untracked = 没有已固定内容
 templates-impact-changed = 已更改的变量：{ $vars }
 templates-impact-missing = 未映射的变量：{ $vars }
 templates-impact-approval = 批准不会续期：建议内容不在现有批准范围内。
+templates-impact-back-to-campaign = 返回活动
+campaigns-template-draft-kept = 已返回 { $campaign }。模板草稿已保留。
+campaigns-template-draft-restored = 已恢复 { $template } 的未保存模板草稿。
 
 # #3593 — 表格名称、结果数量和排序方向
 table-result-count = { $count } 条结果

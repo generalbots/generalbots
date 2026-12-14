@@ -1002,6 +1002,9 @@ templates-impact-untracked = 고정된 내용 없음
 templates-impact-changed = 변경된 변수: { $vars }
 templates-impact-missing = 매핑되지 않은 변수: { $vars }
 templates-impact-approval = 승인이 갱신되지 않습니다. 제안된 내용은 기존 승인에 포함되지 않습니다.
+templates-impact-back-to-campaign = 캠페인으로 돌아가기
+campaigns-template-draft-kept = { $campaign }(으)로 돌아왔습니다. 템플릿 초안이 유지됩니다.
+campaigns-template-draft-restored = { $template } 템플릿의 저장되지 않은 초안을 복원했습니다.
 
 # #3593 — 표 이름, 결과 수, 정렬 방향
 table-result-count = 결과 { $count }개

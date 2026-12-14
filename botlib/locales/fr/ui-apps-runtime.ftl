@@ -825,6 +825,9 @@ templates-impact-untracked = Aucun contenu épinglé
 templates-impact-changed = Variables modifiées : { $vars }
 templates-impact-missing = Variables non mappées : { $vars }
 templates-impact-approval = L'approbation n'est pas renouvelée : le contenu proposé n'est pas couvert par l'approbation existante.
+templates-impact-back-to-campaign = Retour à la campagne
+campaigns-template-draft-kept = Retour à { $campaign }. Le brouillon du modèle est conservé.
+campaigns-template-draft-restored = Brouillon non enregistré du modèle { $template } restauré.
 
 # #3593 — noms de tableau, nombre de résultats et sens du tri
 table-result-count = { $count } résultats

@@ -1027,6 +1027,9 @@ templates-impact-untracked = Нет закреплённого содержим�
 templates-impact-changed = Изменённые переменные: { $vars }
 templates-impact-missing = Неназначенные переменные: { $vars }
 templates-impact-approval = Согласование не продлевается: предложенное содержимое не покрыто текущим согласованием.
+templates-impact-back-to-campaign = Назад к кампании
+campaigns-template-draft-kept = Назад к кампании «{ $campaign }». Черновик шаблона сохранён.
+campaigns-template-draft-restored = Восстановлен несохранённый черновик шаблона «{ $template }».
 
 # #3593 — имена таблиц, число результатов и направление сортировки
 table-result-count = { $count } результатов

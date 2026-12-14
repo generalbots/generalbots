@@ -18,6 +18,9 @@
         var modal = null;
         var current = null;
         var insertTarget = null;
+        // #3614 — the Campaigns host remembers the campaign that sent the
+        // person back and keeps this draft until it is saved.
+        var campaign = null;
 
         function el(tag, className, text) {
             var node = document.createElement(tag);
@@ -99,6 +102,8 @@
                 }).join("") + "</div></div>" +
                 '<div class="tpl-form-status" role="status" aria-live="polite" hidden></div>' +
                 '<div class="xrm-form-actions">' +
+                '<button type="button" class="btn-secondary tpl-back-campaign" data-role="back-to-campaign" hidden>' +
+                esc(t("templates-impact-back-to-campaign", "Back to campaign")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="ask">' + esc(t("templates-ask", "Ask why")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="cancel">' + esc(t("action-cancel", "Cancel")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="preview">' + esc(t("sources-template-preview", "Preview")) + "</button>" +
@@ -113,6 +118,9 @@
                 showInlinePreview(field("body"));
             });
             modal.querySelector('[data-role="ask"]').addEventListener("click", askAboutTemplate);
+            modal.querySelector('[data-role="back-to-campaign"]').addEventListener("click", function () {
+                returnToCampaign(campaign);
+            });
             modal.querySelectorAll(".tpl-channel-tab").forEach(function (tab) {
                 tab.addEventListener("click", function () { setChannel(tab.getAttribute("data-channel")); });
             });
@@ -235,9 +243,11 @@
                 });
         }
 
-        function open(row) {
+        function open(row, options) {
+            var opts = options || {};
             if (!modal) buildModal();
             current = row || null;
+            if (draft) draft.reset(opts.campaign || null);
             state.editingId = row ? (row.id || row.template_id) : null;
             field("name").value = row ? (row.name || "") : "";
             field("subject").value = row ? (row.subject || "") : "";
@@ -251,16 +261,25 @@
                 ? t("templates-save-changes", "Save Changes")
                 : t("templates-create", "Create Template");
             setChannel(row ? (row.channel || "email") : "email");
-            state.loadedHash = contentHash();
+            state.loadedHash = opts.loadedHash != null ? opts.loadedHash : contentHash();
+            if (draft) draft.updateBackControl();
             showStatus("");
             modal.style.display = "flex";
             renderLivePreview();
             field("name").focus();
         }
 
-        function close() {
+        function close(options) {
+            var opts = options || {};
             if (modal) modal.style.display = "none";
+            if (opts.discard === true || !draft) return;
+            var snap = draft.snapshot();
+            if (snap && typeof deps.onSuspend === "function") deps.onSuspend(snap);
         }
+
+        function suspend() { return draft ? draft.suspend() : null; }
+        function resume(snap) { return draft ? draft.resume(snap) : false; }
+        function returnToCampaign(row) { return draft ? draft.returnToCampaign(row) : null; }
 
         function bindDrop(input) {
             if (!input) return;
@@ -318,7 +337,8 @@
                 body: JSON.stringify(payload),
             }).then(function () {
                 submit.disabled = false;
-                close();
+                close({ discard: true });
+                if (typeof deps.onSaved === "function") deps.onSaved();
                 return reload();
             }).catch(function (error) {
                 submit.disabled = false;
@@ -376,6 +396,7 @@
                     template: (result && result.template) || current || {},
                     proposed: data,
                     variables: deps.variables,
+                    onBackToCampaign: returnToCampaign,
                 }).then(function (confirmed) {
                     if (confirmed) commitSave(data, true);
                 });
@@ -410,6 +431,8 @@
         return {
             open: open,
             close: close,
+            resume: resume,
+            suspend: suspend,
             preview: function (row) { if (fullPreview) fullPreview.open(row); },
             remove: function (row) { if (actions) actions.remove(row); },
             duplicate: function (row) { if (actions) actions.duplicate(row); },

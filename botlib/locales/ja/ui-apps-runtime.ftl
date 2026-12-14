@@ -825,6 +825,9 @@ templates-impact-untracked = 固定内容なし
 templates-impact-changed = 変更された変数: { $vars }
 templates-impact-missing = 未マッピングの変数: { $vars }
 templates-impact-approval = 承認は更新されません。変更案の内容は既存の承認に含まれていません。
+templates-impact-back-to-campaign = キャンペーンに戻る
+campaigns-template-draft-kept = { $campaign } に戻りました。テンプレートの下書きは保持されています。
+campaigns-template-draft-restored = { $template } の未保存の下書きを復元しました。
 
 # #3593 — 表の名前、結果件数、並べ替えの方向
 table-result-count = { $count } 件の結果
