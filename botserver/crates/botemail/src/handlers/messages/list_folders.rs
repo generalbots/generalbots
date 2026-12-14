@@ -8,7 +8,9 @@ pub async fn list_folders(
 ) -> Result<Json<ApiResponse<Vec<FolderInfo>>>, EmailError> {
     let account_uuid =
         Uuid::parse_str(&account_id).map_err(|_| EmailError("Invalid account ID".to_string()))?;
-    let user_id = extract_user_from_session(&headers)
+    // `user_id` is a diesel column/unit struct in this module's glob imports;
+    // a same-named `let` would be a pattern, not a binding.
+    let caller_id = extract_user_from_session(&headers)
         .map_err(|_| EmailError("Account not found".to_string()))?;
 
     let (imap_server, imap_port, username, encrypted_password) = {
@@ -22,7 +24,7 @@ pub async fn list_folders(
                  WHERE id = $1 AND user_id = $2 AND is_active = true"
             )
             .bind::<diesel::sql_types::Uuid, _>(account_uuid)
-            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::Uuid, _>(caller_id)
             .get_result(&mut db_conn)
             .map_err(|e| format!("Account not found: {e}"))?;
 

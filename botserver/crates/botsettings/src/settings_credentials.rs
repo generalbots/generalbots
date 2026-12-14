@@ -357,6 +357,11 @@ pub async fn api_keys_delete(
 
 /// Resolves a `gb_` secret to the owning user + scopes, for use by the auth
 /// middleware. Returns None when the key is unknown, inactive or expired.
+///
+/// The returned scopes are self-service values only (see `SELF_SERVICE_SCOPES`);
+/// they must never be mapped straight to an interactive role. A row written
+/// before the write-side filter may still carry `admin`, so callers either
+/// ignore the value (the suite middleware does) or filter it again.
 pub fn resolve_api_key(
     pool: &diesel::r2d2::Pool<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
     secret: &str,

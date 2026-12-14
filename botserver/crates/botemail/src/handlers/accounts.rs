@@ -367,7 +367,9 @@ pub async fn delete_email_account(
 ) -> Result<Json<ApiResponse<()>>, EmailError> {
     let account_uuid =
         Uuid::parse_str(&account_id).map_err(|_| EmailError("Invalid account ID".to_string()))?;
-    let user_id = extract_user_from_session(&headers)
+    // The schema re-exports `user_id` as a diesel column/unit struct, so a
+    // local binding with that name is parsed as a pattern, not a binding.
+    let caller_id = extract_user_from_session(&headers)
         .map_err(|_| EmailError("Account not found".to_string()))?;
 
     let pool = state.pool.clone();
@@ -379,7 +381,7 @@ pub async fn delete_email_account(
              WHERE id = $1 AND user_id = $2",
         )
             .bind::<diesel::sql_types::Uuid, _>(account_uuid)
-            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::Uuid, _>(caller_id)
             .execute(&mut db_conn)
             .map_err(|e| format!("Failed to delete account: {e}"))?;
 

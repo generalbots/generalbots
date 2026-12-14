@@ -66,6 +66,12 @@ pub struct SessionCacheEntry {
     /// APIs (vibe projects, metering, domains) resolve the user's real
     /// organization instead of the nil scope (fix #1268).
     pub organization_id: Option<Uuid>,
+    /// True when this identity came from a self-service `gb_` API key.
+    ///
+    /// SECURITY (GHSA-9rfj-5v5f-43xh): a personal key must not inherit the
+    /// owner's interactive admin group. The request role resolver uses this
+    /// flag to skip the DB membership upgrade.
+    pub is_api_key: bool,
 }
 
 use std::sync::OnceLock;

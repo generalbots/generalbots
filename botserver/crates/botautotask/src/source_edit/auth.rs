@@ -9,7 +9,7 @@
 //! tenants.
 
 use super::*;
-use botsecurity_auth::auth_api::types::AuthenticatedUser;
+use botsecurity_auth::platform_admin::is_platform_admin_for_email;
 
 /// Returns `Ok(())` only when `user` may read (`write == false`) or edit the
 /// sources of `bot_id`.
@@ -19,19 +19,27 @@ pub(super) async fn authorize_bot(
     bot_id: Uuid,
     write: bool,
 ) -> Result<(), String> {
-    if user.is_admin() || user.is_super_admin() {
+    if user.is_super_admin() {
         return Ok(());
     }
     let pool = api.state().db_pool().clone();
     let user_id = user.user_id;
+    let email = user.email.clone();
     tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| format!("DB connection error: {e}"))?;
+        // Platform admin is root-org membership (or the dev admin email), not
+        // the plain `admin` group a tenant admin also holds (#1387).
+        if let Some(email) = email.as_deref() {
+            if is_platform_admin_for_email(&mut conn, email)? {
+                return Ok(());
+            }
+        }
         #[derive(diesel::QueryableByName)]
         struct RoleRow {
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            role: String,
+            #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+            role: Option<String>,
         }
         let roles: Vec<RoleRow> = diesel::sql_query(
             "SELECT uo.role AS role FROM bots b \
@@ -45,11 +53,12 @@ pub(super) async fn authorize_bot(
         if roles.is_empty() {
             return Err("caller is not a member of the bot's organization".to_string());
         }
-        if write
-            && !roles
-                .iter()
-                .any(|row| matches!(row.role.as_str(), "owner" | "admin"))
-        {
+        let can_write = roles.iter().any(|row| {
+            row.role.as_deref().is_some_and(|role| {
+                role.eq_ignore_ascii_case("owner") || role.eq_ignore_ascii_case("admin")
+            })
+        });
+        if write && !can_write {
             return Err("editing bot sources requires an owner or admin role".to_string());
         }
         Ok(())

@@ -150,6 +150,12 @@ pub fn validate_session_sync(session_id: &str) -> Result<AuthenticatedUser, Auth
         if user_data.roles.is_empty() {
             user = user.with_role(Role::User);
         }
+        if user_data.is_api_key {
+            // GHSA-9rfj-5v5f-43xh: personal API keys stay low-privilege even
+            // when their owner is an interactive admin.
+            user.metadata
+                .insert("credential".to_string(), "api_key".to_string());
+        }
 
         // Carry the org scope from the login JWT (cloud SSO) so
         // org-scoped APIs (vibe, metering, domains) resolve the user's

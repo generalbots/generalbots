@@ -25,7 +25,11 @@ pub async fn rbac_role_resolver_middleware(mut request: Request<Body>, next: Nex
         let has_state = request.extensions().get::<Arc<AppState>>().is_some();
         let user = request.extensions().get::<AuthenticatedUser>();
         match (has_state, user) {
-            (true, Some(u)) => u.is_authenticated() && !u.is_admin(),
+            (true, Some(u)) => {
+                u.is_authenticated()
+                    && !u.is_admin()
+                    && u.metadata.get("credential").map(String::as_str) != Some("api_key")
+            }
             _ => false,
         }
     };

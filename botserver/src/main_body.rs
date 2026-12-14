@@ -320,6 +320,7 @@ pub(super) async fn main() -> std::io::Result<()> {
                         .organization_id
                         .as_ref()
                         .and_then(|s| Uuid::parse_str(s).ok()),
+                    is_api_key: false,
                 }),
                 None => {
                     // Rehydrate from the persisted login_sessions table.
@@ -370,6 +371,7 @@ pub(super) async fn main() -> std::io::Result<()> {
                                     email: String::new(),
                                     roles,
                                     organization_id: None,
+                                    is_api_key: true,
                                 });
                             }
                             return None;
@@ -391,6 +393,7 @@ pub(super) async fn main() -> std::io::Result<()> {
                             .organization_id
                             .as_ref()
                             .and_then(|s| Uuid::parse_str(s).ok()),
+                        is_api_key: false,
                     })
                 }
             }
