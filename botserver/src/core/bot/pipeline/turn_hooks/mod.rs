@@ -18,6 +18,7 @@ mod text_recognition;
 pub(crate) mod vision_image;
 
 pub(super) use attachments::ingest_attachment;
+pub(crate) use attachments::{attachment_owner_matches, attachment_owner_path};
 pub(super) use canvas_flowchart::maybe_create_purchase_flowchart;
 pub(super) use computer_action::propose_computer_action;
 pub(super) use doc_open::maybe_open_document;

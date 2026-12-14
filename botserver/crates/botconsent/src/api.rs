@@ -351,6 +351,7 @@ mod tests {
             email: None,
             org_id: None,
             branch_id: None,
+            bot_id: None,
             roles: Vec::new(),
             exp: chrono::Utc::now().timestamp() + 3600,
             jti: None,

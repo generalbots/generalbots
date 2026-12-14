@@ -149,6 +149,7 @@ mod tests {
             email: Some("owner@example.com".to_string()),
             org_id: None,
             branch_id: None,
+            bot_id: None,
             roles: roles.iter().map(|role| role.to_string()).collect(),
             exp: 0,
             jti: None,
