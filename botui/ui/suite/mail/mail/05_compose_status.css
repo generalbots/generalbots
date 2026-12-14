@@ -71,3 +71,154 @@
     color: var(--id-danger-text);
     font-weight: 600;
 }
+
+/* #3813 — the compose toolbar must survive on a phone.
+ *
+ * 03_attachment_chip.css hid every .compose-toolbar at 768px and below, which
+ * removed Attach plus formatting, link, signature and template with it. The
+ * dialog is a fixed-height flex column that clips its overflow, so simply
+ * showing the toolbar again wrapped would push the body and the Send row out
+ * of the clipped dialog. On phones the toolbar is therefore one 44px-tall row
+ * that scrolls horizontally (Attach first, formatting next) and the footer
+ * keeps its natural height. The message body stays the only vertical scroll
+ * owner. The ID-scoped selectors below outrank the legacy hide rule without
+ * editing the shared attachment sheet.
+ */
+
+/* A native showModal() dialog has no .modal-overlay to settle the shared
+ * entry transform, so the 0.95 scale would shrink every 44px target to ~42px
+ * at every width. The compose dialog is shown at its real size. */
+#compose-modal[open] {
+    transform: none;
+}
+
+/* The Send row is a touch action too: it keeps a 44px target at every width
+ * instead of falling back to the compact desktop button height. */
+#compose-modal .compose-actions .btn-primary,
+#compose-modal .compose-actions .btn-secondary {
+    min-height: 44px;
+}
+
+@media (max-width: 768px) {
+    #compose-modal[open] {
+        width: min(46rem, calc(100vw - 16px));
+        max-width: calc(100vw - 16px);
+        height: min(40rem, calc(100dvh - 16px));
+        max-height: calc(100dvh - 16px);
+        overflow: hidden;
+    }
+
+    #compose-modal #mailTplSlot2 {
+        width: 100%;
+        max-width: 100%;
+        min-height: 0;
+        min-width: 0;
+    }
+
+    #compose-modal .compose-form {
+        gap: var(--id-space-2);
+        max-width: 100%;
+        min-height: 0;
+        min-width: 0;
+        padding: var(--id-space-3);
+        width: 100%;
+    }
+
+    /* Only the body flexes. Every other row keeps its natural height, so no
+     * control is compressed into a clipped strip when the keyboard opens. */
+    #compose-modal .compose-form > * {
+        flex: 0 0 auto;
+        min-width: 0;
+    }
+
+    #compose-modal .compose-form > .compose-body {
+        flex: 1 1 auto;
+        min-height: 6rem;
+    }
+
+    #compose-modal .compose-toolbar {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: var(--id-space-1);
+        min-height: 44px;
+        padding: var(--id-space-1) 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #compose-modal .compose-toolbar > * {
+        flex: 0 0 auto;
+    }
+
+    /* Attach is the everyday action: it stays first in the row, so it is
+     * visible before any horizontal scrolling. */
+    #compose-modal .compose-toolbar [data-gb-command="mail.attach"] {
+        order: -1;
+    }
+
+    #compose-modal .compose-toolbar button,
+    #compose-modal .compose-toolbar .btn-icon,
+    #compose-modal .compose-toolbar .toolbar-btn {
+        flex: 0 0 auto;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    #compose-modal .compose-toolbar .toolbar-divider {
+        width: 1px;
+        min-width: 1px;
+        min-height: 20px;
+        height: 20px;
+        margin: 0 var(--id-space-1);
+    }
+
+    #compose-modal .compose-body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    #compose-modal .compose-actions {
+        flex-wrap: wrap;
+        gap: var(--id-space-2);
+        justify-content: flex-end;
+    }
+
+    /* Empty status regions still take a flex gap; on a phone that space
+     * belongs to the body. */
+    #compose-modal .compose-status:empty,
+    #compose-modal .compose-attachments:empty,
+    #compose-modal .compose-draft-state:empty,
+    #compose-modal .recipient-status:empty {
+        display: none;
+    }
+}
+
+/* A phone with the keyboard open loses most of its height. Tighten the rows
+ * and let the body shrink so neither the toolbar nor Send is clipped. */
+@media (max-width: 768px) and (max-height: 600px) {
+    #compose-modal[open] {
+        height: calc(100dvh - 8px);
+        max-height: calc(100dvh - 8px);
+    }
+
+    #compose-modal .compose-form {
+        gap: var(--id-space-1);
+        padding: var(--id-space-2);
+    }
+
+    #compose-modal .compose-form > .compose-body {
+        min-height: 4rem;
+    }
+}
+
+/* The tracking options are disabled placeholders; below a landscape phone's
+ * height they step aside completely so the body keeps a usable area. */
+@media (max-width: 768px) and (max-height: 480px) {
+    #compose-modal .compose-options {
+        display: none;
+    }
+}
