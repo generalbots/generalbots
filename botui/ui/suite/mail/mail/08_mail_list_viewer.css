@@ -152,19 +152,56 @@
     color: var(--id-ink);
 }
 
-.bulk-actions {
+/* #3751 — the selection bar has one owner for display, wrapping and the
+ * Clear affordance. `[hidden]` must win over the flex rule, otherwise the
+ * commands showed at zero selection even though the markup said hidden. */
+#bulk-actions {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     padding: 8px 12px;
     background: var(--id-accent-soft);
     border-bottom: 1px solid var(--id-line);
 }
 
-.bulk-actions .selected-count {
-    margin-right: auto;
+#bulk-actions[hidden] {
+    display: none !important;
+}
+
+#bulk-actions .selected-count {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin-inline-end: auto;
     color: var(--id-accent-text);
     font-size: var(--id-text-sm);
     font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#bulk-actions > button {
+    flex: 0 0 auto;
+}
+
+#mail-bulk-clear {
+    position: sticky;
+    inset-inline-end: 0;
+    margin-inline-start: auto;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: var(--id-space-3);
+    background: var(--id-accent-soft);
+}
+
+#mail-bulk-clear:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 /* ------------------------------------------------------------------ *
@@ -193,6 +230,15 @@
 }
 
 @container mail-main (max-width: 640px) {
+    #bulk-actions {
+        gap: 6px 8px;
+        padding: 8px;
+    }
+
+    #bulk-actions > button {
+        min-block-size: 44px;
+    }
+
     .mail-panes {
         flex-direction: column;
     }

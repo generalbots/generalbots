@@ -144,21 +144,8 @@
     font-size: var(--id-text-sm);
 }
 
-.bulk-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--id-space-2);
-    padding: var(--id-space-2) var(--id-space-3);
-    background: var(--id-accent-soft);
-    border-bottom: 1px solid var(--id-border);
-}
-
-.bulk-actions .selected-count {
-    margin-right: auto;
-    color: var(--id-accent-text);
-    font-size: var(--id-text-sm);
-}
-
+/* Selection bar layout lives in 08_mail_list_viewer.css — one owner for the
+ * `hidden` state and the flex rules. */
 .btn-danger {
     appearance: none;
     font: inherit;

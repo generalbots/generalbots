@@ -86,22 +86,54 @@
     updateBulkActions();
   }
 
+  /* #3751 — one selection state owns visibility, count and command
+   * availability. `hidden` is the switch (CSS gives it !important), never an
+   * inline `display` that can disagree with it. At zero selection the bar is
+   * gone and every command is disabled, so a stray tap cannot archive,
+   * delete or mark anything. */
   function updateBulkActions() {
     var bulkBar = document.getElementById("bulk-actions");
-    if (bulkBar) {
-      if (selectedEmails.size > 0) {
-        bulkBar.style.display = "flex";
-        var countEl = bulkBar.querySelector(".selected-count");
-        if (countEl) {
-          countEl.textContent = typeof window.mailT === "function"
-            ? window.mailT("mail-count-selected", "{count} selected", { count: selectedEmails.size })
-            : selectedEmails.size + " selected";
-        }
-      } else {
-        bulkBar.style.display = "none";
-      }
+    if (!bulkBar) return;
+    var count = selectedEmails.size;
+    if (bulkBar.style && typeof bulkBar.style.removeProperty === "function") {
+      bulkBar.style.removeProperty("display");
+    } else if (bulkBar.style) {
+      bulkBar.style.display = "";
+    }
+    bulkBar.hidden = count === 0;
+    var commands = bulkBar.querySelectorAll("button");
+    for (var i = 0; i < commands.length; i += 1) {
+      commands[i].disabled = count === 0;
+    }
+    var countEl = bulkBar.querySelector(".selected-count");
+    if (countEl) {
+      countEl.textContent = typeof window.mailT === "function"
+        ? window.mailT("mail-count-selected", "{count} selected", { count: count })
+        : count + " selected";
     }
   }
+
+  /* Clear returns focus to the row the selection started on, so keyboard and
+   * screen-reader users are not dropped at the top of the document. */
+  function mailClearSelection() {
+    var checked = typeof document.querySelector === "function"
+      ? document.querySelector("#mail-list .mail-item-checkbox:checked")
+      : null;
+    var origin = checked && checked.closest ? checked.closest(".mail-item") : null;
+    selectedEmails.clear();
+    var boxes = document.querySelectorAll("#mail-list .mail-item-checkbox");
+    for (var i = 0; i < boxes.length; i += 1) boxes[i].checked = false;
+    updateBulkActions();
+    if (origin && document.contains && document.contains(origin) && typeof origin.focus === "function") {
+      origin.focus();
+      return;
+    }
+    var list = document.getElementById("mail-list");
+    if (list && typeof list.focus === "function") list.focus();
+  }
+
+  window.updateBulkActions = updateBulkActions;
+  window.mailClearSelection = mailClearSelection;
 
   function refreshMailList() {
     var folderEl = document.querySelector(

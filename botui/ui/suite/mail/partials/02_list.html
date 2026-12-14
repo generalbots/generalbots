@@ -60,89 +60,9 @@
             </div>
         </div>
 
-        <!-- Bulk Actions Bar (hidden by default) -->
-        <div class="bulk-actions" id="bulk-actions" style="display: none" role="status" aria-live="polite" aria-atomic="true">
-            <span class="selected-count">0 selected</span>
-            <button
-                class="bulk-btn"
-                onclick="archiveSelected()"
-                title="Archive"
-                data-i18n-title="action-archive"
-                aria-label="Archive"
-                data-i18n-aria-label="action-archive">
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <polyline points="21 8 21 21 3 21 3 8" />
-                    <rect x="1" y="3" width="22" height="5" />
-                    <line x1="10" y1="12" x2="14" y2="12" />
-                </svg>
-            </button>
-            <button
-                class="bulk-btn"
-                onclick="markAsRead()"
-                title="Mark as read"
-                data-i18n-title="notification-action-mark-read"
-                aria-label="Mark as read"
-                data-i18n-aria-label="notification-action-mark-read">
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                    <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-            </button>
-            <button
-                class="bulk-btn"
-                onclick="addLabelToSelected()"
-                title="Add label"
-             aria-label="Add label">
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <path
-                        d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
-                    />
-                    <line x1="7" y1="7" x2="7.01" y2="7" />
-                </svg>
-            </button>
-            <button
-                class="bulk-btn danger"
-                onclick="deleteSelected()"
-                title="Delete"
-                data-i18n-title="action-delete"
-                aria-label="Delete"
-                data-i18n-aria-label="action-delete">
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <polyline points="3 6 5 6 21 6" />
-                    <path
-                        d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-                    />
-                </svg>
-            </button>
-        </div>
+        <!-- #3751 — the selection bar is owned by mail-layout.js, the only
+             authoritative markup. Keeping a second copy here produced a
+             duplicate #bulk-actions when both fragments were injected. -->
 
         <div
             id="mail-list"
