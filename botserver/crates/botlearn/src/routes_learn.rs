@@ -168,9 +168,8 @@ async fn list_progress_handler(
 /// user. Returns an empty array until a certificate is issued; never invents
 /// earned certificates.
 async fn list_certifications_handler(
-    headers: HeaderMap,
+    Extension(_user): Extension<AuthenticatedUser>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let _user_id = user_id_from_headers(&headers);
     Ok(Json(serde_json::json!([])))
 }
 

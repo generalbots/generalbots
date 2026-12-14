@@ -47,7 +47,7 @@ pub struct LiveSnapshot {
 pub(super) async fn snapshot<S: MonitoringState>(
     State(state): State<Arc<S>>,
 ) -> Json<LiveSnapshot> {
-    let live = build(&state, Utc::now()).await;
+    let live = build(state.as_ref(), Utc::now()).await;
     super::tile_history::record_snapshot(&live);
     Json(live)
 }

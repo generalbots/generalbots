@@ -126,7 +126,7 @@ fn cycle(reason: &str, current: PagePlacement) -> axum::response::Response {
 /// page that moved underneath the caller returns `409` with the current
 /// placement instead of silently overwriting another user's change.
 pub(crate) async fn workspace_page_move(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(page_id): Path<Uuid>,
     Json(req): Json<MovePagePayload>,
 ) -> axum::response::Response {

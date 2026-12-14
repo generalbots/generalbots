@@ -84,7 +84,7 @@ pub async fn upsert_draft(
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.subject.as_deref())
             .bind::<diesel::sql_types::Text, _>(&body_combined)
             .bind::<diesel::sql_types::Uuid, _>(user_id)
-            .bind::<diesel::sql_types::Jsonb, _>(attachments.as_ref())
+            .bind::<diesel::sql_types::Jsonb, _>(&attachments)
             .execute(&mut db)
             .map_err(|e| format!("Draft update failed: {e}"))?;
 

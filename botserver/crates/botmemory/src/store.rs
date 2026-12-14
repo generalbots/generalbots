@@ -417,7 +417,7 @@ pub fn get_visible(
     branch_claim: Option<Uuid>,
 ) -> Result<Option<UserMemory>, String> {
     use crate::schema::user_memories::dsl::*;
-    let query = user_memories.filter(id.eq(memory_id)).filter(superseded_by.is_null());
+    let query = user_memories.filter(id.eq(memory_id)).filter(superseded_by.is_null()).into_boxed();
     let query = match branch_claim {
         Some(claim) => {
             query.filter(owner_user_id.eq(owner).or(scope.eq(SCOPE_BRANCH).and(branch_id.eq(claim))))

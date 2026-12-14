@@ -141,7 +141,11 @@ fn as_enrollment(row: &UserProgress) -> Enrollment {
         id: row.id,
         user_id: row.user_id,
         course_id: row.course_id,
-        progress_percent: content_store::percentage(row),
+        progress_percent: if row.status == "completed" {
+            100.0
+        } else {
+            content_store::course_progress(row.user_id, row.course_id).percent
+        },
         started_at: row.started_at,
         completed_at: row.completed_at,
         certificate_id: None,
@@ -186,6 +190,5 @@ pub fn update(
             ))
             .get_result(conn)
     })?;
-    content_store::remember_percentage(&row, percent);
     Ok(as_enrollment(&row))
 }

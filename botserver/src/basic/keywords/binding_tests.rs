@@ -10,6 +10,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use botbasic_compiler as compiler;
 use rhai::{Dynamic, Engine};
 use serde::Deserialize;
 

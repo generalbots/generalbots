@@ -76,7 +76,7 @@ pub(super) async fn tile<S: MonitoringState>(
     }
 
     let now = Utc::now();
-    let snapshot = live_snapshot::build(&state, now).await;
+    let snapshot = live_snapshot::build(state.as_ref(), now).await;
     tile_history::record_snapshot(&snapshot);
 
     let sample = snapshot

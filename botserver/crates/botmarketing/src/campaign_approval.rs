@@ -135,7 +135,8 @@ pub async fn set_campaign_approval(
     let previous_fingerprint = metrics
         .get("approval")
         .and_then(|a| a.get("fingerprint"))
-        .cloned();
+        .and_then(Value::as_str)
+        .map(str::to_owned);
 
     if targeted(&campaign) {
         if campaign.status.as_deref() != Some("draft") || campaign.sent_at.is_some() {

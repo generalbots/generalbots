@@ -2,7 +2,6 @@ use axum::extract::Json;
 use diesel::RunQueryDsl;
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{DateTime, Utc};
-use diesel::RunQueryDsl;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

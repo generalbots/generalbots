@@ -5,7 +5,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::integrity_rules::{
-    applies_to, custom_object, default_pipelines, issue, known_slugs, stage_map, RepairPlan,
+    applies_to, custom_object, default_pipelines, issue, known_slugs, stage_map, text_field, RepairPlan,
     Snapshot,
 };
 

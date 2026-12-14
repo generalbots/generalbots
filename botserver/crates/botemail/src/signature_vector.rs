@@ -11,6 +11,7 @@ pub const MAX_SOURCE_BYTES: usize = 256 * 1024;
 /// Vectors above this are refused instead of being rasterised.
 pub const MAX_SOURCE_DIMENSION: u32 = 4096;
 
+#[derive(Debug)]
 pub struct DesignError(pub String);
 
 impl fmt::Display for DesignError {

@@ -288,7 +288,7 @@ pub async fn send_email(
                     related = related.singlepart(part);
                 }
             }
-            related.build()
+            related
         } else {
             MultiPart::mixed().singlepart(body_part(&final_body))
         };

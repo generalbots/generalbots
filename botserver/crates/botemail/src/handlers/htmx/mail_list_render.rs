@@ -99,7 +99,7 @@ fn draft_rows_html(drafts: &[DraftRow], styles: &AccountStyles) -> String {
         let date = draft.updated_at.format("%b %d, %H:%M").to_string();
         if let Err(e) = write!(
             html,
-            r##"<div class="mail-item mail-item-draft" data-draft-id="{id}" data-account-id="{account}" role="button" tabindex="0" onclick="openMailDraft('{id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMailDraft('{id}');}"><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from" data-i18n="mail-drafts">Drafts</span><span class="mail-time">{date}</span></div><div class="mail-subject">{subject}</div><div class="mail-preview">{to}</div></div>"##,
+            r##"<div class="mail-item mail-item-draft" data-draft-id="{id}" data-account-id="{account}" role="button" tabindex="0" onclick="openMailDraft('{id}')" onkeydown="if(event.key==='Enter'||event.key===' '){{event.preventDefault();openMailDraft('{id}');}}"><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from" data-i18n="mail-drafts">Drafts</span><span class="mail-time">{date}</span></div><div class="mail-subject">{subject}</div><div class="mail-preview">{to}</div></div>"##,
             id = draft.id,
             account = draft.account_id,
             color = color,

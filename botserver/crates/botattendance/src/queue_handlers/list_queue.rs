@@ -165,7 +165,7 @@ pub async fn list_queue(
     .await;
 
     match result {
-        Ok(Ok(queue_items)) => (StatusCode::OK, Json(queue_items)),
+        Ok(Ok(queue_items)) => (StatusCode::OK, Json(serde_json::json!(queue_items))),
         Ok(Err(e)) => {
             log::error!("Queue list error: {e}");
             (

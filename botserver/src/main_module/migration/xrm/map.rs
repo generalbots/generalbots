@@ -318,7 +318,7 @@ mod tests {
     fn every_reviewed_target_is_shipped_or_a_declared_gap() {
         for (legacy, target, _) in reviewed() {
             let shipped = shipped_route(target).is_some();
-            let gap = known_gaps().iter().any(|(candidate, _)| *candidate == target);
+            let gap = known_gaps().iter().any(|(candidate, _)| candidate == target);
             assert!(
                 shipped || gap,
                 "legacy table {legacy} maps to {target}, which no app ships and no gap declares"

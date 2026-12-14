@@ -53,12 +53,12 @@ pub async fn remove_label_from_emails_bulk(
     Ok(Json(match outcome {
         Ok(change) => ApiResponse {
             success: change.affected > 0,
-            data: Some(change),
             message: Some(if change.affected > 0 {
                 "Category removed from the selection.".to_string()
             } else {
                 "Nothing changed: the selection did not carry that category.".to_string()
             }),
+            data: Some(change),
         },
         Err(message) => ApiResponse {
             success: false,

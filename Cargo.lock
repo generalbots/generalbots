@@ -3888,6 +3888,7 @@ name = "botuifragments"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
+ "botclock",
  "botcore",
  "botminutes",
  "bottax",

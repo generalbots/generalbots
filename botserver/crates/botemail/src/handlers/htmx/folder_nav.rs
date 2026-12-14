@@ -7,7 +7,8 @@
 //! that enables Rename / Remove. Labels carry their colour and text so a
 //! category is never a colour dot alone.
 
-use axum::response::Html;
+use axum::{extract::State, response::Html};
+use diesel::RunQueryDsl;
 use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
