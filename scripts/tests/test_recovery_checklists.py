@@ -28,6 +28,7 @@ from recovery_common import (  # noqa: E402
     http_get,
     load_objectives,
 )
+from recovery_exercise import self_test as recovery_exercise_self_test  # noqa: E402
 from recovery_fixture import HealthFixture  # noqa: E402
 from recovery_contract import validate_contract as validate_recovery_contract  # noqa: E402
 from incident_contract import (  # noqa: E402
@@ -78,6 +79,11 @@ class RecoveryObjectiveTests(unittest.TestCase):
                 self.objectives["database"], http_get(fixture.base_url, "/api/ready")
             )
             self.assertEqual(verdict.state, HEALTHY)
+
+
+class RecoveryExerciseTests(unittest.TestCase):
+    def test_impossible_timelines_are_rejected(self) -> None:
+        self.assertEqual(recovery_exercise_self_test(), 0)
 
 
 class IncidentChecklistTests(unittest.TestCase):
