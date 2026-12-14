@@ -11,7 +11,6 @@
 
 (function () {
     var DEBOUNCE_MS = 600;
-    var MAX_ATTACHMENT_BYTES = 1024 * 1024;
     var MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
     var timer = null;
     var restoring = false;
@@ -82,17 +81,15 @@
         persistLocal().then(reportLocal);
     }
 
-    function recipients() {
+    function committedTo() {
         var chips = window.GBRecipientChips;
-        if (chips && typeof chips.valueFor === "function") {
-            return { to: chips.valueFor("to"), cc: chips.valueFor("cc"), bcc: chips.valueFor("bcc") };
-        }
-        return {
-            to: (field("compose-to") || {}).value || "",
-            cc: (field("compose-cc") || {}).value || "",
-            bcc: (field("compose-bcc") || {}).value || ""
-        };
+        if (chips && typeof chips.valueFor === "function") return chips.valueFor("to");
+        return (field("compose-to") || {}).value || "";
     }
+
+    /* #3828 — snapshots keep the editable recipient model in
+     * 02e_drafts_recipients.js: committed chips plus the text still being
+     * typed. The `to`/`cc`/`bcc` fields stay the strict delivery projection. */
 
     function bodyHtml() {
         var body = field("compose-body");
@@ -104,12 +101,16 @@
     }
 
     function snapshot() {
-        var heading = recipients();
+        var draft = window.GBMailDraftRecipients.capture();
+        var heading = window.GBMailDraftRecipients.project(draft);
         var data = {
             accountId: accountId(),
+            // The delivery projection: valid committed chips only. The editable
+            // state below is what a restored draft shows, not what Send uses.
             to: heading.to,
             cc: heading.cc,
             bcc: heading.bcc,
+            recipients: draft,
             subject: (field("compose-subject") || {}).value || "",
             body: bodyHtml(),
             inReplyTo: (field("compose-in-reply-to") || {}).value || "",
@@ -157,9 +158,7 @@
     function apply(data, offerRestore) {
         if (!data) return;
         restoring = true;
-        if (window.GBRecipientChips && typeof window.GBRecipientChips.setValues === "function") {
-            window.GBRecipientChips.setValues({ to: data.to, cc: data.cc, bcc: data.bcc });
-        }
+        window.GBMailDraftRecipients.restore(data);
         var subject = field("compose-subject");
         if (subject) subject.value = data.subject || "";
         var thread = field("compose-in-reply-to");
@@ -204,7 +203,8 @@
     }
 
     function canRestore(data) {
-        return !!data && !!(data.to || data.cc || data.bcc || data.subject || data.body);
+        return !!data && !!(data.subject || data.body ||
+            window.GBMailDraftRecipients.canRestore(data));
     }
 
     function offerUnsentDraft(data) {
@@ -230,7 +230,7 @@
         discarding = false;
         setTimeout(function () {
             if (!canRestore(pendingOffer)) return;
-            var hasIntent = recipients().to || (field("compose-subject") || {}).value || bodyHtml().trim();
+            var hasIntent = committedTo() || (field("compose-subject") || {}).value || bodyHtml().trim();
             if (hasIntent) {
                 offerUnsentDraft(pendingOffer);
                 return;
@@ -303,17 +303,10 @@
 
     function saveOutcome(explicit) {
         var current = form();
-        if (!current) {
-            return Promise.resolve({ localStored: false, serverSaved: false, durable: true });
-        }
-        if (window.GBRecipientChips && typeof window.GBRecipientChips.syncInput === "function") {
-            ["compose-to", "compose-cc", "compose-bcc"].forEach(function (id) {
-                var input = field(id);
-                if (input) window.GBRecipientChips.syncInput(input);
-            });
-        }
-        // An invalid address does not block a draft: Send refuses it, but the
-        // text must still be saved so nothing typed is lost.
+        if (!current) return Promise.resolve({ localStored: false, serverSaved: false, durable: true });
+        // #3828 — do not commit the input before snapshotting. The typed text
+        // belongs to the draft as pending text; normalizing it into a chip is
+        // what dropped it from the valid-only delivery projection.
         return snapshot().then(function (data) {
             var localStored = writeLocal(data);
             var result = { localStored: localStored, serverSaved: false, durable: localStored };
@@ -328,7 +321,11 @@
             return saveServer(data).then(function (saved) {
                 result.serverSaved = true;
                 result.durable = true;
-                if (saved.copied) {
+                if (!localStored && window.GBMailDraftRecipients.hasPending(data)) {
+                    // The server row keeps committed recipients only; without
+                    // the device copy the address being typed has nowhere left.
+                    showLocalFailure();
+                } else if (saved.copied) {
                     status(mailT("mail-draft-saved-copy", "Draft saved as a copy."), "success");
                 } else {
                     status(mailT("mail-draft-saved", "Draft saved"), "success");
@@ -440,7 +437,6 @@
         minimize: minimize,
         discard: discard,
         clear: clear,
-        forget: clear,
         forget: forget,
         open: openServerDraft,
         persist: persistLocal,

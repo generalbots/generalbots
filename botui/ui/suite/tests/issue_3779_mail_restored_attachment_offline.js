@@ -161,6 +161,7 @@ function boot() {
 
     load("mail/modules/01_compose.js", sandbox);
     load("mail/modules/02a_drafts_attachments.js", sandbox);
+    load("mail/modules/02e_drafts_recipients.js", sandbox);
     load("mail/modules/02b_drafts.js", sandbox);
 
     var handlers = doc._listeners.submit || [];

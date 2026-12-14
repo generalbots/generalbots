@@ -122,6 +122,7 @@ function boot(options) {
     };
     ctx.closeCompose = function () { state.closes += 1; };
 
+    load("mail/modules/02e_drafts_recipients.js", sandbox);
     load("mail/modules/02b_drafts.js", sandbox);
 
     function debounce() {
