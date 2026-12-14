@@ -93,3 +93,56 @@
 @media (max-width: 640px) {
   .gb-fr-grid { grid-template-columns: 1fr; }
 }
+
+/* #3824 — the advanced Find and replace panel must keep the query and its
+   preview visible on a phone. The dialog is the one form scroll owner: the
+   backdrop never scrolls, the document is locked while it is open and the
+   title sticks to the top edge. The results list stays a bounded, chained
+   scroller so a long preview cannot push the query above the window.
+   Ordering puts the query, the preview and the actions before the advanced
+   filters, which are reachable by scrolling the dialog, not the page. */
+body:has(.gb-fr-backdrop) { overflow: hidden; }
+.gb-fr-backdrop { overflow: hidden; }
+.gb-fr-dialog {
+  box-sizing: border-box;
+  max-block-size: calc(100vh - 16px);
+  max-block-size: calc(var(--docs-visible-height, 100dvh) - 16px);
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.gb-fr-dialog > * { flex-shrink: 0; }
+.gb-fr-dialog > #gb-fr-title {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+  padding-block: 8px;
+  background: var(--id-surface-solid);
+  box-shadow: 0 1px 0 var(--id-line);
+}
+.gb-fr-dialog > #gb-fr-title::before {
+  content: "";
+  position: absolute;
+  inset-block: -20px 0;
+  inset-inline: -20px;
+  z-index: -1;
+  background: var(--id-surface-solid);
+}
+.gb-fr-dialog :is(input[type="text"], select, button) { min-block-size: 44px; }
+
+@media (max-width: 760px) {
+  .gb-fr-backdrop { padding: 8px; }
+  .gb-fr-dialog > .gb-fr-grid { order: 1; }
+  .gb-fr-dialog > .gb-fr-preview { order: 2; }
+  .gb-fr-dialog > .gb-fr-actions { order: 3; }
+  .gb-fr-dialog > .gb-fr-options { order: 4; }
+  .gb-fr-dialog > .gb-fr-filters { order: 5; }
+  .gb-fr-dialog > .gb-nav-status { order: 6; }
+  .gb-fr-grid { grid-template-columns: 1fr 1fr; }
+  .gb-fr-field input, .gb-fr-field select { inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .gb-fr-btn { padding-block: 8px; min-inline-size: 44px; }
+  .gb-fr-check { min-block-size: 44px; }
+  .gb-fr-preview { max-block-size: clamp(96px, 26vh, 160px); }
+  .gb-fr-preview { max-block-size: clamp(96px, 26dvh, 160px); }
+}
