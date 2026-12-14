@@ -8,7 +8,9 @@
 
 use serde_json::json;
 
-use super::{DemoTransport, OfficeEventStream, OfficeEventsRuntime, ReplayResult};
+use super::{
+    DemoTransport, EventTenantScope, OfficeEventStream, OfficeEventsRuntime, ReplayResult,
+};
 use crate::office::delivery::{DeliveryReceipt, DeliveryTransport};
 use crate::office::event::{DomainEvent, EventContent};
 use crate::office::taxonomy::OfficeEventType;
@@ -338,5 +340,46 @@ fn stream_cursors_are_independent_and_append_only() {
     assert_eq!(
         fast[0].id, "native-2",
         "a returned slice is an owned snapshot"
+    );
+}
+
+#[test]
+fn a_scoped_stream_never_crosses_tenants() {
+    let stream = OfficeEventStream::new();
+    let tenant_a = EventTenantScope::new("org-a", "branch-a").expect("valid tenant A");
+    let tenant_b = EventTenantScope::new("org-b", "branch-b").expect("valid tenant B");
+
+    stream.push_scoped(&tenant_a, envelope("native-a", "event-a"));
+    stream.push_scoped(&tenant_b, envelope("native-b", "event-b"));
+
+    let (a_events, cursor) = stream.since_scoped(0, &tenant_a);
+    assert_eq!(a_events.len(), 1);
+    assert_eq!(a_events[0].event_id, "event-a");
+    assert_eq!(cursor, 2, "the cursor advances over the whole log");
+
+    let (b_events, _) = stream.since_scoped(0, &tenant_b);
+    assert_eq!(b_events.len(), 1);
+    assert_eq!(b_events[0].event_id, "event-b");
+
+    let tenant_c = EventTenantScope::new("org-c", "branch-c").expect("valid unrelated tenant");
+    let (foreign, _) = stream.since_scoped(0, &tenant_c);
+    assert!(foreign.is_empty(), "an unrelated tenant sees nothing");
+
+    // An old cursor cannot be used to replay entries already passed over.
+    let (replayed, _) = stream.since_scoped(cursor, &tenant_a);
+    assert!(replayed.is_empty());
+}
+
+#[test]
+fn an_unscoped_entry_is_invisible_to_scoped_subscribers() {
+    let stream = OfficeEventStream::new();
+    let tenant = EventTenantScope::new("org-a", "branch-a").expect("valid tenant");
+    stream.push(envelope("native-legacy", "event-legacy"));
+
+    assert_eq!(stream.len(), 1);
+    let (visible, _) = stream.since_scoped(0, &tenant);
+    assert!(
+        visible.is_empty(),
+        "a legacy entry has no verified owner and fails closed"
     );
 }
