@@ -174,6 +174,11 @@
         var missing = (data.attachments || []).filter(function (item) {
             return item && item.name && !item.dataUrl;
         });
+        // #3779 — the restored draft replaces the composer's attachment list.
+        // Reset first so a stale selection cannot be mailed with this draft.
+        if (window.GBMailDraftAttachments && typeof window.GBMailDraftAttachments.reset === "function") {
+            window.GBMailDraftAttachments.reset();
+        }
         window.GBMailDraftAttachments.restore(data.attachments);
         restoring = false;
         if (missing.length) {
