@@ -199,6 +199,7 @@ mod tests {
     fn record(opens: Option<i64>, raw: i32) -> TrackingStatusResponse {
         TrackingStatusResponse {
             tracking_id: "3f2504e0-4f89-11d3-9a0c-0305e82c3301".to_string(),
+            account_id: "9c8f2a64-2f43-4f5f-9a4a-2b8f0e1d7c31".to_string(),
             to_email: "ana@example.com".to_string(),
             subject: "Budget".to_string(),
             sent_at: "2026-12-01T10:00:00+00:00".to_string(),
