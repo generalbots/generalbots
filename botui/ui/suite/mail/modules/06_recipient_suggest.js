@@ -8,7 +8,12 @@
  * A response is applied only while it still belongs to the same field, input
  * and account; anything later is dropped, so a slow answer cannot overwrite
  * what the user typed after it. Bcc never asks for suggestions, so a blind
- * copy is not exposed through the picker, activity links or chat. */
+ * copy is not exposed through the picker, activity links or chat.
+ *
+ * #3818 — on a phone the picker lived on <body> while the composer is a modal
+ * <dialog> in the top layer, so taps on a visible suggestion hit the body
+ * underneath. The panel now lives inside the dialog with its own stacking
+ * context and pointer events, 44px rows, and a swallowed dismissing tap. */
 
 (function () {
     var requestId = 0;
@@ -17,6 +22,10 @@
     var items = [];
     var highlighted = -1;
     var viewBound = false;
+    var dismissBound = false;
+    var closeTimer = null;
+    var clickGuard = null, clickGuardTimer = null;
+    var lastPointerPick = 0, TAP_GUARD_MS = 700;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -61,15 +70,22 @@
     }
 
     function ensurePanel() {
-        if (panel && document.body.contains(panel)) return panel;
-        panel = document.createElement("div");
-        panel.id = "compose-recipient-suggestions";
-        panel.className = "recipient-suggestions";
-        panel.setAttribute("role", "listbox");
-        panel.setAttribute("data-i18n-aria-label", "mail-recipient-suggestions");
-        panel.setAttribute("aria-label", mailT("mail-recipient-suggestions", "Recipient suggestions"));
-        panel.style.display = "none";
-        document.body.appendChild(panel);
+        var host = document.getElementById("compose-modal") || document.body;
+        if (!panel) {
+            panel = document.createElement("div");
+            panel.id = "compose-recipient-suggestions";
+            panel.className = "recipient-suggestions";
+            panel.setAttribute("role", "listbox");
+            panel.setAttribute("data-i18n-aria-label", "mail-recipient-suggestions");
+            panel.setAttribute("aria-label", mailT("mail-recipient-suggestions", "Recipient suggestions"));
+            panel.style.display = "none";
+        }
+        if (panel.parentNode !== host) host.appendChild(panel);
+        panel.style.position = "fixed";
+        panel.style.zIndex = "2147483000";
+        panel.style.isolation = "isolate";
+        panel.style.pointerEvents = "auto"; panel.style.touchAction = "manipulation";
+        panel.style.overscrollBehavior = "contain";
         return panel;
     }
 
@@ -77,6 +93,7 @@
         // Every close path must clear the combobox state on the field that
         // owned the list, not only the path that passes the input explicitly.
         var input = clearInput || (context && context.input);
+        if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
         if (panel) {
             panel.style.display = "none";
             panel.replaceChildren();
@@ -90,11 +107,51 @@
         }
     }
 
+    function deferClose(input) {
+        // Leave the list under the finger through pointerup/click; a timeout
+        // close is still "dismiss on selection" and never under-hits the body.
+        if (closeTimer) clearTimeout(closeTimer);
+        closeTimer = setTimeout(function () {
+            closeTimer = null;
+            if (!context || context.input === input) close(input);
+        }, 0);
+    }
+
+    function releaseClickGuard() {
+        if (clickGuardTimer) { clearTimeout(clickGuardTimer); clickGuardTimer = null; }
+        if (clickGuard) { document.removeEventListener("click", clickGuard, true); clickGuard = null; }
+    }
+
+    function guardClick(event) {
+        event.preventDefault();
+        if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+        event.stopPropagation();
+        releaseClickGuard();
+    }
+
+    function swallowNextClick() {
+        releaseClickGuard();
+        clickGuard = guardClick;
+        document.addEventListener("click", clickGuard, true);
+        clickGuardTimer = setTimeout(releaseClickGuard, TAP_GUARD_MS);
+    }
+
     function position(input) {
         var rect = input.getBoundingClientRect();
-        panel.style.left = (window.scrollX + rect.left) + "px";
-        panel.style.top = (window.scrollY + rect.bottom + 4) + "px";
-        panel.style.minWidth = Math.max(rect.width, 240) + "px";
+        var vw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 320;
+        var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 640;
+        var width = Math.min(Math.max(rect.width || 0, 240), Math.max(240, vw - 16));
+        var top = rect.bottom + 4;
+        var spaceBelow = vh - top - 8;
+        var maxHeight = Math.min(280, Math.max(88, spaceBelow));
+        if (spaceBelow < 88 && rect.top > vh / 2) {
+            maxHeight = Math.min(280, Math.max(88, rect.top - 12));
+            top = Math.max(8, rect.top - maxHeight - 4);
+        }
+        panel.style.left = Math.min(Math.max(8, rect.left), Math.max(8, vw - width - 8)) + "px";
+        panel.style.top = top + "px";
+        panel.style.minWidth = width + "px"; panel.style.maxWidth = Math.max(240, vw - 16) + "px";
+        panel.style.maxHeight = maxHeight + "px";
     }
 
     function isCurrent(snapshot) {
@@ -158,9 +215,20 @@
             secondary.appendChild(badge);
             node.appendChild(primary);
             node.appendChild(secondary);
-            node.addEventListener("mousedown", function (event) {
-                event.preventDefault();
-                pick(index);
+            // #3818 — a finger tap must land on the row and stop there. The
+            // row is a 44px touch target with its own pointer events so the
+            // composer underneath can never receive the same press.
+            node.style.minHeight = "44px";
+            node.style.boxSizing = "border-box";
+            node.style.display = "flex";
+            node.style.flexDirection = "column";
+            node.style.justifyContent = "center";
+            node.style.pointerEvents = "auto";
+            node.style.touchAction = "manipulation";
+            // Pointer Events plus a mousedown fallback; the short guard in
+            // pressRow stops the compatibility press from picking twice.
+            ["pointerdown", "mousedown"].forEach(function (type) {
+                node.addEventListener(type, function (event) { pressRow(event, index); });
             });
         });
         items = data;
@@ -186,7 +254,7 @@
         }
     }
 
-    function pick(index) {
+    function pick(index, keepForTap) {
         var item = items[index];
         if (!item || !context) return;
         var input = context.input;
@@ -197,8 +265,20 @@
             parts[parts.length - 1] = " " + item.email;
             input.value = parts.join(",").replace(/^\s+/, "") + ", ";
         }
-        close(input);
+        if (keepForTap) deferClose(input);
+        else close(input);
         input.focus();
+    }
+
+    function pressRow(event, index) {
+        if (!context || !items[index]) return;
+        if (event.type === "mousedown" && (Date.now() - lastPointerPick) < TAP_GUARD_MS) return;
+        if (event.type === "pointerdown") lastPointerPick = Date.now();
+        event.preventDefault();
+        event.stopPropagation();
+        // Swallow the compatibility click that follows this press.
+        swallowNextClick();
+        pick(index, true);
     }
 
     function fetchSuggestions(input) {
@@ -305,6 +385,22 @@
         if (context && panel && panel.style.display !== "none") position(context.input);
     }
 
+    function onOutsidePress(event) {
+        if (!context || !panel || panel.style.display === "none") return;
+        var target = event.target;
+        if (panel.contains(target)) return;
+        if (target === context.input) return;
+        close(context.input);
+    }
+
+    function onEscape(event) {
+        if (event.key !== "Escape") return;
+        if (!context || !panel || panel.style.display === "none") return;
+        event.preventDefault();
+        event.stopPropagation();
+        close(context.input);
+    }
+
     function init() {
         ensurePanel();
         // Bcc is deliberately absent: a blind copy must never reach the picker.
@@ -326,6 +422,14 @@
             // Minimizing or discarding closes the dialog; a list floating over
             // the page would otherwise outlive the field it belongs to.
             modal.addEventListener("close", function () { close(); });
+        }
+        if (!dismissBound) {
+            dismissBound = true;
+            // A tap anywhere outside the list dismisses it; Escape closes it
+            // even when focus has moved away from the recipient field.
+            document.addEventListener("pointerdown", onOutsidePress, true);
+            document.addEventListener("mousedown", onOutsidePress, true);
+            document.addEventListener("keydown", onEscape, true);
         }
         if (!viewBound) {
             viewBound = true;
