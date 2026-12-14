@@ -178,7 +178,6 @@ pub fn get_all_keywords() -> Vec<String> {
         "CLEAR SWITCHERS".to_string(),
         "CLEAR SUGGESTIONS".to_string(),
         "CLEAR TOOLS".to_string(),
-        "CREATE SITE".to_string(),
         "CREATE TASK".to_string(),
         "DETECT".to_string(),
         "USE TOOL".to_string(),
@@ -345,6 +344,10 @@ pub fn get_unavailable_keywords() -> Vec<(&'static str, &'static str)> {
             "SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS()",
         ),
         ("USER FACTS", "GET USER FACTS()"),
+        (
+            "CREATE SITE",
+            "no callable BASIC form; use the Vibe site/project API",
+        ),
         ("USE MCP", "USE TOOL with a {tool}.mcp.json manifest"),
         ("MCP LIST TOOLS", "USE TOOL with a {tool}.mcp.json manifest"),
         ("MCP INVOKE", "USE TOOL with a {tool}.mcp.json manifest"),

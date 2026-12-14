@@ -12,7 +12,7 @@ python3 scripts/gen_basic_reference.py --check     # fail on drift
 python3 scripts/gen_basic_reference.py --report    # inventory only
 ```
 
-Composite keyword registrations: **273** (257 distinct forms) · functions: **276** · rewrite aliases: **43** · compiler directives: **5**
+Composite keyword registrations: **272** (256 distinct forms) · functions: **276** · rewrite aliases: **42** · compiler directives: **5**
 
 ## Table of Contents
 
@@ -38,7 +38,7 @@ Composite keyword registrations: **273** (257 distinct forms) · functions: **27
 
 | Category | Keywords | Functions | Page |
 |---|---|---|---|
-| `agent` | 24 | 10 | [agent](./agent.md) |
+| `agent` | 23 | 10 | [agent](./agent.md) |
 | `ai` | 30 | 11 | [ai](./ai.md) |
 | `botserver` | 1 | 13 | [botserver](./botserver.md) |
 | `control` | 26 | 25 | [control](./control.md) |
@@ -62,7 +62,7 @@ exists and none is needed: `AS`, `BREAK`, `CATCH`, `CONST`, `CONTINUE`, `DO`, `E
 ## Purpose coverage
 
 The purpose column is filled from a `//!` module comment or the `///` doc
-comment of the owning function. Today it covers **17/278**
+comment of the owning function. Today it covers **17/277**
 keywords and **18/276** functions; `—` means the
 source carries no doc comment, not that the keyword is undocumented here.
 
@@ -106,7 +106,6 @@ match (a name that only starts a longer registration).
 | `COUNT` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:46` | `COUNT("probe")` | verified |
 | `CREATE DRAFT` | alias | 4 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `CREATE DRAFT "probe", "probe", "probe", "probe"` | verified |
 | `CREATE FILE` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/create.rs:107` | `CREATE FILE 1 WITH 1` | verified |
-| `CREATE SITE` | syntax | 3 | `feature = "drive"` | `botserver/crates/botbasic_system/src/keywords/create_site/llm_impl/create_site_keyword.rs:8` | `CREATE SITE 1 , 1 , 1` | verified |
 | `CREATE TASK` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `CREATE TASK "probe"` | verified |
 | `DELEGATE TO` | syntax | 1 | `feature = "chat"` | `botserver/crates/botbasic_comms/src/keywords/add_bot/list_bots_keyword.rs:138` | `DELEGATE TO 1` | verified |
 | `DELETE` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:18` | `DELETE 1 , 1` | verified |
@@ -227,6 +226,7 @@ no BASIC form.
 | `BOT REFLECTION` | SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS() | 0 |
 | `BROADCAST TO BOTS` | use `BROADCAST message TO recipients` with an explicit list of recipients; `BOTS` is not a recipient collection, so nothing is delivered | 0 |
 | `CHECK CONSTRAINTS` | constraint checks belong to the validation API; there is no runtime statement with this name | 0 |
+| `CREATE SITE` | no callable BASIC form; use the Vibe site/project API | 0 |
 | `DECIDE` | no BASIC form; decisions run through the AutoTask decide API | 0 |
 | `MCP INVOKE` | USE TOOL with a {tool}.mcp.json manifest | 0 |
 | `MCP LIST TOOLS` | USE TOOL with a {tool}.mcp.json manifest | 0 |

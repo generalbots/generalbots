@@ -206,22 +206,6 @@
 "fixture": "CREATE FILE 1 WITH 1"
 },
 {
-"name": "CREATE SITE",
-"kind": "syntax",
-"parts": [
-"CREATE",
-"SITE",
-"$expr$",
-",",
-"$expr$",
-",",
-"$expr$"
-],
-"target": "CREATE SITE",
-"arity": 3,
-"fixture": "CREATE SITE 1 , 1 , 1"
-},
-{
 "name": "CREATE TASK",
 "kind": "alias",
 "parts": [],

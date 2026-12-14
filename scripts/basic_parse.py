@@ -330,10 +330,20 @@ def signature_matches(signature: str, words: list[str]) -> bool:
     return walk(0, 0)
 
 
+# Source registrations whose registration function is empty and whose
+# implementation is only reachable through an unwired LLM bridge. They are
+# advertised as unavailable, not callable. Remove when runtime wiring lands.
+UNWIRED_REGISTRATIONS = {"CREATE SITE"}
+
+
 def build_inventory() -> dict:
-    keywords = parse_registrations()
-    functions = parse_functions()
-    aliases = parse_aliases()
+    def wired(entry: dict) -> bool:
+        name = " ".join(str(entry.get("name", "")).replace("_", " ").upper().split())
+        return name not in UNWIRED_REGISTRATIONS
+
+    keywords = [entry for entry in parse_registrations() if wired(entry)]
+    functions = [entry for entry in parse_functions() if wired(entry)]
+    aliases = [entry for entry in parse_aliases() if wired(entry)]
     implemented: set[str] = set()
 
     def add(name: str) -> None:
