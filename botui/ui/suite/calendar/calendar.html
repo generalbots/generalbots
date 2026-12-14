@@ -595,6 +595,13 @@
 
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="calendar-loading">Loading calendar…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="calendar-unavailable">Calendar unavailable</span></div>
+<!-- Direct navigation to /suite/calendar/calendar.html skips desktop.html, the
+     only other loader of the suite formatters. gbFormatDate/gbFormatTime live
+     in gb-shared_b.js, so load the same pair in the same order (a then b)
+     before calendar.js uses them; in the desktop shell gb-shared_a skips via
+     its own guard and the helpers are simply re-published. -->
+<script src="/suite/js/gb-shared_a.js"></script>
+<script src="/suite/js/gb-shared_b.js"></script>
 <script src="/suite/calendar/calendar-templates.js?v=2"></script>
 <script src="/suite/calendar/calendar.js?v=7"></script>
 <script src="/suite/calendar/modules/calendar-draw.js?v=3"></script>

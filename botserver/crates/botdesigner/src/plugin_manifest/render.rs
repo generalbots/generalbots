@@ -96,6 +96,8 @@ fn render_runtime_registry(ctx: &ListContext<'_>) -> String {
                 "{error}</li>",
             ),
             name = html_escape(name),
+            // `concat!` disables implicit identifier capture, so name it.
+            error = error,
         ));
     }
     format!(

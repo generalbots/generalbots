@@ -357,6 +357,9 @@
         return token ? { Authorization: 'Bearer ' + token } : {};
     }
 
+    // Direct navigation has no i18n runtime; keep the same fallback contract as the modules.
+    function t(key, fallback) { return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback; }
+
     function eventStatus(status) {
         const grid = document.getElementById('calendar-grid');
         if (!grid) return;
@@ -371,10 +374,10 @@
             const link = document.createElement('a');
             link.href = (window.GB_LOGIN_URL || '/login') +
                 '?redirect=' + encodeURIComponent(window.location.origin + '/calendar');
-            link.textContent = window.gbT('auth-sign-in-to-account', 'Sign in to your General Bots account');
+            link.textContent = t('auth-sign-in-to-account', 'Sign in to your General Bots account');
             notice.appendChild(link);
         } else {
-            notice.textContent = window.gbT('calendar-unavailable', 'Calendar unavailable');
+            notice.textContent = t('calendar-unavailable', 'Calendar unavailable');
         }
         grid.before(notice);
     }
