@@ -16,7 +16,7 @@ use diesel::prelude::*;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::types::{api_error, api_error_db, run_json, user_from_headers, ApiError, RunRow};
+use super::types::{api_error, api_error_db, run_json, ApiError, RunRow};
 
 /// A schedule that has passed validation, ready to be stored or executed.
 #[derive(Debug, Clone)]
@@ -143,23 +143,15 @@ pub(super) fn resume_cadence(
             "error-goal-run-schedule-mode-invalid",
         )
     })?;
-    Cadence::new(
-        mode,
-        interval_seconds,
-        cron,
-        Some(cron_tz),
-    )
-    .map_err(|error| cron_refusal(locale, error))
+    Cadence::new(mode, interval_seconds, cron, Some(cron_tz))
+        .map_err(|error| cron_refusal(locale, error))
 }
 
 /// True when a store error is the `one active run per key result` index.
 pub(super) fn is_unique_violation(error: &diesel::result::Error) -> bool {
     matches!(
         error,
-        diesel::result::Error::DatabaseError(
-            diesel::result::DatabaseErrorKind::UniqueViolation,
-            _
-        )
+        diesel::result::Error::DatabaseError(diesel::result::DatabaseErrorKind::UniqueViolation, _)
     )
 }
 
@@ -173,22 +165,22 @@ mod tests {
 
     #[test]
     fn persisted_schedule_modes_are_strictly_parsed() {
-        assert_eq!(ScheduleMode::parse_label("interval"), Some(ScheduleMode::Interval));
-        assert_eq!(ScheduleMode::parse_label(" cron "), Some(ScheduleMode::Cron));
+        assert_eq!(
+            ScheduleMode::parse_label("interval"),
+            Some(ScheduleMode::Interval)
+        );
+        assert_eq!(
+            ScheduleMode::parse_label(" cron "),
+            Some(ScheduleMode::Cron)
+        );
         assert_eq!(ScheduleMode::parse_label("future-mode"), None);
         assert_eq!(ScheduleMode::parse_label(""), None);
     }
 
     #[test]
     fn an_expression_without_a_mode_is_inferred_as_cron() {
-        let schedule = resolve_schedule(
-            &locale(),
-            None,
-            Some("*/15 * * * *"),
-            Some("UTC"),
-            false,
-        )
-        .expect("a valid expression should infer cron mode");
+        let schedule = resolve_schedule(&locale(), None, Some("*/15 * * * *"), Some("UTC"), false)
+            .expect("a valid expression should infer cron mode");
 
         assert_eq!(schedule.mode, ScheduleMode::Cron);
         assert_eq!(schedule.cron.as_deref(), Some("*/15 * * * *"));
@@ -245,19 +237,16 @@ pub(super) async fn set_schedule(
     Path(id): Path<String>,
     Json(body): Json<ScheduleBody>,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut conn = state
         .conn
         .get()
         .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    let current = super::advance::load_run(&mut conn, &id).map_err(|_| {
-        api_error(
-            &locale,
-            StatusCode::NOT_FOUND,
-            "error-goal-run-not-found",
-        )
-    })?;
+    // #3632 — rebinding a schedule changes what runs in another tenant's name,
+    // so the run must belong to the caller before it is even read.
+    super::authz::authorize_run(&mut conn, &headers, &id, &locale)?;
+    let current = super::advance::load_run(&mut conn, &id)
+        .map_err(|_| api_error(&locale, StatusCode::NOT_FOUND, "error-goal-run-not-found"))?;
     if current.status == "running" {
         return Err(api_error(
             &locale,
@@ -290,9 +279,7 @@ pub(super) async fn set_schedule(
     } else {
         body.cron_tz.clone()
     };
-    let mode_arg = mode_raw
-        .as_deref()
-        .or(Some(current.schedule_mode.as_str()));
+    let mode_arg = mode_raw.as_deref().or(Some(current.schedule_mode.as_str()));
     let schedule = resolve_schedule(
         &locale,
         mode_arg,
@@ -304,11 +291,13 @@ pub(super) async fn set_schedule(
         .interval_seconds
         .map(botanalytics::goals::clamp_interval)
         .unwrap_or_else(|| {
-            u64::try_from(current.interval_seconds).unwrap_or(botanalytics::goals::MIN_INTERVAL_SECS)
+            u64::try_from(current.interval_seconds)
+                .unwrap_or(botanalytics::goals::MIN_INTERVAL_SECS)
         });
-    let max_failures = botanalytics::goals::clamp_max_failures(body.max_failures.unwrap_or_else(
-        || u32::try_from(current.max_failures).unwrap_or(botanalytics::goals::DEFAULT_MAX_FAILURES),
-    ));
+    let max_failures =
+        botanalytics::goals::clamp_max_failures(body.max_failures.unwrap_or_else(|| {
+            u32::try_from(current.max_failures).unwrap_or(botanalytics::goals::DEFAULT_MAX_FAILURES)
+        }));
     let cron = schedule.cron.clone();
     let updated = diesel::sql_query(
         "UPDATE goal_runs \

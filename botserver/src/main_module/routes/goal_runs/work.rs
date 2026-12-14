@@ -97,12 +97,20 @@ impl RunWork for BotRunWork {
             }
         };
         let Some(bound_hash) = context.program_content_hash.as_deref() else {
-            log::warn!("goal run {} refused unbound program '{}'; re-approval required", self.run_id, name.as_str());
+            log::warn!(
+                "goal run {} refused unbound program '{}'; re-approval required",
+                self.run_id,
+                name.as_str()
+            );
             return WorkOutcome::failure("program_stale", String::new());
         };
         // Hash the authored `.bas`, not the generated `.ast` execution form.
         if program_is_stale(bound_hash, &current_source) {
-            log::warn!("goal run {} refused stale program '{}'", self.run_id, name.as_str());
+            log::warn!(
+                "goal run {} refused stale program '{}'",
+                self.run_id,
+                name.as_str()
+            );
             return WorkOutcome::failure("program_stale", String::new());
         }
         run_program(self.state.clone(), context, source).await
@@ -124,7 +132,9 @@ impl RunWork for BotRunWork {
         })
         .await;
         match result {
-            Ok(Ok(value)) => WorkOutcome::success(format!("metric source value: {value}"), Some(value)),
+            Ok(Ok(value)) => {
+                WorkOutcome::success(format!("metric source value: {value}"), Some(value))
+            }
             Ok(Err(code)) => WorkOutcome::failure(&code, String::new()),
             Err(error) => WorkOutcome::failure(
                 REASON_PROGRAM_FAILED,
@@ -267,7 +277,9 @@ async fn private_program_exists(
     let bot = bot_name.to_string();
     let location = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| e.to_string())?;
-        Ok::<_, String>(botbasic_core::utils::bot_drive_location_for(&mut conn, bot_id))
+        Ok::<_, String>(botbasic_core::utils::bot_drive_location_for(
+            &mut conn, bot_id,
+        ))
     })
     .await;
     let Ok(Ok(location)) = location else {
@@ -292,11 +304,7 @@ async fn private_program_exists(
     false
 }
 
-async fn run_program(
-    state: Arc<AppState>,
-    context: ProgramContext,
-    source: String,
-) -> WorkOutcome {
+async fn run_program(state: Arc<AppState>, context: ProgramContext, source: String) -> WorkOutcome {
     let session = botlib::models::UserSession {
         id: Uuid::new_v4(),
         user_id: context.user_id,
@@ -329,7 +337,9 @@ async fn run_program(
     .await;
     match outcome {
         Ok(Ok(output)) => WorkOutcome::success(output, None),
-        Ok(Err(error)) => WorkOutcome::failure(REASON_PROGRAM_FAILED, sanitized(&error.to_string())),
+        Ok(Err(error)) => {
+            WorkOutcome::failure(REASON_PROGRAM_FAILED, sanitized(&error.to_string()))
+        }
         Err(error) => WorkOutcome::failure(
             REASON_PROGRAM_FAILED,
             sanitized(&format!("program task failed: {error}")),
@@ -339,7 +349,10 @@ async fn run_program(
 
 fn program_variables(context: &ProgramContext) -> Vec<(String, String)> {
     let mut variables = vec![
-        ("goal_objective_id".to_string(), context.objective_id.to_string()),
+        (
+            "goal_objective_id".to_string(),
+            context.objective_id.to_string(),
+        ),
         ("goal_bot_id".to_string(), context.bot_id.to_string()),
     ];
     if let Some(key_result) = context.key_result_id {

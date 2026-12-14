@@ -51,12 +51,10 @@ pub(super) fn agent_context(pool: &DbPool, id: &str) -> Option<(f64, f64)> {
 /// update is restricted to demo rows.
 pub(super) fn set_agent_step(pool: &DbPool, id: &str, step: f64) -> Result<(), String> {
     let mut conn = pool.get().map_err(|error| error.to_string())?;
-    diesel::sql_query(
-        "UPDATE goal_runs SET step_value = $2 WHERE id = $1::uuid AND mode = 'demo'",
-    )
-    .bind::<diesel::sql_types::Text, _>(id)
-    .bind::<diesel::sql_types::Double, _>(step)
-    .execute(&mut conn)
-    .map(|_| ())
-    .map_err(|error| error.to_string())
+    diesel::sql_query("UPDATE goal_runs SET step_value = $2 WHERE id = $1::uuid AND mode = 'demo'")
+        .bind::<diesel::sql_types::Text, _>(id)
+        .bind::<diesel::sql_types::Double, _>(step)
+        .execute(&mut conn)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
