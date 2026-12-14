@@ -1,3 +1,4 @@
+mod aggregate;
 mod build;
 mod helpers;
 
@@ -10,9 +11,9 @@ use axum::{
 use botsheet_core::state::SheetState;
 use botsheet_core::types::{PivotRequest, PivotResult, Spreadsheet, Worksheet};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use aggregate::{Aggregation, PivotAggregator};
 use build::build_pivot_worksheet;
 use helpers::{cell_to_number, cell_to_string, collect_field_index, parse_range};
 
@@ -76,6 +77,29 @@ fn resolve_worksheet<'a>(
         }
     }
     Ok((index, worksheet))
+}
+
+/// Serialize one measure's finalized total. `None` (an empty numeric group)
+/// stays `null`, distinct from a measured zero.
+fn measure_value(value: Option<f64>) -> Value {
+    match value {
+        Some(value) => json!(value),
+        None => Value::Null,
+    }
+}
+
+fn measure_values(values: &[Option<f64>]) -> Value {
+    Value::Array(values.iter().copied().map(measure_value).collect())
+}
+
+/// Single-measure totals keep the historical scalar shape; multiple measures
+/// become arrays in request order so unlike units are never added together.
+fn totals_value(values: &[Option<f64>]) -> Value {
+    if values.len() == 1 {
+        measure_value(values[0])
+    } else {
+        measure_values(values)
+    }
 }
 
 pub async fn handle_pivot(
@@ -159,10 +183,32 @@ pub async fn handle_pivot(
         ));
     }
 
-    let mut row_keys: BTreeSet<String> = BTreeSet::new();
-    let mut col_keys: BTreeSet<String> = BTreeSet::new();
-    let mut group_values: std::collections::HashMap<(String, String), Vec<Vec<f64>>> =
-        std::collections::HashMap::new();
+    let mut aggregations = Vec::with_capacity(value_specs.len());
+    for (index, (_, raw_agg)) in value_specs.iter().enumerate() {
+        match Aggregation::parse(raw_agg) {
+            Some(aggregation) => aggregations.push(aggregation),
+            None => {
+                let field = req
+                    .values
+                    .get(index)
+                    .map(|spec| spec.field.as_str())
+                    .unwrap_or("");
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "error": format!(
+                            "Unsupported aggregation '{raw_agg}' for field '{field}'; use SUM, COUNT, AVG, MIN or MAX"
+                        ),
+                        "code": "pivot_unsupported_aggregation",
+                        "field": field,
+                        "agg": raw_agg,
+                    })),
+                ));
+            }
+        }
+    }
+
+    let mut aggregator = PivotAggregator::new(value_specs.len());
 
     for r in (r1 + 1)..=r2 {
         let row_key = if row_cols.is_empty() {
@@ -183,109 +229,49 @@ pub async fn handle_pivot(
                 .collect();
             parts.join("\x00")
         };
-        row_keys.insert(row_key.clone());
-        col_keys.insert(col_key.clone());
 
-        let bucket = group_values
-            .entry((row_key, col_key))
-            .or_insert_with(|| vec![Vec::new(); value_specs.len()]);
-        for (i, (col, _)) in value_specs.iter().enumerate() {
-            if let Some(n) = cell_to_number(worksheet.data.get(&format!("{r},{col}"))) {
-                bucket[i].push(n);
-            }
+        let mut observed: Vec<Option<f64>> = Vec::with_capacity(value_specs.len());
+        for (col, _) in &value_specs {
+            observed.push(cell_to_number(worksheet.data.get(&format!("{r},{col}"))));
         }
+        aggregator.observe(row_key, col_key, &observed);
     }
 
-    let row_keys_v: Vec<String> = row_keys.into_iter().collect();
-    let col_keys_v: Vec<String> = col_keys.into_iter().collect();
-
-    let aggregate = |vals: &[f64], agg: &str| -> Option<f64> {
-        if vals.is_empty() {
-            return None;
-        }
-        match agg {
-            "SUM" => Some(vals.iter().sum()),
-            "AVG" | "AVERAGE" | "MEAN" => {
-                let sum: f64 = vals.iter().sum();
-                Some(sum / vals.len() as f64)
-            }
-            "COUNT" => Some(vals.len() as f64),
-            "MIN" => vals.iter().copied().reduce(f64::min),
-            "MAX" => vals.iter().copied().reduce(f64::max),
-            _ => Some(vals.iter().sum()),
-        }
-    };
+    let aggregated = aggregator.finish(&aggregations);
 
     let mut cells: Map<String, Value> = Map::new();
-    for ((rk, ck), values) in &group_values {
-        for (i, (_, agg)) in value_specs.iter().enumerate() {
-            let agg_value = aggregate(&values[i], agg);
-            let key = format!("{rk}\x00{ck}\x00{i}");
-            if let Some(v) = agg_value {
-                cells.insert(key, json!(v));
-            } else {
-                cells.insert(key, Value::Null);
-            }
+    for ((row_key, col_key), values) in &aggregated.cells {
+        for (index, value) in values.iter().enumerate() {
+            let key = format!("{row_key}\x00{col_key}\x00{index}");
+            cells.insert(key, measure_value(*value));
         }
     }
 
     let mut row_totals: Map<String, Value> = Map::new();
-    let mut col_totals: Map<String, Value> = Map::new();
-    let mut grand_total: f64 = 0.0;
-    for rk in &row_keys_v {
-        let mut sum: f64 = 0.0;
-        let mut any = false;
-        for ck in &col_keys_v {
-            for i in 0..value_specs.len() {
-                let key = format!("{rk}\x00{ck}\x00{i}");
-                if let Some(v) = cells.get(&key).and_then(Value::as_f64) {
-                    sum += v;
-                    any = true;
-                }
-            }
-        }
-        if any {
-            row_totals.insert(rk.clone(), json!(sum));
-            grand_total += sum;
+    for row_key in &aggregated.row_keys {
+        if let Some(values) = aggregated.row_totals.get(row_key) {
+            row_totals.insert(row_key.clone(), totals_value(values));
         }
     }
-    for ck in &col_keys_v {
-        let mut sum: f64 = 0.0;
-        let mut any = false;
-        for rk in &row_keys_v {
-            for i in 0..value_specs.len() {
-                let key = format!("{rk}\x00{ck}\x00{i}");
-                if let Some(v) = cells.get(&key).and_then(Value::as_f64) {
-                    sum += v;
-                    any = true;
-                }
-            }
-        }
-        if any {
-            col_totals.insert(ck.clone(), json!(sum));
+    let mut col_totals: Map<String, Value> = Map::new();
+    for col_key in &aggregated.col_keys {
+        if let Some(values) = aggregated.col_totals.get(col_key) {
+            col_totals.insert(col_key.clone(), totals_value(values));
         }
     }
 
     let result = json!({
-        "rowKeys": row_keys_v,
-        "colKeys": col_keys_v,
+        "rowKeys": &aggregated.row_keys,
+        "colKeys": &aggregated.col_keys,
         "cells": cells,
         "rowTotals": row_totals,
         "colTotals": col_totals,
-        "grandTotal": grand_total,
+        "grandTotal": totals_value(&aggregated.grand_totals),
     });
 
     // Materialize the pivot as a second worksheet so it appears as its own tab
     // in the UI (UAT SHEET-05: "pivot table is created on a second tab").
-    let pivot_ws = build_pivot_worksheet(
-        &row_keys_v,
-        &col_keys_v,
-        &value_specs,
-        &cells,
-        &row_totals,
-        &col_totals,
-        grand_total,
-    );
+    let pivot_ws = build_pivot_worksheet(&aggregated, &value_specs);
     {
         let mut sheet_w = session.sheet.write().await;
         let mut name = "Pivot".to_string();
@@ -331,6 +317,7 @@ pub async fn handle_pivot(
 mod tests {
     use super::*;
     use botsheet_core::types::{Spreadsheet, Worksheet};
+    use serde_json::json;
     use std::collections::HashMap;
 
     fn book(names: &[&str]) -> Spreadsheet {
@@ -394,5 +381,13 @@ mod tests {
         let (_, Json(body)) =
             resolve_worksheet(&sheet, Some(1), Some("Actual")).expect_err("stale source");
         assert_eq!(body["code"], "pivot_source_changed");
+    }
+
+    #[test]
+    fn totals_keep_one_measure_scalar_and_many_measures_separate() {
+        assert_eq!(totals_value(&[Some(110.0)]), json!(110.0));
+        assert_eq!(totals_value(&[None]), Value::Null);
+        assert_eq!(totals_value(&[Some(40.0), Some(162.5)]), json!([40.0, 162.5]));
+        assert_eq!(measure_values(&[Some(10.0), None]), json!([10.0, null]));
     }
 }

@@ -1,4 +1,4 @@
-use serde_json::{Map, Value};
+use super::aggregate::AggregatedPivot;
 
 pub(super) fn cell_str(v: &str) -> crate::types::CellData {
     crate::types::CellData {
@@ -14,35 +14,47 @@ pub(super) fn cell_str(v: &str) -> crate::types::CellData {
     }
 }
 
+fn value_text(value: Option<f64>) -> String {
+    match value {
+        Some(value) => value.to_string(),
+        None => String::new(),
+    }
+}
+
 pub(super) fn build_pivot_worksheet(
-    row_keys_v: &[String],
-    col_keys_v: &[String],
+    aggregated: &AggregatedPivot,
     value_specs: &[(u32, String)],
-    cells: &Map<String, Value>,
-    row_totals: &Map<String, Value>,
-    col_totals: &Map<String, Value>,
-    grand_total: f64,
 ) -> crate::types::Worksheet {
     use std::collections::HashMap;
     let mut data: HashMap<String, crate::types::CellData> = HashMap::new();
+    let measure_count = value_specs.len();
+    let row_keys = &aggregated.row_keys;
+    let col_keys = &aggregated.col_keys;
+    let empty_key = String::new();
+    let ckeys: Vec<&String> = if col_keys.is_empty() {
+        vec![&empty_key]
+    } else {
+        col_keys.iter().collect()
+    };
+
     let mut col = 0u32;
     data.insert(format!("0,{col}"), cell_str("Row"));
     col += 1;
-    if col_keys_v.is_empty() {
-        for (_, agg) in value_specs {
-            data.insert(format!("0,{col}"), cell_str(agg));
+    if col_keys.is_empty() {
+        for (_, aggregation) in value_specs {
+            data.insert(format!("0,{col}"), cell_str(aggregation));
             col += 1;
         }
     } else {
-        for ck in col_keys_v {
-            let label = if ck.is_empty() {
+        for col_key in &ckeys {
+            let label = if col_key.is_empty() {
                 "(blank)".to_string()
             } else {
-                ck.replace('\0', " / ")
+                col_key.replace('\0', " / ")
             };
-            for (_, agg) in value_specs {
-                let head = if value_specs.len() > 1 {
-                    format!("{label} ({agg})")
+            for (_, aggregation) in value_specs {
+                let head = if measure_count > 1 {
+                    format!("{label} ({aggregation})")
                 } else {
                     label.clone()
                 };
@@ -51,61 +63,79 @@ pub(super) fn build_pivot_worksheet(
             }
         }
     }
-    data.insert(format!("0,{col}"), cell_str("Total"));
+    for (measure, (_, aggregation)) in value_specs.iter().enumerate() {
+        let head = if measure_count > 1 {
+            format!("Total ({aggregation})")
+        } else {
+            "Total".to_string()
+        };
+        data.insert(format!("0,{col}"), cell_str(&head));
+        if measure + 1 < measure_count {
+            col += 1;
+        }
+    }
 
-    for (ri, rk) in row_keys_v.iter().enumerate() {
-        let r = (ri + 1) as u32;
-        let rlabel = if rk.is_empty() {
+    for (row_index, row_key) in row_keys.iter().enumerate() {
+        let row = (row_index + 1) as u32;
+        let label = if row_key.is_empty() {
             "(blank)".to_string()
         } else {
-            rk.replace('\0', " / ")
+            row_key.replace('\0', " / ")
         };
-        data.insert(format!("{r},0"), cell_str(&rlabel));
-        let mut c = 1u32;
-        let ckeys: Vec<String> = if col_keys_v.is_empty() {
-            vec![String::new()]
-        } else {
-            col_keys_v.to_vec()
-        };
-        for ck in &ckeys {
-            for i in 0..value_specs.len() {
-                let key = format!("{rk}\x00{ck}\x00{i}");
-                let val = match cells.get(&key).and_then(|v| v.as_f64()) {
-                    Some(n) => n.to_string(),
-                    None => String::new(),
-                };
-                data.insert(format!("{r},{c}"), cell_str(&val));
-                c += 1;
+        data.insert(format!("{row},0"), cell_str(&label));
+
+        let mut column = 1u32;
+        for col_key in &ckeys {
+            let values = aggregated
+                .cells
+                .get(&(row_key.clone(), (*col_key).clone()));
+            for measure in 0..measure_count {
+                let value = values
+                    .and_then(|values| values.get(measure).copied())
+                    .flatten();
+                data.insert(format!("{row},{column}"), cell_str(&value_text(value)));
+                column += 1;
             }
         }
-        let rt = match row_totals.get(rk).and_then(|v| v.as_f64()) {
-            Some(n) => n.to_string(),
-            None => String::new(),
-        };
-        data.insert(format!("{r},{c}"), cell_str(&rt));
-    }
-    let total_row = (row_keys_v.len() + 1) as u32;
-    data.insert(format!("{total_row},0"), cell_str("Total"));
-    let mut c = 1u32;
-    let ckeys: Vec<String> = if col_keys_v.is_empty() {
-        vec![String::new()]
-    } else {
-        col_keys_v.to_vec()
-    };
-    for ck in &ckeys {
-        for _ in 0..value_specs.len() {
-            let ct = match col_totals.get(ck).and_then(|v| v.as_f64()) {
-                Some(n) => n.to_string(),
-                None => String::new(),
-            };
-            data.insert(format!("{total_row},{c}"), cell_str(&ct));
-            c += 1;
+        for measure in 0..measure_count {
+            let value = aggregated
+                .row_totals
+                .get(row_key)
+                .and_then(|values| values.get(measure).copied())
+                .flatten();
+            data.insert(format!("{row},{column}"), cell_str(&value_text(value)));
+            if measure + 1 < measure_count {
+                column += 1;
+            }
         }
     }
-    data.insert(
-        format!("{total_row},{c}"),
-        cell_str(&grand_total.to_string()),
-    );
+
+    let total_row = (row_keys.len() + 1) as u32;
+    data.insert(format!("{total_row},0"), cell_str("Total"));
+    let mut column = 1u32;
+    for col_key in &ckeys {
+        let values = aggregated.col_totals.get(*col_key);
+        for measure in 0..measure_count {
+            let value = values
+                .and_then(|values| values.get(measure).copied())
+                .flatten();
+            data.insert(
+                format!("{total_row},{column}"),
+                cell_str(&value_text(value)),
+            );
+            column += 1;
+        }
+    }
+    for measure in 0..measure_count {
+        let value = aggregated.grand_totals.get(measure).copied().flatten();
+        data.insert(
+            format!("{total_row},{column}"),
+            cell_str(&value_text(value)),
+        );
+        if measure + 1 < measure_count {
+            column += 1;
+        }
+    }
 
     crate::types::Worksheet {
         name: "Pivot".to_string(),
