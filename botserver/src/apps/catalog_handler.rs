@@ -115,7 +115,19 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
             let mut commands: Vec<serde_json::Value> = commands::commands_for_app(id)
                 .iter()
                 .map(|c| {
-                    json!({ "name": c.name, "label": c.label, "summary": c.summary, "derived": false })
+                    // #3785 — a template alone is not a palette action: write
+                    // verbs also carry one for after execution. Only reviewed
+                    // open/list rows expose it so Enter opens the app with the
+                    // chosen record instead of drafting a Chat prompt.
+                    let navigation = commands::palette_navigation(c.name);
+                    json!({
+                        "name": c.name,
+                        "label": c.label,
+                        "summary": c.summary,
+                        "derived": false,
+                        "navigation": navigation,
+                        "deep_link": if navigation { c.deep_link } else { None },
+                    })
                 })
                 .collect();
             commands.extend(app_derived);

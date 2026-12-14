@@ -31,6 +31,13 @@ pub use deep_link_build::*;
 pub use deep_link_params_for_app::*;
 pub use verb_endpoints::*;
 
+/// #3785 — palette rows that must open the target app with the selected record
+/// instead of drafting a Chat prompt. This is an explicit review list: a write
+/// verb never qualifies, even when it declares a destination template.
+pub fn palette_navigation(name: &str) -> bool {
+    matches!(name, "docs.open" | "sheet.open")
+}
+
 /// #2501/#2503 — Office `events` and `approvals` ship as UI-only preview apps:
 /// their REST surfaces (`/api/events/*`, `/api/approvals/*`) are authenticated
 /// but are absent from `endpoint_inventory::all_routes()`, so `api.exec` cannot
