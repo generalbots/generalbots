@@ -1,4 +1,4 @@
-use super::validation::*;
+use self::validation::*;
 use super::*;
 
 mod detection;

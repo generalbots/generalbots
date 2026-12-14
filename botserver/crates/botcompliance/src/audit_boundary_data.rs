@@ -2,7 +2,7 @@
 //!
 //! Split from `audit_boundary.rs` so each file stays under the 450-line limit.
 
-use super::{responsibility, AuditBoundary, BoundaryStatus, Responsibility, ResponsibilityParty};
+use super::{responsibility, AuditBoundary, BoundaryStatus, ResponsibilityParty};
 
 pub(super) const VERSION_SOURCE: &str =
     "Cargo.toml workspace version and the release MANIFEST.json";

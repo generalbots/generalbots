@@ -1,4 +1,5 @@
 use super::*;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Ordered stages of a tabletop exercise.

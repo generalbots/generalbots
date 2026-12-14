@@ -214,7 +214,7 @@ impl RetentionEnforcer {
                         id: exception_id.clone(),
                         class: record.class,
                         failed_surface: surface,
-                        message,
+                        message: message.clone(),
                         raised_at: now,
                         review: None,
                     });

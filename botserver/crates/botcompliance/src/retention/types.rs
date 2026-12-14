@@ -243,7 +243,7 @@ impl LegalHold {
         self.released_at.is_none()
     }
 
-    fn covers(&self, class: InformationClass, record_id: &str) -> bool {
+    pub(crate) fn covers(&self, class: InformationClass, record_id: &str) -> bool {
         self.is_active()
             && self.class == class
             && self
