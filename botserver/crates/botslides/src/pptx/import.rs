@@ -4,12 +4,17 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
+use crate::ooxml::plan::{extent_px, EMU_PER_PX};
 use crate::ooxml::{paragraph_texts, shape_blocks};
 use crate::types::{
     ElementContent, ElementStyle, Presentation, Slide, SlideBackground, SlideElement,
 };
 
-const PX_TO_EMU: f64 = 12_700.0; // 914400 / 72
+/// Default room for a text frame whose authored extent cannot hold type. These
+/// are defaults for text only: every other shape keeps the size the package
+/// states (#3812).
+pub(super) const TEXT_MIN_WIDTH_PX: f64 = 100.0;
+pub(super) const TEXT_MIN_HEIGHT_PX: f64 = 40.0;
 
 /// Parse a `.pptx` into the internal model (text boxes, shapes and images).
 ///
@@ -136,8 +141,8 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
             element_type: "text".to_string(),
             x,
             y,
-            width: w.max(100.0),
-            height: h.max(40.0),
+            width: w.max(TEXT_MIN_WIDTH_PX),
+            height: h.max(TEXT_MIN_HEIGHT_PX),
             rotation: 0.0,
             content: ElementContent {
                 text: Some(text),
@@ -161,8 +166,11 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
         element_type: "shape".to_string(),
         x,
         y,
-        width: w.max(20.0),
-        height: h.max(20.0),
+        // #3812 — the authored frame, never a pointer-sized minimum: a 4.8 px
+        // accent keeps its 45 720 EMU, and only a zero extent becomes a
+        // hairline so a rule still paints.
+        width: w,
+        height: h,
         rotation: 0.0,
         content: ElementContent {
             shape_type: Some("rectangle".to_string()),
@@ -207,28 +215,38 @@ fn style_name(italic: bool) -> String {
     }
 }
 
+/// The authored frame of one shape, in editor pixels (#3812).
+///
+/// A missing `a:off`/`a:ext` keeps the editor default (the package states no
+/// geometry); an extent that is present is converted from its true EMU and
+/// only a zero one is lifted to [`crate::ooxml::plan::MIN_EXTENT_PX`] so a rule
+/// still paints.
 fn parse_xfrm(sp_xml: &str) -> (f64, f64, f64, f64) {
     let mut x = 0.0;
     let mut y = 0.0;
     let mut w = 400.0;
     let mut h = 100.0;
     if let Some(off_start) = sp_xml.find("<a:off ") {
-        if let Some(x_attr) = attr_value(&sp_xml[off_start..], "x") {
-            x = x_attr.parse::<f64>().unwrap_or(0.0) / PX_TO_EMU;
+        if let Some(value) = attr_value(&sp_xml[off_start..], "x").and_then(|v| parse_emu(&v)) {
+            x = value as f64 / EMU_PER_PX;
         }
-        if let Some(y_attr) = attr_value(&sp_xml[off_start..], "y") {
-            y = y_attr.parse::<f64>().unwrap_or(0.0) / PX_TO_EMU;
+        if let Some(value) = attr_value(&sp_xml[off_start..], "y").and_then(|v| parse_emu(&v)) {
+            y = value as f64 / EMU_PER_PX;
         }
     }
     if let Some(ext_start) = sp_xml.find("<a:ext ") {
-        if let Some(cx) = attr_value(&sp_xml[ext_start..], "cx") {
-            w = cx.parse::<f64>().unwrap_or(0.0) / PX_TO_EMU;
+        if let Some(value) = attr_value(&sp_xml[ext_start..], "cx").and_then(|v| parse_emu(&v)) {
+            w = extent_px(value);
         }
-        if let Some(cy) = attr_value(&sp_xml[ext_start..], "cy") {
-            h = cy.parse::<f64>().unwrap_or(0.0) / PX_TO_EMU;
+        if let Some(value) = attr_value(&sp_xml[ext_start..], "cy").and_then(|v| parse_emu(&v)) {
+            h = extent_px(value);
         }
     }
     (x, y, w, h)
+}
+
+fn parse_emu(value: &str) -> Option<i64> {
+    value.trim().parse::<i64>().ok()
 }
 
 fn attr_value(tag: &str, attr: &str) -> Option<String> {
@@ -322,8 +340,9 @@ fn parse_pic_element(
         element_type: "image".to_string(),
         x,
         y,
-        width: w.max(20.0),
-        height: h.max(20.0),
+        // #3812 — an icon or hairline image keeps its authored extent too.
+        width: w,
+        height: h,
         rotation: 0.0,
         content: ElementContent {
             src: Some(src),

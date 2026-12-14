@@ -58,6 +58,10 @@ mod structure_tests;
 mod notes_create_tests;
 
 #[cfg(test)]
+#[path = "import_tests.rs"]
+mod import_tests;
+
+#[cfg(test)]
 #[path = "test_support.rs"]
 mod test_support;
 

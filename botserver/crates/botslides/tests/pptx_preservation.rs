@@ -387,3 +387,36 @@ fn an_edit_of_an_imported_deck_patches_one_slide() {
         "the edit must reach the slide XML"
     );
 }
+
+/// #3812 — the 4.8 CSS px accent rules of the nutrition deck are 45 720 EMU
+/// tall. Import must keep that extent; the old pointer-sized floor turned each
+/// of them into a 20 px block. Slide 3 holds four of them (Rectangles 6, 11,
+/// 16 and 21), all 566 928 EMU wide.
+#[test]
+fn the_nutrition_deck_keeps_its_thin_accent_rules() {
+    let Some(original) = fixture() else {
+        return; // fixture is optional in a trimmed checkout
+    };
+    let imported = load_pptx(&original).expect("import must parse");
+    let slide = imported.slides.get(2).expect("the deck has a third slide");
+
+    let expected = 45_720.0 / 12_700.0;
+    let mut rules = 0;
+    for element in &slide.elements {
+        if (element.width * 12_700.0 - 566_928.0).abs() >= 1.0 {
+            continue;
+        }
+        rules += 1;
+        assert!(
+            (element.height - expected).abs() <= 0.5,
+            "the 4.8 px accent must keep its source EMU: got {} px, expected {expected} px",
+            element.height
+        );
+        assert!(
+            element.height < 20.0,
+            "the old 20 px minimum must not be applied, got {} px",
+            element.height
+        );
+    }
+    assert_eq!(rules, 4, "slide 3 holds four 4.8 px accent rules");
+}

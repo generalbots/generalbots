@@ -12,15 +12,16 @@
 
 use crate::ooxml::format::diff;
 use crate::ooxml::paragraphs::plan_shape;
-use crate::ooxml::plan::{GeometryPx, ShapeInsert, ShapePatch, ShapeStructure};
+use crate::ooxml::plan::{
+    extent_px, GeometryPx, ShapeInsert, ShapePatch, ShapeStructure, EMU_PER_PX,
+};
 use crate::ooxml::scan::Shape;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::align_entries;
+use super::import::{TEXT_MIN_HEIGHT_PX, TEXT_MIN_WIDTH_PX};
 use super::model::{ModelShape, ModelSlide};
 use super::source::SourceSlide;
-
-const PX_TO_EMU: f64 = 12_700.0; // 914400 / 72
 
 /// The in-place patches and the structural edits of one slide's shapes.
 #[derive(Debug, Default, PartialEq)]
@@ -198,16 +199,19 @@ fn moved_geometry(
     Some(Some(model_shape.rect))
 }
 
-/// The rectangle as import reports it, including its minimum-size clamps, so
-/// an untouched deck is never seen as a resized one.
+/// The rectangle as import reports it, so an untouched deck is never seen as a
+/// resized one. Text keeps the importer's default room; every other shape keeps
+/// its authored extent, with only a zero one lifted to a hairline (#3812).
 fn model_rect(shape: &Shape) -> Option<GeometryPx> {
     let geometry = shape.geometry.as_ref()?;
     let (x, y, cx, cy) = geometry.emu;
-    let px = |value: i64| value as f64 / PX_TO_EMU;
     let (width, height) = if shape.text_shape {
-        (px(cx).max(100.0), px(cy).max(40.0))
+        (
+            px(cx).max(TEXT_MIN_WIDTH_PX),
+            px(cy).max(TEXT_MIN_HEIGHT_PX),
+        )
     } else {
-        (px(cx).max(20.0), px(cy).max(20.0))
+        (extent_px(cx), extent_px(cy))
     };
     Some(GeometryPx {
         x: px(x),
@@ -215,6 +219,10 @@ fn model_rect(shape: &Shape) -> Option<GeometryPx> {
         width,
         height,
     })
+}
+
+fn px(value: i64) -> f64 {
+    value as f64 / EMU_PER_PX
 }
 
 /// The alignment key of a package shape: its visible paragraphs.

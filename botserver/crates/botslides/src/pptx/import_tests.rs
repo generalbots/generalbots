@@ -1,0 +1,132 @@
+//! #3812 — a thin divider keeps the extent the deck author set. Import used to
+//! floor every non-text frame to 20×20 px, so the 4.8 px accent rules of the
+//! nutrition deck became 20 px blocks and every hairline rule grew into a bar.
+//!
+//! The fixtures state their height in the deck's own unit: 9 525 EMU per CSS
+//! pixel is what the issue reports. The model converts the same EMU at 12 700
+//! EMU per editor pixel, so the assertion compares the imported extent against
+//! `source_emu / 12 700` within half an editor pixel.
+
+use super::test_support::{full_deck, part};
+use super::{export_to_pptx, load_pptx, model_slides, preserve_pptx, PreservedPptx, SourceTexts};
+use crate::ooxml::plan::{EMU_PER_PX, MIN_EXTENT_PX};
+use crate::ooxml::load_pptx_preserving;
+
+/// 914 400 EMU per inch / 96 CSS px — the scale the issue measures at.
+const EMU_PER_CSS_PX: f64 = 9_525.0;
+/// The import compared against the source: half an editor pixel (the same
+/// tolerance `GeometryPx::differs_from` uses).
+const TOLERANCE_PX: f64 = 0.5;
+/// Width of every fixture rule, 360 editor px.
+const RULE_WIDTH_EMU: i64 = 4_572_000;
+
+/// One flat rule — a rectangle with no text, which is what the accent bars of
+/// the report are. A zero `cy` is authored by decks that draw a line with a
+/// filled frame instead of a connector.
+fn rule(cy_emu: i64) -> String {
+    format!(
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Divider\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>\
+         <p:spPr><a:xfrm><a:off x=\"952500\" y=\"1905000\"/><a:ext cx=\"{RULE_WIDTH_EMU}\" cy=\"{cy_emu}\"/></a:xfrm>\
+         <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>\
+         <a:solidFill><a:srgbClr val=\"cccccc\"/></a:solidFill></p:spPr>\
+         <p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
+    )
+}
+
+fn emu_of(css_px: f64) -> i64 {
+    (css_px * EMU_PER_CSS_PX).round() as i64
+}
+
+#[test]
+fn thin_rules_keep_their_authored_emu() {
+    let cases = [
+        ("4.8px accent", 4.8_f64),
+        ("1px rule", 1.0),
+        ("0px rule", 0.0),
+    ];
+    let bodies: Vec<String> = cases.iter().map(|(_, px)| rule(emu_of(*px))).collect();
+    let body_refs: Vec<&str> = bodies.iter().map(String::as_str).collect();
+    let deck = full_deck(&body_refs, &[None, None, None]);
+
+    let imported = load_pptx(&deck).expect("import must parse");
+    assert_eq!(imported.slides.len(), 3, "one rule per slide");
+
+    for ((label, css_px), slide) in cases.iter().zip(imported.slides.iter()) {
+        let element = slide.elements.first().expect("each slide holds its rule");
+        assert_eq!(element.element_type, "shape");
+
+        let source_emu = emu_of(*css_px);
+        let expected_px = source_emu as f64 / EMU_PER_PX;
+        assert!(
+            (element.height - expected_px).abs() <= TOLERANCE_PX,
+            "the {label} ({css_px} px = {source_emu} EMU) must keep its extent: \
+             imported {} px, expected {expected_px} px",
+            element.height
+        );
+        assert!(
+            (element.height * EMU_PER_PX - source_emu as f64).abs()
+                <= TOLERANCE_PX * EMU_PER_PX,
+            "the {label} must preserve its source EMU within half an editor pixel"
+        );
+        assert!(
+            element.height < 20.0,
+            "the {label} must not be floored to the old 20 px minimum, got {} px",
+            element.height
+        );
+        assert!(
+            (element.width - RULE_WIDTH_EMU as f64 / EMU_PER_PX).abs() <= TOLERANCE_PX,
+            "the width must stay the authored width, got {} px",
+            element.width
+        );
+    }
+}
+
+#[test]
+fn a_zero_height_rule_still_exports_a_paintable_line() {
+    let deck = full_deck(&[rule(0).as_str()], &[None]);
+    let imported = load_pptx(&deck).expect("import must parse");
+    let element = imported.slides[0]
+        .elements
+        .first()
+        .expect("the slide holds its rule");
+    assert!(
+        element.height > 0.0,
+        "a zero-area rule must stay paintable as a line"
+    );
+    assert!(
+        element.height <= MIN_EXTENT_PX,
+        "the lift is the hairline minimum, got {} px",
+        element.height
+    );
+
+    let exported = export_to_pptx(&imported).expect("export must build a package");
+    let slide = part(&exported, "ppt/slides/slide1.xml");
+    let cy = (MIN_EXTENT_PX * EMU_PER_PX).round() as i64;
+    let needle = format!("cy=\"{cy}\"");
+    assert!(
+        slide.contains(needle.as_str()),
+        "the exported zero-area rule must carry a nonzero extent, got: {slide}"
+    );
+}
+
+/// The preserve path projects the same rectangle the importer reports, so an
+/// untouched deck with a thin (or zero-height) rule must never be seen as
+/// resized and rewritten.
+#[test]
+fn an_untouched_thin_rule_saves_without_a_rebuild() {
+    let body = format!("{}{}", rule(emu_of(4.8)), rule(0));
+    let original = full_deck(&[body.as_str()], &[None]);
+    let parsed = load_pptx_preserving(&original).expect("fixture must parse");
+    let source = SourceTexts::of(&parsed);
+    let imported = load_pptx(&original).expect("import must parse");
+    let model = model_slides(&imported);
+    assert_eq!(model[0].shapes.len(), 2, "both rules reach the model");
+
+    match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, original, "an untouched rule keeps its bytes");
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+        }
+        other => panic!("an untouched thin rule must not be rewritten: {other:?}"),
+    }
+}
