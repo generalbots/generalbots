@@ -1,8 +1,10 @@
 use super::*;
 
 pub(super) mod local_admin;
+mod resolve_organization;
 mod resolve_role;
 
+use resolve_organization::resolve_login_organization;
 use resolve_role::resolve_login_roles;
 
 pub async fn login(
@@ -291,6 +293,11 @@ pub async fn login(
             // Every Zitadel-authenticated user used to become an admin here,
             // which short-circuited the entire RBAC matrix.
             let roles = resolve_login_roles(&state, &user_id_str, &req.email);
+            // An opaque `gb_*` suite token has no signed claims, so the session
+            // cache is the only place its tenant can live. Cloud SSO sessions
+            // already carry the `org_id` claim; a direct directory login must
+            // carry the same scope or every org-scoped API falls back to nil.
+            let organization_id = resolve_login_organization(&state, &user_id_str, &req.email);
             let session_user = SessionUserData {
                 user_id: user_id_str.clone(),
                 email: req.email.clone(),
@@ -298,7 +305,7 @@ pub async fn login(
                 first_name: None,
                 last_name: None,
                 display_name: Some(req.email.split('@').next().unwrap_or("User").to_string()),
-                organization_id: None,
+                organization_id,
                 roles,
                 bucket: None,
                 created_at: chrono::Utc::now().timestamp(),
@@ -358,7 +365,10 @@ pub async fn login(
             first_name: None,
             last_name: None,
             display_name: Some(req.email.split('@').next().unwrap_or("Admin").to_string()),
-            organization_id: None,
+            // Same rule as the directory path: only an unambiguous membership
+            // is adopted, so a local administrator bound to one org keeps its
+            // tenant scope instead of silently falling back to nil.
+            organization_id: resolve_login_organization(&state, &user_id, &req.email),
             roles: vec!["admin".to_string()],
             bucket: None,
             created_at: chrono::Utc::now().timestamp(),
