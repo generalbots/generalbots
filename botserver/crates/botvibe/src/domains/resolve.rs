@@ -32,6 +32,17 @@ ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS tls_status VARCHAR(20) NOT 
 ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS tls_error TEXT;
 ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS access VARCHAR(16) NOT NULL DEFAULT 'public';
 ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS allowed_emails TEXT;
+
+-- #3641 — bindings created before org/branch were populated have the nil
+-- sentinel. Forward-auth now fails closed for them, so backfill from the
+-- project they belong to. Idempotent and safe to run on every startup.
+UPDATE project_domains AS d
+SET org_id = p.org_id,
+    branch_id = p.branch_id
+FROM vibe_projects AS p
+WHERE d.project_id = p.id
+  AND (d.org_id = '00000000-0000-0000-0000-000000000000'
+       OR d.branch_id = '00000000-0000-0000-0000-000000000000');
 ";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
