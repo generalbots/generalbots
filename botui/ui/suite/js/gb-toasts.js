@@ -35,6 +35,7 @@ const GBToasts = (() => {
   let centerKeyHandler = null;
   let initialized = false;
   const recent = new Map();
+  const recentAnnouncements = new Map();
   const announceQueue = [];
   let announceBusy = false;
   const STYLE_ID = "gb-toast-shared-style";
@@ -93,7 +94,18 @@ const GBToasts = (() => {
   function announce(text, kind) {
     var regions = ensureAnnouncers();
     if (!regions || !text) return false;
-    announceQueue.push({ text: String(text), kind: kind === "error" ? "error" : "info" });
+    var label = String(text);
+    var entryKind = kind === "error" ? "error" : "info";
+    var key = entryKind + "\u0001" + label;
+    var now = Date.now();
+    recentAnnouncements.forEach(function (ts, entry) {
+      if (now - ts > DEDUPE_MS) recentAnnouncements.delete(entry);
+    });
+    // The same message must not be written to the live region twice in a row;
+    // callers that want a repeat still get one visible toast via show().
+    if (recentAnnouncements.has(key)) return false;
+    recentAnnouncements.set(key, now);
+    announceQueue.push({ text: label, kind: entryKind });
     if (!announceBusy) pumpAnnouncements(regions);
     return true;
   }
@@ -222,15 +234,30 @@ const GBToasts = (() => {
     const retryBtn = toast.querySelector(".gb-toast-retry");
     if (retryBtn && retry) {
       retryBtn.addEventListener("click", function () {
+        if (retryBtn.disabled) return;
         retryBtn.disabled = true;
-        var outcome = retry();
-        Promise.resolve(outcome).then(function (ok) {
-          if (ok === false) { retryBtn.disabled = false; return; }
-          dismiss(toast);
-        }).catch(function (error) {
+        retryBtn.setAttribute("aria-busy", "true");
+        var release = function (error) {
+          if (error) {
+            window.gbLogError ? gbLogError(error, "retry toast") : console.error("retry toast", error);
+          }
+          // A rejected attempt stays recoverable: the toast remains, the
+          // button is usable again and no aria-busy flag is left behind.
           retryBtn.disabled = false;
-          window.gbLogError ? gbLogError(error, "retry toast") : console.error("retry toast", error);
-        });
+          retryBtn.removeAttribute("aria-busy");
+        };
+        var outcome;
+        try {
+          outcome = retry();
+        } catch (error) {
+          release(error);
+          return;
+        }
+        Promise.resolve(outcome).then(function (ok) {
+          if (ok === false) { release(null); return; }
+          retryBtn.removeAttribute("aria-busy");
+          dismiss(toast);
+        }).catch(release);
       });
     }
     if (!persistent) setTimeout(() => dismiss(toast), 6000);

@@ -80,6 +80,12 @@ var GBModal = window.GBModal || (function () {
   function settle(dialog, result) {
     if (!dialog || dialog.settled) return;
     dialog.settled = true;
+    // While the promise settles the dialog is pending: both actions are
+    // disabled so a second click/Enter cannot submit twice, and the dialog
+    // reports busy to assistive technology until it leaves the DOM.
+    if (dialog.root) dialog.root.setAttribute("aria-busy", "true");
+    if (dialog.acceptBtn) dialog.acceptBtn.disabled = true;
+    if (dialog.cancelBtn) dialog.cancelBtn.disabled = true;
     if (dialog.backdrop && dialog.backdrop.parentNode) dialog.backdrop.parentNode.removeChild(dialog.backdrop);
     document.removeEventListener("keydown", dialog.onKeydown, true);
     if (activeDialog === dialog) activeDialog = null;
@@ -115,6 +121,7 @@ var GBModal = window.GBModal || (function () {
       value = String(value == null ? "" : value).trim();
       return settle(dialog, value ? value : null);
     }
+    if (dialog.kind === "alert") return settle(dialog, undefined);
     return settle(dialog, true);
   }
 
