@@ -113,6 +113,14 @@
   color: var(--id-text);
 }
 
+.gb-tr-compose-form,
+.gb-tr-review-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  min-width: 0;
+}
+
 .gb-tr-panel label {
   font-size: var(--id-text-sm);
   color: var(--id-text);

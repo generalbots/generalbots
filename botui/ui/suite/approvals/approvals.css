@@ -51,6 +51,8 @@
 .gb-appr-panel h2 { margin: 0 0 10px; font-size: var(--id-text-md); }
 .gb-appr-panel h3 { margin: 14px 0 8px; font-size: var(--id-text-xs); }
 .gb-appr-panel form { display: flex; flex-direction: column; gap: 6px; }
+.gb-appr-form-body { display: flex; flex-direction: column; gap: 6px; }
+.gb-appr-form-footer { display: flex; gap: 8px; }
 .gb-appr-panel label { font-size: var(--text-2xs); opacity: 0.8; }
 .gb-appr-panel input,
 .gb-appr-panel textarea,

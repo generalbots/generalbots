@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/review-queue.css" />
 <link rel="stylesheet" href="/suite/approvals/approvals.css" />
+<link rel="stylesheet" href="/suite/css/compact-forms.css?v=1" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <div class="gb-app gb-approvals" data-gb-app="approvals">
   <header class="gb-appr-header">
@@ -20,25 +21,29 @@
     <section class="gb-appr-panel" aria-labelledby="apprCreateHeading">
       <h2 id="apprCreateHeading" data-i18n="approvals-section-create"></h2>
       <form id="apprForm" autocomplete="off">
-        <label for="apprDocId" data-i18n="approvals-field-doc-id"></label>
-        <input id="apprDocId" type="text" required />
-        <label for="apprDocTitle" data-i18n="approvals-field-title"></label>
-        <input id="apprDocTitle" type="text" />
-        <label for="apprDocClass" data-i18n="approvals-field-class"></label>
-        <input id="apprDocClass" type="text" />
-        <label for="apprOwner" data-i18n="approvals-field-owner"></label>
-        <input id="apprOwner" type="text" required />
-        <label for="apprContent" data-i18n="approvals-field-content"></label>
-        <textarea id="apprContent" rows="3" required></textarea>
-        <label for="apprReviewers" data-i18n="approvals-field-reviewers"></label>
-        <input id="apprReviewers" type="text" />
-        <label for="apprCfo" data-i18n="approvals-field-cfo"></label>
-        <input id="apprCfo" type="text" />
-        <label for="apprSigner" data-i18n="approvals-field-signer"></label>
-        <input id="apprSigner" type="text" />
-        <label for="apprSla" data-i18n="approvals-field-sla"></label>
-        <input id="apprSla" type="number" min="1" />
-        <button type="submit" class="gb-appr-btn gb-appr-btn-primary" id="apprCreate" data-i18n="approvals-action-create"></button>
+        <div class="gb-appr-form-body">
+          <label for="apprDocId" data-i18n="approvals-field-doc-id"></label>
+          <input id="apprDocId" type="text" required />
+          <label for="apprDocTitle" data-i18n="approvals-field-title"></label>
+          <input id="apprDocTitle" type="text" />
+          <label for="apprDocClass" data-i18n="approvals-field-class"></label>
+          <input id="apprDocClass" type="text" />
+          <label for="apprOwner" data-i18n="approvals-field-owner"></label>
+          <input id="apprOwner" type="text" required />
+          <label for="apprContent" data-i18n="approvals-field-content"></label>
+          <textarea id="apprContent" rows="3" required></textarea>
+          <label for="apprReviewers" data-i18n="approvals-field-reviewers"></label>
+          <input id="apprReviewers" type="text" />
+          <label for="apprCfo" data-i18n="approvals-field-cfo"></label>
+          <input id="apprCfo" type="text" />
+          <label for="apprSigner" data-i18n="approvals-field-signer"></label>
+          <input id="apprSigner" type="text" />
+          <label for="apprSla" data-i18n="approvals-field-sla"></label>
+          <input id="apprSla" type="number" min="1" />
+        </div>
+        <div class="gb-appr-form-footer">
+          <button type="submit" class="gb-appr-btn gb-appr-btn-primary" id="apprCreate" data-i18n="approvals-action-create"></button>
+        </div>
       </form>
     </section>
 

@@ -1,0 +1,286 @@
+/* =============================================================================
+   #3750 — compact form contract for Approvals and Translation.
+
+   On a phone (or a narrow desktop window) each app owns a definite height:
+   its header and live status stay at natural height, the composed layout is
+   the one vertical scroll owner, and the primary action sits in a sticky
+   footer. The footer reserves its own block space, so fields are never hidden
+   underneath it when the form is scrolled to the end.
+
+   Desktop composition is untouched: every rule below is scoped to
+   `.gb-window-narrow` or the <=640px viewport used by the phone shell.
+   ============================================================================= */
+
+:is(.gb-approvals, .gb-translation) {
+  --gb-compact-action-min: 44px;
+  --gb-compact-footer-space: 64px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Narrow desktop window (390px pane inside a wide workspace).        *
+ * ------------------------------------------------------------------ */
+
+.gb-window-narrow :is(.gb-approvals, .gb-translation) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  padding: var(--id-space-3);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.gb-window-narrow
+  :is(.gb-approvals, .gb-translation) > :is(header, .gb-appr-status, .gb-tr-status) {
+  flex: 0 0 auto;
+}
+
+.gb-window-narrow :is(.gb-appr-layout, .gb-tr-layout) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-block-end: var(--gb-compact-footer-space);
+}
+
+.gb-window-narrow :is(.gb-appr-panel, .gb-tr-panel) {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.gb-window-narrow .gb-appr-panel form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.gb-window-narrow .gb-appr-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  min-height: 0;
+  padding-block-end: var(--gb-compact-footer-space);
+}
+
+.gb-window-narrow :is(.gb-appr-form-footer, .gb-tr-start-footer) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--id-space-2);
+  margin: 0 calc(-1 * var(--id-space-3)) calc(-1 * var(--id-space-3));
+  padding: var(--id-space-2) var(--id-space-3)
+    calc(var(--id-space-3) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--id-stroke) solid var(--id-line);
+  background: var(--id-surface-solid);
+}
+
+.gb-window-narrow .gb-tr-start {
+  margin-top: 0;
+}
+
+.gb-window-narrow .gb-tr-review-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: calc(-1 * var(--id-space-3)) calc(-1 * var(--id-space-3)) 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  border-bottom: var(--id-stroke) solid var(--id-line);
+  background: var(--id-surface-solid);
+}
+
+.gb-window-narrow .gb-tr-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 calc(-1 * var(--id-space-3)) calc(-1 * var(--id-space-3));
+  padding: var(--id-space-2) var(--id-space-3)
+    calc(var(--id-space-3) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--id-stroke) solid var(--id-line);
+  background: var(--id-surface-solid);
+}
+
+/* The Start and Approve footers end a form wrapper with sibling content after
+   it (drafts, versions). They extend sideways but not over that next block. */
+.gb-window-narrow .gb-tr-start-footer,
+.gb-window-narrow .gb-tr-footer {
+  margin-block-end: 0;
+}
+
+/* A review list, glossary picker or diff used to be a second scroller with a
+   fixed max-height. In compact mode the layout scrolls, so those children keep
+   their natural height and never trap the gesture. */
+.gb-window-narrow
+  :is(.gb-tr-segments, .gb-tr-checks, .gb-tr-drafts, .gb-appr-rev-diff,
+      .gb-appr-rev-preview) {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+
+.gb-window-narrow
+  :is(.gb-approvals, .gb-translation)
+  :is(button, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+      select, textarea, summary) {
+  min-height: var(--gb-compact-action-min);
+}
+
+.gb-window-narrow :is(.gb-approvals, .gb-translation) :is(button, select) {
+  min-width: var(--gb-compact-action-min);
+}
+
+.gb-window-narrow :is(.gb-appr-form-footer, .gb-tr-start-footer) .gb-appr-btn,
+.gb-window-narrow :is(.gb-appr-form-footer, .gb-tr-start-footer) .gb-tr-btn {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.gb-window-narrow .gb-tr-actions,
+.gb-window-narrow .gb-tr-footer .gb-tr-row {
+  flex-wrap: wrap;
+}
+
+.gb-window-narrow .gb-tr-actions .gb-tr-btn,
+.gb-window-narrow .gb-tr-footer .gb-tr-btn {
+  flex: 1 1 128px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Phone viewport (standalone fragments and the compact shell).        *
+ * ------------------------------------------------------------------ */
+
+@media (max-width: 640px) {
+  :is(.gb-approvals, .gb-translation) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    padding: var(--id-space-3);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  :is(.gb-approvals, .gb-translation) > :is(header, .gb-appr-status, .gb-tr-status) {
+    flex: 0 0 auto;
+  }
+
+  :is(.gb-appr-layout, .gb-tr-layout) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-block-end: var(--gb-compact-footer-space);
+  }
+
+  :is(.gb-appr-panel, .gb-tr-panel) {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  .gb-appr-panel form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .gb-appr-form-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    min-height: 0;
+    padding-block-end: var(--gb-compact-footer-space);
+  }
+
+  :is(.gb-appr-form-footer, .gb-tr-start-footer) {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex: 0 0 auto;
+    gap: var(--id-space-2);
+    margin: 0 calc(-1 * var(--id-space-3)) calc(-1 * var(--id-space-3));
+    padding: var(--id-space-2) var(--id-space-3)
+      calc(var(--id-space-3) + env(safe-area-inset-bottom, 0px));
+    border-top: var(--id-stroke) solid var(--id-line);
+    background: var(--id-surface-solid);
+  }
+
+  .gb-tr-start {
+    margin-top: 0;
+  }
+
+  .gb-tr-review-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: calc(-1 * var(--id-space-3)) calc(-1 * var(--id-space-3)) 0;
+    padding: var(--id-space-2) var(--id-space-3);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    background: var(--id-surface-solid);
+  }
+
+  .gb-tr-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 calc(-1 * var(--id-space-3)) calc(-1 * var(--id-space-3));
+    padding: var(--id-space-2) var(--id-space-3)
+      calc(var(--id-space-3) + env(safe-area-inset-bottom, 0px));
+    border-top: var(--id-stroke) solid var(--id-line);
+    background: var(--id-surface-solid);
+  }
+
+  /* Start/Approve end a form wrapper; do not pull the next block underneath. */
+  .gb-tr-start-footer,
+  .gb-tr-footer {
+    margin-block-end: 0;
+  }
+
+  :is(.gb-tr-segments, .gb-tr-checks, .gb-tr-drafts, .gb-appr-rev-diff,
+      .gb-appr-rev-preview) {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  :is(.gb-approvals, .gb-translation)
+    :is(button, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+        select, textarea, summary) {
+    min-height: var(--gb-compact-action-min);
+  }
+
+  :is(.gb-approvals, .gb-translation) :is(button, select) {
+    min-width: var(--gb-compact-action-min);
+  }
+
+  :is(.gb-appr-form-footer, .gb-tr-start-footer) .gb-appr-btn,
+  :is(.gb-appr-form-footer, .gb-tr-start-footer) .gb-tr-btn {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .gb-tr-actions,
+  .gb-tr-footer .gb-tr-row {
+    flex-wrap: wrap;
+  }
+
+  .gb-tr-actions .gb-tr-btn,
+  .gb-tr-footer .gb-tr-btn {
+    flex: 1 1 128px;
+  }
+}
