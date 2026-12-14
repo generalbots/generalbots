@@ -5,6 +5,7 @@ pub mod db_api;
 pub mod detect;
 #[cfg(feature = "drive")]
 pub mod document_text;
+pub mod file_path;
 pub mod find;
 pub mod get;
 pub mod import_export;
