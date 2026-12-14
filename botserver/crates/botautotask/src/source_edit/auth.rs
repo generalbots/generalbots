@@ -5,8 +5,10 @@
 //! another tenant's bot and have it executed on the next chat connection. Every
 //! read, edit and rephrase now resolves the bot's organization server-side and
 //! requires the caller to be a member of it; writes additionally require an
-//! owner or admin role. A platform/global admin may still operate across
-//! tenants.
+//! owner or admin role. A platform admin (explicit superadmin, root-org
+//! membership or the dev admin email — see `botsecurity_auth::platform_admin`)
+//! may still operate across tenants; a plain global admin role does not, it
+//! only satisfies the write role inside an organization the caller belongs to.
 
 use super::*;
 use botsecurity_auth::platform_admin::is_platform_admin_for_email;
@@ -25,6 +27,9 @@ pub(super) async fn authorize_bot(
     let pool = api.state().db_pool().clone();
     let user_id = user.user_id;
     let email = user.email.clone();
+    // The global admin role only widens the *write* role inside an org the
+    // caller already belongs to; it never widens the tenant boundary itself.
+    let is_global_admin = user.is_admin();
     tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
@@ -53,13 +58,15 @@ pub(super) async fn authorize_bot(
         if roles.is_empty() {
             return Err("caller is not a member of the bot's organization".to_string());
         }
-        let can_write = roles.iter().any(|row| {
-            row.role.as_deref().is_some_and(|role| {
-                role.eq_ignore_ascii_case("owner") || role.eq_ignore_ascii_case("admin")
-            })
-        });
-        if write && !can_write {
-            return Err("editing bot sources requires an owner or admin role".to_string());
+        if write {
+            let org_admin = roles.iter().any(|row| {
+                row.role.as_deref().is_some_and(|role| {
+                    role.eq_ignore_ascii_case("owner") || role.eq_ignore_ascii_case("admin")
+                })
+            });
+            if !org_admin && !is_global_admin {
+                return Err("editing bot sources requires an owner or admin role".to_string());
+            }
         }
         Ok(())
     })
