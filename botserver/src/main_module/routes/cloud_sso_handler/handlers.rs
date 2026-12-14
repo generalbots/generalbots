@@ -151,23 +151,16 @@ fn referer_host(headers: &HeaderMap) -> Option<String> {
     if raw.is_empty() {
         return None;
     }
-    url::Url::parse(raw)
-        .ok()?
-        .host_str()
-        .map(str::to_string)
+    url::Url::parse(raw).ok()?.host_str().map(str::to_string)
 }
 
-/// Whether the opaque `gb_*` hop was started by a browser on this site.
+/// Whether the opaque `gb_*` hop was a browser-initiated same-site navigation.
 ///
-/// GHSA-4632-79jh-vx6g — the opaque branch redeemed any token handed to it and
-/// answered with the credential `Set-Cookie`, so a third-party page (or a
-/// server-side `fetch`) that learned the URL could make the response carry a
-/// brand-new authenticated session. The token is a browser credential and the
-/// cookie only makes sense inside the browser that started the flow, so the hop
-/// now requires a browser-initiated same-site navigation: Chromium and Firefox
-/// label it with `Sec-Fetch-Site` (`same-origin`, `same-site` or `none` for an
-/// address-bar load) and never `cross-site`. A browser that predates the header
-/// is judged by `Referer`, which must name this same host.
+/// GHSA-4632-79jh-vx6g — the opaque branch answered any caller with the
+/// credential `Set-Cookie`, so a cross-site page or a server-side `fetch` that
+/// learned the URL could mint a session. Accept `Sec-Fetch-Site` values
+/// `same-origin`, `same-site` and `none` (address-bar load); without the
+/// header, `Referer` must name this same host.
 fn same_site_navigation(headers: &HeaderMap) -> bool {
     match headers
         .get("sec-fetch-site")
@@ -399,4 +392,55 @@ pub async fn handle_unified_login(
         "user_id": user_id,
         "success": true,
     })))
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::same_site_navigation;
+    use axum::http::{header, HeaderMap, HeaderValue};
+
+    const HOST: &str = "pragmatismo.generalbots.org";
+
+    fn headers(fetch_site: Option<&'static str>, referer: Option<&'static str>) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert("x-forwarded-host", HeaderValue::from_static(HOST));
+        if let Some(value) = fetch_site {
+            headers.insert("sec-fetch-site", HeaderValue::from_static(value));
+        }
+        if let Some(value) = referer {
+            headers.insert(header::REFERER, HeaderValue::from_static(value));
+        }
+        headers
+    }
+
+    #[test]
+    fn only_browser_initiated_same_site_hops_pass() {
+        let cases = [
+            (Some("same-origin"), None, true),
+            (Some("same-site"), None, true),
+            (Some("none"), None, true),
+            (Some(" SAME-SITE "), None, true),
+            (Some("cross-site"), None, false),
+            (Some("cross-site"), Some("https://pragmatismo.generalbots.org/"), false),
+            (Some("other"), None, false),
+            (None, Some("https://pragmatismo.generalbots.org:3000/drive"), true),
+            (None, Some("https://PRAGMATISMO.generalbots.org/"), true),
+            (None, Some("https://evil.example/drive"), false),
+            (None, Some("https://pragmatismo.generalbots.org.evil.example/"), false),
+            (None, Some("not a url"), false),
+            (None, Some(""), false),
+            (None, None, false),
+        ];
+        for (fetch_site, referer, expected) in cases {
+            assert_eq!(
+                same_site_navigation(&headers(fetch_site, referer)),
+                expected,
+                "{fetch_site:?} {referer:?}"
+            );
+        }
+        // No Host/x-forwarded-host: the Referer fallback cannot be judged.
+        let mut hostless = headers(None, Some("https://pragmatismo.generalbots.org/"));
+        hostless.remove("x-forwarded-host");
+        assert!(!same_site_navigation(&hostless));
+    }
 }

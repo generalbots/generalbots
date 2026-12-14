@@ -58,7 +58,7 @@
             var host = pageEl(index);
             var iframe = core.ensureIframe(host);
             if (!host || !iframe) return false;
-            iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
+            if (iframe.getAttribute("sandbox") !== APP_FRAME_SANDBOX) iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
             core.clearNotice(host);
             cancelPage(page);
             var token = page.loadToken;
@@ -227,7 +227,7 @@
                 }
                 var iframe = core.ensureIframe(host);
                 if (iframe) {
-                    iframe.setAttribute("sandbox", REMOTE_FRAME_SANDBOX);
+                    if (iframe.getAttribute("sandbox") !== REMOTE_FRAME_SANDBOX) iframe.setAttribute("sandbox", REMOTE_FRAME_SANDBOX);
                     iframe.srcdoc = embedKind === "text" ? plainTextDocument(content) : content;
                 }
                 page.embedKind = null;
@@ -301,7 +301,11 @@
             if (!page || !host) return;
             cancelPage(page);
             var iframe = core.ensureIframe(host);
-            if (iframe) { iframe.setAttribute("sandbox", APP_FRAME_SANDBOX); iframe.removeAttribute("srcdoc"); iframe.src = "about:blank"; }
+            if (iframe) {
+                if (iframe.getAttribute("sandbox") !== APP_FRAME_SANDBOX) iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
+                iframe.removeAttribute("srcdoc");
+                iframe.src = "about:blank";
+            }
             core.clearNotice(host);
             page.url = "";
             page.title = t("browser-new-tab", "New Tab");
