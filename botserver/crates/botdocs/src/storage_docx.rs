@@ -110,25 +110,134 @@ fn run_html(run: &Run, images: &HashMap<String, String>) -> String {
 /// Wraps one paragraph's inline HTML, hoisting any page break out of the
 /// paragraph so the marker is always a sibling of the block elements around it
 /// (a marker left inside `<p>` would split the tag across two pages).
-fn push_paragraph(html: &mut String, para_html: &str, is_heading: bool, heading_level: u8) {
+fn push_paragraph(html: &mut String, para_html: &str, heading: Option<u8>) {
     let mut rest = para_html;
     while let Some(index) = rest.find(PAGE_BREAK_MARKER) {
         let (before, after) = rest.split_at(index);
-        html.push_str(&paragraph_tag(before, is_heading, heading_level));
+        html.push_str(&paragraph_tag(before, heading));
         html.push_str(PAGE_BREAK_MARKER);
         rest = &after[PAGE_BREAK_MARKER.len()..];
     }
-    html.push_str(&paragraph_tag(rest, is_heading, heading_level));
+    html.push_str(&paragraph_tag(rest, heading));
 }
 
-fn paragraph_tag(inner: &str, is_heading: bool, heading_level: u8) -> String {
+fn paragraph_tag(inner: &str, heading: Option<u8>) -> String {
     if inner.is_empty() {
         return String::new();
     }
-    if is_heading && (1..=6).contains(&heading_level) {
-        format!("<h{heading_level}>{inner}</h{heading_level}>")
-    } else {
-        format!("<p>{inner}</p>")
+    match heading {
+        Some(level) if (1..=6).contains(&level) => format!("<h{level}>{inner}</h{level}>"),
+        _ => format!("<p>{inner}</p>"),
+    }
+}
+
+/// Heading level of a paragraph, when its style is a heading or the title.
+fn heading_level(para: &Paragraph) -> Option<u8> {
+    let style_id = para.property.style.as_ref()?.val.to_lowercase();
+    if !(style_id.starts_with("heading") || style_id.starts_with("title")) {
+        return None;
+    }
+    let level = style_id
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap_or(1);
+    Some(if level == 0 { 1 } else { level })
+}
+
+/// One paragraph's inline HTML: its runs and hyperlink labels, in order.
+/// Shared by body paragraphs and table-cell paragraphs so both keep emphasis,
+/// links, images and explicit line breaks.
+fn paragraph_inner_html(para: &Paragraph, images: &HashMap<String, String>) -> String {
+    let mut inner = String::new();
+    for content in &para.children {
+        match content {
+            ParagraphChild::Run(run) => inner.push_str(&run_html(run, images)),
+            // Hyperlink labels are user text: dropping them deleted link text
+            // from opened/imported documents.
+            ParagraphChild::Hyperlink(link) => {
+                for child in &link.children {
+                    if let ParagraphChild::Run(run) = child {
+                        inner.push_str(&run_html(run, images));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    inner
+}
+
+/// Full block HTML for one paragraph, body or table cell. `extra_inner` carries
+/// content appended after the runs (the paragraph's equations). An empty
+/// paragraph is kept as its own block so its spacing does not collapse.
+fn paragraph_block_html(
+    para: &Paragraph,
+    images: &HashMap<String, String>,
+    extra_inner: &str,
+) -> String {
+    let inner = format!("{}{}", paragraph_inner_html(para, images), extra_inner);
+    let heading = heading_level(para);
+    let mut html = String::new();
+    push_paragraph(&mut html, &inner, heading);
+    if html.is_empty() {
+        html.push_str("<p><br></p>");
+    }
+    html
+}
+
+/// Renders a table with one `<p>` per cell paragraph. Cells used to append the
+/// runs of every paragraph straight into the `<td>`, so a résumé cell holding a
+/// job title, dates and a description became one run of text with the paragraph
+/// boundaries gone (#3811). Nested tables keep their own rows instead of being
+/// dropped, so the editor's paragraph list still matches `word/document.xml`.
+fn push_table_html(html: &mut String, table: &Table, images: &HashMap<String, String>) {
+    html.push_str("<table style=\"border-collapse:collapse;width:100%\">");
+    for row in &table.rows {
+        let TableChild::TableRow(tr) = row;
+        html.push_str("<tr>");
+        for cell in &tr.cells {
+            let TableRowChild::TableCell(tc) = cell;
+            html.push_str(
+                "<td style=\"border:1px solid #ccc;padding:8px;vertical-align:top;overflow-wrap:anywhere\">",
+            );
+            for content in &tc.children {
+                match content {
+                    TableCellContent::Paragraph(para) => {
+                        html.push_str(&paragraph_block_html(para, images, ""));
+                    }
+                    TableCellContent::Table(nested) => push_table_html(html, nested, images),
+                    TableCellContent::StructuredDataTag(tag) => {
+                        push_data_tag_html(html, tag, images);
+                    }
+                    _ => {}
+                }
+            }
+            html.push_str("</td>");
+        }
+        html.push_str("</tr>");
+    }
+    html.push_str("</table>");
+}
+
+/// Paragraphs wrapped in a structured document tag keep their own blocks too.
+fn push_data_tag_html(
+    html: &mut String,
+    tag: &StructuredDataTag,
+    images: &HashMap<String, String>,
+) {
+    for child in &tag.children {
+        match child {
+            StructuredDataTagChild::Paragraph(para) => {
+                html.push_str(&paragraph_block_html(para, images, ""));
+            }
+            StructuredDataTagChild::Table(table) => push_table_html(html, table, images),
+            StructuredDataTagChild::StructuredDataTag(nested) => {
+                push_data_tag_html(html, nested, images);
+            }
+            _ => {}
+        }
     }
 }
 
@@ -149,88 +258,19 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     for child in docx.document.children {
         match child {
             DocumentChild::Paragraph(para) => {
-                let mut para_html = String::new();
-                let mut is_heading = false;
-                let mut heading_level = 0u8;
-
-                if let Some(style) = &para.property.style {
-                    let style_id = style.val.to_lowercase();
-                    if style_id.starts_with("heading") || style_id.starts_with("title") {
-                        is_heading = true;
-                        heading_level = style_id
-                            .chars()
-                            .filter(|c| c.is_ascii_digit())
-                            .collect::<String>()
-                            .parse()
-                            .unwrap_or(1);
-                        if heading_level == 0 {
-                            heading_level = 1;
-                        }
-                    }
-                }
-
-                for content in &para.children {
-                    match content {
-                        ParagraphChild::Run(run) => para_html.push_str(&run_html(run, &images)),
-                        // Hyperlink labels are user text: dropping them deleted
-                        // link text from opened/imported documents.
-                        ParagraphChild::Hyperlink(link) => {
-                            for child in &link.children {
-                                if let ParagraphChild::Run(run) = child {
-                                    para_html.push_str(&run_html(run, &images));
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-
-                if let Some(blocks) = paragraph_math.get(paragraph_index) {
+                let blocks = paragraph_math.get(paragraph_index);
+                let mut extra_inner = String::new();
+                if let Some(blocks) = blocks {
                     for block in blocks {
-                        para_html.push_str(&block.span_html());
+                        extra_inner.push_str(&block.span_html());
                     }
                 }
                 paragraph_index += 1;
-
-                if !para_html.is_empty() {
-                    push_paragraph(&mut html, &para_html, is_heading, heading_level);
-                } else {
-                    html.push_str("<p><br></p>");
-                }
+                html.push_str(&paragraph_block_html(&para, &images, &extra_inner));
             }
-            DocumentChild::Table(table) => {
-                html.push_str("<table style=\"border-collapse:collapse;width:100%\">");
-                for row in &table.rows {
-                    let TableChild::TableRow(tr) = row;
-                    html.push_str("<tr>");
-                    for cell in &tr.cells {
-                        let TableRowChild::TableCell(tc) = cell;
-                        html.push_str("<td style=\"border:1px solid #ccc;padding:8px\">");
-                        for para in &tc.children {
-                            if let TableCellContent::Paragraph(p) = para {
-                                for content in &p.children {
-                                    match content {
-                                        ParagraphChild::Run(run) => {
-                                            html.push_str(&run_html(run, &images))
-                                        }
-                                        ParagraphChild::Hyperlink(link) => {
-                                            for child in &link.children {
-                                                if let ParagraphChild::Run(run) = child {
-                                                    html.push_str(&run_html(run, &images));
-                                                }
-                                            }
-                                        }
-                                        _ => {}
-                                    }
-                                }
-                            }
-                        }
-                        html.push_str("</td>");
-                    }
-                    html.push_str("</tr>");
-                }
-                html.push_str("</table>");
-            }
+            DocumentChild::Table(table) => push_table_html(&mut html, &table, &images),
+            // A structured document tag keeps its paragraphs as blocks.
+            DocumentChild::StructuredDataTag(tag) => push_data_tag_html(&mut html, &tag, &images),
             // A generated table of contents is plain text for the editor.
             DocumentChild::TableOfContents(toc) => {
                 html.push_str("<div class=\"gb-docx-toc\">");
@@ -360,3 +400,7 @@ mod tests {
         assert!(html.contains("<p>second page</p>"));
     }
 }
+
+#[cfg(test)]
+#[path = "storage_docx_table_tests.rs"]
+mod table_tests;
