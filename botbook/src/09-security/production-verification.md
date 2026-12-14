@@ -31,7 +31,7 @@ operating evidence. This page does not establish ISO 27001 certification, does n
 | Control | Result |
 |---------|--------|
 | Security headers | CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy on the public origin |
-| Protected API | `/api/auth`, `/api/bots`, `/api/users`, `/api/admin`, `/api/drive/files`, `/api/crm/contacts` return `401 missing_token` without a credential |
+| Protected API | `/api/auth`, `/api/bots`, `/api/users`, `/api/admin`, `/api/drive/files`, `/api/xrm/contacts` return `401 missing_token` without a credential |
 | Login | Wrong credentials return `401`; traversal/XSS/SQLi markers are not reflected; no CORS wildcard |
 | External ports | 443 open; 5432/8443/5858/5859 blocked from three independent external nodes |
 | VNC ports | 6080/5901/8443 on srv2 blocked externally; 6080 allowed only from the proxy egress |

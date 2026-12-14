@@ -588,9 +588,9 @@ jobs:
           python3 scripts/check_route_contract.py --self-test
           python3 scripts/check_route_contract.py
 
-      # #2540 — /api/sales/* is tombstoned in favour of /api/crm/*. The guard
+      # #2540 — /api/sales/* is tombstoned in favour of /api/xrm/*. The guard
       # proves no first-party UI calls the retired prefix, every retired path
-      # maps to a mounted CRM successor, and the tombstone surface only shrinks.
+      # maps to a mounted XRM successor, and the tombstone surface only shrinks.
       - name: Sales route contract guard (#2540)
         run: |
           set -euo pipefail

@@ -152,7 +152,7 @@ People operations are available via REST API:
 | `/api/people/teams`, `/teams/:id`, `/teams/:id/members` | GET, POST, DELETE | teams and membership |
 | `/api/people/departments`, `/skills` | GET, POST | departments and skill catalogue |
 | `/api/people/time-off`, `/time-off/:id/approve` | GET, POST, PUT | time off |
-| `/api/crm/contacts` | — | CRM contact records (see the generated REST reference) |
+| `/api/xrm/contacts` | — | CRM contact records (see the generated REST reference) |
 | `/api/directory/groups/list`, `/create` | GET, POST | directory groups |
 | `/api/directory/groups/:id/members`, `/members/add`, `/members/remove` | GET, POST | group membership |
 | `/api/directory/groups/:id/invites/send` | POST | record an invitation (no mail is sent) |

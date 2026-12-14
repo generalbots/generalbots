@@ -10,7 +10,7 @@ DESCRIPTION "Registrar uma atividade de CRM: ligação, email, reunião, nota ou
 ' Resolve contact_id from email
 contact_id = ""
 IF contact_email THEN
-    contacts = GET "/api/crm/contacts?search=" + contact_email
+    contacts = GET "/api/xrm/contacts?search=" + contact_email
     IF UBOUND(contacts) > 0 THEN
         contact_id = FIRST(contacts).id
     END IF
@@ -21,7 +21,7 @@ IF NOT deal_id OR deal_id = "uuid" THEN
     TALK "A qual deal esta atividade se refere? (Opcional: Diga 'nenhum' ou o nome da empresa)"
     HEAR query AS STRING
     IF LCASE(query) != "nenhum" AND LCASE(query) != "none" THEN
-        deals = GET "/api/crm/deals?search=" + query + "&limit=5"
+        deals = GET "/api/xrm/deals?search=" + query + "&limit=5"
         IF UBOUND(deals) > 0 THEN
             deal_id = FIRST(deals).id
             TALK "Atividade será vinculada ao deal: " + FIRST(deals).title
@@ -32,7 +32,7 @@ IF NOT deal_id OR deal_id = "uuid" THEN
 END IF
 
 ' Create activity
-activity = POST "/api/crm/activities", #{
+activity = POST "/api/xrm/activities", #{
     activity_type: activity_type,
     subject: subject,
     description: description,

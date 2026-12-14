@@ -16,7 +16,7 @@ END IF
 
 contact_id = ""
 IF contact_email THEN
-    existing = GET "/api/crm/contacts?search=" + contact_email
+    existing = GET "/api/xrm/contacts?search=" + contact_email
     IF UBOUND(existing) > 0 THEN
         contact_id = FIRST(existing).id
     END IF

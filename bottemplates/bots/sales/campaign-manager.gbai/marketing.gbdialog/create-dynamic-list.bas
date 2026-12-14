@@ -14,7 +14,7 @@ IF NOT filter THEN
 END IF
 
 TALK "🔍 Verificando quantos contatos matching o filtro..."
-preview = GET "/api/crm/contacts/count?filter=" + filter
+preview = GET "/api/xrm/contacts/count?filter=" + filter
 
 IF preview = 0 THEN
     TALK "⚠️ Nenhum contato encontrada com este filtro!"

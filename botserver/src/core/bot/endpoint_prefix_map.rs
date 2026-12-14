@@ -31,6 +31,8 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
     ("/api/compliance", "compliance"),
     ("/api/contacts", "people"),
     // #3327 — pre-#3329 /api/crm/* is a 410 tombstone pointing at /api/xrm/*.
+    // The mapping stays so this guard can classify the mounted tombstone; the
+    // endpoint inventory must never advertise it (#3329).
     ("/api/crm", "xrm"),
     ("/api/xrm", "xrm"),
     ("/api/dashboards", "analytics"),

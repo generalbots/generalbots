@@ -358,4 +358,4 @@ the ticket exists.
 - [API / tickets](./generated/api-tickets.md) — generated route inventory
 - [Tasks API](./tasks-api.md) — task management linked to tickets through the CRM
 - [Notifications API](./notifications-api.md) — delivery of ticket notifications
-- [CRM API](./crm-api.md) — contact timeline that receives ticket events
+- [XRM API](./crm-api.md) — contact timeline that receives ticket events

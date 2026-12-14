@@ -3,7 +3,7 @@ PARAM owner AS STRING LIKE "joao@empresa.com" DESCRIPTION "Filtrar por dono do d
 
 DESCRIPTION "Listar deals do pipeline de vendas. Pode filtrar por estágio e por dono."
 
-url = "/api/crm/deals?"
+url = "/api/xrm/deals?"
 
 IF stage THEN
     url = url + "stage=" + stage + "&"
@@ -45,7 +45,7 @@ FOR EACH deal IN deals
     END IF
 
     IF deal.contact_id THEN
-        contact = GET "/api/crm/contacts/" + deal.contact_id
+        contact = GET "/api/xrm/contacts/" + deal.contact_id
         IF contact THEN
             TALK "👤 " + contact.first_name + " " + contact.last_name
         END IF

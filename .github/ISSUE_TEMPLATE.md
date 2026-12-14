@@ -36,7 +36,7 @@ After server restarts, in-memory SESSION_CACHE is cleared, causing users to be t
   - A frontend issue where the chat app isn't toggling properly
   - An issue with how the bot context is resolved
 
-- [ ] **CRM Deals Endpoint Verification**: After user re-login, verify `/api/crm/deals` returns data with correct branch scoping.
+- [ ] **XRM Deals Endpoint Verification**: After user re-login, verify `/api/xrm/deals` returns data with correct branch scoping.
 
 - [ ] **Test Session Persistence**: After successful re-login, restart botserver and confirm the session token still resolves the same user.
 

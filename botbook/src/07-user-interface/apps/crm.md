@@ -123,36 +123,38 @@ Real-time dashboard showing:
 
 The **Email** tab in CRM shows all emails linked to the selected contact. Click any contact row to load their emails via `GET /api/ui/email/list?contact_email=`.
 
-Click **Compose Email** to open the email modal which posts to `POST /api/crm/email/send`. The email is automatically linked to the contact via `email_crm_links`.
+Click **Compose Email** to open the email modal which posts to `POST /api/xrm/email/send`. The email is automatically linked to the contact via `email_crm_links`.
 
-## Enabling CRM
+## Enabling XRM (formerly CRM)
 
-Add `crm` to `apps=` in `botserver/.product`:
+Add `xrm` to `apps=` in `botserver/.product`:
 
 ```
-apps=...,crm
+apps=...,xrm
 ```
 
 ## API Endpoints
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/crm/leads` | GET | List leads with filters |
-| `/api/crm/leads` | POST | Create new lead |
-| `/api/crm/leads/:id` | GET | Get lead details |
-| `/api/crm/leads/:id` | PUT | Update lead |
-| `/api/crm/leads/:id/qualify` | POST | Qualify lead to opportunity |
-| `/api/crm/opportunities` | GET | List opportunities |
-| `/api/crm/opportunities` | POST | Create opportunity |
-| `/api/crm/opportunity/:id/stage` | POST | Update opportunity stage |
-| `/api/crm/accounts` | GET | List accounts |
-| `/api/crm/accounts` | POST | Create account |
-| `/api/crm/contacts` | GET | List contacts |
-| `/api/crm/contacts` | POST | Create contact |
-| `/api/crm/pipeline` | GET | Get pipeline data by stage |
-| `/api/crm/count` | GET | Get counts by stage |
-| `/api/crm/stats/*` | GET | Get various statistics |
-| `/api/crm/search` | GET | Search across all CRM entities |
+| `/api/xrm/leads` | GET | List leads with filters |
+| `/api/xrm/leads` | POST | Create new lead |
+| `/api/xrm/leads/:id` | GET | Get lead details |
+| `/api/xrm/leads/:id` | PUT | Update lead |
+| `/api/xrm/leads/:id/convert` | POST | Qualify lead to opportunity |
+| `/api/xrm/opportunities` | GET | List opportunities |
+| `/api/xrm/opportunities` | POST | Create opportunity |
+| `/api/xrm/opportunities/:id` | PUT | Update opportunity (including stage) |
+| `/api/xrm/accounts` | GET | List accounts |
+| `/api/xrm/accounts` | POST | Create account |
+| `/api/xrm/contacts` | GET | List contacts |
+| `/api/xrm/contacts` | POST | Create contact |
+| `/api/xrm/pipeline` | GET | Get pipeline data by stage |
+| `/api/xrm/count` | GET | Get counts by stage |
+| `/api/xrm/stats/*` | GET | Get various statistics |
+| `/api/xrm/search` | GET | Search across all XRM entities |
+| `/api/xrm/campaigns` | GET, POST | List and create campaigns |
+| `/api/xrm/lists` | GET, POST | List and create marketing lists |
 
 ---
 

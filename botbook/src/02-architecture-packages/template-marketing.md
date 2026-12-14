@@ -406,7 +406,7 @@ TALK "Post scheduled for " + schedule_time + " on " + platform
 The Instagram Campaign Creator integrates AI-powered campaign generation directly with digital asset publishing. It provides an automated, multi-step pipeline for creators:
 
 1. **Drive HTTP API Integration**: Decoupled, presigned asset URLs generated on the fly via private S3/OtterIO drive buckets.
-2. **AI-Powered Generation**: Dynamic multi-modal endpoints under `/api/crm/campaigns/generate` utilizing Stable Diffusion for automated post visuals and LLMs for localized copywriting.
+2. **AI-Powered Generation**: Dynamic multi-modal endpoints under `/api/xrm/ai/generate` utilizing Stable Diffusion for automated post visuals and LLMs for localized copywriting.
 3. **Instagram Integration**: Publishing engine leveraging the `campaign_posts` database schema to track channel deliveries and post success.
 4. **Interactive Dashboard**: Modal and designer dashboard in BotUI to configure campaigns, choose target personas, and preview generated visuals before scheduling.
 5. **Engagement Analytics**: Background workers aggregating likes, comments, and reach metrics to assess campaign performance.

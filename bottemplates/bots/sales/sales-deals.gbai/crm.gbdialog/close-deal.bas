@@ -7,7 +7,7 @@ DESCRIPTION "Fechar um deal como ganho (won) ou perdido (lost). Se perdido, info
 IF NOT deal_id OR deal_id = "uuid" THEN
     TALK "Qual deal você deseja fechar? (Diga o nome da empresa ou título)"
     HEAR query AS STRING
-    deals = GET "/api/crm/deals?search=" + query + "&limit=5"
+    deals = GET "/api/xrm/deals?search=" + query + "&limit=5"
     IF UBOUND(deals) = 0 THEN
         TALK "Não encontrei nenhum deal relacionado a '" + query + "'."
         RETURN
@@ -23,21 +23,21 @@ IF NOT deal_id OR deal_id = "uuid" THEN
     END IF
 END IF
 
-deal = GET "/api/crm/deals/" + deal_id
+deal = GET "/api/xrm/deals/" + deal_id
 IF NOT deal THEN
     TALK "Deal não encontrado: " + deal_id
     RETURN
 END IF
 
 IF won THEN
-    PUT "/api/crm/deals/" + deal_id, #{
+    PUT "/api/xrm/deals/" + deal_id, #{
         stage: "won",
         won: TRUE,
         probability: 100,
         actual_close_date: FORMAT(TODAY(), "YYYY-MM-DD")
     }
 
-    POST "/api/crm/activities", #{
+    POST "/api/xrm/activities", #{
         activity_type: "deal_won",
         subject: "Deal ganho: " + deal.title,
         contact_id: deal.contact_id,
@@ -53,7 +53,7 @@ ELSE
         HEAR lost_reason AS STRING
     END IF
 
-    PUT "/api/crm/deals/" + deal_id, #{
+    PUT "/api/xrm/deals/" + deal_id, #{
         stage: "lost",
         won: FALSE,
         probability: 0,
@@ -61,7 +61,7 @@ ELSE
         actual_close_date: FORMAT(TODAY(), "YYYY-MM-DD")
     }
 
-    POST "/api/crm/activities", #{
+    POST "/api/xrm/activities", #{
         activity_type: "deal_lost",
         subject: "Deal perdido: " + deal.title,
         description: "Motivo: " + lost_reason,

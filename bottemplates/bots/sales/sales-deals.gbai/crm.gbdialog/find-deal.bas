@@ -6,7 +6,7 @@ DESCRIPTION "Procura por um deal pelo nome da empresa, título ou pessoa. Usado 
 IF NOT return_id_only THEN return_id_only = TRUE
 
 ' Search API (assuming ?search= looks at title, contact email/name, and account name)
-deals = GET "/api/crm/deals?search=" + query + "&limit=5"
+deals = GET "/api/xrm/deals?search=" + query + "&limit=5"
 count = UBOUND(deals)
 
 IF count = 0 THEN

@@ -211,7 +211,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| ANY | `/api/crm/:param` | schema not modeled | no | `botserver/crates/botxrm/src/compat/mod.rs` |
 | GET | `/crm` | schema not modeled | no | `botserver/src/main_module/server/run_axum_server.rs` |
 | GET | `/crm/:param` | schema not modeled | no | `botserver/src/main_module/server/run_axum_server.rs` |
 

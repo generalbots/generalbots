@@ -11,7 +11,7 @@ IF NOT deal_id OR deal_id = "uuid" THEN
     TALK "Qual deal você deseja atualizar? (Pode dizer o nome da empresa ou o título)"
     HEAR query AS STRING
     ' Usar a ferramenta recém-criada (ou lógica similar) para buscar
-    deals = GET "/api/crm/deals?search=" + query + "&limit=5"
+    deals = GET "/api/xrm/deals?search=" + query + "&limit=5"
     IF UBOUND(deals) = 0 THEN
         TALK "Não encontrei nenhum deal relacionado a '" + query + "'."
         RETURN
@@ -32,7 +32,7 @@ IF NOT deal_id OR deal_id = "uuid" THEN
     END IF
 END IF
 
-deal = GET "/api/crm/deals/" + deal_id
+deal = GET "/api/xrm/deals/" + deal_id
 IF NOT deal THEN
     TALK "Deal não encontrado com ID: " + deal_id
     RETURN
@@ -87,10 +87,10 @@ IF notes THEN
 END IF
 
 ' Execute update
-PUT "/api/crm/deals/" + deal_id, update
+PUT "/api/xrm/deals/" + deal_id, update
 
 ' Log activity
-POST "/api/crm/activities", #{
+POST "/api/xrm/activities", #{
     activity_type: "stage_change",
     subject: "Deal atualizado para " + stage,
     description: notes,

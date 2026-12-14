@@ -1,7 +1,7 @@
 DESCRIPTION "Exibe resumo do pipeline de vendas: total por estágio, valor, taxa de conversão."
 
-stats = GET "/api/crm/stats"
-stages = GET "/api/crm/pipeline"
+stats = GET "/api/xrm/stats"
+stages = GET "/api/xrm/pipeline"
 
 TALK "📊 **Resumo do Pipeline de Vendas**"
 TALK ""
