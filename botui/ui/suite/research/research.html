@@ -119,6 +119,29 @@
                 </div>
             </form>
 
+            <!-- Failed search state (#3464): keeps the previous citations and offers Retry -->
+            <div
+                class="research-search-failure"
+                id="research-search-failure"
+                role="alert"
+                aria-live="assertive"
+                aria-atomic="true"
+                hidden
+            >
+                <p class="research-search-failure-message" data-i18n="research-search-failed">
+                    The search failed. Your previous results are still shown.
+                </p>
+                <button
+                    type="button"
+                    class="research-search-failure-retry"
+                    id="research-retry"
+                    data-retry-search="true"
+                    data-i18n="research-retry-search"
+                >
+                    Retry search
+                </button>
+            </div>
+
             <!-- Search Indicator -->
             <div class="search-indicator htmx-indicator" id="search-indicator" role="status" aria-live="polite">
                 <div class="indicator-dots" aria-hidden="true">

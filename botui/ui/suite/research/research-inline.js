@@ -431,6 +431,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         const shareParam = new URLSearchParams(location.search).get("share");
         if (shareParam) openSharedResult(shareParam);
 
+        // #3464 — the failed-search state lives in research-pins.js; resubmitting
+        // belongs to the module that owns the form. It only runs from the
+        // explicit Retry click, never automatically.
+        window.GBResearchRetrySearch = function (query) {
+            if (query !== null && query !== undefined) searchInput.value = query;
+            const form = document.getElementById("research-form");
+            if (form) form.requestSubmit();
+        };
+
         window.toggleResearchSidebar = function () {
             sidebar.classList.toggle("open");
         };

@@ -1,5 +1,54 @@
 @import url("/suite/research/research-inline-results-answer.css");
 
+    /* #3464 — a failed search keeps the last citations on screen and offers
+       an explicit Retry instead of silently leaving the old results. */
+    .research-search-failure {
+        display: flex;
+        align-items: center;
+        gap: var(--id-space-2);
+        flex-wrap: wrap;
+        max-width: 800px;
+        margin: var(--id-space-2) auto 0;
+        padding: var(--id-space-2) var(--id-space-3);
+        border: 1px solid var(--id-danger-line);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-danger-soft);
+        color: var(--id-danger-text);
+        font-size: var(--id-text-xs);
+    }
+
+    .research-search-failure[hidden] {
+        display: none;
+    }
+
+    .research-search-failure-message {
+        flex: 1;
+        min-width: 200px;
+        margin: 0;
+    }
+
+    .research-search-failure-retry {
+        padding: var(--id-space-1) var(--id-space-3);
+        border: 1px solid var(--id-accent);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
+        font: inherit;
+        font-size: var(--id-text-xs);
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .research-search-failure-retry:hover {
+        border-color: var(--id-accent-hover);
+        background: var(--id-accent-hover);
+    }
+
+    .research-search-failure-retry:focus-visible {
+        box-shadow: var(--id-focus);
+        outline: none;
+    }
+
 
     .related-item svg {
         color: var(--id-accent-text);

@@ -1,6 +1,8 @@
 /* #3513 — citations as keyboard-operable jumps into the sources pane, pinned
    evidence kept apart from the current query, and a return path to the reading
-   position. A missing passage is reported, never invented. */
+   position. A missing passage is reported, never invented.
+   #3464 — a failed search keeps the previous citations on screen and offers a
+   Retry that resubmits the query that failed. */
 (function () {
     "use strict";
 
@@ -14,6 +16,7 @@
     const pinned = shared.pinned;
     const reading = shared.reading;
     let chatPanel = null;
+    let failedQuery = null;
 
     function t(key, fallback, params) {
         const text = window.gbT?.(key, fallback, params) || fallback;
@@ -40,6 +43,69 @@
         node.textContent = message || "";
         node.dataset.tone = tone || "";
     }
+
+    function searchFailureHost() {
+        let host = document.getElementById("research-search-failure");
+        if (host) return host;
+        const results = document.getElementById("main-results");
+        host = document.createElement("div");
+        host.id = "research-search-failure";
+        host.className = "research-search-failure";
+        host.setAttribute("role", "alert");
+        host.setAttribute("aria-live", "assertive");
+        host.setAttribute("aria-atomic", "true");
+        host.hidden = true;
+        const message = document.createElement("p");
+        message.className = "research-search-failure-message";
+        message.textContent = t("research-search-failed",
+            "The search failed. Your previous results are still shown.");
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.id = "research-retry";
+        retry.className = "research-search-failure-retry search-retry";
+        retry.setAttribute("data-retry-search", "true");
+        retry.textContent = t("research-retry-search", "Retry search");
+        host.append(message, retry);
+        if (results && results.parentNode) {
+            results.parentNode.insertBefore(host, results);
+        }
+        return host;
+    }
+
+    function showSearchFailure() {
+        searchFailureHost().hidden = false;
+    }
+
+    function clearSearchFailure() {
+        const host = document.getElementById("research-search-failure");
+        if (host) host.hidden = true;
+    }
+
+    function searchFailedFrom(event) {
+        const detail = (event && event.detail) || {};
+        const results = document.getElementById("main-results");
+        const form = document.getElementById("research-form");
+        const target = detail.target || (event && event.target);
+        if (target && results && (target === results || results.contains(target))) return true;
+        const elt = detail.elt;
+        if (elt && form && (elt === form || form.contains(elt))) return true;
+        return Boolean(target && form && (target === form || form.contains(target)));
+    }
+
+    function retryFailedSearch() {
+        if (typeof window.GBResearchRetrySearch === "function") {
+            window.GBResearchRetrySearch(failedQuery);
+        }
+    }
+
+    ["htmx:responseError", "htmx:sendError"].forEach(function (name) {
+        document.addEventListener(name, function (event) {
+            if (!searchFailedFrom(event)) return;
+            const input = document.getElementById("search-input");
+            failedQuery = input ? input.value : null;
+            showSearchFailure();
+        }, { signal: lifecycle.signal });
+    });
 
     function cardFor(number) {
         return document.querySelector('#sources-list .source-detail-card[data-source="' + number + '"]');
@@ -152,6 +218,12 @@
     }, { capture: true, signal: lifecycle.signal });
 
     document.addEventListener("click", function (event) {
+        const retry = event.target.closest?.("[data-retry-search]");
+        if (retry) {
+            event.preventDefault();
+            retryFailedSearch();
+            return;
+        }
         const citation = event.target.closest?.("#main-results .citation");
         if (citation) {
             reveal(citation.dataset.source || citation.textContent.replace(/[^0-9]/g, ""));
@@ -226,6 +298,7 @@
     document.addEventListener("htmx:afterSwap", function (event) {
         const target = event.detail && event.detail.target;
         if (!target) return;
+        if (target.id === "main-results") clearSearchFailure();
         if (target.id === "main-results" || target.id === "sources-list") afterResults();
     }, { signal: lifecycle.signal });
 
