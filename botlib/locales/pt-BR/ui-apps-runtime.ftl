@@ -1192,7 +1192,6 @@ sheet-open-failed-kept = A pasta de trabalho anterior continua aberta e não foi
 
 # Worksheet rename and cell-note dialogs (#3794)
 sheet-tab-rename-title = Rename worksheet
-sheet-tab-rename-prompt = Worksheet name
 sheet-tab-rename-action = Rename
 sheet-tab-rename-empty = Enter a worksheet name.
 sheet-tab-rename-duplicate = A worksheet with that name already exists.
