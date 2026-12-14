@@ -985,15 +985,23 @@ templates-unknown-variable = [변수]
 
 # #3614 — 템플릿 변경이 예약 메시지에 적용되기 전 영향 미리보기.
 templates-impact-title = 영향을 받는 예약 메시지
-templates-impact-summary = 예약 메시지 { $count }개가 아직 이 템플릿을 사용합니다. 저장하면 전송 내용이 업데이트됩니다.
+templates-impact-summary = 이 템플릿을 참조하는 예약 메시지: { $count }개. 다시 고정할 때까지 고정된 내용으로 전송됩니다.
 templates-impact-checking = 영향을 받는 예약 메시지를 확인하는 중…
 templates-impact-failed = 영향을 받는 예약 메시지를 확인할 수 없습니다: { $reason }
-templates-impact-confirm = 저장하고 메시지 { $count }개 업데이트
+templates-impact-confirm = 저장하고 메시지 { $count }개 다시 고정
 templates-impact-cancel = 계속 편집
 templates-impact-unscheduled = 전송 날짜 없음
 templates-impact-status = 상태
 templates-impact-channel = 채널
 templates-impact-scheduled-for = 예약 시간
+templates-impact-preview-note = 미리보기 전용 — 전송되거나 대기열에 추가되지 않습니다.
+templates-impact-old = 현재 전송 내용
+templates-impact-proposed = 제안 내용
+templates-impact-pinned = 고정된 내용 { $version }
+templates-impact-untracked = 고정된 내용 없음
+templates-impact-changed = 변경된 변수: { $vars }
+templates-impact-missing = 매핑되지 않은 변수: { $vars }
+templates-impact-approval = 승인이 갱신되지 않습니다. 제안된 내용은 기존 승인에 포함되지 않습니다.
 
 # #3593 — 표 이름, 결과 수, 정렬 방향
 table-result-count = 결과 { $count }개

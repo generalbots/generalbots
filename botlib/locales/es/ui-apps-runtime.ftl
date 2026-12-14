@@ -1003,15 +1003,23 @@ templates-unknown-variable = [variable]
 
 # #3614 — vista previa del impacto antes de que un cambio de plantilla llegue a los mensajes programados.
 templates-impact-title = Mensajes programados afectados
-templates-impact-summary = { $count } mensaje(s) programado(s) todavía usa(n) esta plantilla. Guardar el cambio actualizará lo que enviarán.
+templates-impact-summary = { $count } mensaje(s) programado(s) todavía hace(n) referencia a esta plantilla. Mantienen su contenido fijado hasta que lo vuelvas a fijar.
 templates-impact-checking = Comprobando los mensajes programados afectados…
 templates-impact-failed = No se pudieron comprobar los mensajes programados afectados: { $reason }
-templates-impact-confirm = Guardar y actualizar { $count } mensaje(s)
+templates-impact-confirm = Guardar y volver a fijar { $count } mensaje(s)
 templates-impact-cancel = Seguir editando
 templates-impact-unscheduled = Sin fecha de envío
 templates-impact-status = Estado
 templates-impact-channel = Canal
 templates-impact-scheduled-for = Programado para
+templates-impact-preview-note = Solo vista previa: no se envía ni se encola nada.
+templates-impact-old = Envía actualmente
+templates-impact-proposed = Propuesto
+templates-impact-pinned = Contenido fijado { $version }
+templates-impact-untracked = Sin contenido fijado
+templates-impact-changed = Variables cambiadas: { $vars }
+templates-impact-missing = Variables sin asignar: { $vars }
+templates-impact-approval = La aprobación no se renueva: el contenido propuesto no está cubierto por la aprobación existente.
 
 # #3593 — nombres de tabla, recuento de resultados y dirección de orden
 table-result-count = { $count } resultados

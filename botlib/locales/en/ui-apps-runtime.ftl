@@ -1010,15 +1010,23 @@ templates-unknown-variable = [variable]
 
 # #3614 — impact preview before a template edit reaches scheduled messages.
 templates-impact-title = Scheduled messages affected
-templates-impact-summary = { $count } scheduled message(s) still use this template. Saving the change updates what they will send.
+templates-impact-summary = { $count } scheduled message(s) still reference this template. They keep their pinned content unless you re-pin them.
 templates-impact-checking = Checking affected scheduled messages…
 templates-impact-failed = Could not check affected scheduled messages: { $reason }
-templates-impact-confirm = Save and update { $count } message(s)
+templates-impact-confirm = Save and re-pin { $count } message(s)
 templates-impact-cancel = Keep editing
 templates-impact-unscheduled = No send date set
 templates-impact-status = Status
 templates-impact-channel = Channel
 templates-impact-scheduled-for = Scheduled for
+templates-impact-preview-note = Preview only — nothing is sent or enqueued.
+templates-impact-old = Currently sends
+templates-impact-proposed = Proposed
+templates-impact-pinned = Pinned content { $version }
+templates-impact-untracked = No pinned content
+templates-impact-changed = Changed variables: { $vars }
+templates-impact-missing = Unmapped variables: { $vars }
+templates-impact-approval = Approval is not renewed: the proposed content is not covered by the existing approval.
 
 # #3593 — data table names, result count and sort direction
 table-result-count = { $count } results

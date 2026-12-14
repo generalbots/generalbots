@@ -371,6 +371,11 @@
                     t: t,
                     esc: esc,
                     affected: affected,
+                    // #3614 — the diff is pinned content vs this draft, so the
+                    // modal needs both sides plus the accepted variable catalog.
+                    template: (result && result.template) || current || {},
+                    proposed: data,
+                    variables: deps.variables,
                 }).then(function (confirmed) {
                     if (confirmed) commitSave(data, true);
                 });

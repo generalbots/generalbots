@@ -180,7 +180,7 @@ pub async fn update_template(
     })?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
     // Reject a foreign id before touching any row (#2887).
-    load_scoped_template(&mut conn, id, branch_id)
+    let existing = load_scoped_template(&mut conn, id, branch_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?
         .ok_or((StatusCode::NOT_FOUND, "Template not found".to_string()))?;
 
@@ -188,13 +188,33 @@ pub async fn update_template(
     // resolves this template. The editor shows the impact list and confirms;
     // an automated caller without that confirmation is refused instead of
     // changing live schedules silently. A rename or approval toggle is not a
-    // content change and keeps working without the acknowledgement.
-    let content_change = req.channel.is_some()
-        || req.subject.is_some()
-        || req.body.is_some()
-        || req.media_url.is_some()
-        || req.ai_prompt.is_some()
-        || req.variables.is_some();
+    // content change and keeps working without the acknowledgement. Compare
+    // against the stored row so an unchanged editor payload is not treated as
+    // a content change merely because it carries the fields.
+    let content_change = req
+        .channel
+        .as_deref()
+        .is_some_and(|value| value != existing.channel)
+        || req
+            .subject
+            .as_ref()
+            .is_some_and(|value| Some(value) != existing.subject.as_ref())
+        || req
+            .body
+            .as_ref()
+            .is_some_and(|value| Some(value) != existing.body.as_ref())
+        || req
+            .media_url
+            .as_ref()
+            .is_some_and(|value| Some(value) != existing.media_url.as_ref())
+        || req
+            .ai_prompt
+            .as_ref()
+            .is_some_and(|value| Some(value) != existing.ai_prompt.as_ref())
+        || req
+            .variables
+            .as_ref()
+            .is_some_and(|value| Some(value) != existing.variables.as_ref());
     if content_change && !req.acknowledge_impact.unwrap_or(false) {
         let impact = crate::template_impact::affected_for_template(&mut conn, branch_id, id)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
@@ -301,6 +321,34 @@ pub async fn update_template(
     .set(marketing_templates::updated_at.eq(now))
     .execute(&mut conn)
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+
+    // #3614 — a scheduled message keeps the content snapshot it was scheduled
+    // with. A confirmed content change is the explicit re-approval that moves
+    // those snapshots forward; without it the earlier gate returned 409. This
+    // re-pins content only — there is no template revision table, and the
+    // campaign's approval record is left untouched.
+    if content_change {
+        let final_content: Option<(Option<String>, Option<String>)> = marketing_templates::table
+            .filter(marketing_templates::id.eq(id))
+            .filter(marketing_templates::branch_id.eq(branch_id))
+            .select((marketing_templates::subject, marketing_templates::body))
+            .first(&mut conn)
+            .optional()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
+        if let Some((subject, body)) = final_content {
+            let repinned = crate::template_impact::repin_affected(
+                &mut conn,
+                branch_id,
+                id,
+                subject.as_deref(),
+                body.as_deref(),
+            )
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Re-pin error: {e}")))?;
+            if repinned > 0 {
+                log::info!("#3614 re-pinned {repinned} scheduled message(s) to template {id}");
+            }
+        }
+    }
 
     get_template(State(state), headers, Path(id)).await
 }

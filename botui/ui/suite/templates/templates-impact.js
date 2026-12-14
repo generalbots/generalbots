@@ -2,8 +2,12 @@
 
 /*
  * #3614 — confirmation card for a template edit that still reaches scheduled
- * messages. The editor fetches the impact list first; this module renders it
- * and resolves only when the person explicitly confirms the change.
+ * messages. The editor fetches the impact list first; this module groups it by
+ * delivery state and pinned content version, shows the content each version
+ * sends today next to the proposed edit, and resolves only when the person
+ * explicitly confirms the re-pin.
+ *
+ * Preview only: nothing here sends, schedules or enqueues a message.
  */
 (function (window) {
     if (window.GBTemplatesImpact) return;
@@ -39,7 +43,8 @@
             "</div>" +
             '<div class="tpl-impact-body">' +
             '<p class="tpl-impact-summary" role="status" aria-live="polite" aria-atomic="true"></p>' +
-            '<ul class="tpl-impact-list"></ul>' +
+            '<p class="tpl-impact-note"></p>' +
+            '<div class="tpl-impact-groups"></div>' +
             "</div>" +
             '<div class="xrm-form-actions">' +
             '<button type="button" class="btn-secondary" data-role="cancel">' + esc(t("templates-impact-cancel", "Keep editing")) + "</button>" +
@@ -66,7 +71,179 @@
         return date.toLocaleString();
     }
 
-    function rowNode(row, t, esc) {
+    function tokens(text) {
+        var api = window.GBTemplatesPreview;
+        if (api && typeof api.tokens === "function") return api.tokens(text);
+        var names = [];
+        String(text || "").replace(/\{\{\s*([\w.]+)\s*\}\}/g, function (match, name) {
+            if (names.indexOf(name) < 0) names.push(name);
+            return match;
+        });
+        return names;
+    }
+
+    function render(text, variables, esc) {
+        var api = window.GBTemplatesPreview;
+        if (api && typeof api.render === "function") return api.render(text, variables);
+        return {
+            html: esc(text || "").replace(/\n/g, "<br>"),
+            missing: [],
+        };
+    }
+
+    /* The campaign snapshot is the pin. Only a campaign that never stored one
+       falls back to the live template content. */
+    function contentFor(row, template) {
+        var source = template || {};
+        var pinned = !!(row && (row.pinned_subject != null || row.pinned_body != null));
+        return {
+            subject: pinned && row.pinned_subject != null ? row.pinned_subject : (source.subject || ""),
+            body: pinned && row.pinned_body != null ? row.pinned_body : (source.body || ""),
+            version: row && row.pinned_version ? row.pinned_version : null,
+        };
+    }
+
+    function stateLabel(state) {
+        var text = String(state || "scheduled");
+        return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function groupRows(rows) {
+        var states = [];
+        var byState = {};
+        rows.forEach(function (row) {
+            var state = String(row.status || "scheduled").toLowerCase();
+            if (!byState[state]) {
+                byState[state] = { state: state, count: 0, versions: [], byVersion: {} };
+                states.push(byState[state]);
+            }
+            var stateGroup = byState[state];
+            var key = row.pinned_version || "__untracked__";
+            if (!stateGroup.byVersion[key]) {
+                stateGroup.byVersion[key] = { version: row.pinned_version || null, rows: [] };
+                stateGroup.versions.push(stateGroup.byVersion[key]);
+            }
+            stateGroup.byVersion[key].rows.push(row);
+            stateGroup.count += 1;
+        });
+        var order = ["scheduled", "running", "draft"];
+        states.sort(function (left, right) {
+            var a = order.indexOf(left.state);
+            var b = order.indexOf(right.state);
+            if (a < 0) a = order.length;
+            if (b < 0) b = order.length;
+            return a - b || left.state.localeCompare(right.state);
+        });
+        return states;
+    }
+
+    function versionLabel(version, t) {
+        return version
+            ? t("templates-impact-pinned", "Pinned content {version}", { version: version })
+            : t("templates-impact-untracked", "No pinned content");
+    }
+
+    function changedVariables(oldText, newText) {
+        var before = tokens(oldText);
+        var after = tokens(newText);
+        var changed = [];
+        before.forEach(function (name) {
+            if (after.indexOf(name) < 0) changed.push(name);
+        });
+        after.forEach(function (name) {
+            if (before.indexOf(name) < 0 && changed.indexOf(name) < 0) changed.push(name);
+        });
+        return changed;
+    }
+
+    function unmappedVariables(text, variables) {
+        if (!Array.isArray(variables)) return [];
+        var missing = [];
+        tokens(text).forEach(function (name) {
+            if (variables.indexOf(name) < 0 && missing.indexOf(name) < 0) missing.push(name);
+        });
+        return missing;
+    }
+
+    function flagsFor(group, oldContent, proposed, variables, template, t) {
+        var oldText = [oldContent.subject, oldContent.body].join("\n");
+        var newText = [proposed.subject, proposed.body].join("\n");
+        var flags = [];
+        var changed = changedVariables(oldText, newText);
+        if (changed.length) {
+            flags.push({
+                kind: "changed",
+                text: t("templates-impact-changed", "Changed variables: {vars}", { vars: changed.join(", ") }),
+            });
+        }
+        var unmapped = unmappedVariables(newText, variables);
+        if (unmapped.length) {
+            flags.push({
+                kind: "missing",
+                text: t("templates-impact-missing", "Unmapped variables: {vars}", { vars: unmapped.join(", ") }),
+            });
+        }
+        var approvedCampaign = group.rows.some(function (row) { return row.approval === "approved"; });
+        if ((template && template.approved === true) || approvedCampaign) {
+            flags.push({
+                kind: "approval",
+                text: t("templates-impact-approval", "Approval is not renewed: the proposed content is not covered by the existing approval."),
+            });
+        }
+        return flags;
+    }
+
+    function column(title, content, variables, esc, t) {
+        var col = el("div", "tpl-impact-version-col");
+        col.appendChild(el("h4", "tpl-impact-version-title", title));
+        var isEmail = String(content.channel || "email") === "email";
+        var missing = [];
+        if (isEmail && String(content.subject || "")) {
+            var subject = el("p", "tpl-impact-subject");
+            var subjectRender = render(content.subject, variables, esc);
+            subject.innerHTML = subjectRender.html;
+            missing = missing.concat(subjectRender.missing);
+            col.appendChild(subject);
+        }
+        var body = el("div", "tpl-impact-render");
+        var bodyRender = render(content.body || "", variables, esc);
+        body.innerHTML = bodyRender.html || esc(t("templates-preview-empty", "Nothing to preview yet."));
+        missing = missing.concat(bodyRender.missing);
+        col.appendChild(body);
+        var unresolved = missing.filter(function (name, index, all) {
+            return all.indexOf(name) === index;
+        });
+        if (unresolved.length) {
+            col.appendChild(el(
+                "p",
+                "tpl-impact-unresolved",
+                t("templates-unresolved", "Unresolved fields: {fields}", { fields: unresolved.join(", ") })
+            ));
+        }
+        return col;
+    }
+
+    function diffBlock(row, oldContent, proposed, variables, esc, t) {
+        oldContent.channel = row.channel;
+        var wrap = el("div", "tpl-impact-diff");
+        wrap.appendChild(column(
+            t("templates-impact-old", "Currently sends"),
+            oldContent,
+            variables,
+            esc,
+            t
+        ));
+        wrap.appendChild(column(
+            t("templates-impact-proposed", "Proposed"),
+            { subject: proposed.subject, body: proposed.body, channel: proposed.channel || row.channel },
+            variables,
+            esc,
+            t
+        ));
+        return wrap;
+    }
+
+    function rowNode(row, t) {
         var channel = String(row.channel || "email");
         var item = el("li", "tpl-impact-row");
         item.appendChild(el("strong", "tpl-impact-name", row.name || t("templates-unnamed", "Unnamed")));
@@ -74,8 +251,39 @@
         meta.appendChild(el("span", "tpl-impact-tag", t("templates-channel-" + channel, channel)));
         meta.appendChild(el("span", "tpl-impact-tag", String(row.status || "scheduled")));
         meta.appendChild(el("span", "tpl-impact-date", formatDate(row.scheduled_at, t)));
+        if (row.approval === "approved") {
+            meta.appendChild(el("span", "tpl-impact-tag tpl-impact-approved", t("campaigns-approval-approved", "Approved")));
+        }
         item.appendChild(meta);
         return item;
+    }
+
+    function groupNode(group, proposed, variables, template, esc, t) {
+        var section = el("section", "tpl-impact-group");
+        var head = el("h3", "tpl-impact-group-title", stateLabel(group.state));
+        head.appendChild(el("span", "tpl-impact-count", String(group.count)));
+        section.appendChild(head);
+        group.versions.forEach(function (versionGroup) {
+            var block = el("div", "tpl-impact-version");
+            var versionHead = el("div", "tpl-impact-version-head");
+            versionHead.appendChild(el("h4", "tpl-impact-version-title", versionLabel(versionGroup.version, t)));
+            block.appendChild(versionHead);
+            var oldContent = contentFor(versionGroup.rows[0], template);
+            block.appendChild(diffBlock(versionGroup.rows[0], oldContent, proposed, variables, esc, t));
+            var flags = flagsFor(versionGroup, oldContent, proposed, variables, template, t);
+            if (flags.length) {
+                var flagList = el("ul", "tpl-impact-flags");
+                flags.forEach(function (flag) {
+                    flagList.appendChild(el("li", "tpl-impact-flag tpl-impact-flag--" + flag.kind, flag.text));
+                });
+                block.appendChild(flagList);
+            }
+            var list = el("ul", "tpl-impact-list");
+            versionGroup.rows.forEach(function (row) { list.appendChild(rowNode(row, t)); });
+            block.appendChild(list);
+            section.appendChild(block);
+        });
+        return section;
     }
 
     function open(options) {
@@ -84,22 +292,36 @@
         if (!root) return Promise.resolve(false);
         var t = opts.t;
         var esc = opts.esc;
+        var template = opts.template || {};
+        var proposed = opts.proposed || {
+            subject: template.subject || "",
+            body: template.body || "",
+            channel: template.channel || "email",
+        };
+        var variables = Array.isArray(opts.variables) ? opts.variables : null;
         var affected = Array.isArray(opts.affected) ? opts.affected : [];
         if (!modal) build(root, t, esc);
 
         var summary = modal.querySelector(".tpl-impact-summary");
         summary.textContent = t(
             "templates-impact-summary",
-            "{count} scheduled message(s) still use this template. Saving the change updates what they will send.",
+            "{count} scheduled message(s) still reference this template. They keep their pinned content unless you re-pin them.",
             { count: affected.length }
         );
-        var list = modal.querySelector(".tpl-impact-list");
-        list.textContent = "";
-        affected.forEach(function (row) { list.appendChild(rowNode(row, t, esc)); });
+        modal.querySelector(".tpl-impact-note").textContent = t(
+            "templates-impact-preview-note",
+            "Preview only — nothing is sent or enqueued."
+        );
+
+        var host = modal.querySelector(".tpl-impact-groups");
+        host.textContent = "";
+        groupRows(affected).forEach(function (group) {
+            host.appendChild(groupNode(group, proposed, variables, template, esc, t));
+        });
 
         modal.querySelector('[data-role="confirm"]').textContent = t(
             "templates-impact-confirm",
-            "Save and update {count} message(s)",
+            "Save and re-pin {count} message(s)",
             { count: affected.length }
         );
         modal.style.display = "flex";

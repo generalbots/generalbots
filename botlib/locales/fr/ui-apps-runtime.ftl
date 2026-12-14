@@ -808,15 +808,23 @@ templates-unknown-variable = [variable]
 
 # #3614 — aperçu de l'impact avant qu'une modification de modèle n'atteigne les messages planifiés.
 templates-impact-title = Messages planifiés concernés
-templates-impact-summary = { $count } message(s) planifié(s) utilise(nt) encore ce modèle. Enregistrer la modification changera ce qu'ils enverront.
+templates-impact-summary = { $count } message(s) planifié(s) font encore référence à ce modèle. Ils conservent leur contenu épinglé jusqu'à ce que vous l'épingliez à nouveau.
 templates-impact-checking = Vérification des messages planifiés concernés…
 templates-impact-failed = Impossible de vérifier les messages planifiés concernés : { $reason }
-templates-impact-confirm = Enregistrer et mettre à jour { $count } message(s)
+templates-impact-confirm = Enregistrer et réépingler { $count } message(s)
 templates-impact-cancel = Continuer la modification
 templates-impact-unscheduled = Aucune date d'envoi
 templates-impact-status = Statut
 templates-impact-channel = Canal
 templates-impact-scheduled-for = Planifié pour
+templates-impact-preview-note = Aperçu uniquement — rien n'est envoyé ni mis en file d'attente.
+templates-impact-old = Envoie actuellement
+templates-impact-proposed = Proposé
+templates-impact-pinned = Contenu épinglé { $version }
+templates-impact-untracked = Aucun contenu épinglé
+templates-impact-changed = Variables modifiées : { $vars }
+templates-impact-missing = Variables non mappées : { $vars }
+templates-impact-approval = L'approbation n'est pas renouvelée : le contenu proposé n'est pas couvert par l'approbation existante.
 
 # #3593 — noms de tableau, nombre de résultats et sens du tri
 table-result-count = { $count } résultats

@@ -808,15 +808,23 @@ templates-unknown-variable = [Variable]
 
 # #3614 — Auswirkungsvorschau, bevor eine Vorlagenänderung geplante Nachrichten erreicht.
 templates-impact-title = Betroffene geplante Nachrichten
-templates-impact-summary = { $count } geplante Nachricht(en) verwenden diese Vorlage noch. Beim Speichern ändert sich, was sie senden.
+templates-impact-summary = { $count } geplante Nachricht(en) verweisen noch auf diese Vorlage. Sie behalten ihren angehefteten Inhalt, bis Sie ihn erneut anheften.
 templates-impact-checking = Betroffene geplante Nachrichten werden geprüft…
 templates-impact-failed = Betroffene geplante Nachrichten konnten nicht geprüft werden: { $reason }
-templates-impact-confirm = Speichern und { $count } Nachricht(en) aktualisieren
+templates-impact-confirm = Speichern und { $count } Nachricht(en) erneut anheften
 templates-impact-cancel = Weiter bearbeiten
 templates-impact-unscheduled = Kein Sendedatum festgelegt
 templates-impact-status = Status
 templates-impact-channel = Kanal
 templates-impact-scheduled-for = Geplant für
+templates-impact-preview-note = Nur Vorschau — es wird nichts gesendet oder eingereiht.
+templates-impact-old = Sendet derzeit
+templates-impact-proposed = Vorgeschlagen
+templates-impact-pinned = Angehefteter Inhalt { $version }
+templates-impact-untracked = Kein angehefteter Inhalt
+templates-impact-changed = Geänderte Variablen: { $vars }
+templates-impact-missing = Nicht zugeordnete Variablen: { $vars }
+templates-impact-approval = Die Freigabe wird nicht erneuert: Der vorgeschlagene Inhalt ist von der bestehenden Freigabe nicht abgedeckt.
 
 # #3593 — Tabellennamen, Ergebnisanzahl und Sortierrichtung
 table-result-count = { $count } Ergebnisse

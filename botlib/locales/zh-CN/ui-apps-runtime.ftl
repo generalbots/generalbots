@@ -808,15 +808,23 @@ templates-unknown-variable = [变量]
 
 # #3614 — 模板更改影响定时消息之前的预览。
 templates-impact-title = 受影响的定时消息
-templates-impact-summary = 仍有 { $count } 条定时消息使用此模板。保存更改会更新它们的发送内容。
+templates-impact-summary = 仍有 { $count } 条定时消息引用此模板。除非重新固定，否则它们会保留已固定的内容。
 templates-impact-checking = 正在检查受影响的定时消息…
 templates-impact-failed = 无法检查受影响的定时消息：{ $reason }
-templates-impact-confirm = 保存并更新 { $count } 条消息
+templates-impact-confirm = 保存并重新固定 { $count } 条消息
 templates-impact-cancel = 继续编辑
 templates-impact-unscheduled = 未设置发送时间
 templates-impact-status = 状态
 templates-impact-channel = 渠道
 templates-impact-scheduled-for = 定时发送
+templates-impact-preview-note = 仅预览 — 不会发送或加入队列。
+templates-impact-old = 当前发送内容
+templates-impact-proposed = 建议内容
+templates-impact-pinned = 已固定内容 { $version }
+templates-impact-untracked = 没有已固定内容
+templates-impact-changed = 已更改的变量：{ $vars }
+templates-impact-missing = 未映射的变量：{ $vars }
+templates-impact-approval = 批准不会续期：建议内容不在现有批准范围内。
 
 # #3593 — 表格名称、结果数量和排序方向
 table-result-count = { $count } 条结果

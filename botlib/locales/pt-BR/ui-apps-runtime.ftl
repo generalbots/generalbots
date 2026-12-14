@@ -1009,15 +1009,23 @@ templates-unknown-variable = [variável]
 
 # #3614 — prévia do impacto antes que uma alteração de modelo alcance mensagens agendadas.
 templates-impact-title = Mensagens agendadas afetadas
-templates-impact-summary = { $count } mensagem(ns) agendada(s) ainda usa(m) este modelo. Salvar a alteração atualiza o que elas enviarão.
+templates-impact-summary = { $count } mensagem(ns) agendada(s) ainda referencia(m) este modelo. Elas mantêm o conteúdo fixado até você fixá-lo novamente.
 templates-impact-checking = Verificando mensagens agendadas afetadas…
 templates-impact-failed = Não foi possível verificar as mensagens agendadas afetadas: { $reason }
-templates-impact-confirm = Salvar e atualizar { $count } mensagem(ns)
+templates-impact-confirm = Salvar e fixar novamente { $count } mensagem(ns)
 templates-impact-cancel = Continuar editando
 templates-impact-unscheduled = Sem data de envio definida
 templates-impact-status = Status
 templates-impact-channel = Canal
 templates-impact-scheduled-for = Agendada para
+templates-impact-preview-note = Somente prévia — nada é enviado ou enfileirado.
+templates-impact-old = Envia atualmente
+templates-impact-proposed = Proposto
+templates-impact-pinned = Conteúdo fixado { $version }
+templates-impact-untracked = Nenhum conteúdo fixado
+templates-impact-changed = Variáveis alteradas: { $vars }
+templates-impact-missing = Variáveis sem mapeamento: { $vars }
+templates-impact-approval = A aprovação não é renovada: o conteúdo proposto não está coberto pela aprovação existente.
 
 # #3593 — nomes de grade, contagem de resultados e direção da ordenação
 table-result-count = { $count } resultados

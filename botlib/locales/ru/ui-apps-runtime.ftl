@@ -1010,15 +1010,23 @@ templates-unknown-variable = [переменная]
 
 # #3614 — предварительный просмотр влияния до применения изменения шаблона к запланированным сообщениям.
 templates-impact-title = Затронутые запланированные сообщения
-templates-impact-summary = Этот шаблон всё ещё используют запланированные сообщения: { $count }. После сохранения изменится их содержимое.
+templates-impact-summary = Запланированные сообщения, использующие этот шаблон: { $count }. Они сохраняют закреплённое содержимое, пока вы не закрепите его заново.
 templates-impact-checking = Проверка затронутых запланированных сообщений…
 templates-impact-failed = Не удалось проверить затронутые запланированные сообщения: { $reason }
-templates-impact-confirm = Сохранить и обновить сообщений: { $count }
+templates-impact-confirm = Сохранить и закрепить заново сообщений: { $count }
 templates-impact-cancel = Продолжить редактирование
 templates-impact-unscheduled = Дата отправки не задана
 templates-impact-status = Статус
 templates-impact-channel = Канал
 templates-impact-scheduled-for = Запланировано на
+templates-impact-preview-note = Только предпросмотр — ничего не отправляется и не ставится в очередь.
+templates-impact-old = Сейчас отправляет
+templates-impact-proposed = Предложено
+templates-impact-pinned = Закреплённое содержимое { $version }
+templates-impact-untracked = Нет закреплённого содержимого
+templates-impact-changed = Изменённые переменные: { $vars }
+templates-impact-missing = Неназначенные переменные: { $vars }
+templates-impact-approval = Согласование не продлевается: предложенное содержимое не покрыто текущим согласованием.
 
 # #3593 — имена таблиц, число результатов и направление сортировки
 table-result-count = { $count } результатов

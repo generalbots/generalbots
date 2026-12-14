@@ -245,6 +245,119 @@
     background: var(--surface, var(--id-surface-solid));
 }
 
+.tpl-impact-approved {
+    color: var(--id-accent-text, var(--id-accent));
+    border: 1px solid var(--id-accent, var(--id-line));
+}
+
+.tpl-impact-note {
+    margin: 0 0 12px;
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.tpl-impact-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.tpl-impact-group-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px;
+    font-size: var(--id-text-md);
+}
+
+.tpl-impact-count {
+    padding: 1px 8px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-xs);
+}
+
+.tpl-impact-version {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+}
+
+.tpl-impact-version-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tpl-impact-version-title {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.tpl-impact-diff {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+}
+
+.tpl-impact-version-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+}
+
+.tpl-impact-subject {
+    margin: 0;
+    font-weight: 600;
+    font-size: var(--id-text-sm);
+}
+
+.tpl-impact-render {
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.tpl-impact-unresolved {
+    margin: 0;
+    font-size: var(--id-text-xs);
+    color: var(--id-danger, var(--id-muted));
+}
+
+.tpl-impact-flags {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tpl-impact-flag {
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    font-size: var(--id-text-xs);
+}
+
+.tpl-impact-flag--missing,
+.tpl-impact-flag--approval {
+    border-left: 3px solid var(--id-danger, var(--id-accent));
+}
+
+.tpl-impact-flag--changed {
+    border-left: 3px solid var(--id-accent, var(--id-line));
+}
+
 .tpl-impact-modal .xrm-form-actions {
     display: flex;
     flex-wrap: wrap;

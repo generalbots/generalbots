@@ -291,13 +291,26 @@ impl CampaignWorker {
             .and_then(|b| b.as_str())
             .unwrap_or("Newsletter")
             .to_string();
-        // #3614 — prefer the live template when the campaign still references
-        // one; the campaign's own metrics stay as the fallback for campaigns
-        // that were composed without a template.
+        // #3614 — a scheduled message sends the content snapshot the campaign
+        // was scheduled with (`metrics.subject`/`metrics.body`). That snapshot
+        // is the pin, so an unconfirmed template edit can never change it. The
+        // live template is only the fallback for a campaign that references a
+        // template but never stored a snapshot. An explicit confirmation
+        // re-pins the snapshot through `repin_affected`.
         let (subject, raw_body) = match template_content {
             Some((template_subject, template_body)) => (
-                template_subject.unwrap_or(stored_subject),
-                template_body.unwrap_or(stored_body),
+                metrics
+                    .get("subject")
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string)
+                    .or(template_subject)
+                    .unwrap_or(stored_subject),
+                metrics
+                    .get("body")
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string)
+                    .or(template_body)
+                    .unwrap_or(stored_body),
             ),
             None => (stored_subject, stored_body),
         };

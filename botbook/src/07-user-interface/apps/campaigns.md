@@ -51,7 +51,7 @@ record with a name, channel, subject, body and optional AI prompt.
 | Duplicate | Copy a template and edit the copy |
 | Import / Export | Export the catalog as JSON; import posts each record back |
 | Use in campaign | Prefills the campaign editor with the template channel, subject and body |
-| Impact preview | Before a content change is saved, lists the scheduled campaigns that still send with the template and requires explicit confirmation |
+| Impact preview | Before a content change is saved, groups the scheduled campaigns by delivery state and pinned content version, shows each pinned rendition beside the proposed one, flags changed/unmapped variables and approvals, and re-pins only after explicit confirmation |
 
 The tab is addressable directly as `/campaigns?tab=templates`. A saved
 `/templates?template=<id>` link (optionally `mode=preview`) redirects to the same
@@ -69,6 +69,19 @@ opened from a template card resolves the subject and body the same way and
 repeats the unresolved list. The header shows the record's revision
 (`updated_at`) and an "Unsaved changes" marker; a saved campaign keeps the
 template id it was built from. A preview never sends a message.
+
+A scheduled campaign also keeps the subject/body snapshot it was scheduled with
+(`marketing_campaigns.metrics.subject` / `metrics.body`), and the durable worker
+sends that snapshot. A template content change is therefore a preview, not a
+silent cascade: the impact card groups the affected campaigns by delivery state
+and pinned content fingerprint, diffs each pinned rendition against the draft,
+and flags changed variables, tokens outside the catalog and an existing
+approval. `GET /api/xrm/templates/:id/impact` returns the live template plus each
+affected campaign's pinned snapshot and version. Only an explicit confirmation
+re-pins the snapshots (`repin_affected`); the card itself never sends or
+enqueues. There is no template revision table and no per-version approval
+record: a confirmed edit moves content forward and leaves the campaign's
+approval record untouched.
 
 ### Lists
 
@@ -101,7 +114,10 @@ Validation is inline, not a browser alert:
 Publishing a campaign requires an explicit **live delivery** confirmation; the
 editor preview is the only test surface. Errors keep the draft and the dialog
 open, and the contextual Chat handoff passes only the campaign revision and
-aggregate audience counts (never recipient addresses).
+aggregate audience counts (never recipient addresses). Each publish carries a
+client-generated `idempotency_key`: a retry after a lost response returns the
+first result instead of sending again, while a new publish intent gets a new key
+and does fan out again.
 
 ### Analytics
 
@@ -212,7 +228,7 @@ aggregate audience counts (never recipient addresses).
 | `/api/xrm/campaigns/:id` | PUT | Update campaign |
 | `/api/xrm/campaigns/:id` | DELETE | Delete campaign |
 | `/api/xrm/campaigns/:id/send` | POST | Send/Schedule campaign |
-| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels |
+| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels (optional `idempotency_key` replays a prior result) |
 | `/api/xrm/campaigns/:id/control/:action` | POST | Pause, resume or stop the campaign |
 | `/api/xrm/campaigns/:id/recipients` | GET | Get campaign recipients |
 | `/api/xrm/metrics/campaign/:id` | GET | Get campaign analytics |
@@ -220,7 +236,7 @@ aggregate audience counts (never recipient addresses).
 | `/api/xrm/templates` | POST | Create a message template |
 | `/api/xrm/templates/:id` | PUT | Update a message template |
 | `/api/xrm/templates/:id` | DELETE | Delete a message template |
-| `/api/xrm/templates/:id/impact` | GET | Scheduled messages still using the template |
+| `/api/xrm/templates/:id/impact` | GET | Scheduled campaigns still using the template, with pinned snapshot/version |
 | `/api/xrm/lists` | GET | List contact lists |
 | `/api/xrm/lists` | POST | Create contact list |
 
