@@ -261,8 +261,34 @@
     }
     .sheet-main.sidebar-open .sheet-backdrop { display: block; }
 
-    .gb-mobile-sidebar-toggle { display: inline-flex; }
+    .gb-mobile-sidebar-toggle {
+        display: inline-flex;
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+    }
     .gb-mobile-sidebar-close { width: 44px; height: 44px; flex: 0 0 44px; }
+
+    /* #3795 — one scroll owner inside the drawer. The tab strip and close
+       control stay pinned; the active Files/Panels pane scrolls even when the
+       on-screen keyboard shortens the frame. The Files markup's inline
+       max-height scroller is neutralised so a nested scroll cannot trap the
+       last panel action below the safe area. */
+    #sheet-app .sheet-sidebar { overflow: hidden; }
+    #sheet-app .sheet-sidebar .sidebar-tabs { flex: 0 0 auto; }
+    #sheet-app .sheet-sidebar .sidebar-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    #sheet-app .sheet-sidebar .sidebar-content .ss-sidebar-body {
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+    }
 
     /* #2290 overflow sheet: every hidden command gets a 44px row on a phone. */
     .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
