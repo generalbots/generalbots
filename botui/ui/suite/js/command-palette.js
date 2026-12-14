@@ -254,10 +254,10 @@
     var body = root.querySelector("#gb-palette-body");
     var html = "";
     if (!results.length) {
-      var emptyHint = state.query.trim() || state.appFilter
-        ? tr("palette-empty", "No matching apps or commands")
-        : tr("palette-empty-hint", "Start typing an app or command name. Nothing runs until you press Enter.");
-      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(emptyHint) + "</div>";
+      var reason = rank() && rank().describeEmpty
+        ? rank().describeEmpty(state.query, state.appFilter)
+        : { key: "palette-empty", fallback: "No matching apps or commands" };
+      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(tr(reason.key, reason.fallback, reason.params)) + "</div>";
     } else {
       var group = "";
       results.forEach(function (r, i) {
@@ -326,7 +326,10 @@
       return;
     }
     if (!r.command) return;
-    if (r.deepLink) {
+    // #3785 — a reviewed navigation row opens the app with the chosen record.
+    // It never becomes a Chat draft; Chat stays for actions without intent.
+    var navigation = r.deepLink || (r.command.navigation && r.command.deep_link);
+    if (navigation) {
       var api = rank();
       var required = (api ? api.commandNeeds(r.command) : r.needs) || [];
       if (!required.length) {
