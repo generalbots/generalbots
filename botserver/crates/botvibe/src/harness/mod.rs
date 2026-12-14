@@ -20,7 +20,7 @@ pub mod log_tools;
 pub mod run_tools;
 pub mod test_tools;
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[cfg(test)]
 pub(crate) static WORKSPACE_ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -78,8 +78,52 @@ pub fn ensure_contained(path: &Path, base: &Path) -> Result<PathBuf, String> {
     Ok(canon_path)
 }
 
-/// Resolve a path inside the project workspace, refusing `..` escapes and
-/// absolute paths.
+/// Join a validated relative path onto `base`, refusing a symlink at any
+/// component (including an existing final target) and re-checking containment
+/// after canonicalization.
+///
+/// The textual `..`/absolute checks in [`resolve_workspace_path`] cannot see a
+/// symlink materialised by a cloned repository: `src/evil -> /etc` is a
+/// perfectly ordinary relative path. Every component is therefore inspected
+/// with `symlink_metadata` (which does not follow links) before the caller
+/// reads or writes through the result (#3635).
+fn confine_to_base(base: &Path, rel: &Path) -> Result<PathBuf, String> {
+    if let Ok(meta) = std::fs::symlink_metadata(base) {
+        if meta.file_type().is_symlink() {
+            return Err("workspace root is a symlink".to_string());
+        }
+    }
+
+    let mut cursor = base.to_path_buf();
+    for component in rel.components() {
+        match component {
+            Component::Normal(name) => {
+                cursor.push(name);
+                if let Ok(meta) = std::fs::symlink_metadata(&cursor) {
+                    if meta.file_type().is_symlink() {
+                        return Err("path escapes workspace through a symlink".to_string());
+                    }
+                }
+            }
+            Component::CurDir => {}
+            _ => return Err(format!("path escapes workspace: {}", rel.display())),
+        }
+    }
+
+    // Belt and braces: a symlinked ancestor resolves during canonicalization
+    // even if it appeared after the walk above. Refuse an escaping target.
+    if let Ok(canon_base) = base.canonicalize() {
+        if let Ok(canon_target) = cursor.canonicalize() {
+            if !canon_target.starts_with(&canon_base) {
+                return Err("path escapes workspace root".to_string());
+            }
+        }
+    }
+    Ok(cursor)
+}
+
+/// Resolve a path inside the project workspace, refusing `..` escapes,
+/// absolute paths and symlinks that leave the workspace.
 pub fn resolve_workspace_path(project: &str, rel: &str) -> Result<PathBuf, String> {
     let project = sanitize_project_id(project)?;
     if rel.contains('\0') {
@@ -110,7 +154,7 @@ pub fn resolve_workspace_path(project: &str, rel: &str) -> Result<PathBuf, Strin
         return Err(format!("path is absolute: {rel}"));
     }
     let root = workspace_root().join(&project);
-    Ok(root.join(rel))
+    confine_to_base(&root, Path::new(rel))
 }
 
 /// Ensure the workspace subdir for a project exists. The project id is
@@ -168,12 +212,21 @@ fn walk(dir: &Path, root: &Path, depth: u8, out: &mut Vec<String>) -> Result<(),
     let entries = std::fs::read_dir(dir).map_err(|e| format!("read_dir {dir:?}: {e}"))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("read_dir entry: {e}"))?;
+        let file_type = entry
+            .file_type()
+            .map_err(|e| format!("read_dir file type: {e}"))?;
+        // Never follow a symlink: a cloned repository can commit
+        // `docs -> /etc` and a recursive listing would leak host names even
+        // when reads below are later refused (#3635).
+        if file_type.is_symlink() {
+            continue;
+        }
         let path = entry.path();
         let rel = path
             .strip_prefix(root)
             .map_err(|e| format!("strip prefix: {e}"))?;
         let rel = rel.to_string_lossy().to_string();
-        let is_dir = path.is_dir();
+        let is_dir = file_type.is_dir();
         out.push(if is_dir { format!("{rel}/") } else { rel });
         if is_dir && depth < 6 {
             walk(&path, root, depth + 1, out)?;
@@ -243,6 +296,68 @@ mod tests {
         write_rel_file(project, "big.bin", &vec![0u8; 4096]).expect("write");
         assert!(read_rel_file(project, "big.bin", 1024).is_err());
         let _ = std::fs::remove_dir_all(&tmp);
+        restore_workspace_root(previous);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn symlink_escape_is_rejected_for_read_write_and_list() {
+        let _guard = WORKSPACE_ENV_LOCK.lock().await;
+        let tmp = std::env::temp_dir().join(format!("vibe-harness-test-{}", uuid::Uuid::new_v4()));
+        let previous = set_workspace_root(&tmp);
+        let project = "proj-link";
+        let root = ensure_workspace(project).expect("ensure workspace");
+
+        // A "cloned repository" materialises `docs -> ../outside`; the target
+        // is a host directory the tenant must never reach through the API.
+        let outside = tmp.join("outside");
+        std::fs::create_dir_all(&outside).expect("create outside dir");
+        std::fs::write(outside.join("secret.txt"), b"host secret").expect("write secret");
+        std::os::unix::fs::symlink(&outside, root.join("docs")).expect("create symlink");
+
+        assert!(
+            read_rel_file(project, "docs/secret.txt", 1024).is_err(),
+            "a symlinked file read must be refused"
+        );
+        assert!(
+            write_rel_file(project, "docs/planted.txt", b"x").is_err(),
+            "a symlinked write must be refused"
+        );
+        assert!(
+            !outside.join("planted.txt").exists(),
+            "the write must not land outside the workspace"
+        );
+
+        let listed = list_rel(project, "", 0).expect("list");
+        assert!(
+            listed.iter().all(|entry| !entry.starts_with("docs")),
+            "a symlink must not be listed or recursed into: {listed:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp);
+        restore_workspace_root(previous);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn symlinked_project_root_is_rejected() {
+        let _guard = WORKSPACE_ENV_LOCK.lock().await;
+        let tmp = std::env::temp_dir().join(format!("vibe-harness-test-{}", uuid::Uuid::new_v4()));
+        let previous = set_workspace_root(&tmp);
+        let outside =
+            std::env::temp_dir().join(format!("vibe-harness-out-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&outside).expect("create outside dir");
+        std::fs::create_dir_all(&tmp).expect("create workspace root");
+        std::os::unix::fs::symlink(&outside, tmp.join("linked-project"))
+            .expect("create project symlink");
+
+        assert!(
+            resolve_workspace_path("linked-project", "file.txt").is_err(),
+            "a project workspace that is itself a symlink must be refused"
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp);
+        let _ = std::fs::remove_dir_all(&outside);
         restore_workspace_root(previous);
     }
 }

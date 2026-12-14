@@ -41,6 +41,9 @@ pub(crate) fn walk_workspace(
     let entries = std::fs::read_dir(dir).map_err(|e| format!("read_dir {dir:?}: {e}"))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("read_dir entry: {e}"))?;
+        let file_type = entry
+            .file_type()
+            .map_err(|e| format!("read_dir file type: {e}"))?;
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
         // Only source ships — skip VCS and heavy build/artifact directories.
@@ -50,7 +53,12 @@ pub(crate) fn walk_workspace(
         ) {
             continue;
         }
-        if path.is_dir() {
+        // #3635 — a cloned repository may commit `docs -> /etc`; publish must
+        // never read through a symlink out of the workspace.
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
             walk_workspace(&path, root, out, total_bytes)?;
             continue;
         }
