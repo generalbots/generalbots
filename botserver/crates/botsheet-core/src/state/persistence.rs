@@ -93,7 +93,17 @@ pub async fn load_sheet_from_drive(
 
     let path = format!("{}/{}.json", get_user_sheets_path(user_id), sheet_id);
 
-    let bytes = drive.get_object("gbo", &path).await?;
+    // #3731 — a missing workbook is a distinct answer from a failed read. The
+    // save paths may only create a fresh draft for an absent id; a storage
+    // failure must reach them as a failure so they abort instead of writing a
+    // blank workbook over the existing one.
+    let bytes = drive.get_object("gbo", &path).await.map_err(|error| {
+        if drive_error_is_not_found(&error) {
+            SHEET_NOT_FOUND.to_string()
+        } else {
+            error
+        }
+    })?;
 
     let sheet: crate::types::Spreadsheet =
         serde_json::from_slice(&bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
@@ -167,7 +177,7 @@ pub async fn load_sheet_by_id(
     let own_bytes = match drive.get_object("gbo", &own_path).await {
         Ok(bytes) => bytes,
         Err(error) => {
-            if !error.contains("404") {
+            if !drive_error_is_not_found(&error) {
                 log::error!("sheet load of {own_path} failed: {error}");
                 return Err("Failed to load sheet".to_string());
             }

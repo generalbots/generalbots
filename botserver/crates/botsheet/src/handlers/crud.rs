@@ -126,12 +126,9 @@ pub async fn handle_load_sheet(
         .sessions
         .get_or_load(&state, &user_id, &sheet_id)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+        // #3731 — a failed read must not look like a missing workbook: answer
+        // a retryable storage error so the editor keeps the previous document.
+        .map_err(crate::handlers::sheet_load_error)?;
 
     let mut sheet = session.sheet.read().await.clone();
     botsheet_core::engine::formats::apply_formats_to_sheet_locale(

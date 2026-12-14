@@ -76,6 +76,12 @@ pub async fn handle_save_sheet(
             // Persist the draft under the id the client already holds.
             let session = match state.sessions.get_or_load(&state, &user_id, sheet_id).await {
                 Ok(session) => session,
+                // #3731 — only an absent workbook may be materialised from
+                // this draft. A read that failed must not write a blank
+                // document over the one already in storage.
+                Err(error) if !crate::handlers::sheet_is_missing(&error) => {
+                    return Err(crate::handlers::sheet_storage_unavailable(&error));
+                }
                 Err(_) => {
                     let mut sheet = create_new_spreadsheet(&user_id);
                     sheet.id = sheet_id.to_string();
@@ -167,6 +173,13 @@ pub async fn handle_save_sheet(
                 return Err(acl_denied());
             }
             existing
+        }
+        // #3731 — only a workbook that does not exist may be created from the
+        // client snapshot. A failed read used to fall into this arm as well,
+        // which let a transient storage error persist a blank workbook under
+        // the same id and destroy the stored one.
+        Err(error) if !crate::handlers::sheet_is_missing(&error) => {
+            return Err(crate::handlers::sheet_storage_unavailable(&error));
         }
         Err(_) => crate::storage::create_new_spreadsheet(&user_id),
     };
@@ -269,12 +282,8 @@ pub async fn handle_get_sheet_by_id(
         .sessions
         .get_or_load(&state, &user_id, &sheet_id)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+        // #3731 — keep a failed read distinct from an absent workbook.
+        .map_err(crate::handlers::sheet_load_error)?;
     let mut sheet = session.sheet.read().await.clone();
     botsheet_core::engine::formats::apply_formats_to_sheet_locale(
         &mut sheet,

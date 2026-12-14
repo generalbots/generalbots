@@ -75,6 +75,13 @@ pub async fn handle_update_cell(
         .await
     {
         Ok(s) => s,
+        // #3731 — a failed read is not a new workbook. Creating a blank draft
+        // here wrote it over the stored document and then applied the edit to
+        // it, so a transient storage failure turned the workbook empty. Refuse
+        // the write and let the caller retry.
+        Err(error) if !crate::handlers::sheet_is_missing(&error) => {
+            return Err(crate::handlers::sheet_storage_unavailable(&error));
+        }
         Err(_) => {
             // First edit on a brand-new sheet id: materialize a fresh document
             // in Drive so the session store can load it.

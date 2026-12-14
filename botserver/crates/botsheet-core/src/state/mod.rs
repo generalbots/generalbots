@@ -197,7 +197,7 @@ pub fn ensure_write_allowed(
 }
 
 mod drive_catalog;
-pub use drive_catalog::{list_sheets_from_drive, SHEET_NOT_FOUND};
+pub use drive_catalog::{drive_error_is_not_found, list_sheets_from_drive, SHEET_NOT_FOUND};
 
 mod drive_delete;
 pub use drive_delete::delete_sheet_from_drive;

@@ -158,6 +158,8 @@ The toolbar's **Advanced charts** button opens a local-only type picker with a l
 
 > **Opening an `.xlsx` from Drive.** The save-back is non-destructive: the original package is held as the source, only the cells an edit changed are rewritten, and the upload is awaited instead of detached (`botserver/crates/botsheet/src/storage/save_back.rs`). A workbook whose source can be patched is written back to the object that was opened; a source that has to be regenerated, such as an `.ods`, goes to a `<name>.gbsheet.xlsx` sibling and the response names the file it wrote (`storage/xlsx_source.rs`). A transport failure keeps the saved model, records a pending-write marker, retries with bounded backoff and answers `502` with a typed code instead of reporting a clean save; `GET /api/sheet/save-status` reports the state (`botserver/crates/botsheet/src/handlers/save_status.rs`). Features Sheet cannot model are not altered by an edit round-trip.
 
+> **A failed read never overwrites a workbook.** Opening, editing or saving first reads the stored workbook; when that read fails the request is refused with a retryable `503` (`sheet_storage_unavailable`) and nothing is written. Only a genuinely absent id (`404`) may become a fresh draft, so a transient storage failure cannot replace an existing workbook with a blank one (`botserver/crates/botsheet-core/src/state/persistence.rs`, `handlers/crud/handle_save_sheet.rs`, `handlers/cell_ops.rs`). The editor keeps the previously loaded workbook bound and shows the failure with a **Retry** action (`botui/ui/suite/sheet/sheet-inline/01_sidebar_a.js`).
+
 ---
 
 ## Keyboard Shortcuts

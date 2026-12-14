@@ -22,6 +22,22 @@ use super::*;
 /// caller's namespace. The HTTP layer maps it to `404`.
 pub const SHEET_NOT_FOUND: &str = "Sheet not found";
 
+/// True when a Drive read error means the object is absent rather than that the
+/// storage could not be read (#3731).
+///
+/// The distinction is load-bearing on every write path: an absent workbook may
+/// become a fresh draft, while a failed read must abort the write. Treating the
+/// two the same let a transient storage failure replace an existing workbook
+/// with a blank one. Only the absence markers a Drive backend actually emits
+/// are matched, so a timeout, a 5xx or a permission error stays a failure.
+pub fn drive_error_is_not_found(error: &str) -> bool {
+    let lower = error.to_ascii_lowercase();
+    lower.contains("404")
+        || lower.contains("nosuchkey")
+        || lower.contains("no such key")
+        || lower.contains("no such object")
+}
+
 /// Sidecar reads issued per batch (and therefore in flight at once).
 const META_BATCH: usize = 16;
 /// Legacy documents need a full object read; keep that batch small.

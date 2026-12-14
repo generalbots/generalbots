@@ -100,6 +100,13 @@
       if (refNameInput && sheet && sheet.name) refNameInput.value = sheet.name;
     }).catch(function (err) {
       console.error('Sheet load error:', err);
+      // #3731 — keep the failure visible instead of silently opening a blank
+      // scratch workbook: the boot callback renders this as a retryable error.
+      // Clear the binding so no later save can target a workbook never loaded.
+      var Db = window.SheetDefaults || {};
+      if (inst && typeof Db.clearSheetBinding === "function") Db.clearSheetBinding(inst);
+      window.__SHEET_INITIAL_ID = null;
+      setState({ loadError: { message: (err && err.message) || 'load failed', id: sheetRef } });
     }) });
     loadFilesSidebar();
     return;
@@ -127,12 +134,26 @@
       })()
     ),
     body: JSON.stringify({ bucket: bucket, path: path })
-  }).then(function(r){ return r.json(); }).then(function(sheet){
+  }).then(function(r){
+    // #3731 — a non-2xx body is an error, not a workbook. Treating it as one
+    // left the window "bound" to a document that had no id or cells.
+    return r.json().then(function(body){
+      if (!r.ok) throw new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
+      if (!body || !body.id) throw new Error('The response named no workbook');
+      return body;
+    });
+  }).then(function(sheet){
     setState({ loadedSheet: sheet, sheetId: sheet.id });
     if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
     if (nameInput) nameInput.value = sheet.name || fileName;
   }).catch(function(err){
     console.error('Sheet load error:', err);
-    setState({ sheetId: "current" });
+    // #3731 — never fall back to the "current" scratch workbook after a failed
+    // read: it looks empty and its next save/flush could target the wrong
+    // document. Show the failure with a Retry instead.
+    setState({
+      loadError: { message: (err && err.message) || 'load failed', bucket: bucket, path: path },
+      sheetId: null
+    });
   }) });
 })();

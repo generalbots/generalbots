@@ -149,10 +149,50 @@ function openSheetPanel(panel) {
     }).then(function(r){ return r.text(); }).then(function(html){ panelHost.innerHTML = html; })
     .catch(function(){ panelHost.innerHTML = '<div style="padding:20px;color:var(--id-danger-icon);text-align:center;">' + _t('sheet-panel-load-error', 'Error loading panel.') + '</div>'; });
 }
+function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
+    if (!host) return;
+    host.innerHTML = '';
+    var VG = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
+    if (!VG) return;
+    VG.cells = new Map();
+    VG.pool = [];
+    VG.usedCount = 0;
+    VG.requestSeq = (VG.requestSeq || 0) + 1;
+    VG.lastRenderedRange = null;
+    VG.selectedRow = 0;
+    VG.selectedCol = 0;
+    VG.editingCell = null;
+    VG.selectionOverlay = null;
+    VG.headerColPool = [];
+    VG.init(host);
+    if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
+    if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
+    var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
+    if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
+        var ws = loaded.worksheets[0];
+        if (ws.data) {
+            for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
+        }
+        VG.requestSeq++;
+        VG.totalRows = Math.max(VG.totalRows, 50);
+        VG.render();
+        if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
+        document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
+    }
+    if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
+    if (cell) gbSheetGotoCell(cell, ctx.inst || VG);
+}
 function loadSheet(id, cell) {
     var ctx = _sheetCtx();
     var D = window.SheetDefaults || {};
     if (typeof D.isRealSheetId === "function" && !D.isRealSheetId(id)) return;
+    // #3731 — a failed read must abort the open, never replace the workbook
+    // that is already bound. Remember it before the loading state clears it.
+    var previousId = ctx.inst
+        ? (typeof D.boundSheetId === "function" ? D.boundSheetId(ctx.inst)
+            : ((ctx.inst.loadedSheet && ctx.inst.loadedSheet.id) || ctx.inst.sheetId || ""))
+        : "";
+    var previousSheet = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
     var openToken = (typeof D.beginSheetOpen === "function") ? D.beginSheetOpen(ctx.inst, id) : null;
     if (ctx.inst) {
         if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, id, null);
@@ -177,48 +217,47 @@ function loadSheet(id, cell) {
         if (ctx.inst) {
             if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, (sheet && sheet.id) || id, sheet);
             else { ctx.inst.loadedSheet = sheet; ctx.inst.sheetId = (sheet && sheet.id) || id; }
+            ctx.inst.loadError = null;
         }
         if (typeof D.endSheetOpen === "function") D.endSheetOpen(ctx.inst, openToken);
         window.__LOADED_SHEET = sheet;
+        window.__SHEET_LOAD_ERROR = null;
         if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
         var titleInput = _q(ctx, '#sheetName') || document.getElementById('sheetName');
         if (titleInput && sheet && sheet.name) titleInput.value = sheet.name;
-        if (!host) return;
-        host.innerHTML = '';
-        var VG = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
-        if (VG) {
-            VG.cells = new Map();
-            VG.pool = [];
-            VG.usedCount = 0;
-            VG.requestSeq = (VG.requestSeq || 0) + 1;
-            VG.lastRenderedRange = null;
-            VG.selectedRow = 0;
-            VG.selectedCol = 0;
-            VG.editingCell = null;
-            VG.selectionOverlay = null;
-            VG.headerColPool = [];
-            VG.init(host);
-            if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
-            if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-            var loaded = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
-            if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
-                var ws = loaded.worksheets[0];
-                if (ws.data) {
-                    for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
-                }
-                VG.requestSeq++;
-                VG.totalRows = Math.max(VG.totalRows, 50);
-                VG.render();
-                if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
-                document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
-            }
-            if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
-            if (cell) gbSheetGotoCell(cell, ctx.inst || VG);
-        }
-    }).catch(function(){
+        gbSheetRenderWorkbook(ctx, host, sheet, cell);
+    }).catch(function(err){
         var De = window.SheetDefaults || {};
         if (typeof De.endSheetOpen === "function") De.endSheetOpen(ctx.inst, openToken);
-        if (host) host.innerHTML = '<div style="padding:20px;color:var(--id-danger-icon);text-align:center;">Error loading sheet.</div>';
+        var message = (err && err.message) ? err.message : "";
+        // Restore the previous binding: the failed id must not stay current or
+        // the next save/edit would target a workbook this window never loaded.
+        if (ctx.inst) {
+            var realPrevious = typeof De.isRealSheetId === "function" ? De.isRealSheetId(previousId) : !!previousId;
+            if (previousId && realPrevious && typeof De.bindSheet === "function") {
+                De.bindSheet(ctx.inst, previousId, previousSheet);
+            } else if (typeof De.clearSheetBinding === "function") {
+                De.clearSheetBinding(ctx.inst);
+            }
+        }
+        if (previousId) window.__SHEET_INITIAL_ID = previousId;
+        else window.__SHEET_INITIAL_ID = null;
+        if (previousSheet) {
+            if (ctx.inst) ctx.inst.loadError = null;
+            window.__LOADED_SHEET = previousSheet;
+            window.__SHEET_LOAD_ERROR = null;
+        } else {
+            var loadError = { message: message, requestedId: id };
+            if (ctx.inst) ctx.inst.loadError = loadError;
+            window.__SHEET_LOAD_ERROR = loadError;
+        }
+        if (previousSheet) gbSheetRenderWorkbook(ctx, host, previousSheet, null);
+        if (!host) return;
+        gbSheetShowLoadError(host, {
+            message: message || _t('sheet-sidebar-load-error', 'Error loading sheets.'),
+            preserveHost: !!previousSheet,
+            onRetry: function () { loadSheet(id, cell); }
+        });
     });
 }
 function getLiveSheetId(arg) {
@@ -343,19 +382,42 @@ function sheetNotify(message, isError) {
 function gbSheetShowLoadError(host, info) {
     info = info || {};
     if (!host) return;
-    host.innerHTML = '';
+    if (!info.preserveHost) host.innerHTML = '';
     var box = document.createElement('div');
     box.className = 'gb-sheet-load-error';
-    box.style.cssText = 'padding:24px;text-align:center;color:#f87171;';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'padding:24px;text-align:center;color:#f87171;' +
+        (info.preserveHost ? 'position:sticky;top:0;z-index:10;background:var(--sheet-bg, var(--id-paper));' : '');
     var title = document.createElement('div');
     title.style.cssText = 'font-weight:600;margin-bottom:8px;';
     title.textContent = info.message || 'The spreadsheet could not be loaded.';
     var hint = document.createElement('div');
     hint.style.cssText = 'font-size: var(--id-text-xs);color:var(--sheet-muted, #94a3b8);margin-bottom:16px;';
-    hint.textContent = (typeof window.gbT === "function" ? window.gbT("sheet-save-nothing-open", "Nothing was opened and nothing can be saved. The Drive file is unchanged.") : "Nothing was opened and nothing can be saved. The Drive file is unchanged.");
+    // #3731 — when the previous workbook is still bound and unchanged, say so;
+    // otherwise the historical "nothing was opened" message is accurate.
+    hint.textContent = info.preserveHost
+        ? (typeof window.gbT === "function" ? window.gbT("sheet-open-failed-kept", "The previous workbook is still open and was not changed. Retry to open the requested file.") : "The previous workbook is still open and was not changed. Retry to open the requested file.")
+        : (typeof window.gbT === "function" ? window.gbT("sheet-save-nothing-open", "Nothing was opened and nothing can be saved. The Drive file is unchanged.") : "Nothing was opened and nothing can be saved. The Drive file is unchanged.");
     box.appendChild(title);
     box.appendChild(hint);
-    if (info.bucket && info.path && window.WindowManager && window.WindowManager.openDeepLink) {
+    if (typeof info.onRetry === "function") {
+        var retryLoad = document.createElement('button');
+        retryLoad.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
+        retryLoad.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
+            'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
+        retryLoad.addEventListener('click', function () { info.onRetry(); });
+        box.appendChild(retryLoad);
+    } else if (info.id && typeof window.loadSheet === "function") {
+        var retryId = document.createElement('button');
+        retryId.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
+        retryId.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
+            'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
+        retryId.addEventListener('click', function () {
+            window.__SHEET_LOAD_ERROR = null;
+            window.loadSheet(info.id);
+        });
+        box.appendChild(retryId);
+    } else if (info.bucket && info.path && window.WindowManager && window.WindowManager.openDeepLink) {
         var retry = document.createElement('button');
         retry.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
         retry.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
