@@ -397,11 +397,9 @@ pub(crate) async fn handle_login(
     let payload = base64_url_encode(payload_body.as_bytes());
     let token = jwt_sign(&header, &payload, service.config.jwt_secret.as_bytes())
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    tracing::info!(
-        "cloud login minted JWT for {} (secret fp {:?})",
-        claim_email,
-        &service.config.jwt_secret[..8.min(service.config.jwt_secret.len())]
-    );
+    // #3622/#3623 — never log any part of the signing secret, not even a
+    // "fingerprint": eight bytes of an HMAC key are still secret material.
+    tracing::info!("cloud login minted JWT for {claim_email}");
     let (user_name, found) = if let Some((_, fn_, ln_, _, _)) = &contact_opt {
         let n = [fn_.as_deref().unwrap_or(""), ln_.as_deref().unwrap_or("")]
             .iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");

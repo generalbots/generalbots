@@ -119,7 +119,12 @@ pub(super) async fn maybe_execute(
         } else {
             serde_json::Value::Null
         };
-        log::info!("Tool '{}' context_data: {:?}", tool_name, context_data);
+        // #3623 — never log tool arguments: they routinely carry connector API
+        // keys, mail passwords, connection strings and PII. Only the tool name
+        // and session id are operationally useful here.
+        botlog::safe_info!(
+            "LLM tool_call (legacy ws path): executing '{tool_name}' for session {session_id}"
+        );
 
         let session_for_tool = botlib::models::UserSession {
             id: session_id,

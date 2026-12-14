@@ -269,7 +269,13 @@ pub async fn handle_update_organization(
     headers: axum::http::HeaderMap,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
-    info!("Organization settings update: {:?}", body);
+    // #3623 — the body is arbitrary client JSON merged into org-settings.json:
+    // credential values (SMTP, API keys, webhook secrets) and contact PII must
+    // never reach the log. Only the number of fields is operationally useful.
+    info!(
+        "Organization settings update: {} field(s)",
+        body.as_object().map_or(0, |fields| fields.len())
+    );
     let locale = botcore::i18n::locale_from_headers(&headers);
 
     let stack = botcore::shared::utils::get_stack_path();
@@ -367,7 +373,11 @@ pub async fn handle_update_organization_contact(
     headers: axum::http::HeaderMap,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
-    info!("Organization contact update: {:?}", body);
+    // #3623 — contact fields include PII; log the field count, not the values.
+    info!(
+        "Organization contact update: {} field(s)",
+        body.as_object().map_or(0, |fields| fields.len())
+    );
     let result = handle_update_organization(State(state), headers, Json(body.clone())).await?;
     append_audit_log(
         "contact_updated",
