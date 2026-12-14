@@ -9,6 +9,7 @@
     if (typeof htmx === "undefined") return;
     var win = document.getElementById("window-body-mail");
     if (win) htmx.process(win);
+    if (window.GBMailSearch && window.GBMailSearch.restore()) return;
     var list = document.getElementById("mail-list");
     if (list) {
       htmx.ajax("GET", "/api/ui/email/list?folder=inbox",
@@ -393,7 +394,6 @@
     parseInviteIcs: parseInviteIcs,
     signedInAddress: signedInAddress,
   };
-
   if (document.readyState === "loading") {
     (function(){ var __cb = initMail; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
   } else {

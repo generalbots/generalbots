@@ -1,107 +1,70 @@
-use axum::{
-    extract::State,
-    response::IntoResponse,
-};
-use chrono::{DateTime, Utc};
+use axum::{extract::State, response::IntoResponse};
 use diesel::prelude::*;
 use std::sync::Arc;
 
-use crate::models::{AppState, EmailAccountBasicRow, EmailMessageRow};
-use crate::models::extract_user_from_session;
+use crate::models::{extract_user_from_session, AppState, EmailAccountBasicRow, EmailMessageRow};
+use crate::search_query::{
+    build_search_sql, parse_bool_filter, parse_cursor, parse_date_filter, parse_limit,
+    validate_folder, SearchCursor,
+};
 
-/// Well-known mail folders accepted by the search filter. User-defined
-/// IMAP/Gmail folders are also accepted when they pass `is_safe_custom_folder`.
-const KNOWN_FOLDERS: &[&str] = &[
-    "inbox", "sent", "sent items", "sent mail", "drafts", "draft", "archive", "archived",
-    "trash", "deleted", "deleted items", "spam", "junk", "junk email", "all mail", "important",
-    "starred", "flagged", "outbox", "notes", "templates",
-];
-
-/// Validates the `folder` query parameter. `None` means "no folder filter",
-/// which is also the result for absent/empty/`all` input and for any value that
-/// fails the allowlist. The accepted value is always bound as a SQL parameter;
-/// it is never interpolated into the query text.
-fn validate_folder(raw: Option<&str>) -> Option<String> {
-    let value = match raw {
-        Some(v) => v.trim(),
-        None => return None,
+/// Renders one search result row. The row says it is a single message, not a
+/// conversation, so Archive can label the scope correctly (#3481).
+fn render_search_row(
+    msg: &EmailMessageRow,
+    account_map: &std::collections::HashMap<uuid::Uuid, String>,
+) -> String {
+    let acct_email = account_map
+        .get(&msg.account_id)
+        .map(String::as_str)
+        .unwrap_or("?");
+    let preview: String = msg.body_text.as_deref().unwrap_or("").chars().take(120).collect();
+    let date = msg.received_at.format("%b %d, %Y %H:%M").to_string();
+    let attach = if msg.has_attachments {
+        r#" <span title="Has attachments">&#128206;</span>"#
+    } else {
+        ""
     };
-    if value.is_empty() || value.eq_ignore_ascii_case("all") {
-        return None;
-    }
-    if KNOWN_FOLDERS.contains(&value.to_ascii_lowercase().as_str()) {
-        return Some(value.to_string());
-    }
-    if is_safe_custom_folder(value) {
-        return Some(value.to_string());
-    }
-    None
+
+    let from = botsecurity_core::validation::sanitize_html(&msg.from_address);
+    let acct = botsecurity_core::validation::sanitize_html(acct_email);
+    let subj = botsecurity_core::validation::sanitize_html(&msg.subject);
+    let preview = botsecurity_core::validation::sanitize_html(&preview);
+    format!(
+        r##"<div class="mail-item mail-item-single" data-account-id="{aid}" data-message-id="{id}" data-scope="message" tabindex="0" \
+            hx-get="/api/ui/email/content/{id}?account_id={aid}" \
+            hx-target="#mail-content" hx-swap="innerHTML">\
+            <div class="mail-header"><span class="mail-from">{from}</span>\
+            <span class="text-sm text-gray">{acct}</span>\
+            <span class="text-sm text-gray">{date}</span>{attach}</div>\
+            <div class="mail-subject">{subj}</div>\
+            <div class="mail-preview">{preview}</div></div>"##,
+        aid = msg.account_id,
+        id = msg.id,
+        date = botsecurity_core::validation::sanitize_html(&date),
+        attach = attach,
+    )
 }
 
-/// Conservative character allowlist for user-defined folder names. Rejects
-/// quotes, statement separators, comment markers and comparison operators so
-/// that a value can never alter SQL structure, even if a bind were bypassed.
-fn is_safe_custom_folder(value: &str) -> bool {
-    if value.len() > 128 || value.contains("--") || value.contains("/*") || value.contains("*/") {
-        return false;
+/// Only the number of rows loaded is known, never a total. #3746 — do not
+/// present a page length as the total result count.
+fn render_result_stats(loaded: usize, query: &str) -> String {
+    if query.trim().is_empty() {
+        return format!(
+            r#"<div class="result-stats" data-loaded="{loaded}" data-i18n="mail-search-loaded-count" data-i18n-params='{{"count":{loaded}}}'>{loaded} loaded</div>"#
+        );
     }
-    value.chars().all(|c| {
-        c.is_alphanumeric()
-            || matches!(
-                c,
-                ' ' | '.' | '_' | '-' | '/' | '&' | '+' | '[' | ']' | '#' | '@' | ','
-            )
-    })
+    let safe_query = botsecurity_core::validation::sanitize_html(query);
+    format!(
+        r#"<div class="result-stats" data-loaded="{loaded}" data-i18n="mail-search-loaded" data-i18n-params='{{"count":{loaded},"query":"{safe_query}"}}'>{loaded} loaded for &quot;{safe_query}&quot;</div>"#
+    )
 }
 
-/// Parses a `date_from`/`date_to` query parameter with chrono. RFC3339
-/// timestamps and date-only values (UTC midnight, for backward compatibility)
-/// are accepted. `None` means "no date filter", including for malformed or
-/// hostile input. Parsed values are bound as `Timestamptz` SQL parameters.
-fn parse_date_filter(raw: Option<&str>) -> Option<DateTime<Utc>> {
-    let value = match raw {
-        Some(v) => v.trim(),
-        None => return None,
-    };
-    if value.is_empty() {
-        return None;
-    }
-    match chrono::DateTime::parse_from_rfc3339(value) {
-        Ok(parsed) => Some(parsed.with_timezone(&Utc)),
-        Err(_) => {
-            let as_midnight = format!("{value}T00:00:00Z");
-            match chrono::DateTime::parse_from_rfc3339(&as_midnight) {
-                Ok(parsed) => Some(parsed.with_timezone(&Utc)),
-                Err(_) => None,
-            }
-        }
-    }
-}
-
-/// Builds the search query from fixed fragments only. Every user-supplied
-/// filter is a bind placeholder ($3 folder, $4 date_from, $5 date_to), so no
-/// caller input can ever change the SQL structure.
-fn build_search_sql(has_attachment: bool, unread_only: bool) -> String {
-    let mut sql = String::from(
-        "SELECT id, account_id, message_id_header, in_reply_to, subject, normalized_subject, \
-         from_address, to_addresses, body_text, body_html, has_attachments, folder, uid, \
-         flags, is_read, is_flagged, received_at, synced_at \
-         FROM email_messages \
-         WHERE account_id = ANY($1) \
-         AND (LOWER(subject) LIKE $2 OR LOWER(from_address) LIKE $2 \
-              OR LOWER(to_addresses) LIKE $2 OR LOWER(body_text) LIKE $2) \
-         AND ($3 IS NULL OR folder = $3) \
-         AND ($4 IS NULL OR received_at >= $4) \
-         AND ($5 IS NULL OR received_at <= $5)",
-    );
-    if has_attachment {
-        sql.push_str(" AND has_attachments = true");
-    }
-    if unread_only {
-        sql.push_str(" AND is_read = false");
-    }
-    sql.push_str(" ORDER BY received_at DESC LIMIT 50");
-    sql
+fn render_more_button(cursor: SearchCursor) -> String {
+    let encoded = botsecurity_core::validation::sanitize_html(&cursor.encode());
+    format!(
+        r#"<div class="search-more-wrap"><button type="button" class="btn-secondary search-more" data-search-more data-cursor="{encoded}" data-i18n="mail-search-load-more">Load more</button></div>"#
+    )
 }
 
 pub async fn search_emails(
@@ -110,12 +73,31 @@ pub async fn search_emails(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<axum::response::Html<String>, SearchError> {
     let query = params.get("q").cloned().unwrap_or_else(String::new);
-    // #3466 — the search chips (unread, attachment, date, folder) are useful
-    // on their own; only a search with no text and no chip asks for a term.
-    let has_chip = ["unread_only", "has_attachment", "date_from", "date_to", "folder", "account"]
-        .iter()
-        .any(|key| params.get(*key).is_some());
-    if query.trim().is_empty() && !has_chip {
+    let account_filter = params.get("account").cloned();
+    let folder_filter = validate_folder(params.get("folder").map(String::as_str));
+    let date_from_filter = parse_date_filter(params.get("date_from").map(String::as_str));
+    let date_to_filter = parse_date_filter(params.get("date_to").map(String::as_str));
+    let from_filter = params
+        .get("from")
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    let has_attachment = parse_bool_filter(params.get("has_attachment").map(String::as_str));
+    let unread_only = parse_bool_filter(params.get("unread_only").map(String::as_str));
+    let limit = parse_limit(params.get("limit").map(String::as_str));
+    let cursor = parse_cursor(params.get("cursor").map(String::as_str));
+    let is_continuation = cursor.is_some();
+
+    // #3466/#3746 — the chips are useful on their own; only a search with no
+    // text and no filter asks for a term. Sender and cursor count as filters.
+    let has_filter = account_filter.is_some()
+        || folder_filter.is_some()
+        || date_from_filter.is_some()
+        || date_to_filter.is_some()
+        || from_filter.is_some()
+        || has_attachment == Some(true)
+        || unread_only == Some(true)
+        || is_continuation;
+    if query.trim().is_empty() && !has_filter {
         return Ok(axum::response::Html(
             r#"<div class="empty-state" role="status"><p data-i18n="mail-list-empty-search-title">No messages match this search</p><p data-i18n="mail-list-empty-search-desc">Clear a filter or try another sender, date or attachment.</p></div>"#.into(),
         ));
@@ -124,24 +106,19 @@ pub async fn search_emails(
     let user_id = extract_user_from_session(&headers)
         .map_err(|_| SearchError("Authentication required".into()))?;
 
-    let account_filter = params.get("account").cloned();
-    let folder_filter = validate_folder(params.get("folder").map(String::as_str));
-    let date_from_filter = parse_date_filter(params.get("date_from").map(String::as_str));
-    let date_to_filter = parse_date_filter(params.get("date_to").map(String::as_str));
-    let has_attachment = params.get("has_attachment").and_then(|v| v.parse().ok());
-    let unread_only = params.get("unread_only").and_then(|v| v.parse().ok());
-
+    let cursor_at = cursor.map(|value| value.received_at);
+    let cursor_id = cursor.map(|value| value.id);
+    let from_pattern = from_filter.as_ref().map(|value| format!("%{}%", value.to_lowercase()));
     let pool = state.pool.clone();
     let query_clone = query.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
 
-        let accounts: Vec<EmailAccountBasicRow> = diesel::sql_query(
-            crate::models::ACTIVE_ACCOUNT_SELECT,
-        )
-        .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .load(&mut db)
-        .map_err(|e| format!("Accounts query failed: {e}"))?;
+        let accounts: Vec<EmailAccountBasicRow> =
+            diesel::sql_query(crate::models::ACTIVE_ACCOUNT_SELECT)
+                .bind::<diesel::sql_types::Uuid, _>(user_id)
+                .load(&mut db)
+                .map_err(|e| format!("Accounts query failed: {e}"))?;
 
         let account_map: std::collections::HashMap<uuid::Uuid, String> = accounts
             .iter()
@@ -167,6 +144,12 @@ pub async fn search_emails(
             )
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(date_from_filter)
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(date_to_filter)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(cursor_at)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(cursor_id)
+            .bind::<diesel::sql_types::BigInt, _>(limit + 1)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+                from_pattern.as_deref(),
+            )
             .load(&mut db)
             .map_err(|e| format!("Search query failed: {e}"))?;
 
@@ -174,71 +157,47 @@ pub async fn search_emails(
     })
     .await;
 
-    let (messages, account_map) = result
+    let (mut messages, account_map) = result
         .map_err(|e| SearchError(format!("Task error: {e}")))?
         .map_err(SearchError)?;
 
+    // Fetch one extra row to know whether another page exists without
+    // presenting a guessed total (#3746).
+    let has_more = messages.len() > limit as usize;
+    if has_more {
+        messages.truncate(limit as usize);
+    }
+
     if messages.is_empty() {
-        // #3466 — the empty search state names the query it escaped and offers
-        // the catalogue copy instead of an inline English sentence.
+        if is_continuation {
+            return Ok(axum::response::Html(String::new()));
+        }
         let escaped_query = botsecurity_core::validation::sanitize_html(&query);
         return Ok(axum::response::Html(format!(
             r#"<div class="empty-state" role="status"><h3 data-i18n="mail-list-empty-search-title">No messages match this search</h3><p data-i18n="mail-list-empty-search-desc">Clear a filter or try another sender, date or attachment.</p><p class="search-query">&quot;{escaped_query}&quot;</p></div>"#,
         )));
     }
 
-    let mut html = String::from(r#"<div class="search-results">"#);
-    use std::fmt::Write;
-    if let Err(e) = write!(
-        html,
-        r#"<div class="result-stats" data-i18n="mail-search-results" data-i18n-params='{{"count":{},"query":"{}"}}'>{} results for &quot;{}&quot;</div>"#,
-        messages.len(),
-        botsecurity_core::validation::sanitize_html(&query),
-        messages.len(),
-        botsecurity_core::validation::sanitize_html(&query)
-    ) {
-        log::warn!("Failed to render email search stats: {e}");
+    let mut html = String::new();
+    if !is_continuation {
+        html.push_str(r#"<div class="search-results">"#);
+        html.push_str(&render_result_stats(messages.len(), &query));
     }
-
     for msg in &messages {
-        let acct_email = account_map
-            .get(&msg.account_id)
-            .map(|s| s.as_str())
-            .unwrap_or("?");
-        let preview: String = msg.body_text.as_deref().unwrap_or("").chars().take(120).collect();
-        let date = msg.received_at.format("%b %d, %Y %H:%M").to_string();
-        let attach = if msg.has_attachments {
-            r#" <span title="Has attachments">&#128206;</span>"#
-        } else {
-            ""
-        };
-
-        // #3481 — a search result is a single message, not a conversation:
-        // the row says so, so Archive can label the scope correctly.
-        let from = botsecurity_core::validation::sanitize_html(&msg.from_address);
-        let acct = botsecurity_core::validation::sanitize_html(acct_email);
-        let subj = botsecurity_core::validation::sanitize_html(&msg.subject);
-        let preview = botsecurity_core::validation::sanitize_html(&preview);
-        if let Err(e) = write!(
-            html,
-            r##"<div class="mail-item mail-item-single" data-account-id="{aid}" data-message-id="{id}" data-scope="message" tabindex="0" \
-                hx-get="/api/ui/email/content/{id}?account_id={aid}" \
-                hx-target="#mail-content" hx-swap="innerHTML">\
-                <div class="mail-header"><span class="mail-from">{from}</span>\
-                <span class="text-sm text-gray">{acct}</span>\
-                <span class="text-sm text-gray">{date}</span>{attach}</div>\
-                <div class="mail-subject">{subj}</div>\
-                <div class="mail-preview">{preview}</div></div>"##,
-            aid = msg.account_id,
-            id = msg.id,
-            date = botsecurity_core::validation::sanitize_html(&date),
-            attach = attach,
-        ) {
-            log::warn!("Failed to render email search result row: {e}");
+        html.push_str(&render_search_row(msg, &account_map));
+    }
+    if has_more {
+        if let Some(last) = messages.last() {
+            html.push_str(&render_more_button(SearchCursor {
+                received_at: last.received_at,
+                id: last.id,
+            }));
         }
     }
+    if !is_continuation {
+        html.push_str("</div>");
+    }
 
-    html.push_str("</div>");
     Ok(axum::response::Html(html))
 }
 
@@ -247,105 +206,5 @@ pub struct SearchError(pub String);
 impl IntoResponse for SearchError {
     fn into_response(self) -> axum::response::Response {
         (axum::http::StatusCode::INTERNAL_SERVER_ERROR, self.0).into_response()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_search_pattern_generation() {
-        let q = "hello world";
-        let pat = format!("%{}%", q.to_lowercase());
-        assert_eq!(pat, "%hello world%");
-    }
-
-    #[test]
-    fn test_validate_folder_accepts_safe_values() {
-        assert_eq!(validate_folder(Some("INBOX")), Some("INBOX".to_string()));
-        assert_eq!(
-            validate_folder(Some(" sent items ")),
-            Some("sent items".to_string())
-        );
-        assert_eq!(
-            validate_folder(Some("[Gmail]/Sent Mail")),
-            Some("[Gmail]/Sent Mail".to_string())
-        );
-        assert_eq!(
-            validate_folder(Some("My-Folder_2024")),
-            Some("My-Folder_2024".to_string())
-        );
-        assert_eq!(validate_folder(Some("all")), None);
-        assert_eq!(validate_folder(Some("  ")), None);
-        assert_eq!(validate_folder(None), None);
-    }
-
-    #[test]
-    fn test_validate_folder_rejects_injection_payloads() {
-        let long = "A".repeat(200);
-        for payload in [
-            "' OR 1=1 --",
-            "INBOX' UNION SELECT id, email FROM user_email_accounts --",
-            "'; DROP TABLE email_messages; --",
-            "INBOX' OR '1'='1",
-            "INBOX--",
-            "INBOX/*",
-            "INBOX;SELECT 1",
-            "INBOX\\'; --",
-            "INBOX\nOR 1=1",
-            long.as_str(),
-        ] {
-            assert_eq!(validate_folder(Some(payload)), None, "payload: {payload}");
-        }
-    }
-
-    #[test]
-    fn test_parse_date_filter_accepts_valid_values() {
-        let from = parse_date_filter(Some("2024-01-15T10:30:00Z")).expect("rfc3339");
-        assert_eq!(from.to_rfc3339(), "2024-01-15T10:30:00+00:00");
-        let offset = parse_date_filter(Some("2024-01-15T10:30:00-03:00")).expect("offset");
-        assert_eq!(offset.to_rfc3339(), "2024-01-15T13:30:00+00:00");
-        let day = parse_date_filter(Some("2024-01-15")).expect("date only");
-        assert_eq!(day.to_rfc3339(), "2024-01-15T00:00:00+00:00");
-        assert!(parse_date_filter(None).is_none());
-        assert!(parse_date_filter(Some("  ")).is_none());
-    }
-
-    #[test]
-    fn test_parse_date_filter_rejects_injection_payloads() {
-        for payload in [
-            "' OR 1=1 --",
-            "2024-01-01' OR '1'='1",
-            "2024-01-01; DROP TABLE email_messages; --",
-            "2024-01-01T00:00:00Z' UNION SELECT 1 --",
-            "2024-01-01'/*",
-            "not-a-date",
-        ] {
-            assert!(
-                parse_date_filter(Some(payload)).is_none(),
-                "payload: {payload}"
-            );
-        }
-    }
-
-    #[test]
-    fn test_search_sql_has_no_embedded_filter_values() {
-        // The query is assembled from fixed fragments; filter values are only
-        // ever bound as $3/$4/$5, so no caller input can appear in the SQL.
-        let sql = build_search_sql(false, false);
-        assert!(sql.contains("account_id = ANY($1)"));
-        assert!(sql.contains("LIKE $2"));
-        assert!(sql.contains("folder = $3"));
-        assert!(sql.contains("received_at >= $4"));
-        assert!(sql.contains("received_at <= $5"));
-        assert!(
-            !sql.contains('\''),
-            "SQL must not embed literal values: {sql}"
-        );
-
-        let flagged = build_search_sql(true, true);
-        assert!(flagged.contains("has_attachments = true"));
-        assert!(flagged.contains("is_read = false"));
     }
 }

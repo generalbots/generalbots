@@ -624,6 +624,9 @@ mail-tracking-prefs-saved = Réglages de notification enregistrés.
 mail-tracking-prefs-failed = Les réglages de notification n'ont pas été enregistrés.
 mail-count-selected = { $count } sélectionnés
 mail-search-results = { $count } résultats pour « { $query } »
+mail-search-load-more = Charger plus
+mail-search-loaded = { $count } chargés pour « { $query } »
+mail-search-loaded-count = { $count } chargés
 
 # #3675 — Mail compose toolbar commands (mail keeps its own namespace).
 mail-command-attach = Joindre un fichier

@@ -104,9 +104,12 @@ check(layout.includes('id="bulk-actions"') && layout.includes("archiveSelected()
 check(layout.includes('id="filter-has-attachment"') && layout.includes('id="filter-from"') &&
   layout.includes('id="filter-date"') && layout.includes('id="filter-unread"'),
   "search filters cover sender, date, attachments, folder and unread");
-check(search.includes("searchParams") && search.includes('params.set("unread_only", "1")') &&
-  search.includes('params.set("has_attachment", "1")') && search.includes('params.set("date_from"'),
+check(search.includes("searchParams") && search.includes('params.set("unread_only", "true")') &&
+  search.includes('params.set("has_attachment", "true")') && search.includes('params.set("date_from"'),
   "the filters become query parameters");
+check(search.includes('params.set("from"') && search.includes('params.set("limit"') &&
+  search.includes('params.set("cursor"'),
+  "sender, page size and continuation are independent query parameters");
 check(search.includes("renderSearchChips") && search.includes('id="mail-search-chips"') === false &&
   search.includes("mail-chip-clear"),
   "active filters render as removable chips");

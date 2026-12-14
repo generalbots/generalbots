@@ -624,6 +624,9 @@ mail-tracking-prefs-saved = Настройки уведомлений сохра
 mail-tracking-prefs-failed = Настройки уведомлений не сохранены.
 mail-count-selected = Выбрано: { $count }
 mail-search-results = Результатов: { $count } по запросу «{ $query }»
+mail-search-load-more = Загрузить ещё
+mail-search-loaded = Загружено { $count } по запросу «{ $query }»
+mail-search-loaded-count = Загружено { $count }
 
 # #3675 — Mail compose toolbar commands (mail keeps its own namespace).
 mail-command-attach = Прикрепить файл

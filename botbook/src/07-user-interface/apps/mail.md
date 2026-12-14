@@ -253,6 +253,12 @@ notification per message, honouring mute and quiet hours
 
 ### Searching Emails
 
+In the Mail app, open **Filters** beside the search box and combine free text,
+sender, folder, attachment, date and unread. Each active filter becomes a chip
+that can be removed on its own, and the same chips return when the window is
+reopened. A search loads the first 50 messages and **Load more** appends the next
+page; the count says how many are loaded, never a guessed total.
+
 <div class="wa-chat">
   <div class="wa-message user">
     <div class="wa-bubble">

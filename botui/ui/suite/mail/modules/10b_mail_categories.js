@@ -215,9 +215,14 @@
       if (field.type === "checkbox") field.checked = false;
       else field.value = "";
     });
+    // #3746 — clearing the visible fields must also clear the stored active
+    // query, or a reload would bring the chips back.
+    if (window.GBMailSearch) window.GBMailSearch.clear({ reload: false });
     setCategories([]);
     var filters = document.getElementById("search-filters");
     if (filters) filters.hidden = true;
+    var toggle = document.querySelector('[aria-controls="search-filters"]');
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
     var folder = window.GBMailTriage ? window.GBMailTriage.currentFolder() : "inbox";
     if (window.htmx) {
       window.htmx.ajax("GET", "/api/ui/email/list?folder=" + encodeURIComponent(folder), {
