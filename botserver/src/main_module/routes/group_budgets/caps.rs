@@ -64,7 +64,7 @@ pub(super) async fn get_caps(
 }
 
 #[derive(Debug, Deserialize)]
-struct CapsBody {
+pub(super) struct CapsBody {
     max_tokens: i64,
     max_seconds: i64,
 }
