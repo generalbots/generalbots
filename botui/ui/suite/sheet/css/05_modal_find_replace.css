@@ -123,3 +123,76 @@
     }
 }
 
+
+/* #3798 — read-only Find panel. Navigation and replacement stay separate. */
+.sheet-find__head,
+.sheet-find__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2, 0.5rem);
+}
+
+.sheet-find__head {
+    justify-content: space-between;
+}
+
+.sheet-find__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1, 0.25rem);
+    color: var(--id-text, #0f172a);
+    font-size: var(--text-xs, 0.75rem);
+}
+
+.sheet-find__field input {
+    min-inline-size: 12rem;
+    inline-size: 100%;
+    box-sizing: border-box;
+    padding: var(--id-space-2, 0.5rem);
+    font-size: var(--text-sm, 0.875rem);
+    color: var(--id-text, #0f172a);
+    background: var(--id-surface-solid, #ffffff);
+    border: 1px solid var(--id-line, #cbd5e1);
+    border-radius: var(--id-radius-sm, 0.25rem);
+}
+
+.sheet-find__field input:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus, 0 0 0 2px color-mix(in srgb, var(--id-accent, #2563eb) 35%, transparent));
+}
+
+.sheet-find__status {
+    flex: 1 1 10rem;
+    color: var(--id-muted, #475569);
+    font-size: var(--text-xs, 0.75rem);
+}
+
+.sheet-find button {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    padding: var(--id-space-2, 0.5rem) var(--id-space-3, 0.75rem);
+    font-size: var(--text-sm, 0.875rem);
+    color: var(--id-text, #0f172a);
+    background: var(--id-surface-solid, #ffffff);
+    border: 1px solid var(--id-line, #cbd5e1);
+    border-radius: var(--id-radius-sm, 0.25rem);
+    cursor: pointer;
+}
+
+.sheet-find button.sheet-find__primary {
+    color: var(--id-on-accent, #ffffff);
+    background: var(--id-accent, #2563eb);
+    border-color: var(--id-accent, #2563eb);
+}
+
+@media (max-width: 600px) {
+    .sheet-find__field input {
+        min-inline-size: 0;
+    }
+
+    .sheet-find__row,
+    .sheet-find__head {
+        gap: var(--id-space-1, 0.25rem);
+    }
+}
