@@ -162,6 +162,8 @@ The toolbar's **Advanced charts** button opens a local-only type picker with a l
 
 > **A failed read never overwrites a workbook.** Opening, editing or saving first reads the stored workbook; when that read fails the request is refused with a retryable `503` (`sheet_storage_unavailable`) and nothing is written. Only a genuinely absent id (`404`) may become a fresh draft, so a transient storage failure cannot replace an existing workbook with a blank one (`botserver/crates/botsheet-core/src/state/persistence.rs`, `handlers/crud/handle_save_sheet.rs`, `handlers/cell_ops.rs`). The editor keeps the previously loaded workbook bound and shows the failure with a **Retry** action (`botui/ui/suite/sheet/sheet-inline/01_sidebar_a.js`).
 
+> **An AI answer belongs to the workbook and range that asked for it.** Opening the AI assistant captures the workbook id, worksheet id/index and the selected A1 range; submitting refreshes the cells from the live grid (including unsaved edits) and sends `sheet_id`, `selection` and `active_cell`. If another workbook was opened under the dialog, the request is refused with a close-and-reopen message instead of asking the model about the wrong sheet (`botui/ui/suite/sheet/sheet-inline/01c_ai_request.js`).
+
 ---
 
 ## Keyboard Shortcuts
