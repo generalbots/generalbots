@@ -204,9 +204,9 @@ fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     let chunk = bytes.get(12..16)?;
     if chunk == &b"VP8X"[..] {
-        let width = 1 + u32::from_le_bytes([0, *bytes.get(24)?, *bytes.get(25)?, *bytes.get(26)?]);
+        let width = 1 + u32::from_le_bytes([*bytes.get(24)?, *bytes.get(25)?, *bytes.get(26)?, 0]);
         let height =
-            1 + u32::from_le_bytes([0, *bytes.get(27)?, *bytes.get(28)?, *bytes.get(29)?]);
+            1 + u32::from_le_bytes([*bytes.get(27)?, *bytes.get(28)?, *bytes.get(29)?, 0]);
         return Some((width, height));
     }
     if chunk == &b"VP8 "[..] {

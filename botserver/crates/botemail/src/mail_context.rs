@@ -75,7 +75,6 @@ pub struct ContextData {
     pub account_id: Uuid,
     pub subject: String,
     pub participants: Vec<String>,
-    pub participants: Vec<String>,
     pub message_count: usize,
     /// Newest first, so the newest message is the default scope.
     pub messages: Vec<ScopeMessage>,

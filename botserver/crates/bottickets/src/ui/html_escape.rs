@@ -132,7 +132,7 @@ pub(super) fn render_ticket_card(ticket: &SupportTicket) -> String {
         status_raw = html_escape(&ticket.status),
         priority_raw = html_escape(&ticket.priority),
         due = ticket.due_date.map(|value| value.to_rfc3339()).unwrap_or_default(),
-        assignee_raw = html_escape(assignee),
+        assignee_raw = html_escape(&assignee),
     )
 }
 pub fn configure_tickets_ui_routes() -> Router<Arc<TicketsState>> {

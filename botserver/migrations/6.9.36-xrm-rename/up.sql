@@ -18,7 +18,7 @@ DO $$ BEGIN IF to_regclass('public.crm_contacts_email_backup_20260925') IS NOT N
 DROP VIEW IF EXISTS public.crm_leads_compat;
 DROP VIEW IF EXISTS public.crm_opportunities_compat;
 
-CREATE VIEW public.xrm_leads_compat AS
+CREATE OR REPLACE VIEW public.xrm_leads_compat AS
 SELECT d.id, d.org_id, d.bot_id, d.contact_id, d.account_id,
        COALESCE(d.title, d.name, ''::character varying) AS title,
        d.description, d.value, d.currency, d.stage_id,
@@ -28,7 +28,7 @@ SELECT d.id, d.org_id, d.bot_id, d.contact_id, d.account_id,
 FROM public.xrm_deals d
 WHERE (d.stage)::text = ANY (ARRAY['new','qualified']) OR d.stage IS NULL;
 
-CREATE VIEW public.xrm_opportunities_compat AS
+CREATE OR REPLACE VIEW public.xrm_opportunities_compat AS
 SELECT d.id, d.org_id, d.bot_id, d.lead_id, d.account_id, d.contact_id,
        COALESCE(d.name, d.title, ''::character varying) AS name,
        d.description, d.value, d.currency, d.stage_id,

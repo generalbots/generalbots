@@ -2898,6 +2898,7 @@ dependencies = [
  "tokio",
  "tower 0.4.13",
  "uuid",
+ "zip",
 ]
 
 [[package]]
@@ -3524,6 +3525,7 @@ dependencies = [
  "botlog",
  "botschema",
  "botsecurity",
+ "botsecurity-core",
  "chrono",
  "chrono-tz",
  "diesel",
@@ -3965,12 +3967,14 @@ dependencies = [
  "botsecurity-core",
  "chrono",
  "diesel",
+ "hex",
  "log",
  "pdf-extract",
  "reqwest 0.12.28",
  "rust_decimal",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
  "uuid",
 ]
