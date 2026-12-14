@@ -88,32 +88,27 @@ async fn callback_inner(
         )
     })?;
 
-    let user_id = Uuid::parse_str(payload.get("u").and_then(Value::as_str).unwrap_or(""))
-        .map_err(|_| {
+    let user_id =
+        Uuid::parse_str(payload.get("u").and_then(Value::as_str).unwrap_or("")).map_err(|_| {
             error_response(
                 StatusCode::BAD_REQUEST,
                 IntegrationError::Validation("invalid state user".to_string()),
             )
         })?;
-    let org_id = Uuid::parse_str(payload.get("o").and_then(Value::as_str).unwrap_or(""))
-        .map_err(|_| {
+    let org_id =
+        Uuid::parse_str(payload.get("o").and_then(Value::as_str).unwrap_or("")).map_err(|_| {
             error_response(
                 StatusCode::BAD_REQUEST,
                 IntegrationError::Validation("invalid state org".to_string()),
             )
         })?;
-    let branch_id = Uuid::parse_str(
-        payload
-            .get("br")
-            .and_then(Value::as_str)
-            .unwrap_or(""),
-    )
-    .map_err(|_| {
-        error_response(
-            StatusCode::BAD_REQUEST,
-            IntegrationError::Validation("invalid state branch".to_string()),
-        )
-    })?;
+    let branch_id = Uuid::parse_str(payload.get("br").and_then(Value::as_str).unwrap_or(""))
+        .map_err(|_| {
+            error_response(
+                StatusCode::BAD_REQUEST,
+                IntegrationError::Validation("invalid state branch".to_string()),
+            )
+        })?;
     let bot_uuid = Uuid::parse_str(payload.get("b").and_then(Value::as_str).unwrap_or(""))
         .map_err(|_| {
             error_response(
@@ -132,12 +127,7 @@ async fn callback_inner(
             )
         })?
         .to_string();
-    let return_to = payload
-        .get("r")
-        .and_then(Value::as_str)
-        .filter(|value| value.starts_with('/'))
-        .unwrap_or("/integrations")
-        .to_string();
+    let return_to = safe_return_to(payload.get("r").and_then(Value::as_str));
 
     // A consent screen the operator dismissed must land back on the same
     // catalog with nothing changed: no Vault write, no connection row (#3523).
@@ -148,7 +138,9 @@ async fn callback_inner(
             "failed"
         };
         log::info!("oauth callback: {provider} returned {outcome} from the consent screen");
-        return Ok(redirect_to_catalog(&base, &return_to, outcome, &provider, false));
+        return Ok(redirect_to_catalog(
+            &base, &return_to, outcome, &provider, false,
+        ));
     }
     let code = query.code.ok_or_else(|| {
         error_response(
@@ -324,9 +316,8 @@ async fn callback_inner(
                 IntegrationError::VaultUnavailable,
             )
         })?;
-        repository::find_active_owned_by_provider(&mut conn, &scope, &provider).map_err(
-            |error| error_response(StatusCode::INTERNAL_SERVER_ERROR, error),
-        )?
+        repository::find_active_owned_by_provider(&mut conn, &scope, &provider)
+            .map_err(|error| error_response(StatusCode::INTERNAL_SERVER_ERROR, error))?
     };
     let connection_id = existing.unwrap_or_else(Uuid::now_v7);
     let expires_at = expires_in.and_then(|seconds| {
@@ -396,7 +387,11 @@ async fn callback_inner(
     let event = repository::NewConnectionEvent {
         connection_id: Some(connection_id),
         actor_user_id: user_id,
-        event_type: if resumed { "connection.resumed" } else { "connect" },
+        event_type: if resumed {
+            "connection.resumed"
+        } else {
+            "connect"
+        },
         outcome: "success",
         risk_level: "medium",
         metadata: &json!({"method": "oauth2"}),

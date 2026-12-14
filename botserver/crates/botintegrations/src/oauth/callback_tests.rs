@@ -42,3 +42,50 @@ fn a_return_path_with_a_query_keeps_one_parameter_separator() {
     );
     assert_eq!(target.matches('?').count(), 1);
 }
+
+#[test]
+fn protocol_relative_and_off_site_return_targets_fall_back_to_the_catalog() {
+    for hostile in [
+        "//evil.example",
+        "/\\evil.example",
+        "///evil.example",
+        "//evil.example/integrations",
+        "https://evil.example",
+        "javascript:alert(1)",
+        "/path\r\nLocation: https://evil.example",
+    ] {
+        assert_eq!(
+            safe_return_to(Some(hostile)),
+            DEFAULT_RETURN_TO,
+            "hostile return_to was accepted: {hostile:?}"
+        );
+        let target = location(redirect_to_catalog(
+            "https://bot.example",
+            &safe_return_to(Some(hostile)),
+            "connected",
+            "drive",
+            false,
+        ));
+        assert!(
+            target.starts_with("https://bot.example/"),
+            "redirect left the origin for {hostile:?}: {target}"
+        );
+        assert!(
+            !target.contains("evil.example"),
+            "redirect carried the attacker host for {hostile:?}: {target}"
+        );
+    }
+}
+
+#[test]
+fn a_same_origin_relative_return_path_is_preserved() {
+    assert_eq!(
+        safe_return_to(Some("/integrations?tab=connected")),
+        "/integrations?tab=connected"
+    );
+    assert_eq!(safe_return_to(Some("  /apps  ")), "/apps");
+    assert_eq!(safe_return_to(Some("/")), "/");
+    assert_eq!(safe_return_to(None), DEFAULT_RETURN_TO);
+    assert_eq!(safe_return_to(Some("")), DEFAULT_RETURN_TO);
+    assert_eq!(safe_return_to(Some("   ")), DEFAULT_RETURN_TO);
+}

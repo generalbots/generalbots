@@ -141,7 +141,7 @@ pub async fn start(
         "b": scope.bot_id,
         "p": provider,
         "base": base,
-        "r": query.return_to,
+        "r": safe_return_to(query.return_to.as_deref()),
         "t": chrono::Utc::now().timestamp(),
     });
     let encoded =
