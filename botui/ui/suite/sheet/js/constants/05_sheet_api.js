@@ -211,7 +211,18 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: sheetIdFor(ctx), index: index, name: name })
-      }).then(function (r) { return r.json(); });
+      }).then(function (r) {
+        return r.text().then(function (text) {
+          var body = null;
+          try { body = JSON.parse(text); } catch (_) { body = null; }
+          if (r.ok) return { ok: true, status: r.status, name: name, text: text, body: body };
+          var error = "";
+          if (body && typeof body.error === "string") error = body.error;
+          return { ok: false, status: r.status, error: error, text: text };
+        });
+      }).catch(function (e) {
+        return { ok: false, offline: true, status: 0, error: e && e.message ? e.message : "" };
+      });
     }
   };
 

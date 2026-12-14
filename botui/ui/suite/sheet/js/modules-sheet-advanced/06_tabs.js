@@ -225,15 +225,106 @@
     }
   }
 
-  function renameWorksheetClient(i) {
-    const sheet = window.__LOADED_SHEET;
-    if (!sheet || !sheet.worksheets || !sheet.worksheets[i]) return;
-    const name = (window.GBModal||{prompt:prompt}).prompt(t("sheet-tab-rename-prompt", "New worksheet name:"), sheet.worksheets[i].name);
-    if (!name || !name.trim()) return;
-    api().renameWorksheet(i, name.trim()).then(function () {
-      sheet.worksheets[i].name = name.trim();
-      renderTabBar();
+  // #3794 — GBModal.prompt resolves a Promise, and the old handler called
+  // .trim() on that Promise before it settled. Capture the worksheet being
+  // renamed, await the answer, validate it, and write exactly once.
+  let renameInFlight = null;
+
+  function duplicateWorksheetName(target, name) {
+    const worksheets = target && target.instance && target.instance.worksheets;
+    if (!worksheets) return false;
+    const wanted = name.toLowerCase();
+    return worksheets.some(function (ws, index) {
+      return index !== target.index && ws &&
+        String(ws.name == null ? "" : ws.name).trim().toLowerCase() === wanted;
     });
+  }
+
+  function showMessage(message, title) {
+    try {
+      if (window.GBModal && typeof window.GBModal.alert === "function") {
+        window.GBModal.alert(message, title);
+        return;
+      }
+    } catch (_) { /* fall through to the native alert */ }
+    try {
+      if (typeof window.alert === "function") window.alert(message);
+    } catch (_) { /* nothing else can report the failure */ }
+  }
+
+  async function askName(message, value, options) {
+    if (window.GBModal && typeof window.GBModal.prompt === "function") {
+      try {
+        return await window.GBModal.prompt(message, value, options);
+      } catch (_) { /* fall back to the browser prompt below */ }
+    }
+    if (typeof window.prompt === "function") return window.prompt(message, value);
+    return null;
+  }
+
+  async function renameWorksheetClient(i) {
+    const sheet = window.__LOADED_SHEET;
+    const target = worksheetTarget(sheet, i);
+    if (!target || renameInFlight) return;
+    renameInFlight = target;
+    try {
+      const oldName = String(target.name == null ? "" : target.name);
+      const raw = await askName(
+        t("sheet-tab-rename-prompt", "New worksheet name:"),
+        oldName,
+        {
+          title: t("sheet-tab-rename-title", "Rename worksheet"),
+          confirmLabel: t("sheet-tab-rename-action", "Rename"),
+          cancelLabel: t("modal-cancel", "Cancel"),
+        },
+      );
+      if (raw == null) return;
+      const next = String(raw).trim();
+      if (!next) {
+        showMessage(
+          t("sheet-tab-rename-empty", "Enter a name for the worksheet."),
+          t("sheet-tab-rename-title", "Rename worksheet"),
+        );
+        return;
+      }
+      if (next === oldName) return;
+      if (duplicateWorksheetName(target, next)) {
+        showMessage(
+          t("sheet-tab-rename-duplicate", "A worksheet named {name} already exists.", { name: next }),
+          t("sheet-tab-rename-title", "Rename worksheet"),
+        );
+        return;
+      }
+      // A workbook switch or a reorder while the question was open must not
+      // rename a different worksheet: the server addresses it by index.
+      if (!isCurrentWorksheet(target)) {
+        renderTabBar();
+        return;
+      }
+      const result = await api().renameWorksheet(target.index, next, target.instance);
+      if (!result || result.ok === false || result.success === false) {
+        showMessage(
+          result && result.offline
+            ? t("sheet-tab-rename-offline", "You are offline. The worksheet was not renamed.")
+            : t("sheet-tab-rename-error", "The worksheet could not be renamed. Try again."),
+          t("sheet-tab-rename-title", "Rename worksheet"),
+        );
+        return;
+      }
+      if (!isCurrentWorksheet(target)) {
+        renderTabBar();
+        return;
+      }
+      target.worksheet.name = next;
+      renderTabBar();
+    } catch (_) {
+      showMessage(
+        t("sheet-tab-rename-error", "The worksheet could not be renamed. Try again."),
+        t("sheet-tab-rename-title", "Rename worksheet"),
+      );
+    } finally {
+      if (renameInFlight === target) renameInFlight = null;
+    }
   }
 
   window.SheetTabs = {

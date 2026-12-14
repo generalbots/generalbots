@@ -34,45 +34,202 @@
     return s;
   }
 
-  function saveNote(row, col, note) {
-    return fetch("/api/sheet/note", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sheet_id: currentSheetId(),
-        worksheet_index: wsIndex(),
-        row: row,
-        col: col,
-        note: note,
-      }),
-    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  function t(key, fallback, params) {
+    if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback, params);
+    let text = fallback || key;
+    if (params) {
+      Object.keys(params).forEach(function (p) {
+        text = text.replace(new RegExp("\\{" + p + "\\}", "g"), params[p]);
+      });
+    }
+    return text;
   }
 
-  function updateLocalCell(row, col, note) {
+  function saveNote(target, note) {
+    let request;
+    try {
+      request = fetch("/api/sheet/note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sheet_id: target.id,
+          worksheet_index: target.index,
+          row: target.row,
+          col: target.col,
+          note: note,
+        }),
+      });
+    } catch (error) {
+      return Promise.resolve({ ok: false, offline: true, status: 0, error: String(error && error.message || "") });
+    }
+    return Promise.resolve(request).then(function (r) {
+      if (!r || r.ok === false) {
+        return readError(r).then(function (error) {
+          return { ok: false, status: r && r.status ? r.status : 0, error: error };
+        });
+      }
+      return { ok: true, status: r.status || 200 };
+    }).catch(function (error) {
+      return { ok: false, offline: true, status: 0, error: String(error && error.message || "") };
+    });
+  }
+
+  // An HTTP error body is still JSON; a rejected write must never be mistaken
+  // for success (#3794). Failures keep the previous note in place.
+  function readError(response) {
+    if (!response || typeof response.json !== "function") return Promise.resolve("");
+    return Promise.resolve(response.json()).then(function (body) {
+      return body && typeof body.error === "string" ? body.error : "";
+    }).catch(function () { return ""; });
+  }
+
+  function showMessage(message, title) {
+    try {
+      if (window.GBModal && typeof window.GBModal.alert === "function") {
+        window.GBModal.alert(message, title);
+        return;
+      }
+    } catch (_) { /* fall through to the native alert */ }
+    try {
+      if (typeof window.alert === "function") window.alert(message);
+    } catch (_) { /* nothing else can report the failure */ }
+  }
+
+  async function askNote(message, value, options) {
+    if (window.GBModal && typeof window.GBModal.prompt === "function") {
+      try {
+        return await window.GBModal.prompt(message, value, options);
+      } catch (_) { /* fall back to the browser prompt below */ }
+    }
+    if (typeof window.prompt === "function") return window.prompt(message, value);
+    return null;
+  }
+
+  // Capture the originating workbook, worksheet and cell before the dialog
+  // opens so a switch during entry or save cannot write to another window.
+  function noteTarget(row, col) {
+    const sheet = window.__LOADED_SHEET;
+    if (!sheet || !sheet.worksheets) return null;
+    const index = wsIndex();
+    const worksheet = sheet.worksheets[index];
+    if (!worksheet) return null;
+    return {
+      instance: sheet,
+      id: sheet.id || currentSheetId(),
+      index: index,
+      worksheet: worksheet,
+      row: row,
+      col: col,
+      ref: cellRef(row, col),
+    };
+  }
+
+  function isCurrentTarget(target) {
+    const sheet = window.__LOADED_SHEET;
+    return !!target && sheet === target.instance &&
+      !!sheet.worksheets &&
+      sheet.worksheets[target.index] === target.worksheet &&
+      wsIndex() === target.index;
+  }
+
+  function applyLocalNote(target, note) {
+    const stored = note ? note : "";
     const g = grid();
-    if (!g) return;
-    const d = g.cells.get(row + "," + col) || {};
-    d.note = note;
+    const isCurrent = !!g && window.__LOADED_SHEET === target.instance && wsIndex() === target.index;
+    if (target.worksheet) {
+      if (!target.worksheet.data || typeof target.worksheet.data !== "object") {
+        target.worksheet.data = {};
+      }
+      const dataKey = target.row + "," + target.col;
+      const base = target.worksheet.data[dataKey] || (isCurrent ? g.cells.get(dataKey) : null) || {};
+      const data = Object.assign({}, base);
+      data.note = stored;
+      data.has_comment = !!note;
+      target.worksheet.data[dataKey] = data;
+    }
+    if (!isCurrent) return;
+    const key = target.row + "," + target.col;
+    const d = g.cells.get(key) || {};
+    d.note = stored;
     d.has_comment = !!note;
-    g.cells.set(row + "," + col, d);
+    g.cells.set(key, d);
     if (window.SheetCore && window.SheetCore.conditionalRender) window.SheetCore.conditionalRender();
   }
 
-  function addNote(row, col) {
-    const d = grid() ? grid().cells.get(row + "," + col) : null;
-    const existing = (d && d.note) ? String(d.note) : "";
-    const note = (window.GBModal||{prompt:prompt}).prompt("Cell note for " + colName(col) + (row + 1) + ":", existing);
-    if (note === null) return;
-    const trimmed = note.trim();
-    saveNote(row, col, trimmed).then(function () {
-      updateLocalCell(row, col, trimmed);
-    });
+  let noteInFlight = null;
+
+  async function addNote(row, col) {
+    const target = noteTarget(row, col);
+    if (!target || noteInFlight) return;
+    noteInFlight = target;
+    try {
+      const g = grid();
+      const cell = g && g.cells ? g.cells.get(row + "," + col) : null;
+      const existing = cell && cell.note ? String(cell.note) : "";
+      const raw = await askNote(
+        t("sheet-note-prompt", "Add or edit the note for {ref}.", { ref: target.ref }),
+        existing,
+        {
+          title: t("sheet-note-dialog-title", "Note on {ref}", { ref: target.ref }),
+          confirmLabel: t("sheet-note-save", "Save note"),
+          cancelLabel: t("modal-cancel", "Cancel"),
+        },
+      );
+      if (raw == null) return;
+      const next = String(raw).trim();
+      if (!next) {
+        showMessage(
+          t("sheet-note-empty", "Enter a note, or use Clear note to remove it."),
+          t("sheet-note-dialog-title", "Note on {ref}", { ref: target.ref }),
+        );
+        return;
+      }
+      if (!isCurrentTarget(target)) return;
+      const result = await saveNote(target, next);
+      if (!result || result.ok !== true) {
+        showMessage(
+          result && result.offline
+            ? t("sheet-note-offline", "You are offline. The note was not saved.")
+            : t("sheet-note-error", "The note could not be saved. Try again."),
+          t("sheet-note-dialog-title", "Note on {ref}", { ref: target.ref }),
+        );
+        return;
+      }
+      applyLocalNote(target, next);
+    } catch (_) {
+      showMessage(
+        t("sheet-note-error", "The note could not be saved. Try again."),
+        t("sheet-note-dialog-title", "Note on {ref}", { ref: cellRef(row, col) }),
+      );
+    } finally {
+      if (noteInFlight === target) noteInFlight = null;
+    }
   }
 
-  function clearNote(row, col) {
-    saveNote(row, col, "").then(function () {
-      updateLocalCell(row, col, "");
-    });
+  async function clearNote(row, col) {
+    const target = noteTarget(row, col);
+    if (!target || noteInFlight) return;
+    noteInFlight = target;
+    try {
+      const result = await saveNote(target, "");
+      if (!result || result.ok !== true) {
+        showMessage(
+          result && result.offline
+            ? t("sheet-note-offline", "You are offline. The note was not removed.")
+            : t("sheet-note-clear-error", "The note could not be removed. Try again."),
+          t("sheet-note-dialog-title", "Note on {ref}", { ref: target.ref }),
+        );
+        return;
+      }
+      applyLocalNote(target, "");
+    } catch (_) {
+      showMessage(
+        t("sheet-note-clear-error", "The note could not be removed. Try again."),
+        t("sheet-note-dialog-title", "Note on {ref}", { ref: cellRef(row, col) }),
+      );
+    } finally {
+      if (noteInFlight === target) noteInFlight = null;
+    }
   }
 
   function cellRef(row, col) {
@@ -127,9 +284,9 @@
       b.addEventListener("click", function () { closeMenu(); fn(); });
       return b;
     };
-    menu.appendChild(item(hasNote ? "Edit note…" : "Add note…", function () { addNote(row, col); }));
-    if (hasNote) menu.appendChild(item("Clear note", function () { clearNote(row, col); }));
-    menu.appendChild(item("Comment…", function () { openCellComments(row, col); }));
+    menu.appendChild(item(hasNote ? t("sheet-note-edit", "Edit note…") : t("sheet-note-add", "Add note…"), function () { addNote(row, col); }));
+    if (hasNote) menu.appendChild(item(t("sheet-note-clear", "Clear note"), function () { clearNote(row, col); }));
+    menu.appendChild(item(t("sheet-note-comment", "Comment…"), function () { openCellComments(row, col); }));
     document.body.appendChild(menu);
     let left = e.clientX;
     let top = e.clientY;
