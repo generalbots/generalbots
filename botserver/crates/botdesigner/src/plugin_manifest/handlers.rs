@@ -391,7 +391,7 @@ pub async fn handle_upload_manifest(
 
 fn upload_error(message: &str) -> String {
     format!(
-        r##"<div id="plugin-list" data-plugin-upload="denied"><div class="alert alert-error" role="alert">{}</div></div>"##,
+        r##"<div id="plugin-list" data-plugin-upload="denied" data-support="supported"><div class="alert alert-error" role="alert">{}</div></div>"##,
         html_escape(message)
     )
 }

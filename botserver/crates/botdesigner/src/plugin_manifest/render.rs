@@ -29,7 +29,11 @@ pub(super) fn render_list(
     if let Some(marker) = upload {
         html.push_str(&format!(r#" data-plugin-upload="{marker}""#));
     }
-    html.push_str(r#" data-signing=""#);
+    // #3383 — the feature capability is stated explicitly instead of being
+    // inferred from an absent attribute. Details (signing) stay separate so a
+    // server that can manage plugins but cannot sign installs is still
+    // `supported` while the install controls fail closed.
+    html.push_str(r#" data-support="supported" data-signing=""#);
     html.push_str(if ctx.signing_configured { "configured" } else { "missing" });
     html.push_str(r#"">"#);
 
@@ -350,7 +354,7 @@ fn signing_banner() -> String {
 /// one-line error (#3383).
 pub(super) fn signing_missing_panel(message: &str) -> String {
     format!(
-        r##"<div id="plugin-list" data-plugin-upload="denied" data-signing="missing"><div class="alert alert-error" role="alert">{message}</div>{banner}</div>"##,
+        r##"<div id="plugin-list" data-plugin-upload="denied" data-support="supported" data-signing="missing"><div class="alert alert-error" role="alert">{message}</div>{banner}</div>"##,
         message = html_escape(message),
         banner = signing_banner(),
     )

@@ -40,6 +40,7 @@ const RELOAD = repo("botserver/crates/botdesigner/src/plugin_manifest/reload.rs"
 const WORKFLOW = repo("botui/ui/suite/plugins/plugins-workflow.js");
 const PAGE = repo("botui/ui/suite/plugins/plugins.html");
 const REGISTRY = repo("botui/ui/suite/js/window-manager/01_registry.js");
+const START_MENU = repo("botui/ui/suite/js/window-manager/05_start_menu.js");
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
 const checks = [];
@@ -213,18 +214,76 @@ check("reload re-discovers Drive manifests and remove leaves the registry", () =
     }
 });
 
+check("the Plugins launcher is administrator-only", () => {
+    // Read the shipped registry array, not a copy of the entry.
+    const arraySource = /const APPS_REGISTRY = (\[[\s\S]*?\n\]);/.exec(REGISTRY);
+    assert(arraySource, "the launcher registry is a literal array");
+    const apps = new Function("return " + arraySource[1] + ";")();
+    const plugins = apps.filter((app) => app.id === "plugins");
+    assert.strictEqual(plugins.length, 1, "there is exactly one Plugins launcher entry");
+    assert.strictEqual(plugins[0].admin, true, "the Plugins entry carries admin: true");
+
+    // The role check itself: the shipped start-menu predicate must hide an
+    // admin entry for a non-admin and show it for an admin. Evaluate the real
+    // `isPreviewEntry`/`listable` closures with WM.canSeeAdminApps mocked.
+    must(REGISTRY, "function canSeeAdminApps()", "the launcher exposes the role predicate");
+    must(REGISTRY, "window.GBAuth.isAdmin", "the role predicate reads the auth probe");
+    must(START_MENU, 'if (app.admin === true || app.launcher_visibility === "admin") {',
+        "the start menu checks the admin flag");
+    must(START_MENU, "WM.canSeeAdminApps && WM.canSeeAdminApps()",
+        "the start menu asks the launcher role predicate");
+
+    const previewSource = /const isPreviewEntry = \(app\) =>[\s\S]*?;\n/.exec(START_MENU);
+    const listableSource = /const listable = \(app\) => \{[\s\S]*?\n    \};/.exec(START_MENU);
+    assert(previewSource, "the start-menu preview predicate is present");
+    assert(listableSource, "the start-menu listable predicate is present");
+    const makeListable = (admin) => new Function(
+        "WM", "window", "previewAllowed", "previewOn",
+        previewSource[0] + "\n" + listableSource[0] + "\nreturn listable;",
+    )(
+        { canSeeAdminApps: () => admin, isPreviewId: () => false },
+        { isAppHidden: () => false, GBPreviewMode: { isOn: () => false } },
+        new Set(),
+        false,
+    );
+
+    assert.strictEqual(makeListable(false)(plugins[0]), false,
+        "a non-admin start menu hides Plugins");
+    assert.strictEqual(makeListable(true)(plugins[0]), true,
+        "an admin start menu shows Plugins");
+    const ordinary = apps.filter((app) => app.id === "chat")[0];
+    assert(ordinary, "the registry still has an ordinary launcher entry");
+    assert.strictEqual(makeListable(false)(ordinary), true,
+        "the admin gate does not hide ordinary apps");
+});
+
+check("the server marks #plugin-list as supported", () => {
+    must(RENDER, 'id="plugin-list"', "the list fragment has its documented id");
+    const listBody = /fn render_list\([\s\S]*?\n\}/.exec(RENDER);
+    assert(listBody, "render_list is present");
+    const open = listBody[0].indexOf('<div id="plugin-list"');
+    const support = listBody[0].indexOf('data-support="supported"');
+    const signing = listBody[0].indexOf('data-signing="');
+    assert(open !== -1 && support > open && signing > support,
+        "the opening #plugin-list tag emits data-support before data-signing");
+    must(listBody[0], 'html.push_str(r#" data-support="supported" data-signing=""#);',
+        "support is emitted unconditionally on the same tag");
+    must(RENDER, 'data-support="supported" data-signing="', "support and signing are distinct capabilities");
+    must(RENDER, 'id="plugin-list" data-plugin-upload="denied" data-support="supported" data-signing="missing"',
+        "the signing-missing panel keeps the capability");
+    must(HANDLERS, 'id="plugin-list" data-plugin-upload="denied" data-support="supported"',
+        "the upload error fragment keeps the capability");
+    must(WORKFLOW, "list.getAttribute('data-support') !== 'unsupported'",
+        "the client treats unsupported as the only negative value");
+    assert(!/data-support="unsupported"/.test(RENDER),
+        "this build does not ship the unsupported state");
+});
+
 // Residuals the committed code still does not cover. These are reported, not
 // asserted: the test must stay green while the gaps are tracked on the issue.
 const residuals = [];
 if (!/reload/i.test(HANDLERS) && !/reload/i.test(WORKFLOW)) {
     residuals.push("no reload route/action: only a full page reload re-reads the installed plugin");
-}
-const pluginsEntry = /id: "plugins"[^\n]*/.exec(REGISTRY);
-if (!pluginsEntry || !/\badmin:\s*true\b/.test(pluginsEntry[0])) {
-    residuals.push("launcher entry /suite/plugins is not admin-gated (no admin: true)");
-}
-if (!/data-support/.test(HANDLERS) && !/data-support/.test(RENDER)) {
-    residuals.push("the server never emits data-support; only the client marks an unsupported response");
 }
 if (!/StatusCode|IntoResponse with status|status\(StatusCode/.test(HANDLERS)) {
     residuals.push("denied uploads return HTTP 200 with data-plugin-upload=denied instead of a real error status");

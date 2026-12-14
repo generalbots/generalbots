@@ -48,6 +48,7 @@ fn list_marks_signing_and_upload_outcome() {
         None,
     );
     assert!(missing.contains(r#"data-signing="missing""#));
+    assert!(missing.contains(r#"data-support="supported""#));
     assert!(!missing.contains("data-plugin-upload"));
 
     let installed = render_list(
@@ -88,6 +89,7 @@ fn card_exposes_verifiable_capabilities() {
 fn signing_missing_panel_is_marked_denied() {
     let panel = signing_missing_panel("blocked");
     assert!(panel.contains(r#"data-plugin-upload="denied""#));
+    assert!(panel.contains(r#"data-support="supported""#));
     assert!(panel.contains(r#"data-signing="missing""#));
     assert!(panel.contains("Plugin signing is not configured"));
 }
