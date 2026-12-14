@@ -5,9 +5,8 @@
  *
  * The shipped `collab-undo-preview.js` is pure planning code. These checks
  * cover the shipped clean/redo/gone/foreign plans, recovery copies and command
- * labels, and exercise conflict classification directly. Plan aggregation for
- * a conflict currently throws (documented in #3607), so this test does not
- * assert a working conflict plan.
+ * labels, exercise conflict classification directly, and prove the aggregate
+ * plan stores a conflict in its plural bucket without throwing.
  */
 
 const fs = require("fs");
@@ -108,6 +107,23 @@ const twoChanges = {
     { key: "p2", before: "Bye", after: "Goodbye" },
   ],
 };
+// The aggregate plan must place a conflict in `conflicts` (plural bucket)
+// without throwing, and keep it out of the restorable set (#3607).
+plan = preview.buildPlan(
+  engineFor({ p1: { actor: "peer" } }, { p1: "Peer rewrite", p2: "Goodbye" }),
+  twoChanges,
+  "undo",
+  describe,
+  "local"
+);
+check(plan.conflicts.length === 1 && plan.conflicts[0].key === "p1",
+  "a conflicting target is bucketed under conflicts");
+check(plan.restorable.length === 1 && plan.restorable[0].key === "p2",
+  "the untouched target stays restorable");
+check(plan.needsReview === true && plan.reason === "partial", "a conflict makes the plan require review");
+check(plan.ok === true, "a partially restorable plan is still actionable");
+check(preview.recount(plan).conflicts.length === 1, "recount keeps conflicts in the plural bucket");
+
 let peerItem = preview.classify(
   engineFor({ p1: { actor: "peer" } }, { p1: "Peer rewrite" }),
   twoChanges.changes[0],
