@@ -5,6 +5,16 @@
     var canvasId = null;
     var loadedProject = null;
     var saveTimer = null;
+
+    function escSvg(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
     function readProjectDraw(pid) {
         return V.api("/api/vibe/projects/" + encodeURIComponent(pid) +
             "/files/content?path=" + encodeURIComponent("project.draw"), { method: "GET", headers: {} })
@@ -51,13 +61,13 @@
             h += '<text x="' + (x + 14) + '" y="90" font-family="system-ui" font-size="15" font-weight="700" fill="' + colors[i] + '">' + col + "</text>";
             var y = 118;
             items.forEach(function (item) {
-                h += '<text x="' + (x + 14) + '" y="' + y + '" font-family="monospace" font-size="11" fill="#334155">\u2022 ' + item + "</text>";
+                h += '<text x="' + (x + 14) + '" y="' + y + '" font-family="monospace" font-size="11" fill="#334155">\u2022 ' + escSvg(item) + "</text>";
                 y += 20;
             });
         });
         return '<svg viewBox="0 0 960 520" xmlns="http://www.w3.org/2000/svg">' +
             '<rect x="20" y="24" width="920" height="476" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>' +
-            '<text x="44" y="52" font-family="system-ui" font-size="16" font-weight="700" fill="#0f172a">' + (title || "Project") + " architecture</text>" +
+            '<text x="44" y="52" font-family="system-ui" font-size="16" font-weight="700" fill="#0f172a">' + escSvg(title || "Project") + " architecture</text>" +
             h + "</svg>";
     }
 

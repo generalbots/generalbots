@@ -45,7 +45,20 @@
     function setGeneratedDesign(design) {
         V.state.generated = design || null;
         var host = visEl("vibeGeneratedLayer");
-        if (host) host.innerHTML = V.state.generated && V.state.generated.svg ? V.state.generated.svg : "";
+        if (host) host.innerHTML = safeGeneratedSvg(V.state.generated);
+    }
+
+    /* The generated design is LLM/project output loaded from project.draw.
+     * It is injected as SVG, not markdown, so the HTML allowlist would erase
+     * the whole drawing. Reuse the canvas SVG sanitizer and fail closed to an
+     * empty layer when it is not available. */
+    function safeGeneratedSvg(design) {
+        var svg = design && design.svg ? String(design.svg) : "";
+        if (!svg) return "";
+        if (window.VibeCanvasViews && typeof window.VibeCanvasViews.sanitizeSvg === "function") {
+            return window.VibeCanvasViews.sanitizeSvg(svg);
+        }
+        return "";
     }
 
     function render() {
@@ -53,7 +66,7 @@
         var svg = visEl("vibeDesignConnectors");
         if (!host || !svg) return;
         var generatedHost = visEl("vibeGeneratedLayer");
-        if (generatedHost) generatedHost.innerHTML = V.state.generated && V.state.generated.svg ? V.state.generated.svg : "";
+        if (generatedHost) generatedHost.innerHTML = safeGeneratedSvg(V.state.generated);
         host.innerHTML = "";
         V.state.elements.forEach(function (item) {
             var el = document.createElement("div");

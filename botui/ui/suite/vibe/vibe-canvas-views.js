@@ -294,6 +294,7 @@
         generateProjectDesign: generateProjectDesign,
         manualCount: manualCount,
         generatedAt: generatedAt,
+        sanitizeSvg: sanitizeSvg,
         refresh: function () {
             renderArchitecture();
             renderDiagrams();
