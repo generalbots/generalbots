@@ -1,21 +1,7 @@
 "use strict";
 (function() {
-    var newBtn = document.getElementById('xrm-new-btn');
-    var newDropdown = document.getElementById('xrm-new-dropdown');
-    if (newBtn && newDropdown) {
-        newBtn.addEventListener('click', function(ev) {
-            ev.stopPropagation();
-            newDropdown.hidden = !newDropdown.hidden;
-            newBtn.setAttribute('aria-expanded', String(!newDropdown.hidden));
-        });
-        document.addEventListener('click', function(ev) {
-            if (!newDropdown.contains(ev.target) && ev.target !== newBtn) {
-                newDropdown.hidden = true;
-                newBtn.setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
-
+    // #3758 — the New menu's placement/focus behaviour lives in
+    // xrm-new-menu.js; this file only owns the shared modal helpers.
     window.openXrmModal = function() {
         document.getElementById('xrm-modal').classList.add('open');
     };
@@ -25,6 +11,10 @@
         if (content) content.innerHTML = '';
         // A form partial still in flight must not reopen the dialog.
         if (typeof window.__xrmInvalidateForm === 'function') window.__xrmInvalidateForm();
+        // #3758 — dismissing a New-record form returns focus to the trigger.
+        var returnFocus = window.__xrmNewMenuReturnFocus;
+        window.__xrmNewMenuReturnFocus = null;
+        if (returnFocus && returnFocus.isConnected) returnFocus.focus();
     };
 
     function authHeaders(extra) {

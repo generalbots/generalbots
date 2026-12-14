@@ -94,10 +94,14 @@
             dismiss();
         }
         const dropdown = root.querySelector('#xrm-new-dropdown');
-        if (!dropdown.hidden) {
-            const button = root.querySelector('#xrm-new-btn');
-            button.click();
-            button.focus();
+        if (dropdown && !dropdown.hidden) {
+            // #3758 — one close path: restore focus to the trigger.
+            if (window.XrmNewMenu && typeof window.XrmNewMenu.close === 'function') {
+                window.XrmNewMenu.close({ restoreFocus: true });
+            } else {
+                const button = root.querySelector('#xrm-new-btn');
+                if (button) { button.click(); button.focus(); }
+            }
         }
     });
     function boot() {
