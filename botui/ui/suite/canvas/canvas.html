@@ -27,7 +27,34 @@
         <button type="button" data-group-action="delete" data-i18n="action-delete">Delete</button>
         <button type="button" data-group-action="chat" class="canvas-selection-chat" data-i18n="canvas-explain-group">Explain this group</button>
     </div>
-    <div hx-get="/suite/canvas/partials/02_toolbar.html?v=3" hx-trigger="load" hx-swap="outerHTML"></div>
+    <!-- Toolbar buttons are inline onclick handlers inside the async
+         02_toolbar partial, so they resolve a bare global name. The real
+         implementation is module 01's _canvasApp.selectTool; module 04 only
+         copies it onto window at the end of its own run, which made an early
+         (or missing) module 04 fail with "selectTool is not defined".
+         Install the forwarder before the toolbar is requested. It resolves
+         _canvasApp at click time and throws a named error when the
+         implementation is genuinely absent, so a broken module 01 is still
+         reported instead of being swallowed. -->
+    <script>
+        (function () {
+            "use strict";
+            window.canvasSelectTool = window.canvasSelectTool || function canvasSelectTool(tool) {
+                var app = window._canvasApp;
+                if (!app || typeof app.selectTool !== "function") {
+                    throw new Error(
+                        "canvasSelectTool: window._canvasApp.selectTool is missing " +
+                        "(modules/01_canvas_state_events.js did not load)"
+                    );
+                }
+                return app.selectTool(tool);
+            };
+            if (typeof window.selectTool !== "function") {
+                window.selectTool = window.canvasSelectTool;
+            }
+        })();
+    </script>
+    <div hx-get="/suite/canvas/partials/02_toolbar.html?v=4" hx-trigger="load" hx-swap="outerHTML"></div>
     <div hx-get="/suite/canvas/partials/03_header.html?v=3" hx-trigger="load" hx-swap="outerHTML"></div>
     <div hx-get="/suite/canvas/partials/05_properties_panel.html?v=3" hx-trigger="load" hx-swap="outerHTML"></div>
     <div hx-get="/suite/canvas/partials/06_export_modal.html?v=3" hx-trigger="load" hx-swap="outerHTML"></div>
