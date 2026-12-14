@@ -131,8 +131,8 @@
         return response.text();
       })
       .then(function (html) {
-        var host = document.getElementById("sheet-content");
-        if (host) host.innerHTML = html;
+        var host = window.SheetAdvancedPanel.host();
+        if (host) window.SheetAdvancedPanel.mount(host, html);
       });
   }
 

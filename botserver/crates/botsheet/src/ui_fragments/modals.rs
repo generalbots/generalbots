@@ -292,32 +292,33 @@ pub async fn handle_advanced_ranges_panel(
         .or_else(|| query.get("id").map(String::as_str))
         .unwrap_or("");
     Html(format!(
-        r##"<div class="ss-panel" id="advanced-ranges-panel" style="padding:16px;">
+        r##"<div class="ss-panel ss-advanced-actions" id="advanced-ranges-panel" data-sheet-id="{id}" style="padding:16px;">
 <h3 style="color:var(--sheet-fg, #f8fafc);margin-top:0;">{title}</h3>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-<button hx-post="/suite/sheet/modals/conditional-format" hx-vals='{{"id":"{id}"}}' hx-target="#sheet-modal-container" hx-swap="innerHTML" class="ss-action-btn" style="padding:12px;background:var(--sheet-bg-elevated, #1e293b);border:1px solid var(--sheet-border, #334155);border-radius:6px;color:var(--sheet-fg, #f8fafc);cursor:pointer;text-align:left;">
+<p class="ss-action-status" data-sheet-action-status role="status" aria-live="polite" aria-atomic="true"></p>
+<div class="ss-action-grid">
+<button type="button" class="ss-action-btn ss-action-card" data-sheet-action="conditional-format" data-sheet-action-label="{cf_title}">
 <strong>{cf_title}</strong>
-<div style="font-size:11px;color:var(--sheet-muted, #94a3b8);margin-top:4px;">{cf_desc}</div>
+<div class="ss-action-desc">{cf_desc}</div>
 </button>
-<button hx-post="/suite/sheet/modals/data-validation" hx-vals='{{"id":"{id}"}}' hx-target="#sheet-modal-container" hx-swap="innerHTML" class="ss-action-btn" style="padding:12px;background:var(--sheet-bg-elevated, #1e293b);border:1px solid var(--sheet-border, #334155);border-radius:6px;color:var(--sheet-fg, #f8fafc);cursor:pointer;text-align:left;">
+<button type="button" class="ss-action-btn ss-action-card" data-sheet-action="data-validation" data-sheet-action-label="{dv_title}">
 <strong>{dv_title}</strong>
-<div style="font-size:11px;color:var(--sheet-muted, #94a3b8);margin-top:4px;">{dv_desc}</div>
+<div class="ss-action-desc">{dv_desc}</div>
 </button>
-<button hx-post="/suite/sheet/modals/chart" hx-vals='{{"id":"{id}"}}' hx-target="#sheet-modal-container" hx-swap="innerHTML" class="ss-action-btn" style="padding:12px;background:var(--sheet-bg-elevated, #1e293b);border:1px solid var(--sheet-border, #334155);border-radius:6px;color:var(--sheet-fg, #f8fafc);cursor:pointer;text-align:left;">
+<button type="button" class="ss-action-btn ss-action-card" data-sheet-action="chart" data-sheet-action-label="{charts_title}">
 <strong>{charts_title}</strong>
-<div style="font-size:11px;color:var(--sheet-muted, #94a3b8);margin-top:4px;">{charts_desc}</div>
+<div class="ss-action-desc">{charts_desc}</div>
 </button>
-<button hx-post="/suite/sheet/modals/print-preview" hx-vals='{{"id":"{id}"}}' hx-target="#sheet-modal-container" hx-swap="innerHTML" class="ss-action-btn" style="padding:12px;background:var(--sheet-bg-elevated, #1e293b);border:1px solid var(--sheet-border, #334155);border-radius:6px;color:var(--sheet-fg, #f8fafc);cursor:pointer;text-align:left;">
+<button type="button" class="ss-action-btn ss-action-card" data-sheet-action="print-preview" data-sheet-action-label="{print_title}">
 <strong>{print_title}</strong>
-<div style="font-size:11px;color:var(--sheet-muted, #94a3b8);margin-top:4px;">{print_desc}</div>
+<div class="ss-action-desc">{print_desc}</div>
 </button>
-<button hx-post="/suite/sheet/modals/ai" hx-vals='{{"id":"{id}"}}' hx-target="#sheet-modal-container" hx-swap="innerHTML" class="ss-action-btn" style="padding:12px;background:var(--sheet-bg-elevated, #1e293b);border:1px solid var(--sheet-border, #334155);border-radius:6px;color:var(--sheet-fg, #f8fafc);cursor:pointer;text-align:left;">
+<button type="button" class="ss-action-btn ss-action-card" data-sheet-action="ai" data-sheet-action-label="{ai_title}">
 <strong>{ai_title}</strong>
-<div style="font-size:11px;color:var(--sheet-muted, #94a3b8);margin-top:4px;">{ai_desc}</div>
+<div class="ss-action-desc">{ai_desc}</div>
 </button>
-<button hx-post="/suite/sheet/modals/find-replace" hx-vals='{{"id":"{id}"}}' hx-target="#sheet-modal-container" hx-swap="innerHTML" class="ss-action-btn" style="padding:12px;background:var(--sheet-bg-elevated, #1e293b);border:1px solid var(--sheet-border, #334155);border-radius:6px;color:var(--sheet-fg, #f8fafc);cursor:pointer;text-align:left;">
+<button type="button" class="ss-action-btn ss-action-card" data-sheet-action="find-replace" data-sheet-action-label="{find_title}">
 <strong>{find_title}</strong>
-<div style="font-size:11px;color:var(--sheet-muted, #94a3b8);margin-top:4px;">{find_desc}</div>
+<div class="ss-action-desc">{find_desc}</div>
 </button>
 </div>
 </div>"##,
