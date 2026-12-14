@@ -412,7 +412,13 @@ const PosApp = {
         el.textContent = '';
         setTimeout(() => { el.textContent = text || ''; }, 20);
     },
-    fmt(v) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v || 0); },
+    fmt(v) {
+        const amount = v == null ? 0 : Number(v);
+        if (window.GBMoney && typeof window.GBMoney.format === 'function') {
+            return window.GBMoney.format({ amount: amount, currency: this.state.currency || 'USD' });
+        }
+        return new Intl.NumberFormat(undefined, { style: 'currency', currency: this.state.currency || 'USD' }).format(amount || 0);
+    },
     esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; },
     escAttr(s) { return this.esc(s).replace(/"/g, '&quot;'); }
 };

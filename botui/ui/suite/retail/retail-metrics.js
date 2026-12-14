@@ -12,9 +12,13 @@
         return Number.isFinite(number) ? number : null;
     }
 
-    function money(value) {
+    function money(value, currency) {
         var number = finite(value);
-        return number === null ? DASH : "$" + number.toFixed(2);
+        if (number === null) return DASH;
+        if (global.GBMoney && typeof global.GBMoney.format === "function") {
+            return global.GBMoney.format({ amount: number, currency: currency || "USD" });
+        }
+        return "$" + number.toFixed(2);
     }
 
     function count(value, loaded) {
