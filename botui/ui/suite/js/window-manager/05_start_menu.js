@@ -256,17 +256,32 @@
     if (empty) empty.style.display = anyVisible ? "none" : "";
   },
 
-  launchFromMenu(id, title, hxGet) {
+  launchFromMenu(id, title, hxGet, opts) {
+    // #3661 — the menu call is `launchFromMenu(id, title, hxGet)`, but a
+    // launcher may carry explicit geometry as the third argument (or a fourth
+    // `opts`). Normalize both forms so `{width,height}` reaches `open()`.
+    if (hxGet && typeof hxGet === "object") {
+      opts = hxGet;
+      hxGet = "";
+    }
+    opts = opts || {};
     this.closeStartMenu();
     const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === id);
-    if (app && app.deep_link_params && Object.keys(app.deep_link_params).length) {
+    const hasLaunchOptions = Object.keys(opts).some((key) => key !== "noMaximize");
+    if (!hasLaunchOptions && app && app.deep_link_params && Object.keys(app.deep_link_params).length) {
       this.openDeepLink(id, app.deep_link_params);
       return;
     }
+    if (!hxGet && app && typeof app.hxGet === "string") hxGet = app.hxGet;
     const existed = this.getWindow(id) !== null;
-    this.open(id, title, "", {
-      noMaximize: id === "vibe" });
+    this.open(id, title, "", Object.assign({ noMaximize: id === "vibe" }, opts));
+    // #3661 — the launch path always ends with the workspace clamp, even when
+    // an explicit size or the cascade offset was applied by `open()`.
+    if (typeof this._clampWindowIntoView === "function") {
+      this._clampWindowIntoView(id);
+    }
     if (existed) return;
+    if (!hxGet) return;
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
     fetch(hxGet + sep + "_=" + Date.now()).then((r) => r.text()).then((html) => {
       const body = document.getElementById(`window-body-${id}`);

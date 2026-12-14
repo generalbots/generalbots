@@ -150,7 +150,9 @@
     const win = document.getElementById(`window-${id}`);
     if (!win) return;
     if (typeof this._syncResizeGrip === "function") this._syncResizeGrip(win);
-    if (document.body.classList.contains("window-maximized")) return;
+    // #3661 — only the maximized window itself owns the workspace; the old
+    // global body flag skipped clamping for every window (size clamped, position not).
+    if (win.classList.contains("window-maximized-target")) return;
     const b = this._viewportBounds();
 
     if (this._isSheetMode()) {
