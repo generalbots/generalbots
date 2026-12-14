@@ -18,6 +18,21 @@ pub const MAX_ITEMS_PER_SYNC: i64 = 2000;
 /// so the load binds `org_id` and `user_id`.
 pub(crate) const SELECT_CONNECTION_SQL: &str =
     "SELECT * FROM connector_connections WHERE id = $1 AND org_id = $2 AND user_id = $3";
+
+/// #3580 — a disconnect only flips the row status. Work that was already
+/// queued (the blocking worker below) must observe the revocation before it
+/// uses the credentials resolved from the row, so the worker re-reads the
+/// status with the same workspace/owner binding as the load.
+pub(crate) const SELECT_GRANT_STATUS_SQL: &str = "SELECT status FROM connector_connections \
+     WHERE id = $1 AND org_id = $2 AND user_id = $3";
+
+/// Whether queued work may still run for a grant. Only `connected` is
+/// runnable: a disconnected row stops the queue, and `None` (the row was
+/// deleted, purged, or belongs to another workspace/owner) stops it too.
+pub(crate) fn queued_work_may_run(status: Option<&str>) -> bool {
+    status == Some("connected")
+}
+
 const UPSERT_ITEM_SQL: &str = "INSERT INTO indexed_items \
     (id, connection_id, external_id, title, body_tsv, vector_ref, acl, container, external_url, updated_at) \
     VALUES ($1, $2, $3, $4, $5, NULL, $6::jsonb, $7, $8, COALESCE($9, NOW())) \
@@ -46,6 +61,8 @@ pub struct SyncOutcome {
 ///
 /// Spawn-safe: blocking HTTP iteration and Diesel I/O run inside
 /// `tokio::task::spawn_blocking`; credential resolution is awaited before that.
+/// The blocking worker re-reads the grant status first (#3580), so work already
+/// queued when a disconnect lands is stopped before it reaches the provider.
 pub async fn sync_connection(
     state: &Arc<AppState>,
     connection_id: Uuid,
@@ -76,7 +93,7 @@ pub async fn sync_connection(
         })?;
     drop(conn);
 
-    if row.status != "connected" {
+    if !queued_work_may_run(Some(row.status.as_str())) {
         return Err((
             StatusCode::CONFLICT,
             format!("Connection is '{}' and cannot sync", row.status),
@@ -93,22 +110,68 @@ pub async fn sync_connection(
             )
         })?;
 
-    let outcome = tokio::task::spawn_blocking(move || run_sync(pool, &row, credentials))
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Sync task join: {e}"),
-            )
-        })?
-        .map_err(|e| {
+    let outcome = tokio::task::spawn_blocking(move || {
+        // #3580 — the queue may outlive the grant: disconnect happened after
+        // the load above. Re-read the status here, before the resolved
+        // credentials are used upstream, so queued work stops even though its
+        // enqueue-time row still said `connected`.
+        ensure_queued_work_may_run(&pool, connection_id, org_id, user_id)?;
+        run_sync(pool, &row, credentials).map_err(|e| {
             tracing::error!("botconnectors: sync of {connection_id} failed: {e}");
             (
                 StatusCode::BAD_GATEWAY,
                 format!("Connector sync failed: {e}"),
             )
-        })?;
+        })
+    })
+    .await
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Sync task join: {e}"),
+        )
+    })??;
     Ok(outcome)
+}
+
+/// Re-read the grant status inside the blocking worker so an in-flight queue
+/// entry cannot sync a grant that was disconnected after it was enqueued.
+fn ensure_queued_work_may_run(
+    pool: &DbPool,
+    connection_id: Uuid,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<(), (StatusCode, String)> {
+    #[derive(diesel::QueryableByName)]
+    struct StatusRow {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        status: String,
+    }
+
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB pool: {e}")))?;
+    let row = diesel::sql_query(SELECT_GRANT_STATUS_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(connection_id)
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result::<StatusRow>(&mut conn)
+        .optional()
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Reload connection: {e}"),
+            )
+        })?;
+    drop(conn);
+
+    if !queued_work_may_run(row.as_ref().map(|row| row.status.as_str())) {
+        return Err((
+            StatusCode::CONFLICT,
+            "Connection was disconnected while the sync was queued".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 fn run_sync(pool: DbPool, row: &ConnectionRow, credentials: Value) -> Result<SyncOutcome, String> {

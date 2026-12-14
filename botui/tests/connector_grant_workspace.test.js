@@ -1,8 +1,12 @@
 "use strict";
 // #3580 — a connector id is not a capability. This pins the workspace/owner
 // binding on every read, sync, disconnect and delete path, the grant lifecycle
-// cleanup, the per-service status UI and the focused Rust tests. A local fake
-// provider lifecycle test is still missing (cargo is unavailable here).
+// cleanup, the per-service status UI and the focused Rust tests.
+//
+// The DB-free lifecycle evidence ships in
+// botserver/crates/botconnectors/src/fake_provider.rs: a local fake provider
+// plus an in-memory Vault cover connect -> denied optional access -> refresh ->
+// disconnect -> reauthorize, without Postgres or a network socket.
 //
 // Run: node botui/tests/connector_grant_workspace.test.js
 
@@ -13,6 +17,7 @@ const REPO = path.join(__dirname, "..", "..");
 const API = "botserver/crates/botconnectors/src/api.rs";
 const SYNC = "botserver/crates/botconnectors/src/sync.rs";
 const SCOPE_TESTS = "botserver/crates/botconnectors/src/api_scope_tests.rs";
+const FAKE = "botserver/crates/botconnectors/src/fake_provider.rs";
 const MIGRATION = "botserver/migrations/6.9.56-connector-user-scope/up.sql";
 const OAUTH = "botserver/crates/botintegrations/src/oauth/callback.rs";
 const UI = "botui/ui/suite/integrations/modules/02_render.js";
@@ -54,6 +59,7 @@ function ordered(span, markers, label) {
 const api = read(API);
 const sync = read(SYNC);
 const tests = read(SCOPE_TESTS);
+const fake = fs.existsSync(path.join(REPO, FAKE)) ? read(FAKE) : "";
 const oauth = read(OAUTH);
 const ui = read(UI);
 const events = read(EVENTS);
@@ -128,9 +134,11 @@ ordered(syncFn, [
   ".bind::<diesel::sql_types::Uuid, _>(connection_id)",
   ".bind::<diesel::sql_types::Uuid, _>(org_id)",
   ".bind::<diesel::sql_types::Uuid, _>(user_id)",
-  'if row.status != "connected" {',
+  'if !queued_work_may_run(Some(row.status.as_str())) {',
   "registry::resolve_credentials(&row.vault_token_ref)",
   "tokio::task::spawn_blocking",
+  "ensure_queued_work_may_run(&pool, connection_id, org_id, user_id)?",
+  "run_sync(pool, &row, credentials)",
 ], "sync_connection");
 check(syncFn.indexOf("Conflict") !== -1 || syncFn.indexOf("CONFLICT") !== -1,
   "a disconnected grant cannot sync");
@@ -197,18 +205,55 @@ for (const test of [
   check(tests.indexOf(test) !== -1, "focused unit test exists: " + test);
 }
 
-// ── Honest boundary: lifecycle/queue coverage still missing ───────────────
+// ── DB-free fake-provider lifecycle and queued-work evidence ─────────────
+check(fake.length > 0, "the local fake-provider fixture exists");
+for (const test of [
+  "fn a_fake_provider_lifecycle_keeps_each_grant_in_its_workspace()",
+  "fn a_disconnect_stops_work_that_was_already_queued()",
+  "fn a_new_connection_cannot_inherit_prior_work()",
+]) {
+  check(fake.indexOf(test) !== -1, "DB-free lifecycle test exists: " + test);
+}
+check(fake.indexOf("impl KnowledgeConnector for FakeProvider") !== -1,
+  "the fixture is a real KnowledgeConnector, not a mock of the caller");
+check(fake.indexOf("optional_access_granted") !== -1 &&
+  fake.indexOf("files.read") !== -1,
+  "denied optional access is part of the fixture");
+check(fake.indexOf("FakeVault") !== -1 &&
+  fake.indexOf("vault.delete(&grant_path)") !== -1,
+  "disconnect removes the credential from the in-memory Vault");
+check(fake.indexOf("assert_ne!(new_path, grant_path)") !== -1,
+  "reauthorization never reuses the prior Vault path");
+check(fake.indexOf("PURGE_ITEMS_SCOPED_SQL.contains(\"connection_id = $1\")") !== -1,
+  "the new connection starts with the old rows purged");
+
+check(sync.indexOf("pub(crate) const SELECT_GRANT_STATUS_SQL") !== -1,
+  "the worker re-reads the grant status");
+check(sync.indexOf("pub(crate) fn queued_work_may_run") !== -1,
+  "the queue predicate is explicit and testable");
+const worker = between(sync, "tokio::task::spawn_blocking(move ||",
+  "fn ensure_queued_work_may_run(");
+ordered(worker, [
+  "ensure_queued_work_may_run(&pool, connection_id, org_id, user_id)?",
+  "run_sync(pool, &row, credentials)",
+], "queued worker");
+check(worker.indexOf("resolve_credentials") === -1,
+  "queued work re-checks the status before it uses the resolved credentials");
+
+// ── Honest boundary: no known lifecycle/queue coverage gap remains ───────
 const missing = [];
-if (!fs.existsSync(path.join(REPO,
-    "botserver/crates/botconnectors/src/fake_provider.rs"))) {
+if (fake.length === 0) {
   missing.push("local fake-provider connect/refresh/reauthorize test");
 }
-if (sync.indexOf("queued") === -1 && sync.indexOf("queue") === -1) {
+if (sync.indexOf("queued_work_may_run") === -1) {
   missing.push("disconnect stops already-queued work");
 }
-if (!/new connection cannot inherit/i.test(api + sync)) {
+if (!/new connection cannot inherit|new connection must not inherit/i
+  .test(api + sync + fake)) {
   missing.push("new connection cannot inherit prior work");
 }
+check(missing.length === 0,
+  "no lifecycle/queue evidence gap remains", missing.join(", "));
 console.log("connector_grant_workspace gaps: " +
   (missing.length ? missing.join(", ") : "none"));
 
