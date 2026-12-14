@@ -181,6 +181,8 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // Learn
         RoutePermission::new("/api/learn/**", "GET", ""),
         RoutePermission::new("/api/learn/**", "POST", ""),
+        // Unenroll (#3536): the caller may remove only their own enrollment.
+        RoutePermission::new("/api/learn/**", "DELETE", ""),
 
         // Social
         RoutePermission::new("/api/social/**", "GET", ""),

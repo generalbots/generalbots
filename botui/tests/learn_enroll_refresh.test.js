@@ -62,10 +62,14 @@ function makeElement(id) {
   };
 }
 
-function boot() {
+function boot(options) {
+  const config = options || {};
   const ids = {};
   const calls = [];
-  let enrolled = false;
+  let enrolled = config.enrolled === true;
+  let deleteFails = false;
+  let confirmAnswer = config.confirmAnswer !== false;
+  let confirmCalls = 0;
 
   const document = {
     body: { appendChild: function () {} },
@@ -114,10 +118,10 @@ function boot() {
     };
   }
 
-  function response(data) {
+  function response(data, status, ok) {
     return {
-      ok: true,
-      status: 200,
+      ok: ok !== false,
+      status: status || 200,
       text: async function () {
         return data === null ? "" : JSON.stringify(data);
       },
@@ -135,6 +139,13 @@ function boot() {
       enrolled = true;
       return response({ id: "enrollment-uat", progress_percent: 0 });
     }
+    if (url.endsWith("/enroll") && method === "DELETE") {
+      if (deleteFails) return response(null, 500, false);
+      enrolled = false;
+      // The real endpoint answers 204 with no body: success must not be read
+      // as the null that a failed request returns.
+      return response(null, 204);
+    }
     return response(null);
   }
 
@@ -142,6 +153,12 @@ function boot() {
     document: document,
     GBSession: { fetch: fetchStub },
     GBIcons: { names: [], html: function () { return ""; } },
+    GBModal: {
+      confirm: function () {
+        confirmCalls += 1;
+        return Promise.resolve(confirmAnswer);
+      },
+    },
     gbT: function (key, fallback, params) {
       const text = String(fallback == null ? key : fallback);
       return text.replace(/\{\s*\$?([^{}]+?)\s*\}/g, function (token, name) {
@@ -163,7 +180,14 @@ function boot() {
     });
   });
 
-  return { ids: ids, calls: calls, window: sandbox };
+  return {
+    ids: ids,
+    calls: calls,
+    window: sandbox,
+    confirmCount: function () { return confirmCalls; },
+    setDeleteFails: function (value) { deleteFails = value === true; },
+    setConfirmAnswer: function (value) { confirmAnswer = value !== false; },
+  };
 }
 
 function settle() {
@@ -182,6 +206,16 @@ function settle() {
   // Before enrolling the card offers the start action, not an enrolled badge.
   assertTrue(ids["la-courses-grid"].innerHTML.indexOf("Start Course") >= 0, "unenrolled card must offer Start Course");
   assertTrue(ids["la-courses-grid"].innerHTML.indexOf(">Enrolled<") < 0, "card must not claim enrollment before the POST");
+
+  // Leaving a course the learner never joined must not touch the API.
+  const beforeNoop = app.calls.length;
+  const noop = await api.unenrollCourse("course-uat");
+  await settle();
+  assertTrue(noop === null, "unenroll must be a no-op when not enrolled");
+  assertTrue(!app.calls.slice(beforeNoop).some(function (call) {
+    return call.method === "DELETE";
+  }), "a card that is not enrolled must not send DELETE");
+  assertTrue(app.confirmCount() === 0, "no confirmation when there is nothing to leave");
 
   api.previewCourse("course-uat");
   assertTrue(ids["la-enroll-btn"].textContent === "Enroll", "preview must offer Enroll");

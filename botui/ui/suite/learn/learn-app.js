@@ -69,7 +69,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
         throw new Error("HTTP " + response.status);
       }
       var text = await response.text();
-      return text ? JSON.parse(text) : null;
+      // A DELETE that removes the caller's enrollment answers 204 with no body;
+      // that is success, not the null a failed request returns.
+      if (!text) return response.status === 204 ? {} : null;
+      return JSON.parse(text);
     } catch (error) {
       showFeedback(apiErrorMessage(lastApiStatus), "error");
       return null;
@@ -146,6 +149,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
         : enrolled
           ? t("learn-app-continue", "Continue")
           : t("learn-app-start-course", "Start Course");
+      var leave = enrolled && !completed
+        ? '<button class="learn-app-btn" onclick="event.stopPropagation();window._learnApp.unenrollCourse(\'' + course.id + '\')">' + t("learn-app-unenroll", "Unenroll") + "</button>"
+        : "";
       var lessonCount = course.lesson_count != null ? course.lesson_count : (Array.isArray(course.lessons) ? course.lessons.length : 0);
       var duration = course.duration || (course.duration_minutes ? course.duration_minutes + " " + t("learn-app-minutes", "min") : "");
       return '<div class="learn-app-card" onclick="window._learnApp.previewCourse(\'' + course.id + '\')">'
@@ -153,7 +159,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
         + '<div class="learn-app-card-desc">' + (course.description || "") + "</div>"
         + '<div class="learn-app-card-meta"><span>' + duration + "</span><span>" + lessonCount + " " + t("learn-app-lessons", "lessons") + "</span><span>" + (course.enrolled_count || 0) + " " + t("learn-app-enrolled-count", "enrolled") + "</span></div>"
         + (pct > 0 ? '<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 10) / 10 + '"><div class="learn-app-progress-fill" style="width:' + pct + '%"></div></div>' : "")
-        + '<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(\'' + course.id + '\')">' + action + "</button></div>"
+        + '<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(\'' + course.id + '\')">' + action + "</button>" + leave + "</div>"
         + "</div>";
     }).join("");
     if (enroll) enroll.renderContinue();
@@ -298,6 +304,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     markLessonComplete: enrollDelegate("markLessonComplete"),
     showOutline: enrollDelegate("showOutline"),
     enrollCourse: enrollDelegate("enrollCourse"),
+    unenrollCourse: enrollDelegate("unenrollCourse"),
     explainLesson: enrollDelegate("explainLesson"),
     createContent: delegate("createContent"),
     cancelDraft: delegate("cancelDraft"),

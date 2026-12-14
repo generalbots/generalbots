@@ -10,7 +10,7 @@ layout that referenced it migrates to `clock`.
 | Tab | Detail |
 |---|---|
 | **Time** | Live local time, date, the shown zone's offset and its distance from the reader's zone; pick any IANA timezone. |
-| **Stopwatch** | Start, lap and reset with a lap list. |
+| **Stopwatch** | Start, lap and reset with a lap list. Elapsed time and the running state survive closing and reopening the window, scoped to the signed-in identity. |
 | **Timer** | Countdown with minute/second inputs and a progress track. |
 
 ## The desktop widget
