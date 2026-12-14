@@ -125,6 +125,27 @@ function boot(options) {
         reply.setAttribute("data-in-reply-to", "<message-1@example.com>");
         message.appendChild(reply);
         state.replyButton = reply;
+
+        /* Middle of a three-message thread: the forward action and the quote
+         * must resolve to this message only, never its neighbours. */
+        if (options.middle) {
+            function adjacent(text) {
+                var sibling = doc.createElement("details");
+                sibling.className = "thread-message";
+                sibling.appendChild(byClass(doc, "thread-from", "<other@example.com>"));
+                sibling.appendChild(byClass(doc, "thread-date", "Dec 13, 2026 09:00"));
+                sibling.appendChild(byClass(doc, "mail-body-plain", text));
+                var adjacentButton = doc.createElement("button");
+                adjacentButton.setAttribute("data-forward-from", "other@example.com");
+                adjacentButton.setAttribute("data-forward-subject", "Budget");
+                sibling.appendChild(adjacentButton);
+                return sibling;
+            }
+            var older = adjacent("OLDER-ADJACENT old decision");
+            older.parentNode = content;
+            content.children.unshift(older);
+            content.appendChild(adjacent("NEWER-ADJACENT later reply"));
+        }
     }
 
     ctx.mailSessionReady = function () { return Promise.resolve(); };
@@ -288,6 +309,17 @@ test("Forward quotes the selected message and keeps it through Send", function (
     });
 });
 
+test("the middle message of a three-message thread is the one quoted", function () {
+    var app = boot({ middle: true });
+    app.click(app.state.forwardButton);
+    var html = app.body.innerHTML;
+    assert(occurrences(html, MARKER) === 1,
+        "only the selected (middle) message appears, once");
+    assert(html.indexOf("OLDER-ADJACENT") < 0
+        && html.indexOf("NEWER-ADJACENT") < 0,
+        "the adjacent messages are absent from the quote");
+});
+
 test("an original with no readable body is handled explicitly", function () {
     var app = boot({ bodyText: null, subject: "" });
     app.click(app.state.forwardButton);
@@ -298,6 +330,24 @@ test("an original with no readable body is handled explicitly", function () {
         "the empty-original explanation is visible");
 });
 
+test("whitespace-only original text is treated as an empty body", function () {
+    var app = boot({ bodyText: "   \n\t " });
+    app.click(app.state.forwardButton);
+    assert(app.body.innerHTML.indexOf("data-mail-forward-empty") >= 0,
+        "a whitespace-only body does not produce a blank quote");
+});
+
+test("a plain-text original keeps literal markup as text", function () {
+    var app = boot({ bodyText: "Use <b>care</b> and <img src=x onerror=alert(1)>" });
+    app.click(app.state.forwardButton);
+    assert(app.body.innerHTML.indexOf("&lt;b&gt;care&lt;/b&gt;") >= 0,
+        "literal tags from a plain-text body are escaped, not rendered");
+    assert(app.body.innerHTML.indexOf("<b>care") < 0,
+        "the plain-text original cannot inject emphasis markup");
+    assert(app.body.innerHTML.indexOf("<img") < 0,
+        "the plain-text original cannot inject an image element");
+});
+
 test("a subject that already has a forward prefix is not prefixed twice", function () {
     var app = boot({ subject: "Fwd: Budget" });
     app.click(app.state.forwardButton);
@@ -305,6 +355,10 @@ test("a subject that already has a forward prefix is not prefixed twice", functi
         "the existing prefix is preserved: " + app.subject.value);
     assert(occurrences(app.body.innerHTML, MARKER) === 1,
         "the quote is still present once");
+    var german = boot({ subject: "AW: Budget" });
+    german.click(german.state.forwardButton);
+    assert(german.subject.value === "AW: Budget",
+        "the server's AW: prefix is preserved too: " + german.subject.value);
 });
 
 test("a formatted original is quoted as readable text when no shared sanitizer is loaded", function () {

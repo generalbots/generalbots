@@ -114,17 +114,18 @@
       .replace(/\n{3,}/g, "\n\n")
       .replace(/^\s+|\s+$/g, "");
   }
-  function forwardTextHtml(text) {
+  // Plain text is quoted as text: a message that literally contains `<b>` or
+  // `<img>` must not turn into markup inside the composer. Formatted bodies
+  // take the sanitizer path in forwardQuoteHtml instead.
+  function forwardPlainHtml(text) {
     var value = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
-    var safe = window.GBMailSanitize && typeof window.GBMailSanitize.html === "function"
-      ? window.GBMailSanitize.html(value)
-      : forwardEscape(value);
-    return safe.replace(/\n/g, "<br>");
+    return forwardEscape(value).replace(/\n/g, "<br>");
   }
   // The quote starts with the reader's visible text. Formatted bodies are
   // passed through the Mail sanitizer so links/emphasis survive; if the tiny
   // offline sanitizer only knows how to escape (no GBSanitize available), fall
-  // back to the readable text instead of showing literal tags.
+  // back to the readable text instead of showing literal tags. A body that is
+  // only whitespace is an empty original, not a blank quote.
   function forwardQuoteHtml(message) {
     var body = forwardFindClass(message, "mail-body")
       || forwardFindClass(message, "mail-body-plain");
@@ -136,10 +137,11 @@
         && window.GBMailSanitize && typeof window.GBMailSanitize.html === "function") {
       var clean = window.GBMailSanitize.html(rawHtml);
       if (/<[a-z][\s\S]*>/i.test(clean)) return clean;
-      text = text || forwardTextFromMarkup(rawHtml);
+      if (!text.trim()) text = forwardTextFromMarkup(rawHtml);
+    } else if (!text.trim()) {
+      text = forwardTextFromMarkup(rawHtml);
     }
-    if (!text) text = forwardTextFromMarkup(rawHtml);
-    return text ? forwardTextHtml(text) : "";
+    return text.trim() ? forwardPlainHtml(text) : "";
   }
   function forwardMessageFor(button) {
     var node = button;
@@ -163,8 +165,15 @@
   }
   function forwardSubjectValue(subject) {
     var text = String(subject == null ? "" : subject).trim();
-    if (/^(?:fwd|fw)\s*:/i.test(text)) return text;
-    return mailT("mail-forward-subject-prefix", "Fwd: ") + text;
+    var prefix = String(mailT("mail-forward-subject-prefix", "Fwd: "));
+    // Match the server's normalisation set plus the prefix of the active
+    // catalog, so forwarding a forward (Fwd:/FW:/AW:/SV: or localized) does
+    // not stack a second marker on the subject.
+    var already = /^(?:fwd|fw|aw|sv)\s*:/i.test(text);
+    var local = prefix.trim().toLowerCase();
+    if (!already && local && text.toLowerCase().indexOf(local) === 0) already = true;
+    if (already) return text;
+    return prefix + text;
   }
   function forwardLooksLikeDate(value) {
     var text = String(value == null ? "" : value).trim();
