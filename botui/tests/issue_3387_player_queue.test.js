@@ -24,6 +24,7 @@ const PLAYER_IDS = [
   "playlist-picker", "player-status", "video-element", "audio-element", "document-frame",
   "image-element", "progress-fill", "progress-handle", "progressTrack", "current-time",
   "total-time", "file-duration", "btn-captions", "file-name", "file-type", "file-size",
+  "player-container",
 ];
 
 function response(body) {
@@ -276,6 +277,70 @@ async function closeAndRapidSwitchReleaseMedia() {
     "the previous blob is revoked on the switch");
 }
 
+async function controlsAndErrorStates() {
+  const app = loadPlayer({ fetch: async () => response({}) });
+  const ctx = app.context;
+  const media = {
+    paused: true,
+    currentTime: 12,
+    duration: 100,
+    volume: 0.5,
+    muted: false,
+    play() { this.paused = false; },
+    pause() { this.paused = true; },
+    removeAttribute() {},
+    load() {},
+  };
+  ctx.__media = media;
+  vm.runInContext("PL.player = __media;", ctx);
+  vm.runInContext("plTogglePlayPause();", ctx);
+  assert.strictEqual(media.paused, false, "Play starts the current media");
+  vm.runInContext("plTogglePlayPause();", ctx);
+  assert.strictEqual(media.paused, true, "Pause stops the current media");
+  vm.runInContext("plToggleMute();", ctx);
+  assert.strictEqual(media.muted, true, "Mute toggles the media");
+  vm.runInContext("plSetVolume(0);", ctx);
+  assert.strictEqual(media.volume, 0, "the volume control reaches zero");
+  vm.runInContext("plSetVolume(50);", ctx);
+  assert.strictEqual(media.volume, 0.5, "the volume control sets the level");
+  assert.strictEqual(media.muted, false, "raising the volume unmutes");
+
+  const container = app.document.getElementById("player-container");
+  let fullscreenRequested = 0;
+  let fullscreenExited = 0;
+  container.requestFullscreen = () => { fullscreenRequested += 1; return Promise.resolve(); };
+  app.document.fullscreenElement = null;
+  app.document.exitFullscreen = () => { fullscreenExited += 1; return Promise.resolve(); };
+  vm.runInContext("plToggleFullscreen();", ctx);
+  assert.strictEqual(fullscreenRequested, 1, "Fullscreen requests the player container");
+  app.document.fullscreenElement = container;
+  vm.runInContext("plToggleFullscreen();", ctx);
+  assert.strictEqual(fullscreenExited, 1, "Fullscreen exits when already active");
+
+  vm.runInContext(`
+    PL.queue = [
+      { media_path: "a.mp3", title: "A", kind: "audio" },
+      { media_path: "b.mp3", title: "B", kind: "audio" }
+    ];
+    PL.queueIndex = 0;
+    plPlayEntry = function (entry) { globalThis.__played = entry; };
+    plQueueStep(1, false);
+  `, ctx);
+  assert.strictEqual(ctx.__played.path, "b.mp3", "Next advances to the following queue item");
+  assert.strictEqual(dom.evaluate(ctx, "PL.queueIndex"), 1, "Next updates the queue index");
+
+  const list = app.document.getElementById("file-list");
+  vm.runInContext("plRenderLibraryError({ status: 401 });", ctx);
+  assert(/Sign in to view your Drive media/.test(textOf(list)),
+    "a 401 library failure asks the user to sign in");
+  vm.runInContext("plRenderLibraryError({ status: 403 });", ctx);
+  assert(/do not have permission/.test(textOf(list)),
+    "a 403 library failure explains the missing permission");
+  app.sandbox.navigator.onLine = false;
+  vm.runInContext("plRenderLibraryError({ code: 'offline' });", ctx);
+  assert(/You are offline/.test(textOf(list)), "an offline failure has its own state");
+}
+
 function sourceContracts() {
   const responsive = fs.readFileSync(path.join(SUITE, "player/player-responsive.css"), "utf8");
   assert(responsive.indexOf("@media (max-width: 420px)") !== -1,
@@ -295,8 +360,9 @@ async function main() {
   await failedReorderRollsBackAndRetries();
   await failedRemovalRollsBackAndRetries();
   await closeAndRapidSwitchReleaseMedia();
+  await controlsAndErrorStates();
   sourceContracts();
-  console.log("issue #3387 offline: PASS (library states, now playing/up next, reorder/remove rollback+retry, close/release)");
+  console.log("issue #3387 offline: PASS (library/error states, controls, now playing/up next, reorder/remove rollback+retry, close/release)");
 }
 
 main().catch((error) => {
