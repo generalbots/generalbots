@@ -439,7 +439,7 @@ rhai = { version = "1.23", features = ["sync"] }
 qdrant-client = "1.20"
 
 # ─── SYSTEM MONITORING ───
-sysinfo = "0.37.2"
+sysinfo = "0.40.5"
 
 # ─── CONSOLE / TUI ───
 crossterm = "0.29.0"

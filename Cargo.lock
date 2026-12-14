@@ -1556,7 +1556,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sysinfo",
+ "sysinfo 0.40.5",
  "tokio",
  "tracing",
  "uuid",
@@ -1893,7 +1893,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sysinfo",
+ "sysinfo 0.40.5",
  "tar",
  "tempfile",
  "tokio",
@@ -2832,7 +2832,7 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
- "sysinfo",
+ "sysinfo 0.40.5",
  "tokio",
  "uuid",
 ]
@@ -2882,7 +2882,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "botlib",
- "sysinfo",
+ "sysinfo 0.40.5",
 ]
 
 [[package]]
@@ -3490,7 +3490,7 @@ dependencies = [
  "serde_json",
  "sha1 0.10.6",
  "sha2 0.10.9",
- "sysinfo",
+ "sysinfo 0.40.5",
  "tar",
  "tempfile",
  "thiserror 2.0.21",
@@ -3544,7 +3544,7 @@ dependencies = [
  "serde_json",
  "serde_urlencoded",
  "sha2 0.10.9",
- "sysinfo",
+ "sysinfo 0.40.5",
  "tokio",
  "tracing",
  "uuid",
@@ -8429,6 +8429,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-open-directory"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb82bed227edf5201dfedf072bba4015a33d3d4a98519837295a90f0a23f676d"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-quartz-core"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10176,7 +10187,7 @@ dependencies = [
  "serde_derive",
  "serde_json",
  "sha2 0.10.9",
- "sysinfo",
+ "sysinfo 0.37.2",
  "thiserror 2.0.21",
  "time",
  "tokio",
@@ -11242,6 +11253,21 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-io-kit",
  "windows 0.61.3",
+]
+
+[[package]]
+name = "sysinfo"
+version = "0.40.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ebe31c61260d7bc4bfc204a2d096c428a4c9ef59ca48bfa693d17fec4f129ad"
+dependencies = [
+ "libc",
+ "memchr",
+ "ntapi",
+ "objc2-core-foundation",
+ "objc2-io-kit",
+ "objc2-open-directory",
+ "windows 0.62.2",
 ]
 
 [[package]]
