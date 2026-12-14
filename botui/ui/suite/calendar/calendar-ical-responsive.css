@@ -70,6 +70,47 @@
     flex-shrink: 0;
 }
 
+/* #3752 — a phone-sized calendar keeps its primary actions in the visible
+   header. The action buttons themselves are the sidebar's real nodes, moved
+   here by modules/11_calendar_sidebar.js, so every command keeps one owner. */
+#calendar-app .calendar-mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+#calendar-app .calendar-mobile-action-slot {
+    display: none;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#calendar-app .calendar-menu-toggle {
+    flex: 0 0 44px;
+}
+
+#calendar-app .calendar-mobile-action-slot .sidebar-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+}
+
+#calendar-app .calendar-mobile-action-slot .btn-primary-full,
+#calendar-app .calendar-mobile-action-slot .btn-quiet-full {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    margin-top: 0;
+    padding: 0 10px;
+    white-space: nowrap;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .calendar-sidebar {
@@ -78,11 +119,29 @@
         top: 0;
         bottom: 0;
         z-index: 60;
+        max-inline-size: 100%;
+        overflow-y: auto;
+        visibility: hidden;
         transform: translateX(-100%);
     }
 
     .calendar-sidebar.open {
+        visibility: visible;
         transform: translateX(0);
+    }
+
+    .calendar-sidebar.collapsed {
+        width: 260px;
+        overflow-y: auto;
+    }
+
+    #calendar-app .calendar-mobile-actions {
+        flex: 1 1 100%;
+        order: -1;
+    }
+
+    #calendar-app .calendar-mobile-action-slot {
+        display: flex;
     }
 
     #calendar-app .calendar-header {
@@ -130,8 +189,22 @@
         font-size: var(--id-text-xs);
     }
 
+    /* #3752 — the six month rows share the height left under the header.
+       Before this, every row kept min-height:100px and the inner grid
+       scrolled by one weekday row (43px) at 390x844. */
+    #calendar-app .month-view {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    #calendar-app .month-grid {
+        min-height: 0;
+        grid-template-rows: repeat(6, minmax(0, 1fr));
+    }
+
     .month-day {
-        min-height: 60px;
+        min-height: 0;
+        overflow: hidden;
     }
 
     .event-popup {
@@ -139,6 +212,56 @@
         left: 16px !important;
         right: 16px !important;
     }
+}
+
+/* The desktop window can be narrower than the viewport (#3552). Apply the
+   same compact contract to that app window, not only to the media query. The
+   controller also marks the app itself so this works before the shell adds
+   .gb-window-narrow. */
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .calendar-sidebar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 60;
+    max-inline-size: 100%;
+    overflow-y: auto;
+    visibility: hidden;
+    transform: translateX(-100%);
+}
+
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .calendar-sidebar.open {
+    visibility: visible;
+    transform: translateX(0);
+}
+
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .calendar-sidebar.collapsed {
+    width: 260px;
+    overflow-y: auto;
+}
+
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .calendar-mobile-actions {
+    flex: 1 1 100%;
+    order: -1;
+}
+
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .calendar-mobile-action-slot {
+    display: flex;
+}
+
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .month-view {
+    min-height: 0;
+    overflow: hidden;
+}
+
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .month-grid {
+    min-height: 0;
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+
+:is(.gb-window-narrow #calendar-app, #calendar-app.calendar-compact) .month-day {
+    min-height: 0;
+    overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

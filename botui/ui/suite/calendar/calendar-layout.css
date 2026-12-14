@@ -42,7 +42,8 @@
 .calendar-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: var(--id-space-3);
     padding: 12px 20px;
     border-bottom: 1px solid var(--border);
     background: var(--id-surface-solid);
@@ -85,6 +86,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    margin-left: auto;
 }
 
 .view-selector {

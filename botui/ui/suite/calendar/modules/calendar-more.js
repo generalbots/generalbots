@@ -158,6 +158,12 @@
         var calendarSidebar = document.getElementById('calendar-sidebar');
         if (toggleSidebarBtn && calendarSidebar) {
             toggleSidebarBtn.addEventListener('click', function () {
+                // #3752 — the sidebar header button closes the compact drawer
+                // and collapses the desktop rail through one controller.
+                if (window.CalendarSidebar && typeof window.CalendarSidebar.toggle === 'function') {
+                    window.CalendarSidebar.toggle();
+                    return;
+                }
                 calendarSidebar.classList.toggle('collapsed');
             });
         }
