@@ -58,17 +58,37 @@ function switchTab(tab,btn){
     });
 }
 
+function statBucket(status){
+    var value=String(status==null?'':status).toLowerCase();
+    if(window.GBKycReview && typeof window.GBKycReview.statusKey==='function') return window.GBKycReview.statusKey(value);
+    if(value==='approved') return 'verified';
+    if(value==='rejected'||value==='expired') return 'failed';
+    return 'pending';
+}
+
 function updateStats(){
-    var pending=verifications.filter(function(v){return ['pending','under_review','incomplete','liveness_required'].indexOf(v.status)>=0}).length;
-    var verified=verifications.filter(function(v){return v.status==='approved'}).length;
-    var failed=verifications.filter(function(v){return ['rejected','expired'].indexOf(v.status)>=0}).length;
+    var rows=Array.isArray(verifications)?verifications:[];
+    var counts={pending:0,verified:0,failed:0};
+    rows.forEach(function(v){
+        var bucket=statBucket(v && v.status);
+        if(!Object.prototype.hasOwnProperty.call(counts,bucket)) bucket='pending';
+        counts[bucket]+=1;
+    });
+    // Every card classifies into exactly one bucket, so the total can never read
+    // below the sum of its parts.
+    var total=Math.max(counts.pending+counts.verified+counts.failed,rows.length);
     var values={
-        'kyc-stat-pending': pending,
-        'kyc-stat-verified': verified,
-        'kyc-stat-failed': failed,
-        'kyc-stat-total': verifications.length
+        'kyc-stat-pending': counts.pending,
+        'kyc-stat-verified': counts.verified,
+        'kyc-stat-failed': counts.failed,
+        'kyc-stat-total': total,
+        'stat-pending': counts.pending,
+        'stat-verified': counts.verified,
+        'stat-failed': counts.failed,
+        'stat-total': total
     };
-    if (window.GBAppKit && window.GBAppKit.setStatValues) return window.GBAppKit.setStatValues(values);
+    var kit=window.GBAppKit;
+    if(kit && typeof kit.setStatValues==='function') kit.setStatValues(values);
     Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
 }
 
