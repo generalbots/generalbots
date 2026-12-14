@@ -16,6 +16,7 @@
     var timer = null;
     var restoring = false;
     var discarding = false;
+    var closingAfterDurableSave = false;
     var pendingOffer = null;
 
     function mailT(key, fallback, params) {
@@ -47,6 +48,38 @@
         if (!region) return;
         region.textContent = message || "";
         region.dataset.kind = kind || "";
+    }
+
+    /* #3763 — a quota/unavailable-storage failure is not a "kept" status.
+     * Show the real state and a retry action that only succeeds when the
+     * snapshot is actually written. The composer content is never touched. */
+    function showLocalFailure() {
+        status(mailT(
+            "mail-draft-local-failed",
+            "Draft not kept on this device: the browser storage write failed. Your text stays in this window."
+        ), "error");
+        var region = field("compose-draft-state");
+        if (!region) return;
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn-link";
+        retry.setAttribute("data-mail-draft-retry", "1");
+        retry.textContent = mailT("action-retry", "Retry");
+        retry.addEventListener("click", retryLocalSave);
+        region.appendChild(retry);
+    }
+
+    function reportLocal(result) {
+        if (!result) return;
+        if (result.stored) {
+            status(mailT("mail-draft-kept", "Draft kept on this device"), "saved");
+        } else {
+            showLocalFailure();
+        }
+    }
+
+    function retryLocalSave() {
+        persistLocal().then(reportLocal);
     }
 
     function recipients() {
@@ -99,26 +132,25 @@
     function writeLocal(data) {
         try {
             window.localStorage.setItem(draftKey(), JSON.stringify(data));
+            return true;
         } catch (error) {
-            status(mailT("mail-draft-local-failed", "The draft stays in this window only: browser storage is full."), "error");
+            // Callers must not treat the in-memory snapshot as a durable copy.
             console.debug("[gb-mail] draft snapshot not stored", error);
+            return false;
         }
     }
 
     function persistLocal() {
         if (restoring || discarding) return Promise.resolve(null);
         return snapshot().then(function (data) {
-            writeLocal(data);
-            return data;
+            return { data: data, stored: writeLocal(data) };
         });
     }
 
     function scheduleLocalSave() {
         if (timer) clearTimeout(timer);
         timer = setTimeout(function () {
-            persistLocal().then(function (data) {
-                if (data) status(mailT("mail-draft-kept", "Draft kept on this device"), "saved");
-            });
+            persistLocal().then(reportLocal);
         }, DEBOUNCE_MS);
     }
 
@@ -264,9 +296,11 @@
             : Promise.reject({ status: 0 });
     }
 
-    function save(explicit) {
+    function saveOutcome(explicit) {
         var current = form();
-        if (!current) return Promise.resolve(false);
+        if (!current) {
+            return Promise.resolve({ localStored: false, serverSaved: false, durable: true });
+        }
         if (window.GBRecipientChips && typeof window.GBRecipientChips.syncInput === "function") {
             ["compose-to", "compose-cc", "compose-bcc"].forEach(function (id) {
                 var input = field(id);
@@ -276,20 +310,30 @@
         // An invalid address does not block a draft: Send refuses it, but the
         // text must still be saved so nothing typed is lost.
         return snapshot().then(function (data) {
-            writeLocal(data);
+            var localStored = writeLocal(data);
+            var result = { localStored: localStored, serverSaved: false, durable: localStored };
             if (!data.accountId) {
-                if (explicit) status(mailT("mail-ui-no-account", "No mail account is selected."), "error");
-                return false;
+                if (!localStored) {
+                    showLocalFailure();
+                } else if (explicit) {
+                    status(mailT("mail-ui-no-account", "No mail account is selected."), "error");
+                }
+                return result;
             }
-            return saveServer(data).then(function (result) {
-                if (result.copied) {
+            return saveServer(data).then(function (saved) {
+                result.serverSaved = true;
+                result.durable = true;
+                if (saved.copied) {
                     status(mailT("mail-draft-saved-copy", "Draft saved as a copy."), "success");
                 } else {
                     status(mailT("mail-draft-saved", "Draft saved"), "success");
                 }
-                return true;
+                return result;
             }).catch(function (error) {
-                if (!error || !error.status) {
+                if (!localStored) {
+                    // Neither the device nor the server has a durable copy.
+                    showLocalFailure();
+                } else if (!error || !error.status) {
                     status(mailT("mail-draft-offline", "Could not reach the server. Your text is kept; try again."), "error");
                 } else if (error.conflict) {
                     status(mailT("mail-draft-conflict", "This draft changed elsewhere. Your text is kept; save it as a copy."), "error");
@@ -298,8 +342,14 @@
                         error: error.status
                     }), "error");
                 }
-                return false;
+                return result;
             });
+        });
+    }
+
+    function save(explicit) {
+        return saveOutcome(explicit).then(function (result) {
+            return !!(result && result.serverSaved);
         });
     }
 
@@ -346,8 +396,15 @@
     }
 
     function minimize() {
-        save(false).then(function () {
-            if (typeof window.closeCompose === "function") window.closeCompose();
+        return saveOutcome(false).then(function (result) {
+            // #3763 — Minimize must not hide the only copy of the text. Close
+            // only when the device or the server has it durably.
+            if (!result || !result.durable) return result;
+            if (typeof window.closeCompose === "function") {
+                closingAfterDurableSave = true;
+                window.closeCompose();
+            }
+            return result;
         });
     }
 
@@ -360,7 +417,14 @@
         var modal = document.getElementById("compose-modal");
         if (modal) {
             modal.addEventListener("close", function () {
-                if (!discarding) persistLocal();
+                if (discarding) return;
+                if (closingAfterDurableSave) {
+                    closingAfterDurableSave = false;
+                    return;
+                }
+                persistLocal().then(function (result) {
+                    if (result && !result.stored) showLocalFailure();
+                });
             });
         }
     }
