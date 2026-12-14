@@ -368,14 +368,30 @@ function loadSheet(id, cell) {
     var ctx = _sheetCtx();
     var D = window.SheetDefaults || {};
     if (typeof D.isRealSheetId === "function" && !D.isRealSheetId(id)) return;
-    // #3731 — a failed read must abort the open, never replace the workbook
-    // that is already bound. Remember it before the loading state clears it.
-    var previousId = ctx.inst
-        ? (typeof D.boundSheetId === "function" ? D.boundSheetId(ctx.inst)
-            : ((ctx.inst.loadedSheet && ctx.inst.loadedSheet.id) || ctx.inst.sheetId || ""))
-        : "";
-    var previousSheet = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
+    // #3731/#3764 — a failed read must abort the open, never replace the
+    // workbook that is already bound. Remember the last snapshot that actually
+    // loaded before the loading state clears it: while an open is in flight
+    // loadedSheet is intentionally null so range reads target the new id, but a
+    // later failure still has to restore the last good workbook.
+    if (ctx.inst && ctx.inst.loadedSheet) ctx.inst.lastLoadedSheet = ctx.inst.loadedSheet;
+    var previousPending = !!(ctx.inst && ctx.inst.openPending);
+    var previousSheet = (ctx.inst && (ctx.inst.loadedSheet || (previousPending ? ctx.inst.lastLoadedSheet : null)))
+        || window.__LOADED_SHEET || null;
+    var previousId = "";
+    if (previousSheet && previousSheet.id) {
+        previousId = String(previousSheet.id).trim();
+    } else if (ctx.inst && !previousPending) {
+        previousId = typeof D.boundSheetId === "function" ? D.boundSheetId(ctx.inst)
+            : ((ctx.inst.loadedSheet && ctx.inst.loadedSheet.id) || ctx.inst.sheetId || "");
+    }
+    // #3764 — each open gets a per-window generation token tied to its target
+    // workbook. Only the newest open may bind, clear or repaint the canvas, or
+    // surface an error.
     var openToken = (typeof D.beginSheetOpen === "function") ? D.beginSheetOpen(ctx.inst, id) : null;
+    function ownsOpen() {
+        if (typeof D.isSheetOpenCurrent !== "function") return true;
+        return D.isSheetOpenCurrent(ctx.inst, openToken, id);
+    }
     if (ctx.inst) {
         if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, id, null);
         else { ctx.inst.sheetId = id; ctx.inst.loadedSheet = null; }
@@ -395,11 +411,12 @@ function loadSheet(id, cell) {
             return j;
         });
     }).then(function(sheet){
-        if (typeof D.isSheetOpenCurrent === "function" && !D.isSheetOpenCurrent(ctx.inst, openToken)) return;
+        if (!ownsOpen()) return;
         if (ctx.inst) {
             if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, (sheet && sheet.id) || id, sheet);
             else { ctx.inst.loadedSheet = sheet; ctx.inst.sheetId = (sheet && sheet.id) || id; }
             ctx.inst.loadError = null;
+            ctx.inst.lastLoadedSheet = sheet || null;
         }
         if (typeof D.endSheetOpen === "function") D.endSheetOpen(ctx.inst, openToken);
         window.__LOADED_SHEET = sheet;
@@ -410,6 +427,11 @@ function loadSheet(id, cell) {
         gbSheetRenderWorkbook(ctx, host, sheet, cell);
     }).catch(function(err){
         var De = window.SheetDefaults || {};
+        // #3764 — a failure belongs to the open that started it. If a newer
+        // open already owns the window (or has already succeeded), this reply is
+        // stale: it must not end the newer open, roll back its binding, repaint
+        // its canvas or surface an error/Retry for the older workbook.
+        if (typeof De.isSheetOpenCurrent === "function" && !De.isSheetOpenCurrent(ctx.inst, openToken, id)) return;
         if (typeof De.endSheetOpen === "function") De.endSheetOpen(ctx.inst, openToken);
         var message = (err && err.message) ? err.message : "";
         // Restore the previous binding: the failed id must not stay current or

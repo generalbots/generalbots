@@ -86,6 +86,10 @@
   var bootCell = params.get('cell') || gp.cell || '';
   if (bootCell) setState({ bootCell: bootCell });
   if (!bucket && !path && sheetRef) {
+    // #3764 — the boot read is an open like any other. If a newer open takes
+    // the window while this reply is in flight, drop it instead of binding,
+    // clearing or showing an error over the workbook the user chose.
+    var refBootToken = (typeof D.beginSheetOpen === 'function') ? D.beginSheetOpen(inst, sheetRef) : null;
     setState({ sheetId: sheetRef });
     var refToken = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
     setState({ bootPromise: fetch('/api/sheet/load?id=' + encodeURIComponent(sheetRef), {
@@ -94,12 +98,16 @@
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }).then(function (sheet) {
+      if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, refBootToken, sheetRef)) return;
+      if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, refBootToken);
       setState({ loadedSheet: sheet, sheetId: (sheet && sheet.id) || sheetRef });
       if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
       var refNameInput = q('.sheet-name-input') || q('#sheetName');
       if (refNameInput && sheet && sheet.name) refNameInput.value = sheet.name;
     }).catch(function (err) {
       console.error('Sheet load error:', err);
+      if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, refBootToken, sheetRef)) return;
+      if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, refBootToken);
       // #3731 — keep the failure visible instead of silently opening a blank
       // scratch workbook: the boot callback renders this as a retryable error.
       // Clear the binding so no later save can target a workbook never loaded.
@@ -118,6 +126,8 @@
     return;
   }
 
+  // #3764 — same ownership guard for the Drive-file boot read.
+  var driveBootToken = (typeof D.beginSheetOpen === 'function') ? D.beginSheetOpen(inst, path) : null;
   setState({ sheetId: "loading" });
   loadFilesSidebar();
   var fileName = path.split('/').pop() || 'Spreadsheet';
@@ -143,11 +153,15 @@
       return body;
     });
   }).then(function(sheet){
+    if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, driveBootToken, path)) return;
+    if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, driveBootToken);
     setState({ loadedSheet: sheet, sheetId: sheet.id });
     if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
     if (nameInput) nameInput.value = sheet.name || fileName;
   }).catch(function(err){
     console.error('Sheet load error:', err);
+    if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, driveBootToken, path)) return;
+    if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, driveBootToken);
     // #3731 — never fall back to the "current" scratch workbook after a failed
     // read: it looks empty and its next save/flush could target the wrong
     // document. Show the failure with a Retry instead.
