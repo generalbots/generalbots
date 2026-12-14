@@ -85,6 +85,24 @@ templates-preview-title = 템플릿 미리보기
 project-loading-projects = 프로젝트 로드 중...
 
 # semantic i18n key (#2542)
+project-list-empty = 프로젝트를 찾을 수 없습니다
+
+# semantic i18n key (#2542)
+project-list-load-failed = 프로젝트를 불러오지 못했습니다
+
+# semantic i18n key (#2542)
+project-list-error = 프로젝트 로드 오류
+
+# semantic i18n key (#2542)
+project-list-retry = 다시 시도
+
+# semantic i18n key (#2542)
+project-list-session-expired = 세션이 만료되었습니다. 로그인하여 프로젝트를 확인하세요.
+
+# semantic i18n key (#2542)
+project-list-sign-in = 로그인
+
+# semantic i18n key (#2542)
 project-select-project-title = 프로젝트 선택
 
 # semantic i18n key (#2542)
@@ -921,6 +939,9 @@ slides-deck-rename-retry = 프레젠테이션 이름을 바꿀 수 없습니다.
 
 # #3362 — audit fixes
 project-load-failed = 선택한 프로젝트를 불러오지 못했습니다.
+project-tasks-load-failed = 이 프로젝트의 작업을 불러오지 못했습니다.
+project-loading-tasks = 작업 불러오는 중…
+project-loading-resources = 리소스 불러오는 중…
 project-not-loaded = 프로젝트 로드가 끝난 후 다시 시도하세요.
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback

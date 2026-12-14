@@ -86,6 +86,24 @@ templates-preview-title = 模板预览
 project-loading-projects = 正在加载项目...
 
 # semantic i18n key (#2542)
+project-list-empty = 未找到项目
+
+# semantic i18n key (#2542)
+project-list-load-failed = 无法加载项目
+
+# semantic i18n key (#2542)
+project-list-error = 加载项目时出错
+
+# semantic i18n key (#2542)
+project-list-retry = 重试
+
+# semantic i18n key (#2542)
+project-list-session-expired = 会话已过期。请登录以查看项目。
+
+# semantic i18n key (#2542)
+project-list-sign-in = 登录
+
+# semantic i18n key (#2542)
 project-select-project-title = 选择项目
 
 # semantic i18n key (#2542)
@@ -743,6 +761,9 @@ slides-deck-rename-retry = 无法重命名演示文稿。你的编辑已保留�
 
 # #3362 — audit fixes
 project-load-failed = 无法加载所选项目。
+project-tasks-load-failed = 无法加载此项目的任务。
+project-loading-tasks = 正在加载任务…
+project-loading-resources = 正在加载资源…
 project-not-loaded = 请等待项目加载完成后再试。
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback

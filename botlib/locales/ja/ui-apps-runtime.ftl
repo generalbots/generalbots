@@ -86,6 +86,24 @@ templates-preview-title = テンプレートプレビュー
 project-loading-projects = プロジェクトを読み込み中...
 
 # semantic i18n key (#2542)
+project-list-empty = プロジェクトが見つかりません
+
+# semantic i18n key (#2542)
+project-list-load-failed = プロジェクトを読み込めませんでした
+
+# semantic i18n key (#2542)
+project-list-error = プロジェクトの読み込みエラー
+
+# semantic i18n key (#2542)
+project-list-retry = 再試行
+
+# semantic i18n key (#2542)
+project-list-session-expired = セッションの有効期限が切れました。サインインしてプロジェクトを表示してください。
+
+# semantic i18n key (#2542)
+project-list-sign-in = サインイン
+
+# semantic i18n key (#2542)
 project-select-project-title = プロジェクトを選択
 
 # semantic i18n key (#2542)
@@ -743,6 +761,9 @@ slides-deck-rename-retry = プレゼンテーションの名前を変更でき�
 
 # #3362 — audit fixes
 project-load-failed = 選択したプロジェクトを読み込めませんでした。
+project-tasks-load-failed = このプロジェクトのタスクを読み込めませんでした。
+project-loading-tasks = タスクを読み込み中…
+project-loading-resources = リソースを読み込み中…
 project-not-loaded = プロジェクトの読み込みが完了してから再試行してください。
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback

@@ -314,6 +314,24 @@ templates-preview-title = Anteprima del modello
 project-loading-projects = Caricamento progetti...
 
 # semantic i18n key (#2542)
+project-list-empty = Nessun progetto trovato
+
+# semantic i18n key (#2542)
+project-list-load-failed = Impossibile caricare i progetti
+
+# semantic i18n key (#2542)
+project-list-error = Errore durante il caricamento dei progetti
+
+# semantic i18n key (#2542)
+project-list-retry = Riprova
+
+# semantic i18n key (#2542)
+project-list-session-expired = La sessione è scaduta. Accedi per visualizzare i progetti.
+
+# semantic i18n key (#2542)
+project-list-sign-in = Accedi
+
+# semantic i18n key (#2542)
 project-select-project-title = Seleziona un progetto
 
 # semantic i18n key (#2542)
@@ -946,6 +964,9 @@ slides-deck-rename-retry = Impossibile rinominare la presentazione. Le modifiche
 
 # #3362 — audit fixes
 project-load-failed = Impossibile caricare il progetto selezionato.
+project-tasks-load-failed = Impossibile caricare le attività di questo progetto.
+project-loading-tasks = Caricamento attività…
+project-loading-resources = Caricamento risorse…
 project-not-loaded = Attendi il caricamento del progetto, poi riprova.
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback

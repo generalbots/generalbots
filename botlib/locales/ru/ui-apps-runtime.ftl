@@ -314,6 +314,24 @@ templates-preview-title = Просмотр шаблона
 project-loading-projects = Загрузка проектов...
 
 # semantic i18n key (#2542)
+project-list-empty = Проекты не найдены
+
+# semantic i18n key (#2542)
+project-list-load-failed = Не удалось загрузить проекты
+
+# semantic i18n key (#2542)
+project-list-error = Ошибка при загрузке проектов
+
+# semantic i18n key (#2542)
+project-list-retry = Повторить
+
+# semantic i18n key (#2542)
+project-list-session-expired = Сеанс истёк. Войдите, чтобы просмотреть проекты.
+
+# semantic i18n key (#2542)
+project-list-sign-in = Войти
+
+# semantic i18n key (#2542)
 project-select-project-title = Выберите проект
 
 # semantic i18n key (#2542)
@@ -946,6 +964,9 @@ slides-deck-rename-retry = Не удалось переименовать пре
 
 # #3362 — audit fixes
 project-load-failed = Не удалось загрузить выбранный проект.
+project-tasks-load-failed = Не удалось загрузить задачи этого проекта.
+project-loading-tasks = Загрузка задач…
+project-loading-resources = Загрузка ресурсов…
 project-not-loaded = Дождитесь загрузки проекта и повторите попытку.
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback
