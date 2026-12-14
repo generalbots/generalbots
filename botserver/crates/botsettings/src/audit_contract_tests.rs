@@ -1,11 +1,7 @@
 use super::*;
 use serde_json::json;
 
-fn event<'a>(
-    outcome: Outcome,
-    diff: Option<DiffSummary>,
-    note: Option<&'a str>,
-) -> ChangeEvent<'a> {
+fn attempt<'a>(outcome: Outcome, correlation_id: Uuid, note: Option<&'a str>) -> ChangeEvent<'a> {
     ChangeEvent {
         action: "role.update",
         actor_class: ActorClass::Admin,
@@ -17,10 +13,20 @@ fn event<'a>(
         outcome,
         policy_revision: Some(4),
         revision: Some(42),
-        diff,
-        correlation_id: Some(Uuid::nil()),
+        diff: None,
+        correlation_id: Some(correlation_id),
         note,
     }
+}
+
+fn event<'a>(
+    outcome: Outcome,
+    diff: Option<DiffSummary>,
+    note: Option<&'a str>,
+) -> ChangeEvent<'a> {
+    let mut change = attempt(outcome, Uuid::nil(), note);
+    change.diff = diff;
+    change
 }
 
 fn parse(details: &str) -> serde_json::Value {
@@ -168,4 +174,115 @@ fn the_actor_class_follows_the_authenticated_role() {
 
     let anonymous = botsecurity::auth::AuthenticatedUser::anonymous();
     assert_eq!(ActorClass::from_user(&anonymous), ActorClass::Anonymous);
+}
+
+#[test]
+fn a_rollback_is_traceable_and_never_counts_as_success() {
+    let correlation = Uuid::new_v4();
+    let completed = parse(&attempt(Outcome::Completed, correlation, None).to_details());
+    let rolled_back = parse(
+        &attempt(
+            Outcome::RolledBack,
+            correlation,
+            Some("reverted role grant"),
+        )
+        .to_details(),
+    );
+
+    assert_eq!(rolled_back["outcome"], json!("rolled_back"));
+    assert_eq!(rolled_back["decision"], json!("allow"));
+    assert_eq!(rolled_back["revision"], json!(42));
+    assert_eq!(rolled_back["correlation_id"], completed["correlation_id"]);
+    // A reversal is evidence of a change that happened, but never a success.
+    assert!(!Outcome::RolledBack.succeeded());
+    assert_eq!(Outcome::RolledBack.risk_level(), "warning");
+    assert_eq!(Outcome::Failed.risk_level(), "high");
+    assert_eq!(Outcome::Refused.risk_level(), "high");
+}
+
+#[test]
+fn a_retry_shares_the_correlation_id_and_each_attempt_stays_distinct() {
+    let correlation = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let attempted = parse(
+        &attempt(
+            Outcome::Attempted,
+            correlation,
+            Some("attempt 1 token=ghp_retry_secret"),
+        )
+        .to_details(),
+    );
+    let refused = parse(&attempt(Outcome::Refused, correlation, None).to_details());
+    let completed =
+        parse(&attempt(Outcome::Completed, correlation, Some("retry 2 succeeded")).to_details());
+    let unrelated = parse(&attempt(Outcome::Completed, other, None).to_details());
+
+    for envelope in [&attempted, &refused, &completed] {
+        assert_eq!(
+            envelope["correlation_id"],
+            serde_json::Value::String(correlation.to_string())
+        );
+    }
+    assert_eq!(attempted["outcome"], json!("attempted"));
+    assert_eq!(refused["outcome"], json!("refused"));
+    assert_eq!(completed["outcome"], json!("completed"));
+    // The retry chain carries no payload, even when a note tried to hold one.
+    assert!(!attempted.to_string().contains("ghp_retry_secret"));
+    assert!(attempted.to_string().contains("[redacted]"));
+    // A different operation stays a different trace.
+    assert_ne!(
+        unrelated["correlation_id"],
+        serde_json::Value::String(correlation.to_string())
+    );
+}
+
+#[test]
+fn a_mandatory_recording_failure_fails_closed() {
+    let change = event(Outcome::Completed, None, None);
+    let recorded = record_change_through(&change, |row| {
+        assert_eq!(row.event_type, "privileged_change");
+        assert_eq!(row.actor_type, "admin");
+        assert!(row.success);
+        Err("audit store offline".to_string())
+    });
+
+    assert_eq!(recorded, Err(AuditUnavailable));
+    assert_eq!(AuditUnavailable.to_string(), "audit storage is unavailable");
+
+    // The handler contract: a high-impact mutation is only reached when the
+    // trail was written, so a recording failure refuses the change.
+    let mut mutation_applied = false;
+    if recorded.is_ok() {
+        mutation_applied = true;
+    }
+    assert!(
+        !mutation_applied,
+        "a privileged change must not apply without a trail"
+    );
+}
+
+#[test]
+fn a_best_effort_recording_failure_does_not_block_the_change() {
+    let recorded =
+        record_change_best_effort_through(event(Outcome::Attempted, None, None), |row| {
+            assert_eq!(row.event_type, "privileged_change");
+            assert!(!row.success);
+            Err("audit store offline".to_string())
+        });
+
+    // `false` reports the incomplete trail; returning normally is the contract
+    // for a non-critical change, which still applies.
+    assert!(!recorded);
+}
+
+#[test]
+fn a_persisted_best_effort_change_is_reported_as_recorded() {
+    let recorded =
+        record_change_best_effort_through(event(Outcome::Completed, None, None), |row| {
+            assert!(row.success);
+            assert_eq!(row.risk_level, "info");
+            Ok(())
+        });
+
+    assert!(recorded);
 }

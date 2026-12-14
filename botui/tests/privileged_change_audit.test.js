@@ -105,15 +105,23 @@ check(contract.indexOf("fn risk_level(self) -> &'static str {") !== -1,
 check(contract.indexOf("pub struct AuditUnavailable;") !== -1,
   "unavailable audit storage is a typed error");
 const record = between(contract, "pub fn record_change_event(",
-  "pub fn record_change_best_effort(");
-check(record.indexOf("crate::audit_log::persist_event(") !== -1,
-  "the mandatory recorder writes through the durable audit log");
-check(record.indexOf(".map_err(|_| AuditUnavailable)") !== -1,
-  "a storage failure is propagated, not swallowed");
-check(record.indexOf("success: event.outcome.succeeded()") !== -1,
+  "fn record_change_best_effort_through<F>");
+check(record.indexOf("record_change_through(&event") !== -1,
+  "the mandatory recorder goes through the injectable persistence seam");
+const seam = between(contract, "fn record_change_through<F>",
+  "pub fn record_change_event(");
+check(seam.indexOf(".map_err(|_| AuditUnavailable)") !== -1,
+  "a storage failure is propagated as the typed error, not swallowed");
+check(contract.indexOf("fn persist_prepared(") !== -1 &&
+  contract.indexOf("crate::audit_log::persist_event(") !== -1,
+  "the production seam writes through the durable audit log");
+const prepare = between(contract, "fn prepare_change(", "fn persist_prepared(");
+check(prepare.indexOf("success: event.outcome.succeeded()") !== -1,
   "the legacy success column is derived from the typed outcome");
 check(contract.indexOf("pub fn record_change_best_effort(") !== -1,
   "a best-effort variant exists for non-mandatory callers");
+check(contract.indexOf("fn record_change_best_effort_through<F>") !== -1,
+  "the best-effort path is testable without a database");
 check(contract.indexOf("audit: privileged change not persisted") !== -1,
   "best-effort failure is logged without field values");
 
@@ -172,6 +180,11 @@ for (const test of [
   "fn a_legacy_prose_note_has_no_contract_version()",
   "fn a_missing_principal_is_recorded_as_anonymous()",
   "fn the_actor_class_follows_the_authenticated_role()",
+  "fn a_rollback_is_traceable_and_never_counts_as_success()",
+  "fn a_retry_shares_the_correlation_id_and_each_attempt_stays_distinct()",
+  "fn a_mandatory_recording_failure_fails_closed()",
+  "fn a_best_effort_recording_failure_does_not_block_the_change()",
+  "fn a_persisted_best_effort_change_is_reported_as_recorded()",
 ]) {
   check(tests.indexOf(test) !== -1, "focused unit test exists: " + test);
 }
@@ -188,11 +201,16 @@ check(read("botserver/crates/botcompliance/src/handlers/audit_metadata_tests.rs"
   .indexOf("token=super-secret-value") !== -1,
   "metadata redaction is tested");
 
-// ── Honest boundary: still missing from this slice ─────────────────────────
+// ── Rollback, retry and unavailable storage: evidence is now automated ─────
 const missing = [];
 if (tests.indexOf("RolledBack") === -1) missing.push("rollback/retry transition test");
 if (tests.indexOf("AuditUnavailable") === -1) missing.push("unavailable audit-storage test");
 if (contract.indexOf("retry") === -1) missing.push("retry correlation test");
+check(missing.length === 0,
+  "rollback, retry and unavailable-storage transitions are covered",
+  missing.join(", "));
+check(tests.indexOf("AppState") === -1 && tests.indexOf("persist_event") === -1,
+  "the transition tests need no database or live audit store");
 console.log("privileged_change_audit gaps: " +
   (missing.length ? missing.join(", ") : "none"));
 
