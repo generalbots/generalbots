@@ -85,16 +85,37 @@
     this.requestRange();
   };
 
+  // Row-header nodes normally live inside the scrollable bodyInner. That
+  // container is null until init() runs (and on freshly created grids), so
+  // resolve/create a host lazily instead of dereferencing bodyInner.
+  VirtualGrid.headerColContainer = function () {
+    var inner = this.bodyInner;
+    if (inner && typeof inner.appendChild === "function") return inner;
+    if (!this.headerColHost || typeof this.headerColHost.appendChild !== "function") {
+      this.headerColHost = document.createElement("div");
+      this.headerColHost.className = "vg-header-col-host";
+      this.headerColHost.style.cssText = "position:absolute;top:0;left:0;width:0;height:0;pointer-events:none;z-index:5;";
+    }
+    var parent = this.body || this.scrollArea || this.root;
+    if (parent && typeof parent.appendChild === "function" && this.headerColHost.parentNode !== parent) {
+      parent.appendChild(this.headerColHost);
+    }
+    return this.headerColHost;
+  };
+
   VirtualGrid.getOrCreateHeaderColNode = function (idx) {
+    if (!this.headerColPool) this.headerColPool = [];
     let node;
-    if (idx < this.headerColPool.length) {
+    if (idx >= 0 && idx < this.headerColPool.length) {
       node = this.headerColPool[idx];
-    } else {
+    }
+    if (!node) {
       node = document.createElement("div");
       node.className = "ss-row-header";
       node.style.cssText = "position:absolute;width:" + HEADER_WIDTH + "px;height:" + ROW_HEIGHT + "px;background:var(--sheet-bg, var(--id-ink));color:var(--sheet-muted, var(--id-gray-400));text-align:center;line-height:" + ROW_HEIGHT + "px;font-size: var(--id-text-xs);border-bottom:1px solid var(--sheet-border, var(--id-ink));border-right:1px solid var(--sheet-border, var(--id-ink));box-sizing:border-box;z-index:5;";
-      this.bodyInner.appendChild(node);
-      this.headerColPool.push(node);
+      this.headerColContainer().appendChild(node);
+      if (idx >= 0 && idx < this.headerColPool.length) this.headerColPool[idx] = node;
+      else this.headerColPool.push(node);
     }
     return node;
   };
@@ -218,6 +239,7 @@
     let headerUsed = 0;
     for (let r = range.start; r < range.end; r++) {
       const node = this.getOrCreateHeaderColNode(headerUsed++);
+      if (!node) continue;
       node.textContent = r + 1;
       node.style.display = "block";
       node.style.left = (this.scrollLeft || 0) + "px";
