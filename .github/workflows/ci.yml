@@ -1454,6 +1454,26 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/issue_3552_offline.js
 
+      # #3344/#3372/#3373/#3375/#3468/#3469/#3485/#3486/#3554 — the offline
+      # harnesses for XRM harvesting/prompts, Goals consent/history/outcomes,
+      # Mail tone/threads/tracking controls and the suite honesty checks. They
+      # run the shipped modules in a Node vm with a controlled fetch: no server,
+      # browser, database or cargo.
+      - name: "Guard: XRM, Goals, Mail and suite honesty regressions"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3344_offline.js
+          node botui/ui/suite/tests/issue_3372_offline.js
+          node botui/ui/suite/goals/tests/3372_consent_binding_test.js
+          node botui/ui/suite/tests/webtest-goals-autotask-card.js
+          node botui/ui/suite/tests/issue_3373_offline.js
+          node botui/ui/suite/goals/tests/3373_runs_history_test.js
+          node botui/ui/suite/goals/tests/3375_autotask_outcome_test.js
+          node botui/ui/suite/mail/tests/3468_3469_tracking_test.js
+          node botui/ui/suite/mail/tests/3485_tone_review_test.js
+          node botui/ui/suite/mail/tests/3486_thread_context_test.js
+          node botui/ui/suite/tests/issue_3554_offline.js
+
       # #2440/#2441/#2470/#2471/#2478 — the OS-shell static audits were only
       # run ad-hoc. Each one asserts its hard guarantees with file:line evidence
       # and prints honest GAP lines for hardware/runtime work it cannot prove.
