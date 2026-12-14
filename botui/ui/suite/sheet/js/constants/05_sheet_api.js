@@ -224,7 +224,7 @@
       var id = sheetIdFor(inst);
       if (!writes.has(id) && !revisions.has(id) && !(title && title.dataset.modified)) return true;
       return await window.saveSheet(app) === true ||
-        window.confirm("This workbook was not saved. Discard pending changes and close?");
+        window.confirm(gbT("confirm-discard-changes", "You have unsaved changes. Are you sure you want to discard them?"));
     };
   });
 })();
