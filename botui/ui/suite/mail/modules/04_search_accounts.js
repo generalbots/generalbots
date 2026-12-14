@@ -1,10 +1,12 @@
 "use strict";
 
 /*
- * Mail search, account switching and the shared checkboxes (#3466/#3746).
+ * Mail search, account switching and the shared checkboxes (#3466/#3746/#3765).
  * #3746 — one typed model serializes each active criterion to its own server
  * parameter and restores the chips on reload. A page never claims to be the
  * total; the server returns a cursor and "Load more" appends the next page.
+ * #3765 — a rejected continuation keeps the loaded rows and footer, and turns
+ * the same button into a Retry for the same cursor and filters.
  */
 var MAIL_SEARCH_LIMIT = 50;
 var MAIL_SEARCH_STORE = "gb-mail-search-state";
@@ -287,6 +289,7 @@ function applySearchFilters() {
 }
 
 function loadUnifiedInbox() {
+  cancelContinuation();
   var mailList = document.getElementById("mail-list");
   if (mailList && typeof htmx !== "undefined") {
     htmx.ajax("GET", "/api/ui/email/unified-list", {
@@ -298,6 +301,7 @@ function loadUnifiedInbox() {
 
 function performSearch(state, cursor, append) {
   if (typeof htmx === "undefined") return false;
+  if (!append) cancelContinuation();
   var params = searchParams(state);
   if (cursor) params.set("cursor", cursor);
   htmx.ajax("GET", "/api/ui/email/search-all?" + params.toString(), {
@@ -336,16 +340,238 @@ function searchAllAccounts(query) {
   performSearch(state, "", false);
 }
 
-/* #3746 — continuation keeps the same typed state and only changes the cursor.
- * The sentinel is removed before the append so a second click cannot replay
- * page 2 and duplicate rows. */
+/* #3765 — a failed continuation must leave the loaded rows and the footer in
+ * place. The old sentinel is removed only when a page really swaps; a rejected
+ * request turns the same button into a Retry that keeps the cursor/filters. */
+var mailSearchContinuation = null;
+var mailSearchContinuationSeq = 0;
+var MAIL_CONTINUATION_EVENTS = [
+  "htmx:beforeSwap",
+  "htmx:afterRequest",
+  "htmx:responseError",
+  "htmx:sendError",
+  "htmx:timeout",
+  "htmx:sendAbort",
+];
+
+function searchQueryKey(state) {
+  return searchParams(state).toString();
+}
+
+function isCurrentSearch(key) {
+  return hasSearchCriteria(mailSearchState) && searchQueryKey(mailSearchState) === key;
+}
+
+function findContinuationButton(node) {
+  if (!node) return null;
+  if (node.getAttribute && node.getAttribute("data-search-more") != null) return node;
+  var children = node.children || [];
+  for (var i = 0; i < children.length; i += 1) {
+    var found = findContinuationButton(children[i]);
+    if (found) return found;
+  }
+  return null;
+}
+
+function findContinuationStatus(node) {
+  if (!node) return null;
+  var children = node.children || [];
+  for (var i = 0; i < children.length; i += 1) {
+    if ((" " + children[i].className + " ").indexOf(" search-more-status ") >= 0) {
+      return children[i];
+    }
+  }
+  return null;
+}
+
+function continuationFooter(sentinel) {
+  if (!sentinel) return null;
+  if (sentinel.getAttribute && sentinel.getAttribute("data-search-more") != null) {
+    return sentinel.parentNode || null;
+  }
+  return sentinel;
+}
+
+function setContinuationState(footer, mode) {
+  if (!footer) return;
+  var button = findContinuationButton(footer);
+  var status = findContinuationStatus(footer);
+  var loading = mode === "loading";
+  if (!status) {
+    status = document.createElement("span");
+    status.className = "search-more-status mail-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    footer.appendChild(status);
+  }
+  footer.setAttribute("aria-busy", loading ? "true" : "false");
+  if (button) {
+    button.disabled = loading;
+    if (loading) {
+      button.textContent = mailT("mail-search-load-more", "Load more");
+      button.setAttribute("data-i18n", "mail-search-load-more");
+    } else {
+      button.textContent = mailT("action-retry", "Retry");
+      button.setAttribute("data-i18n", "action-retry");
+    }
+  }
+  if (loading) {
+    status.className = "search-more-status mail-status";
+    status.textContent = mailT("mail-state-loading", "Loading emails\u2026");
+  } else {
+    status.className = "search-more-status mail-status is-error";
+    status.textContent = mailT(
+      "mail-list-error-desc",
+      "There was an error. Please try again later."
+    );
+  }
+}
+
+function removeContinuationFooter(record) {
+  var footer = record && record.footer;
+  if (footer && footer.parentNode) footer.parentNode.removeChild(footer);
+}
+
+function detachContinuationListeners(record) {
+  if (!record || !record.listeners) return;
+  MAIL_CONTINUATION_EVENTS.forEach(function (name) {
+    var handler = record.listeners[name];
+    if (handler) document.removeEventListener(name, handler);
+  });
+  record.listeners = null;
+}
+
+function eventMatchesContinuation(record, event) {
+  var detail = event && event.detail;
+  if (!detail) return true;
+  var config = detail.requestConfig || {};
+  var headers = config.headers || {};
+  var token = headers["X-GB-Mail-More"] || headers["x-gb-mail-more"];
+  if (token != null) return String(token) === String(record.id);
+  var path = "";
+  if (detail.pathInfo) path = detail.pathInfo.requestPath || detail.pathInfo.responsePath || "";
+  if (!path && config.path) path = config.path;
+  if (path) {
+    return path.indexOf("cursor=") >= 0 && path.indexOf(encodeURIComponent(record.cursor)) >= 0;
+  }
+  var source = document.getElementById("email-search");
+  return !detail.elt || !source || detail.elt === source;
+}
+
+function finishContinuation(record, failed) {
+  if (!record || record.settled) return;
+  record.settled = true;
+  record.loading = false;
+  detachContinuationListeners(record);
+  if (mailSearchContinuation === record) mailSearchContinuation = null;
+  if (!failed) {
+    removeContinuationFooter(record);
+    return;
+  }
+  if (!isCurrentSearch(record.key)) return;
+  var footer = record.footer;
+  if (!footer || !footer.parentNode) return;
+  setContinuationState(footer, "retry");
+}
+
+function onContinuationEvent(name, event, record) {
+  if (!record || record.settled || !eventMatchesContinuation(record, event)) return;
+  var detail = (event && event.detail) || {};
+  if (name === "htmx:beforeSwap") {
+    var xhr = detail.xhr || {};
+    if (detail.isError || detail.shouldSwap === false) return;
+    if (typeof xhr.status === "number" && (xhr.status < 200 || xhr.status >= 300)) return;
+    removeContinuationFooter(record);
+    return;
+  }
+  if (name === "htmx:afterRequest") {
+    if (detail.successful === false) {
+      finishContinuation(record, true);
+      return;
+    }
+    if (detail.successful === true) {
+      finishContinuation(record, false);
+      return;
+    }
+    var response = detail.xhr || {};
+    var failed = typeof response.status === "number" &&
+      (response.status < 200 || response.status >= 300);
+    finishContinuation(record, failed);
+    return;
+  }
+  finishContinuation(record, true);
+}
+
+function attachContinuationListeners(record) {
+  record.listeners = {};
+  MAIL_CONTINUATION_EVENTS.forEach(function (name) {
+    var handler = function (event) { onContinuationEvent(name, event, record); };
+    record.listeners[name] = handler;
+    document.addEventListener(name, handler);
+  });
+}
+
+function cancelContinuation() {
+  var record = mailSearchContinuation;
+  if (!record) return;
+  record.settled = true;
+  record.cancelled = true;
+  detachContinuationListeners(record);
+  mailSearchContinuation = null;
+}
+
+function requestContinuation(record, state) {
+  var params = searchParams(state);
+  params.set("cursor", record.cursor);
+  var headers = {};
+  headers["X-GB-Mail-More"] = String(record.id);
+  var request;
+  try {
+    request = htmx.ajax("GET", "/api/ui/email/search-all?" + params.toString(), {
+      target: "#mail-list .search-results",
+      swap: "beforeend",
+      source: "#email-search",
+      headers: headers,
+    });
+  } catch (error) {
+    finishContinuation(record, true);
+    return true;
+  }
+  if (request && typeof request.then === "function") {
+    request.then(function () {
+      /* HTTP errors resolve too; the HTMX events decide whether it swapped. */
+    }, function () {
+      finishContinuation(record, true);
+    });
+  }
+  return true;
+}
+
 function loadMoreSearch(cursor, sentinel) {
   if (!cursor || typeof htmx === "undefined") return false;
   var state = hasSearchCriteria(mailSearchState) ? normalizeSearchState(mailSearchState) : readSearchState();
   if (!hasSearchCriteria(state)) return false;
+  var key = searchQueryKey(state);
+  var footer = continuationFooter(sentinel);
+  if (!footer) return false;
+  if (mailSearchContinuation && !mailSearchContinuation.settled) {
+    if (mailSearchContinuation.cursor === cursor && mailSearchContinuation.key === key) return false;
+    cancelContinuation();
+  }
   mailSearchState = state;
-  if (sentinel && sentinel.parentNode) sentinel.parentNode.removeChild(sentinel);
-  return performSearch(state, cursor, true);
+  var record = {
+    id: ++mailSearchContinuationSeq,
+    cursor: cursor,
+    key: key,
+    footer: footer,
+    settled: false,
+    loading: true,
+    listeners: null,
+  };
+  mailSearchContinuation = record;
+  attachContinuationListeners(record);
+  setContinuationState(footer, "loading");
+  return requestContinuation(record, state);
 }
 
 function restoreSearchState() {
@@ -362,6 +588,7 @@ function restoreSearchState() {
 }
 
 function clearSearchState(options) {
+  cancelContinuation();
   var folder = currentSearchFolder();
   var account = currentSearchAccount();
   mailSearchState = normalizeSearchState({ folder: folder, account: account });
@@ -406,6 +633,7 @@ function initFolderHandlers() {
         });
         this.classList.add("active");
         currentFolder = this.dataset.folder;
+        cancelContinuation();
         mailSearchState = normalizeSearchState({ folder: currentFolder, account: currentSearchAccount() });
         applySearchStateToControls(mailSearchState);
         forgetStoredSearch();

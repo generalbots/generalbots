@@ -39,6 +39,12 @@ function element(doc, id, tag) {
   return node;
 }
 
+function emit(doc, name, detail) {
+  (doc._listeners[name] || []).slice().forEach(function (handler) {
+    handler({ type: name, detail: detail });
+  });
+}
+
 function boot() {
   var doc = makeDocument();
   var sandbox = makeSandbox(doc);
@@ -98,6 +104,17 @@ function boot() {
         var sentinel = doc.createElement("div");
         sentinel.className = "search-more-wrap";
         results.appendChild(sentinel);
+        var detail = {
+          elt: search,
+          successful: true,
+          shouldSwap: true,
+          isError: false,
+          xhr: { status: 200 },
+          requestConfig: { headers: (options && options.headers) || {}, path: String(url) },
+          pathInfo: { requestPath: String(url) },
+        };
+        emit(doc, "htmx:beforeSwap", detail);
+        emit(doc, "htmx:afterRequest", detail);
       }
     },
   };
