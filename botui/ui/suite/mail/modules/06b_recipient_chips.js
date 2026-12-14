@@ -10,7 +10,6 @@
         { field: "bcc", inputId: "compose-bcc", hostId: "compose-bcc-chips", label: "mail-bcc", fallback: "Bcc" }
     ];
     var state = { to: [], cc: [], bcc: [] };
-    var moveMenu = null;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -110,7 +109,9 @@
         move.addEventListener("click", function (event) {
             event.preventDefault();
             event.stopPropagation();
-            openMoveMenu(field, chip, move);
+            if (window.GBRecipientMove && typeof window.GBRecipientMove.open === "function") {
+                window.GBRecipientMove.open(field, chip, move);
+            }
         });
         var remove = document.createElement("button");
         remove.type = "button";
@@ -259,56 +260,15 @@
         }
     }
 
-    function openMoveMenu(field, chip, anchor) {
-        closeMoveMenu();
-        moveMenu = document.createElement("div");
-        moveMenu.className = "recipient-move-menu";
-        moveMenu.setAttribute("role", "menu");
-        moveMenu.setAttribute("aria-label", mailT("mail-recipient-move-to", "Move to"));
-        ["to", "cc", "bcc"].forEach(function (target) {
-            var item = document.createElement("button");
-            item.type = "button";
-            item.setAttribute("role", "menuitem");
-            item.textContent = mailT(config(target).label, config(target).fallback);
-            item.disabled = target === field;
-            item.addEventListener("click", function (event) {
-                event.preventDefault();
-                moveChip(field, target, chip);
-            });
-            moveMenu.appendChild(item);
-        });
-        var rect = anchor.getBoundingClientRect();
-        moveMenu.style.left = (window.scrollX + rect.left) + "px";
-        moveMenu.style.top = (window.scrollY + rect.bottom + 4) + "px";
-        document.body.appendChild(moveMenu);
-        anchor.setAttribute("aria-expanded", "true");
-        var first = moveMenu.querySelector("button:not([disabled])");
-        if (first) first.focus();
-        moveMenu.addEventListener("keydown", function (event) {
-            if (event.key === "Escape") {
-                event.preventDefault();
-                closeMoveMenu();
-                anchor.focus();
-            }
-        });
-        document.addEventListener("click", closeMoveMenu, { once: true });
-    }
-
-    function closeMoveMenu() {
-        if (!moveMenu) return;
-        if (moveMenu.parentNode) moveMenu.parentNode.removeChild(moveMenu);
-        moveMenu = null;
-        var expanded = document.querySelectorAll(".recipient-chip-move[aria-expanded='true']");
-        for (var i = 0; i < expanded.length; i += 1) expanded[i].setAttribute("aria-expanded", "false");
-    }
-
+    /* #3819 — the move menu is its own module (06c), loaded after the chips.
+     * It renders inside the compose dialog's top layer and calls back here so
+     * the chip model and the outgoing payload stay the same list. */
     function moveChip(from, to, chip) {
         if (from === to || !chip) return;
         state[from] = state[from].filter(function (item) { return item.email !== chip.email; });
         if (!has(to, chip.email)) state[to].push(chip);
         render(from);
         render(to);
-        closeMoveMenu();
         if (!state[from].some(function (item) { return !item.valid; }) &&
             !state[to].some(function (item) { return !item.valid; })) {
             status(null, mailT("mail-recipient-moved", "Moved {address} to {field}.", {
@@ -429,6 +389,7 @@
         reset: reset,
         setValues: setValues,
         addToken: addToken,
+        moveChip: moveChip,
         valueFor: valueFor,
         hasInvalid: hasInvalid,
         syncInput: syncInput,
