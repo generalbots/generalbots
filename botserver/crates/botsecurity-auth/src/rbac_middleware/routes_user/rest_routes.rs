@@ -108,6 +108,13 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/xrm/**", "POST", ""),
         RoutePermission::new("/api/xrm/**", "PUT", ""),
         RoutePermission::new("/api/xrm/**", "DELETE", ""),
+        // Retired prefix tombstone: authenticated callers reach the 410 Gone
+        // handler instead of a confusing 403 "no matching route".
+        RoutePermission::new("/api/crm/**", "GET", ""),
+        RoutePermission::new("/api/crm/**", "POST", ""),
+        RoutePermission::new("/api/crm/**", "PUT", ""),
+        RoutePermission::new("/api/crm/**", "PATCH", ""),
+        RoutePermission::new("/api/crm/**", "DELETE", ""),
         RoutePermission::new("/api/contacts/**", "GET", ""),
         RoutePermission::new("/api/contacts/**", "POST", ""),
         RoutePermission::new("/api/contacts/**", "PUT", ""),
