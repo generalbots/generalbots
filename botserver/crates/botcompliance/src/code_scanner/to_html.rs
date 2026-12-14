@@ -1,5 +1,17 @@
 use super::*;
 
+/// Escape scanned file paths and findings before they reach the report table.
+/// The scanner reads user/agent-authored scripts, so every finding field is
+/// untrusted (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 impl ComplianceReporter {
     pub fn to_html(result: &ComplianceScanResult) -> String {
         let mut html = String::new();
@@ -32,12 +44,12 @@ impl ComplianceReporter {
                 if let Err(e) = write!(
                     html,
                     "<tr><td class='{}'>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
-                    issue.severity,
-                    issue.severity,
-                    issue.issue_type,
-                    issue.file_path,
+                    html_escape(&issue.severity.to_string()),
+                    html_escape(&issue.severity.to_string()),
+                    html_escape(&issue.issue_type.to_string()),
+                    html_escape(&issue.file_path),
                     issue.line_number.map(|n| n.to_string()).unwrap_or_else(|| "-".to_string()),
-                    issue.description
+                    html_escape(&issue.description)
                 ) {
                     log::warn!("compliance report write failed: {e}");
                 }

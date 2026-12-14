@@ -16,6 +16,18 @@ use crate::goals_ui_form::new_objective_form;
 use crate::schema::{okr_checkins, okr_objectives};
 use crate::{DbPool, GetDefaultBotFn};
 
+/// Escape stored OKR values before they reach the goals fragments (follow-up
+/// to #3625). Titles, periods, statuses, visibility and check-in notes are all
+/// user/agent supplied.
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 /// #3249 — the dashboard fragments read the live set only: an archived
 /// objective leaves the list, the counters and the average progress, while its
 /// row and history stay in the database for the Archived view.
@@ -111,12 +123,16 @@ pub async fn objectives_list(
                     } else {
                         "progress-low"
                     };
+                    let title = html_escape(title);
+                    let period = html_escape(period);
+                    let status_text = html_escape(status);
+                    let visibility = html_escape(visibility);
 
                     format!(
                         r##"<div class="objective-card" data-id="{id}" hx-get="/api/ui/goals/objectives/{id}" hx-target="#objective-detail" hx-swap="innerHTML">
 <div class="objective-header">
 <h4 class="objective-title">{title}</h4>
-<span class="objective-status {status_class}"><span class="status-dot"></span>{status}</span>
+<span class="objective-status {status_class}"><span class="status-dot"></span>{status_text}</span>
 </div>
 <div class="objective-meta">
 <span class="objective-period">{period}</span>
@@ -342,6 +358,8 @@ pub async fn recent_checkins(
                         _ => "confidence-medium",
                     };
                     let time_str = created.format("%b %d, %H:%M").to_string();
+                    let note_text = html_escape(&note_text);
+                    let conf = html_escape(&conf);
 
                     format!(
                         r##"<div class="checkin-item" data-id="{id}">

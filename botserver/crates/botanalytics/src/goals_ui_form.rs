@@ -13,6 +13,17 @@ use uuid::Uuid;
 use crate::schema::users;
 use crate::{DbPool, GetDefaultBotFn};
 
+/// Escape usernames used as `<option>` labels; the users table is not a
+/// trusted constant (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn new_objective_form(
     State((pool, _)): State<(Arc<DbPool>, GetDefaultBotFn)>,
 ) -> Html<String> {
@@ -37,7 +48,12 @@ pub async fn new_objective_form(
 
     let owner_options: String = users_list
         .iter()
-        .map(|(id, name)| format!(r#"<option value="{id}">{name}</option>"#))
+        .map(|(id, name)| {
+            format!(
+                r#"<option value="{id}">{name}</option>"#,
+                name = html_escape(name)
+            )
+        })
         .collect();
 
     // #2032 — the period carries its year, so the form speaks the same

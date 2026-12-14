@@ -7,6 +7,18 @@ use uuid::Uuid;
 
 use crate::DesignerState;
 
+/// Escape generated BASIC before it reaches the `<pre>` preview. The code is
+/// assembled from user-supplied node names, actions and conditions (#3625
+/// follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkflowNode {
     pub id: String,
@@ -163,8 +175,9 @@ function allowDrop(ev){ev.preventDefault()}
 function drag(ev){ev.dataTransfer.setData("text",ev.target.id)}
 function drop(ev){ev.preventDefault();const data=ev.dataTransfer.getData("text");const el=document.getElementById(data);const rect=ev.currentTarget.getBoundingClientRect();const x=ev.clientX-rect.left;const y=ev.clientY-rect.top;el.style.left=x+'px';el.style.top=y+'px';const node=nodes.find(n=>n.id===data);if(node){node.x=x;node.y=y}}
 function analyzeFile(){const fi=document.getElementById('file-input');const f=fi.files[0];if(f){const r=new FileReader();r.onload=function(e){fetch('/api/workflow/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:e.target.result})}).then(r=>r.json()).then(d=>displayAnalysis(d)).catch(e=>console.error(e))};r.readAsText(f)}}
-function displayAnalysis(a){const d=document.getElementById('file-analysis');const c=document.getElementById('analysis-content');let h='<p><strong>File Type:</strong> '+a.file_type+'</p>';if(a.metadata){h+='<p><strong>Workflow Name:</strong> '+a.metadata.name+'</p>';h+='<p><strong>Steps:</strong> '+a.metadata.step_count+'</p>';h+='<p><strong>Bots Used:</strong> '+a.metadata.bot_count+'</p>';h+='<p><strong>Human Approval:</strong> '+(a.metadata.has_human_approval?'Yes':'No')+'</p>';h+='<p><strong>Parallel Processing:</strong> '+(a.metadata.has_parallel?'Yes':'No')+'</p>'}
-if(a.suggestions.length>0){h+='<p><strong>Suggestions:</strong></p><ul>';a.suggestions.forEach(s=>{h+='<li>'+s+'</li>'});h+='</ul>'}
+function escAnalysis(v){const e=document.createElement('div');e.textContent=v==null?'':String(v);return e.innerHTML}
+function displayAnalysis(a){const d=document.getElementById('file-analysis');const c=document.getElementById('analysis-content');let h='<p><strong>File Type:</strong> '+escAnalysis(a.file_type)+'</p>';if(a.metadata){h+='<p><strong>Workflow Name:</strong> '+escAnalysis(a.metadata.name)+'</p>';h+='<p><strong>Steps:</strong> '+a.metadata.step_count+'</p>';h+='<p><strong>Bots Used:</strong> '+a.metadata.bot_count+'</p>';h+='<p><strong>Human Approval:</strong> '+(a.metadata.has_human_approval?'Yes':'No')+'</p>';h+='<p><strong>Parallel Processing:</strong> '+(a.metadata.has_parallel?'Yes':'No')+'</p>'}
+if(a.suggestions.length>0){h+='<p><strong>Suggestions:</strong></p><ul>';a.suggestions.forEach(s=>{h+='<li>'+escAnalysis(s)+'</li>'});h+='</ul>'}
 c.innerHTML=h;d.style.display='block'}
 </script></body></html>"##;
     Ok(Html(html.to_string()))
@@ -190,7 +203,7 @@ pub async fn generate_workflow_code(
     };
 
     let code = canvas.generate_basic_code();
-    Ok(Html(format!("<pre>{}</pre>", code)))
+    Ok(Html(format!("<pre>{}</pre>", html_escape(&code))))
 }
 
 #[derive(Deserialize)]

@@ -9,6 +9,18 @@ use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
+/// Escape endpoint classes and bot names before they reach the ops fragments.
+/// Endpoint classes derive from request paths and bot names are user-created
+/// (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub fn configure_ops_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/ops/status", get(ops_status))
@@ -208,7 +220,7 @@ pub async fn ops_errors_recent(State(state): State<Arc<AppState>>) -> impl IntoR
         };
         html.push_str(&format!(
             r#"<div class="error-row"><span class="error-class">{class}</span><span class="error-count">{errors}</span><span class="error-rate">{pct:.2}%</span></div>"#,
-            class = row.endpoint_class,
+            class = html_escape(&row.endpoint_class),
             errors = row.errors,
             pct = pct,
         ));
@@ -252,7 +264,7 @@ pub async fn ops_endpoints_performance(State(state): State<Arc<AppState>>) -> im
         let pct = (r.count as f64 / max as f64) * 100.0;
         html.push_str(&format!(
             r#"<div class="bar-row"><span class="bar-label">/{name}</span><div class="bar-track"><div class="bar-fill" style="width:{pct:.0}%"></div></div><span class="bar-value">{count}</span></div>"#,
-            name = r.name,
+            name = html_escape(&r.name),
             count = r.count,
         ));
     }
@@ -297,7 +309,7 @@ pub async fn ops_traces(State(state): State<Arc<AppState>>) -> impl IntoResponse
         html.push_str(&format!(
             r#"<div class="trace-row"><span class="trace-time">{time}</span><span class="trace-bot">{bot}</span><span class="trace-kind {kind}">{kind}</span></div>"#,
             time = r.ts.format("%H:%M:%S"),
-            bot = r.bot,
+            bot = html_escape(&r.bot),
         ));
     }
     Html(html)

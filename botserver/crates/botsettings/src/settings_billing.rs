@@ -10,6 +10,18 @@ use botcore::shared::state::AppState;
 
 use crate::settings_api::{get_conn, resolve_user_id};
 
+/// Escape stored billing values before they reach the plan/invoice fragments
+/// (follow-up to #3625). Plan names, statuses and invoice numbers are written
+/// by billing rows, not hard-coded here.
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 /// GET /api/user/billing/plan — the caller's subscription plan, scoped to
 /// their branch so the settings page never shows another org's plan.
 pub async fn billing_plan(
@@ -77,9 +89,9 @@ pub async fn billing_plan(
     <span class="plan-status {status}">{status}</span>
     <span class="plan-amount">{amount}</span>
 </div>"#,
-            status = p.status,
+            status = html_escape(&p.status),
             amount = p.amount.map(|a| format!("${a:.2}")).unwrap_or_else(|| "$0.00".to_string()),
-            plan = p.plan,
+            plan = html_escape(&p.plan),
         )),
         None => Html(
             r#"<div class="plan-card"><span class="plan-name">free</span><span class="plan-status active">active</span><span class="plan-amount">$0.00</span></div>"#
@@ -125,8 +137,8 @@ pub async fn billing_invoices(State(state): State<Arc<AppState>>) -> impl IntoRe
     for r in rows {
         html.push_str(&format!(
             r#"<div class="invoice-item"><span class="invoice-number">#{number}</span><span class="invoice-status {status}">{status}</span><span class="invoice-total">{total}</span><span class="invoice-date">{date}</span></div>"#,
-            number = r.number,
-            status = r.status.as_deref().unwrap_or("—"),
+            number = html_escape(&r.number),
+            status = html_escape(r.status.as_deref().unwrap_or("—")),
             total = r.total.map(|t| format!("${t:.2}")).unwrap_or_else(|| "-".to_string()),
             date = r.created_at.format("%b %d, %Y"),
         ));

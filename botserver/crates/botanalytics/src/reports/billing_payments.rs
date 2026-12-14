@@ -1,5 +1,17 @@
 use super::*;
 
+/// Escape payer, method and category/priority labels before they reach the
+/// report fragments (#3625 follow-up). They come from billing and support
+/// rows, not from the constants in this file.
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn billing_payments(
     State(state): State<Arc<ReportsState>>,
 ) -> Html<String> {
@@ -41,8 +53,8 @@ pub async fn billing_payments(
     for p in payments {
         rows.push_str(&format!(
             r#"<tr><td>{payer}</td><td>{method}</td><td>{amount}</td><td>{date}</td></tr>"#,
-            payer = p.payer,
-            method = p.method,
+            payer = html_escape(&p.payer),
+            method = html_escape(&p.method),
             amount = money(p.amount.as_ref()),
             date = p.paid_at.format("%b %d, %Y"),
         ));
@@ -166,7 +178,7 @@ pub async fn support_by_category(
         let pct = (r.count as f64 / max as f64) * 100.0;
         bars.push_str(&format!(
             r#"<div class="bar-row"><span class="bar-label">{label}</span><div class="bar-track"><div class="bar-fill" style="width:{pct:.0}%"></div></div><span class="bar-value">{count}</span></div>"#,
-            label = r.label,
+            label = html_escape(&r.label),
             count = r.count,
         ));
     }
@@ -202,7 +214,7 @@ pub async fn support_by_priority(
         };
         items.push_str(&format!(
             r#"<div class="priority-item"><span class="priority-dot" style="background:{color}"></span><span class="priority-label">{label}</span><span class="priority-count">{count}</span></div>"#,
-            label = r.label,
+            label = html_escape(&r.label),
             count = r.count,
         ));
     }

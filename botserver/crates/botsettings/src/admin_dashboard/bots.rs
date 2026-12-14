@@ -8,6 +8,17 @@ use botsecurity::scope::branch_from_jwt_pool;
 
 use super::{format_number, get_conn};
 
+/// Escape bot names/descriptions before they reach the admin list; both are
+/// stored from user-created bots (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn admin_bots(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
     let mut conn = match get_conn(&state) {
         Some(c) => c,
@@ -74,6 +85,7 @@ pub async fn admin_bots(State(state): State<Arc<AppState>>, headers: HeaderMap) 
             .filter_map(|w| w.chars().next())
             .take(2)
             .collect();
+        let initials = html_escape(&initials);
         let desc = bot.description.unwrap_or_else(|| "—".to_string());
         rows.push_str(&format!(
             r##"<div class="bot-item">
@@ -88,8 +100,8 @@ pub async fn admin_bots(State(state): State<Arc<AppState>>, headers: HeaderMap) 
     </div>
     <span class="bot-status {status_class}">{status_text}</span>
 </div>"##,
-            name = bot.name,
-            desc = desc,
+            name = html_escape(&bot.name),
+            desc = html_escape(&desc),
             chats = format_number(bot.chat_count),
             visibility = visibility,
         ));

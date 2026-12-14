@@ -1,5 +1,17 @@
 use super::*;
 
+/// Escape the search term and every stored email field before they reach the
+/// result fragment (follow-up to #3625). Senders and subjects come from
+/// external mail and are fully attacker-controlled.
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn search_emails_htmx(
     State(state): State<Arc<AppState>>,
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
@@ -28,18 +40,18 @@ pub async fn search_emails_htmx(
     };
 
     if results.is_empty() {
-        return axum::response::Html(format!(r#"<div class="empty-state"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg><h3>No results for "{}"</h3><p>Try different keywords or check your spelling.</p></div>"#, query));
+        return axum::response::Html(format!(r#"<div class="empty-state"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg><h3>No results for "{}"</h3><p>Try different keywords or check your spelling.</p></div>"#, html_escape(query)));
     }
 
     let mut html = String::from(r#"<div class="search-results">"#);
     use std::fmt::Write;
-    if let Err(e) = write!(html, r#"<div class="result-stats">Found {} results for "{}"</div>"#, results.len(), query) {
+    if let Err(e) = write!(html, r#"<div class="result-stats">Found {} results for "{}"</div>"#, results.len(), html_escape(query)) {
         log::warn!("Failed to render email search stats: {e}");
     }
     for row in results {
         let preview: String = row.body_text.as_deref().unwrap_or("").chars().take(100).collect();
         let formatted_date = row.received_at.format("%b %d, %Y").to_string();
-        if let Err(e) = write!(html, r##"<div class="email-item" hx-get="/api/ui/email/content/{}" hx-target="#email-content" hx-swap="innerHTML"><div class="email-sender">{}</div><div class="email-subject">{}</div><div class="email-preview">{}</div><div class="email-date">{}</div></div>"##, row.id, row.from_address, row.subject, preview, formatted_date) {
+        if let Err(e) = write!(html, r##"<div class="email-item" hx-get="/api/ui/email/content/{}" hx-target="#email-content" hx-swap="innerHTML"><div class="email-sender">{}</div><div class="email-subject">{}</div><div class="email-preview">{}</div><div class="email-date">{}</div></div>"##, row.id, html_escape(&row.from_address), html_escape(&row.subject), html_escape(&preview), formatted_date) {
             log::warn!("Failed to render email search result row: {e}");
         }
     }

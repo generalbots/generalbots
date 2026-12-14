@@ -10,6 +10,17 @@ use serde::Deserialize;
 use crate::analytics_types::CountResult;
 use crate::DbPool;
 
+/// Escape metric names before they reach the dashboard table; metric rows are
+/// extensible and may embed user/agent labels (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 #[derive(Deserialize)]
 pub struct MetricChartQuery {
     pub name: Option<String>,
@@ -334,6 +345,7 @@ pub async fn handle_metrics_list(State(pool): State<Arc<DbPool>>) -> impl IntoRe
     <td class="metric-desc">—</td>
     <td>{now}</td>
 </tr>"##,
+            name = html_escape(&name),
             now = Utc::now().format("%H:%M:%S UTC"),
         ));
     }

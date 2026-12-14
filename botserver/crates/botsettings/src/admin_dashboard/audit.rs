@@ -3,6 +3,17 @@ use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
+/// Escape audit-log fields before they reach the table; the log stores actor
+/// and detail strings that can embed user-supplied names (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn admin_audit(State(_state): State<Arc<AppState>>) -> Html<String> {
     let stack = botcore::shared::utils::get_stack_path();
     let log_path = std::path::PathBuf::from(format!("{}/conf/directory/audit-log.json", stack));
@@ -59,10 +70,10 @@ pub async fn admin_audit(State(_state): State<Arc<AppState>>) -> Html<String> {
     <td><span class="audit-action">{action}</span></td>
     <td class="audit-detail">{detail}</td>
 </tr>"##,
-            timestamp = timestamp,
-            actor = actor,
-            action = action,
-            detail = detail_display,
+            timestamp = html_escape(&timestamp),
+            actor = html_escape(&actor),
+            action = html_escape(&action),
+            detail = html_escape(&detail_display),
         ));
     }
 

@@ -11,6 +11,17 @@ use botcore::shared::state::AppState;
 
 use super::get_conn;
 
+/// Escape activity titles/details; they carry usernames, emails and bot names
+/// from the organization tables (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 #[derive(Deserialize)]
 pub struct ActivityQuery {
     pub page: Option<u32>,
@@ -99,8 +110,8 @@ pub async fn dashboard_activity(
     </div>
 </div>"##,
             kind = if row.kind == "session" { "" } else { &row.kind },
-            title = row.title,
-            detail = detail,
+            title = html_escape(&row.title),
+            detail = html_escape(&detail),
         ));
     }
 
