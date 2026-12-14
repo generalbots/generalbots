@@ -264,41 +264,139 @@ function GBDocsApplyTemplate(event) {
 }
 window.GBDocsApplyTemplateByName = GBDocsApplyTemplateByName;
 window.GBDocsApplyTemplate = GBDocsApplyTemplate;
-function GBDocsFindReplace(event) {
-    event.preventDefault();
-    var form = event.target;
+function gbDocsFindContext(form) {
+    var scope = form.closest ? (form.closest("[id^=window-body-docs]") || document) : document;
+    return {
+        form: form,
+        scope: scope,
+        article: scope.querySelector("#doc-content"),
+    };
+}
+
+function gbDocsFindDialog(form) {
     var find = form.querySelector('[name="find"]');
     var replace = form.querySelector('[name="replace"]');
-    var needle = find ? find.value : "";
-    if (!needle) return false;
-    var replacement = replace ? replace.value : "";
-    var scope = form.closest ? (form.closest("[id^=window-body-docs]") || document) : document;
-    var article = scope.querySelector("#doc-content");
-    if (!article) return false;
+    return {
+        querySelector: function (selector) {
+            if (selector === "#fr-find") return find;
+            if (selector === "#fr-replace") return replace;
+            return null;
+        },
+    };
+}
+
+function gbDocsFindCount(article, needle) {
+    if (!article || !needle) return 0;
     var count = 0;
     var walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
-    var nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    nodes.forEach(function (node) {
+    while (walker.nextNode()) {
+        var node = walker.currentNode;
         if (node.nodeValue && node.nodeValue.indexOf(needle) !== -1) {
             count += node.nodeValue.split(needle).length - 1;
-            node.nodeValue = node.nodeValue.split(needle).join(replacement);
         }
+    }
+    return count;
+}
+
+function gbDocsFindMessage(key, fallback, params) {
+    if (typeof docsT === "function") return docsT(key, fallback, params);
+    params = params || {};
+    return String(fallback).replace(/\{\$?(\w+)\}/g, function (all, name) {
+        return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : all;
     });
+}
+
+function gbDocsFindRender(form, article, needle, matches) {
     var output = form.querySelector("#find-replace-results");
-    if (output) {
-        output.textContent = docsT(
-            "docs-export-replacements",
-            count + " replacement(s) applied.",
-            { count: count },
-        );
+    if (!output) return;
+    if (!needle) {
+        output.innerHTML = "";
+        return;
     }
-    if (typeof scheduleSave === "function" && article.dataset && article.dataset.docId) {
-        scheduleSave(article.dataset.docId, article.innerHTML);
+    var count = matches ? matches.length : gbDocsFindCount(article, needle);
+    var html = '<div class="gb-docs-find-status" role="status" aria-live="polite">' +
+        gbDocsEscape(gbDocsFindMessage("docs-find-matches", "{$n} matches", { n: count })) +
+        "</div>";
+    // Search never mutates. Replacement is a separate, explicit action.
+    if (count > 0) {
+        html += '<div class="gb-docs-find-actions">' +
+            '<button type="button" class="gb-fr-btn" onclick="return GBDocsReplaceCurrent(event)">' +
+            gbDocsEscape(gbDocsFindMessage("docs-replace", "Replace")) + "</button>" +
+            '<button type="button" class="gb-fr-btn" onclick="return GBDocsReplaceAll(event)">' +
+            gbDocsEscape(gbDocsFindMessage("docs-find-replace-all", "Replace all")) + "</button>" +
+            "</div>";
     }
+    output.innerHTML = html;
+}
+
+function gbDocsFindRun(form) {
+    var find = form.querySelector('[name="find"]');
+    var needle = find ? find.value : "";
+    var context = gbDocsFindContext(form);
+    if (!needle) {
+        gbDocsFindRender(form, context.article, "", []);
+        return [];
+    }
+    if (!context.article) return [];
+    var NS = window.DocsNav;
+    if (!NS || typeof NS.searchIn !== "function") {
+        gbDocsFindRender(form, context.article, needle, null);
+        return [];
+    }
+    // Read-only search in the document that owns this form.
+    var matches = NS.searchIn(context.article, gbDocsFindDialog(form));
+    gbDocsFindRender(form, context.article, needle, matches);
+    return matches;
+}
+
+function GBDocsFindReplace(event) {
+    event.preventDefault();
+    gbDocsFindRun(event.target);
     return false;
 }
 window.GBDocsFindReplace = GBDocsFindReplace;
+
+function gbDocsConfirmRemoval(form) {
+    var find = form.querySelector('[name="find"]');
+    var replace = form.querySelector('[name="replace"]');
+    if (!replace || replace.value !== "") return true;
+    var text = find ? find.value : "";
+    var message = gbDocsFindMessage(
+        "docs-find-confirm-remove",
+        'Remove "{text}" from this match?',
+        { text: text },
+    );
+    if (typeof window.confirm === "function") return window.confirm(message);
+    return true;
+}
+
+function GBDocsReplaceCurrent(event) {
+    event.preventDefault();
+    var button = event.target && event.target.closest ? event.target.closest("button") : null;
+    var form = button && button.form ? button.form : (button && button.closest ? button.closest("form") : null);
+    if (!form || !gbDocsConfirmRemoval(form)) return false;
+    var context = gbDocsFindContext(form);
+    var NS = window.DocsNav;
+    if (!context.article || !NS || typeof NS.replaceCurrent !== "function") return false;
+    NS.replaceCurrent(gbDocsFindDialog(form), NS.currentMatch(), context.article);
+    gbDocsFindRun(form);
+    return false;
+}
+window.GBDocsReplaceCurrent = GBDocsReplaceCurrent;
+
+function GBDocsReplaceAll(event) {
+    event.preventDefault();
+    var button = event.target && event.target.closest ? event.target.closest("button") : null;
+    var form = button && button.form ? button.form : (button && button.closest ? button.closest("form") : null);
+    if (!form || !gbDocsConfirmRemoval(form)) return false;
+    var context = gbDocsFindContext(form);
+    var NS = window.DocsNav;
+    if (!context.article || !NS || typeof NS.replaceAll !== "function") return false;
+    NS.replaceAll(gbDocsFindDialog(form), context.article);
+    gbDocsFindRun(form);
+    return false;
+}
+window.GBDocsReplaceAll = GBDocsReplaceAll;
 function GBDocsCloseModal(element) {
     var modal = element.closest ? element.closest(".dc-modal") : null;
     if (modal) {

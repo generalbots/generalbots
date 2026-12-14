@@ -201,6 +201,120 @@
     return matchesIn(NS.getArticle(), query, options);
   };
 
+  // #3800 — the viewer uses this to search the article it owns instead of
+  // looking up a global editor. It is read-only: no range is written.
+  NS.findMatchesIn = function (article, query, options) {
+    return matchesIn(article, query, options);
+  };
+
+  var searchSession = {
+    article: null, query: "", options: null, matches: [], index: -1, dialog: null
+  };
+
+  function fieldValue(dialog, selector) {
+    var el = dialog && dialog.querySelector(selector);
+    return el ? el.value : "";
+  }
+
+  function optionsKey(options) {
+    options = options || {};
+    return [!!options.regex, !!options.wholeWord, !!options.matchCase,
+      options.style || "any", options.scope || "all"].join("|");
+  }
+
+  function sameMatch(left, right) {
+    if (!left || !right) return false;
+    var a = left.segments || [];
+    var b = right.segments || [];
+    if (a.length !== b.length) return false;
+    for (var index = 0; index < a.length; index += 1) {
+      if (a[index].node !== b[index].node ||
+          a[index].start !== b[index].start ||
+          a[index].end !== b[index].end) return false;
+    }
+    return true;
+  }
+
+  function revealMatch(match, index, total) {
+    if (!match) return;
+    var target = (match.node && match.node.parentElement) || match.block;
+    if (target && typeof NS.jumpTo === "function") NS.jumpTo(target);
+    if (index >= 0 && total > 0) {
+      NS.status(tr("docs-find-position", "{$current} of {$total}",
+        { current: index + 1, total: total }));
+    }
+  }
+
+  function performSearch(dialog, reveal, articleArg) {
+    var article = articleArg || NS.getArticle();
+    var query = fieldValue(dialog, "#fr-find");
+    var options = optionsFrom(dialog);
+    var matches = [];
+    if (query && !(options.regex && !matcher(query, options))) {
+      matches = matchesIn(article, query, options);
+    }
+    searchSession = {
+      article: article, query: query, options: options, matches: matches,
+      index: matches.length ? 0 : -1, dialog: dialog
+    };
+    renderPreview(dialog, matches);
+    if (!query) {
+      NS.status("");
+    } else if (options.regex && !matcher(query, options)) {
+      NS.status(tr("docs-find-invalid-regex", "Invalid regular expression"));
+    } else {
+      NS.status(tr("docs-find-matches", "{$n} matches", { n: matches.length }));
+    }
+    if (query) {
+      if (NS.navSetQuery) NS.navSetQuery(query);
+      else NS.currentQuery = query;
+    }
+    if (reveal && matches.length) revealMatch(matches[0], 0, 0);
+    return matches;
+  }
+
+  function navigateSearch(dialog, delta, articleArg) {
+    var article = articleArg || NS.getArticle();
+    var query = dialog ? fieldValue(dialog, "#fr-find") : searchSession.query;
+    var options = dialog ? optionsFrom(dialog) : (searchSession.options || {});
+    if (!searchSession.matches.length ||
+        searchSession.article !== article ||
+        searchSession.query !== query ||
+        optionsKey(searchSession.options) !== optionsKey(options)) {
+      performSearch(dialog, false);
+    }
+    var matches = searchSession.matches;
+    if (!matches.length) {
+      NS.status(tr("docs-nav-no-results", "No matches"));
+      return null;
+    }
+    var index = searchSession.index;
+    if (index < 0) index = delta < 0 ? matches.length - 1 : 0;
+    else index = (index + delta + matches.length) % matches.length;
+    searchSession.index = index;
+    revealMatch(matches[index], index, matches.length);
+    return matches[index];
+  }
+
+  NS.search = function (dialog, article) {
+    return performSearch(dialog, true, article);
+  };
+  NS.searchIn = function (article, dialog) {
+    return performSearch(dialog, true, article);
+  };
+  NS.searchNext = function (dialog, article) {
+    return navigateSearch(dialog, 1, article);
+  };
+  NS.searchPrevious = function (dialog, article) {
+    return navigateSearch(dialog, -1, article);
+  };
+  NS.nextMatch = NS.searchNext;
+  NS.previousMatch = NS.searchPrevious;
+  NS.currentMatch = function () {
+    if (!searchSession.matches.length || searchSession.index < 0) return null;
+    return searchSession.matches[searchSession.index] || null;
+  };
+
   function applyToClone(clone, query, options, replacement) {
     var matches = matchesIn(clone, query, options);
     if (!matches.length) return 0;
@@ -234,30 +348,133 @@
     return matches.length;
   }
 
-  function replaceAll(dialog) {
-    var article = NS.getArticle();
-    if (!article) return;
-    var query = dialog.querySelector("#fr-find").value || "";
+  function applyMatchToClone(article, clone, match, replacement) {
+    var originalOrder = textNodeOrder(article);
+    var cloneOrder = textNodeOrder(clone);
+    var edits = [];
+    (match.segments || []).forEach(function (segment, index) {
+      var position = originalOrder.indexOf(segment.node);
+      if (position < 0 || !cloneOrder[position]) return;
+      edits.push({
+        node: cloneOrder[position],
+        start: segment.start,
+        end: segment.end,
+        text: index === 0 ? replacement : ""
+      });
+    });
+    edits.sort(function (a, b) {
+      var byNode = cloneOrder.indexOf(b.node) - cloneOrder.indexOf(a.node);
+      return byNode !== 0 ? byNode : b.start - a.start;
+    });
+    edits.forEach(function (edit) {
+      var text = edit.node.data != null ? edit.node.data : (edit.node.textContent || "");
+      edit.node.data = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
+    });
+    return edits.length;
+  }
+
+  // #3800 — only an explicit Replace action may call this. Both inputs are
+  // read at action time and the document is re-scanned, so a stale preview can
+  // never write a previous query or a different occurrence. Exactly one match
+  // is changed and one save is issued.
+  function replaceCurrent(dialog, requested, articleArg) {
+    var article = articleArg || NS.getArticle();
+    if (!article) return 0;
+    var query = fieldValue(dialog, "#fr-find");
     if (!query) {
       NS.status(tr("docs-find-enter-term", "Enter text to find"));
-      return;
+      return 0;
     }
     var options = optionsFrom(dialog);
     if (options.regex && !matcher(query, options)) {
       NS.status(tr("docs-find-invalid-regex", "Invalid regular expression"));
-      return;
+      return 0;
     }
-    var replacement = dialog.querySelector("#fr-replace").value || "";
-    var clone = article.cloneNode(true);
-    var count = applyToClone(clone, query, options, replacement);
-    if (!count) {
+    var replacement = fieldValue(dialog, "#fr-replace");
+    var matches = matchesIn(article, query, options);
+    if (!matches.length) {
       NS.status(tr("docs-nav-no-results", "No matches"));
-      return;
+      renderPreview(dialog, []);
+      return 0;
+    }
+    var target = null;
+    if (requested) {
+      matches.forEach(function (candidate) {
+        if (!target && sameMatch(requested, candidate)) target = candidate;
+      });
+    }
+    if (!target && searchSession.matches.length && searchSession.index >= 0 &&
+        searchSession.article === article && searchSession.query === query &&
+        optionsKey(searchSession.options) === optionsKey(options)) {
+      var wanted = searchSession.matches[searchSession.index];
+      matches.forEach(function (candidate) {
+        if (!target && sameMatch(wanted, candidate)) target = candidate;
+      });
+    }
+    if (!target) target = matches[0];
+    var clone = article.cloneNode(true);
+    applyMatchToClone(article, clone, target, replacement);
+    if (clone.innerHTML === article.innerHTML) {
+      NS.status(tr("docs-find-no-change", "No changes to apply"));
+      renderPreview(dialog, matches);
+      return 0;
     }
     var validation = NS.validateHtml(clone.innerHTML, article.innerHTML);
     if (!validation.ok) {
       NS.status(validation.error);
-      return;
+      return 0;
+    }
+    var identity = identityFor(article);
+    var transaction = { article: article,
+      editorInstance: identity ? identity.editorInstance : "",
+      docId: identity ? identity.docId : (article.dataset ? String(article.dataset.docId || "") : ""),
+      revision: identity ? identity.revision : 0,
+      html: article.innerHTML };
+    undoStack.push(transaction);
+    staleReason = "";
+    article.innerHTML = clone.innerHTML;
+    transaction.appliedHtml = article.innerHTML;
+    NS.save();
+    NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
+    if (NS.refreshPane) NS.refreshPane();
+    var remaining = matchesIn(article, query, options);
+    searchSession = {
+      article: article, query: query, options: options, matches: remaining,
+      index: remaining.length ? Math.min(searchSession.index, remaining.length - 1) : -1,
+      dialog: dialog
+    };
+    renderPreview(dialog, remaining);
+    return 1;
+  }
+
+  function replaceAll(dialog, articleArg) {
+    var article = articleArg || NS.getArticle();
+    if (!article) return 0;
+    var query = fieldValue(dialog, "#fr-find");
+    if (!query) {
+      NS.status(tr("docs-find-enter-term", "Enter text to find"));
+      return 0;
+    }
+    var options = optionsFrom(dialog);
+    if (options.regex && !matcher(query, options)) {
+      NS.status(tr("docs-find-invalid-regex", "Invalid regular expression"));
+      return 0;
+    }
+    var replacement = fieldValue(dialog, "#fr-replace");
+    var clone = article.cloneNode(true);
+    var count = applyToClone(clone, query, options, replacement);
+    if (!count) {
+      NS.status(tr("docs-nav-no-results", "No matches"));
+      return 0;
+    }
+    if (clone.innerHTML === article.innerHTML) {
+      NS.status(tr("docs-find-no-change", "No changes to apply"));
+      return 0;
+    }
+    var validation = NS.validateHtml(clone.innerHTML, article.innerHTML);
+    if (!validation.ok) {
+      NS.status(validation.error);
+      return 0;
     }
     var identity = identityFor(article);
     var transaction = { article: article,
@@ -272,7 +489,13 @@
     NS.save();
     NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: count }));
     if (NS.refreshPane) NS.refreshPane();
-    renderPreview(dialog, []);
+    var remaining = matchesIn(article, query, options);
+    searchSession = {
+      article: article, query: query, options: options, matches: remaining,
+      index: remaining.length ? 0 : -1, dialog: dialog
+    };
+    renderPreview(dialog, remaining);
+    return count;
   }
 
   NS.undoReplace = function () {
@@ -320,22 +543,7 @@
   }
 
   function preview(dialog) {
-    var query = dialog.querySelector("#fr-find").value || "";
-    var options = optionsFrom(dialog);
-    if (!query) {
-      renderPreview(dialog, []);
-      NS.status("");
-      return;
-    }
-    if (options.regex && !matcher(query, options)) {
-      NS.status(tr("docs-find-invalid-regex", "Invalid regular expression"));
-      return;
-    }
-    var matches = NS.findMatches(query, options);
-    renderPreview(dialog, matches);
-    NS.status(tr("docs-find-matches", "{$n} matches", { n: matches.length }));
-    if (NS.navSetQuery) NS.navSetQuery(query);
-    else NS.currentQuery = query;
+    return performSearch(dialog, false);
   }
 
   function close() {
@@ -406,6 +614,7 @@
       "</select></label></div>");
     html.push('<div class="gb-fr-actions">' +
       '<button type="button" id="fr-preview-btn" class="gb-fr-btn">' + NS.escapeHtml(tr("docs-find-preview", "Preview")) + "</button>" +
+      '<button type="button" id="fr-replace-current" class="gb-fr-btn">' + NS.escapeHtml(tr("docs-replace", "Replace")) + "</button>" +
       '<button type="button" id="fr-replace-all" class="gb-fr-btn gb-fr-primary">' + NS.escapeHtml(tr("docs-find-replace-all", "Replace all")) + "</button>" +
       '<button type="button" id="fr-undo" class="gb-fr-btn">' + NS.escapeHtml(tr("docs-find-undo", "Undo replace")) + "</button>" +
       '<button type="button" id="fr-close" class="gb-fr-btn">' + NS.escapeHtml(tr("docs-find-close", "Close")) + "</button></div>");
@@ -416,6 +625,9 @@
     var dialog = host.querySelector(".gb-fr-dialog");
     dialog.querySelector("#fr-close").addEventListener("click", close);
     dialog.querySelector("#fr-preview-btn").addEventListener("click", function () { preview(dialog); });
+    dialog.querySelector("#fr-replace-current").addEventListener("click", function () {
+      replaceCurrent(dialog, NS.currentMatch());
+    });
     dialog.querySelector("#fr-replace-all").addEventListener("click", function () { replaceAll(dialog); });
     dialog.querySelector("#fr-undo").addEventListener("click", function () { NS.undoReplace(); });
     dialog.addEventListener("click", function (event) {
@@ -434,6 +646,7 @@
     if (input) input.focus();
   };
 
+  NS.replaceCurrent = replaceCurrent;
   NS.replaceAll = replaceAll;
   NS.closeFindReplace = close;
 })();
