@@ -133,11 +133,18 @@ pub struct MemoryStore {
 
 impl WebaStore for MemoryStore {
     fn load(&self, _branch_id: Uuid) -> Result<Option<WebaSnapshot>, WebaStoreError> {
-        Ok(self.snapshot.lock().map_err(|_| WebaStoreError::new("snapshot lock poisoned"))?.clone())
+        Ok(self
+            .snapshot
+            .lock()
+            .map_err(|_| WebaStoreError::new("snapshot lock poisoned"))?
+            .clone())
     }
 
     fn save(&self, _branch_id: Uuid, snapshot: &WebaSnapshot) -> Result<(), WebaStoreError> {
-        let mut guard = self.snapshot.lock().map_err(|_| WebaStoreError::new("snapshot lock poisoned"))?;
+        let mut guard = self
+            .snapshot
+            .lock()
+            .map_err(|_| WebaStoreError::new("snapshot lock poisoned"))?;
         *guard = Some(snapshot.clone());
         Ok(())
     }
@@ -166,7 +173,12 @@ impl WebaStore for FileStore {
         let raw = match std::fs::read_to_string(&path) {
             Ok(raw) => raw,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(WebaStoreError::new(format!("reading {}: {error}", path.display()))),
+            Err(error) => {
+                return Err(WebaStoreError::new(format!(
+                    "reading {}: {error}",
+                    path.display()
+                )))
+            }
         };
         serde_json::from_str(&raw)
             .map(Some)
@@ -174,14 +186,16 @@ impl WebaStore for FileStore {
     }
 
     fn save(&self, branch_id: Uuid, snapshot: &WebaSnapshot) -> Result<(), WebaStoreError> {
-        std::fs::create_dir_all(&self.directory)
-            .map_err(|error| WebaStoreError::new(format!("creating {}: {error}", self.directory.display())))?;
+        std::fs::create_dir_all(&self.directory).map_err(|error| {
+            WebaStoreError::new(format!("creating {}: {error}", self.directory.display()))
+        })?;
         let path = self.path_for(branch_id);
         let raw = serde_json::to_string_pretty(snapshot)
             .map_err(|error| WebaStoreError::new(format!("encoding snapshot: {error}")))?;
         let temporary = path.with_extension("tmp");
-        std::fs::write(&temporary, raw)
-            .map_err(|error| WebaStoreError::new(format!("writing {}: {error}", temporary.display())))?;
+        std::fs::write(&temporary, raw).map_err(|error| {
+            WebaStoreError::new(format!("writing {}: {error}", temporary.display()))
+        })?;
         std::fs::rename(&temporary, &path)
             .map_err(|error| WebaStoreError::new(format!("committing {}: {error}", path.display())))
     }
@@ -223,12 +237,11 @@ impl WebaStore for DbStore {
             .pool
             .get()
             .map_err(|error| WebaStoreError::new(format!("pool: {error}")))?;
-        let rows: Vec<PayloadRow> = diesel::sql_query(
-            "SELECT payload FROM weba_snapshots WHERE branch_id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .load(&mut conn)
-        .map_err(|error| WebaStoreError::new(format!("loading weba snapshot: {error}")))?;
+        let rows: Vec<PayloadRow> =
+            diesel::sql_query("SELECT payload FROM weba_snapshots WHERE branch_id = $1")
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .load(&mut conn)
+                .map_err(|error| WebaStoreError::new(format!("loading weba snapshot: {error}")))?;
         match rows.into_iter().next() {
             Some(row) => serde_json::from_value(row.payload)
                 .map(Some)

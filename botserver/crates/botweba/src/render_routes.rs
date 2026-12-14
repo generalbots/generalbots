@@ -6,15 +6,21 @@
 
 use super::*;
 use crate::csp::{document_response, embed_response, embed_shell};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 pub(super) async fn preview_app(
     State(state): State<Arc<WebaState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Response, axum::http::StatusCode> {
     let apps = state.apps.read().await;
-    let app = apps.get(&id).ok_or(axum::http::StatusCode::NOT_FOUND)?;
+    let app = apps
+        .get(&id)
+        .filter(|app| crate::configure_routes::may_manage_site(&headers, &user, app))
+        .ok_or(axum::http::StatusCode::NOT_FOUND)?;
 
     let pages = state.pages.read().await;
     let index_page = pages.values().find(|p| p.app_id == id && p.is_index);
@@ -131,7 +137,10 @@ async fn published_page(
 ) -> Result<(WebApp, String), StatusCode> {
     let site = state.live_site(slug).await.ok_or(StatusCode::NOT_FOUND)?;
     let apps = state.apps.read().await;
-    let mut app = apps.get(&site.app_id).cloned().ok_or(StatusCode::NOT_FOUND)?;
+    let mut app = apps
+        .get(&site.app_id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
     drop(apps);
 
     // The snapshot owns the public identity too, so renaming a draft cannot
