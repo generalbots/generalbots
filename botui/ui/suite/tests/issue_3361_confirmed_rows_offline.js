@@ -509,9 +509,34 @@ async function testPosTaxAndDoubleTap() {
 
 /* ── runner ───────────────────────────────────────────────────────────── */
 
+function testPluginFailsClosedBeforeFragment() {
+    // The shipped page boots before the HTMX `load` fragment supplies
+    // data-signing, so an absent attribute must not enable the button.
+    const boot = bootPlugins({});
+    check(boot.upload.disabled === true,
+        "the upload button fails closed before the list fragment arrives");
+    check(boot.upload.getAttribute("aria-disabled") === "true",
+        "the pre-fragment state is announced as disabled");
+
+    boot.list.setAttribute("data-signing", "configured");
+    boot.document.body.dispatchEvent({ type: "htmx:afterSwap" });
+    check(boot.upload.disabled === false, "a configured server fragment enables upload");
+    check(boot.upload.getAttribute("aria-disabled") === "false",
+        "the enabled state is announced");
+
+    boot.list.setAttribute("data-signing", "missing");
+    boot.document.body.dispatchEvent({ type: "htmx:afterSwap" });
+    check(boot.upload.disabled === true, "a missing key disables upload again");
+
+    const html = src("plugins/plugins.html");
+    check(/id="plugin-list"[^>]*hx-swap="outerHTML"/.test(html),
+        "the initial list swaps outerHTML so data-signing reaches the outer element");
+}
+
 const tests = [
     ["Vault masking", testVaultMasking],
     ["Vault stale reveal", testVaultStaleReveal],
+    ["Plugin fails closed", testPluginFailsClosedBeforeFragment],
     ["Plugin signing gate", testPluginSigningGate],
     ["Plugin rejected upload", testPluginRejectedUpload],
     ["Plugin accepted upload", testPluginAcceptedUpload],

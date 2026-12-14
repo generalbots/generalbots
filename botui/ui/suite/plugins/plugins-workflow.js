@@ -46,7 +46,9 @@
 
     function signingMissing() {
         var list = el('plugin-list');
-        return !!(list && list.getAttribute('data-signing') === 'missing');
+        // Fail closed until the server explicitly says signing is configured.
+        // An absent attribute means the list fragment has not arrived yet.
+        return !list || list.getAttribute('data-signing') !== 'configured';
     }
 
     function installButton() {
@@ -210,6 +212,18 @@
         return root;
     }
 
+    /* The server answers a refusal with a real error status and the same
+     * fragment. HTMX does not swap an error body, so read the notice the
+     * server sent with the replacement list instead of showing a generic
+     * failure (#3383). */
+    function noticeText(html) {
+        var tpl = document.createElement('template');
+        tpl.innerHTML = String(html || '').trim();
+        var status = tpl.content.querySelector('#plugins-status');
+        var alert = status && status.querySelector('.alert');
+        return alert ? String(alert.textContent || '').trim() : '';
+    }
+
     function rootCard(root, name, version) {
         var cards = root.querySelectorAll('.plugin-card');
         for (var i = 0; i < cards.length; i += 1) {
@@ -244,11 +258,9 @@
         formData.append('manifest', file);
         fetch('/api/ui/plugins/upload', { method: 'POST', body: formData, credentials: 'same-origin' })
             .then(function (response) {
-                if (!response.ok) {
-                    return response.text().then(function (body) {
-                        throw new Error('HTTP ' + response.status + (body ? ': ' + body.slice(0, 120) : ''));
-                    });
-                }
+                /* A refusal carries a real status (400/403/5xx) but keeps the
+                 * same fragment, so parse the body either way; only a body that
+                 * is not a plugin fragment counts as a hard failure. */
                 return response.text();
             }).then(function (html) {
                 var parsed = parseListHtml(html);
@@ -369,7 +381,19 @@
         document.body.addEventListener('htmx:afterSwap', syncSigningState);
         document.body.addEventListener('htmx:afterSettle', syncSigningState);
         document.body.addEventListener('htmx:responseError', function (event) {
-            if (!event.target || event.target.id !== 'plugin-list') return;
+            if (!event.target) return;
+            var xhr = event.detail && event.detail.xhr;
+            var body = xhr && xhr.responseText ? xhr.responseText : '';
+            /* A refusal (400/403/5xx) from upload/toggle/remove still carries
+             * the list fragment, so apply it and keep the server's message. */
+            var parsed = parseListHtml(body);
+            if (parsed) {
+                commitList(parsed);
+                setStatus(noticeText(body) || t('plugins-upload-denied',
+                    'The server did not accept the manifest. Nothing was installed.'), 'error');
+                return;
+            }
+            if (event.target.id !== 'plugin-list') return;
             var list = event.target;
             list.setAttribute('data-support', 'unsupported');
             list.innerHTML = '<div class="alert alert-warning" role="alert">' +
