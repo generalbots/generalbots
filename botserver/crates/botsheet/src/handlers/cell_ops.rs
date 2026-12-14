@@ -6,7 +6,7 @@ use crate::handlers::cell_conflict::stale_write;
 use crate::state::SheetState;
 use crate::storage::import::create_new_spreadsheet;
 use crate::types::{
-    CellData, CellUpdateRequest, CellUpdateResponse, FormatRequest, FormulaRequest, FormulaResult,
+    CellData, CellStyle, CellUpdateRequest, CellUpdateResponse, FormatRequest, FormulaRequest, FormulaResult,
     SaveResponse, Worksheet,
 };
 use axum::{
@@ -285,6 +285,41 @@ pub async fn handle_update_cell(
     Ok(Json(response))
 }
 
+// Toolbar requests are sparse patches. Updating a selection must preserve
+// each cell's own formatting, including styles imported from a workbook.
+fn apply_style_patch(current: &mut CellStyle, patch: &CellStyle) {
+    if let Some(value) = &patch.font_family {
+        current.font_family = Some(value.clone());
+    }
+    if let Some(value) = &patch.font_size {
+        current.font_size = Some(*value);
+    }
+    if let Some(value) = &patch.font_weight {
+        current.font_weight = Some(value.clone());
+    }
+    if let Some(value) = &patch.font_style {
+        current.font_style = Some(value.clone());
+    }
+    if let Some(value) = &patch.text_decoration {
+        current.text_decoration = Some(value.clone());
+    }
+    if let Some(value) = &patch.color {
+        current.color = Some(value.clone());
+    }
+    if let Some(value) = &patch.background {
+        current.background = Some(value.clone());
+    }
+    if let Some(value) = &patch.text_align {
+        current.text_align = Some(value.clone());
+    }
+    if let Some(value) = &patch.vertical_align {
+        current.vertical_align = Some(value.clone());
+    }
+    if let Some(value) = &patch.border {
+        current.border = Some(value.clone());
+    }
+}
+
 pub async fn handle_format_cells(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
@@ -355,7 +390,7 @@ pub async fn handle_format_cells(
                 array_formula_id: None,
             });
             if has_style {
-                cell.style = Some(req.style.clone());
+                apply_style_patch(cell.style.get_or_insert_with(CellStyle::default), &req.style);
             }
             if let Some(format) = &req.format {
                 cell.format = Some(format.clone());

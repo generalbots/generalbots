@@ -1,4 +1,4 @@
-function saveSheet(arg) {
+async function saveSheet(arg) {
     var ctx = _sheetCtx(arg);
     if (ctx.inst && ctx.inst.loadError) {
         sheetNotify('Not saved: this window has no document — the file failed to load.', true);
@@ -13,7 +13,23 @@ function saveSheet(arg) {
     var id = getLiveSheetId(ctx);
     var payload = { name: name, action: 'save' };
     if (id) payload.id = id;
-    fetch('/api/sheet/save', {
+    var grid = ctx.inst ? ctx.inst.grid : window.SheetVirtualGrid;
+    if (grid && grid.editingCell) grid.editingCell.blur();
+    try {
+        var api = window.SheetDefaults && window.SheetDefaults.SheetAPI;
+        if (api && api.flush) await api.flush(id);
+    } catch (err) {
+        sheetNotify(err.message, true);
+        return false;
+    }
+    function stillOpen() {
+        if (ctx.inst) return id === ((ctx.inst.loadedSheet && ctx.inst.loadedSheet.id) || ctx.inst.sheetId || null);
+        return id === getLiveSheetId(ctx);
+    }
+    if (!stillOpen()) return false;
+    var revisions = window.SheetDefaults && window.SheetDefaults.dirtyRevisions;
+    var revision = revisions && revisions.get(id);
+    return fetch('/api/sheet/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -23,21 +39,30 @@ function saveSheet(arg) {
             return j;
         });
     }).then(function(j) {
+        if (!stillOpen()) return false;
+        if (!j || j.success === false) throw new Error((j && j.message) || "Save failed");
         // #3270 — the save response names the file written and the fidelity
         // achieved. Show that instead of a bare "✓ Sheet saved" toast.
         if (window.GBOfficeSaveNotice) {
           window.GBOfficeSaveNotice.show(j || {}, { app: "sheet", dedupe: true });
         }
-        if (j && j.success === false) return;
+
+        if (j.fidelity === "not_written") return false;
+        if (revisions && revisions.get(id) === revision) revisions.delete(id);
+        if (nameInput && nameInput.dataset && nameInput.value === name) delete nameInput.dataset.modified;
         if (j && j.id) {
             if (ctx.inst) {
                 ctx.inst.sheetId = j.id;
                 if (ctx.inst.loadedSheet) ctx.inst.loadedSheet.id = j.id;
             }
-            window.__SHEET_INITIAL_ID = j.id;
-            if (window.__LOADED_SHEET) window.__LOADED_SHEET.id = j.id;
+            if (!ctx.inst || !window.SheetDefaults.getActiveSheetInstance ||
+                    window.SheetDefaults.getActiveSheetInstance() === ctx.inst) {
+                window.__SHEET_INITIAL_ID = j.id;
+                if (window.__LOADED_SHEET && window.__LOADED_SHEET.id === id) window.__LOADED_SHEET.id = j.id;
+            }
         }
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "save");
+        return true;
     }).catch(function(err) {
         if (window.GBOfficeSaveNotice) {
           window.GBOfficeSaveNotice.show(

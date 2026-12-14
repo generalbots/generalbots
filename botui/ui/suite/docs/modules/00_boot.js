@@ -186,10 +186,16 @@
   }
 
   function bindLocalSidebar(host) {
+    if (host.__docsSidebarBound) return;
+    host.__docsSidebarBound = true;
     host.addEventListener("click", function (event) {
       var row = event.target.closest("[data-doc-id]");
       if (!row) return;
-      json("/api/docs/load?id=" + encodeURIComponent(row.dataset.docId))
+      var id = row.dataset.docId;
+      flushDocSave(id).then(function () {
+        if (docsWrites.has(id)) throw new Error("Unsaved edits");
+        return json("/api/docs/load?id=" + encodeURIComponent(id));
+      })
         .then(renderView)
         .catch(function (error) {
           status("Could not open the document: " + error.message, true);
@@ -221,45 +227,9 @@
     var input = document.getElementById("docTitle");
     var article = activeArticle();
     if (!input || !article) return;
-    fetch("/api/docs/save", {
-      method: "POST",
-      headers: docsAuthHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        id: activeDocId(),
-        title: input.value,
-        content: article.innerHTML
-      })
-    })
-      .then(function (response) {
-        if (!response.ok) throw new Error("http " + response.status);
-        return response.json();
-      })
-      .then(function (saved) {
-        // #3270 — title saves go through the same write-back path; name the
-        // written file instead of a bare "saved".
-        var degraded = false;
-        if (window.GBOfficeSaveNotice) {
-          window.GBOfficeSaveNotice.show(saved, { app: "docs", dedupe: true });
-        }
-        if (window.GBOfficeOutcome) {
-          degraded = window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
-        }
-        status(
-          degraded
-            ? docsT("office-save-title-degraded", "Saved with a warning")
-            : docsT("docs-all-changes-saved", "All changes saved"),
-          false
-        );
-        markActiveDocPersisted();
-        if (typeof window.docsRefreshSidebar === "function") {
-          try { window.docsRefreshSidebar(); } catch (e) {
-            window.gbLogError ? gbLogError(e, "docsRefreshSidebar") : console.error("docsRefreshSidebar", e);
-          }
-        }
-      })
-      .catch(function () {
-        status("Title not saved", true);
-      });
+    var id = activeDocId();
+    scheduleSave(id, article.innerHTML, input.value);
+    flushDocSave(id);
   }
 
   function startBlank() {
@@ -368,11 +338,28 @@
     if (params.blank === true) startBlank();
   });
 
+  // A sidebar request may finish after a later selection. Only the most
+  // recent request can replace the editor, and only with a document.
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var detail = event.detail;
+    if (!detail || !detail.target || detail.target.id !== "docs-content") return;
+    if (detail.xhr) detail.target.docsOpening = detail.xhr;
+  });
   document.addEventListener("htmx:beforeSwap", function (event) {
     var detail = event && event.detail;
     if (!detail || !detail.target || detail.target.id !== "docs-content") return;
     if (typeof detail.serverResponse !== "string") return;
-    if (detail.serverResponse.indexOf("docs-doc-view") === -1) return;
+    if (detail.xhr && detail.target.docsOpening && detail.xhr !== detail.target.docsOpening) {
+      detail.shouldSwap = false;
+      return;
+    }
+    if (detail.serverResponse.indexOf("docs-doc-view") === -1) {
+      if (detail.requestConfig && /fragments\/(view-by-id|new)/.test(detail.requestConfig.path)) {
+        detail.shouldSwap = false;
+        status(docsT("docs-not-found", "Could not open document"), true);
+      }
+      return;
+    }
     detail.serverResponse = viewHtml().decodeFragment(detail.serverResponse);
   });
 

@@ -99,7 +99,11 @@ function loadDriveFileIntoEditor(linkParams) {
     return;
   }
 
-  fetch('/api/docs/open-from-drive', {
+  var editor = document.getElementById("docs-content");
+  if (!editor) return;
+  var opening = {};
+  editor.docsOpening = opening;
+  return docsWriteRequest('/api/docs/open-from-drive', {
     method: 'POST',
     headers: Object.assign(
       { 'Content-Type': 'application/json' },
@@ -115,6 +119,8 @@ function loadDriveFileIntoEditor(linkParams) {
       return r.json();
     })
     .then(function (doc) {
+      if (!editor.isConnected || editor.docsOpening !== opening) return;
+      if (!doc || !doc.id || typeof doc.content !== "string") throw new Error("Invalid document response");
       var scope = document.querySelector('[id^="window-body-docs"]') || document;
       var titleEl = scope.querySelector('#docTitle');
       if (titleEl) titleEl.value = doc.title || file.split('/').pop();
@@ -145,6 +151,7 @@ function loadDriveFileIntoEditor(linkParams) {
       }
     })
     .catch(function (err) {
+      if (!editor.isConnected || editor.docsOpening !== opening) return;
       var scope3 = document.querySelector('[id^="window-body-docs"]') || document;
       var statusEl = scope3.querySelector('#saveStatus');
       if (statusEl) {

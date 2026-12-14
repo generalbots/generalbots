@@ -306,6 +306,10 @@
       node.style.top = rTop(row) + "px";
       node.style.width = this.colWidthOf(c) + "px";
       node.style.height = rH(row) + "px";
+      node.style.textAlign = "";
+      node.style.verticalAlign = "";
+      node.style.border = "";
+      node.style.borderRight = node.style.borderBottom = "1px solid var(--sheet-border, var(--id-line))";
       node.style.fontWeight = "";
       node.style.fontStyle = "";
       node.style.textDecoration = "";

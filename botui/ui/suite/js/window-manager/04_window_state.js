@@ -37,6 +37,26 @@
   },
 
   close(id, opts) {
+    const host = document.getElementById(`window-${id}`);
+    const app = host && host.querySelector && host.querySelector("[data-gb-app]");
+    // Editors may need to finish an in-flight write before losing their DOM.
+    // A second click must not enqueue another save or close a reopened window.
+    if (app && typeof app.gbBeforeClose === "function"
+        && (!opts || opts.approvedWindow !== host)) {
+      if (host.gbClosing) return host.gbClosing;
+      const focused = document.activeElement;
+      if (focused && host.contains(focused)) focused.blur();
+      host.inert = true;
+      host.gbClosing = Promise.resolve().then(() => app.gbBeforeClose())
+        .then(ok => {
+          if (ok === true && document.getElementById(`window-${id}`) === host) {
+            return this.close(id, Object.assign({}, opts, { approvedWindow: host }));
+          }
+        })
+        .catch(error => console.warn("Could not close editor", error))
+        .finally(() => { host.inert = false; delete host.gbClosing; });
+      return host.gbClosing;
+    }
     // #3379 — every close goes through the shared guard (see
     // 04b_close_all.js). `_closeNow` is the raw teardown and only runs once
     // the guard allows it; without 04b loaded it keeps the old behaviour.
