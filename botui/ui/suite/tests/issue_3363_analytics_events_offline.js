@@ -1,22 +1,11 @@
 "use strict";
 
 /*
- * #3363 — offline verification of two rows:
- *
- *   Analytics  analytics/analytics-ops.js:46-79,132
- *              analytics/analytics-docs-06-controller.js:119
- *              Every .analytics-tab has an accessible name and
- *              ArrowRight/ArrowLeft/Home/End switch tabs with aria-selected
- *              and a roving tabindex.
- *   Events     events/02_admin.js:8-25,60-90
- *              events/00_api.js:33
- *              events/99_init.js:65
- *              The admin DLQ/replay panel tells unavailable, empty, denied
- *              and loaded apart, and a replay is idempotent.
- *
- * The shipped modules run in the shared MiniNode DOM. No server, browser,
- * network or npm dependency is involved.
- *
+ * #3363 — offline verification of two rows. Analytics: every .analytics-tab has
+ * an accessible name and ArrowRight/ArrowLeft/Home/End switch tabs with
+ * aria-selected and a roving tabindex. Events: the admin DLQ/replay panel tells
+ * unavailable, empty, denied and loaded apart, and replay is idempotent.
+ * The shipped modules run in the shared MiniNode DOM; no server or network.
  * Run: node botui/ui/suite/tests/issue_3363_analytics_events_offline.js
  */
 
@@ -75,8 +64,6 @@ function englishCatalog() {
     return catalog;
 }
 
-/* ── Analytics tablist ────────────────────────────────────────────────── */
-
 function tabsMarkup() {
     const html = fs.readFileSync(path.join(SUITE, "analytics/analytics.html"), "utf8");
     const start = html.indexOf('<nav class="analytics-tabs"');
@@ -105,25 +92,18 @@ function bootAnalytics() {
     sandbox.addEventListener = function () {};
     const context = vm.createContext(sandbox);
 
-    vm.runInContext(src("analytics/analytics-ops.js"), context, { filename: "analytics/analytics-ops.js" });
-    vm.runInContext(src("analytics/analytics-docs-01-schema.js"), context, { filename: "analytics/analytics-docs-01-schema.js" });
-
-    const docs = sandbox.AnalyticsDocs;
-    docs.setStatus = (status) => statuses.push(status);
-    docs.markAllTables = (status) => statuses.push("tables:" + status);
-    docs.renderFreshness = () => {};
-    docs.normalize = () => null;
-    docs.exportCsv = () => {};
-
-    vm.runInContext(src("analytics/analytics-docs-06-controller.js"), context, {
-        filename: "analytics/analytics-docs-06-controller.js",
+    ["analytics/analytics-ops.js", "analytics/analytics-docs-01-schema.js"].forEach((file) =>
+        vm.runInContext(src(file), context, { filename: file }));
+    Object.assign(sandbox.AnalyticsDocs, {
+        setStatus: (status) => statuses.push(status),
+        markAllTables: (status) => statuses.push("tables:" + status),
+        renderFreshness() {}, normalize() { return null; }, exportCsv() {},
     });
+    vm.runInContext(src("analytics/analytics-docs-06-controller.js"), context,
+        { filename: "analytics/analytics-docs-06-controller.js" });
 
     return {
-        document,
-        sandbox,
-        docs,
-        statuses,
+        document, sandbox, docs: sandbox.AnalyticsDocs, statuses,
         tabs() { return document.querySelectorAll(".analytics-tab"); },
     };
 }
@@ -139,18 +119,14 @@ function testAnalyticsAccessibleNames() {
     check(!!list && !!list.getAttribute("aria-label"), "the tablist itself has an accessible name");
 
     tabs.forEach((tab) => {
-        const tabName = tab.dataset.tab;
-        check(tab.getAttribute("role") === "tab", "tab " + tabName + " has role=tab");
+        const name = tab.dataset.tab;
         const controls = tab.getAttribute("aria-controls") || "";
-        check(!!boot.document.getElementById(controls),
-            "tab " + tabName + " points aria-controls at a pane");
-
-        /* Accept the shipped accessible-name source: aria-label, literal text,
-         * or a data-i18n key that the runtime catalogue resolves. */
+        /* Accessible-name source: aria-label, literal text, or a data-i18n key. */
         const key = tab.getAttribute("data-i18n") || "";
         const declared = (tab.getAttribute("aria-label") || "").trim() ||
             (tab.textContent || "").trim() || (catalog[key] ? key : "");
-        check(declared.length > 0, "tab " + tabName + " declares an accessible name");
+        check(tab.getAttribute("role") === "tab" && !!boot.document.getElementById(controls) &&
+            declared.length > 0, "tab " + name + " is a named tab pointing at its pane");
     });
 
     /* Apply the catalogue the way js/i18n-elements.js applies it. */
@@ -161,7 +137,6 @@ function testAnalyticsAccessibleNames() {
         if (ariaKey && catalog[ariaKey]) tab.setAttribute("aria-label", catalog[ariaKey]);
     });
     const names = tabs.map((tab) => squash(tab.getAttribute("aria-label") || tab.textContent));
-    check(names.every((name) => name.length > 0), "every tab has a rendered accessible name");
     check(names.join("|") === "Product|Operations|Documents",
         "the rendered names are Product, Operations, Documents", names.join("|"));
 
@@ -206,29 +181,19 @@ async function testAnalyticsKeyboard() {
         check(!!pane && pane.classList.contains("active"), label + " shows only the " + name + " pane");
     }
 
-    check(press(byName("product"), "ArrowRight"), "ArrowRight is handled");
-    await flush(10);
-    assertSelected("operations", "ArrowRight from Product");
-
-    check(press(byName("operations"), "ArrowRight"), "ArrowRight is handled on the middle tab");
-    await flush(10);
-    assertSelected("documents", "ArrowRight from Operations");
-
-    check(press(byName("documents"), "ArrowRight"), "ArrowRight wraps from the last tab");
-    await flush(10);
-    assertSelected("product", "ArrowRight wrapping");
-
-    check(press(byName("product"), "ArrowLeft"), "ArrowLeft wraps from the first tab");
-    await flush(10);
-    assertSelected("documents", "ArrowLeft wrapping");
-
-    check(press(byName("operations"), "Home"), "Home is handled");
-    await flush(10);
-    assertSelected("product", "Home");
-
-    check(press(byName("product"), "End"), "End is handled");
-    await flush(10);
-    assertSelected("documents", "End");
+    const steps = [
+        ["product", "ArrowRight", "operations", "ArrowRight from Product"],
+        ["operations", "ArrowRight", "documents", "ArrowRight from Operations"],
+        ["documents", "ArrowRight", "product", "ArrowRight wrapping"],
+        ["product", "ArrowLeft", "documents", "ArrowLeft wrapping"],
+        ["operations", "Home", "product", "Home"],
+        ["product", "End", "documents", "End"],
+    ];
+    for (const [from, key, to, label] of steps) {
+        check(press(byName(from), key), label + " is handled");
+        await flush(10);
+        assertSelected(to, label);
+    }
 
     const before = boot.tabs().map((tab) => tab.dataset.tab + ":" + tab.getAttribute("aria-selected")).join(",");
     check(!press(byName("product"), "a"), "an unhandled key is not prevented");
@@ -241,14 +206,11 @@ async function testAnalyticsKeyboard() {
         "selecting Documents through the keyboard runs the docs controller load");
 }
 
-/* ── Events admin panel ───────────────────────────────────────────────── */
-
 const EVENTS_HTML = fs.readFileSync(path.join(SUITE, "events/events.html"), "utf8");
 
 function makeResponse(status, payload) {
     return {
-        ok: status >= 200 && status < 300,
-        status,
+        ok: status >= 200 && status < 300, status,
         json() { return Promise.resolve(payload); },
     };
 }
@@ -315,37 +277,16 @@ async function testEventsApiStatus() {
         return sandbox.GBEvents.api;
     }
 
-    const forbidden = apiWith(() => Promise.resolve(makeResponse(403, null)));
-    try {
-        await forbidden.list();
-        check(false, "a 403 rejects the dead-letter list");
-    } catch (error) {
-        check(error.status === 403, "a 403 keeps its status on the error", String(error.status));
+    async function statusFor(status, offline) {
+        const api = apiWith(() => offline
+            ? Promise.reject(new Error("offline"))
+            : Promise.resolve(makeResponse(status, null)));
+        try { await api.list(); return "resolved"; } catch (error) { return error.status; }
     }
-
-    const unauthorized = apiWith(() => Promise.resolve(makeResponse(401, null)));
-    try {
-        await unauthorized.list();
-        check(false, "a 401 rejects the dead-letter list");
-    } catch (error) {
-        check(error.status === 401, "a 401 keeps its status on the error", String(error.status));
-    }
-
-    const down = apiWith(() => Promise.resolve(makeResponse(503, null)));
-    try {
-        await down.list();
-        check(false, "a 503 rejects the dead-letter list");
-    } catch (error) {
-        check(error.status === 503, "a 503 keeps its status on the error", String(error.status));
-    }
-
-    const offline = apiWith(() => Promise.reject(new Error("offline")));
-    try {
-        await offline.list();
-        check(false, "a network failure rejects the dead-letter list");
-    } catch (error) {
-        check(error.status === 0, "a network failure is status 0, not a denial", String(error.status));
-    }
+    check(await statusFor(403) === 403, "a 403 keeps its status on the error");
+    check(await statusFor(401) === 401, "a 401 keeps its status on the error");
+    check(await statusFor(503) === 503, "a 503 keeps its status on the error");
+    check(await statusFor(0, true) === 0, "a network failure is status 0, not a denial");
 
     let seen = null;
     const replayApi = apiWith((url, request) => {
@@ -479,8 +420,6 @@ async function testEventsPanelStates() {
         "the engine ledger holds one delivery");
     check(engine.list().length === 0, "the delivered dead letter leaves the queue");
 }
-
-/* ── runner ───────────────────────────────────────────────────────────── */
 
 const tests = [
     ["analytics accessible names", testAnalyticsAccessibleNames],
