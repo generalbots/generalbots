@@ -236,11 +236,14 @@
         var result = String(reader.result || "");
         resolve(result.indexOf(",") >= 0 ? result.split(",")[1] : "");
       };
-      reader.onerror = function () { reject(reader.error); };
+      reader.onerror = function () { reject(reader.error || new Error("attachment read failed")); };
       reader.readAsDataURL(file);
     });
   }
 
+  // #3733 — a file selected earlier can become unreadable before Send (removed
+  // volume, revoked permission). Name it so the composer can explain which
+  // attachment blocked the message instead of dropping every attachment.
   function pendingAttachmentPayload() {
     var files = Array.isArray(window.__mailPendingAttachments)
       ? window.__mailPendingAttachments.slice()
@@ -258,8 +261,28 @@
           payload.disposition = "inline";
         }
         return payload;
+      }, function (cause) {
+        var failure = new Error("attachment read failed");
+        failure.attachmentName = file && file.name ? String(file.name) : "";
+        failure.cause = cause;
+        throw failure;
       });
     }));
+  }
+
+  function notifyAttachmentFailure(error) {
+    var name = error && error.attachmentName ? String(error.attachmentName) : "";
+    var message = name
+      ? mailT(
+        "mail-attachment-unreadable",
+        "{name} could not be read. The message was not sent: remove this attachment or select the file again.",
+        { name: name },
+      )
+      : mailT(
+        "mail-attachment-unreadable-generic",
+        "An attachment could not be read. The message was not sent: remove it or select the file again.",
+      );
+    mailStatus(message, "error");
   }
 
   function onComposeSubmit(event) {
@@ -327,37 +350,45 @@
     var suiteToken = mailSuiteToken();
 
     pendingAttachmentPayload()
-      .catch(function () { return []; })
       .then(function (attachments) {
         if (attachments.length) payload.attachments = attachments;
-        return connectAccountOAuth(accountId, oauthToken);
+        return null;
+      }, function (error) {
+        // #3733 — never send a message stripped of its attachments.
+        return { attachmentError: error };
       })
-      .then(function (connected) {
-        if (!connected) {
-          return {
-            ok: false,
-            detail: mailT(
-              "mail-ui-oauth-not-connected",
-              "The mail account has no OAuth2 token: reconnect the account in Settings › Mail (auth_mode = oauth2)."
-            ),
-          };
+      .then(function (failure) {
+        if (failure && failure.attachmentError) {
+          notifyAttachmentFailure(failure.attachmentError);
+          return { ok: false, reported: true };
         }
-        return mailFetch("/api/email/send", {
-          method: "POST",
-          headers: mailAuthHeaders(suiteToken),
-          body: JSON.stringify(payload),
-        }).then(function (response) {
-          if (response.ok) return { ok: true, detail: "" };
-          return response.text().then(function (text) {
-            var detail = String(text || "").trim();
-            if (detail.length > 400 || detail.indexOf("<") !== -1) detail = "";
-            return { ok: false, detail: detail };
-          }).catch(function () { return { ok: false, detail: "" }; });
+        return connectAccountOAuth(accountId, oauthToken).then(function (connected) {
+          if (!connected) {
+            return {
+              ok: false,
+              detail: mailT(
+                "mail-ui-oauth-not-connected",
+                "The mail account has no OAuth2 token: reconnect the account in Settings › Mail (auth_mode = oauth2)."
+              ),
+            };
+          }
+          return mailFetch("/api/email/send", {
+            method: "POST",
+            headers: mailAuthHeaders(suiteToken),
+            body: JSON.stringify(payload),
+          }).then(function (response) {
+            if (response.ok) return { ok: true, detail: "" };
+            return response.text().then(function (text) {
+              var detail = String(text || "").trim();
+              if (detail.length > 400 || detail.indexOf("<") !== -1) detail = "";
+              return { ok: false, detail: detail };
+            }).catch(function () { return { ok: false, detail: "" }; });
+          });
         });
       })
       .then(function (result) {
         if (!result.ok) {
-          notifySendFailure(result.detail);
+          if (!result.reported) notifySendFailure(result.detail);
           return;
         }
         window.__mailPendingAttachments = [];
