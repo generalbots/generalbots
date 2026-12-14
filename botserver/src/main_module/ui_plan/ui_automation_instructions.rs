@@ -84,6 +84,10 @@ pub fn ui_automation_instructions(client_caps: Option<&serde_json::Value>) -> St
         match crate::apps::registry::launcher_visibility_of(id) {
             Some(crate::apps::registry::LauncherVisibility::Always) => true,
             Some(crate::apps::registry::LauncherVisibility::Preview) => preview_on,
+            // Internal (deep-link/embedded) and Admin (operator console) apps
+            // are never advertised to the generic automation catalogue.
+            Some(crate::apps::registry::LauncherVisibility::Internal)
+            | Some(crate::apps::registry::LauncherVisibility::Admin) => false,
             None => preview_on && config.is_app_preview(id),
         }
     };

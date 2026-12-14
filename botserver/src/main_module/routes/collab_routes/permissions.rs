@@ -246,7 +246,6 @@ pub async fn grant_permission(
             state.conn.clone(),
             pending_email,
             recipient.user_id,
-            grantee_type.clone(),
             req.resource_type.clone(),
             req.resource_id.clone(),
             status.email,
