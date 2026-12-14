@@ -64,3 +64,20 @@ pub fn require_user(
     }
     Ok(user_id)
 }
+
+/// Resolve the learner named by a legacy enroll body. The authenticated
+/// caller always wins; a body `user_id` may confirm the caller but can never
+/// name someone else (#911 class). A nil id keeps older clients that only send
+/// `course_id` working.
+pub fn enroll_target_user(
+    caller: Uuid,
+    body_user: Option<Uuid>,
+) -> Result<Uuid, (StatusCode, String)> {
+    match body_user {
+        Some(claimed) if !claimed.is_nil() && claimed != caller => Err((
+            StatusCode::FORBIDDEN,
+            "user_id must match the authenticated user".to_string(),
+        )),
+        _ => Ok(caller),
+    }
+}

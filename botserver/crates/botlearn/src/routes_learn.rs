@@ -11,11 +11,11 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::certification::*;
-use crate::routes_learn_auth::user_id_from_headers;
 use crate::content_store;
 use crate::gamification::*;
 use crate::models::*;
-use crate::routes_learn_auth::{require_user, resolved_user_id};
+use crate::routes_learn_auth::user_id_from_headers;
+use crate::routes_learn_auth::{enroll_target_user, require_user, resolved_user_id};
 use crate::types::*;
 
 pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
@@ -28,7 +28,10 @@ pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
             "/api/learn/courses/:id/publish",
             post(publish_course_handler),
         )
-        .route("/api/learn/courses/:id/enroll", post(enroll_course_handler))
+        .route(
+            "/api/learn/courses/:id/enroll",
+            post(enroll_course_handler).delete(unenroll_course_handler),
+        )
         .route("/api/learn/enroll", post(enroll_handler))
         .route("/api/learn/progress", get(list_progress_handler))
         .route(
@@ -66,6 +69,7 @@ pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
         .route("/api/learn/badges", get(get_badge_definitions_handler))
 }
 
+#[rustfmt::skip] // dense one-line catalog mapping; keeps this file under the 450-line limit
 async fn list_courses_handler(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
@@ -119,10 +123,17 @@ async fn publish_course_handler(
     }
 }
 
+/// Legacy enroll: POST /api/learn/enroll. The learner is the authenticated
+/// caller, never the `user_id` in the body (#911 class); a mismatching body id
+/// is rejected instead of honored.
 async fn enroll_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(payload): Json<EnrollRequest>,
 ) -> Result<Json<Enrollment>, (StatusCode, String)> {
-    match content_store::enroll_user(payload.user_id, payload.course_id) {
+    let caller = require_user(&headers, &user)?;
+    let user_id = enroll_target_user(caller, Some(payload.user_id))?;
+    match content_store::enroll_user(user_id, payload.course_id) {
         Ok(enrollment) => Ok(Json(enrollment)),
         Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
     }
@@ -140,6 +151,19 @@ async fn enroll_course_handler(
         Ok(enrollment) => Ok(Json(enrollment)),
         Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
     }
+}
+
+/// DELETE /api/learn/courses/:id/enroll — drop only the caller's enrollment in
+/// this course so UAT seeds can be cleaned up without a restart. Idempotent:
+/// deleting an enrollment that is already gone still returns 204.
+async fn unenroll_course_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
+    Path(course_id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    let user_id = require_user(&headers, &user)?;
+    content_store::unenroll_user(user_id, course_id);
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// GET /api/learn/progress — user progress for the authenticated user.

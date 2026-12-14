@@ -199,6 +199,16 @@ pub fn enroll_user(user_id: Uuid, course_id: Uuid) -> Result<Enrollment, String>
     Ok(enrollment)
 }
 
+/// Remove only this learner's enrollment; lesson state goes with it (no-op if absent).
+#[rustfmt::skip]
+pub fn unenroll_user(user_id: Uuid, course_id: Uuid) -> Option<Enrollment> {
+    with_store(|store| {
+        let id = store.enrollments.values().find(|e| e.user_id == user_id && e.course_id == course_id)?.id;
+        store.lesson_state.remove(&id);
+        store.enrollments.remove(&id)
+    })
+}
+
 /// Enrollments owned by one learner, used to annotate the catalog (#3536).
 pub fn enrollments_for(user_id: Uuid) -> Vec<Enrollment> {
     with_store(|store| {

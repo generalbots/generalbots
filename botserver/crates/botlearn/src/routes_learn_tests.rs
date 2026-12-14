@@ -1,7 +1,7 @@
 use super::*;
+use crate::routes_learn_auth::{enroll_target_user, user_id_from_headers, user_id_from_verified};
 use axum::http::HeaderValue;
 use botsecurity_core::verified_jwt::VerifiedJwt;
-use crate::routes_learn_auth::{user_id_from_headers, user_id_from_verified};
 
 fn headers(auth: &str) -> HeaderMap {
     let mut map = HeaderMap::new();
@@ -60,4 +60,34 @@ fn opaque_session_token_keeps_its_stable_id() {
         user_id_from_headers(&headers(&format!("Bearer {token}"))),
         Uuid::new_v5(&Uuid::NAMESPACE_OID, token.as_bytes())
     );
+}
+
+#[test]
+fn legacy_enroll_accepts_a_matching_body_user() {
+    let caller = Uuid::new_v4();
+    assert_eq!(enroll_target_user(caller, Some(caller)), Ok(caller));
+}
+
+#[test]
+fn legacy_enroll_rejects_another_user_in_the_body() {
+    // The legacy POST /api/learn/enroll trusted payload.user_id, so a caller
+    // could enroll someone else (#911 class). The body must never override the
+    // authenticated identity.
+    let caller = Uuid::new_v4();
+    let victim = Uuid::new_v4();
+    let error = enroll_target_user(caller, Some(victim)).expect_err("must reject");
+    assert_eq!(error.0, StatusCode::FORBIDDEN);
+}
+
+#[test]
+fn legacy_enroll_without_a_body_user_uses_the_caller() {
+    let caller = Uuid::new_v4();
+    assert_eq!(enroll_target_user(caller, None), Ok(caller));
+}
+
+#[test]
+fn legacy_enroll_ignores_a_nil_body_user() {
+    // `#[serde(default)]` turns an omitted `user_id` into the nil UUID.
+    let caller = Uuid::new_v4();
+    assert_eq!(enroll_target_user(caller, Some(Uuid::nil())), Ok(caller));
 }
