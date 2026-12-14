@@ -11,6 +11,7 @@
     var preview = null;
     var previewRequest = 0;
     var focusBefore = null;
+    var fitFrame = 0;
 
     function t(key, fallback, params) {
         return X.t ? X.t(key, fallback, params) : fallback;
@@ -18,6 +19,42 @@
 
     function esc(value) {
         return X.esc ? X.esc(value) : String(value == null ? '' : value);
+    }
+
+    // #3740 — the panel is a single vertical scroll owner on short screens.
+    // Its max-height follows visualViewport so the header and the action
+    // buttons are never clipped by a fixed 88vh box, and the sheet moves up
+    // with the on-screen keyboard instead of hiding its footer behind it.
+    function viewportMetrics() {
+        var vv = window.visualViewport;
+        var height = vv && vv.height ? vv.height : (window.innerHeight || 0);
+        var bottom = 0;
+        if (vv && window.innerHeight) {
+            bottom = Math.max(0, window.innerHeight - (vv.height + (vv.offsetTop || 0)));
+        }
+        return {
+            height: Math.round(height),
+            bottom: Math.round(bottom)
+        };
+    }
+
+    function fitPanel() {
+        var panel = document.getElementById('xrm-stage-panel');
+        if (!panel || panel.hidden) return;
+        var metrics = viewportMetrics();
+        var maxHeight = Math.max(160, metrics.height - 8);
+        panel.style.setProperty('--xrm-stage-panel-max-h', maxHeight + 'px');
+        panel.style.setProperty('--xrm-stage-panel-bottom', metrics.bottom + 'px');
+        panel.classList.toggle('xrm-stage-panel-short', metrics.height < 480);
+    }
+
+    function scheduleFit() {
+        if (fitFrame) return;
+        if (!window.requestAnimationFrame) { fitPanel(); return; }
+        fitFrame = window.requestAnimationFrame(function() {
+            fitFrame = 0;
+            fitPanel();
+        });
     }
 
     function ensurePanel() {
@@ -103,6 +140,7 @@
         var panel = ensurePanel();
         panel.hidden = false;
         panel.classList.add('open');
+        fitPanel();
         var from = (card.getAttribute('data-deal-stage') || '').trim();
         var heading = document.getElementById('xrm-stage-panel-deal');
         if (heading) heading.textContent = X.dealTitle(card);
@@ -133,15 +171,20 @@
         var inside = panel && focusBefore && panel.contains(focusBefore);
         if (panel) {
             panel.classList.remove('open');
+            panel.classList.remove('xrm-stage-panel-short');
             panel.hidden = true;
         }
         activeCard = null;
         preview = null;
-        var target = restoreFocus
-            ? (focusBefore && focusBefore !== document.body && focusBefore.isConnected && !inside ? focusBefore : card)
-            : null;
+        // Cancel returns focus to the card itself, so keyboard and screen
+        // reader users land back on the row they were reviewing.
+        var target = null;
+        if (restoreFocus) {
+            if (card && card.isConnected) target = card;
+            else if (focusBefore && focusBefore !== document.body && focusBefore.isConnected && !inside) target = focusBefore;
+        }
         focusBefore = null;
-        if (target && target.isConnected && typeof target.focus === 'function') target.focus();
+        if (target && typeof target.focus === 'function') target.focus();
     }
 
     function isPanelOpen() {
@@ -208,7 +251,9 @@
         renderContext(data);
         var confirm = document.getElementById('xrm-stage-confirm');
         if (confirm) {
-            confirm.disabled = !data.can_move;
+            var blocked = !data.can_move || data.same_stage ||
+                (Array.isArray(data.missing_fields) && data.missing_fields.length > 0);
+            confirm.disabled = blocked;
             confirm.textContent = data.same_stage
                 ? t('xrm-move-same-stage', 'Already in this stage')
                 : t('xrm-move-confirm', 'Move deal');
@@ -361,8 +406,21 @@
         performMove(activeCard, stage);
     }
 
+    // Recompute the sheet height on rotation, resize and keyboard open/close;
+    // selection and the rendered preview stay untouched.
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', scheduleFit);
+        window.visualViewport.addEventListener('scroll', scheduleFit);
+    }
+    window.addEventListener('resize', scheduleFit);
+    window.addEventListener('orientationchange', function() {
+        scheduleFit();
+        window.setTimeout(fitPanel, 180);
+    });
+
     X.openPanel = openPanel;
     X.closePanel = closePanel;
     X.isPanelOpen = isPanelOpen;
     X.reopenForLocale = reopenForLocale;
+    X.fitPanel = fitPanel;
 })();
