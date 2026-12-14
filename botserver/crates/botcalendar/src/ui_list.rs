@@ -1,5 +1,24 @@
 use super::*;
+use crate::conflicts::html_escape;
+use crate::ui_events::safe_calendar_color;
 use botschema::{calendar_events, calendars};
+
+/// One entry of the calendar list fragment. Same stored, user-controlled
+/// fields as the sidebar in `ui_events`: the name is escaped and the color is
+/// restricted to a hex literal so neither can inject markup (#3625).
+fn render_calendar_list_item(id: Uuid, name: &str, color: Option<&str>, visible: bool) -> String {
+    let checked = if visible { "checked" } else { "" };
+    format!(
+        r#"<div class="calendar-item" data-calendar-id="{}">
+<span class="calendar-checkbox {}" style="background: {};" onclick="toggleCalendar(this)"></span>
+<span class="calendar-name">{}</span>
+</div>"#,
+        id,
+        checked,
+        safe_calendar_color(color),
+        html_escape(name)
+    )
+}
 
 pub async fn list_calendars_api(
     State(state): State<Arc<DbPool>>,
@@ -74,15 +93,7 @@ pub async fn list_calendars_html(
             let html: String = cals
                 .iter()
                 .map(|c| {
-                    let color = c.color.as_deref().unwrap_or("#3b82f6");
-                    let checked = if c.is_visible { "checked" } else { "" };
-                    format!(
-                        r#"<div class="calendar-item" data-calendar-id="{}">
-<span class="calendar-checkbox {}" style="background: {};" onclick="toggleCalendar(this)"></span>
-<span class="calendar-name">{}</span>
-</div>"#,
-                        c.id, checked, color, c.name
-                    )
+                    render_calendar_list_item(c.id, &c.name, c.color.as_deref(), c.is_visible)
                 })
                 .collect();
             Html(html)
@@ -189,7 +200,9 @@ pub async fn upcoming_events_html(
 <span class="upcoming-time">{}</span>
 </div>
 </div>"#,
-                        color, e.title, time
+                        html_escape(&color),
+                        html_escape(&e.title),
+                        html_escape(&time)
                     )
                 })
                 .collect();
@@ -274,4 +287,35 @@ pub fn configure_calendar_routes() -> Router<Arc<DbPool>> {
         .route("/api/calendar/conflicts", post(check_conflicts_api))
         // #3510 — window free/busy search across the caller's calendars.
         .route("/api/calendar/free-slots", post(find_free_slots_api))
+}
+
+#[cfg(test)]
+mod escaping_tests {
+    use super::*;
+
+    #[test]
+    fn list_calendar_name_and_color_are_neutralized() {
+        let html = render_calendar_list_item(
+            Uuid::nil(),
+            "<img src=x onerror=alert(1)>",
+            Some("\"><script>alert(2)</script>"),
+            true,
+        );
+        assert!(
+            !html.contains("<img"),
+            "raw name reached the fragment: {html}"
+        );
+        assert!(
+            !html.contains("<script"),
+            "raw color reached the fragment: {html}"
+        );
+        assert!(
+            html.contains("&lt;img src=x onerror=alert(1)&gt;"),
+            "escaped name missing: {html}"
+        );
+        assert!(
+            html.contains("background: #3b82f6;"),
+            "unsafe color was not replaced by the default: {html}"
+        );
+    }
 }

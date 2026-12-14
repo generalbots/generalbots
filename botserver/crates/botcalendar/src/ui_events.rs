@@ -250,6 +250,65 @@ pub async fn ui_event_detail(
     }
 }
 
+const DEFAULT_CALENDAR_COLOR: &str = "#3b82f6";
+
+/// Whether `value` is a plain CSS hex color literal (`#RGB`, `#RGBA`,
+/// `#RRGGBB` or `#RRGGBBAA`).
+fn valid_hex_color(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    matches!(bytes.len(), 4 | 5 | 7 | 9)
+        && bytes[0] == b'#'
+        && bytes[1..].iter().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// A calendar color is user data interpolated into a `style` attribute.
+/// Accept only a hex literal so a quote or `;` cannot escape the declaration,
+/// and fall back to the default for anything else (#3625).
+pub(crate) fn safe_calendar_color(value: Option<&str>) -> String {
+    match value.map(str::trim) {
+        Some(color) if valid_hex_color(color) => color.to_string(),
+        _ => DEFAULT_CALENDAR_COLOR.to_string(),
+    }
+}
+
+/// One row of the calendars sidebar. The name is stored verbatim from
+/// `CreateCalendarRequest`, so it must be escaped before it reaches the
+/// fragment; the color is validated instead of escaped because it is CSS
+/// (#3625).
+fn render_calendar_item(
+    id: Uuid,
+    name: &str,
+    color: Option<&str>,
+    visible: bool,
+    primary: bool,
+) -> String {
+    let checked = if visible { "checked" } else { "" };
+    let primary_badge = if primary {
+        r##"<span class="primary-badge">Primary</span>"##
+    } else {
+        ""
+    };
+
+    format!(
+        r##"<div class="calendar-item" data-calendar-id="{}">
+<input type="checkbox" class="calendar-checkbox" {}
+hx-put="/api/calendar/calendars/{}"
+hx-vals='{{"is_visible": {}}}'
+hx-swap="none" />
+<span class="calendar-color" style="background: {};"></span>
+<span class="calendar-name">{}</span>
+{}
+</div>"##,
+        id,
+        checked,
+        id,
+        !visible,
+        safe_calendar_color(color),
+        html_escape(name),
+        primary_badge
+    )
+}
+
 pub async fn ui_calendars_sidebar(
     headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
@@ -288,26 +347,7 @@ pub async fn ui_calendars_sidebar(
                     fragment_row_in_scope(*row_org, *row_bot, org_id, bot_id)
                 })
                 .map(|(id, _, _, name, color, visible, primary)| {
-                    let cal_color = color.clone().unwrap_or_else(|| "#3b82f6".to_string());
-                    let checked = if *visible { "checked" } else { "" };
-                    let primary_badge = if *primary {
-                        r##"<span class="primary-badge">Primary</span>"##
-                    } else {
-                        ""
-                    };
-
-                    format!(
-                        r##"<div class="calendar-item" data-calendar-id="{}">
-<input type="checkbox" class="calendar-checkbox" {}
-hx-put="/api/calendar/calendars/{}"
-hx-vals='{{"is_visible": {}}}'
-hx-swap="none" />
-<span class="calendar-color" style="background: {};"></span>
-<span class="calendar-name">{}</span>
-{}
-</div>"##,
-                        id, checked, id, !visible, cal_color, name, primary_badge
-                    )
+                    render_calendar_item(*id, name, color.as_deref(), *visible, *primary)
                 })
                 .collect();
 
@@ -391,7 +431,7 @@ pub async fn ui_upcoming_events(
 <span class="upcoming-time">{}</span>
 </div>
 </div>"##,
-                        id, event_color, title, time_str
+                        id, html_escape(&event_color), html_escape(title), html_escape(&time_str)
                     )
                 })
                 .collect();
@@ -433,4 +473,62 @@ pub async fn ui_events_count(
     .flatten();
 
     Html(result.unwrap_or(0).to_string())
+}
+
+#[cfg(test)]
+mod escaping_tests {
+    use super::*;
+
+    fn fragment(name: &str, color: Option<&str>) -> String {
+        render_calendar_item(Uuid::nil(), name, color, true, false)
+    }
+
+    #[test]
+    fn calendar_name_cannot_inject_markup() {
+        let html = fragment("<img src=x onerror=alert(1)>", None);
+        assert!(
+            !html.contains("<img"),
+            "raw name reached the fragment: {html}"
+        );
+        assert!(
+            html.contains("&lt;img src=x onerror=alert(1)&gt;"),
+            "escaped name missing: {html}"
+        );
+    }
+
+    #[test]
+    fn calendar_color_cannot_break_out_of_the_style_attribute() {
+        let html = fragment("Team", Some("\"></span><script>alert(1)</script>"));
+        assert!(
+            !html.contains("<script"),
+            "raw color reached the fragment: {html}"
+        );
+        assert!(
+            html.contains("background: #3b82f6;"),
+            "unsafe color was not replaced by the default: {html}"
+        );
+    }
+
+    #[test]
+    fn valid_hex_colors_are_kept_and_bad_ones_refused() {
+        assert_eq!(safe_calendar_color(Some("#A1B2C3")), "#A1B2C3");
+        assert_eq!(safe_calendar_color(Some("#abc")), "#abc");
+        assert_eq!(safe_calendar_color(Some("#12345678")), "#12345678");
+        assert_eq!(safe_calendar_color(Some("red")), DEFAULT_CALENDAR_COLOR);
+        assert_eq!(
+            safe_calendar_color(Some("red;background:url(x)")),
+            DEFAULT_CALENDAR_COLOR
+        );
+        assert_eq!(safe_calendar_color(None), DEFAULT_CALENDAR_COLOR);
+        assert!(!valid_hex_color("#12345"));
+        assert!(!valid_hex_color(" #123456"));
+    }
+
+    #[test]
+    fn a_normal_calendar_still_renders_its_controls() {
+        let html = fragment("Team", Some("#3b82f6"));
+        assert!(html.contains("class=\"calendar-item\""));
+        assert!(html.contains("hx-put=\"/api/calendar/calendars/"));
+        assert!(html.contains("<span class=\"calendar-name\">Team</span>"));
+    }
 }
