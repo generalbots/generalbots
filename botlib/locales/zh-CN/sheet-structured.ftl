@@ -5,6 +5,12 @@
 
 sheet-structured-open = 结构化数据与模拟分析
 sheet-structured-local-note = 仅本地 — 保存在此浏览器中，不会保存到工作簿。
+sheet-structured-preview-note = 预览保留在此浏览器中。应用会更改工作簿。
+sheet-structured-apply-failed = 未应用：{error}。预览仍可使用。
+sheet-structured-partial-applied = 已应用 {changed}/{total} 处更改；{error}。请检查剩余的单元格。
+sheet-structured-save-unconfirmed = 工作簿未确认保存
+sheet-structured-save-stale = 自创建此预览以来工作簿已更改
+sheet-structured-save-offline = 工作簿处于离线状态，未接受该编辑
 sheet-structured-close = 关闭
 sheet-structured-cancel = 取消
 sheet-structured-apply = 应用

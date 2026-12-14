@@ -5,6 +5,12 @@
 
 sheet-structured-open = Strukturierte Daten und Szenarien
 sheet-structured-local-note = Nur lokal — in diesem Browser gespeichert, nicht in der Arbeitsmappe.
+sheet-structured-preview-note = Die Vorschau bleibt in diesem Browser. Anwenden ändert die Arbeitsmappe.
+sheet-structured-apply-failed = Nicht angewendet: {error}. Die Vorschau bleibt verfügbar.
+sheet-structured-partial-applied = {changed} von {total} Änderungen angewendet; {error}. Prüfen Sie die verbleibenden Zellen.
+sheet-structured-save-unconfirmed = die Arbeitsmappe hat das Speichern nicht bestätigt
+sheet-structured-save-stale = die Arbeitsmappe hat sich seit dieser Vorschau geändert
+sheet-structured-save-offline = die Arbeitsmappe ist offline und hat die Änderung nicht angenommen
 sheet-structured-close = Schließen
 sheet-structured-cancel = Abbrechen
 sheet-structured-apply = Anwenden

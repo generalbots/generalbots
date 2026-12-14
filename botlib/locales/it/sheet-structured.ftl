@@ -5,6 +5,12 @@
 
 sheet-structured-open = Dati strutturati e cosa-if
 sheet-structured-local-note = Locale solo
+sheet-structured-preview-note = L’anteprima resta in questo browser. Applica modifica la cartella di lavoro.
+sheet-structured-apply-failed = Non applicato: {error}. L’anteprima è ancora disponibile.
+sheet-structured-partial-applied = Applicate {changed} modifiche su {total}; {error}. Controlla le celle rimanenti.
+sheet-structured-save-unconfirmed = la cartella di lavoro non ha confermato il salvataggio
+sheet-structured-save-stale = la cartella di lavoro è cambiata dopo questa anteprima
+sheet-structured-save-offline = la cartella di lavoro è offline e non ha accettato la modifica
 sheet-structured-close = Chiudi
 sheet-structured-cancel = Annulla
 sheet-structured-apply = Applica

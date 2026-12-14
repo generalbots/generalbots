@@ -5,6 +5,12 @@
 
 sheet-structured-open = 構造データとシナリオ
 sheet-structured-local-note = ローカルのみ — このブラウザに保存され、ブックには保存されません。
+sheet-structured-preview-note = プレビューはこのブラウザに残ります。適用するとブックが変更されます。
+sheet-structured-apply-failed = 適用されませんでした: {error}。プレビューは引き続き利用できます。
+sheet-structured-partial-applied = {total} 件中 {changed} 件の変更を適用しました。{error}。残りのセルを確認してください。
+sheet-structured-save-unconfirmed = ブックが保存を確認しませんでした
+sheet-structured-save-stale = このプレビュー作成後にブックが変更されました
+sheet-structured-save-offline = ブックはオフラインで、編集を受け付けませんでした
 sheet-structured-close = 閉じる
 sheet-structured-cancel = キャンセル
 sheet-structured-apply = 適用

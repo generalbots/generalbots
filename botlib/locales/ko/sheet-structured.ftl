@@ -5,6 +5,12 @@
 
 sheet-structured-open = 구조화된 데이터와 시나리오
 sheet-structured-local-note = 로컬 전용 — 이 브라우저에 보관되며 통합 문서에는 저장되지 않습니다.
+sheet-structured-preview-note = 미리보기는 이 브라우저에 유지됩니다. 적용하면 통합 문서가 변경됩니다.
+sheet-structured-apply-failed = 적용되지 않았습니다: {error}. 미리보기는 계속 사용할 수 있습니다.
+sheet-structured-partial-applied = {total}개 변경 중 {changed}개를 적용했습니다. {error}. 나머지 셀을 확인하세요.
+sheet-structured-save-unconfirmed = 통합 문서가 저장을 확인하지 않았습니다
+sheet-structured-save-stale = 이 미리보기를 만든 후 통합 문서가 변경되었습니다
+sheet-structured-save-offline = 통합 문서가 오프라인 상태이며 편집을 수락하지 않았습니다
 sheet-structured-close = 닫기
 sheet-structured-cancel = 취소
 sheet-structured-apply = 적용

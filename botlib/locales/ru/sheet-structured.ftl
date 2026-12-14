@@ -5,6 +5,12 @@
 
 sheet-structured-open = Структурированные данные и в случае
 sheet-structured-local-note = Только местные — в этом браузере, а не в рабочем справочнике.
+sheet-structured-preview-note = Предпросмотр остаётся в этом браузере. Применение изменяет книгу.
+sheet-structured-apply-failed = Не применено: {error}. Предпросмотр по-прежнему доступен.
+sheet-structured-partial-applied = Применено изменений: {changed} из {total}; {error}. Проверьте оставшиеся ячейки.
+sheet-structured-save-unconfirmed = книга не подтвердила сохранение
+sheet-structured-save-stale = книга изменилась после создания этого предпросмотра
+sheet-structured-save-offline = книга не в сети и не приняла изменение
 sheet-structured-close = Закрыть
 sheet-structured-cancel = Отмена
 sheet-structured-apply = Применить

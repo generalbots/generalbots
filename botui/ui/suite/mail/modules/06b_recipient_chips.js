@@ -17,9 +17,7 @@
     }
 
     function config(field) {
-        for (var i = 0; i < FIELDS.length; i += 1) {
-            if (FIELDS[i].field === field) return FIELDS[i];
-        }
+        for (var i = 0; i < FIELDS.length; i += 1) if (FIELDS[i].field === field) return FIELDS[i];
         return FIELDS[0];
     }
 
@@ -72,6 +70,15 @@
         host.setAttribute("aria-label", mailT(cfg.label, cfg.fallback));
         if (input.parentNode) input.parentNode.insertBefore(host, input);
         return host;
+    }
+
+    /* #3817 — a restored Cc/Bcc chip lives in the collapsed `.cc-bcc` row, so
+     * the address stayed in the payload while nothing was visible. A field
+     * holding chips always reveals its row; the payload then matches it. */
+    function revealRow(field) {
+        var node = document.getElementById(config(field).hostId);
+        while (node && (" " + String(node.className || "") + " ").indexOf(" cc-bcc ") < 0) node = node.parentNode;
+        if (node && node.style && node.style.display === "none") node.style.display = "flex";
     }
 
     function has(field, email) {
@@ -147,6 +154,7 @@
         state[field].forEach(function (chip) {
             host.appendChild(chipNode(field, chip));
         });
+        if (state[field].length) revealRow(field);
         var input = inputFor(field);
         if (input) {
             if (state[field].some(function (chip) { return !chip.valid; })) {
@@ -368,21 +376,14 @@
     }
 
     function init() {
-        FIELDS.forEach(function (cfg) {
-            ensureHost(cfg.field);
-            bindInput(cfg.field);
-            render(cfg.field);
-        });
+        FIELDS.forEach(function (cfg) { ensureHost(cfg.field); bindInput(cfg.field); render(cfg.field); });
     }
 
     function reset() {
         state = { to: [], cc: [], bcc: [] };
         FIELDS.forEach(function (cfg) {
             var input = inputFor(cfg.field);
-            if (input) {
-                input.value = "";
-                input.removeAttribute("aria-invalid");
-            }
+            if (input) { input.value = ""; input.removeAttribute("aria-invalid"); }
             render(cfg.field);
         });
         status(null, "");
@@ -391,9 +392,7 @@
     function setValues(values) {
         reset();
         ["to", "cc", "bcc"].forEach(function (field) {
-            splitTokens(values && values[field] || "").forEach(function (token) {
-                addChip(field, token);
-            });
+            splitTokens(values && values[field] || "").forEach(function (token) { addChip(field, token); });
             render(field);
         });
     }
@@ -401,9 +400,7 @@
     function valueFor(field) {
         return state[field]
             .filter(function (chip) { return chip.valid; })
-            .map(function (chip) {
-                return chip.name ? chip.name + " <" + chip.email + ">" : chip.email;
-            })
+            .map(function (chip) { return chip.name ? chip.name + " <" + chip.email + ">" : chip.email; })
             .join(", ");
     }
 

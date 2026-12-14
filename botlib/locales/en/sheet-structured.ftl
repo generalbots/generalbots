@@ -5,6 +5,12 @@
 
 sheet-structured-open = Structured data & what-if
 sheet-structured-local-note = Local only — kept in this browser, not saved to the workbook.
+sheet-structured-preview-note = Preview stays in this browser. Apply changes the workbook.
+sheet-structured-apply-failed = Not applied: {error}. The preview is still available.
+sheet-structured-partial-applied = Applied {changed} of {total} changes; {error}. Review the remaining cells.
+sheet-structured-save-unconfirmed = the workbook did not confirm the save
+sheet-structured-save-stale = the workbook changed since this preview was built
+sheet-structured-save-offline = the workbook is offline and did not accept the edit
 sheet-structured-close = Close
 sheet-structured-cancel = Cancel
 sheet-structured-apply = Apply

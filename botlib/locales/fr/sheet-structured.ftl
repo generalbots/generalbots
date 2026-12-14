@@ -5,6 +5,12 @@
 
 sheet-structured-open = Données structurées et simulations
 sheet-structured-local-note = Local uniquement — conservé dans ce navigateur, non enregistré dans le classeur.
+sheet-structured-preview-note = L’aperçu reste dans ce navigateur. Appliquer modifie le classeur.
+sheet-structured-apply-failed = Non appliqué : {error}. L’aperçu reste disponible.
+sheet-structured-partial-applied = {changed} modification(s) sur {total} appliquée(s) ; {error}. Vérifiez les cellules restantes.
+sheet-structured-save-unconfirmed = le classeur n’a pas confirmé l’enregistrement
+sheet-structured-save-stale = le classeur a changé depuis la création de cet aperçu
+sheet-structured-save-offline = le classeur est hors ligne et n’a pas accepté la modification
 sheet-structured-close = Fermer
 sheet-structured-cancel = Annuler
 sheet-structured-apply = Appliquer

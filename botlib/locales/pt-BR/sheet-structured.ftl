@@ -5,6 +5,12 @@
 
 sheet-structured-open = Dados estruturados e simulações
 sheet-structured-local-note = Apenas local — mantido neste navegador, não salvo na planilha.
+sheet-structured-preview-note = A simulação fica neste navegador. Aplicar altera a planilha.
+sheet-structured-apply-failed = Não aplicado: {error}. A prévia continua disponível.
+sheet-structured-partial-applied = Aplicadas {changed} de {total} alterações; {error}. Revise as células restantes.
+sheet-structured-save-unconfirmed = a planilha não confirmou o salvamento
+sheet-structured-save-stale = a planilha mudou desde que esta prévia foi criada
+sheet-structured-save-offline = a planilha está offline e não aceitou a edição
 sheet-structured-close = Fechar
 sheet-structured-cancel = Cancelar
 sheet-structured-apply = Aplicar

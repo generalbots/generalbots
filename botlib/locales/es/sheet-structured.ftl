@@ -5,6 +5,12 @@
 
 sheet-structured-open = Datos estructurados y escenarios
 sheet-structured-local-note = Solo local — se conserva en este navegador, no se guarda en el libro.
+sheet-structured-preview-note = La simulación permanece en este navegador. Aplicar cambia el libro.
+sheet-structured-apply-failed = No aplicado: {error}. La vista previa sigue disponible.
+sheet-structured-partial-applied = Aplicados {changed} de {total} cambios; {error}. Revisa las celdas restantes.
+sheet-structured-save-unconfirmed = el libro no confirmó el guardado
+sheet-structured-save-stale = el libro cambió desde que se creó esta vista previa
+sheet-structured-save-offline = el libro está sin conexión y no aceptó la edición
 sheet-structured-close = Cerrar
 sheet-structured-cancel = Cancelar
 sheet-structured-apply = Aplicar
