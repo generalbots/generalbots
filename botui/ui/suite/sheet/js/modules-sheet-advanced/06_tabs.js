@@ -144,20 +144,85 @@
     });
   }
 
-  function deleteWorksheetClient(i) {
+  // #3793 — one worksheet deletion at a time. The × only opens the
+  // confirmation; the delete request is sent after an explicit confirm, and
+  // the gate stays closed until success/failure settles so a second click
+  // cannot dispatch a second request.
+  let deleteInFlight = null;
+
+  function worksheetTarget(sheet, i) {
+    if (!sheet || !sheet.worksheets || !sheet.worksheets[i]) return null;
+    return {
+      instance: sheet,
+      id: sheet.id,
+      index: i,
+      name: sheet.worksheets[i].name,
+      worksheet: sheet.worksheets[i],
+    };
+  }
+
+  // The server deletes by index, so a reorder or a workbook switch between
+  // opening the question and confirming must not hit a different worksheet.
+  function isCurrentWorksheet(target) {
+    const sheet = window.__LOADED_SHEET;
+    return !!target && sheet === target.instance &&
+      sheet.id === target.id &&
+      !!sheet.worksheets &&
+      sheet.worksheets[target.index] === target.worksheet;
+  }
+
+  async function deleteWorksheetClient(i) {
+    if (deleteInFlight) return;
     const sheet = window.__LOADED_SHEET;
     if (!sheet || !sheet.worksheets || sheet.worksheets.length <= 1) return;
-    if (!(window.GBModal||{confirm:confirm}).confirm(t("sheet-tab-confirm-delete", "Delete worksheet {name}?", { name: sheet.worksheets[i].name }))) return;
-    api().deleteWorksheet(i).then(function () {
-      shiftAnchors("deleteSpace", i);
-      reloadSheetAfterMutation().then(function (fresh) {
-        const current = fresh || window.__LOADED_SHEET;
-        if (!current || !current.worksheets || !current.worksheets.length) return;
-        if (wsIndex() >= current.worksheets.length) {
-          switchWorksheetClient(current.worksheets.length - 1);
-        }
-      });
-    });
+    const target = worksheetTarget(sheet, i);
+    if (!target) return;
+    deleteInFlight = target;
+
+    const message = t("sheet-tab-confirm-delete", "Delete worksheet {name}?", { name: target.name });
+    let confirmed = false;
+    try {
+      if (window.GBModal && typeof window.GBModal.confirm === "function") {
+        confirmed = (await window.GBModal.confirm(message, {
+          title: t("sheet-tab-delete", "Delete worksheet"),
+          confirmLabel: t("sheet-tab-delete", "Delete worksheet"),
+          cancelLabel: t("modal-cancel", "Cancel"),
+          destructive: true,
+        })) === true;
+      } else if (typeof window.confirm === "function") {
+        confirmed = window.confirm(message) === true;
+      }
+    } catch (_) {
+      confirmed = false;
+    }
+
+    if (!confirmed) {
+      if (deleteInFlight === target) deleteInFlight = null;
+      return;
+    }
+    if (!isCurrentWorksheet(target)) {
+      if (deleteInFlight === target) deleteInFlight = null;
+      renderTabBar();
+      return;
+    }
+    try {
+      const result = await api().deleteWorksheet(target.index, target.instance);
+      if (!result || result.ok !== true) {
+        renderTabBar();
+        return;
+      }
+      shiftAnchors("deleteSpace", target.index);
+      const fresh = await reloadSheetAfterMutation();
+      const current = fresh || window.__LOADED_SHEET;
+      if (!current || !current.worksheets || !current.worksheets.length) return;
+      if (wsIndex() >= current.worksheets.length) {
+        switchWorksheetClient(current.worksheets.length - 1);
+      }
+    } catch (_) {
+      renderTabBar();
+    } finally {
+      if (deleteInFlight === target) deleteInFlight = null;
+    }
   }
 
   function renameWorksheetClient(i) {

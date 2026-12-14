@@ -189,7 +189,21 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: sheetIdFor(ctx), index: index })
-      }).then(function (r) { return r.text(); });
+      }).then(function (r) {
+        return r.text().then(function (text) {
+          if (r.ok) return { ok: true, status: r.status, text: text };
+          var error = "";
+          try {
+            var body = JSON.parse(text);
+            if (body && typeof body.error === "string") error = body.error;
+          } catch (_) {
+            error = "";
+          }
+          return { ok: false, status: r.status, error: error, text: text };
+        });
+      }).catch(function (e) {
+        return { ok: false, offline: true, status: 0, error: e && e.message ? e.message : "" };
+      });
     },
 
     renameWorksheet: function (index, name, ctx) {
