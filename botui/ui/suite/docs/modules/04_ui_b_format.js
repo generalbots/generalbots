@@ -219,6 +219,20 @@ function bindFormatToolbar(host) {
     }
     scope.addEventListener("keyup", docsSyncFormatState);
     scope.addEventListener("mouseup", docsSyncFormatState);
+    // #3675 — the toolbar advertises Ctrl+B / Ctrl+I / Ctrl+U; handle them
+    // directly so the command works even when the browser does not map the
+    // native contenteditable shortcut.
+    scope.addEventListener("keydown", function (event) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (!event.target || event.target.isContentEditable !== true) return;
+      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { editor: true })) return;
+      var key = String(event.key || "").toLowerCase();
+      var command = key === "b" ? "bold" : key === "i" ? "italic" : key === "u" ? "underline" : "";
+      if (!command) return;
+      event.preventDefault();
+      event.stopPropagation();
+      docsFormat(command);
+    });
   }
   document.addEventListener("selectionchange", function () {
     var article = getActiveArticle();

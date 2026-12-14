@@ -624,3 +624,16 @@ mail-tracking-prefs-saved = 알림 설정을 저장했습니다.
 mail-tracking-prefs-failed = 알림 설정을 저장하지 못했습니다.
 mail-count-selected = { $count }개 선택됨
 mail-search-results = “{ $query }” 결과 { $count }개
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = 파일 첨부
+mail-command-bold = 굵게
+mail-command-italic = 기울임꼴
+mail-command-underline = 밑줄
+mail-command-bulleted-list = 글머리 기호 목록
+mail-command-numbered-list = 번호 매기기 목록
+mail-command-insert-link = 링크 삽입
+mail-command-insert-image = 이미지 삽입
+mail-command-insert-template = 템플릿 삽입
+mail-command-insert-signature = 서명 삽입
+mail-placeholder-email = you@example.com

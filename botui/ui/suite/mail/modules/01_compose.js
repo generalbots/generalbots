@@ -107,6 +107,24 @@
     }
   }
 
+  // #3675 — the compose toolbar advertises Ctrl+B / Ctrl+I / Ctrl+U; bind the
+  // same commands so the aria-keyshortcuts are truthful.
+  if (!window.__gbMailFormatKeysBound) {
+    window.__gbMailFormatKeysBound = true;
+    document.addEventListener("keydown", function (event) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      var body = document.getElementById("compose-body");
+      if (!body || !(event.target === body || body.contains(event.target))) return;
+      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { dialog: true, editor: true })) return;
+      var key = String(event.key || "").toLowerCase();
+      var command = key === "b" ? "bold" : key === "i" ? "italic" : key === "u" ? "underline" : "";
+      if (!command) return;
+      event.preventDefault();
+      event.stopPropagation();
+      formatText(command);
+    });
+  }
+
 
   function mailT(key, fallback, params) {
     return typeof window.gbT === "function"

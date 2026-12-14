@@ -624,3 +624,16 @@ mail-tracking-prefs-saved = 通知設定を保存しました。
 mail-tracking-prefs-failed = 通知設定を保存できませんでした。
 mail-count-selected = { $count } 件選択中
 mail-search-results = 「{ $query }」の結果 { $count } 件
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = ファイルを添付
+mail-command-bold = 太字
+mail-command-italic = 斜体
+mail-command-underline = 下線
+mail-command-bulleted-list = 箇条書き
+mail-command-numbered-list = 番号付きリスト
+mail-command-insert-link = リンクを挿入
+mail-command-insert-image = 画像を挿入
+mail-command-insert-template = テンプレートを挿入
+mail-command-insert-signature = 署名を挿入
+mail-placeholder-email = you@example.com

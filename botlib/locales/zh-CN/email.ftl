@@ -624,3 +624,16 @@ mail-tracking-prefs-saved = 通知设置已保存。
 mail-tracking-prefs-failed = 通知设置未保存。
 mail-count-selected = { $count } 项已选择
 mail-search-results = “{ $query }”的 { $count } 条结果
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = 附加文件
+mail-command-bold = 加粗
+mail-command-italic = 斜体
+mail-command-underline = 下划线
+mail-command-bulleted-list = 项目符号列表
+mail-command-numbered-list = 编号列表
+mail-command-insert-link = 插入链接
+mail-command-insert-image = 插入图片
+mail-command-insert-template = 插入模板
+mail-command-insert-signature = 插入签名
+mail-placeholder-email = you@example.com

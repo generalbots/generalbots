@@ -46,9 +46,11 @@
     article.dataset.gbHistBound = "1";
     article.addEventListener("keydown", function (e) {
       var mod = e.ctrlKey || e.metaKey;
-      if (!mod || e.key.toLowerCase() !== "z") return;
+      if (!mod) return;
+      var key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
       e.preventDefault();
-      walk(e.shiftKey ? "redo" : "undo");
+      walk(key === "y" || e.shiftKey ? "redo" : "undo");
     });
   }
 

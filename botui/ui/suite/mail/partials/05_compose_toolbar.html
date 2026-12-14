@@ -2,10 +2,12 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.bold"
+                    aria-keyshortcuts="Control+B"
                     title="Bold"
                     aria-label="Bold"
-                    data-i18n-title="paper-bold"
-                    data-i18n-aria-label="paper-bold"
+                    data-i18n-title="mail-command-bold"
+                    data-i18n-aria-label="mail-command-bold"
                     onclick="formatText('bold')"
                 >
                     <b>B</b>
@@ -13,10 +15,12 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.italic"
+                    aria-keyshortcuts="Control+I"
                     title="Italic"
                     aria-label="Italic"
-                    data-i18n-title="paper-italic"
-                    data-i18n-aria-label="paper-italic"
+                    data-i18n-title="mail-command-italic"
+                    data-i18n-aria-label="mail-command-italic"
                     onclick="formatText('italic')"
                 >
                     <i>I</i>
@@ -24,10 +28,12 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.underline"
+                    aria-keyshortcuts="Control+U"
                     title="Underline"
                     aria-label="Underline"
-                    data-i18n-title="paper-underline"
-                    data-i18n-aria-label="paper-underline"
+                    data-i18n-title="mail-command-underline"
+                    data-i18n-aria-label="mail-command-underline"
                     onclick="formatText('underline')"
                 >
                     <u>U</u>
@@ -36,10 +42,11 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.bulleted-list"
                     title="Bullet list"
                     aria-label="Bullet list"
-                    data-i18n-title="paper-bullet-list"
-                    data-i18n-aria-label="paper-bullet-list"
+                    data-i18n-title="mail-command-bulleted-list"
+                    data-i18n-aria-label="mail-command-bulleted-list"
                     onclick="formatText('insertUnorderedList')"
                 >
                     <svg
@@ -61,10 +68,11 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.numbered-list"
                     title="Numbered list"
                     aria-label="Numbered list"
-                    data-i18n-title="paper-numbered-list"
-                    data-i18n-aria-label="paper-numbered-list"
+                    data-i18n-title="mail-command-numbered-list"
+                    data-i18n-aria-label="mail-command-numbered-list"
                     onclick="formatText('insertOrderedList')"
                 >
                     <svg
@@ -87,10 +95,11 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.attach"
                     title="Attach file"
                     aria-label="Attach file"
-                    data-i18n-title="chat-attach"
-                    data-i18n-aria-label="chat-attach"
+                    data-i18n-title="mail-command-attach"
+                    data-i18n-aria-label="mail-command-attach"
                     onclick="attachFile()"
                 >
                     <svg
@@ -109,10 +118,11 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.insert-link"
                     title="Insert link"
                     aria-label="Insert link"
-                    data-i18n-title="paper-insert-link"
-                    data-i18n-aria-label="paper-insert-link"
+                    data-i18n-title="mail-command-insert-link"
+                    data-i18n-aria-label="mail-command-insert-link"
                     onclick="insertLink()"
                 >
                     <svg
@@ -134,10 +144,11 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.insert-image"
                     title="Insert image"
                     aria-label="Insert image"
-                    data-i18n-title="paper-insert-image"
-                    data-i18n-aria-label="paper-insert-image"
+                    data-i18n-title="mail-command-insert-image"
+                    data-i18n-aria-label="mail-command-insert-image"
                     onclick="insertImage()"
                 >
                     <svg
@@ -164,8 +175,11 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.insert-template"
                     title="Insert template"
                     aria-label="Insert template"
+                    data-i18n-title="mail-command-insert-template"
+                    data-i18n-aria-label="mail-command-insert-template"
                     onclick="showTemplateSelector()"
                 >
                     <svg
@@ -191,8 +205,11 @@
                 <button
                     type="button"
                     class="toolbar-btn"
+                    data-gb-command="mail.insert-signature"
                     title="Insert signature"
                     aria-label="Insert signature"
+                    data-i18n-title="mail-command-insert-signature"
+                    data-i18n-aria-label="mail-command-insert-signature"
                     onclick="insertSignature()"
                 >
                     <svg

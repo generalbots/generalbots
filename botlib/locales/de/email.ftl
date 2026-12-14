@@ -624,3 +624,16 @@ mail-tracking-prefs-saved = Benachrichtigungseinstellungen gespeichert.
 mail-tracking-prefs-failed = Benachrichtigungseinstellungen wurden nicht gespeichert.
 mail-count-selected = { $count } ausgewählt
 mail-search-results = { $count } Ergebnisse für „{ $query }“
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = Datei anhängen
+mail-command-bold = Fett
+mail-command-italic = Kursiv
+mail-command-underline = Unterstrichen
+mail-command-bulleted-list = Aufzählungsliste
+mail-command-numbered-list = Nummerierte Liste
+mail-command-insert-link = Link einfügen
+mail-command-insert-image = Bild einfügen
+mail-command-insert-template = Vorlage einfügen
+mail-command-insert-signature = Signatur einfügen
+mail-placeholder-email = sie@beispiel.de
