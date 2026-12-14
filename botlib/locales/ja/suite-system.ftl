@@ -30,7 +30,7 @@ about-licenses-loading = ライセンス情報を読み込み中...
 about-licenses-unavailable = このビルドではライセンス情報を利用できません。
 # #2978 — public third-party licensing disclosure
 about-disclosure-title = サードパーティ製ライセンスの開示
-about-disclosure-minio = MinIO は AGPL-3.0 です。発行元は商用ライセンスも販売しています。
+about-disclosure-otterio = OtterIO は Apache-2.0 です。Drive はセルフホスト型オブジェクトストアとして OtterIO を使用します。
 about-disclosure-others = Zitadel は AGPL-3.0-only です。発行元は商用ライセンスのオプションも提供しています。
 about-disclosure-signing = サードパーティ製のバイナリは、当社が署名しなくても署名済みアプリケーションに組み込むことができます。当社の場合がこれに該当します。
 about-modular = モジュール設計

@@ -30,7 +30,7 @@ about-licenses-loading = Cargando registro de licencias...
 about-licenses-unavailable = El registro de licencias no está disponible en esta versión.
 # #2978 — public third-party licensing disclosure
 about-disclosure-title = Divulgación de licencias de terceros
-about-disclosure-minio = MinIO es AGPL-3.0; su editor también vende una licencia comercial.
+about-disclosure-otterio = OtterIO es Apache-2.0; Drive lo usa como almacén de objetos autoalojado.
 about-disclosure-others = Zitadel es AGPL-3.0-only; su editor también ofrece opciones de licenciación comercial.
 about-disclosure-signing = Los binarios de terceros pueden incluirse en la aplicación firmada sin que los firmemos nosotros; ese es nuestro caso.
 about-modular = Diseño modular

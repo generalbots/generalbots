@@ -633,13 +633,9 @@ declared in the application. This section is that public declaration. It
 contains no contract terms or confidential information, and it is shown in
 Settings > About in the app.
 
-- **MinIO is AGPL-3.0, and its publisher also sells a commercial license.** This
-  edition embedded `minio.exe` (RELEASE.2025-10-15T17-29-55Z) and `mc.exe`
-  (RELEASE.2025-08-13T08-35-41Z) in earlier releases; both were recorded here as
-  AGPL-3.0-or-later before the file store moved to OtterIO and OC (Apache-2.0,
-  section 1). The declaration is made because the signing terms do not say how
-  a third-party binary embedded in the application is treated: disclosing it is
-  safer than omitting it.
+- **OtterIO is Apache-2.0.** Drive's object store is OtterIO, forked from the
+  last Apache-2.0 baseline of the upstream store (sections 1 and 4). No AGPL
+  object-store binary is bundled in this edition.
 - **Zitadel** is the other bundled component with the same pattern:
   AGPL-3.0-only, and its publisher's `LICENSING.md` (shipped as
   `licenses/zitadel-LICENSING.md`) says to contact it to discuss commercial
@@ -657,6 +653,6 @@ This is disclosure, not legal advice. The full component record is in section 4.
 
 ### NOTICE D — signing disclosure / divulgação para assinatura
 
-pt-BR: "A MinIO é AGPL-3.0 e sua editora também vende uma licença comercial. O Zitadel é AGPL-3.0-only e sua editora oferece opções de licenciamento comercial. Binários de terceiros podem ser incorporados ao aplicativo assinado sem serem assinados por nós — é o nosso caso. Esta é uma declaração pública, não um parecer jurídico."
+pt-BR: "A OtterIO é Apache-2.0. O Zitadel é AGPL-3.0-only e sua editora oferece opções de licenciamento comercial. Binários de terceiros podem ser incorporados ao aplicativo assinado sem serem assinados por nós — é o nosso caso. Esta é uma declaração pública, não um parecer jurídico."
 
-en: "MinIO is AGPL-3.0 and its publisher also sells a commercial license. Zitadel is AGPL-3.0-only and its publisher offers commercial licensing options. Third-party binaries may be embedded in the signed application without being signed by us — that is our case. This is a public disclosure, not legal advice."
+en: "OtterIO is Apache-2.0. Zitadel is AGPL-3.0-only and its publisher offers commercial licensing options. Third-party binaries may be embedded in the signed application without being signed by us — that is our case. This is a public disclosure, not legal advice."

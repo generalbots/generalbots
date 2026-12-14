@@ -30,7 +30,7 @@ about-licenses-loading = 라이선스 기록을 불러오는 중...
 about-licenses-unavailable = 이 빌드에서는 라이선스 기록을 사용할 수 없습니다.
 # #2978 — public third-party licensing disclosure
 about-disclosure-title = 타사 라이선스 공개
-about-disclosure-minio = MinIO는 AGPL-3.0이며, 게시자는 상업용 라이선스도 판매합니다.
+about-disclosure-otterio = OtterIO는 Apache-2.0이며, Drive는 셀프 호스팅 객체 저장소로 OtterIO를 사용합니다.
 about-disclosure-others = Zitadel은 AGPL-3.0-only이며, 게시자는 상업용 라이선스 옵션도 제공합니다.
 about-disclosure-signing = 타사 바이너리는 당사가 서명하지 않고도 서명된 애플리케이션에 포함될 수 있습니다. 당사의 경우가 그렇습니다.
 about-modular = 모듈식 설계

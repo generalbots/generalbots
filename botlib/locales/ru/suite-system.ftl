@@ -30,7 +30,7 @@ about-licenses-loading = Загрузка данных о лицензии...
 about-licenses-unavailable = В этом здании нет данных о лицензии.
 # #2978 — public third-party licensing disclosure
 about-disclosure-title = Раскрытие лицензий третьих сторон
-about-disclosure-minio = MinIO распространяется по лицензии AGPL-3.0; его издатель также продаёт коммерческую лицензию.
+about-disclosure-otterio = OtterIO распространяется по лицензии Apache-2.0; Drive использует его как локальное хранилище объектов.
 about-disclosure-others = Zitadel распространяется по лицензии AGPL-3.0-only; его издатель также предлагает варианты коммерческого лицензирования.
 about-disclosure-signing = Сторонние двоичные файлы могут быть включены в подписанное приложение без нашей подписи — именно наш случай.
 about-modular = Модульная конструкция

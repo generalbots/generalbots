@@ -6,10 +6,15 @@
   var state = { licenseRecord: "", licenses: [], trigger: null, loaded: false };
 
   function t(key, fallback, params) {
-    var value = window.gbT ? window.gbT(key, fallback) : fallback;
+    var value = typeof window.gbT === 'function'
+      ? window.gbT(key, fallback, params)
+      : fallback;
     if (!params) return value;
     Object.keys(params).forEach(function (name) {
-      value = value.split("{" + name + "}").join(String(params[name]));
+      value = String(value).replace(
+        new RegExp('\\{\\s*\\$?' + name + '\\s*\\}', 'g'),
+        String(params[name])
+      );
     });
     return value;
   }

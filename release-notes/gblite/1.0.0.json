@@ -894,16 +894,16 @@
             },
             {
               "t": {
-                "pt": "Dois componentes serão substituídos: o Redis para Windows, de 2016, e o MinIO (armazenamento do Drive), que tem licença AGPL e foi arquivado.",
-                "en": "Two components will be replaced: Redis for Windows, from 2016, and MinIO (Drive storage), which is AGPL-licensed and has been archived.",
-                "es": "Se sustituirán dos componentes: Redis para Windows, de 2016, y MinIO (almacenamiento de Drive), que tiene licencia AGPL y fue archivado.",
-                "fr": "Deux composants seront remplacés : Redis pour Windows, datant de 2016, et MinIO (stockage de Drive), sous licence AGPL et archivé.",
-                "de": "Zwei Komponenten werden ersetzt: Redis für Windows aus dem Jahr 2016 und MinIO (Speicher für Drive), das unter AGPL steht und archiviert wurde.",
-                "ja": "2 つのコンポーネントを置き換える予定です。2016 年の Redis for Windows と、AGPL ライセンスでアーカイブ済みの MinIO（Drive のストレージ）です。",
-                "zh-cn": "两个组件将被替换：2016 年的 Redis for Windows，以及采用 AGPL 许可且已归档的 MinIO（Drive 存储）。",
-                "it": "Due componenti saranno sostituiti: Redis per Windows, del 2016, e MinIO (archiviazione di Drive), con licenza AGPL e ormai archiviato.",
-                "ko": "두 구성 요소가 교체될 예정입니다. 2016년의 Redis for Windows와, AGPL 라이선스이며 보관 처리된 MinIO(Drive 스토리지)입니다.",
-                "ru": "Два компонента будут заменены: Redis для Windows 2016 года и MinIO (хранилище Drive) с лицензией AGPL, который переведён в архив."
+                "pt": "Dois componentes foram substituídos: o Redis para Windows, de 2016, e o armazenamento do Drive, agora OtterIO (Apache-2.0).",
+                "en": "Two components were replaced: Redis for Windows, from 2016, and the Drive storage, now OtterIO (Apache-2.0).",
+                "es": "Se sustituyeron dos componentes: Redis para Windows, de 2016, y el almacenamiento de Drive, ahora OtterIO (Apache-2.0).",
+                "fr": "Deux composants ont été remplacés : Redis pour Windows, de 2016, et le stockage de Drive, désormais OtterIO (Apache-2.0).",
+                "de": "Zwei Komponenten wurden ersetzt: Redis für Windows aus dem Jahr 2016 und der Drive-Speicher, jetzt OtterIO (Apache-2.0).",
+                "ja": "2 つのコンポーネントを置き換えました。2016 年の Redis for Windows と、OtterIO（Apache-2.0）になった Drive ストレージです。",
+                "zh-cn": "两个组件已被替换：2016 年的 Redis for Windows，以及现已采用 OtterIO（Apache-2.0）的 Drive 存储。",
+                "it": "Due componenti sono stati sostituiti: Redis per Windows, del 2016, e l'archiviazione di Drive, ora OtterIO (Apache-2.0).",
+                "ko": "두 구성 요소가 교체되었습니다. 2016년의 Redis for Windows와, 이제 OtterIO(Apache-2.0)인 Drive 스토리지입니다.",
+                "ru": "Два компонента были заменены: Redis для Windows 2016 года и хранилище Drive, теперь OtterIO (Apache-2.0)."
               }
             }
           ]

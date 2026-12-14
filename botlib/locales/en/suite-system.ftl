@@ -30,7 +30,7 @@ about-licenses-loading = Loading license record...
 about-licenses-unavailable = The license record is not available in this build.
 # #2978 — public third-party licensing disclosure
 about-disclosure-title = Third-party licensing disclosure
-about-disclosure-minio = MinIO is AGPL-3.0; its publisher also sells a commercial license.
+about-disclosure-otterio = OtterIO is Apache-2.0; Drive runs on it as the self-hosted object store.
 about-disclosure-others = Zitadel is AGPL-3.0-only; its publisher also offers commercial licensing options.
 about-disclosure-signing = Third-party binaries may be embedded in the signed application without being signed by us — that is our case.
 about-modular = Modular Design
