@@ -127,6 +127,10 @@ timer-ready-hint = 准备好后请点击“开始”。
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 科学
+calculator-mode-standard = 标准
+calculator-mode-convert = 换算
+calculator-more-functions = 更多
+calculator-fewer-functions = 收起
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = 应用程序
@@ -799,6 +803,8 @@ kyc-action-submit-signature = 提交签名
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = 正在获取证书数据
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = 续订证书

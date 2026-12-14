@@ -121,17 +121,22 @@
 }
 
 .gb-calc-standard {
-  grid-template-columns: repeat(5, 1fr);
-  grid-auto-rows: minmax(40px, 1fr);
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(44px, 1fr);
 }
 
+/* #3679 — scientific mode owns the full keypad. The rows keep a 44px touch
+   target and can scroll only if the user shrinks the window below them. */
 .gb-calc-sci {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   grid-template-columns: repeat(5, 1fr);
-  grid-auto-rows: 34px;
+  grid-auto-rows: minmax(44px, auto);
 }
 
 .gb-calc-key {
+  min-height: 44px;
   border: 1px solid var(--id-line);
   background: var(--id-surface-solid);
   color: var(--id-ink);
@@ -153,6 +158,11 @@
 .gb-calc-key.op { color: var(--id-accent-text); }
 .gb-calc-key.fn { font-size: var(--id-text-xs); }
 .gb-calc-key.warn:hover { background: var(--id-danger-soft); color: var(--id-danger-text); }
+
+/* #3679 — secondary scientific functions stay collapsed so the entry row is
+   visible at the configured window height; the toolbar toggle expands them. */
+.gb-calc-sci .gb-calc-key-more { display: none; }
+.gb-calc-sci.is-expanded .gb-calc-key-more { display: block; }
 
 .gb-calc-key.equals {
   background: var(--id-accent);

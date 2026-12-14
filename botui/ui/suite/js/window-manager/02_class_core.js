@@ -92,6 +92,7 @@ class WindowManager {
       isMaximized: false,
       isFullscreen: false,
       previousState: null,
+      floatingState: null,
       openedAt: Date.now(),
       dirty: false,
       dirtyReason: null,
@@ -137,6 +138,11 @@ class WindowManager {
       chat: "chat",
     };
     windowEl.dataset.windowLayout = APP_LAYOUT[id] || (opts.tool ? "tool" : "app");
+    // #3669 — the window carries the recorded transport, so app actions and
+    // diagnostics read the contract instead of probing the rendered body.
+    const transport = typeof WM.appTransportOf === "function" ? WM.appTransportOf(id) : "unknown";
+    windowEl.dataset.windowTransport = transport;
+    windowEl.setAttribute("data-gb-window-transport", transport);
 
     if (this.useGlassWindows) {
       windowEl.className = "window-element-glass";
@@ -172,7 +178,7 @@ class WindowManager {
       chat: { width: 1080, height: 800 },
       timer: { width: 360, height: 300 },
       timeclock: { width: 400, height: 320 },
-      calculator: { width: 320, height: 420 },
+      calculator: { width: 380, height: 560 },
       clock: { width: 360, height: 300 },
       notepad: { width: 420, height: 320 },
       settings: { width: 1000, height: 720 },

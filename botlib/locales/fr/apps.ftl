@@ -127,6 +127,10 @@ timer-ready-hint = Appuyez sur Démarrer lorsque vous êtes prêt.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Scientifique
+calculator-mode-standard = Standard
+calculator-mode-convert = Convertir
+calculator-more-functions = Plus
+calculator-fewer-functions = Moins
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = Application
@@ -799,6 +803,8 @@ kyc-action-submit-signature = Soumettre la signature
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = Récupération des données du certificat
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = Renouveler le certificat

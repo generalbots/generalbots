@@ -127,6 +127,10 @@ timer-ready-hint = Нажмите «Старт», когда будете гот
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Научные
+calculator-mode-standard = Обычный
+calculator-mode-convert = Конвертация
+calculator-more-functions = Ещё
+calculator-fewer-functions = Скрыть
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = Применение
@@ -799,6 +803,8 @@ kyc-action-submit-signature = Подписать
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = Занесение данных сертификата
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = Обновление сертификата

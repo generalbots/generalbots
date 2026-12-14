@@ -127,6 +127,10 @@ timer-ready-hint = 준비되면 시작을 누르세요.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 공학용
+calculator-mode-standard = 표준
+calculator-mode-convert = 변환
+calculator-more-functions = 더 보기
+calculator-fewer-functions = 접기
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = 애플리케이션
@@ -799,6 +803,8 @@ kyc-action-submit-signature = 서명 제출
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = 인증서 데이터를 가져오는 중
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = 인증서 갱신

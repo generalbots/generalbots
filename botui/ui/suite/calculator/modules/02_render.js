@@ -16,8 +16,9 @@
     return document.getElementById("gb-calc-root");
   }
 
-  function buildPad(el, keys) {
+  function buildPad(el, keys, options) {
     if (!el) return;
+    options = options || {};
     var ariaMap = {
       "÷": "divide", "×": "multiply", "−": "-",
       "⌫": "backspace", "C": "clear", "=": "equals",
@@ -26,12 +27,12 @@
       "xʸ": "power", "sin⁻¹": "inverse sine", "cos⁻¹": "inverse cosine", "tan⁻¹": "inverse tangent",
       "x²": "square", "eˣ": "e to the x", "|x|": "absolute value", "1/x": "reciprocal", "n!": "factorial"
     };
-    el.innerHTML = "";
+    if (!options.append) el.innerHTML = "";
     keys.forEach(function (row) {
       row.forEach(function (key) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "gb-calc-key " + key.cls;
+        btn.className = "gb-calc-key " + key.cls + (options.more ? " gb-calc-key-more" : "");
         btn.textContent = key.label;
         btn.setAttribute("data-key", key.value);
         var lbl = key.label || key.value;
@@ -80,7 +81,9 @@
     var box = root();
     if (!box) return;
     buildPad(box.querySelector("#gb-calc-pad"), app.STANDARD_KEYS);
-    buildPad(box.querySelector("#gb-calc-sci"), app.SCI_KEYS);
+    var sci = box.querySelector("#gb-calc-sci");
+    buildPad(sci, app.SCI_KEYS);
+    buildPad(sci, app.SCI_MORE_KEYS, { append: true, more: true });
   };
 
   app.renderTabs = function () {
@@ -97,9 +100,23 @@
     var sci = box.querySelector("#gb-calc-sci");
     var conv = box.querySelector("#gb-calc-converter");
     var pad = box.querySelector("#gb-calc-pad");
-    if (sci) sci.hidden = !isSci;
+    if (sci) {
+      sci.hidden = !isSci;
+      sci.classList.toggle("is-expanded", isSci && app.state.sciMore);
+    }
     if (conv) conv.hidden = !isConv;
-    if (pad) pad.hidden = isConv;
+    // #3679 — scientific mode owns a complete keypad, so the standard pad is
+    // not stacked underneath it (that used to push 0, . and = out of view).
+    if (pad) pad.hidden = isConv || isSci;
+    var more = box.querySelector("#gb-calc-sci-toggle");
+    if (more) {
+      more.hidden = !isSci;
+      more.setAttribute("aria-expanded", app.state.sciMore ? "true" : "false");
+      more.textContent = app.state.sciMore
+        ? t("calculator-fewer-functions", "Less")
+        : t("calculator-more-functions", "More");
+      more.title = more.textContent;
+    }
   };
 
   app.renderAngle = function () {
@@ -109,7 +126,9 @@
     app.renderModeHint();
   };
 
-  // #3539 — active angle mode and conversion direction stay next to the input.
+  // #3539 — active conversion direction stays next to the input.
+  // #3679 — the angle unit lives in the toolbar button, so repeating it in the
+  // hint rendered the angle twice. Keep the hint for conversion units only.
   app.renderModeHint = function () {
     var box = root();
     var hint = box ? box.querySelector("#gb-calc-modehint") : null;
@@ -121,8 +140,6 @@
       if (from && to && from.value && to.value) {
         parts.push(from.value + " → " + to.value);
       }
-    } else {
-      parts.push(app.state.angle.toUpperCase());
     }
     hint.textContent = parts.join(" · ");
   };

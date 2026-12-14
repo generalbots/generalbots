@@ -18,24 +18,40 @@ window.GBCalc = window.GBCalc || {};
     historyOpen: false,
     lastResult: null,
     selectedHistory: -1,
+    sciMore: false,
   };
 
   function k(value, label, cls) {
     return { value: value, label: label || value, cls: cls || "" };
   }
 
+  // #3679 — the standard pad stays a plain calculator: no scientific
+  // operators such as powers, roots or constants.
   app.STANDARD_KEYS = [
-    [k("C", "C", "warn"), k("⌫", "⌫", "warn"), k("%", "%", "op"), k("/", "÷", "op"), k("^", "xʸ", "op")],
-    [k("7"), k("8"), k("9"), k("*", "×", "op"), k("(", "(", "op")],
-    [k("4"), k("5"), k("6"), k("-", "−", "op"), k(")", ")", "op")],
-    [k("1"), k("2"), k("3"), k("+", "+", "op"), k("sqrt(", "√", "fn")],
-    [k("±", "±"), k("0"), k("."), k("=", "=", "equals"), k("π", "π", "fn")],
+    [k("C", "C", "warn"), k("⌫", "⌫", "warn"), k("%", "%", "op"), k("/", "÷", "op")],
+    [k("7"), k("8"), k("9"), k("*", "×", "op")],
+    [k("4"), k("5"), k("6"), k("-", "−", "op")],
+    [k("1"), k("2"), k("3"), k("+", "+", "op")],
+    [k("±", "±"), k("0"), k("."), k("=", "=", "equals")],
   ];
 
+  // #3679 — scientific mode replaces the standard pad, so it carries the
+  // complete number/entry row itself: 0, the decimal point, backspace and
+  // equals must never disappear when another function row is added.
   app.SCI_KEYS = [
     [k("sin(", "sin", "fn"), k("cos(", "cos", "fn"), k("tan(", "tan", "fn"), k("ln(", "ln", "fn"), k("log(", "log", "fn")],
     [k("asin(", "sin⁻¹", "fn"), k("acos(", "cos⁻¹", "fn"), k("atan(", "tan⁻¹", "fn"), k("sqrt(", "√", "fn"), k("^2", "x²", "fn")],
+    [k("C", "C", "warn"), k("⌫", "⌫", "warn"), k("%", "%", "op"), k("/", "÷", "op"), k("*", "×", "op")],
+    [k("7"), k("8"), k("9"), k("-", "−", "op"), k("+", "+", "op")],
+    [k("4"), k("5"), k("6"), k("±", "±"), k(".")],
+    [k("1"), k("2"), k("3"), k("0"), k("=", "=", "equals")],
+  ];
+
+  // #3679 — secondary functions live in an expandable bank so the entry row
+  // stays visible when the window is only tall enough for the core pad.
+  app.SCI_MORE_KEYS = [
     [k("e", "e", "fn"), k("abs(", "|x|", "fn"), k("exp(", "eˣ", "fn"), k("1/", "1/x", "fn"), k("!", "n!", "fn")],
+    [k("^", "xʸ", "op"), k("(", "(", "op"), k(")", ")", "op"), k("π", "π", "fn")],
   ];
 
   app.CONV_CATEGORIES = {

@@ -269,6 +269,14 @@
       });
     });
 
+    var sciMore = box.querySelector("#gb-calc-sci-toggle");
+    if (sciMore) {
+      sciMore.addEventListener("click", function () {
+        app.state.sciMore = !app.state.sciMore;
+        app.renderTabs();
+      });
+    }
+
     var angle = box.querySelector("#gb-calc-angle");
     if (angle) {
       angle.addEventListener("click", function () {

@@ -127,6 +127,10 @@ timer-ready-hint = 準備ができたら「開始」を押してください。
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 関数電卓
+calculator-mode-standard = 標準
+calculator-mode-convert = 変換
+calculator-more-functions = その他
+calculator-fewer-functions = 閉じる
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = アプリケーション
@@ -799,6 +803,8 @@ kyc-action-submit-signature = 署名を送信
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = 証明書データを取得しています
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = 証明書を更新
