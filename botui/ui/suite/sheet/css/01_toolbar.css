@@ -347,6 +347,22 @@
     background: var(--id-surface-solid);
     outline: none;
 }
+/* #3825 — a command that cannot act still says why instead of closing as if
+   it had done something. */
+.toolbar-overflow-menu .tb-overflow-item[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.65;
+}
+.toolbar-overflow-menu .tb-overflow-item[aria-disabled="true"]:hover,
+.toolbar-overflow-menu .tb-overflow-item[aria-disabled="true"]:focus {
+    background: transparent;
+}
+.toolbar-overflow-menu .tb-overflow-reason {
+    margin-inline-start: auto;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+    white-space: nowrap;
+}
 .toolbar-overflow-menu .tb-overflow-group {
     display: flex;
     flex-wrap: wrap;

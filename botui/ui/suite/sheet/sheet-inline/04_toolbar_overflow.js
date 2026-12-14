@@ -18,23 +18,19 @@
   // "Command" label when an element has no accessible name.
   function isStorageField(el) {
     if (!el || String(el.tagName || "").toLowerCase() !== "input") return false;
-    var type = el.getAttribute("type") || el.type || "text";
-    return String(type).toLowerCase() === "hidden";
+    var type = String(el.getAttribute("type") || el.type || "text").toLowerCase();
+    return type === "hidden";
   }
 
   function isEligible(el) {
-    if (!el) return false;
+    if (!el || el.hidden) return false;
     if (el.classList && el.classList.contains("toolbar-overflow-btn")) return false;
-    if (isStorageField(el)) return false;
-    if (el.hidden) return false;
-    if (el.getAttribute && el.getAttribute("type") === "hidden") return false;
-    return true;
+    return !isStorageField(el) && !(el.getAttribute && el.getAttribute("type") === "hidden");
   }
 
   function labelFor(el) {
     var label = textOf(el.getAttribute("aria-label")) ||
-      textOf(el.getAttribute("title")) ||
-      textOf(el.getAttribute("data-gb-field"));
+      textOf(el.getAttribute("title")) || textOf(el.getAttribute("data-gb-field"));
     if (label) return label;
     if (typeof window.gbT === "function") {
       var keys = [
@@ -64,24 +60,20 @@
     var disabled = el.disabled === true ||
       (el.getAttribute && el.getAttribute("aria-disabled") === "true");
     if (!disabled) return "";
-    var explicit = textOf(el.getAttribute && el.getAttribute("data-disabled-reason"));
-    if (explicit) return explicit;
-    return typeof window.gbT === "function"
-      ? window.gbT("status-unavailable", "Unavailable")
-      : "Unavailable";
+    return textOf(el.getAttribute && el.getAttribute("data-disabled-reason")) ||
+      (typeof window.gbT === "function"
+        ? window.gbT("status-unavailable", "Unavailable")
+        : "Unavailable");
   }
 
   function menuEntries(menu) {
-    return Array.prototype.slice.call(
-      menu.querySelectorAll('.tb-overflow-item[role="menuitem"]')
-    );
+    return Array.prototype.slice.call(menu.querySelectorAll('.tb-overflow-item[role="menuitem"]'));
   }
 
   function focusMenuEntry(menu, index) {
     var entries = menuEntries(menu);
     if (!entries.length) return;
-    var target = entries[(index + entries.length) % entries.length];
-    try { target.focus(); } catch (e) { /* focus is best effort */ }
+    try { entries[(index + entries.length) % entries.length].focus(); } catch (e) { /* focus is best effort */ }
   }
 
   function isTypeControl(el) {
@@ -240,10 +232,16 @@
       ? btn.getBoundingClientRect().width + 8
       : 0;
     var items = menuSources(container).reduce(function (all, source) {
-      return all.concat(actionableElements(source));
-    }, []).filter(function (el) {
-      return !isFullyVisible(container, el, reservedRight);
-    });
+      var candidates = actionableElements(source);
+      if (source !== container) {
+        // The phone format row is display:none, so its rects are all zero.
+        // Those commands are intentionally reachable through this menu.
+        return all.concat(candidates);
+      }
+      return all.concat(candidates.filter(function (el) {
+        return !isFullyVisible(container, el, reservedRight);
+      }));
+    }, []);
     var rendered = 0;
     items.forEach(function (orig) {
       // #3825 — a storage field or an unnamed decoration is not a discoverable
@@ -257,7 +255,9 @@
       entry.className = "tb-overflow-item";
       entry.setAttribute("role", "menuitem");
       entry.tabIndex = -1;
-      entry.setAttribute("data-source-id", orig.id || "");
+      entry.setAttribute("data-source-tag", tag);
+      entry.setAttribute("data-source-id", orig.id || orig.getAttribute("data-gb-color-for") || "");
+      entry.setAttribute("data-command-label", label);
       entry.textContent = label;
       if (reason) {
         entry.setAttribute("aria-disabled", "true");
@@ -338,13 +338,17 @@
     menu.className = "toolbar-overflow-menu";
     menu.hidden = true;
     menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", btn.getAttribute("aria-label"));
     menu.__tbBtn = btn;
     document.body.appendChild(menu);
     container.appendChild(btn);
 
     function update() {
-      var overflow = container.scrollWidth > container.clientWidth + 1 ||
-        menuSources(container).length > 1;
+      var eligible = menuSources(container).some(function (source) {
+        return actionableElements(source).length > 0;
+      });
+      var overflow = eligible && (container.scrollWidth > container.clientWidth + 1 ||
+        menuSources(container).length > 1);
       btn.classList.toggle("visible", overflow);
       if (!overflow) {
         menu.hidden = true;
@@ -367,6 +371,38 @@
       menu.hidden = false;
       positionMenu(menu, btn);
       btn.setAttribute("aria-expanded", "true");
+      focusMenuEntry(menu, 0);
+    });
+
+    menu.addEventListener("keydown", function (ev) {
+      var entries = menuEntries(menu);
+      var current = entries.indexOf(document.activeElement);
+      var next;
+      switch (ev.key) {
+        case "ArrowDown": next = current < 0 ? 0 : current + 1; break;
+        case "ArrowUp": next = current < 0 ? entries.length - 1 : current - 1; break;
+        case "Home": next = 0; break;
+        case "End": next = entries.length - 1; break;
+        case "Escape":
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeTypePanel(menu);
+          menu.hidden = true;
+          btn.setAttribute("aria-expanded", "false");
+          try { btn.focus(); } catch (e) { /* focus is best effort */ }
+          return;
+        case "Tab":
+          menu.hidden = true;
+          btn.setAttribute("aria-expanded", "false");
+          try { btn.focus(); } catch (e) { /* focus is best effort */ }
+          return;
+        default:
+          return;
+      }
+      if (!entries.length) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      focusMenuEntry(menu, next);
     });
 
     container.addEventListener("scroll", function () {
