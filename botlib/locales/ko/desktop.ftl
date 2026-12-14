@@ -425,3 +425,6 @@ selection-pill-dismiss = 선택 해제
 selection-pill-label = 선택됨: { $title }
 selection-opened-chat = 선택 항목을 채팅에 추가했습니다. 봇에는 아무것도 전송되지 않았습니다.
 selection-unavailable = 이 선택을 사용하려면 채팅을 여세요.
+window-switcher-label = 열린 앱
+window-switcher-showing = { $app } 표시 중
+window-switcher-open = { $app } 표시

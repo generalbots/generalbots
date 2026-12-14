@@ -431,3 +431,6 @@ selection-pill-dismiss = Descartar selección
 selection-pill-label = Seleccionado: { $title }
 selection-opened-chat = Selección añadida al chat. No se envió nada al bot.
 selection-unavailable = Abre el chat para usar esta selección.
+window-switcher-label = Aplicaciones abiertas
+window-switcher-showing = Mostrando { $app }
+window-switcher-open = Mostrar { $app }

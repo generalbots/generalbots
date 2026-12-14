@@ -425,3 +425,6 @@ selection-pill-dismiss = 選択を解除
 selection-pill-label = 選択中: { $title }
 selection-opened-chat = 選択内容をチャットに追加しました。ボットには何も送信されていません。
 selection-unavailable = この選択を使うにはチャットを開いてください。
+window-switcher-label = 開いているアプリ
+window-switcher-showing = { $app } を表示中
+window-switcher-open = { $app } を表示

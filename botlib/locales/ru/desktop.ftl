@@ -429,3 +429,6 @@ selection-pill-dismiss = Снять выделение
 selection-pill-label = Выбрано: { $title }
 selection-opened-chat = Выделение добавлено в чат. Боту ничего не отправлено.
 selection-unavailable = Откройте чат, чтобы использовать это выделение.
+window-switcher-label = Открытые приложения
+window-switcher-showing = Показано: { $app }
+window-switcher-open = Показать { $app }

@@ -28,6 +28,7 @@ var CORE = [
   "/suite/js/window-manager/07_status_b_render.js?v=133",
   "/suite/js/window-manager/07_status_c_events.js?v=133",
   "/suite/js/window-manager/08_fullscreen.js?v=1",
+  "/suite/js/window-manager/09_compact_split.js?v=1",
   "/suite/js/window-manager/99_init.js?v=132",
   "/suite/js/widget-registry.js?v=2",
   "/suite/js/widget-renderer.js?v=2",

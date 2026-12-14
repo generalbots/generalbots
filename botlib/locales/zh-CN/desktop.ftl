@@ -425,3 +425,6 @@ selection-pill-dismiss = 取消选择
 selection-pill-label = 已选择：{ $title }
 selection-opened-chat = 已将所选内容添加到聊天。未向机器人发送任何内容。
 selection-unavailable = 打开聊天以使用此选择。
+window-switcher-label = 打开的应用程序
+window-switcher-showing = 正在显示 { $app }
+window-switcher-open = 显示 { $app }
