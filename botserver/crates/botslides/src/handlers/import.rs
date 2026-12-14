@@ -1,7 +1,6 @@
 use crate::auth::SlidesUser;
 use crate::storage::{
-    load_presentation_by_id, load_presentation_pptx, save_presentation_pptx,
-    save_presentation_to_drive, DriveOps,
+    load_presentation_by_id, load_presentation_pptx, DriveOps, PRESENTATION_NOT_FOUND,
 };
 use crate::types::Presentation;
 use crate::utils::{create_default_theme, slides_from_markdown};
@@ -9,12 +8,15 @@ use crate::SlidesState;
 use axum::{extract::State, http::StatusCode, Json};
 use botcore::WorkClass;
 use botdrive::document_import::{DocumentImportKind, ImportGuard};
-use botsecurity_core::error_sanitizer::log_and_sanitize_json;
 use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
 use botsecurity_core::upload_policy::{self, UploadClass};
 use chrono::Utc;
 use std::sync::Arc;
 use uuid::Uuid;
+
+#[path = "import_persist.rs"]
+mod import_persist;
+use import_persist::persist_import;
 
 /// Test-only hostile-file gate inspection used by the offline corpus tests.
 ///
@@ -91,77 +93,6 @@ fn stable_source_id(bucket: &str, path: &str) -> String {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     format!("source-{hash:016x}")
-}
-
-/// Storage failures are infrastructure errors: log the cause server-side and
-/// answer with the shared sanitized envelope, never with the raw Drive error.
-fn storage_rejection(error: &str, context: &str) -> (StatusCode, Json<serde_json::Value>) {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(serde_json::json!({
-            "error": log_and_sanitize_json(&error, context, None)
-        })),
-    )
-}
-
-/// The one persistence gate for every accepted import.
-///
-/// #2927 — the sanitized package used to be written to Drive without writing
-/// the presentation metadata row on some paths (or with the failure only
-/// logged), so `/api/slides/list` stayed empty and no notice reached the
-/// caller. Both the new-deck path and the re-opened-Drive-source path now call
-/// this function. #3576 — on a new deck the package is written first and the
-/// metadata row second; if the row fails, the package is removed so a failed
-/// import leaves nothing behind. A re-opened deck keeps its existing row.
-async fn persist_import<D: DriveOps>(
-    drive: Option<&D>,
-    user_id: &str,
-    presentation: &Presentation,
-    pptx_bytes: Option<&[u8]>,
-    notices: Vec<crate::import_notice::SecurityNotice>,
-    create: bool,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    if let Some(drive) = drive {
-        if create {
-            if let Some(bytes) = pptx_bytes {
-                save_presentation_pptx(drive, user_id, &presentation.id, bytes)
-                    .await
-                    .map_err(|error| {
-                        log::error!("botslides::import: package save failed: {error}");
-                        storage_rejection(&error, "botslides::handlers::import::package")
-                    })?;
-            }
-            if let Err(error) = save_presentation_to_drive(drive, user_id, presentation).await {
-                if pptx_bytes.is_some() {
-                    let path = crate::storage::get_presentation_pptx_path(user_id, &presentation.id);
-                    if let Err(cleanup) = drive.delete_object("gbo", &path).await {
-                        log::warn!("botslides::import: could not remove partial {path}: {cleanup}");
-                    }
-                }
-                log::error!("botslides::import: metadata save failed: {error}");
-                return Err(storage_rejection(
-                    &error,
-                    "botslides::handlers::import::metadata",
-                ));
-            }
-        } else {
-            save_presentation_to_drive(drive, user_id, presentation)
-                .await
-                .map_err(|error| {
-                    log::error!("botslides::import: metadata save failed: {error}");
-                    storage_rejection(&error, "botslides::handlers::import::metadata")
-                })?;
-            if let Some(bytes) = pptx_bytes {
-                save_presentation_pptx(drive, user_id, &presentation.id, bytes)
-                    .await
-                    .map_err(|error| {
-                        log::error!("botslides::import: package save failed: {error}");
-                        storage_rejection(&error, "botslides::handlers::import::package")
-                    })?;
-            }
-        }
-    }
-    crate::import_notice::with_notices(presentation, notices)
 }
 
 pub async fn handle_import_presentation<D: DriveOps>(
@@ -380,47 +311,60 @@ pub async fn handle_import_presentation<D: DriveOps>(
     };
 
     if let (Some(id), Some(drive)) = (source_id.as_ref(), state.drive.as_ref()) {
-        if let Ok(mut existing) = load_presentation_by_id(drive, &user_id, id).await {
-            // Decks imported before the source fields existed have no identity:
-            // record it on re-open so their next save also writes the sibling
-            // .gbslides.pptx (#1710). The save itself happens in
-            // `persist_import`, so a failure is a typed error, not a warning.
-            if existing.source_bucket.is_none() || existing.source_path.is_none() {
-                existing.source_bucket = Some(source_bucket.clone());
-                existing.source_path = Some(source_path.clone());
-            }
-            // #2041 — a deck imported before the original package was kept
-            // (JSON only) gets it on the next open, so its first save already
-            // preserves theme, notes and media. #2522 — never replace an
-            // already sanitized package with the macro-bearing original.
-            let stored_pptx = match pptx_bytes {
-                Some(bytes)
-                    if load_presentation_pptx(drive, &user_id, &existing.id)
-                        .await
-                        .is_none() =>
-                {
-                    Some(bytes)
+        match load_presentation_by_id(drive, &user_id, id).await {
+            Ok(mut existing) => {
+                // Decks imported before the source fields existed have no identity:
+                // record it on re-open so their next save also writes the sibling
+                // .gbslides.pptx (#1710). The save itself happens in
+                // `persist_import`, so a failure is a typed error, not a warning.
+                if existing.source_bucket.is_none() || existing.source_path.is_none() {
+                    existing.source_bucket = Some(source_bucket.clone());
+                    existing.source_path = Some(source_path.clone());
                 }
-                _ => None,
-            };
-            presentation = existing;
-            if let Err(error) = guard.check_time() {
-                log::warn!(
-                    "botslides::import: time budget refused after {} ms: {}",
-                    guard.elapsed_ms(),
-                    error.code()
-                );
-                return Err((error.status_code(), Json(error.json_body())));
+                // #2041 — a deck imported before the original package was kept
+                // (JSON only) gets it on the next open, so its first save already
+                // preserves theme, notes and media. #2522 — never replace an
+                // already sanitized package with the macro-bearing original.
+                let stored_pptx = match pptx_bytes {
+                    Some(bytes)
+                        if load_presentation_pptx(drive, &user_id, &existing.id)
+                            .await
+                            .is_none() =>
+                    {
+                        Some(bytes)
+                    }
+                    _ => None,
+                };
+                presentation = existing;
+                if let Err(error) = guard.check_time() {
+                    log::warn!(
+                        "botslides::import: time budget refused after {} ms: {}",
+                        guard.elapsed_ms(),
+                        error.code()
+                    );
+                    return Err((error.status_code(), Json(error.json_body())));
+                }
+                return persist_import(
+                    state.drive.as_ref(),
+                    &user_id,
+                    &presentation,
+                    stored_pptx,
+                    notices,
+                    false,
+                )
+                .await;
             }
-            return persist_import(
-                state.drive.as_ref(),
-                &user_id,
-                &presentation,
-                stored_pptx,
-                notices,
-                false,
-            )
-            .await;
+            // The stable source id is genuinely new: create the deck below.
+            Err(error) if error == PRESENTATION_NOT_FOUND => {}
+            // #3734 — a re-open that cannot read the edited deck must not
+            // rebuild it from the original package and overwrite the edits.
+            // Fail retryably and leave the stored deck untouched.
+            Err(error) => {
+                log::warn!(
+                    "botslides::import: refusing to replace deck {id}: read failed: {error}"
+                );
+                return Err(crate::handlers::presentations::deck_read_failure(error));
+            }
         }
     }
 

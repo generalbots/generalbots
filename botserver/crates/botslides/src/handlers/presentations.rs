@@ -2,7 +2,7 @@ use crate::auth::SlidesUser;
 use crate::storage::{
     create_new_presentation, create_presentation_with, delete_presentation_from_drive,
     list_presentations_from_drive, load_presentation_by_id, load_presentation_from_drive,
-    save_presentation_to_drive, DriveOps,
+    save_presentation_to_drive, DriveOps, PRESENTATION_NOT_FOUND,
 };
 use crate::types::{
     CreatePresentationRequest, LoadQuery, Presentation, PresentationMetadata, SaveResponse,
@@ -21,6 +21,30 @@ use std::sync::Arc;
 mod save;
 mod save_target;
 pub use save::{handle_rename_presentation, handle_save_presentation};
+
+/// A deck read that failed for a reason other than "not found" is transient.
+///
+/// #3734 — answering `404` made the client treat a temporary Drive/parse
+/// failure as a missing deck and render a blank replacement; returning `503`
+/// with `retryable: true` lets the editor keep the deck it already has and
+/// offer a retry instead. The raw error stays in the server log.
+pub(crate) fn deck_read_failure(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    if error == PRESENTATION_NOT_FOUND {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": error })),
+        );
+    }
+    log::warn!("slides: deck read failed, refusing to treat it as missing: {error}");
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(serde_json::json!({
+            "error": "Could not read the presentation. Your current deck was not changed — try again.",
+            "code": "deck_read_failed",
+            "retryable": true
+        })),
+    )
+}
 
 pub async fn handle_new_presentation<D: DriveOps>(
     State(_state): State<Arc<SlidesState<D>>>,
@@ -160,10 +184,7 @@ pub async fn handle_load_presentation<D: DriveOps>(
 
     match load_presentation_from_drive(drive, &scope.storage_owner, &Some(deck_id)).await {
         Ok(presentation) => Ok(Json(presentation)),
-        Err(e) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": e })),
-        )),
+        Err(e) => Err(deck_read_failure(e)),
     }
 }
 
@@ -234,9 +255,6 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
 
     match load_presentation_by_id(drive, &scope.storage_owner, &presentation_id).await {
         Ok(presentation) => Ok(Json(presentation)),
-        Err(e) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": e })),
-        )),
+        Err(e) => Err(deck_read_failure(e)),
     }
 }

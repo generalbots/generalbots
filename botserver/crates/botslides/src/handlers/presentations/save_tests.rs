@@ -1,0 +1,143 @@
+//! #3734 — a read failure during rename must never replace the edited deck.
+//!
+//! The save path used `.ok().unwrap_or_else(blank_deck)`: a transient Drive
+//! read/parse failure became a fresh one-slide deck, and the rename then wrote
+//! that blank deck over the stored JSON. This test seeds an edited deck, makes
+//! the handler's own load fail (the scope probe before it still succeeds, as in
+//! the real request) and asserts a retryable 503 with the stored deck untouched.
+
+use super::*;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::Json;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use crate::auth::SlidesUser;
+use crate::storage::{create_new_presentation, save_presentation_to_drive, DriveOps};
+use crate::types::Presentation;
+use crate::SlidesState;
+
+#[derive(Clone, Default)]
+struct MemoryDrive {
+    objects: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    reads: Arc<Mutex<usize>>,
+    /// Reads after this many successes fail with a transient error.
+    fail_reads_after: Arc<Mutex<Option<usize>>>,
+}
+
+impl MemoryDrive {
+    fn fail_reads_after(&self, successful_reads: usize) {
+        if let Ok(mut limit) = self.fail_reads_after.lock() {
+            *limit = Some(successful_reads);
+        }
+    }
+
+    fn get(&self, key: &str) -> Option<Vec<u8>> {
+        let objects = self.objects.lock().ok()?;
+        objects.get(key).cloned()
+    }
+}
+
+impl DriveOps for MemoryDrive {
+    async fn put_object(
+        &self,
+        bucket: &str,
+        key: &str,
+        body: Vec<u8>,
+        _content_type: &str,
+    ) -> Result<(), String> {
+        let mut objects = self.objects.lock().map_err(|e| e.to_string())?;
+        objects.insert(format!("{bucket}/{key}"), body);
+        Ok(())
+    }
+
+    async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String> {
+        let read = {
+            let mut reads = self.reads.lock().map_err(|e| e.to_string())?;
+            *reads += 1;
+            *reads
+        };
+        let fail_after = match self.fail_reads_after.lock() {
+            Ok(limit) => *limit,
+            Err(error) => return Err(error.to_string()),
+        };
+        if fail_after.is_some_and(|limit| read > limit) {
+            return Err("connection reset by peer".to_string());
+        }
+        let objects = self.objects.lock().map_err(|e| e.to_string())?;
+        objects
+            .get(&format!("{bucket}/{key}"))
+            .cloned()
+            .ok_or_else(|| "404 Not Found".to_string())
+    }
+
+    async fn list_objects(&self, _bucket: &str, _prefix: &str) -> Result<Vec<String>, String> {
+        Ok(Vec::new())
+    }
+
+    async fn delete_object(&self, _bucket: &str, _key: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+fn state(drive: MemoryDrive) -> Arc<SlidesState<MemoryDrive>> {
+    let manager =
+        diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new("postgres://localhost/unused");
+    let conn = diesel::r2d2::Pool::builder()
+        .max_size(1)
+        .build_unchecked(manager);
+    Arc::new(SlidesState {
+        drive: Some(drive),
+        conn: Arc::new(conn),
+        get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
+            (uuid::Uuid::nil(), "test-bot".to_string())
+        }),
+    })
+}
+
+#[tokio::test]
+async fn a_read_failure_during_rename_keeps_the_edited_deck() {
+    let drive = MemoryDrive::default();
+    let mut deck = create_new_presentation("user-a");
+    deck.name = "Edited deck".to_string();
+    deck.slides[0].notes = Some("kept".to_string());
+    save_presentation_to_drive(&drive, "user-a", &deck)
+        .await
+        .expect("seed edited deck");
+    let key = format!(
+        "gbo/{}/{}.json",
+        crate::storage::get_user_presentations_path("user-a"),
+        deck.id
+    );
+    let before = drive.get(&key).expect("seeded deck bytes");
+
+    // The scope probe that runs before the save read still succeeds; the save's
+    // own read fails — the window in which the old code fabricated a blank deck.
+    drive.fail_reads_after(1);
+
+    let result = handle_rename_presentation(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(RenamePresentationRequest {
+            presentation_id: deck.id.clone(),
+            title: "Renamed deck".to_string(),
+        }),
+    )
+    .await;
+
+    let (status, Json(body)) = match result {
+        Ok(_) => panic!("a failed read must not answer success"),
+        Err(error) => error,
+    };
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "deck_read_failed");
+    assert_eq!(body["retryable"], true);
+
+    let after = drive.get(&key).expect("stored deck must still exist");
+    assert_eq!(after, before, "the edited deck must not be replaced");
+    let stored: Presentation = serde_json::from_slice(&after).expect("stored deck JSON");
+    assert_eq!(stored.name, "Edited deck");
+    assert_eq!(stored.slides.len(), deck.slides.len());
+    assert_eq!(stored.slides[0].notes.as_deref(), Some("kept"));
+}

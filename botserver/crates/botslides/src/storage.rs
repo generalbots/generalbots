@@ -33,6 +33,12 @@ static PRESENTATION_CACHE: once_cell::sync::Lazy<RwLock<CacheMap>> =
 
 const CACHE_TTL_SECS: i64 = 3600;
 
+/// The only load error that means "this deck does not exist yet". Every other
+/// error is a transient read/parse failure and must never be treated as a
+/// missing deck: a caller that did so would overwrite the user's edited deck
+/// with a freshly built blank/imported one (#3734).
+pub const PRESENTATION_NOT_FOUND: &str = "Presentation not found";
+
 pub trait DriveOps: Clone + Send + Sync + 'static {
     fn put_object(
         &self,
@@ -217,7 +223,7 @@ pub async fn load_presentation_by_id<D: DriveOps>(
 
     let bytes = drive.get_object("gbo", &path).await.map_err(|error| {
         if error.contains("404") {
-            "Presentation not found".to_string()
+            PRESENTATION_NOT_FOUND.to_string()
         } else {
             log::error!("presentation load failed: {error}");
             "Failed to load presentation".to_string()
@@ -235,7 +241,7 @@ pub async fn load_presentation_by_id<D: DriveOps>(
             "slides: deck {presentation_id} is owned by '{}', refusing read for '{user_id}'",
             presentation.owner_id
         );
-        return Err("Presentation not found".to_string());
+        return Err(PRESENTATION_NOT_FOUND.to_string());
     }
 
     Ok(presentation)

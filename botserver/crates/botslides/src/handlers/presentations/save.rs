@@ -7,9 +7,10 @@
 use crate::auth::SlidesUser;
 use crate::storage::{
     create_new_presentation, load_presentation_by_id, save_presentation_to_drive, DriveOps,
+    PRESENTATION_NOT_FOUND,
 };
 use crate::types::{
-    PptxPatchReport, PresentationSaveResponse, SavePresentationRequest, SaveTargetInfo,
+    PptxPatchReport, Presentation, PresentationSaveResponse, SavePresentationRequest, SaveTargetInfo,
 };
 use crate::SlidesState;
 use axum::{extract::State, http::StatusCode, Json};
@@ -50,6 +51,24 @@ pub async fn handle_rename_presentation<D: DriveOps>(
     .await
 }
 
+/// Loads the deck a save must update.
+///
+/// #3734 — only a real "not found" may become a fresh deck. A read or parse
+/// failure must propagate: the old `.ok()` + `unwrap_or_else` turned a
+/// transient failure into a blank deck and then saved it over the edited one
+/// (a rename rewrites the stored JSON).
+async fn load_stored_for_save<D: DriveOps>(
+    drive: &D,
+    owner_id: &str,
+    presentation_id: &str,
+) -> Result<Option<Presentation>, String> {
+    match load_presentation_by_id(drive, owner_id, presentation_id).await {
+        Ok(presentation) => Ok(Some(presentation)),
+        Err(error) if error == PRESENTATION_NOT_FOUND => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 pub async fn handle_save_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -81,16 +100,28 @@ pub async fn handle_save_presentation<D: DriveOps>(
     // creation timestamp even when the client posts a full slides+theme
     // payload (#1710).
     let mut presentation = match state.drive.as_ref() {
-        Some(drive) => load_presentation_by_id(drive, &storage_owner, &presentation_id)
-            .await
-            .ok(),
-        None => None,
-    }
-    .unwrap_or_else(|| {
-        let mut fresh = create_new_presentation(&storage_owner);
-        fresh.id = presentation_id.clone();
-        fresh
-    });
+        Some(drive) => match load_stored_for_save(drive, &storage_owner, &presentation_id).await {
+            Ok(Some(presentation)) => presentation,
+            Ok(None) => {
+                let mut fresh = create_new_presentation(&storage_owner);
+                fresh.id = presentation_id.clone();
+                fresh
+            }
+            Err(error) => {
+                // #3734 — never fabricate a blank deck for a failed read. The
+                // caller keeps the edited deck and retries; nothing is written.
+                log::warn!(
+                    "slides save: refusing to replace deck {presentation_id}: read failed: {error}"
+                );
+                return Err(super::deck_read_failure(error));
+            }
+        },
+        None => {
+            let mut fresh = create_new_presentation(&storage_owner);
+            fresh.id = presentation_id.clone();
+            fresh
+        }
+    };
     if let Some(name) = req.name {
         presentation.name = name;
     }
@@ -274,3 +305,7 @@ pub async fn handle_save_presentation<D: DriveOps>(
         None => Ok(Json(response)),
     }
 }
+
+#[cfg(test)]
+#[path = "save_tests.rs"]
+mod save_tests;

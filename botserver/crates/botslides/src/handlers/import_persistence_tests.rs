@@ -91,6 +91,52 @@ async fn a_macro_free_import_is_unchanged_and_has_no_security_notice() {
     assert!(!id.is_empty());
 }
 
+/// #3734 — reopening the same Drive PPTX must not rebuild and overwrite the
+/// edited deck when its metadata read fails. The old path fell through to a
+/// fresh presentation with the same stable id and persisted the original
+/// package's slides over the edits.
+#[tokio::test]
+async fn a_reopen_read_failure_keeps_the_edited_deck() {
+    install_clean_scanner();
+    let drive = MemoryDrive::default();
+    let id = super::super::stable_source_id("notes", "deck.pptx");
+    let mut deck = crate::storage::create_new_presentation("user-a");
+    deck.id = id.clone();
+    deck.name = "Edited deck".to_string();
+    crate::storage::save_presentation_to_drive(&drive, "user-a", &deck)
+        .await
+        .expect("seed edited deck");
+    let key = format!(
+        "gbo/{}/{}.json",
+        crate::storage::get_user_presentations_path("user-a"),
+        id
+    );
+    let before = drive.get(&key).expect("seeded deck bytes");
+
+    drive.fail_reads_after(0);
+    let app = import_app(slides_state(drive.clone()));
+    let response = app
+        .oneshot(multipart_request(
+            "deck.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            &pptx_fixture(false),
+        ))
+        .await
+        .expect("reopen response");
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let body = axum::body::to_bytes(response.into_body(), 16 * 1024 * 1024)
+        .await
+        .expect("reopen body");
+    let body: serde_json::Value = serde_json::from_slice(&body).expect("reopen JSON");
+    assert_eq!(body["code"], "deck_read_failed");
+    assert_eq!(body["retryable"], true);
+
+    let after = drive.get(&key).expect("stored deck must still exist");
+    assert_eq!(after, before, "the edited deck must not be replaced");
+    let stored: Presentation = serde_json::from_slice(&after).expect("stored deck JSON");
+    assert_eq!(stored.name, "Edited deck");
+}
+
 #[tokio::test]
 async fn a_storage_failure_is_a_typed_sanitized_error() {
     let drive = MemoryDrive::failing();

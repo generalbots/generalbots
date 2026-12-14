@@ -176,6 +176,9 @@ fn a_missing_scanner_refuses_a_clean_deck_under_fail_closed_policy() {
 struct MemoryDrive {
     objects: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     fail_writes: bool,
+    reads: Arc<Mutex<usize>>,
+    /// Reads after this many successes fail with a transient error (#3734).
+    fail_reads_after: Arc<Mutex<Option<usize>>>,
 }
 
 impl Default for MemoryDrive {
@@ -183,6 +186,8 @@ impl Default for MemoryDrive {
         Self {
             objects: Arc::new(Mutex::new(HashMap::new())),
             fail_writes: false,
+            reads: Arc::new(Mutex::new(0)),
+            fail_reads_after: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -192,6 +197,12 @@ impl MemoryDrive {
         Self {
             fail_writes: true,
             ..Self::default()
+        }
+    }
+
+    fn fail_reads_after(&self, successful_reads: usize) {
+        if let Ok(mut limit) = self.fail_reads_after.lock() {
+            *limit = Some(successful_reads);
         }
     }
 
@@ -232,6 +243,18 @@ impl DriveOps for MemoryDrive {
     }
 
     async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String> {
+        let read = {
+            let mut reads = self.reads.lock().map_err(|e| e.to_string())?;
+            *reads += 1;
+            *reads
+        };
+        let fail_after = match self.fail_reads_after.lock() {
+            Ok(limit) => *limit,
+            Err(error) => return Err(error.to_string()),
+        };
+        if fail_after.is_some_and(|limit| read > limit) {
+            return Err("connection reset by peer".to_string());
+        }
         self.get(&format!("{bucket}/{key}"))
             .ok_or_else(|| "404 Not Found".to_string())
     }

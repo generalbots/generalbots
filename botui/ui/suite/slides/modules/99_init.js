@@ -28,24 +28,47 @@ function pointDeckAt(id) {
   }
 }
 
+function deckReadFailure(response) {
+  return response.json().catch(function () {
+    return {};
+  }).then(function (body) {
+    var error = new Error((body && (body.error || body.message)) ||
+      (response.status === 404 ? 'Deck not found' : 'HTTP ' + response.status));
+    error.status = response.status;
+    error.retryable = !!(body && body.retryable) || response.status >= 500;
+    return Promise.reject(error);
+  });
+}
+
+function renderedDeckView(scope) {
+  return scope.querySelector('#slides-content .sl-view') ||
+    scope.querySelector('.sl-view[data-presentation-id]');
+}
+
 function loadDeckById(id) {
   if (!id || id === 'current' || id === 'new') return;
-  pointDeckAt(id);
   var scope = slidesScope();
   var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
     ? window.GBSidebarConvos.authHeaders()
     : {};
   var setStatus = function (text) {
-    var el = scope.querySelector('#saveStatus');
+    var el = scope.querySelector('#saveStatus') || scope.querySelector('#slides-tools-status');
     if (el) el.textContent = text;
   };
+  // A first open may point at the deck before the read: there is nothing to
+  // preserve. A re-open only retargets after the deck was read (#3734).
+  var hasRenderedDeck = !!renderedDeckView(scope);
+  if (!hasRenderedDeck) pointDeckAt(id);
   setStatus('Opening deck…');
   fetch('/api/slides/' + encodeURIComponent(id), { headers: headers })
     .then(function (r) {
-      if (!r.ok) throw new Error(r.status === 404 ? 'Deck not found' : 'HTTP ' + r.status);
+      if (!r.ok) return deckReadFailure(r);
       return r.json();
     })
     .then(function (presentation) {
+      // #3734 — a re-open points at the new deck only after it was read, so a
+      // failed re-open never retargets saves away from the edited deck.
+      if (hasRenderedDeck) pointDeckAt(id);
       var titleEl = scope.querySelector('#presTitle');
       if (titleEl && presentation && presentation.name) titleEl.value = presentation.name;
       if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(presentation);
@@ -58,8 +81,15 @@ function loadDeckById(id) {
       }
     })
     .catch(function (err) {
-      var msg = err && err.message ? err.message : 'Deck not found';
+      var retryable = !!(err && err.retryable);
+      var msg = retryable
+        ? (window.gbT ? window.gbT('slides-deck-read-retry', 'Could not read the presentation. Your current deck was not changed — try again.')
+          : 'Could not read the presentation. Your current deck was not changed — try again.')
+        : (err && err.message ? err.message : 'Deck not found');
       setStatus(msg);
+      // #3734 — keep the deck the user is editing on screen. Only a first open
+      // with nothing rendered may show the error fragment.
+      if (renderedDeckView(scope)) return;
       var titleEl = scope.querySelector('#presTitle');
       if (titleEl) titleEl.value = 'Deck not found';
       if (window.htmx) {
@@ -100,7 +130,7 @@ function loadDrivePresentationIntoApp(linkParams) {
 
   var scope = document.querySelector('[id^="window-body-slides"]') || document;
   var setStatus = function (text) {
-    var el = scope.querySelector('#saveStatus');
+    var el = scope.querySelector('#saveStatus') || scope.querySelector('#slides-tools-status');
     if (el) el.textContent = text;
   };
   setStatus('Opening from Drive…');
@@ -114,7 +144,7 @@ function loadDrivePresentationIntoApp(linkParams) {
     body: JSON.stringify({ bucket: bucket || '', path: file, scope: 'bot' })
   })
     .then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) return deckReadFailure(r);
       return r.blob();
     })
     .then(function (blob) {
@@ -125,13 +155,13 @@ function loadDrivePresentationIntoApp(linkParams) {
       return fetch('/api/slides/import', { method: 'POST', body: form });
     })
     .then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) return deckReadFailure(r);
       return r.json();
     })
     .then(function (presentation) {
       var id = presentation && presentation.id;
       if (!id) throw new Error('import returned no id');
-      window.__SLIDES_PRESENTATION_ID = id;
+      pointDeckAt(id);
       if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(presentation);
       var titleEl = scope.querySelector('#presTitle');
       if (titleEl) {
@@ -148,7 +178,15 @@ function loadDrivePresentationIntoApp(linkParams) {
       setStatus('Opened from Drive');
     })
     .catch(function (err) {
-      setStatus('Failed to open from Drive: ' + err.message);
+      // #3734 — an import/read failure must not replace the deck being edited.
+      // Nothing below this point changes __SLIDES_PRESENTATION_ID or the
+      // rendered view; the status line offers the retry.
+      var retryable = !!(err && err.retryable);
+      var message = retryable
+        ? (window.gbT ? window.gbT('slides-deck-open-from-drive-retry', 'Could not open the file from Drive. Your current deck was not changed — try again.')
+          : 'Could not open the file from Drive. Your current deck was not changed — try again.')
+        : 'Failed to open from Drive: ' + (err && err.message ? err.message : 'unknown error');
+      setStatus(message);
     });
 }
 

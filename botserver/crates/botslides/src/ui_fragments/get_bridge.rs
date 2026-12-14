@@ -18,7 +18,7 @@ use axum::Json;
 
 use super::html_escape;
 use crate::auth::{SlidesUnauthorized, SlidesUser};
-use crate::storage::DriveOps;
+use crate::storage::{DriveOps, PRESENTATION_NOT_FOUND};
 use crate::types::Presentation;
 use crate::SlidesState;
 
@@ -181,7 +181,11 @@ pub(super) async fn load_or_blank<D: DriveOps>(
                 .await
             {
                 Ok(presentation) => Ok(presentation),
-                Err(_) if transient_new => Ok(blank_presentation(user.owner_id(), requested)),
+                // #3734 — a transient read failure must not become a blank
+                // deck, even for a `new=1` fragment load.
+                Err(error) if transient_new && error == PRESENTATION_NOT_FOUND => {
+                    Ok(blank_presentation(user.owner_id(), requested))
+                }
                 Err(_) => Err("Deck not found".to_string()),
             }
         }

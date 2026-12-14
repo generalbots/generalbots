@@ -69,7 +69,14 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ presentation_id: id, title: String(value || "") })
     }).then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) {
+        return response.json().catch(function () { return {}; }).then(function (body) {
+          var error = new Error((body && (body.error || body.message)) || ("HTTP " + response.status));
+          error.status = response.status;
+          error.retryable = !!(body && body.retryable) || response.status >= 500;
+          throw error;
+        });
+      }
       return response.json();
     }).then(function (saved) {
       // #3270 — renaming still rewrites the .gbslides.pptx sibling; show what
@@ -79,11 +86,17 @@
       }
     }).catch(function (err) {
       console.error("[gb-slides] Rename failed:", err);
+      // #3734 — a failed read during rename must leave the edited deck exactly
+      // as it is and tell the caller the title change can be retried.
+      var message = (err && err.retryable)
+        ? (window.gbT ? window.gbT("slides-deck-rename-retry", "Could not rename the presentation. Your edits were kept — try again.")
+          : "Could not rename the presentation. Your edits were kept — try again.")
+        : (err && err.message ? err.message : null);
       if (window.GBOfficeSaveNotice) {
-        window.GBOfficeSaveNotice.show({ success: false, message: err && err.message ? err.message : null }, { app: "slides" });
+        window.GBOfficeSaveNotice.show({ success: false, message: message }, { app: "slides" });
       }
       if (window.GBToasts && window.GBToasts.show) {
-        window.GBToasts.show("Slides", "Could not rename presentation", "error");
+        window.GBToasts.show("Slides", message || "Could not rename presentation", "error");
       }
     });
   }
