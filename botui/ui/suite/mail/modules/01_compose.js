@@ -6,7 +6,20 @@
   var selectedEmails = new Set();
   var currentFolder = "inbox";
 
+  // #3815 — one in-flight send per compose instance; cleared by a new compose.
+  var composeSendAttempt = null;
+
+  function setComposeSending(sending) {
+    var button = document.querySelector && document.querySelector('#compose-form [type="submit"]');
+    if (!button) return;
+    button.disabled = !!sending;
+    if (sending) button.setAttribute("aria-busy", "true");
+    else button.removeAttribute("aria-busy");
+  }
+
   function openCompose() {
+    composeSendAttempt = null;
+    setComposeSending(false);
     var modal = document.getElementById("compose-modal");
     if (modal && modal.showModal) {
       modal.showModal();
@@ -89,7 +102,6 @@
       if (command === "bold") tag = "strong";
       else if (command === "italic") tag = "em";
       else if (command === "underline") tag = "u";
-
       if (tag) {
         var el = document.createElement(tag);
         try {
@@ -106,7 +118,6 @@
       body.focus();
     }
   }
-
   // #3675 — the compose toolbar advertises Ctrl+B / Ctrl+I / Ctrl+U; bind the
   // same commands so the aria-keyshortcuts are truthful.
   if (!window.__gbMailFormatKeysBound) {
@@ -124,23 +135,18 @@
       formatText(command);
     });
   }
-
-
   function mailT(key, fallback, params) {
     return typeof window.gbT === "function"
       ? window.gbT(key, fallback, params)
       : fallback;
   }
-
   function isOAuth2Account(account) {
     if (!account) return false;
     var mode = String(account.auth_mode || "").toLowerCase();
     var provider = String(account.oauth_provider || account.provider || "").toLowerCase();
     return mode === "oauth2" || provider === "zitadel";
   }
-
   var mailAccountsPromise = null;
-
   function renderComposeAccounts() {
     var select = document.getElementById("compose-account");
     if (!select) return;
@@ -160,7 +166,6 @@
     var target = stillThere ? previous : chosen ? String(chosen.id || "") : "";
     if (target) select.value = target;
   }
-
   function loadMailAccounts(force) {
     if (!force && mailAccountsPromise) return mailAccountsPromise;
     mailAccountsPromise = mailSessionReady().then(function () {
@@ -198,7 +203,6 @@
     });
     return mailAccountsPromise;
   }
-
   function currentAccountId() {
     var select = document.getElementById("compose-account");
     if (select && select.value) return select.value;
@@ -212,7 +216,6 @@
     var chosen = accounts.filter(function (a) { return a.is_primary; })[0] || accounts[0];
     return chosen ? String(chosen.id || "") : "";
   }
-
   function connectAccountOAuth(accountId, token) {
     if (!accountId) return Promise.resolve(true);
     var account = (window.MailAccounts || []).filter(function (a) {
@@ -228,7 +231,6 @@
       .then(function (response) { return response.ok; })
       .catch(function () { return false; });
   }
-
   function mailStatus(message, kind) {
     var region = document.getElementById("compose-status");
     if (region) region.textContent = message || "";
@@ -236,7 +238,6 @@
       window.showNotification(message, kind === "error" ? "error" : "success");
     }
   }
-
   function notifySendFailure(detail) {
     var reason = String(detail || "").trim();
     if (!reason) {
@@ -246,7 +247,6 @@
       message: reason.slice(0, 400),
     }), "error");
   }
-
   function fileToBase64(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -258,7 +258,6 @@
       reader.readAsDataURL(file);
     });
   }
-
   // #3733 — a file selected earlier can become unreadable before Send (removed
   // volume, revoked permission). Name it so the composer can explain which
   // attachment blocked the message instead of dropping every attachment.
@@ -287,7 +286,6 @@
       });
     }));
   }
-
   function notifyAttachmentFailure(error) {
     var name = error && error.attachmentName ? String(error.attachmentName) : "";
     var message = name
@@ -302,14 +300,14 @@
       );
     mailStatus(message, "error");
   }
-
   function onComposeSubmit(event) {
     var form = event.target;
     if (!form || form.id !== "compose-form") return;
     event.preventDefault();
     if (event.stopPropagation) event.stopPropagation();
+    // #3815 — the first tap owns this compose instance until it resolves.
+    if (composeSendAttempt) return;
     prepareSubmit();
-
     var accountId = currentAccountId();
     if (!accountId) {
       notifySendFailure(mailT("mail-ui-no-account", "No mail account is selected: set up an account (smtp_server, smtp_port, username, password) in Settings › Mail."));
@@ -366,7 +364,8 @@
     if (thread && thread.value.trim()) payload.in_reply_to = thread.value.trim();
     var oauthToken = mailAccessToken();
     var suiteToken = mailSuiteToken();
-
+    var attempt = composeSendAttempt = {};
+    setComposeSending(true);
     pendingAttachmentPayload()
       .then(function (attachments) {
         if (attachments.length) payload.attachments = attachments;
@@ -405,6 +404,8 @@
         });
       })
       .then(function (result) {
+        // A stale attempt must never edit the newer compose window.
+        if (composeSendAttempt !== attempt) return;
         if (!result.ok) {
           if (!result.reported) notifySendFailure(result.detail);
           return;
@@ -425,9 +426,12 @@
         closeCompose();
         if (typeof refreshMailList === "function") refreshMailList();
       })
-      .catch(function () { notifySendFailure(); });
+      .catch(function () { if (composeSendAttempt === attempt) notifySendFailure(); })
+      // Failure releases the guard and keeps the content so it can be resent.
+      .finally(function () {
+        if (composeSendAttempt === attempt) { composeSendAttempt = null; setComposeSending(false); }
+      });
   }
-
   // The mail fragment is re-injected every time the app opens, which re-runs
   // this module; without the guard the document kept one submit listener per
   // open and one Send click posted the message 3 times.
@@ -435,12 +439,10 @@
     window.__mailComposeSubmitBound = true;
     document.addEventListener("submit", onComposeSubmit, true);
   }
-
   window.loadMailAccounts = loadMailAccounts;
   window.connectAccountOAuth = connectAccountOAuth;
   window.getSelectedMailAccountId = currentAccountId;
   window.isMailOAuth2Account = isOAuth2Account;
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { loadMailAccounts(); });
   } else {
