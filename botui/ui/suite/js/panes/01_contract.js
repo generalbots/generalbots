@@ -1,10 +1,20 @@
 (function () {
   "use strict";
 
-  var COMPACT = "(max-width: 767px)";
-  var MEDIUM = "(min-width: 768px) and (max-width: 1024px)";
+  /* Form factor is decided by the MEASURED INLINE SIZE OF THE PANE ROOT, not
+   * by the viewport: a 550px app inside a 1440px desktop is compact. CSS does
+   * this with @container queries (gb-panes.css); this module mirrors the same
+   * breakpoints on the root so the container itself and browsers without
+   * container query support follow the pane width too. */
+  var COMPACT_MAX = 767;
+  var MEDIUM_MAX = 1024;
+  var MODE_COMPACT = "gb-panes-compact";
+  var MODE_MEDIUM = "gb-panes-medium";
+  var MODE_WIDE = "gb-panes-wide";
   var initialized = new WeakSet();
   var saved = new WeakMap();
+  var observer = null;
+  var fallbackBound = false;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -26,8 +36,51 @@
     }
   }
 
-  function compact() {
-    return window.matchMedia && window.matchMedia(COMPACT).matches;
+  function paneWidth(root) {
+    if (root.getBoundingClientRect) {
+      var rect = root.getBoundingClientRect();
+      if (rect && rect.width) return rect.width;
+    }
+    if (typeof root.clientWidth === "number") return root.clientWidth;
+    return 0;
+  }
+
+  function modeOf(root) {
+    var width = paneWidth(root);
+    if (!width) return "";
+    if (width <= COMPACT_MAX) return "compact";
+    if (width <= MEDIUM_MAX) return "medium";
+    return "wide";
+  }
+
+  function applyMode(root) {
+    var mode = modeOf(root);
+    if (!mode) return "";
+    root.classList.toggle(MODE_COMPACT, mode === "compact");
+    root.classList.toggle(MODE_MEDIUM, mode === "medium");
+    root.classList.toggle(MODE_WIDE, mode === "wide");
+    /* Leaving compact must not strand the detail pane on top of the list. */
+    if (mode !== "compact") closeDetail(root);
+    return mode;
+  }
+
+  function observe(root) {
+    if (typeof window.ResizeObserver === "function") {
+      if (!observer) {
+        observer = new window.ResizeObserver(function (entries) {
+          (entries || []).forEach(function (entry) {
+            if (entry && entry.target) applyMode(entry.target);
+          });
+        });
+      }
+      observer.observe(root);
+      return;
+    }
+    if (fallbackBound) return;
+    fallbackBound = true;
+    window.addEventListener("resize", function () {
+      all("[data-gb-panes]").forEach(applyMode);
+    });
   }
 
   function rootOf(element) {
@@ -172,7 +225,7 @@
 
 
   function openDetail(root) {
-    if (!compact() || root.classList.contains("is-detail-open")) return;
+    if (modeOf(root) !== "compact" || root.classList.contains("is-detail-open")) return;
     var primary = visiblePrimary(root);
     var detail = one(".gb-pane-detail", root);
     if (!primary || !detail) return;
@@ -218,7 +271,7 @@
     });
 
     handle.addEventListener("pointerdown", function (event) {
-      if (!window.matchMedia || !window.matchMedia(MEDIUM).matches) return;
+      if (modeOf(root) !== "medium") return;
       var rect = root.getBoundingClientRect();
       if (!rect.width) return;
       handle.setPointerCapture(event.pointerId);
@@ -253,6 +306,8 @@
     });
     detail.classList.add("gb-pane", "gb-pane-detail");
 
+    observe(root);
+    applyMode(root);
     addBack(detail);
     addStatus(root);
     if (!root.hasAttribute("data-gb-panes-detail-mode")) {
@@ -272,7 +327,7 @@
       return;
     }
     var root = rootOf(event.target);
-    if (!root || !compact() || root.classList.contains("is-detail-open")) return;
+    if (!root || modeOf(root) !== "compact" || root.classList.contains("is-detail-open")) return;
     var selector = root.getAttribute("data-gb-panes-rows");
     if (!selector) return;
     if (event.target.closest("button, input, a, select, textarea, [role='button']")) return;
@@ -288,19 +343,16 @@
     }
   });
 
-  if (window.matchMedia) {
-    var query = window.matchMedia(COMPACT);
-    var onChange = function (event) {
-      if (!event.matches) all(".gb-panes.is-detail-open").forEach(closeDetail);
-    };
-    if (query.addEventListener) query.addEventListener("change", onChange);
-    else if (query.addListener) query.addListener(onChange);
-  }
-
   document.addEventListener("DOMContentLoaded", initAll);
   document.addEventListener("htmx:afterSwap", initAll);
   document.addEventListener("htmx:afterRequest", initAll);
   if (document.readyState !== "loading") initAll();
 
-  window.GBPanes = { init: init, initAll: initAll, open: openDetail, close: closeDetail };
+  window.GBPanes = {
+    init: init,
+    initAll: initAll,
+    open: openDetail,
+    close: closeDetail,
+    mode: modeOf
+  };
 })();
