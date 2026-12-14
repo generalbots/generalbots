@@ -96,6 +96,7 @@ jobs:
           python3 scripts/product_profile_check.py
           python3 scripts/i18n_lint.py --check
           python3 scripts/botbook_guards.py --check
+          python3 scripts/suite_html_guard.py
 
   botserver:
     name: Build botserver (debug)

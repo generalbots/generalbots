@@ -934,6 +934,7 @@ jobs:
           python3 scripts/product_profile_check.py
           python3 scripts/i18n_lint.py --check
           python3 scripts/botbook_guards.py --check
+          python3 scripts/suite_html_guard.py
 
   # #2543 — the three error-handling lints stay `warn` in Cargo.toml because
   # workspace lints cannot express a per-file baseline exclusion. This is the
