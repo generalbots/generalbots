@@ -1482,6 +1482,7 @@ jobs:
       - name: "Guard: app audits, campaigns and per-app workflows (#3361/#3363/#3383/#3464/#3614)"
         run: |
           set -euo pipefail
+          python3 scripts/check_duplicate_scripts.py
           node botui/ui/suite/tests/issue_3361_offline.js
           node botui/ui/suite/tests/issue_3361_handoff_kyc_offline.js
           node botui/ui/suite/tests/issue_3361_clock_o365_offline.js
