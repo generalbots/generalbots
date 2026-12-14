@@ -132,9 +132,17 @@ Above the editor an audience banner distinguishes the two destinations:
 
 The pane posts to `POST /api/tickets/:id/comments` and reloads the rendered case
 from `GET /api/ui/tickets/:id`, so the editor never swaps raw comment JSON into
-the pane. The server form keeps a non-JavaScript fallback at
+the pane. The note is sent as JSON (`Content-Type: application/json`, with
+`is_internal` a boolean): the comments routes reject an urlencoded body with
+415. The submit is claimed in the capture phase, before htmx binds the form. The
+server form keeps a non-JavaScript fallback at
 `POST /api/ui/tickets/:id/comments`, which accepts the checkbox as a string and
 returns the same rendered case.
+
+Resolve, Close and Reopen return JSON and use `hx-swap="none"`. After a
+successful transition the pane reloads `GET /api/ui/tickets/:id`, the list
+reloads `GET /api/ui/tickets?status=…` into `#tickets-list-body`, and the SLA
+queue refreshes; focus returns to the action button that was used.
 
 ---
 
