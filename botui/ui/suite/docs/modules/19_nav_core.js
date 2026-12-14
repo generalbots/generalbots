@@ -16,6 +16,76 @@
   }
   NS.getArticle = getArticle;
 
+  // #3738 — a replace transaction belongs to one editor instance, one document
+  // and one revision. The instance is the DOM node itself: a node reused for a
+  // different document keeps its identity, so docId and revision must also
+  // match before an undo may write to it.
+  var EDITOR_SEQ = 0;
+  var ACTIVE_EDITOR = null;
+
+  function articleDocId(article) {
+    return article && article.dataset ? String(article.dataset.docId || "") : "";
+  }
+
+  function editorState(article) {
+    if (!article) return null;
+    var instance = article.__gbEditorInstance;
+    if (!instance) {
+      EDITOR_SEQ += 1;
+      instance = "docs-editor-" + EDITOR_SEQ;
+      article.__gbEditorInstance = instance;
+    }
+    if (typeof article.__gbEditorRevision !== "number") article.__gbEditorRevision = 0;
+    return {
+      article: article,
+      editorInstance: instance,
+      docId: articleDocId(article),
+      revision: article.__gbEditorRevision
+    };
+  }
+
+  function invalidateReplaceHistory(reason) {
+    if (typeof NS.invalidateReplaceHistory === "function") {
+      NS.invalidateReplaceHistory(reason || "stale");
+    }
+  }
+
+  function bumpEditorRevision(article, reason) {
+    var state = editorState(article);
+    if (!state) return null;
+    state.revision += 1;
+    article.__gbEditorRevision = state.revision;
+    ACTIVE_EDITOR = state;
+    invalidateReplaceHistory(reason || "stale");
+    return state;
+  }
+
+  function editorIdentity() {
+    var state = editorState(getArticle());
+    if (!state) return null;
+    if (!ACTIVE_EDITOR ||
+        ACTIVE_EDITOR.article !== state.article ||
+        ACTIVE_EDITOR.editorInstance !== state.editorInstance ||
+        ACTIVE_EDITOR.docId !== state.docId) {
+      return bumpEditorRevision(state.article, "document-change");
+    }
+    return state;
+  }
+  NS.editorIdentity = editorIdentity;
+
+  // Remote collaboration, a document swap and closing the editor all make the
+  // pending replace history stale: bump the revision and drop the transactions.
+  function markEditorStale(reason) {
+    var article = getArticle();
+    if (!article) {
+      invalidateReplaceHistory(reason || "stale");
+      return false;
+    }
+    bumpEditorRevision(article, reason || "stale");
+    return true;
+  }
+  NS.markEditorStale = markEditorStale;
+
   function escapeHtml(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;")
@@ -109,6 +179,22 @@
     embedded: "img[alt],svg[aria-label],[data-gb-embedded]"
   };
 
+  function isExactTextWrapper(node, nodes) {
+    // #3739 — a table cell wrapping a paragraph (or a figure wrapping its
+    // caption) exposes exactly the same text as its child. Searching both
+    // returns the same source range twice, which made Replace All write
+    // "tigerer". Keep the inner block and drop the redundant wrapper.
+    var text = String(node.textContent || "");
+    if (!text.trim()) return false;
+    for (var i = 0; i < nodes.length; i += 1) {
+      var inner = nodes[i];
+      if (inner === node) continue;
+      if (typeof node.contains !== "function" || !node.contains(inner)) continue;
+      if (String(inner.textContent || "") === text) return true;
+    }
+    return false;
+  }
+
   function searchScopes(article) {
     if (!article) return [];
     var scopes = [];
@@ -120,6 +206,7 @@
         nodes = [];
       }
       nodes.forEach(function (node) {
+        if (isExactTextWrapper(node, nodes)) return;
         var text = node.textContent || node.getAttribute("alt") || node.getAttribute("aria-label") || "";
         if (String(text).trim()) scopes.push({ scope: name, node: node, text: String(text) });
       });

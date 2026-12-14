@@ -5,8 +5,52 @@
   if (!NS) return;
   var tr = NS.tr;
   var undoStack = [];
+  var staleReason = "";
+  var FALLBACK_SEQ = 0;
   var lastFocus = null;
   var keyHandler = null;
+
+  // #3738 — the undo stack is scoped to an editor/document transaction. A
+  // document change, a remote update or closing the editor invalidates it.
+  function invalidateReplaceHistory(reason) {
+    undoStack.length = 0;
+    staleReason = reason || "stale";
+  }
+  NS.invalidateReplaceHistory = invalidateReplaceHistory;
+
+  function fallbackIdentity(article) {
+    if (!article) return null;
+    if (!article.__gbFindReplaceInstance) {
+      FALLBACK_SEQ += 1;
+      article.__gbFindReplaceInstance = "find-replace-" + FALLBACK_SEQ;
+    }
+    if (typeof article.__gbFindReplaceRevision !== "number") article.__gbFindReplaceRevision = 0;
+    return { article: article, editorInstance: article.__gbFindReplaceInstance,
+      docId: article.dataset ? String(article.dataset.docId || "") : "",
+      revision: article.__gbFindReplaceRevision };
+  }
+
+  function identityFor(article) {
+    if (typeof NS.editorIdentity === "function") return NS.editorIdentity();
+    return fallbackIdentity(article);
+  }
+
+  function sameTransaction(transaction, identity) {
+    if (!transaction || !identity || !identity.article) return false;
+    if (transaction.article !== identity.article ||
+        transaction.editorInstance !== identity.editorInstance ||
+        transaction.docId !== identity.docId ||
+        transaction.revision !== identity.revision) return false;
+    return typeof transaction.appliedHtml !== "string" ||
+      identity.article.innerHTML === transaction.appliedHtml;
+  }
+
+  function undoUnavailable() {
+    var message = tr("docs-find-undo-unavailable", "Undo unavailable: the document changed since the replacement");
+    NS.status(message);
+    if (window.GBSuite && typeof window.GBSuite.toast === "function") window.GBSuite.toast(message, "warn");
+    return false;
+  }
 
   function optionsFrom(dialog) {
     function checked(id) {
@@ -47,6 +91,62 @@
     return true;
   }
 
+  function textNodeOrder(root) {
+    var order = [];
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    while (walker.nextNode()) order.push(walker.currentNode);
+    return order;
+  }
+
+  function textNodeKeys(root) {
+    var order = textNodeOrder(root);
+    var extra = [];
+    function key(node) {
+      var index = order.indexOf(node);
+      if (index >= 0) return String(index);
+      index = extra.indexOf(node);
+      if (index < 0) index = extra.push(node) - 1;
+      return "x" + index;
+    }
+    return { order: order, key: key };
+  }
+
+  function blockText(scope, style) {
+    var segments = [];
+    var text = "";
+    var walker = document.createTreeWalker(scope.node, NodeFilter.SHOW_TEXT, null);
+    while (walker.nextNode()) {
+      var node = walker.currentNode;
+      if (!styleAllows(node, style)) continue;
+      var value = node.textContent || "";
+      if (!value) continue;
+      segments.push({ node: node, start: text.length, end: text.length + value.length });
+      text += value;
+    }
+    return { text: text, segments: segments };
+  }
+
+  function rangeSegments(segments, start, end) {
+    var result = [];
+    for (var index = 0; index < segments.length; index += 1) {
+      var segment = segments[index];
+      if (start === end) {
+        if (start >= segment.start && start <= segment.end) {
+          result.push({ node: segment.node, start: start - segment.start, end: start - segment.start });
+          return result;
+        }
+        continue;
+      }
+      if (segment.end <= start || segment.start >= end) continue;
+      result.push({
+        node: segment.node,
+        start: Math.max(start, segment.start) - segment.start,
+        end: Math.min(end, segment.end) - segment.start
+      });
+    }
+    return result;
+  }
+
   function matchesIn(article, query, options) {
     var result = [];
     if (!query || !article) return result;
@@ -60,27 +160,38 @@
     } catch (error) {
       headings = [];
     }
+    var keys = textNodeKeys(article);
+    var seen = Object.create(null);
     scopes.forEach(function (scope) {
       if (opts.scope && opts.scope !== "all" && scope.scope !== opts.scope) return;
-      var walker = document.createTreeWalker(scope.node, NodeFilter.SHOW_TEXT, null);
-      while (walker.nextNode()) {
-        var node = walker.currentNode;
-        if (!styleAllows(node, opts.style)) continue;
-        var text = node.textContent || "";
-        var match;
-        pattern.lastIndex = 0;
-        while ((match = pattern.exec(text)) !== null) {
-          result.push({
-            node: node,
-            start: match.index,
-            end: match.index + match[0].length,
-            text: match[0],
-            scope: scope.scope,
-            block: scope.node,
-            headingIndex: headings.indexOf(scope.node)
-          });
-          if (match[0].length === 0) pattern.lastIndex++;
-        }
+      // #3739 — search the concatenated text of the block so a word split by
+      // inline formatting (c<strong>at</strong>) is found; each match keeps the
+      // per-text-node ranges it covers.
+      var block = blockText(scope, opts.style);
+      if (!block.text) return;
+      pattern.lastIndex = 0;
+      var match;
+      while ((match = pattern.exec(block.text)) !== null) {
+        var segments = rangeSegments(block.segments, match.index, match.index + match[0].length);
+        if (match[0].length === 0) pattern.lastIndex++;
+        if (!segments.length) continue;
+        // Overlapping scopes (a td and the p inside it) expose the same source
+        // node; the same document range must be replaced exactly once.
+        var key = segments.map(function (segment) {
+          return keys.key(segment.node) + ":" + segment.start + ":" + segment.end;
+        }).join("|");
+        if (seen[key]) continue;
+        seen[key] = true;
+        result.push({
+          node: segments[0].node,
+          start: segments[0].start,
+          end: segments[0].end,
+          text: match[0],
+          scope: scope.scope,
+          block: scope.node,
+          headingIndex: headings.indexOf(scope.node),
+          segments: segments
+        });
       }
     });
     return result;
@@ -93,24 +204,32 @@
   function applyToClone(clone, query, options, replacement) {
     var matches = matchesIn(clone, query, options);
     if (!matches.length) return 0;
-    var cloneNodes = [];
-    var walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT, null);
-    while (walker.nextNode()) cloneNodes.push(walker.currentNode);
-    var groups = Object.create(null);
+    var keys = textNodeKeys(clone);
+    var order = keys.order;
+    var edits = [];
+    var seen = Object.create(null);
     matches.forEach(function (match) {
-      var key = cloneNodes.indexOf(match.node);
-      if (key < 0) return;
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(match);
-    });
-    Object.keys(groups).forEach(function (key) {
-      var node = cloneNodes[parseInt(key, 10)];
-      var text = node.textContent || "";
-      var edits = groups[key].sort(function (a, b) { return b.start - a.start; });
-      edits.forEach(function (edit) {
-        text = text.slice(0, edit.start) + replacement + text.slice(edit.end);
+      match.segments.forEach(function (segment, index) {
+        var key = keys.key(segment.node) + ":" + segment.start + ":" + segment.end;
+        if (seen[key]) return;
+        seen[key] = true;
+        edits.push({
+          node: segment.node,
+          start: segment.start,
+          end: segment.end,
+          text: index === 0 ? replacement : ""
+        });
       });
-      node.data = text;
+    });
+    // Apply in reverse document order: later ranges first, so offsets in the
+    // same text node stay valid while the replacement text changes length.
+    edits.sort(function (a, b) {
+      var byNode = order.indexOf(b.node) - order.indexOf(a.node);
+      return byNode !== 0 ? byNode : b.start - a.start;
+    });
+    edits.forEach(function (edit) {
+      var text = edit.node.data != null ? edit.node.data : (edit.node.textContent || "");
+      edit.node.data = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
     });
     return matches.length;
   }
@@ -140,8 +259,16 @@
       NS.status(validation.error);
       return;
     }
-    undoStack.push(article.innerHTML);
+    var identity = identityFor(article);
+    var transaction = { article: article,
+      editorInstance: identity ? identity.editorInstance : "",
+      docId: identity ? identity.docId : (article.dataset ? String(article.dataset.docId || "") : ""),
+      revision: identity ? identity.revision : 0,
+      html: article.innerHTML };
+    undoStack.push(transaction);
+    staleReason = "";
     article.innerHTML = clone.innerHTML;
+    transaction.appliedHtml = article.innerHTML;
     NS.save();
     NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: count }));
     if (NS.refreshPane) NS.refreshPane();
@@ -149,12 +276,28 @@
   }
 
   NS.undoReplace = function () {
+    // Capture the pending transaction before asking for the identity: detecting
+    // a document change may already have invalidated the history.
+    var pending = undoStack.length ? undoStack[undoStack.length - 1] : null;
     var article = NS.getArticle();
-    if (!article || !undoStack.length) {
+    var identity = identityFor(article);
+    if (!pending) {
+      if (staleReason) {
+        staleReason = "";
+        return undoUnavailable();
+      }
       NS.status(tr("docs-find-nothing-to-undo", "Nothing to undo"));
       return false;
     }
-    article.innerHTML = undoStack.pop();
+    if (!article || !sameTransaction(pending, identity)) {
+      // Stale or unrelated: leave the active editor and storage untouched.
+      invalidateReplaceHistory("stale");
+      staleReason = "";
+      return undoUnavailable();
+    }
+    undoStack.pop();
+    staleReason = "";
+    article.innerHTML = pending.html;
     NS.save();
     NS.status(tr("docs-find-undo-done", "Replacement undone"));
     if (NS.refreshPane) NS.refreshPane();

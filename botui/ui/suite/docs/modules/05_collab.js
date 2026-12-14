@@ -73,6 +73,11 @@ function initCollab() {
       }
       article.dataset.suppressRemote = "";
       updatePageCount();
+      // #3738 — a remote edit changes the revision, so an undo prepared before
+      // it can never write the old HTML over the collaborator's change.
+      if (window.DocsNav && typeof window.DocsNav.markEditorStale === "function") {
+        window.DocsNav.markEditorStale("remote-update");
+      }
     }
   };
 
