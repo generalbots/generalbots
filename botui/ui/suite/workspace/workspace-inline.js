@@ -443,16 +443,10 @@
         setMembersPanel(false, true);
     };
 
+    /* #3596 — workspace-members.js owns the toggle/close/load bindings. Only
+       mirror the initial collapsed state here; binding the same controls twice
+       made one click open and immediately close the panel. */
     function initMembersPanel() {
-        var toggle = document.getElementById("members-panel-toggle");
-        var close = document.getElementById("members-panel-close");
-        if (toggle) {
-            toggle.addEventListener("click", function (event) {
-                event.preventDefault();
-                window.toggleMembersPanel();
-            });
-        }
-        if (close) close.addEventListener("click", function () { window.closeMembersPanel(); });
         var panel = document.getElementById("members-panel");
         if (panel) setMembersPanel(!panel.classList.contains("collapsed"), false);
     }

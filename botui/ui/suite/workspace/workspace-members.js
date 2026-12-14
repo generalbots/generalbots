@@ -24,7 +24,8 @@
     function nextSequence(parts) {
         var root = parts.root;
         root.__workspaceMembersSeq = (root.__workspaceMembersSeq || 0) + 1;
-        return root.__workspaceMembersSeq;
+        parts.requestSeq = root.__workspaceMembersSeq;
+        return parts.requestSeq;
     }
 
     function isSmallScreen() {
