@@ -245,6 +245,52 @@ function settle() {
   assertTrue(ids["la-stats-list"].innerHTML.indexOf("Courses In Progress") >= 0, "progress tab must list Courses In Progress");
   assertTrue(/learn-app-stat-row-value">1</.test(ids["la-stats-list"].innerHTML), "progress tab must show 1 course in progress");
   assertTrue(ids["la-courses-grid"].innerHTML.indexOf("Continue") >= 0, "card action must switch to Continue");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf(">Unenroll<") >= 0, "enrolled card must offer Unenroll");
+
+  // Leaving: DELETE the RESTful enrollment route, then re-read both read models.
+  const beforeLeave = app.calls.length;
+  const left = await api.unenrollCourse("course-uat");
+  await settle();
+  assertTrue(Boolean(left), "unenroll must resolve to the course on 204");
+  const duringLeave = app.calls.slice(beforeLeave);
+  const deleteAt = duringLeave.findIndex(function (call) {
+    return call.method === "DELETE" && call.url === "/api/learn/courses/course-uat/enroll";
+  });
+  assertTrue(deleteAt >= 0, "unenroll must DELETE /api/learn/courses/course-uat/enroll");
+  const afterLeave = duringLeave.slice(deleteAt + 1);
+  assertTrue(afterLeave.some(function (call) {
+    return call.method === "GET" && call.url === "/api/learn/courses";
+  }), "successful unenroll must re-read the catalog (card state)");
+  assertTrue(afterLeave.some(function (call) {
+    return call.method === "GET" && call.url === "/api/learn/progress";
+  }), "successful unenroll must re-read progress (counters)");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf(">Enrolled<") < 0, "card must stop showing Enrolled after leaving");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf("Start Course") >= 0, "card action must return to Start Course");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf(">Unenroll<") < 0, "unenrolled card must not offer Unenroll");
+  assertTrue(/learn-app-stat-row-value">0</.test(ids["la-stats-list"].innerHTML), "progress tab must drop back to 0 in progress");
+
+  // A rejected DELETE keeps the enrollment and must not announce success.
+  api.previewCourse("course-uat");
+  await api.enrollCourse();
+  await settle();
+  app.setDeleteFails(true);
+  const beforeFail = app.calls.length;
+  const failedLeave = await api.unenrollCourse("course-uat");
+  await settle();
+  assertTrue(failedLeave === null, "failed unenroll must not report a removed enrollment");
+  const duringFail = app.calls.slice(beforeFail);
+  const failedDelete = duringFail.findIndex(function (call) {
+    return call.method === "DELETE" && call.url === "/api/learn/courses/course-uat/enroll";
+  });
+  assertTrue(failedDelete >= 0, "failed unenroll must still send the DELETE");
+  const afterFail = duringFail.slice(failedDelete + 1);
+  assertTrue(!afterFail.some(function (call) {
+    return call.method === "GET" && (call.url === "/api/learn/courses" || call.url === "/api/learn/progress");
+  }), "a failed unenroll must not refresh as if it succeeded");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf(">Enrolled<") >= 0, "failed unenroll must keep the card Enrolled");
+  assertTrue(ids["la-courses-grid"].innerHTML.indexOf("1 enrolled") >= 0, "failed unenroll must keep the enrolled count");
+  assertTrue(/learn-app-stat-row-value">1</.test(ids["la-stats-list"].innerHTML), "failed unenroll must keep 1 course in progress");
+  assertTrue(ids["la-preview-status"].textContent.indexOf("could not be left") >= 0, "failed unenroll must show the failure");
 
   finish();
 })().catch(function (error) {
@@ -257,5 +303,5 @@ function finish() {
     console.error("FAIL learn enroll refresh: " + failed + " of " + (passed + failed) + " checks failed");
     process.exit(1);
   }
-  console.log("PASS learn enroll refresh: " + passed + " checks (catalog + progress re-read after 200)");
+  console.log("PASS learn enroll refresh: " + passed + " checks (enroll/unenroll DELETE + catalog + progress re-read)");
 }
