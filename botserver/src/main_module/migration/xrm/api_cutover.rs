@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::{Extension, Json};
+use axum::{Extension, Json, http::header::CACHE_CONTROL, response::IntoResponse};
 use botcore::shared::state::AppState;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -46,28 +46,20 @@ pub(super) fn cutover_doc(
         .map_err(|error| super::api_error_internal("read cutover", error))?;
     let approvals = store::load_approvals(conn, job_id)
         .map_err(|error| super::api_error_internal("read approvals", error))?;
-    let mut document = cutover::evaluate(
+    Ok(cutover::evaluate(
         inventory.as_ref(),
         Some(&map),
         dryrun.as_ref(),
         &row,
         &approvals,
-    );
-    if let Some(impact) = document.rollback_impact.as_mut() {
-        let ledger = store::latest_run(conn, job_id, super::rollback_ledger::RUN_KIND)
-            .map_err(|error| super::api_error_internal("read rollback ledger", error))?;
-        if let Some(ledger) = ledger {
-            super::rollback_ledger::enrich(impact, ledger.report);
-        }
-    }
-    Ok(document)
+    ))
 }
 
 pub async fn get_cutover(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
-) -> Result<Json<CutoverDocument>, ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
     let mut document = {
         let mut conn = state.conn.get()
@@ -75,15 +67,12 @@ pub async fn get_cutover(
         cutover_doc(&mut conn, ctx.job_id)?
     };
     if let Some(impact) = document.rollback_impact.as_mut() {
-        impact.coverage = "unknown".into();
-        impact.counts = None;
-        impact.observation_id = None;
         let live = super::rollback_connectors::refresh(&ctx, impact).await;
         if let Some(ledger) = live {
             super::rollback_ledger::enrich(impact, ledger);
         }
     }
-    Ok(Json(document))
+    Ok(([(CACHE_CONTROL, "private, no-store")], Json(document)))
 }
 
 /// Read-modify-write of the one cutover row.

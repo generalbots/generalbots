@@ -108,6 +108,8 @@ versions for each side's baseline and current content. A null digest means the
 record was absent at that point. Include deletions. Publish no names, row
 values, or credentials.
 
-Refresh reports unknown coverage if either ledger is unavailable, incomplete,
-inconsistent, or more than five minutes old. The review returns aggregate
-counts only. Refresh again if another observation arrives before confirmation.
+The review compares the latest observation from each ledger. Coverage is
+unknown while the publishers disagree or either observation is unavailable,
+incomplete, inconsistent, or more than five minutes old. The review returns
+aggregate counts only. Refresh before confirmation if either side publishes
+a new observation.

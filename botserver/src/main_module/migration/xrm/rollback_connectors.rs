@@ -72,11 +72,10 @@ pub(super) async fn refresh(ctx: &JobCtx, impact: &RollbackImpact) -> Option<Val
     let (job, org, branch) = (ctx.job_id, ctx.org_id, ctx.branch_id);
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        let source = with_read(&source, |conn| read(conn, job, org, branch, cutover_at, &revision, &surfaces, None)).ok()?;
+        let source = with_read(&source, |conn| read(conn, job, org, branch, cutover_at, &revision, &surfaces)).ok()?;
         let destination = with_read(&destination, |conn| read(
-            conn, job, org, branch, cutover_at, &revision, &surfaces, Some(source.id),
+            conn, job, org, branch, cutover_at, &revision, &surfaces,
         )).ok()?;
-        if source.at != destination.at { return None; }
         assemble(source, destination, &revision)
     }).await.ok().flatten()
 }
@@ -84,13 +83,12 @@ pub(super) async fn refresh(ctx: &JobCtx, impact: &RollbackImpact) -> Option<Val
 fn read(
     conn: &mut PgConnection, job: Uuid, org: Uuid, branch: Uuid,
     cutover_at: DateTime<Utc>, revision: &str, surfaces: &BTreeSet<String>,
-    required: Option<Uuid>,
 ) -> Result<Snapshot, XrmError> {
     let headers = diesel::sql_query(
         "WITH selected AS (
             SELECT observation_id FROM public.gb_migration_rollback_snapshots
             WHERE job_id=$1 AND org_id=$2 AND branch_id=$3 AND cutover_at=$4
-              AND cutover_revision=$5 AND ($6::uuid IS NULL OR observation_id=$6)
+              AND cutover_revision=$5
             ORDER BY observed_at DESC, observation_id DESC LIMIT 1
          )
          SELECT h.observation_id,h.surface,h.observed_at,h.expected_rows,h.complete
@@ -100,7 +98,7 @@ fn read(
     )
     .bind::<DbUuid, _>(job).bind::<DbUuid, _>(org).bind::<DbUuid, _>(branch)
     .bind::<Timestamptz, _>(cutover_at).bind::<Text, _>(revision)
-    .bind::<Nullable<DbUuid>, _>(required).load::<Header>(conn)?;
+    .load::<Header>(conn)?;
     let head = headers.first().ok_or(XrmError::QueryFailed)?;
     let (id, at) = (head.observation_id, head.observed_at);
     let now = Utc::now();
@@ -153,6 +151,9 @@ fn read(
 }
 
 fn assemble(source: Snapshot, destination: Snapshot, revision: &str) -> Option<Value> {
+    if source.id != destination.id || source.at != destination.at {
+        return None;
+    }
     fn version(digest: Option<&String>) -> Value {
         match digest {
             Some(digest) => json!({"state":"present","digest":digest}),
@@ -181,4 +182,58 @@ fn assemble(source: Snapshot, destination: Snapshot, revision: &str) -> Option<V
         }));
     }
     Some(json!({"cutover_revision":revision,"observed_at":source.at,"observation_id":source.id,"surfaces":surfaces}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn snapshot(id: Uuid, at: DateTime<Utc>, records: BTreeMap<String, (Option<String>, Option<String>)>) -> Snapshot {
+        Snapshot { id, at, rows: BTreeMap::from([("contacts".into(), records)]) }
+    }
+
+    #[test]
+    fn report_counts_divergence_without_exposing_records() {
+        let at = Utc::now();
+        let id = Uuid::new_v4();
+        let before = "a".repeat(64);
+        let mut left = BTreeMap::new();
+        let mut right = BTreeMap::new();
+        for item in 1..=7 {
+            let key = format!("{item:064x}");
+            let source = if item <= 3 { "b".repeat(64) } else { before.clone() };
+            let destination = if item <= 3 { "c".repeat(64) } else { before.clone() };
+            left.insert(key.clone(), (Some(before.clone()), Some(source)));
+            right.insert(key, (Some(before.clone()), Some(destination)));
+        }
+        for item in 8..=9 {
+            right.insert(format!("{item:064x}"), (None, Some(before.clone())));
+        }
+        let report = assemble(snapshot(id, at, left), snapshot(id, at, right), "cutover").unwrap();
+        let mut impact = RollbackImpact {
+            cutover_at: (at - Duration::seconds(1)).to_rfc3339(),
+            assessed_at: String::new(),
+            cutover_revision: "cutover".into(),
+            coverage: "unknown".into(),
+            observation_id: None,
+            surfaces: vec!["contacts".into()],
+            counts: None,
+        };
+        super::super::rollback_ledger::enrich(&mut impact, report);
+        assert_eq!(impact.coverage, "complete");
+        assert_eq!(impact.observation_id, Some(id));
+        let public = serde_json::to_value(&impact).unwrap();
+        assert_eq!(public["counts"], json!({
+            "destination_only": 2, "source_only": 0, "conflicts": 3, "unchanged": 4
+        }));
+        assert!(!public.to_string().contains(&before));
+    }
+
+    #[test]
+    fn newer_destination_observation_invalidates_source_snapshot() {
+        let at = Utc::now();
+        let source = snapshot(Uuid::new_v4(), at, BTreeMap::new());
+        let destination = snapshot(Uuid::new_v4(), at, BTreeMap::new());
+        assert!(assemble(source, destination, "cutover").is_none());
+    }
 }

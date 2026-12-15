@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use super::cutover::RollbackImpact;
 
 const MAX_ROWS: usize = 100_000;
-pub(super) const RUN_KIND: &str = "rollback-ledger";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
