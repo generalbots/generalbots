@@ -255,6 +255,8 @@ project-dependency-add-failed = Не удалось добавить завис�
 project-dependency-remove-failed = Не удалось удалить зависимость
 project-error = Ошибка:{error}
 project-import-failed = Не удалось импортировать:{error}
+project-import-mpp-unsupported = Собственные файлы Microsoft Project (.mpp) здесь не читаются. В Microsoft Project выберите Файл > Сохранить как > XML, затем снова выберите «Открыть». Проект не создан.
+project-import-choose-xml = Выбрать XML
 project-select-project-first = Сначала выбери проект
 project-export-failed = Не удалось экспортировать:{error}
 project-name-required = Введите название проекта
@@ -880,6 +882,8 @@ sheet-formula-placeholder = Введите значение или формул�
 slides-files = Файлы
 
 project-dependency-lag-days = Лэг-дней
+project-critical-task = Критическая
+project-dependency-lag = Задержка { $days }
 
 project-more-actions = Дополнительные действия
 project-action-details = Детали

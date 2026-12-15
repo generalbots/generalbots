@@ -478,7 +478,7 @@ touch_alternative = ["multi-pane=Move wide inventory columns into detail; keep N
 [mobile.project]
 primary = "Open a schedule, edit a task and inspect dependencies"
 desktop_only = ["multi-pane", "drag-only"]
-touch_alternative = ["multi-pane=Default to a task list with a view picker and task detail.", "drag-only=Use named link controls instead of dragging dependencies (#3749)."]
+touch_alternative = ["multi-pane=Default to a task list with a view picker, a project drawer and a task-detail sheet; keep Open and Export in a More menu (#3749).", "drag-only=Use named link controls instead of dragging dependencies (#3749)."]
 
 [mobile.recycle]
 primary = "Inspect an item and open restore confirmation"

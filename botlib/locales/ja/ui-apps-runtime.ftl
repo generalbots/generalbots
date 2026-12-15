@@ -130,6 +130,10 @@ project-action-open = 📂 開く
 # semantic i18n key (#2542)
 project-action-export = ⬇ エクスポート
 
+# semantic i18n key (#3698)
+project-import-mpp-unsupported = ネイティブの Microsoft Project (.mpp) ファイルはここでは読み取れません。Microsoft Project で [ファイル] > [名前を付けて保存] > XML を選択し、もう一度 [開く] を選択してください。プロジェクトは作成されていません。
+project-import-choose-xml = XML を選択
+
 # semantic i18n key (#2542)
 project-zoom-quarter = 四半期
 
@@ -657,6 +661,8 @@ slides-files = ファイル
 canvas-clear = キャンバスをクリア
 
 project-dependency-lag-days = 遅延日数
+project-critical-task = クリティカル
+project-dependency-lag = 遅延 { $days }
 
 project-more-actions = その他の操作
 project-action-details = 詳細

@@ -254,6 +254,8 @@ project-dependency-add-failed = Falha ao adicionar a dependência
 project-dependency-remove-failed = Falha ao remover a dependência
 project-error = Erro: {error}
 project-import-failed = Falha na importação: {error}
+project-import-mpp-unsupported = Arquivos nativos do Microsoft Project (.mpp) não podem ser lidos aqui. No Microsoft Project, escolha Arquivo > Salvar como > XML e depois escolha Abrir novamente. Nenhum projeto foi criado.
+project-import-choose-xml = Escolher XML
 project-select-project-first = Selecione um projeto primeiro
 project-export-failed = Falha na exportação: {error}
 project-name-required = Informe um nome de projeto
@@ -879,6 +881,8 @@ sheet-formula-placeholder = Insira valor ou fórmula
 slides-files = Arquivos
 
 project-dependency-lag-days = Dias de atraso
+project-critical-task = Crítica
+project-dependency-lag = Atraso { $days }
 
 project-more-actions = Mais ações
 project-action-details = Detalhes

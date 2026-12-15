@@ -130,6 +130,10 @@ project-action-open = 📂 Öffnen
 # semantic i18n key (#2542)
 project-action-export = ⬇ Exportieren
 
+# semantic i18n key (#3698)
+project-import-mpp-unsupported = Native Microsoft Project-Dateien (.mpp) können hier nicht gelesen werden. Wählen Sie in Microsoft Project Datei > Speichern unter > XML und dann erneut Öffnen. Es wurde kein Projekt erstellt.
+project-import-choose-xml = XML wählen
+
 # semantic i18n key (#2542)
 project-zoom-quarter = Quartal
 
@@ -657,6 +661,8 @@ slides-files = Dateien
 canvas-clear = Leinwand leeren
 
 project-dependency-lag-days = Verzögerungstage
+project-critical-task = Kritisch
+project-dependency-lag = Verzögerung { $days }
 
 project-more-actions = Weitere Aktionen
 project-action-details = Details

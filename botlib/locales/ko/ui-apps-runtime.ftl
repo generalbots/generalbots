@@ -129,6 +129,10 @@ project-action-open = 📂 열기
 # semantic i18n key (#2542)
 project-action-export = ⬇ 내보내기
 
+# semantic i18n key (#3698)
+project-import-mpp-unsupported = 기본 Microsoft Project(.mpp) 파일은 여기에서 읽을 수 없습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택한 다음 다시 열기를 선택하세요. 프로젝트가 생성되지 않았습니다.
+project-import-choose-xml = XML 선택
+
 # semantic i18n key (#2542)
 project-zoom-quarter = 분기
 
@@ -638,6 +642,8 @@ slides-files = 파일
 canvas-clear = 캔버스 지우기
 
 project-dependency-lag-days = 지연 일수
+project-critical-task = 중요
+project-dependency-lag = 지연 { $days }
 
 project-more-actions = 추가 작업
 project-action-details = 세부 정보

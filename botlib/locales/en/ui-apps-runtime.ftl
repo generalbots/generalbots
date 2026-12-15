@@ -255,6 +255,8 @@ project-dependency-add-failed = Failed to add dependency
 project-dependency-remove-failed = Failed to remove dependency
 project-error = Error: {error}
 project-import-failed = Import failed: {error}
+project-import-mpp-unsupported = Native Microsoft Project (.mpp) files cannot be read here. In Microsoft Project, choose File > Save As > XML, then choose Open again. No project was created.
+project-import-choose-xml = Choose XML
 project-select-project-first = Select a project first
 project-export-failed = Export failed: {error}
 project-name-required = Please enter a project name
@@ -880,6 +882,8 @@ sheet-formula-placeholder = Enter value or formula
 slides-files = Files
 
 project-dependency-lag-days = Lag days
+project-critical-task = Critical
+project-dependency-lag = Lag { $days }
 
 project-more-actions = More actions
 project-action-details = Details

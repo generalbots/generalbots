@@ -130,6 +130,10 @@ project-action-open = 📂 打开
 # semantic i18n key (#2542)
 project-action-export = ⬇ 导出
 
+# semantic i18n key (#3698)
+project-import-mpp-unsupported = 无法在此读取原生 Microsoft Project (.mpp) 文件。请在 Microsoft Project 中选择“文件”>“另存为”>“XML”，然后再次选择“打开”。未创建任何项目。
+project-import-choose-xml = 选择 XML
+
 # semantic i18n key (#2542)
 project-zoom-quarter = 季度
 
@@ -657,6 +661,8 @@ slides-files = 文件
 canvas-clear = 清空画布
 
 project-dependency-lag-days = 延迟天数
+project-critical-task = 关键
+project-dependency-lag = 延迟 { $days }
 
 project-more-actions = 更多操作
 project-action-details = 详情

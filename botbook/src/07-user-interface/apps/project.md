@@ -10,6 +10,16 @@
 
 Project is the comprehensive project management module in General Bots Suite. Plan, track, and deliver projects with Gantt charts, task dependencies, resource allocation, and milestone tracking. Project provides everything teams need to manage projects from initiation to completion.
 
+### Import
+
+**Open** accepts Microsoft Project XML (`.xml`), CSV and JSON files. Native
+Microsoft Project (`.mpp`) files are a binary container the importer cannot
+read yet, so they are refused before anything is stored: the app explains the
+XML alternative inline with **Choose XML** and **Cancel**, and the project you
+already have open keeps its selection and tasks. To import a plan from
+Microsoft Project, choose **File > Save As > XML** there first, then open the
+saved `.xml` file here.
+
 ---
 
 ## Features
@@ -25,6 +35,17 @@ Create and manage projects with full lifecycle support.
 | **Set Status** | Mark as planning, active, on-hold, or completed |
 | **Assign Team** | Add team members with roles and permissions |
 | **Set Budget** | Define project budget and track expenses |
+
+### Phone layout
+
+Below 768 CSS pixels the three desktop columns become touch surfaces. The
+project picker opens from a drawer, task details open as a bottom sheet, and
+**Open** (import) and **Export** live in a **More** menu. A view picker replaces
+the segmented toggle and starts on the task-list view. Dependencies are linked
+with the named predecessor, type and lag controls in the task-detail sheet,
+never by dragging. Every control keeps a 44 px target
+(`botui/ui/suite/project/project-mobile.css`,
+`botui/ui/suite/project/project-mobile.js`).
 
 ### Gantt Charts
 
