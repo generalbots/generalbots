@@ -1,14 +1,22 @@
 "use strict";
-// #3505/#3833/#3834 — the contextual presenter handoff. The panel receives only
-// the deck revision and slide identity; speaker notes are included by an explicit
-// action and stay in the private Chat draft. The slide is resolved when the
-// button is pressed, never when it was rendered, so a moved deck still hands
-// over the slide the presenter is looking at. Notes are fetched into a review
-// panel keyed to that slide, outside the short question, and stale responses
-// are discarded (see 91c_present_notes_review.js).
+// #3505/#3833/#3834 — the contextual presenter handoff. The panel receives the
+// deck revision, the stable slide identity and the slide's own text; speaker
+// notes are included by an explicit action and stay in the private Chat draft.
+// The slide is resolved when the button is pressed, never when it was rendered,
+// so a moved deck still hands over the slide the presenter is looking at. Notes
+// are fetched into a review panel keyed to that slide, outside the short
+// question, and stale responses are discarded (see 91c_present_notes_review.js).
 (function (window) {
+  function substitute(text, params) {
+    if (!params) return String(text == null ? "" : text);
+    return String(text).replace(/\{(\w+)\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+    });
+  }
+
   function t(key, fallback, params) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    return substitute(text, params);
   }
 
   function deck() {
@@ -41,6 +49,21 @@
     return fallback;
   }
 
+  // The body is the text the audience reads; the title travels separately.
+  // Read it from the same rendered slide so a reordered deck hands over the
+  // text on screen instead of the text of the slide that used to sit there.
+  function bodyOf(root, title) {
+    if (!root || typeof root.querySelectorAll !== "function") return "";
+    var elements = root.querySelectorAll(".sl-element");
+    var parts = [];
+    for (var i = 0; i < elements.length; i += 1) {
+      if (String(elements[i].getAttribute("data-type") || "") === "title") continue;
+      var text = cleanText(elements[i].textContent);
+      if (text && text !== title) parts.push(text);
+    }
+    return parts.join(" \u00b7 ");
+  }
+
   function thumbnailFor(id) {
     var host = document.getElementById("sidebar-thumbs");
     if (!host || typeof host.querySelectorAll !== "function") return null;
@@ -53,8 +76,8 @@
   }
 
   // Resolve at click time. A stale `.sl-thumb.active` from a previous render
-  // must not win over the canvas identity, so the exact slide is matched and
-  // only its title is read; the canvas is the fallback.
+  // must not win over the canvas identity, so the exact slide is matched; the
+  // canvas supplies the body and the fallback title.
   function activeSlide() {
     var canvas = document.getElementById("slide-canvas");
     if (!canvas) return null;
@@ -63,11 +86,14 @@
     var index = parseInt(String(raw), 10);
     if (!isFinite(index) || index < 0) return null;
     var id = String(index);
-    var title = titleOf(thumbnailFor(id)) || titleOf(canvas);
+    var thumb = thumbnailFor(id);
+    var title = titleOf(thumb) || titleOf(canvas);
+    title = title || t("slides-outline-untitled", "Slide {n}", { n: index + 1 });
     return {
       id: id,
       index: index,
-      title: title || t("slides-outline-untitled", "Slide {n}", { n: index + 1 }),
+      title: title,
+      content: bodyOf(canvas, title) || bodyOf(thumb, title),
     };
   }
 
@@ -101,6 +127,28 @@
     return false;
   }
 
+  // Chat keeps the context line at 240 characters. Clip the slide body here,
+  // with an explicit ellipsis, instead of letting the shared handoff cut the
+  // snapshot silently.
+  var CONTEXT_LIMIT = 240;
+
+  function contextWith(slide, base) {
+    var excerpt = cleanText(slide.content);
+    if (!excerpt) return base;
+    var shell = t("slides-present-content", "slide text: {content}", { content: "\u0002" });
+    var at = shell.indexOf("\u0002");
+    if (at < 0) return base;
+    var before = shell.slice(0, at);
+    var after = shell.slice(at + 1);
+    var separator = " \u00b7 ";
+    var room = CONTEXT_LIMIT - (base.length + separator.length + before.length + after.length) - 1;
+    if (room < 12) return base;
+    var text = excerpt.length > room
+      ? excerpt.slice(0, room).replace(/\s+$/, "") + "\u2026"
+      : excerpt;
+    return base + separator + before + text + after;
+  }
+
   // #3833 — handoff takes the slide context and a reviewed question, opens Chat
   // and leaves the composer unsent; checkAccess re-reads the active slide before
   // delivering. #3834 — notes travel as a separate, removable context item.
@@ -113,23 +161,27 @@
       n: slide.index + 1,
       title: slide.title,
     });
-    var context = t("slides-present-context", "Deck {deck} \u00b7 revision {rev} \u00b7 {slide} \u00b7 private draft", {
-      deck: String(deck()).slice(0, 8),
+    // Read the deck once so the source, the context line and the notes key can
+    // never disagree about which presentation the snapshot belongs to.
+    var deckId = String(deck());
+    var base = t("slides-present-context", "Deck {deck} \u00b7 revision {rev} \u00b7 {slide} \u00b7 private draft", {
+      deck: deckId.slice(0, 8),
       rev: revision(),
       slide: slideLabel,
     });
-    if (notes) context += " \u00b7 " + t("slides-present-notes-label", "speaker notes included");
+    if (notes) base += " \u00b7 " + t("slides-present-notes-label", "speaker notes included");
+    var context = contextWith(slide, base);
     var question = t("slides-present-question",
       "Help me present slide {n} \u2014 {title}. What should I emphasise, and what question might the audience ask?",
       { n: slide.index + 1, title: slide.title });
     var result;
     try {
-      result = helper.handoff("slides:" + String(deck()).slice(0, 40) + ":slide:" + slide.id, context, question, {
+      result = helper.handoff("slides:" + deckId.slice(0, 40) + ":slide:" + slide.id, context, question, {
         notes: notes || "",
-        notesKey: "slides:" + String(deck()).slice(0, 40) + ":slide:" + slide.id,
+        notesKey: "slides:" + deckId.slice(0, 40) + ":slide:" + slide.id,
         checkAccess: function () {
           var current = activeSlide();
-          return !!current && current.id === slide.id;
+          return !!current && current.id === slide.id && String(deck()) === deckId;
         },
       });
     } catch (error) {

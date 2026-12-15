@@ -6,7 +6,7 @@
  *
  * Reproduction from the issue: synthetic data, real client modules, no server
  * write. The handoff must:
- *   1. resolve the active slide id and title at click time,
+ *   1. resolve the active slide id, title and body at click time,
  *   2. stage a scoped instruction in Chat and never send it,
  *   3. keep the presenter's existing draft,
  *   4. report an error when no slide is active (and when Chat is absent),
@@ -41,7 +41,8 @@ assert(presentChat.includes("checkAccess"),
 for (const locale of LOCALES) {
   const catalog = read("botlib/locales/" + locale + "/slides-outline.ftl");
   for (const key of ["slides-present-question", "slides-present-slide-label",
-    "slides-present-no-slide", "slides-present-unavailable", "slides-present-staged"]) {
+    "slides-present-content", "slides-present-no-slide", "slides-present-unavailable",
+    "slides-present-staged"]) {
     assert(catalog.includes(key + " ="), locale + " carries " + key);
   }
 }
@@ -245,6 +246,7 @@ function build(options) {
   doc.body.appendChild(chatBody);
 
   let canvas = null;
+  let canvasBody = null;
   let thumbsHost = null;
   let thumb = null;
   if (config.hasSlide !== false) {
@@ -270,6 +272,12 @@ function build(options) {
     canvasTitle.setAttribute("data-type", "title");
     canvasTitle.textContent = "Quarterly results";
     canvas.appendChild(canvasTitle);
+    const canvasBodyNode = makeElement("div");
+    canvasBodyNode.className = "sl-element";
+    canvasBodyNode.setAttribute("data-type", "text");
+    canvasBodyNode.textContent = "Revenue grew 12%";
+    canvas.appendChild(canvasBodyNode);
+    canvasBody = canvasBodyNode;
     doc.body.appendChild(canvas);
   }
 
@@ -295,7 +303,7 @@ function build(options) {
   if (config.loadEntityChat === false) delete win.GBEntityChat;
 
   return {
-    win, doc, input, canvas, thumb, thumbsHost, toolbar,
+    win, doc, input, canvas, thumb, thumbsHost, toolbar, canvasBody,
     focusCalls, sent, fetchCalls,
     app: win.GBSlidesPresentChat,
     status() {
@@ -352,14 +360,33 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
   assert.strictEqual(delivered.length, 1, "Chat receives exactly one handoff");
   assert(delivered[0].context.indexOf("Opening") !== -1, "the payload carries the slide context");
   assert(delivered[0].question.indexOf("Opening") !== -1, "the payload asks about the slide");
+  const payload = delivered[0];
+  assert.strictEqual(payload.source, "slides:deck-3833:slide:0",
+    "the payload is bound to the current deck and slide");
+  assert(payload.context.indexOf("rev-7") !== -1, "the payload carries the deck revision");
+  assert(payload.context.indexOf("Revenue grew 12%") !== -1,
+    "the payload carries the active slide's own text");
+  assert(payload.context.length <= 240, "the snapshot fits Chat's context line");
+  assert(payload.question.indexOf("Help me present slide 1") === 0,
+    "the payload is a presentation-help prompt for that slide");
   assert.strictEqual(fixture.input.value, "untouched", "the chip owns the draft on the event path");
   assert.strictEqual(fixture.sent.length, 0, "the event path never sends");
 
+  // 4b. A body longer than the context line is clipped explicitly, not silently.
+  fixture.canvasBody.textContent = "x".repeat(400);
+  assert.strictEqual(fixture.app.open(false), true, "a long slide body still hands off");
+  const clipped = delivered[delivered.length - 1];
+  assert(clipped.context.length <= 240, "a long slide body stays inside Chat's limit");
+  assert(/\u2026$/.test(clipped.context), "the clipped body is marked with an ellipsis");
+
   // 5. No active slide is an error, not a Chat window with slide 0.
   fixture = build({ hasSlide: false });
+  const rejected = [];
+  fixture.win.addEventListener("gb:entity-chat-handoff", (event) => rejected.push(event.detail));
   assert.strictEqual(fixture.app.open(false), false, "the click fails without an active slide");
   assert.strictEqual(fixture.status(), "Select a slide, then try again.",
     "the failure is visible and specific");
+  assert.strictEqual(rejected.length, 0, "no Chat handoff is dispatched without a slide");
   assert.strictEqual(fixture.focusCalls.length, 0, "Chat is never activated");
   assert.strictEqual(fixture.input.value, "", "the composer is untouched");
 
@@ -389,6 +416,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
   assert.strictEqual(fixture.app.addNotes(), true, "the presenter can add the reviewed notes");
   assert(fixture.input.value.indexOf("Pause before the chart.") !== -1,
     "the notes reach the reviewed draft");
+  assert(fixture.input.value.indexOf("Revenue grew 12%") !== -1,
+    "the notes path still carries the active slide's text");
   assert(fixture.input.value.indexOf("keep") !== -1, "the draft survives the notes path");
   assert.strictEqual(fixture.sent.length, 0, "notes are never sent");
 

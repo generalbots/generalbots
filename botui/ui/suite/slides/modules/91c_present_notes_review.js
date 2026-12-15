@@ -214,7 +214,7 @@
     pending = true;
     state = {
       token: token,
-      slide: { id: slide.id, index: slide.index, title: slide.title },
+      slide: { id: slide.id, index: slide.index, title: slide.title, content: slide.content },
       deckId: api().deck(),
       phase: "loading",
       notes: "",

@@ -161,6 +161,7 @@ slides-filmstrip-no-undo = There is no local order to undo.
 slides-filmstrip-local-undo = Local order restored. Saving the original order…
 slides-present-chat = Help present this slide
 slides-present-context = Deck {deck} · revision {rev} · {slide} · private draft
+slides-present-content = Folientext: {content}
 slides-present-question = Help me present slide {n} — {title}. What should I emphasise, and what question might the audience ask?
 slides-present-placeholder = Ask about this slide
 slides-present-lost = The deck changed, so the draft was not created.

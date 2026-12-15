@@ -161,6 +161,7 @@ slides-filmstrip-no-undo = There is no local order to undo.
 slides-filmstrip-local-undo = Local order restored. Saving the original order…
 slides-present-chat = Conversar sobre este slide
 slides-present-context = Deck {deck} · revisão {rev} · {slide} · rascunho privado
+slides-present-content = texto do slide: {content}
 slides-present-question = Ajude-me a apresentar o slide {n} — {title}. O que devo destacar e que pergunta a audiência pode fazer?
 slides-present-placeholder = Ask about this slide
 slides-present-lost = The deck changed, so the draft was not created.
