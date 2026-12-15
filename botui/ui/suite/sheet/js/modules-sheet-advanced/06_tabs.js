@@ -260,6 +260,81 @@
     });
   }
 
+  // #3799 — renaming is a task, not a one-line prompt. The dialog names the
+  // worksheet and the spreadsheet, states that the contents stay, and refuses
+  // empty, over-long and duplicate names next to the field before any write.
+  const RENAME_MAX_LENGTH = 31;
+
+  function worksheetNameProblem(target, value) {
+    const name = String(value == null ? "" : value).trim();
+    if (!name) return t("sheet-tab-rename-empty", "Enter a name for the worksheet.");
+    if (name.length > RENAME_MAX_LENGTH) {
+      return t("sheet-tab-rename-too-long", "Use 31 characters or fewer.");
+    }
+    if (duplicateWorksheetName(target, name)) {
+      return t("sheet-tab-rename-duplicate-name", "A worksheet named “{name}” already exists.", { name: name });
+    }
+    return "";
+  }
+
+  function renameFailureMessage(result) {
+    if (result && result.offline) {
+      return t("sheet-tab-rename-offline", "You are offline. The worksheet was not renamed.");
+    }
+    return t("sheet-tab-rename-error", "The worksheet could not be renamed. Try again.");
+  }
+
+  function openRenameTask(target, oldName) {
+    if (!window.GBOfficeTaskDialog || typeof window.GBOfficeTaskDialog.open !== "function") return null;
+    const sheetName = String(window.__LOADED_SHEET && window.__LOADED_SHEET.name || "").trim();
+    return window.GBOfficeTaskDialog.open({
+      id: "sheet-rename-" + target.index,
+      title: t("sheet-tab-rename-title", "Rename worksheet"),
+      description: t(
+        "sheet-tab-rename-description",
+        "Rename “{name}” in “{sheet}”. Its cells, notes and formatting stay.",
+        { name: oldName, sheet: sheetName },
+      ),
+      fields: [{
+        name: "name",
+        label: t("sheet-tab-rename-field", "Worksheet name"),
+        value: oldName,
+        required: true,
+        hint: t("sheet-tab-rename-hint", "Up to 31 characters. Names must be unique in this spreadsheet."),
+      }],
+      confirmLabel: t("sheet-tab-rename-action", "Rename"),
+      cancelLabel: t("modal-cancel", "Cancel"),
+      validate: function (values) {
+        const problem = worksheetNameProblem(target, values.name);
+        return problem ? { name: problem } : null;
+      },
+      onConfirm: function (values, notice) {
+        const next = String(values.name == null ? "" : values.name).trim();
+        if (next === oldName) return true;
+        // A workbook switch or a reorder while the dialog was open must not
+        // rename a different worksheet: the server addresses it by index.
+        if (!isCurrentWorksheet(target)) {
+          renderTabBar();
+          return true;
+        }
+        return api().renameWorksheet(target.index, next, target.instance).then(function (result) {
+          if (!result || result.ok === false || result.success === false) {
+            notice.setError(renameFailureMessage(result));
+            return false;
+          }
+          if (isCurrentWorksheet(target)) {
+            target.worksheet.name = next;
+            renderTabBar();
+          }
+          return true;
+        }, function () {
+          notice.setError(renameFailureMessage(null));
+          return false;
+        });
+      },
+    });
+  }
+
   function showMessage(message, title) {
     try {
       if (window.GBModal && typeof window.GBModal.alert === "function") {
@@ -305,6 +380,11 @@
     renameInFlight = target;
     try {
       const oldName = String(target.name == null ? "" : target.name);
+      const task = openRenameTask(target, oldName);
+      if (task) {
+        await task;
+        return;
+      }
       const raw = await askName(
         t("sheet-tab-rename-prompt", "New worksheet name:"),
         oldName,
@@ -316,19 +396,10 @@
       );
       if (raw == null) return;
       const next = String(raw).trim();
-      if (!next) {
-        showMessage(
-          t("sheet-tab-rename-empty", "Enter a name for the worksheet."),
-          t("sheet-tab-rename-title", "Rename worksheet"),
-        );
-        return;
-      }
       if (next === oldName) return;
-      if (duplicateWorksheetName(target, next)) {
-        showMessage(
-          t("sheet-tab-rename-duplicate", "A worksheet named {name} already exists.", { name: next }),
-          t("sheet-tab-rename-title", "Rename worksheet"),
-        );
+      const problem = worksheetNameProblem(target, next);
+      if (problem) {
+        showMessage(problem, t("sheet-tab-rename-title", "Rename worksheet"));
         return;
       }
       // A workbook switch or a reorder while the question was open must not
