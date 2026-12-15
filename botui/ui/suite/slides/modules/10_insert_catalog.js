@@ -1,9 +1,24 @@
 "use strict";
 
+// #3882 — the fallback is the only text guaranteed without a translation
+// provider. It must interpolate its placeholders too, otherwise the Reuse
+// failure renders a literal "{error}" exactly as the issue reported.
+function siFill(text, params) {
+  var value = text == null ? "" : String(text);
+  if (!params || typeof params !== "object") return value;
+  Object.keys(params).forEach(function (name) {
+    var token = String(params[name]);
+    value = value.split("{" + name + "}").join(token);
+    value = value.split("{$" + name + "}").join(token);
+    value = value.split("{ $" + name + " }").join(token);
+  });
+  return value;
+}
+
 function siT(key, fallback, params) {
-  return typeof window.gbT === "function"
-    ? window.gbT(key, fallback, params)
-    : fallback;
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  if (text == null) text = fallback == null ? key : fallback;
+  return siFill(text, params);
 }
 
 var SI_CATEGORIES = [
