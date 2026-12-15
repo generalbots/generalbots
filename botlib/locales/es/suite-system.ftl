@@ -82,6 +82,7 @@ recycle-empty-confirm = ¿Eliminar permanentemente todos los elementos de la pap
 recycle-empty-state = La papelera está vacía. 🎉
 recycle-empty-trash = 🗑 Vaciar papelera
 recycle-load-failed = No se pudo cargar la papelera.
+recycle-retry-load = Reintentar
 recycle-refresh = ↻ Actualizar
 recycle-restore = Restaurar
 recycle-empty-cancel = Cancelar

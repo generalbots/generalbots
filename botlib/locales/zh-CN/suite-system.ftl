@@ -82,6 +82,7 @@ recycle-empty-confirm = 永久删除回收站中的所有项目?
 recycle-empty-state = 回收站为空。🎉
 recycle-empty-trash = 🗑 清空回收站
 recycle-load-failed = 无法加载回收站。
+recycle-retry-load = 重试
 recycle-refresh = ↻ 刷新
 recycle-restore = 恢复
 recycle-empty-cancel = 取消

@@ -82,6 +82,7 @@ recycle-empty-confirm = ゴミ箱内のすべての項目を完全に削除し�
 recycle-empty-state = ゴミ箱は空です。🎉
 recycle-empty-trash = 🗑 ゴミ箱を空にする
 recycle-load-failed = ゴミ箱を読み込めませんでした。
+recycle-retry-load = 再試行
 recycle-refresh = ↻ 更新
 recycle-restore = 復元
 recycle-empty-cancel = キャンセル

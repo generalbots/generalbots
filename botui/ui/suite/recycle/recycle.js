@@ -9,6 +9,8 @@
   var pending = null;
   var running = false;
   var cancelRequested = false;
+  var loading = false;
+  var loadSeq = 0;
 
   var helpers = window.GBRecycleHelpers;
   if (!helpers) {
@@ -67,6 +69,30 @@
     });
   }
 
+  function setEmptyDisabled(disabled) {
+    var emptyButton = document.getElementById("recycleEmpty");
+    if (emptyButton) emptyButton.disabled = !!disabled;
+  }
+
+  function invalidateItems() {
+    currentItems = [];
+    previews = {};
+  }
+
+  function showLoadFailure(error) {
+    var list = document.getElementById("recycleList");
+    invalidateItems();
+    setEmptyDisabled(true);
+    if (list) {
+      list.innerHTML =
+        '<div class="recycle-empty">' + escapeHtml(t("recycle-load-failed", "Could not load trash.")) + "</div>";
+    }
+    setStatus(t("recycle-load-failed", "Could not load trash."), [
+      { label: t("recycle-retry-load", "Retry"), run: load },
+    ]);
+    if (error && error.message) console.debug("[recycle] load failed", error.message);
+  }
+
   function updatePreviewDom() {
     var list = document.getElementById("recycleList");
     if (!list) return;
@@ -103,7 +129,11 @@
     var list = document.getElementById("recycleList");
     if (!list) return Promise.resolve();
     if (running) return Promise.resolve();
+    var seq = ++loadSeq;
+    loading = true;
     if (!pending) hideStatus();
+    invalidateItems();
+    setEmptyDisabled(true);
     list.innerHTML = '<div class="recycle-empty">' + escapeHtml(t("label-loading", "Loading…")) + "</div>";
     return fetch("/api/files/trash?scope=user&_=" + Date.now(), {
       headers: { Accept: "application/json" },
@@ -125,20 +155,22 @@
           });
       })
       .then(function (items) {
+        if (seq !== loadSeq) return;
+        loading = false;
         if (!Array.isArray(items)) {
-          list.innerHTML =
-            '<div class="recycle-empty">' + escapeHtml(t("recycle-load-failed", "Could not load trash.")) + "</div>";
+          showLoadFailure();
           return;
         }
         currentItems = items;
         previews = {};
         render(items);
+        setEmptyDisabled(!items.length);
         if (items.length) loadPreviews(items.map(function (item) { return item.id; }));
       })
       .catch(function (err) {
-        list.innerHTML =
-          '<div class="recycle-empty">' + escapeHtml(t("recycle-load-failed", "Could not load trash.")) + "</div>";
-        if (err && err.message) console.debug("[recycle] load failed", err.message);
+        if (seq !== loadSeq) return;
+        loading = false;
+        showLoadFailure(err);
       });
   }
 
@@ -208,8 +240,7 @@
     var wasPending = !!pending;
     clearPending();
     hideStatus();
-    var emptyButton = document.getElementById("recycleEmpty");
-    if (emptyButton) emptyButton.disabled = false;
+    setEmptyDisabled(loading || !currentItems.length);
     if (wasPending) {
       toast("recycle-empty-cancelled", "Empty Trash cancelled. Nothing was deleted.", "info");
     }
@@ -301,7 +332,7 @@
 
     function finish() {
       running = false;
-      if (emptyButton) emptyButton.disabled = false;
+      if (emptyButton) emptyButton.disabled = !currentItems.length;
       if (cancelRequested) {
         hideStatus();
         var remaining = Math.max(total - removed, 0);

@@ -82,6 +82,7 @@ recycle-empty-confirm = Постоянно удалять все элемент�
 recycle-empty-state = В мусоре ничего нет.
 recycle-empty-trash = ▪ Пустой мусор
 recycle-load-failed = Не смог загрузить мусор.
+recycle-retry-load = Повторить
 recycle-refresh = ▪ Обновить
 recycle-restore = Восстановить
 recycle-empty-cancel = Отмена

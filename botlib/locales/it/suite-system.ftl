@@ -82,6 +82,7 @@ recycle-empty-confirm = Eliminare definitivamente tutti gli elementi nel Cestino
 recycle-empty-state = Il cestino è vuoto.
 recycle-empty-trash = © Svuota cestino
 recycle-load-failed = Non è stato possibile caricare il cestino.
+recycle-retry-load = Riprova
 recycle-refresh = ↻ Refresh
 recycle-restore = Ripristina
 recycle-empty-cancel = Annulla

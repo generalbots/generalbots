@@ -82,6 +82,7 @@ recycle-empty-confirm = 휴지통의 모든 항목을 영구 삭제할까요?
 recycle-empty-state = 휴지통이 비어 있습니다. 🎉
 recycle-empty-trash = 🗑 휴지통 비우기
 recycle-load-failed = 휴지통을 불러오지 못했습니다.
+recycle-retry-load = 다시 시도
 recycle-refresh = ↻ 새로고침
 recycle-restore = 복원
 recycle-empty-cancel = 취소

@@ -82,6 +82,7 @@ recycle-empty-confirm = Supprimer définitivement tous les éléments de la corb
 recycle-empty-state = La corbeille est vide. 🎉
 recycle-empty-trash = 🗑 Vider la corbeille
 recycle-load-failed = Impossible de charger la corbeille.
+recycle-retry-load = Réessayer
 recycle-refresh = ↻ Actualiser
 recycle-restore = Restaurer
 recycle-empty-cancel = Annuler

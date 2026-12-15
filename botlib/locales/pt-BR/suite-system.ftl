@@ -82,6 +82,7 @@ recycle-empty-confirm = Excluir permanentemente todos os itens da lixeira?
 recycle-empty-state = A lixeira está vazia. 🎉
 recycle-empty-trash = 🗑 Esvaziar lixeira
 recycle-load-failed = Não foi possível carregar a lixeira.
+recycle-retry-load = Tentar novamente
 recycle-refresh = ↻ Atualizar
 recycle-restore = Restaurar
 recycle-empty-cancel = Cancelar

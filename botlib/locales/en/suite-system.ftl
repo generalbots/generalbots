@@ -82,6 +82,7 @@ recycle-empty-confirm = Permanently delete all items in the Recycle Bin?
 recycle-empty-state = Trash is empty. 🎉
 recycle-empty-trash = 🗑 Empty Trash
 recycle-load-failed = Could not load trash.
+recycle-retry-load = Retry
 recycle-refresh = ↻ Refresh
 recycle-restore = Restore
 recycle-empty-cancel = Cancel
