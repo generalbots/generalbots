@@ -2,7 +2,7 @@
 
 # API / ui
 
-229 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+233 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -16,6 +16,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/analytics/channels/distribution` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | POST | `/api/ui/analytics/chat` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/ui/analytics/dashboard` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
+| GET | `/api/ui/analytics/drilldown` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/ui/analytics/errors/count` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/ui/analytics/llm/tokens` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/ui/analytics/messages/count` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
@@ -142,6 +143,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/plugins` | registered in crates/botdesigner/src/plugin_manifest/handlers.rs | yes | `botserver/crates/botdesigner/src/plugin_manifest/handlers.rs` |
 | DELETE | `/api/ui/plugins/:param` | registered in crates/botdesigner/src/plugin_manifest/handlers.rs | yes | `botserver/crates/botdesigner/src/plugin_manifest/handlers.rs` |
 | POST | `/api/ui/plugins/:param/toggle` | registered in crates/botdesigner/src/plugin_manifest/handlers.rs | yes | `botserver/crates/botdesigner/src/plugin_manifest/handlers.rs` |
+| POST | `/api/ui/plugins/reload` | schema not modeled | no | `botserver/crates/botdesigner/src/plugin_manifest/handlers.rs` |
 | POST | `/api/ui/plugins/upload` | registered in crates/botdesigner/src/plugin_manifest/handlers.rs | yes | `botserver/crates/botdesigner/src/plugin_manifest/handlers.rs` |
 | GET | `/api/ui/products/items` | registered in crates/botproducts/src/lib.rs | yes | `botserver/crates/botproducts/src/handle_product_detail_view.rs` |
 | GET | `/api/ui/products/items/:param/debug` | registered in crates/botproducts/src/lib.rs | yes | `botserver/crates/botproducts/src/handle_product_detail_view.rs` |
@@ -179,6 +181,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/tickets` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/:param` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/:param/comments` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
+| POST | `/api/ui/tickets/:param/comments` | schema not modeled | no | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/ai-suggest` | schema not modeled | no | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | POST | `/api/ui/tickets/ai-suggest` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/cards` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
@@ -188,6 +191,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/tickets/open-count` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/overdue-count` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/search` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
+| GET | `/api/ui/tickets/sla/queue` | schema not modeled | no | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/stats/ai-resolved` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/stats/avg-resolution` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/stats/by-priority` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |

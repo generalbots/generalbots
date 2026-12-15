@@ -8,10 +8,10 @@ nullable foreign keys.
 ```mermaid
 graph LR
   email_campaign_links -->|email_id| emails
-  email_crm_links -->|email_id| emails
   email_flags -->|email_id| emails
   email_nudges -->|email_id| emails
   email_snooze -->|email_id| emails
+  email_xrm_links -->|email_id| emails
   feature_flags -.->|branch_id| branches
   feature_flags -->|org_id| organizations
 ```
@@ -19,9 +19,9 @@ graph LR
 | From | Column | To | Nullable | Source |
 |---|---|---|---|---|
 | `email_campaign_links` | `email_id` | `emails` | no | migrations |
-| `email_crm_links` | `email_id` | `emails` | no | migrations |
 | `email_flags` | `email_id` | `emails` | no | migrations |
 | `email_nudges` | `email_id` | `emails` | no | migrations |
 | `email_snooze` | `email_id` | `emails` | no | migrations |
+| `email_xrm_links` | `email_id` | `emails` | no | migrations |
 | `feature_flags` | `branch_id` | `branches` | yes | migrations |
 | `feature_flags` | `org_id` | `organizations` | no | migrations |

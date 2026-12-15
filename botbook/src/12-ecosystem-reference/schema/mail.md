@@ -186,7 +186,7 @@ Indexes: `idx_email_folders_account_id(account_id)`
 
 ### email_signatures
 
-- Domain: `mail` · Feature gate: `#[cfg(feature = "mail")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Domain: `mail` · Feature gate: `#[cfg(feature = "mail")]` · Migration: `6.9.57-email-signature-columns`
 - Rust source: `botschema/src/mail.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -202,6 +202,16 @@ Indexes: `idx_email_folders_account_id(account_id)`
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+| source_svg | text | no | — | — | — |
+| design_json | jsonb | no | — | — | — |
+| account_scope | jsonb | no | — | — | — |
+| image_cid | text | yes | — | — | — |
+| image_alt | text | yes | — | — | — |
+| image_jpeg | binary | yes | — | — | — |
+
+Indexes: `idx_email_signatures_user_default(user_id, is_default, is_active)`
+
+Drift: not found in migrations: `account_scope`, `design_json`, `image_alt`, `image_cid`, `image_jpeg`, `source_svg`
 
 ### email_templates
 
@@ -246,7 +256,7 @@ Indexes: `idx_email_folders_account_id(account_id)`
 
 ### scheduled_emails
 
-- Domain: `mail` · Feature gate: `#[cfg(feature = "mail")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Domain: `mail` · Feature gate: `#[cfg(feature = "mail")]` · Migration: `6.9.70-email-schedule`
 - Rust source: `botschema/src/mail.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -268,6 +278,8 @@ Indexes: `idx_email_folders_account_id(account_id)`
 | error_message | TEXT | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+Drift: in migrations only: `account_id`, `claimed_at`, `claimed_by`, `in_reply_to`, `is_html`, `notify_opens`, `references_header`, `track_opens`, `tracking_disclosure`
 
 ### shared_mailbox_members
 

@@ -12,8 +12,8 @@ Base URL: `http://localhost:8080` — see
 | GET | `/ws/:param` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/ws/canvas/:param` | schema not modeled | no | `botserver/crates/botcanvas/src/lib.rs` |
 | GET | `/ws/docs/:param` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
-| GET | `/ws/events` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
-| GET | `/ws/events/stream` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
+| GET | `/ws/events` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/events_stream.rs` |
+| GET | `/ws/events/stream` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/events_stream.rs` |
 | GET | `/ws/logs` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/ws/plan/:param` | schema not modeled | no | `botserver/crates/botplan/src/routes.rs` |
 | GET | `/ws/sheet/:param` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |

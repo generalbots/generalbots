@@ -2,7 +2,7 @@
 
 # API / learn
 
-19 routes in the `learn` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+20 routes in the `learn` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -21,6 +21,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/learn/content` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/courses` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/courses` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
+| DELETE | `/api/learn/courses/:param/enroll` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/courses/:param/enroll` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/courses/:param/publish` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/enroll` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |

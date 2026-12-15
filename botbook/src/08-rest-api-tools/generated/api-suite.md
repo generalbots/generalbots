@@ -2,7 +2,7 @@
 
 # API / suite
 
-186 routes in the `suite` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+187 routes in the `suite` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -144,6 +144,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/suite/slides/forms/animation` | schema not modeled | no | `botserver/crates/botslides/src/ui_fragments/mod.rs` |
 | POST | `/suite/slides/forms/background` | schema not modeled | no | `botserver/crates/botslides/src/ui_fragments/mod.rs` |
 | POST | `/suite/slides/forms/export` | schema not modeled | no | `botserver/crates/botslides/src/ui_fragments/mod.rs` |
+| POST | `/suite/slides/forms/insert-apply` | schema not modeled | no | `botserver/crates/botslides/src/ui_fragments/mod.rs` |
 | POST | `/suite/slides/forms/insert-element` | schema not modeled | no | `botserver/crates/botslides/src/ui_fragments/mod.rs` |
 | POST | `/suite/slides/forms/master` | schema not modeled | no | `botserver/crates/botslides/src/ui_fragments/mod.rs` |
 | POST | `/suite/slides/forms/new-slide` | schema not modeled | no | `botserver/crates/botslides/src/ui_fragments/mod.rs` |

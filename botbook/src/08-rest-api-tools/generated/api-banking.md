@@ -23,7 +23,7 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/banking/platforms/:param/sync` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | POST | `/api/banking/reconcile` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | POST | `/api/banking/reconcile/match` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
-| GET | `/api/banking/reconcile/matches` | schema not modeled | no | `botserver/crates/botbanking/src/routes.rs` |
+| GET | `/api/banking/reconcile/matches` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | GET | `/api/banking/reconcile/pairs` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | GET | `/api/banking/reports` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | POST | `/api/banking/reports/generate` | schema not modeled | no | `botserver/crates/botbanking/src/routes.rs` |

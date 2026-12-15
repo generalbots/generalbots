@@ -256,5 +256,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/dns/list` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | POST | `/api/dns/register` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | POST | `/api/dns/remove` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+| GET | `/api/dns/search` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 
 [All families](./README.md)

@@ -2,7 +2,7 @@
 
 # API / bots
 
-22 routes in the `bots` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+24 routes in the `bots` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -23,7 +23,9 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/bots/:param/integration-connections/:param` | registered in crates/botintegrations/src/routes.rs; never returns vault path or credentials | yes | `botserver/crates/botintegrations/src/routes.rs` |
 | GET | `/api/bots/:param/integration-connections/:param/events` | registered in crates/botintegrations/src/routes.rs; sanitized audit trail | yes | `botserver/crates/botintegrations/src/routes.rs` |
 | POST | `/api/bots/:param/integration-connections/:param/rotate` | registered in crates/botintegrations/src/routes.rs; writes Vault and bumps credential_version | yes | `botserver/crates/botintegrations/src/routes.rs` |
-| POST | `/api/bots/:param/integration-connections/:param/test` | registered in crates/botintegrations/src/routes.rs; shape check only, no outbound call | yes | `botserver/crates/botintegrations/src/routes.rs` |
+| GET | `/api/bots/:param/integration-connections/:param/setup` | registered in crates/botintegrations/src/routes.rs; permission review, target, test and verified first-sync evidence | yes | `botserver/crates/botintegrations/src/routes.rs` |
+| POST | `/api/bots/:param/integration-connections/:param/setup` | registered in crates/botintegrations/src/routes.rs; records the permission review acknowledgement | yes | `botserver/crates/botintegrations/src/routes.rs` |
+| POST | `/api/bots/:param/integration-connections/:param/test` | registered in crates/botintegrations/src/routes.rs; credential envelope check only, no outbound call | yes | `botserver/crates/botintegrations/src/routes.rs` |
 | POST | `/api/bots/:param/integration-connections/:param/use-for-vibe` | schema not modeled | no | `botserver/crates/botintegrations/src/routes.rs` |
 | GET | `/api/bots/:param/integrations/oauth/:param/callback` | schema not modeled | no | `botserver/crates/botintegrations/src/routes.rs` |
 | POST | `/api/bots/:param/integrations/oauth/:param/client` | schema not modeled | no | `botserver/crates/botintegrations/src/routes.rs` |

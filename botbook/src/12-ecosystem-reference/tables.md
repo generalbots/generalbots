@@ -2,7 +2,7 @@
 
 # Database Tables
 
-All **312** tables declared in `botschema` are documented in the
+All **344** tables declared in `botschema` are documented in the
 [generated schema reference](./schema/index.md); this page is only its index.
 Regenerate with `python3 scripts/gen_schema_reference.py`.
 
@@ -60,6 +60,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `branches` | `core` | 9 | 6.5.15.1-consolidated | [core](./schema/core-2.md) |
 | `browse_sessions` | `browse` | 6 | 6.5.89-browser-tasks | [browse](./schema/browse.md) |
 | `browser_tasks` | `browse` | 16 | 6.5.89-browser-tasks | [browse](./schema/browse.md) |
+| `business_plans` | `business_plan_tables` | 11 | 6.9.39-xrm-categories-intel | [business_plan_tables](./schema/business_plan_tables.md) |
 | `calendar_event_attendees` | `calendar` | 9 | 6.5.15.1-consolidated | [calendar](./schema/calendar.md) |
 | `calendar_event_reminders` | `calendar` | 7 | 6.5.15.1-consolidated | [calendar](./schema/calendar.md) |
 | `calendar_events` | `calendar` | 24 | 6.5.23-branch-scope-cleanup | [calendar](./schema/calendar.md) |
@@ -69,7 +70,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `campaign_metrics` | `people` | 7 | 6.7.12-missing-feature-tables | [people](./schema/people-2.md) |
 | `canvas_collaborators` | `canvas` | 6 | 6.5.15.1-consolidated | [canvas](./schema/canvas.md) |
 | `canvas_comments` | `canvas` | 13 | 6.5.15.1-consolidated | [canvas](./schema/canvas.md) |
-| `canvas_elements` | `canvas` | 14 | 6.5.15.1-consolidated | [canvas](./schema/canvas.md) |
+| `canvas_elements` | `canvas` | 14 | 6.9.46-canvas-element-storage | [canvas](./schema/canvas.md) |
 | `canvas_versions` | `canvas` | 7 | 6.5.15.1-consolidated | [canvas](./schema/canvas.md) |
 | `canvases` | `canvas` | 15 | 6.5.23-branch-scope-cleanup | [canvas](./schema/canvas.md) |
 | `channel_bindings` | `channels` | 6 | 6.5.90-call-logs | [channels](./schema/channels.md) |
@@ -91,24 +92,13 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `compliance_risks` | `compliance` | 16 | 6.5.15.1-consolidated | [compliance](./schema/compliance-2.md) |
 | `compliance_training_records` | `compliance` | 15 | 6.5.23-branch-scope-cleanup | [compliance](./schema/compliance-2.md) |
 | `compute_usage_hourly` | `agents` | 5 | 6.5.85-agent-schedules | [agents](./schema/agents.md) |
-| `connector_connections` | `integrations` | 10 | 6.5.92-connector-connections | [integrations](./schema/integrations.md) |
+| `connector_connections` | `integrations` | 11 | 6.9.56-connector-user-scope | [integrations](./schema/integrations.md) |
 | `connectors` | `integrations` | 18 | 6.5.73-connector-secrets | [integrations](./schema/integrations.md) |
 | `consent_audit` | `consent` | 7 | 6.5.87-app-permissions | [consent](./schema/consent.md) |
 | `consent_history` | `compliance` | 8 | 6.5.15.1-consolidated | [compliance](./schema/compliance-2.md) |
 | `conversation_autotasks` | `autotask` | 17 | 6.8.1-conversation-autotasks | [autotask](./schema/autotask.md) |
 | `conversational_queries` | `dashboards` | 10 | 6.5.23-branch-scope-cleanup | [dashboards](./schema/dashboards.md) |
 | `cookie_consents` | `compliance` | 19 | 6.5.23-branch-scope-cleanup | [compliance](./schema/compliance-2.md) |
-| `crm_accounts` | `people` | 23 | 6.7.5-crm-numeric-to-float8 | [people](./schema/people-2.md) |
-| `crm_activities` | `people` | 16 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
-| `crm_attachments` | `people` | 10 | 6.9.8-crm-attachments | [people](./schema/people-2.md) |
-| `crm_audit_logs` | `people` | 10 | 6.7.3-crm-audit-trail | [people](./schema/people-2.md) |
-| `crm_contacts` | `people` | 26 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
-| `crm_deal_segments` | `people` | 7 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
-| `crm_deals` | `people` | 32 | 6.7.4-crm-deal-lead-fk | [people](./schema/people-2.md) |
-| `crm_leads` | `people` | 22 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
-| `crm_notes` | `people` | 11 | 6.5.15.1-consolidated | [people](./schema/people-2.md) |
-| `crm_opportunities` | `people` | 23 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
-| `crm_pipeline_stages` | `people` | 11 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
 | `dashboard_data_sources` | `dashboards` | 14 | 6.5.23-branch-scope-cleanup | [dashboards](./schema/dashboards.md) |
 | `dashboard_filters` | `dashboards` | 9 | 6.5.15.1-consolidated | [dashboards](./schema/dashboards.md) |
 | `dashboard_widget_data_sources` | `analytics` | 4 | 6.5.15.1-consolidated | [analytics](./schema/analytics.md) |
@@ -130,7 +120,6 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `drive_user_permissions` | `drive` | 8 | 6.5.15.1-consolidated | [drive](./schema/drive.md) |
 | `email_auto_responders` | `mail` | 16 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
 | `email_campaign_links` | `email_integration` | 5 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
-| `email_crm_links` | `email_integration` | 5 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
 | `email_drafts` | `mail` | 12 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
 | `email_flags` | `email_integration` | 6 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
 | `email_folders` | `mail` | 9 | 6.5.15.1-consolidated | [mail](./schema/mail.md) |
@@ -139,10 +128,11 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `email_messages` | `mail` | 18 | 6.4.0-01-email-v1-inbox | [mail](./schema/mail.md) |
 | `email_nudges` | `email_integration` | 5 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
 | `email_rules` | `mail` | 13 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
-| `email_signatures` | `mail` | 11 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
+| `email_signatures` | `mail` | 17 | 6.9.57-email-signature-columns | [mail](./schema/mail.md) |
 | `email_snooze` | `email_integration` | 4 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
 | `email_templates` | `mail` | 15 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
 | `email_tracking` | `people` | 13 | 6.5.15.1-consolidated | [people](./schema/people-2.md) |
+| `email_xrm_links` | `email_integration` | 5 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
 | `feature_flags` | `email_integration` | 6 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
 | `global_email_signatures` | `mail` | 10 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
 | `goal_runs` | `goals` | 26 | 6.9.31-goal-run-program-fingerprint | [goals](./schema/goals.md) |
@@ -181,6 +171,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `marketing_email_opens` | `people` | 7 | 6.7.12-missing-feature-tables | [people](./schema/people-2.md) |
 | `marketing_list_contacts` | `people` | 3 | 6.5.51-isolated-marketing-lists | [people](./schema/people-2.md) |
 | `marketing_lists` | `people` | 14 | 6.5.36-schema-reconcile | [people](./schema/people-2.md) |
+| `marketing_publish_keys` | `people` | 6 | 6.9.61-campaign-publish-idempotency | [people](./schema/people-2.md) |
 | `marketing_recipients` | `people` | 18 | 6.5.48-marketing-recipients-reconcile | [people](./schema/people-2.md) |
 | `marketing_suppressions` | `people` | 6 | 6.9.2-marketing-suppressions | [people](./schema/people-2.md) |
 | `marketing_templates` | `people` | 15 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
@@ -251,7 +242,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `run_events` | `runs` | 15 | 6.8.5-run-events | [runs](./schema/runs.md) |
 | `safety_constraints` | `autotask` | 13 | 6.7.8-safety-constraints | [autotask](./schema/autotask.md) |
 | `sandbox_runs` | `agents` | 10 | 6.5.84-sandbox-runs | [agents](./schema/agents.md) |
-| `scheduled_emails` | `mail` | 17 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
+| `scheduled_emails` | `mail` | 17 | 6.9.70-email-schedule | [mail](./schema/mail.md) |
 | `scheduled_meetings` | `meet` | 19 | 6.5.23-branch-scope-cleanup | [meet](./schema/meet.md) |
 | `services` | `billing` | 17 | 6.5.40-services-tax | [billing](./schema/billing-2.md) |
 | `session_tool_associations` | `core` | 4 | 6.5.15.1-consolidated | [core](./schema/core-2.md) |
@@ -273,15 +264,15 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `social_posts` | `social` | 24 | 6.5.15.1-consolidated | [social](./schema/social.md) |
 | `social_praises` | `social` | 11 | 6.5.15.1-consolidated | [social](./schema/social.md) |
 | `social_reactions` | `social` | 6 | 6.5.15.1-consolidated | [social](./schema/social.md) |
-| `support_tickets` | `tickets` | 26 | 6.5.33-tickets-itsm-unification | [tickets](./schema/tickets.md) |
+| `support_tickets` | `tickets` | 26 | 6.9.58-ticket-tables-branch-id | [tickets](./schema/tickets.md) |
 | `system_automations` | `core` | 11 | 6.5.23-branch-scope-cleanup | [core](./schema/core-2.md) |
 | `tasks` | `core` | 20 | 6.7.11-tasks-parent-id | [core](./schema/core-2.md) |
 | `tenants` | `core` | 7 | 6.5.15.1-consolidated | [core](./schema/core-2.md) |
-| `ticket_canned_responses` | `tickets` | 12 | 6.5.15.1-consolidated | [tickets](./schema/tickets.md) |
-| `ticket_categories` | `tickets` | 12 | 6.5.15.1-consolidated | [tickets](./schema/tickets.md) |
+| `ticket_canned_responses` | `tickets` | 12 | 6.9.58-ticket-tables-branch-id | [tickets](./schema/tickets.md) |
+| `ticket_categories` | `tickets` | 12 | 6.9.58-ticket-tables-branch-id | [tickets](./schema/tickets.md) |
 | `ticket_comments` | `tickets` | 9 | 6.5.15.1-consolidated | [tickets](./schema/tickets.md) |
-| `ticket_sla_policies` | `tickets` | 12 | 6.5.15.1-consolidated | [tickets](./schema/tickets.md) |
-| `ticket_tags` | `tickets` | 7 | 6.5.15.1-consolidated | [tickets](./schema/tickets.md) |
+| `ticket_sla_policies` | `tickets` | 12 | 6.9.58-ticket-tables-branch-id | [tickets](./schema/tickets.md) |
+| `ticket_tags` | `tickets` | 7 | 6.9.58-ticket-tables-branch-id | [tickets](./schema/tickets.md) |
 | `user_email_accounts` | `mail` | 22 | 6.7.2-mail-account-oauth2 | [mail](./schema/mail.md) |
 | `user_kb_associations` | `research` | 9 | 6.5.23-branch-scope-cleanup | [research](./schema/research.md) |
 | `user_llm_accounts` | `core` | 16 | 6.8.4-user-llm-accounts | [core](./schema/core-2.md) |
@@ -292,6 +283,10 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `user_sessions` | `core` | 20 | 6.8.7-chat-lock | [core](./schema/core-2.md) |
 | `user_workspace_tabs` | `workspaces` | 3 | 6.5.81-user-workspace-tabs | [workspaces](./schema/workspaces.md) |
 | `users` | `core` | 9 | 6.7.10-users-is-admin | [core](./schema/core-2.md) |
+| `vault_item_events` | `vault` | 11 | 6.9.37-vault-items | [vault](./schema/vault.md) |
+| `vault_item_shares` | `vault` | 4 | 6.9.37-vault-items | [vault](./schema/vault.md) |
+| `vault_items` | `vault` | 20 | 6.9.37-vault-items | [vault](./schema/vault.md) |
+| `vault_stepups` | `vault` | 5 | 6.9.37-vault-items | [vault](./schema/vault.md) |
 | `video_analytics` | `video` | 16 | 6.5.26-video-analytics | [video](./schema/video.md) |
 | `video_audio_tracks` | `video` | 13 | 6.7.13-video-json-columns | [video](./schema/video.md) |
 | `video_clips` | `video` | 13 | 6.0.6-01-video | [video](./schema/video.md) |
@@ -307,7 +302,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `weba_snapshots` | `weba` | 3 | 6.8.20-weba-sites | [weba](./schema/weba.md) |
 | `website_crawls` | `core` | 15 | 6.5.23-branch-scope-cleanup | [core](./schema/core-2.md) |
 | `whatsapp_business` | `people` | 8 | 6.5.15.1-consolidated | [people](./schema/people-2.md) |
-| `whiteboard_elements` | `meet` | 13 | 6.5.15.1-consolidated | [meet](./schema/meet.md) |
+| `whiteboard_elements` | `meet` | 13 | 6.9.46-canvas-element-storage | [meet](./schema/meet.md) |
 | `whiteboard_exports` | `meet` | 12 | 6.5.23-branch-scope-cleanup | [meet](./schema/meet.md) |
 | `workflow_events` | `core` | 6 | 6.7.9-workflow-events-correlation-id | [core](./schema/core-2.md) |
 | `workflow_executions` | `core` | 9 | 6.5.23-branch-scope-cleanup | [core](./schema/core-2.md) |
@@ -320,3 +315,40 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `workspace_resources` | `cloud` | 11 | 6.5.14-cloud-workspaces | [cloud](./schema/cloud.md) |
 | `workspace_templates` | `workspaces` | 15 | 6.5.15.1-consolidated | [workspaces](./schema/workspaces.md) |
 | `workspaces` | `workspaces` | 12 | 6.5.15.1-consolidated | [workspaces](./schema/workspaces.md) |
+| `xrm_accounts` | `people` | 24 | 6.9.39-xrm-categories-intel | [people](./schema/people-2.md) |
+| `xrm_activities` | `people` | 16 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
+| `xrm_applications` | `xrm_programme_tables` | 14 | 6.9.39-xrm-categories-intel | [xrm_programme_tables](./schema/xrm_programme_tables.md) |
+| `xrm_attachments` | `people` | 10 | 6.9.8-crm-attachments | [people](./schema/people-2.md) |
+| `xrm_audit_logs` | `people` | 10 | 6.7.3-crm-audit-trail | [people](./schema/people-2.md) |
+| `xrm_categories` | `xrm_catalog` | 15 | 6.9.39-xrm-categories-intel | [xrm_catalog](./schema/xrm_catalog.md) |
+| `xrm_comments` | `xrm_content_tables` | 9 | 6.9.39-xrm-categories-intel | [xrm_content_tables](./schema/xrm_content_tables.md) |
+| `xrm_competitors` | `xrm_intel` | 11 | 6.9.39-xrm-categories-intel | [xrm_intel](./schema/xrm_intel.md) |
+| `xrm_contacts` | `people` | 27 | 6.9.39-xrm-categories-intel | [people](./schema/people-2.md) |
+| `xrm_content` | `xrm_content_tables` | 16 | 6.9.39-xrm-categories-intel | [xrm_content_tables](./schema/xrm_content_tables.md) |
+| `xrm_deal_segments` | `people` | 7 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
+| `xrm_deals` | `people` | 33 | 6.9.39-xrm-categories-intel | [people](./schema/people-2.md) |
+| `xrm_events` | `xrm_content_tables` | 11 | 6.9.39-xrm-categories-intel | [xrm_content_tables](./schema/xrm_content_tables.md) |
+| `xrm_form_fill_runs` | `xrm_forms` | 15 | 6.9.40-xrm-form-tricks | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_form_tricks` | `xrm_forms` | 20 | 6.9.40-xrm-form-tricks | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_harvest_runs` | `xrm_forms` | 14 | 6.9.47-xrm-harvest-runs | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_ideas` | `xrm_content_tables` | 17 | 6.9.39-xrm-categories-intel | [xrm_content_tables](./schema/xrm_content_tables.md) |
+| `xrm_intel_links` | `xrm_intel` | 9 | 6.9.39-xrm-categories-intel | [xrm_intel](./schema/xrm_intel.md) |
+| `xrm_intel_sources` | `xrm_intel` | 10 | 6.9.39-xrm-categories-intel | [xrm_intel](./schema/xrm_intel.md) |
+| `xrm_keywords` | `xrm_intel` | 10 | 6.9.39-xrm-categories-intel | [xrm_intel](./schema/xrm_intel.md) |
+| `xrm_leads` | `people` | 23 | 6.9.39-xrm-categories-intel | [people](./schema/people-2.md) |
+| `xrm_links` | `xrm_content_tables` | 9 | 6.9.39-xrm-categories-intel | [xrm_content_tables](./schema/xrm_content_tables.md) |
+| `xrm_notes` | `people` | 11 | 6.5.15.1-consolidated | [people](./schema/people-2.md) |
+| `xrm_opportunities` | `people` | 23 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
+| `xrm_pipeline_stages` | `people` | 17 | 6.9.39-xrm-categories-intel | [people](./schema/people-2.md) |
+| `xrm_pipelines` | `xrm_catalog` | 10 | 6.9.39-xrm-categories-intel | [xrm_catalog](./schema/xrm_catalog.md) |
+| `xrm_profile_fields` | `xrm_forms` | 11 | 6.9.40-xrm-form-tricks | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_profile_form_data` | `xrm_forms` | 9 | 6.9.40-xrm-form-tricks | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_programme_fields` | `xrm_programme_tables` | 11 | 6.9.39-xrm-categories-intel | [xrm_programme_tables](./schema/xrm_programme_tables.md) |
+| `xrm_programme_forms` | `xrm_forms` | 13 | 6.9.40-xrm-form-tricks | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_programmes` | `xrm_programme_tables` | 14 | 6.9.39-xrm-categories-intel | [xrm_programme_tables](./schema/xrm_programme_tables.md) |
+| `xrm_prompts` | `xrm_forms` | 7 | 6.9.40-xrm-form-tricks | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_signals` | `xrm_intel` | 13 | 6.9.39-xrm-categories-intel | [xrm_intel](./schema/xrm_intel.md) |
+| `xrm_tag_links` | `xrm_content_tables` | 7 | 6.9.39-xrm-categories-intel | [xrm_content_tables](./schema/xrm_content_tables.md) |
+| `xrm_tags` | `xrm_content_tables` | 7 | 6.9.39-xrm-categories-intel | [xrm_content_tables](./schema/xrm_content_tables.md) |
+| `xrm_tasks` | `xrm_forms` | 21 | 6.9.40-xrm-form-tricks | [xrm_forms](./schema/xrm_forms.md) |
+| `xrm_tools` | `xrm_intel` | 9 | 6.9.39-xrm-categories-intel | [xrm_intel](./schema/xrm_intel.md) |
