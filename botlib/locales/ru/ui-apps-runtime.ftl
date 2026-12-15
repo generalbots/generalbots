@@ -532,6 +532,11 @@ campaign-wizard-channels = Каналы
 campaign-wizard-launch-campaign = Кампания по запуску
 
 # semantic i18n key (#2542)
+campaigns-monitor-empty = Нет кампаний, соответствующих фильтру.
+campaigns-monitor-source-error = Часть данных недоступна. Обновите список и повторите попытку.
+campaigns-monitor-unmeasured = Недоступно
+campaigns-monitor-partial = В итогах учитываются только измеренные показатели.
+campaigns-monitor-summary = Кампании { $campaigns } · Отправлено { $sent } · Доставлено { $delivered } · Открыто { $opened } · Переходы { $clicked } · Ошибки { $failed }
 campaigns-loading = Загрузка кампаний...
 
 # semantic i18n key (#2542)

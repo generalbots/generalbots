@@ -259,3 +259,10 @@ analytics-brush-role-assistant = Assistant
 analytics-brush-role-system = Système
 analytics-brush-none = —
 analytics-brush-records-note = Le texte des messages est chiffré au repos ; ce tableau liste les métadonnées des enregistrements.
+
+analytics-period-label = Période des graphiques
+analytics-period-showing = Données affichées : { $period }.
+analytics-period-failed-previous = Échec de l’actualisation. Données affichées : { $period }.
+analytics-period-failed = Impossible de charger le graphique.
+analytics-period-empty = Aucune donnée pour cette période.
+analytics-brush-records-reduce-range = Sélectionnez au maximum 31 jours pour afficher les enregistrements individuels.

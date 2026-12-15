@@ -304,6 +304,11 @@ campaigns-title = Studio de campagnes
 templates-title = Modèles de messages
 
 # semantic i18n key (#2542)
+campaigns-monitor-empty = Aucune campagne ne correspond à ce filtre.
+campaigns-monitor-source-error = Certaines données sont indisponibles. Actualisez pour réessayer.
+campaigns-monitor-unmeasured = Indisponible
+campaigns-monitor-partial = Les totaux incluent uniquement l’activité mesurée.
+campaigns-monitor-summary = Campagnes { $campaigns } · Envois { $sent } · Livraisons { $delivered } · Ouvertures { $opened } · Clics { $clicked } · Échecs { $failed }
 campaigns-loading = Chargement des campagnes…
 
 # semantic i18n key (#2542)

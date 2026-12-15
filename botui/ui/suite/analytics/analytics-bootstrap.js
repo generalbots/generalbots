@@ -49,6 +49,7 @@
       // the shell or the load event cannot double-fire a placeholder that is
       // still in the DOM.
       window.htmx.process(root);
+      if (window.GBAnalyticsPeriods) window.GBAnalyticsPeriods.mount();
       state.processed = true;
     } catch (error) {
       console.error("analytics: htmx.process failed", error);

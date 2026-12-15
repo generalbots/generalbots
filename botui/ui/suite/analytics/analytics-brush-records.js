@@ -48,6 +48,12 @@
     if (!host) return;
     var api = window.GBBrushChart;
     if (!api || typeof api.recordsUrl !== "function") return;
+    var selectedDays = (to - from + 1) * api.bucketMilliseconds(series) / 86400000;
+    if (selectedDays > 31) {
+      clear(host);
+      status(host, t("analytics-brush-records-reduce-range", "Select 31 days or less to see individual records."));
+      return;
+    }
     var url = api.recordsUrl(series, from, to);
     if (!url) return;
 

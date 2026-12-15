@@ -20,6 +20,20 @@ pub fn render_series(
 ) -> String {
     let start = chrono::Utc::now() - chrono::Duration::hours((labels.len().max(1) - 1) as i64);
     let start = start.format("%Y-%m-%dT%H:00:00Z").to_string();
+    render_timed_series(metric, unit, aggregate, values, labels, filters, (&start, "1h"))
+}
+
+/// Serializes an explicitly bounded rolling series using its SQL boundaries.
+pub(crate) fn render_timed_series(
+    metric: &str,
+    unit: &str,
+    aggregate: &str,
+    values: &[f64],
+    labels: &[String],
+    filters: &[&str],
+    timing: (&str, &str),
+) -> String {
+    let (start, interval) = timing;
     let buckets: Vec<serde_json::Value> = labels
         .iter()
         .enumerate()
@@ -34,7 +48,7 @@ pub fn render_series(
         "metric": metric,
         "unit": unit,
         "aggregate": aggregate,
-        "interval": "1h",
+        "interval": interval,
         "start": start,
         "filters": filters,
         // The brush appends the selected UTC window to this endpoint.

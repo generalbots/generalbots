@@ -2,37 +2,49 @@
 
 window.CampStudio = window.CampStudio || {};
 
-function label(key, fallback) {
-  return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+const monitorFields = ["sent", "delivered", "opened", "clicked", "replied", "failed"];
+
+function label(key, fallback, params = {}) {
+  return typeof window.gbT === "function" ? window.gbT(key, fallback, params)
+    : fallback.replace(/\{(\w+)\}/g, (_, name) => params[name]);
+}
+
+function measuredMetrics(metrics) {
+  return Object.fromEntries(monitorFields.map(function (field) {
+    const count = metrics?.[field];
+    return [field, Number.isSafeInteger(count) && count >= 0 ? count : null];
+  }));
 }
 
 window.CampStudio.monitor = {
-
   async load() {
-    var st = window.CampStudio.state;
-    try {
-      st.campaigns = await window.CampStudio.api.list();
-    } catch (e) {
-      st.campaigns = [];
-      console.error("Monitor: failed to list campaigns", e);
-    }
-    var ig = await window.CampStudio.api.listInstagram();
-    st.igCampaigns = Array.isArray(ig.campaigns) ? ig.campaigns : [];
+    const st = window.CampStudio.state;
+    const sequence = (st.monitorLoadSequence || 0) + 1;
+    st.monitorLoadSequence = sequence;
+    const api = window.CampStudio.api;
+    const [primary, instagram] = await Promise.allSettled([api.list(), api.listInstagram()]);
+    if (st.monitorLoadSequence !== sequence || st !== window.CampStudio.state) return;
+    const campaigns = primary.status === "fulfilled" && Array.isArray(primary.value) ? primary.value : null;
+    const posts = instagram.status === "fulfilled" && Array.isArray(instagram.value?.campaigns)
+      ? instagram.value.campaigns : null;
+    st.campaigns = campaigns || [];
+    st.igCampaigns = posts || [];
+    st.monitorUnavailable = { primary: campaigns === null, instagram: posts === null };
     this.render();
   },
 
-  totals: function (rows) {
-    var t = { sent: 0, delivered: 0, opened: 0, clicked: 0, replied: 0, failed: 0 };
-    rows.forEach(function (r) {
-      var m = r.metrics || {};
-      t.sent += m.sent || 0;
-      t.delivered += m.delivered || 0;
-      t.opened += m.opened || 0;
-      t.clicked += m.clicked || 0;
-      t.replied += m.replied || 0;
-      t.failed += m.failed || 0;
-    });
-    return t;
+  totals(rows) {
+    const result = Object.fromEntries(monitorFields.map(field => [field, { total: 0, measured: 0 }]));
+    for (const row of rows) {
+      for (const field of monitorFields) {
+        const count = row.metrics[field];
+        if (count !== null) {
+          result[field].total += count;
+          result[field].measured++;
+        }
+      }
+    }
+    return result;
   },
 
   render() {
@@ -47,24 +59,29 @@ window.CampStudio.monitor = {
         name: c.name,
         channel: c.campaign_type || c.channel || "email",
         status: c.status || "draft",
-        metrics: c.metrics || {},
+        metrics: measuredMetrics(c.metrics),
         approval: (c.metrics && c.metrics.approval && c.metrics.approval.state) || "none",
         created_at: c.created_at
       };
     });
     st.igCampaigns.forEach(function (c) {
-      rows.push({ id: c.id, name: c.title || c.name || "Instagram post", channel: "instagram", status: c.status || "draft", metrics: c.metrics || { sent: 1 }, created_at: c.created_at });
+      rows.push({ id: c.id, name: c.title || c.name || "Instagram post", channel: "instagram", status: c.status || "draft", metrics: measuredMetrics(c.metrics), approval: "none", created_at: c.created_at });
     });
     rows.sort(function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); });
 
-    var filter = st.monitorFilter;
+    var filter = st.monitorFilter || "all";
+    var unavailable = st.monitorUnavailable &&
+      (st.monitorUnavailable.primary || (st.monitorUnavailable.instagram && ["all", "instagram"].includes(filter)));
+    var sourceMessage = unavailable ? label("campaigns-monitor-source-error", "Some campaign data is unavailable. Refresh to try again.") : "";
     var visible = filter === "all" ? rows : rows.filter(function (r) { return r.channel === filter; });
 
     if (visible.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="11" style="padding:40px;text-align:center;color:var(--text-secondary,#888);">No campaigns yet — click <strong>New Campaign</strong> to create your first one.</td></tr>';
-      if (totalsEl) totalsEl.textContent = "";
+      const empty = sourceMessage || label("campaigns-monitor-empty", "No campaigns match this filter.");
+      tbody.innerHTML = '<tr><td colspan="11" class="studio-monitor-empty">' + escapeHtml(empty) + '</td></tr>';
+      if (totalsEl) totalsEl.textContent = sourceMessage;
       return;
     }
+    const unknown = label("campaigns-monitor-unmeasured", "Unavailable");
 
     tbody.innerHTML = visible.map(function (r) {
       var m = r.metrics;
@@ -72,11 +89,11 @@ window.CampStudio.monitor = {
         '<td class="studio-m-name">' + escapeHtml(r.name || "Untitled") + "</td>" +
         '<td><span class="campaign-channel-tag">' + escapeHtml(r.channel) + "</span></td>" +
         '<td><span class="campaign-status ' + escapeHtml(String(r.status).toLowerCase()) + '">' + escapeHtml(r.status) + "</span></td>" +
-        '<td>' + (m.sent || 0) + "</td>" +
-        '<td>' + (m.delivered || 0) + "</td>" +
-        '<td>' + (m.opened || 0) + "</td>" +
-        '<td>' + (m.clicked || 0) + "</td>" +
-        '<td>' + (m.replied || 0) + "</td>" +
+        '<td>' + escapeHtml(m.sent === null ? unknown : String(m.sent)) + "</td>" +
+        '<td>' + escapeHtml(m.delivered === null ? unknown : String(m.delivered)) + "</td>" +
+        '<td>' + escapeHtml(m.opened === null ? unknown : String(m.opened)) + "</td>" +
+        '<td>' + escapeHtml(m.clicked === null ? unknown : String(m.clicked)) + "</td>" +
+        '<td>' + escapeHtml(m.replied === null ? unknown : String(m.replied)) + "</td>" +
         '<td><span class="campaign-approval ' + escapeHtml(r.approval) + '">' + escapeHtml(label("campaigns-approval-" + r.approval, r.approval)) + "</span></td>" +
         '<td class="studio-m-recipients" data-campaign-id="' + encodeURIComponent(r.id) + '">…</td>' +
         '<td class="studio-m-actions">' +
@@ -90,7 +107,7 @@ window.CampStudio.monitor = {
     }).join("");
 
     visible.forEach(function (r) {
-      var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + r.id + '"]');
+      var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + encodeURIComponent(r.id) + '"]');
       if (!cell) return;
       window.CampStudio.api.recipients(r.id).then(function (data) {
         cell.textContent = data.recipients + " / " + (data.recipients + data.excluded);
@@ -98,11 +115,21 @@ window.CampStudio.monitor = {
       }).catch(function () { cell.textContent = "—"; });
     });
 
-    var t = this.totals(visible);
     if (totalsEl) {
-      totalsEl.textContent = visible.length + " campaigns · " +
-        t.sent + " sent · " + t.delivered + " delivered · " +
-        t.opened + " opened · " + t.clicked + " clicked · " + t.failed + " failed";
+      const totals = this.totals(visible);
+      const values = { campaigns: visible.length };
+      let partial = false;
+      for (const field of monitorFields) {
+        values[field] = totals[field].measured ? totals[field].total : unknown;
+        if (totals[field].measured < visible.length) partial = true;
+      }
+      const summary = label("campaigns-monitor-summary",
+        "Campaigns {campaigns} · Sent {sent} · Delivered {delivered} · Opened {opened} · Clicked {clicked} · Failed {failed}", values);
+      totalsEl.textContent = [
+        summary,
+        partial || unavailable ? label("campaigns-monitor-partial", "Totals include measured activity only.") : "",
+        sourceMessage,
+      ].filter(Boolean).join(" ");
     }
   },
 

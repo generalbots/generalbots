@@ -259,3 +259,10 @@ analytics-brush-role-assistant = Asistente
 analytics-brush-role-system = Sistema
 analytics-brush-none = —
 analytics-brush-records-note = El texto de los mensajes está cifrado en reposo; esta tabla enumera los metadatos de los registros.
+
+analytics-period-label = Periodo de los gráficos
+analytics-period-showing = Datos mostrados: { $period }.
+analytics-period-failed-previous = No se ha podido actualizar. Datos mostrados: { $period }.
+analytics-period-failed = No se ha podido cargar el gráfico.
+analytics-period-empty = No hay datos para este periodo.
+analytics-brush-records-reduce-range = Selecciona 31 días o menos para ver registros individuales.

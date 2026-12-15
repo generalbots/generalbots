@@ -161,6 +161,9 @@
     color: var(--id-on-accent);
 }
 
+#campaigns-view .studio-chip,#studio-monitor-refresh{min-block-size:44px}
+#campaigns-view .studio-chip:focus-visible,#studio-monitor-refresh:focus-visible{outline:none;box-shadow:var(--id-focus)}
+.studio-monitor-empty{padding:var(--id-space-4);text-align:center;color:var(--id-muted)}
 .studio-monitor-totals {
     padding: 0 24px 8px;
     font-size: var(--text-2xs);

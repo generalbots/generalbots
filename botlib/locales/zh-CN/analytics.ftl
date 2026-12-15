@@ -259,3 +259,10 @@ analytics-brush-role-assistant = 助手
 analytics-brush-role-system = 系统
 analytics-brush-none = —
 analytics-brush-records-note = 消息文本在静态存储时加密；此表仅列出记录元数据。
+
+analytics-period-label = 图表时间范围
+analytics-period-showing = 当前显示的数据：{ $period }。
+analytics-period-failed-previous = 刷新失败。当前显示的数据：{ $period }。
+analytics-period-failed = 无法加载图表。
+analytics-period-empty = 此时间范围内没有数据。
+analytics-brush-records-reduce-range = 请选择不超过 31 天的范围以查看单条记录。
