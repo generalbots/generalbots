@@ -168,12 +168,15 @@
 /* Properties */
 .slides-props-row textarea { resize: vertical; }
 
-/* Review menu */
+/* Review menu — #3880: viewport-fixed so the scrolling toolbar rows cannot
+   clip it; JS sets left/top from the trigger on open, resize and scroll. */
 .slides-review-wrap { position: relative; }
 .slides-review-btn { font-size: var(--id-text-xs); padding: 4px 8px; }
 .slides-review-menu {
-  position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: var(--z-popover);
-  min-width: 190px; background: var(--id-surface-solid); border: 1px solid var(--id-line);
+  position: fixed; left: 0; top: 0; margin: 0; z-index: var(--z-popover);
+  min-width: 190px; max-width: min(260px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px); overflow-y: auto; box-sizing: border-box;
+  background: var(--id-surface-solid); border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control); box-shadow: var(--id-shadow-float); padding: 4px;
 }
 .slides-review-menu[hidden] { display: none; }
