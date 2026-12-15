@@ -473,6 +473,62 @@
             "Suggest a subject line",
             "Show what information is missing"
         ],
+        calendar: [
+            "Prepare a 30-minute agenda",
+            "Summarize the selected time slot",
+            "List the decisions this meeting needs",
+            "Draft a follow-up without sending it",
+            "Find the missing meeting details",
+            "Suggest a safe next step"
+        ],
+        meet: [
+            "Summarize this selected excerpt",
+            "List the decisions with timestamps",
+            "Extract open questions",
+            "Draft a follow-up for review",
+            "Identify unassigned action items",
+            "Explain the selected discussion"
+        ],
+        tasks: [
+            "Break this task into steps",
+            "List the dependencies to review",
+            "Draft a clearer task description",
+            "Suggest a safe next step",
+            "Find missing acceptance details",
+            "Summarize the selected task"
+        ],
+        project: [
+            "Explain the impact of this delay",
+            "List dependencies for this task",
+            "Summarize the selected milestone",
+            "Draft a status update",
+            "Suggest a test for this change",
+            "Show what is still unknown"
+        ],
+        analytics: [
+            "Explain this selected variation",
+            "Compare the visible periods",
+            "List the contributing dimensions",
+            "Summarize this chart point",
+            "Separate facts from hypotheses",
+            "Suggest a safe next step"
+        ],
+        drive: [
+            "Suggest a naming convention",
+            "Summarize the selected file metadata",
+            "Compare these file types",
+            "Show a safe organization plan",
+            "Explain this folder state",
+            "List possible conflicts without changing files"
+        ],
+        vibe: [
+            "Explain this reviewed change",
+            "Suggest a test description",
+            "Summarize the selected run",
+            "List what remains unknown",
+            "Draft a review note",
+            "Suggest a safe next step"
+        ],
         default: [
             "Explain what I am looking at",
             "Summarize the visible context",
@@ -510,7 +566,7 @@
 
     function activate(appId, options) {
         const id = String(appId || "").toLowerCase();
-        if (!id || excluded.has(id)) return false;
+        if (!id || new Set(["vault", "login", "auth", "terminal", "browser"]).has(id)) return false;
         if (contextualActive && contextualActive.appId === id &&
             contextualActive.handle && contextualActive.handle.element &&
             contextualActive.handle.element.isConnected) return contextualActive.handle;
