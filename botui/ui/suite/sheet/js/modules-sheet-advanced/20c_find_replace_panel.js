@@ -88,6 +88,45 @@
     return true;
   }
 
+  /*
+   * The sheet window body is the modal's containing block. On a short window
+   * it is barely taller than the toolbar, so an auto-height dialog spilled its
+   * form past the window: the overlay stopped at y=204 while Replace sat at
+   * y=311 and the desktop behind it received the pointer. Give the content a
+   * bounded height and make the body the one scroll owner; at 342x204 the form
+   * then collapses into two 44px rows and every action stays hit-testable.
+   */
+  function fitModal(form) {
+    var modal = form && form.closest ? form.closest(".ss-modal") : null;
+    if (!modal) return false;
+    var content = form.closest(".ss-modal-content");
+    var body = form.closest(".ss-modal-body");
+    var rect = modal.getBoundingClientRect ? modal.getBoundingClientRect() : null;
+    var height = (rect && rect.height) || modal.clientHeight || 0;
+    var compact = height > 0 && height < 360;
+    if (form.classList && form.classList.toggle) {
+      form.classList.toggle("sheet-find--compact", compact);
+    }
+    if (content && content.style) {
+      content.style.display = compact ? "flex" : "";
+      content.style.flexDirection = compact ? "column" : "";
+      content.style.maxHeight = compact ? "100%" : "";
+      content.style.minHeight = compact ? "0" : "";
+      content.style.overflow = compact ? "hidden" : "";
+    }
+    if (body && body.style) {
+      body.style.display = compact ? "flex" : "";
+      body.style.flexDirection = compact ? "column" : "";
+      body.style.flex = compact ? "1 1 auto" : "";
+      body.style.minHeight = compact ? "0" : "";
+      body.style.overflowY = compact ? "auto" : "";
+      body.style.overflowX = compact ? "hidden" : "";
+    }
+    var header = content && content.querySelector ? content.querySelector(".ss-modal-header") : null;
+    if (header && header.style) header.style.flex = compact ? "0 0 auto" : "";
+    return compact;
+  }
+
   function enhance(form) {
     if (!form || form.__gbSheetFindReady) return state.form;
     form.__gbSheetFindReady = true;
@@ -108,10 +147,11 @@
     form.appendChild(head);
 
     var findField = field("docs-find", "Find", QUERY_ID, "search");
+    findField.wrap.classList.add("sheet-find__field--query");
     form.appendChild(findField.wrap);
 
     var nav = document.createElement("div");
-    nav.className = "sheet-find__row";
+    nav.className = "sheet-find__row sheet-find__nav";
     var prev = button("sheet-find-previous", "pagination-previous", "Previous", false);
     var next = button("sheet-find-next", "pagination-next", "Next", false);
     statusNode = document.createElement("span");
@@ -125,15 +165,18 @@
     form.appendChild(nav);
 
     var replaceField = field("docs-lang-replace-with", "Replace with", REPLACE_ID, "text");
+    replaceField.wrap.classList.add("sheet-find__field--replacement");
     form.appendChild(replaceField.wrap);
 
     var actions = document.createElement("div");
-    actions.className = "sheet-find__row";
+    actions.className = "sheet-find__row sheet-find__actions";
     var one = button("sheet-find-replace-one", "docs-replace", "Replace", true);
     var all = button("sheet-find-replace-all", "docs-find-replace-all", "Replace all", false);
     actions.appendChild(one);
     actions.appendChild(all);
     form.appendChild(actions);
+
+    fitModal(form);
 
     state.form = form;
     state.query = findField.input;
@@ -199,6 +242,11 @@
       observer.observe(document.body, { childList: true, subtree: true });
     } else {
       document.addEventListener("htmx:afterSwap", init);
+    }
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("resize", function () {
+        if (state.form) fitModal(state.form);
+      });
     }
   }
 
