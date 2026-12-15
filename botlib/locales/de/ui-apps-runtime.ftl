@@ -52,6 +52,13 @@ slides-font-identity-heading = Überschriften
 slides-font-identity-body = Fließtext
 slides-font-identity-mono = Monospace
 docs-no-documents-yet = Noch keine Dokumente. Klicken Sie auf + Neu.
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = Dokumente werden geladen…
+docs-auth-required = Melden Sie sich erneut an, um Ihre Dokumente zu öffnen.
+docs-sign-in = Anmelden
+docs-load-failed = Ihre Dokumente konnten nicht geladen werden.
+docs-retry = Erneut versuchen
+docs-open-failed = Das Dokument konnte nicht geöffnet werden.
 docs-references = Referenzen
 docs-table-header-numbered = Kopfzeile { $number }
 docs-reference-numbered = Referenz { $number }

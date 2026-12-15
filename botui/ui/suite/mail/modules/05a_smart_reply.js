@@ -313,17 +313,20 @@
         return;
       }
       if (typeof reply.begin === "function") {
-        reply.begin(source, { text: suggestion, announce: true });
+        reply.begin(source, { text: suggestion, announce: true, inPlace: true });
         return;
       }
     }
-    if (typeof window.openCompose === "function") window.openCompose();
-    else {
-      var modal = document.getElementById("compose-modal");
-      if (modal && modal.showModal) modal.showModal();
+    var modal = document.getElementById("compose-modal");
+    var alreadyOpen = !!modal && (modal.open === true ||
+      (typeof modal.hasAttribute === "function" && modal.hasAttribute("open")));
+    if (!alreadyOpen) {
+      if (typeof window.openCompose === "function") window.openCompose();
+      else if (modal && modal.showModal) modal.showModal();
     }
     var body = document.getElementById("compose-body");
     if (!body) return;
+    if (!suggestion) return;
     body.textContent = suggestion;
     body.focus();
     if (typeof body.dispatchEvent === "function" && typeof window.Event === "function") {

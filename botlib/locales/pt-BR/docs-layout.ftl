@@ -62,3 +62,11 @@ docs-layout-watermark-default = RASCUNHO
 docs-layout-sample-paragraph = Parágrafo de exemplo { $n }
 docs-layout-sample-heading = Título de exemplo
 docs-layout-sample-footnote = Texto de nota de rodapé de exemplo
+
+# #3897 — Diálogo de layout da página (tamanho, orientação, margens) e validação.
+docs-layout-dialog-title = Layout da página
+docs-layout-margins = Margens
+docs-layout-apply = Aplicar
+docs-layout-invalid-size = Escolha papel A4 ou Carta.
+docs-layout-invalid-orientation = Escolha orientação retrato ou paisagem.
+docs-layout-invalid-margin = As margens devem ser um número inteiro de pixels entre 0 e 500.

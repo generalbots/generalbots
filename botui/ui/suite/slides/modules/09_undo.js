@@ -261,6 +261,11 @@
       return false;
     }
     applyLocalStyle(el, style);
+    // #3877 — undo/redo restored the markup, so the Bold/Italic pressed state
+    // must follow the element again instead of keeping the clicked value.
+    if (window.GBSlidesToolbar && typeof window.GBSlidesToolbar.sync === "function") {
+      window.GBSlidesToolbar.sync();
+    }
     persistStyle(action, el, style);
     return true;
   }
@@ -421,7 +426,7 @@
     if (u) u.addEventListener("click", function (e) { e.preventDefault(); doUndo(); });
     if (r) r.addEventListener("click", function (e) { e.preventDefault(); doRedo(); });
     if (!window.__slidesUndoKeysBound) {
-      window.__slidesUndoKeysBound = true;
+      window.__slidesUndoKeysBound = true; // #3878 — one event, one history step.
       var onKeyDown = function (e) {
         var target = e.target;
         if (target && target.nodeType === 1 && (target.isContentEditable || (target.closest && target.closest("input,textarea,select,[contenteditable='true']")))) return;
@@ -434,8 +439,7 @@
           doRedo();
         }
       };
-      document.addEventListener("keydown", onKeyDown);
-      window.addEventListener("keydown", onKeyDown);
+      document.addEventListener("keydown", onKeyDown); // #3878 — document bubbles once
     }
     updateButtons();
   }

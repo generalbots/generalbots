@@ -5,7 +5,7 @@ function injectEditorStyles() {
   var style = document.createElement("style");
   style.id = "docs-editor-styles";
   style.textContent = [
-    "article.docs-doc-view{flex-shrink:0;background:var(--id-surface-solid);color:var(--id-ink);padding:96px;width:816px;margin:32px auto;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);font-family:Georgia,serif;font-size: var(--id-text-base);line-height:1.7;min-height:1056px;outline:none;box-shadow:0 10px 30px color-mix(in srgb, var(--id-overlay) 25%, transparent);box-sizing:border-box;}",
+    "article.docs-doc-view{flex-shrink:0;background:var(--id-surface-solid);color:var(--id-ink);padding:96px;width:794px;margin:32px auto;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);font-family:Georgia,serif;font-size: var(--id-text-base);line-height:1.7;min-height:1123px;outline:none;box-shadow:0 10px 30px color-mix(in srgb, var(--id-overlay) 25%, transparent);box-sizing:border-box;}",
     "article.docs-doc-view h1{font-size: var(--id-text-4xl);font-weight:700;margin:0.8em 0 0.4em;color:var(--id-ink);}",
     "article.docs-doc-view h2{font-size: var(--id-text-3xl);font-weight:600;margin:0.7em 0 0.35em;color:var(--id-ink);}",
     "article.docs-doc-view h3{font-size: var(--id-text-2xl);font-weight:600;margin:0.6em 0 0.3em;color:var(--id-text);}",
@@ -18,6 +18,7 @@ function injectEditorStyles() {
     "article.docs-doc-view pre{background:var(--id-fill);padding:12px 16px;border-radius: var(--id-radius-sm);overflow-x:auto;color:var(--id-text);}",
     "article.docs-doc-view:focus{outline:2px solid var(--id-accent);outline-offset:-2px;}",
     "article.docs-doc-view .docs-page-break{break-after:page;page-break-after:always;display:block;height:0;border:0;border-top:1px dashed var(--id-line);margin:24px 0;}",
+    "article.docs-doc-view .docs-page-setup{display:none;}",
     "article.docs-doc-view .docs-header-zone{min-height:32px;padding:6px 0;border-bottom:1px dotted var(--id-line);margin-bottom:18px;color:var(--id-muted);font-size: var(--id-text-xs);font-style:italic;}",
     "article.docs-doc-view .docs-footer-zone{min-height:32px;padding:6px 0;border-top:1px dotted var(--id-line);margin-top:18px;color:var(--id-muted);font-size: var(--id-text-xs);font-style:italic;}",
     "@media print{article.docs-doc-view{box-shadow:none;border:none;margin:0;}.docs-page-break{break-after:page;page-break-after:always;}}",
@@ -76,17 +77,51 @@ function injectEditorStyles() {
   document.head.appendChild(style);
 }
 
+// #3897 — the page-settings model (read/apply/save contract and the
+// size/orientation/margin validation) lives in 04_ui_a_page_settings.js,
+// loaded just before this file.
+function closePageLayoutDialog() {
+  window.docsPageLayoutState = null;
+  var host = document.getElementById("docs-modal-container");
+  if (host) host.innerHTML = "";
+}
+window.closePageLayoutDialog = closePageLayoutDialog;
+
+function docsPageLayoutOption(value, label, selected) {
+  return "<option value=\"" + value + "\"" + (selected ? " selected" : "") + ">" + label + "</option>";
+}
+
 function openPageLayoutModal() {
   var host = document.getElementById("docs-modal-container");
   if (!host) return;
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (!article) return;
+  var settings = readPageSettings(article);
+  // The dialog belongs to this editor: Apply must not write into a document
+  // that replaced it while the dialog was open.
+  window.docsPageLayoutState = {
+    article: article,
+    docId: article.dataset ? String(article.dataset.docId || "") : "",
+    settings: settings
+  };
+  var fieldStyle = "display:flex;flex-direction:column;gap:4px;font-size: var(--id-text-xs);";
+  var controlStyle = "padding:4px;width:100%;box-sizing:border-box;";
   host.innerHTML = [
-    "<div class=\"docs-modal\" style=\"position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);\">",
-    "<div style=\"background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:420px;max-width:90vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;\">",
-    "<h3 style=\"margin:0;font-size: var(--id-text-base);\">Page layout</h3>",
-    "<label style=\"font-size: var(--id-text-xs);\">Paper size<select id=\"pl-size\" style=\"margin-left:8px;padding:4px;\"><option value=\"a4\">A4</option><option value=\"letter\">Letter</option></select></label>",
-    "<label style=\"font-size: var(--id-text-xs);\">Orientation<select id=\"pl-orient\" style=\"margin-left:8px;padding:4px;\"><option value=\"portrait\">Portrait</option><option value=\"landscape\">Landscape</option></select></label>",
-    "<label style=\"font-size: var(--id-text-xs);\">Margins<input id=\"pl-margins\" type=\"number\" value=\"96\" style=\"margin-left:8px;padding:4px;width:70px;\"> px</label>",
-    "<div style=\"display:flex;gap:8px;justify-content:flex-end;\"><button onclick=\"document.getElementById('docs-modal-container').innerHTML='';\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--id-line);background:var(--id-paper);color:var(--id-ink);cursor:pointer;\">Close</button><button onclick=\"window.DocsEditor.applyPageLayout();\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:none;background:var(--id-accent);color:var(--id-on-accent);cursor:pointer;\">Apply</button></div>",
+    "<div class=\"docs-modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"pl-title\" style=\"position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);padding:8px;box-sizing:border-box;\">",
+    "<div style=\"background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:420px;max-width:90vw;max-height:90vh;overflow:auto;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;box-sizing:border-box;\">",
+    "<h3 id=\"pl-title\" style=\"margin:0;font-size: var(--id-text-base);\">" + docsT("docs-layout-dialog-title", "Page layout") + "</h3>",
+    "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-paper", "Paper size") + "<select id=\"pl-size\" style=\"" + controlStyle + "\">" +
+      docsPageLayoutOption("a4", docsT("docs-layout-paper-a4", "A4"), settings.size === "a4") +
+      docsPageLayoutOption("letter", docsT("docs-layout-paper-letter", "Letter"), settings.size === "letter") +
+      "</select></label>",
+    "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-orientation", "Orientation") + "<select id=\"pl-orient\" style=\"" + controlStyle + "\">" +
+      docsPageLayoutOption("portrait", docsT("docs-layout-orientation-portrait", "Portrait"), settings.orientation === "portrait") +
+      docsPageLayoutOption("landscape", docsT("docs-layout-orientation-landscape", "Landscape"), settings.orientation === "landscape") +
+      "</select></label>",
+    "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-margins", "Margins") +
+      "<span style=\"display:flex;align-items:center;gap:6px;\"><input id=\"pl-margins\" type=\"number\" min=\"" + DOCS_PAGE_MARGIN_MIN + "\" max=\"" + DOCS_PAGE_MARGIN_MAX + "\" step=\"1\" inputmode=\"numeric\" value=\"" + settings.marginPx + "\" style=\"" + controlStyle + "\"><span aria-hidden=\"true\">px</span></span></label>",
+    "<div id=\"pl-error\" role=\"alert\" aria-live=\"assertive\" hidden style=\"font-size: var(--id-text-xs);color: var(--id-danger-text);\"></div>",
+    "<div style=\"display:flex;gap:8px;justify-content:flex-end;\"><button type=\"button\" onclick=\"window.closePageLayoutDialog();\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--id-line);background:var(--id-paper);color:var(--id-ink);cursor:pointer;\">" + docsT("docs-layout-close", "Close") + "</button><button type=\"button\" onclick=\"window.DocsEditor.applyPageLayout();\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:none;background:var(--id-accent);color:var(--id-on-accent);cursor:pointer;\">" + docsT("docs-layout-apply", "Apply") + "</button></div>",
     "</div></div>"
   ].join("");
 }
@@ -193,7 +228,12 @@ function watchPageGuides() {
 function docsAfterContentLoad(article) {
   if (!article) return;
   if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(article);
-  if (!article.dataset.pageH) article.dataset.pageH = "1123";
+  // #3897 — a body saved with a page setup restores it here, before the guides
+  // are measured. The marker never stays in the editable content. The harnesses
+  // that load this file alone simply keep the defaults.
+  var storedSetup = typeof docsTakePageSetup === "function" ? docsTakePageSetup(article) : null;
+  if (storedSetup) applyPageSettings(article, storedSetup);
+  else if (!article.dataset.pageH) article.dataset.pageH = "1123";
   var refresh = function () {
     if (typeof fitPageToWidth === "function") fitPageToWidth(article);
     if (typeof renderPageGuides === "function") renderPageGuides(article);
@@ -215,26 +255,73 @@ function docsAfterContentLoad(article) {
 }
 window.docsAfterContentLoad = docsAfterContentLoad;
 
-function applyPageLayout() {
+function docsPageLayoutFields() {
   var size = document.getElementById("pl-size");
-  var orient = document.getElementById("pl-orient");
+  var orientation = document.getElementById("pl-orient");
   var margins = document.getElementById("pl-margins");
-  var article = getActiveArticle();
-  if (!article) return;
-  var w = 794, h = 1123;
-  if (size && size.value === "letter") { w = 816; h = 1056; }
-  if (orient && orient.value === "landscape") { var t = w; w = h; h = t; }
-  var m = margins ? parseInt(margins.value, 10) || 96 : 96;
-  article.style.width = w + "px";
-  article.style.minHeight = h + "px";
-  article.style.padding = m + "px";
-  article.dataset.pageH = String(h);
-  renderPageGuides(article);
-  var host = document.getElementById("docs-modal-container");
-  if (host) host.innerHTML = "";
-  scheduleSave(article.dataset.docId, article.innerHTML);
+  return {
+    size: docsNormalizePageSize(size ? size.value : ""),
+    orientation: docsNormalizePageOrientation(orientation ? orientation.value : ""),
+    marginPx: docsNormalizePageMargin(margins ? margins.value : "")
+  };
+}
+function docsShowPageLayoutError(text) {
+  var el = document.getElementById("pl-error");
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = false;
+}
+function docsSamePageSettings(a, b) {
+  return !!a && !!b &&
+    a.size === b.size &&
+    a.orientation === b.orientation &&
+    a.marginPx === b.marginPx;
+}
+
+function applyPageLayout() {
+  var state = window.docsPageLayoutState;
+  var article = state ? state.article : null;
+  var fields = docsPageLayoutFields();
+  if (!fields.size) {
+    docsShowPageLayoutError(docsT("docs-layout-invalid-size", "Choose A4 or Letter paper."));
+    return;
+  }
+  if (!fields.orientation) {
+    docsShowPageLayoutError(docsT("docs-layout-invalid-orientation", "Choose portrait or landscape orientation."));
+    return;
+  }
+  if (fields.marginPx === null) {
+    docsShowPageLayoutError(docsT(
+      "docs-layout-invalid-margin",
+      "Margins must be a whole number of pixels between 0 and 500.",
+    ));
+    return;
+  }
+  // A document switch or a remount while the dialog was open must not write
+  // these values into another article.
+  if (!article || article.isConnected === false ||
+      (state.docId && article.dataset && article.dataset.docId &&
+       String(article.dataset.docId) !== state.docId)) {
+    closePageLayoutDialog();
+    return;
+  }
+  // Unchanged Apply is not an edit: close and leave the document exactly as the
+  // user found it.
+  if (docsSamePageSettings(state.settings, fields)) {
+    closePageLayoutDialog();
+    return;
+  }
+  applyPageSettings(article, fields);
+  closePageLayoutDialog();
+  if (typeof scheduleSave === "function") {
+    var body = typeof docsPageLayoutContent === "function"
+      ? docsPageLayoutContent(article, article.innerHTML)
+      : article.innerHTML;
+    scheduleSave(article.dataset ? article.dataset.docId : "", body);
+  }
 }
 window.applyPageLayout = applyPageLayout;
+
 function caretOffsetInArticle(article, range) {
   if (!range) return article.scrollHeight;
   try {

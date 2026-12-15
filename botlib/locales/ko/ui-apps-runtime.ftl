@@ -52,6 +52,13 @@ slides-font-identity-heading = 제목
 slides-font-identity-body = 본문
 slides-font-identity-mono = 고정폭
 docs-no-documents-yet = 아직 문서가 없습니다. + 새로 만들기를 클릭하세요.
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = 문서를 불러오는 중…
+docs-auth-required = 문서를 열려면 다시 로그인하세요.
+docs-sign-in = 로그인
+docs-load-failed = 문서를 불러오지 못했습니다.
+docs-retry = 다시 시도
+docs-open-failed = 문서를 열지 못했습니다.
 docs-table-header-numbered = 헤더 { $number }
 docs-reference-numbered = 참고 문헌 { $number }
 docs-no-references-yet = 아직 참고 문헌이 없습니다. 아래에 추가한 다음 인용을 삽입하세요.

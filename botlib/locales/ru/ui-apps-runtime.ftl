@@ -304,6 +304,13 @@ slides-font-identity-heading = Заголовки
 slides-font-identity-body = Основной текст
 slides-font-identity-mono = Моноширинный
 docs-no-documents-yet = Документы пока нет. Нажмите + Новый.
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = Загрузка документов…
+docs-auth-required = Войдите снова, чтобы открыть свои документы.
+docs-sign-in = Войти
+docs-load-failed = Не удалось загрузить ваши документы.
+docs-retry = Повторить
+docs-open-failed = Не удалось открыть документ.
 docs-table-header-numbered = Заголовок { $number }
 docs-reference-numbered = Ссылка { $number }
 docs-no-references-yet = Пока нет ссылок — добавьте одну ниже, затем вставьте цитату.

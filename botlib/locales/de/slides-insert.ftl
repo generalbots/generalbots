@@ -102,6 +102,7 @@ slides-insert-chart-area = Flächendiagramm
 slides-insert-table-grid = Tabelle
 slides-insert-rows-label = Zeilen
 slides-insert-cols-label = Spalten
+slides-insert-table-invalid = Geben Sie 1–20 Zeilen und 1–10 Spalten ein.
 slides-insert-diagram-flow = Flussdiagramm
 slides-insert-diagram-timeline = Zeitleiste
 slides-insert-diagram-org = Organigramm

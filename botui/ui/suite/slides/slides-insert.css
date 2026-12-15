@@ -38,6 +38,12 @@
   overflow: hidden;
   font-size: var(--id-text-sm)
 }
+/* #3822 — the sheet is self-contained: a 100%-wide field must never add its
+   padding to the pane width, even outside the desktop shell's reset. */
+.sl-insert-dialog,
+.sl-insert-dialog *,
+.sl-insert-dialog *::before,
+.sl-insert-dialog *::after { box-sizing: border-box; }
 
 /* Header ----------------------------------------------------------------- */
 .sl-insert-header {
@@ -320,6 +326,8 @@
 }
 .sl-insert-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 7px 8px;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
@@ -425,7 +433,9 @@
     order: 2; display: flex; flex: 0 0 auto; inline-size: 100%; min-inline-size: 0;
     padding: 12px; border-left: 0; border-top: 1px solid var(--id-line-soft); overflow: visible;
   }
-  .sl-insert-dialog:not(:has(.sl-insert-field)) .sl-insert-side { display: none; }
+/* #3822 — the pane is revealed from JS so the class does not depend on a
+   structural selector. */
+  .sl-insert-dialog:not(.sl-insert-has-fields) .sl-insert-side { display: none; }
   .sl-insert-main { order: 3; flex: 0 0 auto; padding: 10px 12px; overflow: visible; }
   .sl-insert-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .sl-insert-field { min-width: 0; gap: 6px; }

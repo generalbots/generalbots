@@ -102,6 +102,7 @@ slides-insert-chart-area = Grafico ad area
 slides-insert-table-grid = Tabella
 slides-insert-rows-label = Righe
 slides-insert-cols-label = Colonne
+slides-insert-table-invalid = Inserisci da 1 a 20 righe e da 1 a 10 colonne.
 slides-insert-diagram-flow = Grafico di flusso
 slides-insert-diagram-timeline = Calendario
 slides-insert-diagram-org = Grafico org

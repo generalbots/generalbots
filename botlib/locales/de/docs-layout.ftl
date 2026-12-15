@@ -62,3 +62,11 @@ docs-layout-watermark-default = ENTWURF
 docs-layout-sample-paragraph = Beispielabsatz { $n }
 docs-layout-sample-heading = Beispielüberschrift
 docs-layout-sample-footnote = Beispieltext für Fußnote
+
+# #3897 — Dialog „Seitenlayout“ (Format, Ausrichtung, Ränder) und Validierung.
+docs-layout-dialog-title = Seitenlayout
+docs-layout-margins = Ränder
+docs-layout-apply = Übernehmen
+docs-layout-invalid-size = Wählen Sie Papierformat A4 oder Brief.
+docs-layout-invalid-orientation = Wählen Sie Hoch- oder Querformat.
+docs-layout-invalid-margin = Ränder müssen eine ganze Zahl von Pixeln zwischen 0 und 500 sein.

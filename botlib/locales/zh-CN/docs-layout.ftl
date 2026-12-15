@@ -62,3 +62,11 @@ docs-layout-watermark-default = 草稿
 docs-layout-sample-paragraph = 示例段落 { $n }
 docs-layout-sample-heading = 示例标题
 docs-layout-sample-footnote = 示例脚注文本
+
+# #3897 — 页面布局对话框（纸张、方向、页边距）与校验。
+docs-layout-dialog-title = 页面布局
+docs-layout-margins = 页边距
+docs-layout-apply = 应用
+docs-layout-invalid-size = 请选择 A4 或信纸。
+docs-layout-invalid-orientation = 请选择纵向或横向。
+docs-layout-invalid-margin = 页边距必须是 0 到 500 之间的整数像素。

@@ -52,6 +52,13 @@ slides-font-identity-heading = Titres
 slides-font-identity-body = Texte
 slides-font-identity-mono = Chasse fixe
 docs-no-documents-yet = Aucun document pour l’instant. Cliquez sur + Nouveau.
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = Chargement des documents…
+docs-auth-required = Reconnectez-vous pour ouvrir vos documents.
+docs-sign-in = Se connecter
+docs-load-failed = Impossible de charger vos documents.
+docs-retry = Réessayer
+docs-open-failed = Impossible d’ouvrir le document.
 docs-references = Références
 docs-table-header-numbered = En-tête { $number }
 docs-reference-numbered = Référence { $number }

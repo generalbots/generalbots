@@ -62,3 +62,11 @@ docs-layout-watermark-default = BORRADOR
 docs-layout-sample-paragraph = Párrafo de ejemplo { $n }
 docs-layout-sample-heading = Encabezado de ejemplo
 docs-layout-sample-footnote = Texto de nota al pie de ejemplo
+
+# #3897 — Diálogo de diseño de página (tamaño, orientación, márgenes) y validación.
+docs-layout-dialog-title = Diseño de página
+docs-layout-margins = Márgenes
+docs-layout-apply = Aplicar
+docs-layout-invalid-size = Elija papel A4 o Carta.
+docs-layout-invalid-orientation = Elija orientación vertical u horizontal.
+docs-layout-invalid-margin = Los márgenes deben ser un número entero de píxeles entre 0 y 500.

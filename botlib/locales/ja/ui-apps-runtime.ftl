@@ -52,6 +52,13 @@ slides-font-identity-heading = 見出し
 slides-font-identity-body = 本文
 slides-font-identity-mono = 等幅
 docs-no-documents-yet = まだドキュメントがありません。+ 新規 をクリックしてください。
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = ドキュメントを読み込んでいます…
+docs-auth-required = ドキュメントを開くには、もう一度サインインしてください。
+docs-sign-in = サインイン
+docs-load-failed = ドキュメントを読み込めませんでした。
+docs-retry = 再試行
+docs-open-failed = ドキュメントを開けませんでした。
 docs-references = 参照
 docs-table-header-numbered = ヘッダー { $number }
 docs-reference-numbered = 参照 { $number }

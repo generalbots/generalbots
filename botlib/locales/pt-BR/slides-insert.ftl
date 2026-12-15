@@ -102,6 +102,7 @@ slides-insert-chart-area = Gráfico de área
 slides-insert-table-grid = Tabela
 slides-insert-rows-label = Linhas
 slides-insert-cols-label = Colunas
+slides-insert-table-invalid = Informe de 1 a 20 linhas e de 1 a 10 colunas.
 slides-insert-diagram-flow = Fluxograma
 slides-insert-diagram-timeline = Linha do tempo
 slides-insert-diagram-org = Organograma

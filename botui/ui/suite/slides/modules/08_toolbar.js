@@ -1,14 +1,81 @@
 "use strict";
 (function () {
+  // #3877 — one toggle, one write. Each formatting command owns exactly one
+  // click handler and derives its next value from the element it will change.
+  // No second fixed-style listener may re-send the opposite value.
+  var TOGGLES = [
+    { id: "slBoldBtn", key: "font_weight", on: "bold", chord: "b" },
+    { id: "slItalicBtn", key: "font_style", on: "italic", chord: "i" },
+  ];
+
   function selectedElement() {
     var id = window.SlideCanvas && window.SlideCanvas.selectedId;
     if (!id) return null;
     return document.querySelector('#slide-canvas [data-id="' + id + '"]');
   }
 
+  // A collapsed caret inside a text box is still a selection for formatting:
+  // double-click editing focuses the inner paragraph and the canvas selection
+  // can be cleared while the caret stays there.
+  function caretElement() {
+    var selection = window.getSelection ? window.getSelection() : null;
+    var node = selection ? selection.anchorNode || selection.focusNode : null;
+    if (!node) return null;
+    var host = node.nodeType === 1 ? node : node.parentNode;
+    if (!host || typeof host.closest !== "function") return null;
+    var owner = host.closest(".sl-element");
+    var canvas = document.getElementById("slide-canvas");
+    return owner && canvas && canvas.contains(owner) ? owner : null;
+  }
+
+  function formatTarget() {
+    return selectedElement() || caretElement();
+  }
+
+  function propertyOf(key) {
+    return key === "font_weight" ? "fontWeight" : "fontStyle";
+  }
+
+  function currentValue(el, key) {
+    if (!el) return "";
+    var property = propertyOf(key);
+    var inline = (el.style && el.style[property]) || "";
+    if (inline) return inline;
+    if (typeof window.getComputedStyle !== "function") return "";
+    var computed = window.getComputedStyle(el);
+    return (computed && computed[property]) || "";
+  }
+
+  function isActive(value, key) {
+    var text = String(value || "").toLowerCase();
+    if (key === "font_style") return text === "italic" || text === "oblique";
+    if (text === "bold" || text === "bolder") return true;
+    var weight = parseInt(text, 10);
+    return isFinite(weight) && weight >= 600;
+  }
+
+  function setPressed(button, active) {
+    if (button) button.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+
+  // The pressed state is read from the element every time, so it also follows
+  // undo/redo, collaboration updates and a newly selected element.
+  function syncToolbar() {
+    var el = formatTarget();
+    TOGGLES.forEach(function (spec) {
+      var button = document.getElementById(spec.id);
+      setPressed(button, !!el && isActive(currentValue(el, spec.key), spec.key));
+    });
+  }
+  window.GBSlidesToolbar = { sync: syncToolbar };
+
   function applyLocal(el, style) {
-    if (style.font_weight) el.style.fontWeight = style.font_weight;
-    if (style.font_style) el.style.fontStyle = style.font_style;
+    if (Object.prototype.hasOwnProperty.call(style, "font_weight")) {
+      el.style.fontWeight = style.font_weight || "";
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "font_style")) {
+      el.style.fontStyle = style.font_style || "";
+    }
     if (style.text_align) el.style.textAlign = style.text_align;
     if (style.color) el.style.color = style.color;
     if (style.fill) el.style.background = style.fill;
@@ -43,7 +110,7 @@
   }
 
   function persist(style) {
-    var el = selectedElement();
+    var el = formatTarget();
     if (!el) return;
     var keys = Object.keys(style || {});
     var before = readCurrentStyle(el, keys);
@@ -74,21 +141,24 @@
     if (window.recordSlidesSnapshot) window.recordSlidesSnapshot();
   }
 
-  function toggle(current, on, off) {
-    return current === on ? off : on;
-  }
-
-  function bindToggle(button, key, on, off) {
+  function bindToggle(button, key, on) {
+    // #3878 — this button owns its toggle; the generic [data-slides-style]
+    // binding below must not persist a second time (that double-pushed).
+    button._gbSlToggleBound = true;
     button.addEventListener("click", function (event) {
       event.preventDefault();
-      var el = selectedElement();
-      if (!el) return;
-      var current = key === "font_weight" ? el.style.fontWeight : el.style.fontStyle;
-      var next = toggle(current, on, off);
-      button.setAttribute("aria-pressed", next === on ? "true" : "false");
+      var el = formatTarget();
+      if (!el) {
+        syncToolbar();
+        return;
+      }
+      var active = isActive(currentValue(el, key), key);
       var style = {};
-      style[key] = next;
+      // Off clears the property instead of writing "normal": the mark leaves
+      // the markup, so no later render can turn the same value back into bold.
+      style[key] = active ? "" : on;
       persist(style);
+      syncToolbar();
     });
   }
 
@@ -118,10 +188,11 @@
   }
 
   function initToolbar() {
-    var bold = document.getElementById("slBoldBtn");
-    if (bold) bindToggle(bold, "font_weight", "bold", "normal");
-    var italic = document.getElementById("slItalicBtn");
-    if (italic) bindToggle(italic, "font_style", "italic", "normal");
+    TOGGLES.forEach(function (spec) {
+      var button = document.getElementById(spec.id);
+      if (button) bindToggle(button, spec.key, spec.on);
+    });
+    syncToolbar();
 
     // #3675 — the shared catalogue advertises Control+B / Control+I, so the
     // shortcuts must really format the selected element, not only the buttons.
@@ -154,6 +225,7 @@
     Array.prototype.forEach.call(
       document.querySelectorAll("[data-slides-style]"),
       function (button) {
+        if (button._gbSlToggleBound) return; // #3878 — one click, one entry
         button.addEventListener("click", function (event) {
           event.preventDefault();
           var spec = (button.getAttribute("data-slides-style") || "").split(":");

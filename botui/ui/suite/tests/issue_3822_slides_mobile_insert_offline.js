@@ -101,7 +101,7 @@ const mobile = {
   cats: blockAt(phone, ".sl-insert-cats {"),
   cat: blockAt(phone, ".sl-insert-cat {"),
   side: blockAt(phone, ".sl-insert-side {"),
-  hiddenSide: blockAt(phone, ".sl-insert-dialog:not(:has(.sl-insert-field)) .sl-insert-side {"),
+  hiddenSide: blockAt(phone, ".sl-insert-dialog:not(.sl-insert-has-fields) .sl-insert-side {"),
   main: blockAt(phone, ".sl-insert-main {"),
   grid: blockAt(phone, ".sl-insert-grid {"),
   field: blockAt(phone, ".sl-insert-field {"),
@@ -158,7 +158,7 @@ check(/flex-direction\s*:\s*row/.test(mobile.cats || ""), "category rail becomes
 check(/display\s*:\s*flex/.test(base.cats || ""), "the base category rail is already a flex row source");
 check(/display\s*:\s*none/.test(mobile.hint || ""), "keyboard hint and preview yield space to the fields");
 check(/display\s*:\s*none/.test(mobile.hiddenSide || ""), "the empty options pane collapses before selection");
-check(phone.includes(":has(.sl-insert-field)"),
+check(phone.includes(":not(.sl-insert-has-fields)"),
   "options pane reappears as soon as the selected item has a field");
 
 /* 3. 44px controls and unclipped labels. */

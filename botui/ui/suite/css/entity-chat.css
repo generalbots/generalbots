@@ -1,13 +1,4 @@
-/* Issue #3464 / #3936 — shared contextual-Chat surface. These aliases keep
-   every in-app Ask/AI panel on the same contract as the Assistant composer. */
-:root {
-  --gb-assistant-surface: var(--id-surface, var(--id-surface-solid));
-  --gb-assistant-border: var(--id-line);
-  --gb-assistant-control-radius: var(--id-radius-control, var(--id-radius-sm));
-  --gb-assistant-control-height: 36px;
-  --gb-assistant-control-text: var(--id-text-sm, var(--id-text-xs));
-}
-
+/* Issue #3464 — shared contextual-Chat panel (chip + editable question). */
 .gb-entity-chat-panel {
   display: flex;
   flex-wrap: wrap;
@@ -15,10 +6,9 @@
   gap: 8px;
   margin: 12px 0;
   padding: 10px 12px;
-  border: 1px solid var(--border, var(--gb-assistant-border));
-  border-radius: var(--gb-assistant-control-radius);
-  background: var(--surface-2, var(--gb-assistant-surface));
-  font-family: var(--id-font-sans, inherit);
+  border: 1px solid var(--border, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  background: var(--surface-2, color-mix(in srgb, var(--id-surface-solid) 4%, transparent));
 }
 
 .gb-entity-chip {
@@ -61,23 +51,22 @@
   min-height: 2.4em;
   padding: 6px 8px;
   border: 1px solid var(--border, var(--id-line));
-  border-radius: var(--gb-assistant-control-radius);
-  background: var(--surface, var(--gb-assistant-surface));
+  border-radius: var(--id-radius-sm);
+  background: var(--surface, var(--id-surface-solid));
   color: var(--id-ink);
   font: inherit;
-  font-size: var(--gb-assistant-control-text);
+  font-size: var(--id-text-xs);
   resize: vertical;
 }
 
 .gb-entity-ask {
   border: 1px solid transparent;
-  min-height: var(--gb-assistant-control-height);
-  border-radius: var(--gb-assistant-control-radius);
+  border-radius: var(--id-radius-sm);
   padding: 7px 12px;
   background: var(--id-accent);
   color: var(--id-on-accent);
   font: inherit;
-  font-size: var(--gb-assistant-control-text);
+  font-size: var(--id-text-xs);
   font-weight: 600;
   cursor: pointer;
 }

@@ -156,58 +156,89 @@
     if (select) select.value = String(accountId);
   }
 
+  function composerIsOpen() {
+    var modal = document.getElementById("compose-modal");
+    if (!modal) return false;
+    if (typeof modal.open === "boolean") return modal.open;
+    return !!(modal.hasAttribute && modal.hasAttribute("open"));
+  }
+
+  /* #3838 — a second suggestion belongs to the composer already open for this
+   * message. Reusing it keeps To/Cc, tracking choices and attachments, and
+   * avoids a second reset/draft-restore cycle over the chosen text. */
+  function boundTo(source) {
+    if (!source || !composerIsOpen()) return false;
+    var thread = document.getElementById("compose-in-reply-to");
+    var subject = document.getElementById("compose-subject");
+    return String((thread && thread.value) || "") === String(source.inReplyTo || "") &&
+      String((subject && subject.value) || "") === String(source.subject || "");
+  }
+
+  /* The single place a suggestion is written. Replacing textContent (never
+   * inserting a node) keeps exactly one copy and leaves the editor editable;
+   * the input event is what schedules draft persistence. */
+  function applyText(text) {
+    var value = String(text == null ? "" : text);
+    if (!value) return false;
+    var body = document.getElementById("compose-body");
+    if (!body) return false;
+    body.textContent = value;
+    if (typeof body.focus === "function") body.focus();
+    if (typeof body.dispatchEvent === "function" && typeof window.Event === "function") {
+      body.dispatchEvent(new window.Event("input", { bubbles: true }));
+    }
+    return true;
+  }
+
+  function announceReady(source) {
+    var status = document.getElementById("compose-status");
+    if (!status) return;
+    status.textContent = t("mail-smart-reply-ready", "Reply to {name} ready to review", {
+      name: source.senderName || source.to || source.from || "",
+    });
+  }
+
   function begin(source, options) {
     var opts = options || {};
-    if (typeof window.openCompose === "function") window.openCompose();
-    else {
-      var modal = document.getElementById("compose-modal");
-      if (modal && modal.showModal) modal.showModal();
-    }
-    var accountId = opts.accountId || (source && source.accountId) || "";
-    var accounts = null;
-    if (typeof window.loadMailAccounts === "function") {
-      accounts = window.loadMailAccounts(true);
-    }
-    var subject = document.getElementById("compose-subject");
-    var toValue = source ? (source.to || source.from || "") : "";
-    var ccValue = source ? (source.cc || "") : "";
-    if (window.GBRecipientChips && typeof window.GBRecipientChips.setValues === "function") {
-      window.GBRecipientChips.setValues({ to: toValue, cc: ccValue, bcc: "" });
-    } else {
-      var to = document.getElementById("compose-to");
-      if (to) to.value = toValue;
-      var ccField = document.querySelector('#compose-form input[name="cc"]');
-      if (ccField) ccField.value = ccValue;
-    }
-    if (subject && source) subject.value = source.subject || "";
-    var thread = document.getElementById("compose-in-reply-to");
-    if (thread && source) thread.value = source.inReplyTo || "";
-    var ccRow = document.querySelector("#compose-form .cc-bcc");
-    if (ccRow && source && source.cc) ccRow.style.display = "flex";
-    if (accountId) {
-      applyAccount(accountId);
-      if (accounts && typeof accounts.then === "function") {
-        accounts.then(function () { applyAccount(accountId); }, function () { applyAccount(accountId); });
+    // A suggestion chosen from the same open thread is applied in place; a
+    // fresh or differently-bound composer still gets the full reset first.
+    var inPlace = !!opts.inPlace && boundTo(source);
+    if (!inPlace) {
+      if (typeof window.openCompose === "function") window.openCompose();
+      else {
+        var modal = document.getElementById("compose-modal");
+        if (modal && modal.showModal) modal.showModal();
       }
-    }
-    if (opts.text != null) {
-      var body = document.getElementById("compose-body");
-      if (body) {
-        body.textContent = String(opts.text == null ? "" : opts.text);
-        if (typeof body.focus === "function") body.focus();
-        if (typeof body.dispatchEvent === "function" && typeof window.Event === "function") {
-          body.dispatchEvent(new window.Event("input", { bubbles: true }));
+      var accountId = opts.accountId || (source && source.accountId) || "";
+      var accounts = null;
+      if (typeof window.loadMailAccounts === "function") {
+        accounts = window.loadMailAccounts(true);
+      }
+      var subject = document.getElementById("compose-subject");
+      var toValue = source ? (source.to || source.from || "") : "";
+      var ccValue = source ? (source.cc || "") : "";
+      if (window.GBRecipientChips && typeof window.GBRecipientChips.setValues === "function") {
+        window.GBRecipientChips.setValues({ to: toValue, cc: ccValue, bcc: "" });
+      } else {
+        var to = document.getElementById("compose-to");
+        if (to) to.value = toValue;
+        var ccField = document.querySelector('#compose-form input[name="cc"]');
+        if (ccField) ccField.value = ccValue;
+      }
+      if (subject && source) subject.value = source.subject || "";
+      var thread = document.getElementById("compose-in-reply-to");
+      if (thread && source) thread.value = source.inReplyTo || "";
+      var ccRow = document.querySelector("#compose-form .cc-bcc");
+      if (ccRow && source && source.cc) ccRow.style.display = "flex";
+      if (accountId) {
+        applyAccount(accountId);
+        if (accounts && typeof accounts.then === "function") {
+          accounts.then(function () { applyAccount(accountId); }, function () { applyAccount(accountId); });
         }
       }
     }
-    if (opts.announce && source) {
-      var status = document.getElementById("compose-status");
-      if (status) {
-        status.textContent = t("mail-smart-reply-ready", "Reply to {name} ready to review", {
-          name: source.senderName || source.to || source.from || "",
-        });
-      }
-    }
+    if (opts.text != null) applyText(opts.text);
+    if (opts.announce && source) announceReady(source);
     return true;
   }
 

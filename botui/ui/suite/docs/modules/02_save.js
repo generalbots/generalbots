@@ -127,7 +127,12 @@ function docsArticleContent(article, docId) {
     if (article.isConnected === false) return null;
     var current = article.dataset ? article.dataset.docId : null;
     if (docId && current && String(current) !== String(docId)) return null;
-    return article.innerHTML;
+    var html = article.innerHTML;
+    // #3897 — the page setup lives in the saved body, not only in the live
+    // article, so a reload restores the paper instead of the defaults.
+    return typeof window.docsPageLayoutContent === "function"
+      ? window.docsPageLayoutContent(article, html)
+      : html;
   };
 }
 

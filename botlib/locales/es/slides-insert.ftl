@@ -102,6 +102,7 @@ slides-insert-chart-area = Gráfico de área
 slides-insert-table-grid = Tabla
 slides-insert-rows-label = Filas
 slides-insert-cols-label = Columnas
+slides-insert-table-invalid = Introduce entre 1 y 20 filas y entre 1 y 10 columnas.
 slides-insert-diagram-flow = Diagrama de flujo
 slides-insert-diagram-timeline = Línea de tiempo
 slides-insert-diagram-org = Organigrama

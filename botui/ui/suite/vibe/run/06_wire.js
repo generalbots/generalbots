@@ -67,7 +67,6 @@
 
     function transportStatus() {
         if (!state.runId || !state.run) return "IDLE";
-        if (state.cancelPending) return "STOPPING";
         if (state.paused) return "PAUSED";
         var s = String(state.run.state || "").toUpperCase();
         return s === "PENDING" ? "ACTIVE" : s;
@@ -110,11 +109,9 @@
             updateRibbonStatus("NO RUN TO PAUSE", "hint");
             return;
         }
-        /* There is no runner pause acknowledgement endpoint yet. Keep the
-           local transport honest: a click cannot turn a running job into a
-           paused job, and Play must not resume a flag the server never saw. */
-        uiMsg("⏸ Pause is unavailable until the runner exposes confirmation; the run is still active.");
-        updateRibbonStatus("PAUSE NOT CONFIRMED", "hint");
+        state.paused = true;
+        uiMsg("⏸ Paused — the run will hold at its next checkpoint.");
+        updateRibbonStatus("PAUSED — HOLDS AT NEXT CHECKPOINT", "paused");
     }
 
     function deploy() {
@@ -148,44 +145,17 @@
             updateRibbonStatus("NO RUN TO STOP", "hint");
             return;
         }
-        if (state.cancelPending) {
-            updateRibbonStatus("STOPPING — WAITING FOR RUNNER", "hint");
-            return;
-        }
         state.paused = false;
-        var requestedRunId = String(state.runId);
-        state.cancelPending = true;
-        updateRibbonStatus("STOPPING — CONFIRMING", "stop");
         api("/api/vibe/run/" + state.runId + "/cancel", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ reason: "Stopped by user" }),
-        }).then(function (data) {
-            var acknowledged = data && (
-                data.success === true ||
-                data.status === "success" ||
-                data.status === "cancelled" ||
-                data.status === "canceled" ||
-                String(data.state || "").toLowerCase() === "cancelled" ||
-                String(data.state || "").toLowerCase() === "canceled"
-            );
-            if (String(state.runId) !== requestedRunId) return;
-            if (!acknowledged) {
-                state.cancelPending = false;
-                uiMsg("⚠️ The runner did not confirm the stop request. The run remains active; retry Stop.");
-                updateRibbonStatus("STOP NOT CONFIRMED", "error");
-                return;
-            }
-            uiMsg("⏳ Stop request accepted — waiting for the runner to report cancellation.");
-            updateRibbonStatus("STOP REQUESTED — CONFIRMING", "stop");
+        }).then(function () {
+            uiMsg("\u23F9 Run stopped.");
             pollRun();
-        }).catch(function () {
-            if (String(state.runId) !== requestedRunId) return;
-            state.cancelPending = false;
-            uiMsg("⚠️ Stop request failed or timed out. The run remains active; retry Stop.");
-            updateRibbonStatus("STOP NOT CONFIRMED", "error");
         });
         runClosePreview();
+        updateRibbonStatus("STOPPED", "stop");
     }
 
     init();

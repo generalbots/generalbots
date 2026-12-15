@@ -60,9 +60,6 @@
             }
             var changed = !state.run || String(data.state) !== String(state.run.state);
             state.run = data;
-            if (["completed", "failed", "cancelled", "canceled"].indexOf(String(data.state).toLowerCase()) !== -1) {
-                state.cancelPending = false;
-            }
             renderRunCard();
             syncExecOverlay();
             syncRunPreviewStatus(data);

@@ -102,6 +102,7 @@ slides-insert-chart-area = Graphique en aire
 slides-insert-table-grid = Tableau
 slides-insert-rows-label = Lignes
 slides-insert-cols-label = Colonnes
+slides-insert-table-invalid = Saisissez de 1 à 20 lignes et de 1 à 10 colonnes.
 slides-insert-diagram-flow = Organigramme
 slides-insert-diagram-timeline = Chronologie
 slides-insert-diagram-org = Organigramme

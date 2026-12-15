@@ -51,6 +51,20 @@
   function useSmartReply(text, sourceId) {
     if (window.GBMailSmartReply && typeof window.GBMailSmartReply.use === "function") {
       window.GBMailSmartReply.use(text, sourceId);
+      return;
+    }
+    // #3838 — the chip handler must never be a silent no-op: without the
+    // Smart Reply module, open Compose once and apply the chosen text.
+    var body = document.getElementById("compose-body");
+    var modal = document.getElementById("compose-modal");
+    var alreadyOpen = !!modal && (modal.open === true ||
+      (typeof modal.hasAttribute === "function" && modal.hasAttribute("open")));
+    if (!alreadyOpen && typeof window.openCompose === "function") window.openCompose();
+    if (!body || text == null || String(text) === "") return;
+    body.textContent = String(text);
+    if (typeof body.focus === "function") body.focus();
+    if (typeof body.dispatchEvent === "function" && typeof window.Event === "function") {
+      body.dispatchEvent(new window.Event("input", { bubbles: true }));
     }
   }
   function loadNudgesForEmail(emailId, userId) {

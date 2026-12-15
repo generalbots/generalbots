@@ -62,3 +62,11 @@ docs-layout-watermark-default = ПРОЕКТ
 docs-layout-sample-paragraph = Образец пункта{ $n }
 docs-layout-sample-heading = Название выборки
 docs-layout-sample-footnote = Образец текста сноски
+
+# #3897 — Диалог макета страницы (размер, ориентация, поля) и проверка.
+docs-layout-dialog-title = Макет страницы
+docs-layout-margins = Поля
+docs-layout-apply = Применить
+docs-layout-invalid-size = Выберите бумагу A4 или Письмо.
+docs-layout-invalid-orientation = Выберите книжную или альбомную ориентацию.
+docs-layout-invalid-margin = Поля должны быть целым числом пикселей от 0 до 500.

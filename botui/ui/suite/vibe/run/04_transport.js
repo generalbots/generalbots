@@ -15,7 +15,6 @@
         state.phase = "planning";
         state.stageDone = {};
         state.stageActive = null;
-        state.cancelPending = false;
         var card = q("vibeRunCard");
         if (card) card.classList.remove("visible");
         var sources = q("vibeSourcesSection");

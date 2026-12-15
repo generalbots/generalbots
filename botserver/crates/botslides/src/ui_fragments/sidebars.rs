@@ -371,6 +371,20 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             .font_family
             .clone()
             .unwrap_or_else(|| crate::identity::DEFAULT_FONT.to_string());
+        // #3877 — a Bold/Italic toggled on the canvas is part of the element's
+        // markup; render it so a reopened deck and the saved style agree.
+        let font_weight = e
+            .style
+            .font_weight
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .map_or_else(String::new, |value| format!("font-weight:{value};"));
+        let font_style = e
+            .style
+            .font_style
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .map_or_else(String::new, |value| format!("font-style:{value};"));
         let text = e
             .content
             .text
@@ -414,11 +428,13 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             _ => html_escape(&text),
         };
         html.push_str(&format!(
-            r##"<div class="sl-element" data-id="{id}" data-type="{kind}" data-rotation="{r}" style="{style}background:{fill};color:{color};font-size:{fs}px;font-family:{ff};text-align:{ta};display:flex;align-items:center;padding:4px;overflow:hidden;">{inner}</div>"##,
+            r##"<div class="sl-element" data-id="{id}" data-type="{kind}" data-rotation="{r}" style="{style}{fw}{fst}background:{fill};color:{color};font-size:{fs}px;font-family:{ff};text-align:{ta};display:flex;align-items:center;padding:4px;overflow:hidden;">{inner}</div>"##,
             id = html_escape(&e.id),
             kind = html_escape(&e.element_type),
             r = e.rotation as i32,
             style = style,
+            fw = font_weight,
+            fst = font_style,
             fill = html_escape(&fill),
             color = html_escape(&color),
             fs = font_size,

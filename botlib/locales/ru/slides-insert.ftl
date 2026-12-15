@@ -102,6 +102,7 @@ slides-insert-chart-area = Зона
 slides-insert-table-grid = Таблица
 slides-insert-rows-label = Строки
 slides-insert-cols-label = Колонки
+slides-insert-table-invalid = Введите от 1 до 20 строк и от 1 до 10 столбцов.
 slides-insert-diagram-flow = Схема
 slides-insert-diagram-timeline = Сроки
 slides-insert-diagram-org = Диаграмма Орг

@@ -62,3 +62,11 @@ docs-layout-watermark-default = 초안
 docs-layout-sample-paragraph = 예제 단락 { $n }
 docs-layout-sample-heading = 예제 제목
 docs-layout-sample-footnote = 예제 각주 텍스트
+
+# #3897 — 페이지 레이아웃 대화 상자(용지, 방향, 여백)와 검증.
+docs-layout-dialog-title = 페이지 레이아웃
+docs-layout-margins = 여백
+docs-layout-apply = 적용
+docs-layout-invalid-size = A4 또는 레터 용지를 선택하세요.
+docs-layout-invalid-orientation = 세로 또는 가로 방향을 선택하세요.
+docs-layout-invalid-margin = 여백은 0에서 500 사이의 정수 픽셀이어야 합니다.

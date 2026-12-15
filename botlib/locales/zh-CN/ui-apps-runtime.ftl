@@ -52,6 +52,13 @@ slides-font-identity-heading = 标题
 slides-font-identity-body = 正文
 slides-font-identity-mono = 等宽
 docs-no-documents-yet = 还没有文档。点击 + 新建。
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = 正在加载文档…
+docs-auth-required = 请重新登录以打开您的文档。
+docs-sign-in = 登录
+docs-load-failed = 无法加载您的文档。
+docs-retry = 重试
+docs-open-failed = 无法打开文档。
 docs-references = 参考文献
 docs-table-header-numbered = 表头 { $number }
 docs-reference-numbered = 参考文献 { $number }

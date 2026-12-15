@@ -212,11 +212,6 @@ function docsInit() {
       }
     });
   }
-  var docsRoot = document.getElementById("docs-app");
-  if (docsRoot) {
-    docsRoot.setAttribute("data-gb-docs-ready", "true");
-    document.dispatchEvent(new CustomEvent("gb:docs-first-frame", { detail: { appId: "docs" } }));
-  }
 }
 
 if (document.readyState === "loading") {

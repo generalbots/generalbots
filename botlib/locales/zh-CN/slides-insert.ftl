@@ -102,6 +102,7 @@ slides-insert-chart-area = 面积图
 slides-insert-table-grid = 表格
 slides-insert-rows-label = 行数
 slides-insert-cols-label = 列数
+slides-insert-table-invalid = 请输入 1–20 行和 1–10 列。
 slides-insert-diagram-flow = 流程图
 slides-insert-diagram-timeline = 时间线
 slides-insert-diagram-org = 组织结构图

@@ -102,6 +102,7 @@ slides-insert-chart-area = 영역 차트
 slides-insert-table-grid = 표
 slides-insert-rows-label = 행
 slides-insert-cols-label = 열
+slides-insert-table-invalid = 행은 1~20, 열은 1~10 사이로 입력하세요.
 slides-insert-diagram-flow = 흐름도
 slides-insert-diagram-timeline = 타임라인
 slides-insert-diagram-org = 조직도

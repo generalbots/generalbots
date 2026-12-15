@@ -62,3 +62,11 @@ docs-layout-watermark-default = 草稿
 docs-layout-sample-paragraph = サンプル段落 { $n }
 docs-layout-sample-heading = サンプル見出し
 docs-layout-sample-footnote = サンプルの脚注テキスト
+
+# #3897 — ページ レイアウト ダイアログ (用紙、向き、余白) と検証。
+docs-layout-dialog-title = ページ レイアウト
+docs-layout-margins = 余白
+docs-layout-apply = 適用
+docs-layout-invalid-size = A4 またはレターを選択してください。
+docs-layout-invalid-orientation = 縦または横を選択してください。
+docs-layout-invalid-margin = 余白は 0 から 500 までの整数のピクセルで指定してください。

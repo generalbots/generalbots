@@ -50,9 +50,7 @@
         var list = document.getElementById("vibeGitFileList");
         if (!list) return;
         if (!M.state.files.length) {
-            list.innerHTML = M.state.statusReady === true
-                ? '<div class="vibe-empty">Working tree clean.</div>'
-                : '<div class="vibe-empty vibe-git-status-unavailable">Git status unavailable — retry Fetch.</div>';
+            list.innerHTML = '<div class="vibe-empty">Working tree clean.</div>';
             if (M.updateSelectionCount) M.updateSelectionCount();
             return;
         }
@@ -86,12 +84,10 @@
         var total = M.state.files.length;
         var selected = M.state.files.filter(function (f) { return M.state.staged[f.file] !== false; }).length;
         var label = document.getElementById("vibeGitSelectionCount");
-        if (label) label.textContent = M.state.statusReady === true
-            ? selected + " of " + total + " files selected"
-            : "Git status unavailable — retry Fetch";
+        if (label) label.textContent = selected + " of " + total + " files selected";
         ["vibeGitCommitBtn", "vibeGitCommitPushBtn"].forEach(function (id) {
             var button = document.getElementById(id);
-            if (button) button.disabled = M.state.statusReady !== true || selected === 0;
+            if (button) button.disabled = selected === 0;
         });
     }
 

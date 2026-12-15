@@ -102,6 +102,7 @@ slides-insert-chart-area = 面グラフ
 slides-insert-table-grid = 表
 slides-insert-rows-label = 行
 slides-insert-cols-label = 列
+slides-insert-table-invalid = 行は 1〜20、列は 1〜10 で入力してください。
 slides-insert-diagram-flow = フローチャート
 slides-insert-diagram-timeline = タイムライン
 slides-insert-diagram-org = 組織図

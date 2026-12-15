@@ -71,6 +71,7 @@ SlidesInsertHub.supportedVideo = function (src) {
 // This keeps a slow/failed A from being submitted while B is being chosen.
 SlidesInsertHub.isSelectionReady = function (item) {
   if (!item) return false;
+  if (this.validation(item)) return false;
   var source = this.activeSource(item);
   if (!source) return true;
   if (source === "url") {
@@ -89,15 +90,15 @@ SlidesInsertHub.syncInsertState = function (item) {
   if (!this.insertBtn) return false;
   var ready = this.isSelectionReady(item);
   this.insertBtn.disabled = !ready;
+  var invalid = this.validation(item);
+  if (invalid) {
+    this.setStatus(siT(invalid[0], invalid[1]));
+    this._invalidStatus = true;
+  } else if (this._invalidStatus) {
+    this._invalidStatus = false;
+    this.setStatus(this.selectedStatus(item));
+  }
   return ready;
-};
-
-SlidesInsertHub.resetMedia = function () {
-  this.optionCache = null;
-  this.mediaGeneration += 1;
-  this.mediaSourceChoice = "";
-  if (this.preview) this.preview.textContent = "";
-  if (this.insertBtn) this.insertBtn.disabled = true;
 };
 
 SlidesInsertHub.select = function (id) {
@@ -111,10 +112,9 @@ SlidesInsertHub.select = function (id) {
   this.markSelected(id);
   this.renderOptions(item);
   this.renderPreview(item);
-  this.syncInsertState(item);
-  this.setStatus(siT("slides-insert-status-selected", "{name} selected", {
-    name: item.kind === "reuse" ? siT(item.key, item.fallback) : siLabel(item),
-  }));
+  var ready = this.syncInsertState(item);
+  this.revealOptions();
+  if (ready) this.setStatus(this.selectedStatus(item));
 };
 
 SlidesInsertHub.optionValues = function () {
@@ -148,10 +148,21 @@ SlidesInsertHub.doInsert = function () {
     return;
   }
   if (!this.syncInsertState(item)) {
-    this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
+    if (!this.validation(item)) {
+      this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
+    }
     return;
   }
   var options = this.optionValues();
+  if (item.kind === "table") {
+    var dimensions = this.tableDimensions();
+    if (!dimensions) {
+      this.setStatus(siT("slides-insert-table-invalid", "Enter 1–20 rows and 1–10 columns."));
+      return;
+    }
+    options.rows = dimensions.rows;
+    options.cols = dimensions.cols;
+  }
   // #3810 — re-validate the chosen kind at commit: a video link must still be
   // a playable container and must never fall through to the image payload.
   if (item.kind === "video" && !this.supportedVideo(options.src)) {

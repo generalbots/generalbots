@@ -9,6 +9,7 @@ var REPO_DIR = path.resolve(SUITE_DIR, "..", "..", "..");
 var MODULE_RELS = [
   "slides/modules/10_insert_catalog.js",
   "slides/modules/11_insert_dialog.js",
+  "slides/modules/11b_insert_fields.js",
   "slides/modules/12_insert_actions.js",
   "slides/modules/13_insert_place.js",
 ];

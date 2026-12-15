@@ -102,6 +102,7 @@ slides-insert-chart-area = Area chart
 slides-insert-table-grid = Table
 slides-insert-rows-label = Rows
 slides-insert-cols-label = Columns
+slides-insert-table-invalid = Enter 1–20 rows and 1–10 columns.
 slides-insert-diagram-flow = Flow chart
 slides-insert-diagram-timeline = Timeline
 slides-insert-diagram-org = Org chart

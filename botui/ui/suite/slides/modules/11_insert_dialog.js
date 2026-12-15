@@ -28,8 +28,8 @@ SlidesInsertHub.open = function (opener) {
   this.optionCache = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
-  var host = document.getElementById("slides-modal-container") || document.body;
   this.dialog = this.build();
+  var host = document.getElementById("slides-modal-container") || document.body;
   host.appendChild(this.dialog);
   this.renderCategories();
   this.renderGrid();
@@ -54,6 +54,7 @@ SlidesInsertHub.build = function () {
   var self = this;
   var backdrop = this.el("div", "sl-insert-backdrop");
   var dialog = this.el("div", "sl-insert-dialog");
+  this.shell = dialog;
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-labelledby", "sl-insert-title");
@@ -332,11 +333,6 @@ SlidesInsertHub.fieldPreview = function (item) {
   return siT(item.valueKey, item.fallback);
 };
 
-SlidesInsertHub.optionValue = function (name) {
-  var field = this.options.querySelector('[data-si-name="' + name + '"]');
-  return field ? field.value : "";
-};
-
 SlidesInsertHub.renderOptions = function (item) {
   var self = this;
   this.options.textContent = "";
@@ -402,6 +398,7 @@ SlidesInsertHub.renderOptions = function (item) {
       });
     } else {
       field.addEventListener("input", function () {
+        self.syncInsertState(item);
         if (option.type === "drive") {
           self.stageSource("drive", "");
           self.renderPreview(item);
@@ -445,4 +442,7 @@ SlidesInsertHub.renderOptions = function (item) {
     this.options.appendChild(this.el("p", "sl-insert-layout-note",
       siT("slides-insert-drop-hint", "Drop the card on the slide to place it at the pointer.")));
   }
+  // #3822 — explicit state instead of :has(): the narrow sheet hides the pane
+  // until the selected item really has fields, then reveals it.
+  if (this.shell) this.shell.classList.toggle("sl-insert-has-fields", list.length > 0);
 };
