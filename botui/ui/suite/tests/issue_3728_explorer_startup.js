@@ -68,7 +68,7 @@ function loaderSandbox(options) {
   vm.runInContext(loaderSource, run.sandbox, { filename: "drive-module-loader.js" });
 
   const declared = Array.from(loaderSource.matchAll(/'(\/suite\/[^']+)'/g), (m) => m[1]);
-  check(declared.length === 37, "the loader declares 37 classic scripts");
+  check(declared.length === 38, "the loader declares 38 classic scripts");
   check(run.scripts.length === declared.length,
     "all modules are appended before the first onload resolves");
   check(run.scripts[0].src.indexOf("/suite/drive/modules/01_state.js") >= 0,

@@ -54,3 +54,11 @@ let driveListingScopeKey = "";
 let driveMountGeneration = 0;
 let driveMountRoot = null;
 let driveKeyboardShortcutsBound = false;
+
+/*
+ * #3770 — an upload keeps the bucket/path/scope chosen when it started. The
+ * list below holds the active bindings so a folder switch can explain that the
+ * upload (and its Retry) still belongs to the original folder.
+ */
+let driveUploadTargets = [];
+let driveUploadSwitchNoticeKey = "";

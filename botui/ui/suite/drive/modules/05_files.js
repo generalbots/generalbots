@@ -16,6 +16,8 @@ async function loadFiles(path, bucket) {
         if (generation !== driveListingGeneration) return;
     }
 
+    noteDriveUploadFolderSwitch();
+
     var target = currentDriveListingTarget(generation);
 
     const content = document.getElementById("drive-content") || document.getElementById("file-grid");
@@ -110,172 +112,56 @@ async function loadStorageInfo() {
     }
 }
 
-function uploadFailureReason(err) {
-    if (!err) return "unknown error";
-    var detail = (err.body && (err.body.message || err.body.error)) || err.message || "request failed";
-    return err.status ? "HTTP " + err.status + ": " + detail : detail;
+/*
+ * #3770 — an upload is a promise to one folder. Capture bucket/path/scope when
+ * it starts, use that binding for every file and for Retry, and tell the
+ * operator when a folder switch does not move the destination.
+ */
+function driveUploadTargetKey(target) {
+    return [target && target.bucket, target && target.path, target && target.scope]
+        .map(function (part) { return part || ""; })
+        .join("\u0000");
 }
 
-var DRIVE_UPLOAD_BODY_MAX = 100 * 1024 * 1024;
-
-function overDriveUploadLimit(file, filePath) {
-    if (!file) return false;
-    var path = filePath || ((currentPath ? currentPath + "/" : "") + (file.name || ""));
-    return Math.ceil(file.size / 3) * 4 + path.length * 4 + 1024 > DRIVE_UPLOAD_BODY_MAX;
+function driveUploadTargetLabel(target) {
+    return (target && (target.path || target.bucket)) || "";
 }
 
-function ensureUploadFailureStyles() {
-    if (document.getElementById("gb-drive-upload-failures-css")) return;
-    var link = document.createElement("link");
-    link.id = "gb-drive-upload-failures-css";
-    link.rel = "stylesheet";
-    link.href = "/suite/drive/styles/upload-failures.css";
-    (document.head || document.documentElement).appendChild(link);
+function beginDriveUploadTarget(target) {
+    if (typeof driveUploadTargets === "undefined") return;
+    driveUploadTargets.push(target);
+    driveUploadSwitchNoticeKey = "";
 }
 
-async function uploadFiles(files) {
-    var total = files.length;
-    var uploaded = 0;
-    var failed = 0;
-    var failedFiles = [];
-    var failures = [];  
-    var progressEl = showUploadProgress(total);
-    for (var fi = 0; fi < files.length; fi++) {
-        var originalFile = files[fi];
-        var fileName = (originalFile && originalFile.name) || "file";
-        if (overDriveUploadLimit(originalFile)) {
-            failed++;
-            failedFiles.push(originalFile);
-            failures.push({ name: fileName, reason: formatFileSize(originalFile.size) + " " +
-                gbT("drive-file-too-big", "exceeds the 75 MB per-file Drive limit") });
-            updateUploadProgress(progressEl, fi, total, fileName);
-            continue;
-        }
-        var file = originalFile;
-        try {
-            if (typeof window.compressImageForUpload === "function") {
-                file = await window.compressImageForUpload(originalFile);
-            } else if (typeof compressImageForUpload === "function") {
-                file = await compressImageForUpload(originalFile);
-            }
-        } catch (_) {
-            file = originalFile;
-        }
-        updateUploadProgress(progressEl, fi, total, (file && file.name) || originalFile.name);
-        try {
-            const content = await readFileAsBase64(file);
-            var bucket = getEffectiveBucket();
-            var filePath = currentPath ? currentPath + "/" + file.name : file.name;
-            var queueId = bucket + ":" + filePath;
-            if (typeof gbcQueueRemember === "function") await gbcQueueRemember({
-                id: queueId, bucket: bucket, path: filePath, name: file.name,
-                size: file.size, content: content, scope: currentScope, at: Date.now(),
-            });
-            await apiRequest("/write", { method: "POST", body: JSON.stringify({
-                bucket: bucket, path: filePath, content: content, scope: currentScope,
-            }) });
-            if (typeof gbcQueueForget === "function") await gbcQueueForget(queueId);
-            uploaded++;
-        } catch (err) {
-            console.error("Upload error for " + (file && file.name ? file.name : originalFile.name) + ":", err);
-            failed++;
-            failedFiles.push(originalFile);
-            failures.push({ name: fileName, reason: uploadFailureReason(err) });
-        }
-    }
-    if (failed === 0) {
-        hideUploadProgress(progressEl);
-        showNotification("Uploaded " + uploaded + " file(s)", "success");
-    } else {
-        showUploadFailures(progressEl, uploaded, total, failures, failedFiles);
-        showNotification(gbT("drive-upload-summary-failed", "{done} uploaded, {failed} failed",
-            { done: uploaded, failed: failed }), "warning");
-    }
-    loadFiles(currentPath, currentBucket);
+function endDriveUploadTarget(target) {
+    if (typeof driveUploadTargets === "undefined") return;
+    var index = driveUploadTargets.indexOf(target);
+    if (index !== -1) driveUploadTargets.splice(index, 1);
+    if (!driveUploadTargets.length) driveUploadSwitchNoticeKey = "";
 }
 
-function showUploadFailures(progressEl, uploaded, total, failures, failedFiles) {
-    if (!progressEl) return;
-    ensureUploadFailureStyles();
-    progressEl.classList.add("is-error");
-    progressEl.setAttribute("role", "alert");
-    progressEl.setAttribute("aria-live", "assertive");
-
-    var label = document.getElementById("gb-upload-label");
-    if (label) {
-        label.removeAttribute("data-i18n");
-        label.textContent = gbT("drive-upload-not-completed", "Upload not completed");
-    }
-    var detail = document.getElementById("gb-upload-detail");
-    if (detail) detail.textContent = uploaded + " / " + total;
-
-    var lines = failures.map(function (f) {
-        return '<div class="gb-upload-reason"><span class="gb-upload-reason-name">' +
-            escapeHtml(f.name || "file") + "</span>" + escapeHtml(f.reason || "") + "</div>";
-    }).join("");
-    if (lines && label) label.insertAdjacentHTML("afterend", '<div class="gb-upload-reasons">' + lines + "</div>");
-    var close = document.createElement("button");
-    close.type = "button";
-    close.className = "gb-upload-close";
-    close.setAttribute("aria-label", gbT("drive-close", "Close"));
-    close.innerHTML = (window.GBIcons ? window.GBIcons.html("close", 16) : "");
-    close.addEventListener("click", function () {
-        if (progressEl && progressEl.parentNode) progressEl.remove();
+function noteDriveUploadFolderSwitch() {
+    if (typeof driveUploadTargets === "undefined" || !driveUploadTargets.length) return;
+    var currentKey = driveUploadTargetKey({
+        bucket: getEffectiveBucket(),
+        path: currentPath,
+        scope: currentScope,
     });
-    progressEl.appendChild(close);
-    var retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "gb-upload-retry";
-    retry.textContent = gbT("drive-retry-failed", "Retry failed");
-    retry.addEventListener("click", function () {
-        if (progressEl && progressEl.parentNode) progressEl.remove();
-        uploadFiles(failedFiles.slice());
+    var interested = driveUploadTargets.some(function (target) {
+        return driveUploadTargetKey(target) === currentKey;
     });
-    progressEl.appendChild(retry);
-
-    setTimeout(function () {
-        if (progressEl && progressEl.parentNode) progressEl.remove();
-    }, 15000);
-}
-
-function showUploadProgress(total) {
-    var el = document.getElementById("gb-upload-progress");
-    if (el) el.remove();
-    el = document.createElement("div");
-    el.id = "gb-upload-progress";
-    el.setAttribute("role", "status");
-    el.setAttribute("aria-live", "off");
-    el.setAttribute("aria-atomic", "true");
-    el.style.cssText = "position:fixed;bottom:24px;right:24px;background:var(--id-surface-solid);border:1px solid #334155;border-radius: var(--id-radius-sm);padding:14px 18px;min-width:280px;z-index:var(--z-system);box-shadow:0 8px 24px color-mix(in srgb, var(--id-overlay) 40%, transparent);";
-    el.innerHTML = '<div style="color:var(--id-muted);font-size: var(--id-text-xs);margin-bottom:8px;" id="gb-upload-label" data-i18n="drive-state-preparing-upload"></div>'
-        + '<div style="background:var(--id-paper);border-radius: var(--id-radius-sm);height:6px;overflow:hidden;"><div id="gb-upload-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height:100%;background:var(--id-accent);border-radius: var(--id-radius-sm);width:0%;transition:width 0.3s;"></div></div>'
-        + '<div style="color:var(--id-muted);font-size: var(--id-text-xs);margin-top:6px;" id="gb-upload-detail">0 / ' + total + '</div>';
-    document.body.appendChild(el);
-    return el;
-}
-
-function updateUploadProgress(el, current, total, fileName) {
-    if (!el) return;
-    var pct = Math.round(((current) / total) * 100);
-    var bar = document.getElementById("gb-upload-bar");
-    var label = document.getElementById("gb-upload-label");
-    var detail = document.getElementById("gb-upload-detail");
-    if (bar) {
-        bar.style.width = pct + "%";
-        bar.setAttribute("aria-valuenow", String(pct));
-        bar.setAttribute("aria-valuetext", current + " of " + total);
+    if (interested) {
+        driveUploadSwitchNoticeKey = "";
+        return;
     }
-    if (label) label.textContent = gbT("drive-str-uploading", "Uploading ") + (fileName.length > 30 ? fileName.substring(0, 27) + "..." : fileName);
-    if (detail) detail.textContent = current + " / " + total;
-}
-
-function hideUploadProgress(el) {
-    if (!el) return;
-    var bar = document.getElementById("gb-upload-bar");
-    if (bar) bar.style.width = "100%";
-    var label = document.getElementById("gb-upload-label");
-    if (label) label.textContent = gbT("drive-upload-complete", "Upload complete");
-    setTimeout(function () { if (el.parentNode) el.remove(); }, 2000);
+    if (currentKey === driveUploadSwitchNoticeKey) return;
+    driveUploadSwitchNoticeKey = currentKey;
+    var original = driveUploadTargets[0];
+    showNotification(gbT(
+        "drive-upload-target-fixed",
+        "Upload continues to {path}. Switching folders does not change the destination.",
+        { path: driveUploadTargetLabel(original) }
+    ), "info");
 }
 
 async function createFolder() {

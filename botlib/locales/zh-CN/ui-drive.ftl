@@ -93,6 +93,7 @@ drive-list-error-desc = Drive 未能及时响应。请检查网络连接后重�
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = 上传将继续保存到 { $path }。切换文件夹不会更改目标位置。
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)

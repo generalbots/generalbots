@@ -92,6 +92,7 @@ drive-list-error-desc = Drive가 제시간에 응답하지 않았습니다. 연�
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = 업로드가 { $path }(으)로 계속됩니다. 폴더를 바꿔도 대상 위치는 변경되지 않습니다.
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)

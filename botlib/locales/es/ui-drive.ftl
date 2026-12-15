@@ -93,6 +93,7 @@ drive-list-error-desc = Drive no respondió a tiempo. Comprueba tu conexión e i
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = La carga continúa en { $path }. Cambiar de carpeta no cambia el destino.
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
