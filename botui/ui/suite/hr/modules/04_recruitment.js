@@ -110,16 +110,40 @@ async function runPayroll() {
   } catch (e) { console.error('Run payroll failed', e); showFeedback('Payroll run failed', 'error'); }
 }
 
+function suggestedReviewName(now) {
+  let year = now.getFullYear();
+  let month = now.getMonth();
+  try {
+    const timeZone = window.localStorage.getItem('gb-timezone');
+    if (timeZone) {
+      const parts = new Intl.DateTimeFormat('en', {
+        timeZone, calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: 'numeric',
+      }).formatToParts(now);
+      year = Number(parts.find(part => part.type === 'year').value);
+      month = Number(parts.find(part => part.type === 'month').value) - 1;
+    }
+  } catch {
+    // A blocked preference store or an obsolete timezone uses the browser date.
+  }
+  return gbT('hr-review-cycle-suggested-name', 'Q{quarter} {year} review', {
+    quarter: Math.floor(month / 3) + 1,
+    year
+  });
+}
+
 function startReview() {
-  const suggested = 'Q' + (new Date().getMonth() + 1) + ' ' + new Date().getFullYear() + ' review';
-  GBModal.prompt('Review cycle name:', suggested, async function (name) {
-    if (!name) return;
+  GBModal.prompt(gbT('hr-review-cycle-name-prompt', 'Review cycle name:'), suggestedReviewName(new Date()), async function (name) {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (!trimmed) return;
     try {
-      await fetchApi('/review-cycles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      await fetchApi('/review-cycles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: trimmed }) });
       await loadPerformance();
       loadStats();
-      showFeedback('Review cycle started', 'success');
-    } catch (e) { console.error('Start review failed', e); showFeedback('Failed to start review', 'error'); }
+      showFeedback(gbT('hr-review-cycle-started', 'Review cycle started'), 'success');
+    } catch (e) {
+      console.error('Start review failed', e);
+      showFeedback(gbT('hr-review-cycle-start-failed', 'Failed to start review'), 'error');
+    }
   });
 }
 

@@ -768,6 +768,10 @@ hr-col-hours = Hours
 hr-department-summary = Department Summary
 
 # semantic i18n key (#2542)
+hr-review-cycle-suggested-name = Q{ $quarter } { $year } review
+hr-review-cycle-name-prompt = Review cycle name:
+hr-review-cycle-started = Review cycle started
+hr-review-cycle-start-failed = Failed to start review
 hr-review-cycles = Review Cycles
 
 # semantic i18n key (#2542)

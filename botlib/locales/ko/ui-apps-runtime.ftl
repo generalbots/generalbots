@@ -524,6 +524,10 @@ hr-col-hours = 시간
 hr-department-summary = 부서 요약
 
 # semantic i18n key (#2542)
+hr-review-cycle-suggested-name = { $year }년 { $quarter }분기 평가
+hr-review-cycle-name-prompt = 평가 주기 이름:
+hr-review-cycle-started = 평가 주기를 시작했습니다
+hr-review-cycle-start-failed = 평가 주기를 시작하지 못했습니다
 hr-review-cycles = 평가 주기
 
 # semantic i18n key (#2542)

@@ -768,6 +768,10 @@ hr-col-hours = Horas
 hr-department-summary = Resumen por departamento
 
 # semantic i18n key (#2542)
+hr-review-cycle-suggested-name = Evaluación del trimestre { $quarter } de { $year }
+hr-review-cycle-name-prompt = Nombre del ciclo de evaluación:
+hr-review-cycle-started = Ciclo de evaluación iniciado
+hr-review-cycle-start-failed = No se pudo iniciar el ciclo de evaluación
 hr-review-cycles = Ciclos de evaluación
 
 # semantic i18n key (#2542)

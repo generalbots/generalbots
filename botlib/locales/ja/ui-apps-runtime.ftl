@@ -543,6 +543,10 @@ hr-col-hours = 時間
 hr-department-summary = 部署別サマリー
 
 # semantic i18n key (#2542)
+hr-review-cycle-suggested-name = { $year }年第{ $quarter }四半期の評価
+hr-review-cycle-name-prompt = 評価サイクルの名前：
+hr-review-cycle-started = 評価サイクルを開始しました
+hr-review-cycle-start-failed = 評価サイクルを開始できませんでした
 hr-review-cycles = 評価サイクル
 
 # semantic i18n key (#2542)

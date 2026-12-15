@@ -768,6 +768,10 @@ hr-col-hours = Часы работы
 hr-department-summary = Резюме Департамента
 
 # semantic i18n key (#2542)
+hr-review-cycle-suggested-name = Оценка за { $quarter }-й квартал { $year } года
+hr-review-cycle-name-prompt = Название цикла оценки:
+hr-review-cycle-started = Цикл оценки начат
+hr-review-cycle-start-failed = Не удалось начать цикл оценки
 hr-review-cycles = Обзор циклов
 
 # semantic i18n key (#2542)

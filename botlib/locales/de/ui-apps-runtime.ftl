@@ -543,6 +543,10 @@ hr-col-hours = Stunden
 hr-department-summary = Abteilungsübersicht
 
 # semantic i18n key (#2542)
+hr-review-cycle-suggested-name = Beurteilung Q{ $quarter } { $year }
+hr-review-cycle-name-prompt = Name des Beurteilungszyklus:
+hr-review-cycle-started = Beurteilungszyklus gestartet
+hr-review-cycle-start-failed = Beurteilungszyklus konnte nicht gestartet werden
 hr-review-cycles = Bewertungszyklen
 
 # semantic i18n key (#2542)
