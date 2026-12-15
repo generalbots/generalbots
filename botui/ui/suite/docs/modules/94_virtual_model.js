@@ -269,6 +269,8 @@
     model.pageCount = Math.max(1, maxPage + 1);
     model.indexedHeight = y;
     model.totalHeight = Math.max(y, model.pageCount * pageH);
+    model.__stats = null;
+    model.__pages = null;
     return model;
   }
   M.reindex = reindex;

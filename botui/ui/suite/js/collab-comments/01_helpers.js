@@ -160,6 +160,11 @@
   }
 
   function node(comment, isReply) {
+    var A = window.GBCollabAudience;
+    if (A) {
+      comment = A.commentView(A.current(), comment);
+      if (!comment) return document.createElement("div");
+    }
     var n = document.createElement("div");
     n.className = "gbc-item" + (isReply ? " gbc-reply" : "") + (comment.resolved ? " gbc-resolved" : "");
     var resolvedChip = comment.resolved
@@ -171,10 +176,15 @@
         (comment.resolved
           ? T("comments-reopen", "Reopen")
           : T("comments-resolve", "Resolve")) + "</span>";
+    var meta = '<span class="gbc-author">' + esc(comment.author_name || comment.author_id) + "</span>";
+    if (!comment.metadataHidden) {
+      meta += anchorBadge(comment) + resolvedChip +
+        '<span class="gbc-time">' + timeFmt(comment.created_at) + "</span>";
+    } else {
+      meta += resolvedChip;
+    }
     n.innerHTML =
-      '<div class="gbc-meta"><span class="gbc-author">' + esc(comment.author_name || comment.author_id) + "</span>" +
-      anchorBadge(comment) + resolvedChip +
-      '<span class="gbc-time">' + timeFmt(comment.created_at) + "</span></div>" +
+      '<div class="gbc-meta">' + meta + "</div>" +
       '<div class="gbc-body">' + renderBody(comment.body) + "</div>" +
       '<div class="gbc-actions">' +
         ["👍", "❤️", "😄", "🎉"].map(function (e) {

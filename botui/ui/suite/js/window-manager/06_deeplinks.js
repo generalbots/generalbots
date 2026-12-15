@@ -343,6 +343,12 @@
       obj.snapLayout = null;
       obj.floatingState = null;
     }
+    // #3661 — a restored rectangle was clamped for the viewport it was saved
+    // in. After a shrink (or a wider display) it can exceed the usable
+    // workspace, so the restore always ends with the workspace clamp.
+    if (typeof this._clampWindowIntoView === "function") {
+      this._clampWindowIntoView(id);
+    }
     this._ensureWindowStyles(id);
     this._syncWindowWidthState(id);
     this.focus(id);

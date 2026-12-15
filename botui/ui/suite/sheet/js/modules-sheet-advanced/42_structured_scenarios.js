@@ -143,7 +143,10 @@
           S.notify(message, true);
           return false;
         }
-        const message = t("sheet-structured-scenario-applied", "Scenario {name} applied.", { name: entry.name });
+        const message = S.appliedMessage(result,
+          "sheet-structured-scenario-applied", "Scenario {name} applied.",
+          "sheet-structured-scenario-applied-local", "Scenario {name} applied in this browser only; the workbook was not changed.",
+          { name: entry.name });
         if (dialog) dialog.setStatus(message, false);
         S.notify(message, false);
         render();
@@ -236,10 +239,7 @@
     closeActive();
     const dialog = S.createDialog("sheet-structured-scenarios", "Scenarios");
     activeDialog = dialog;
-    dialog.body.appendChild(S.localNote(
-      "sheet-structured-preview-note",
-      "Preview stays in this browser. Apply changes the workbook.",
-    ));
+    dialog.body.appendChild(S.previewNote());
 
     const form = element("div", "ss-structured-form");
     const nameInput = textInput();

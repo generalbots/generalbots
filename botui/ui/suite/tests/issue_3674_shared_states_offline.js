@@ -186,6 +186,20 @@ function denied(host, expectedTitle) {
     assert(retry.textContent.trim() === "Try again", "retry label is not the shared label");
     return retry;
 }
+function filtered(host, expectedTitle) {
+    const block = singleBlock(host);
+    assert(block.getAttribute("data-gb-states-block") === "filtered", "block is not filtered");
+    assert(block.getAttribute("role") === "status", "filtered block is not a status region");
+    assert(block.getAttribute("aria-live") === "polite", "filtered block is not polite");
+    assert(host.getAttribute("aria-busy") === null, "host stayed aria-busy after filtering");
+    assert(titleOf(block) === expectedTitle, "filtered title was " + JSON.stringify(titleOf(block)) +
+        ", expected " + JSON.stringify(expectedTitle));
+    const clear = block.querySelector(".empty-state-action");
+    assert(clear, "filtered block offers no way out of the filter");
+    assert(clear.textContent.trim() === "Clear filters", "filtered action label was " +
+        JSON.stringify(clear.textContent.trim()));
+    return clear;
+}
 function rows(host, selector, expected) {
     assert(blocks(host).length === 0, "stale shared state block left over data rows");
     assert(host.querySelectorAll(selector).length === expected,
@@ -230,8 +244,19 @@ test("retail paints loading, empty, filtered and denied through gbStates", async
         "filtered stock did not keep only the selected branch row");
 
     app.state.stock = [{ sku: "SKU-2", product: "Coffee", branch_id: "b2" }];
+    const stockCalls = () => calls.filter((url) => url.indexOf("/api/retail/stock") === 0).length;
+    const beforeFiltered = stockCalls();
     app.renderStock();
+    const clearFilters = filtered(stock, "No matching results");
+    assert(stock.querySelector(".retail-empty") === null,
+        "the filtered state fell back to a legacy .retail-empty node");
+
+    clearFilters.click();
+    assert(app.state.currentBranch === "all", "clearing the filter did not reset the branch scope");
+    loading(stock);
+    await flush();
     empty(stock, RETAIL_EMPTY);
+    assert(stockCalls() === beforeFiltered + 1, "clearing the filter did not issue exactly one stock request");
 
     const deniedCalls = () => calls.filter((url) => url.indexOf("/api/retail/stock") === 0).length;
     const beforeDenied = deniedCalls();
@@ -295,7 +320,7 @@ test("retail pricing empty state uses gbStates instead of the legacy .retail-emp
 const KYC_DENIED = "KYC data unavailable";
 const KYC_EMPTY = "No Verifications";
 
-test("kyc paints loading, empty, filtered and denied through gbStates", async function () {
+test("kyc paints loading, empty and denied through gbStates", async function () {
     const calls = [];
     const routes = new Map();
     const boot = bootKyc(routes, calls);
@@ -349,6 +374,19 @@ test("kyc signatures and certificates use the same empty contract", async functi
     await app.loadCertificates();
     await flush();
     empty(certificates, "No digital certificates found");
+});
+
+test("shared filtered state copy exists in all ten locale catalogs", async function () {
+    const langs = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+    const keys = ["gb-state-filtered-title", "gb-state-filtered-desc", "gb-state-clear-filters"];
+    langs.forEach((lang) => {
+        const catalog = fs.readFileSync(
+            path.join(SUITE, "..", "..", "..", "botlib", "locales", lang, "common.ftl"), "utf8");
+        keys.forEach((key) => {
+            assert(catalog.indexOf(key + " = ") !== -1,
+                lang + "/common.ftl is missing " + key);
+        });
+    });
 });
 
 (async function main() {

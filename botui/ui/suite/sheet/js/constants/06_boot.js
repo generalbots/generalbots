@@ -289,6 +289,21 @@
         var g = gridFn(); if (g && g.formatSelectedCell) g.formatSelectedCell({ text_decoration: "line-through" });
       });
     }
+    // #3675 — the shared catalogue advertises Control+B / I / U on the Sheet
+    // toolbar, so route those keys through the same formatting buttons.
+    if (scopeBody && !scopeBody.__sheetFormatKeysBound) {
+      scopeBody.__sheetFormatKeysBound = true;
+      scopeBody.addEventListener("keydown", function (e) {
+        var target = e.target;
+        if (target && target.nodeType === 1 && (target.isContentEditable ||
+          (target.closest && target.closest("input,textarea,select,[contenteditable='true']")))) return;
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+        var btn = { b: boldBtn, i: italicBtn, u: underlineBtn }[String(e.key || "").toLowerCase()];
+        if (!btn) return;
+        e.preventDefault();
+        btn.click();
+      });
+    }
     var fontSizeInput = byId("fontSizeInput");
     if (fontSizeInput) {
       var parseFontSize = function (raw) {
@@ -421,7 +436,15 @@
       SV.refresh(docId);
     }
     if (!realDoc) return;
-    window.GBCollab.connect({
+    function audienceContext() {
+      var level = "";
+      if (window.SheetControls && typeof window.SheetControls.state === "function") {
+        var state = window.SheetControls.state();
+        level = state && state.classification ? state.classification.level : "";
+      }
+      return { classification: level, role: "editor" };
+    }
+    window.GBCollab.connect(Object.assign({
       app: "sheet",
       docId: docId,
       collaboratorsEl: scopeEl("collaborators", inst || scopeBody),
@@ -490,7 +513,7 @@
         if (!SV || !msg) return;
         SV.applyRemote(docId, gridFn(), msg);
       }
-    });
+    }, audienceContext()));
   }
 
   function initAuth(scopeBody) {

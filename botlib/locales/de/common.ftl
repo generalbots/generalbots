@@ -385,6 +385,9 @@ gb-state-empty-desc = Hier gibt es noch nichts anzuzeigen.
 gb-state-error-title = Dieser Inhalt konnte nicht geladen werden
 gb-state-error-desc = Die Anfrage ist fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.
 gb-state-retry = Erneut versuchen
+gb-state-filtered-title = Keine passenden Ergebnisse
+gb-state-filtered-desc = Keine Ergebnisse entsprechen den aktuellen Filtern.
+gb-state-clear-filters = Filter löschen
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 app-not-installed = That app is not installed.

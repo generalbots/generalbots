@@ -11,6 +11,7 @@
  *   2. a second pointer joining               -> no archive
  *   3. pointercancel                          -> no archive
  *   4. a completed left swipe past threshold  -> exactly one archive
+ *   5. lost pointer capture                   -> no archive, next swipe works
  *
  * Also covers excessive vertical travel and a #mail-list swap between down and
  * up. No server, browser, database or cargo.
@@ -182,6 +183,35 @@ test("#3821 a completed left swipe archives the row exactly once", function () {
     app.fire("pointerup", { pointerId: 1, clientX: 140, clientY: 101 });
     assert(app.state.archives.length === 1,
         "a repeated pointerup does not replay the action");
+});
+
+test("#3821 losing pointer capture cancels and leaves the next swipe usable", function () {
+    var app = boot();
+
+    app.fire("pointerdown", { pointerId: 1, clientX: 240, clientY: 100 });
+    swipeTo(app, 1, 140, 101);
+    assert(app.row.classList.contains("mail-swipe-armed"),
+        "the row is armed before capture is lost");
+
+    app.fire("lostpointercapture", { pointerId: 1 });
+    assert(!app.row.classList.contains("mail-swipe-armed"),
+        "lost capture clears the reveal");
+    assert(app.state.archives.length === 0,
+        "the pointer that lost capture dispatches nothing");
+
+    // The list never sees that pointer again; a stale id must not make the
+    // next real finger look like multitouch.
+    app.fire("pointerdown", { pointerId: 3, clientX: 240, clientY: 100 });
+    swipeTo(app, 3, 140, 101);
+    assert(app.row.classList.contains("mail-swipe-armed"),
+        "a fresh single-pointer swipe still arms after the abandoned pointer");
+    app.fire("pointerup", { pointerId: 3, clientX: 140, clientY: 101 });
+    assert(app.state.archives.length === 1,
+        "the next deliberate swipe archives exactly once");
+
+    app.fire("pointerup", { pointerId: 1, clientX: 140, clientY: 101 });
+    assert(app.state.archives.length === 1,
+        "a late up for the abandoned pointer does not replay the action");
 });
 
 test("#3821 replacing the list between down and up cancels the gesture", function () {

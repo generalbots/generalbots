@@ -123,6 +123,24 @@
     var italic = document.getElementById("slItalicBtn");
     if (italic) bindToggle(italic, "font_style", "italic", "normal");
 
+    // #3675 — the shared catalogue advertises Control+B / Control+I, so the
+    // shortcuts must really format the selected element, not only the buttons.
+    if (!window.__slidesFormatKeysBound) {
+      window.__slidesFormatKeysBound = true;
+      document.addEventListener("keydown", function (event) {
+        var target = event.target;
+        if (target && target.nodeType === 1 && (target.isContentEditable ||
+          (target.closest && target.closest("input,textarea,select,[contenteditable='true']")))) return;
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+        var id = { b: "slBoldBtn", i: "slItalicBtn" }[String(event.key || "").toLowerCase()];
+        if (!id) return;
+        var button = document.getElementById(id);
+        if (!button) return;
+        event.preventDefault();
+        button.click();
+      });
+    }
+
     Array.prototype.forEach.call(
       document.querySelectorAll("[data-slides-align]"),
       function (button) {

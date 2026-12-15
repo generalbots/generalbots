@@ -56,6 +56,19 @@ test("source contract: dialog owner, stacking context, 44px options, dismiss pat
         "the menu reuses the chip module's move function");
 });
 
+test("stylesheet carries 44px touch targets inside the composer", function () {
+    var css = fs.readFileSync(path.join(MAIL_DIR, "mail", "09_recipients.css"), "utf8")
+        .replace(/\s+/g, " ");
+    assert(css.indexOf("#compose-modal :is(.recipient-chip-move, .recipient-chip-remove)") >= 0,
+        "the chip move and remove controls are scoped to the compose dialog");
+    assert(css.indexOf("#compose-modal :is(.recipient-chip-move, .recipient-chip-remove) { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }") >= 0,
+        "the chip move control is a 44px target");
+    assert(css.indexOf("#compose-modal .recipient-move-menu button { min-block-size: 44px; min-inline-size: 44px; text-align: start; }") >= 0,
+        "the menu rows are 44px targets in the stylesheet");
+    assert(css.indexOf("#compose-modal .recipient-move-menu { max-inline-size: calc(100% - 1rem); overflow: auto; overscroll-behavior: contain; }") >= 0,
+        "the menu is capped to the composer and scrolls");
+});
+
 test("the menu is a dialog child with 44px options above the composer at 360", function () {
     var world = f.boot(360);
     f.setOnly(world, "to", "ana@example.com");
@@ -174,6 +187,28 @@ test("Escape cancels only the menu and returns focus to the move control", funct
     f.assertPayloadMatches(world, "after Escape");
 });
 
+test("Arrow keys move between enabled choices and Home/End reach the edges", function () {
+    var world = f.boot(360);
+    f.setOnly(world, "to", "ana@example.com");
+    var menu = f.openMenu(world, "to", "ana@example.com");
+    var options = f.rectsForMenu(menu).options;
+    var cc = options[1];
+    var bcc = options[2];
+    assert.strictEqual(world.doc.activeElement, cc, "opening focuses the first enabled choice (Cc)");
+
+    f.fire(world.doc, cc, "keydown", { key: "ArrowDown" });
+    assert.strictEqual(world.doc.activeElement, bcc, "ArrowDown reaches Bcc and skips the disabled To");
+    f.fire(world.doc, bcc, "keydown", { key: "ArrowDown" });
+    assert.strictEqual(world.doc.activeElement, cc, "ArrowDown wraps through the enabled choices");
+    f.fire(world.doc, cc, "keydown", { key: "ArrowUp" });
+    assert.strictEqual(world.doc.activeElement, bcc, "ArrowUp wraps back to Bcc");
+    f.fire(world.doc, bcc, "keydown", { key: "Home" });
+    assert.strictEqual(world.doc.activeElement, cc, "Home reaches the first enabled choice");
+    f.fire(world.doc, cc, "keydown", { key: "End" });
+    assert.strictEqual(world.doc.activeElement, bcc, "End reaches the last choice");
+    assert(world.doc.getElementById("recipient-move-menu"), "keyboard navigation keeps the menu open");
+});
+
 test("phone Back (dialog cancel) closes only the menu", function () {
     var world = f.boot(360);
     f.setOnly(world, "to", "ana@example.com");
@@ -222,9 +257,16 @@ test("no option is unreachable at 320, 360 and 390px", function () {
             assert(option._rect.right <= width - 8, width + "px: option right edge is reachable");
             assert(option._rect.top >= 8, width + "px: option top edge is reachable");
             assert(option._rect.bottom <= 836, width + "px: option bottom edge is reachable");
-            var hit = f.hitTest(world.doc, (option._rect.left + option._rect.right) / 2,
-                (option._rect.top + option._rect.bottom) / 2);
+            var x = (option._rect.left + option._rect.right) / 2;
+            var y = (option._rect.top + option._rect.bottom) / 2;
+            assert.strictEqual(menu.parentNode, world.modal,
+                width + "px: the menu is owned by the compose dialog");
+            assert(y > world.subject._rect.top && y < world.subject._rect.bottom,
+                width + "px: the option overlaps the composer field that used to win the tap");
+            var hit = f.hitTest(world.doc, x, y);
             assert.strictEqual(hit, option, width + "px: the option wins the hit test");
+            assert.notStrictEqual(hit, world.subject,
+                width + "px: the overlapping composer field does not receive the tap");
         });
     });
 });

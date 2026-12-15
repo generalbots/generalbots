@@ -130,6 +130,13 @@
   function open(opts) {
     opts = opts || {};
     build();
+    if (window.GBCollabAudience && typeof window.GBCollabAudience.setContext === "function" &&
+        (opts.classification || opts.role)) {
+      window.GBCollabAudience.setContext({
+        classification: opts.classification,
+        role: opts.role,
+      });
+    }
     state.resourceType = opts.resourceType || null;
     state.resourceId = opts.resourceId || null;
     state.title = opts.title || T("comments-title", "Comments");

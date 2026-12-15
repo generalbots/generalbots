@@ -1379,6 +1379,10 @@ jobs:
           # cursor, explicit stale-write resolution, per-author undo, reconnect
           # merge and saved identity through a deterministic in-process server.
           node botui/ui/suite/tests/issue_3705_sheet_five_editors_offline.js
+          # #3780 — an export belongs to the workbook that started it: switching
+          # workbooks mid-flight still downloads A's bytes under A's name in all
+          # seven formats, and a stale reply never lands in B's save state.
+          node botui/ui/suite/tests/issue_3780_sheet_export_identity_offline.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
           node botui/ui/suite/tests/webtest-mail-queue-status.js

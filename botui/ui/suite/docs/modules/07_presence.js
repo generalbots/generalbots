@@ -124,6 +124,8 @@
   window.DocsPresence = {
     cursor: function (msg) {
       if (!msg) return;
+      var A = window.GBCollabAudience;
+      if (A && !A.cursorAllowed(A.current())) { cursors.delete(msg.user_id); scheduleRender(); return; }
       if (typeof msg.position !== "number") { cursors.delete(msg.user_id); scheduleRender(); return; }
       cursors.set(msg.user_id, {
         name: msg.user_name || "User",
@@ -135,6 +137,8 @@
 
     selection: function (msg) {
       if (!msg) return;
+      var A = window.GBCollabAudience;
+      if (A && !A.selectionAllowed(A.current())) { selections.delete(msg.user_id); scheduleRender(); return; }
       var sel = null;
       try { sel = typeof msg.content === "string" ? JSON.parse(msg.content) : (msg.content || null); }
       catch (e) { sel = null; }
@@ -163,8 +167,11 @@
     },
 
     sync: function (users) {
+      var A = window.GBCollabAudience;
+      var pol = A ? A.current() : null;
+      var safe = A ? A.visibleUsers(pol, users || []) : (users || []);
       var prev = new Set(onlineUsers.map(function (u) { return u.user_id; }));
-      onlineUsers = users || [];
+      onlineUsers = safe;
       var active = new Set(onlineUsers.map(function (u) { return u.user_id; }));
       cursors.forEach(function (_, id) { if (!active.has(id)) cursors.delete(id); });
       selections.forEach(function (_, id) { if (!active.has(id)) selections.delete(id); });
@@ -184,6 +191,8 @@
     },
 
     follow: function (userId) {
+      var A = window.GBCollabAudience;
+      if (A && !A.followAllowed(A.current())) return;
       var info = cursors.get(userId) || selections.get(userId);
       var article = getArticle();
       if (!article) return;

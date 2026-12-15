@@ -21,8 +21,11 @@
   toggle.className = "btn-icon gb-mobile-sidebar-toggle";
   toggle.setAttribute("aria-controls", "slides-sidebar");
   toggle.setAttribute("aria-expanded", "false");
-  toggle.setAttribute("data-i18n-aria-label", "paper-toggle-sidebar");
-  toggle.setAttribute("aria-label", t("paper-toggle-sidebar", "Toggle sidebar"));
+  toggle.setAttribute("data-gb-command", "slides.toggle-sidebar");
+  toggle.setAttribute("data-i18n-title", "command-toggle-sidebar");
+  toggle.setAttribute("data-i18n-aria-label", "command-toggle-sidebar");
+  toggle.setAttribute("title", t("command-toggle-sidebar", "Toggle sidebar"));
+  toggle.setAttribute("aria-label", t("command-toggle-sidebar", "Toggle sidebar"));
   toggle.innerHTML = icon('<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>');
 
   var backdrop = document.createElement("div");

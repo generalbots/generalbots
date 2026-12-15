@@ -26,10 +26,10 @@
             </div>
             <div class="toolbar-center">
                 <div class="toolbar-group">
-                    <button class="btn-icon" id="slidesUndoBtn" title="Undo" aria-label="Undo" data-i18n-title="action-undo" data-i18n-aria-label="action-undo" type="button" disabled>
+                    <button class="btn-icon" id="slidesUndoBtn" data-gb-command="slides.undo" aria-keyshortcuts="Control+Z" data-i18n-title="command-undo" data-i18n-aria-label="command-undo" type="button" disabled>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
                     </button>
-                    <button class="btn-icon" id="slidesRedoBtn" title="Redo" aria-label="Redo" data-i18n-title="action-redo" data-i18n-aria-label="action-redo" type="button" disabled>
+                    <button class="btn-icon" id="slidesRedoBtn" data-gb-command="slides.redo" aria-keyshortcuts="Control+Y Control+Shift+Z" data-i18n-title="command-redo" data-i18n-aria-label="command-redo" type="button" disabled>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
                     </button>
                 </div>
@@ -94,12 +94,12 @@
                 </button>
                 <div class="collaborators" id="collaborators" data-max-avatars="6"></div>
                 <button class="btn-icon" id="followBtn" title="Collaborators & follow" aria-label="Collaborators and follow" onclick="event.stopPropagation(); window.GBCollabFollow && window.GBCollabFollow.toggle(this, function(){ return window.SlidesPresence; })"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
-                <button class="btn-icon" id="activityBtn" title="Activity log" aria-label="Activity log" data-i18n-title="admin-user-activity" data-i18n-aria-label="admin-user-activity" onclick="event.stopPropagation(); openSlidesActivity()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
-                <button class="btn-icon" id="versionsBtn" title="Version history" aria-label="Version history" data-i18n-title="versions-title" data-i18n-aria-label="versions-title" onclick="event.stopPropagation(); openSlidesVersions()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 7 7 7"/><polyline points="12 8 12 13 15.5 15"/></svg></button>
-                <button class="btn-icon" id="commentsBtn" onclick="openSlidesComments()" title="Comments" aria-label="Comments" data-i18n-title="comments-title" data-i18n-aria-label="comments-title">
+                <button class="btn-icon" id="activityBtn" data-gb-command="slides.activity" data-i18n-title="command-activity" data-i18n-aria-label="command-activity" onclick="event.stopPropagation(); openSlidesActivity()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
+                <button class="btn-icon" id="versionsBtn" data-gb-command="slides.versions" data-i18n-title="command-versions" data-i18n-aria-label="command-versions" onclick="event.stopPropagation(); openSlidesVersions()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 7 7 7"/><polyline points="12 8 12 13 15.5 15"/></svg></button>
+                <button class="btn-icon" id="commentsBtn" data-gb-command="slides.comments" onclick="openSlidesComments()" data-i18n-title="command-comments" data-i18n-aria-label="command-comments">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                 </button>
-                <button class="btn-icon" id="shareBtn" title="Share" aria-label="Share" data-i18n-title="action-share" data-i18n-aria-label="action-share" onclick="openSlidesShare()">
+                <button class="btn-icon" id="shareBtn" data-gb-command="slides.share" data-i18n-title="command-share" data-i18n-aria-label="command-share" onclick="openSlidesShare()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                 </button>
             </div>
@@ -129,8 +129,8 @@
         <div class="slides-toolbar-row slides-toolbar-row-format">
             <div class="toolbar-format">
                 <div class="toolbar-group">
-                    <button class="btn-icon sl-fmt" id="slBoldBtn" data-slides-style="font_weight:bold" title="Bold" aria-label="Bold" data-i18n-title="paper-bold" data-i18n-aria-label="paper-bold" aria-pressed="false"><strong>B</strong></button>
-                    <button class="btn-icon sl-fmt" id="slItalicBtn" data-slides-style="font_style:italic" title="Italic" aria-label="Italic" data-i18n-title="paper-italic" data-i18n-aria-label="paper-italic" aria-pressed="false"><em>I</em></button>
+                    <button class="btn-icon sl-fmt" id="slBoldBtn" data-gb-command="slides.bold" data-slides-style="font_weight:bold" aria-keyshortcuts="Control+B" data-i18n-title="command-bold" data-i18n-aria-label="command-bold" aria-pressed="false"><strong>B</strong></button>
+                    <button class="btn-icon sl-fmt" id="slItalicBtn" data-gb-command="slides.italic" data-slides-style="font_style:italic" aria-keyshortcuts="Control+I" data-i18n-title="command-italic" data-i18n-aria-label="command-italic" aria-pressed="false"><em>I</em></button>
                 </div>
                 <button type="button" class="btn-icon gb-command-sheet-toggle" id="slidesFormatToggle" popovertarget="slidesFormatSheet" title="More commands" aria-label="More commands" data-i18n-title="slides-overflow-more" data-i18n-aria-label="slides-overflow-more">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline><polyline points="4 6 10 12 4 18"></polyline></svg>
@@ -139,9 +139,9 @@
                     <div class="gb-command-sheet-body" role="group" aria-label="More commands" data-i18n-aria-label="slides-overflow-more">
                         <p class="gb-command-sheet-title" data-i18n="slides-overflow-more">More commands</p>
                         <div class="toolbar-group">
-                            <button class="btn-icon" id="slAlignLeftBtn" data-slides-align="left" title="Align left" aria-label="Align left" data-i18n-title="paper-align-left" data-i18n-aria-label="paper-align-left"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="14" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg></button>
-                            <button class="btn-icon" id="slAlignCenterBtn" data-slides-align="center" title="Align centre" aria-label="Align centre"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
-                            <button class="btn-icon" id="slAlignRightBtn" data-slides-align="right" title="Align right" aria-label="Align right" data-i18n-title="paper-align-right" data-i18n-aria-label="paper-align-right"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg></button>
+                            <button class="btn-icon" id="slAlignLeftBtn" data-gb-command="slides.align-left" data-slides-align="left" data-i18n-title="command-align-left" data-i18n-aria-label="command-align-left"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="14" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg></button>
+                            <button class="btn-icon" id="slAlignCenterBtn" data-gb-command="slides.align-center" data-slides-align="center" data-i18n-title="command-align-center" data-i18n-aria-label="command-align-center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+                            <button class="btn-icon" id="slAlignRightBtn" data-gb-command="slides.align-right" data-slides-align="right" data-i18n-title="command-align-right" data-i18n-aria-label="command-align-right"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg></button>
                         </div>
                         <span class="toolbar-divider"></span>
                         <div class="toolbar-group slides-font-controls">
@@ -220,9 +220,11 @@
 <script src="/suite/slides/modules/99_mobile.js"></script>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<script src="/suite/js/command-registry.js?v=1"></script>
 <script src="/suite/slides/slides-htmx-loader.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/js/collab-socket.js"></script>
+<script src="/suite/js/collab-audience.js"></script>
 <script src="/suite/js/collab.js"></script>
 <script src="/suite/js/collab-undo.js"></script>
 <script src="/suite/js/collab-anchors.js"></script>
@@ -236,10 +238,14 @@
 <script src="/suite/js/collab-activity.js"></script>
 <script src="/suite/js/collab-versions.js"></script>
 <script src="/suite/js/collab-conflict.js"></script>
+<script src="/suite/js/artifact-classification.js"></script>
 <script src="/suite/js/collab-share.js"></script>
 <script src="/suite/js/auth-guard.js"></script>
 <script src="/suite/js/office-save-outcome.js"></script> <!-- #3270: normalises save/export responses -->
 <script src="/suite/js/office-save-notice.js"></script> <!-- #3270: save target + fidelity notice -->
+<script src="/suite/js/office-task-dialog-style.js?v=1"></script>
+<script src="/suite/js/office-task-dialog-fields.js?v=1"></script>
+<script src="/suite/js/office-task-dialog.js?v=1"></script>
 <script src="/suite/docs/docs-sanitize.js"></script> <!-- #GHSA-pg7j: allowlist for restored deck HTML -->
 <script src="/suite/slides/modules/00_identity.js"></script>
 <script src="/suite/slides/modules/01_state.js"></script>
@@ -247,6 +253,7 @@
 <script src="/suite/slides/modules/02_handles.js"></script>
 <script src="/suite/slides/modules/03_canvas.js"></script>
 <script src="/suite/slides/modules/04_events.js"></script>
+<script src="/suite/slides/modules/04a_delete_presentation.js"></script>
 <script src="/suite/slides/modules/04b_ai_result.js"></script>
 <script src="/suite/slides/modules/04b_ai_request.js"></script>
 <script src="/suite/slides/modules/04b_ai_dialog.js"></script>

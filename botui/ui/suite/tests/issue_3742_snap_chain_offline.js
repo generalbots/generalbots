@@ -294,4 +294,49 @@ h.test("the shipped clamp keeps a snapped rect authoritative and recovers a stal
   eq(run.el.style.maxHeight, "", "restore drops the clamp height cap");
 });
 
+h.test("Restore clamps a saved rect into a viewport smaller than the saved rect", function () {
+  var run = scenario(1440, 900, 870);
+  // #3661 live repro: a floating rectangle saved while the display was
+  // wide (284,150 1240x820); the browser then shrinks to 1000x700 before
+  // Restore. The saved rect must never end past the usable workspace.
+  var saved = { left: "284px", top: "150px", width: "1240px", height: "820px" };
+  Object.keys(saved).forEach(function (key) { run.el.style[key] = saved[key]; });
+  run.manager.snapWindow("docs", "right");
+  eq(run.obj.floatingState.width, "1240px", "the wide snapshot is kept");
+
+  resize(run, 1000, 700);
+  run.manager.restoreWindow("docs");
+  var restored = styleRect(run);
+  h.assert(restored.left >= 8, "restored left keeps the 8px gutter: " + restored.left);
+  h.assert(restored.top >= 8, "restored top keeps the 8px gutter: " + restored.top);
+  h.assert(restored.left + restored.width <= 1000 - 8,
+    "restored right stays inside the viewport: " + (restored.left + restored.width));
+  h.assert(restored.top + restored.height <= 700 - 8,
+    "restored bottom stays inside the viewport: " + (restored.top + restored.height));
+  h.assert(restored.width <= 1000 - 16, "restored width is clamped: " + restored.width);
+  h.assert(restored.height <= 700 - 16, "restored height is clamped: " + restored.height);
+  eq(run.obj.snapLayout, null, "the restore still clears the snap layout");
+});
+
+h.test("leaving maximized mode re-clamps the previous rect into the current workspace", function () {
+  var run = scenario(1600, 1000);
+  run.el.style.left = "200px";
+  run.el.style.top = "120px";
+  run.el.style.width = "1240px";
+  run.el.style.height = "820px";
+  run.manager.toggleMaximize("docs");
+  eq(run.el.classList.contains("window-maximized-target"), true, "docs is maximized");
+
+  resize(run, 1000, 700);
+  run.manager.toggleMaximize("docs");
+  eq(run.el.classList.contains("window-maximized-target"), false, "docs leaves maximized mode");
+  var restored = styleRect(run);
+  h.assert(restored.left >= 8 && restored.top >= 8,
+    "unmaximized origin keeps the gutter: " + restored.left + "," + restored.top);
+  h.assert(restored.left + restored.width <= 1000 - 8,
+    "unmaximized right stays inside the viewport: " + (restored.left + restored.width));
+  h.assert(restored.top + restored.height <= 700 - 8,
+    "unmaximized bottom stays inside the viewport: " + (restored.top + restored.height));
+});
+
 h.finish();

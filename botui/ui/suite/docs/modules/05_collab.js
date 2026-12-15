@@ -76,6 +76,9 @@ function initCollab() {
         var offset = getCaretCharacterOffsetWithin(article);
         article.innerHTML = typeof docsSanitizeHtml === "function" ? docsSanitizeHtml(msg.content) : "";
         setCaretPosition(article, offset);
+        // #3724 — a whole-body remote replacement bypasses applyDeltaEdit, so
+        // move the cached length before the next paste reads it.
+        if (typeof docsNoteTextLength === "function") docsNoteTextLength(article, article.textContent.length);
       }
       article.dataset.suppressRemote = "";
       updatePageCount();

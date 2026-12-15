@@ -112,6 +112,18 @@ function updatePageCount(measuredHeight) {
     el.textContent = docsT("docs-page-count", "1 page", { count: 1 });
     return;
   }
+  // #3709 — a virtualized article only holds a bounded window, so its DOM
+  // height is not the document height. The model already paginated every page.
+  var virtual = article.__docsVirtualCtrl;
+  if (virtual && virtual.model && virtual.model.pageCount) {
+    var pages = Math.max(1, virtual.model.pageCount);
+    el.textContent = docsT(
+      "docs-page-count",
+      pages + " page" + (pages !== 1 ? "s" : ""),
+      { count: pages },
+    );
+    return;
+  }
   // #3725 — the shared measurement tick reads scrollHeight once and hands the
   // same number to the counter and to the page guides. Direct callers still pass
   // no height and keep their own read.
@@ -193,6 +205,9 @@ function docsMeasureNow() {
   }
   var measuredHeight = article.scrollHeight;
   updatePageCount(measuredHeight);
+  if (window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.updateStats) {
+    window.DocsLarge.Virtual.updateStats(article);
+  }
   if (typeof window.docsMeasurePageLayout === "function") {
     window.docsMeasurePageLayout(article, measuredHeight);
   }

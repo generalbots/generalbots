@@ -201,8 +201,15 @@
     return cache ? normalize(cache) : emptyState();
   }
 
+  function syncAudience(next) {
+    if (!window.GBCollab || typeof window.GBCollab.setAudience !== "function") return;
+    var level = next && next.classification ? next.classification.level : null;
+    window.GBCollab.setAudience({ classification: level });
+  }
+
   function save(next) {
     cache = normalize(next);
+    syncAudience(cache);
     push(cache);
     return true;
   }
@@ -231,6 +238,7 @@
   function apply(view) {
     if (!view || typeof view !== "object") return state();
     cache = normalize(view.policy || view);
+    syncAudience(cache);
     provenance.loaded = true;
     provenance.canEdit = Boolean(view.canEdit);
     provenance.enforcement = view.enforcement || "server";

@@ -35,6 +35,18 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const SUITE = path.join(ROOT, "botui/ui/suite");
 const SHEET = path.join(SUITE, "sheet");
 const MODULE = path.join(SHEET, "sheet-inline/04_toolbar_overflow.js");
+const REGISTRY = path.join(SUITE, "js/command-registry.js");
+
+/* The live shell decorates #3675 commands from the shared catalogue before
+ * the overflow menu reads their names. Load the same registry here. */
+const registrySandbox = {
+    window: { gbT: function (_key, fallback) { return fallback || ""; } },
+    document: { readyState: "loading", addEventListener: function () {}, querySelectorAll: function () { return []; } },
+    console,
+};
+vm.createContext(registrySandbox);
+vm.runInContext(fs.readFileSync(REGISTRY, "utf8"), registrySandbox, { filename: REGISTRY });
+const GBCommands = registrySandbox.window.GBCommands;
 
 let passed = 0;
 let failed = 0;
@@ -97,6 +109,7 @@ function buildDocument(width) {
     content.className = "sheet-content";
     app.appendChild(content);
     document.body.appendChild(app);
+    document.querySelectorAll("[data-gb-command]").forEach(function (node) { GBCommands.decorate(node); });
 
     const mainRow = document.querySelector("#sheet-app .sheet-toolbar-row-main");
     check(!!mainRow, width + "px: the main toolbar row parses");

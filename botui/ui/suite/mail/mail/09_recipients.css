@@ -115,9 +115,20 @@
 }
 
 .recipient-suggestion {
+    /* #3818 — a phone tap needs a real 44px target on the row itself, not
+     * only on the text inside it, and long addresses must wrap, not widen
+     * the list past the composer. */
+    box-sizing: border-box;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     padding: 6px 8px;
     border-radius: var(--id-radius-sm);
     cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
 }
 
 .recipient-suggestion:hover,
@@ -173,6 +184,30 @@
 .recipient-move-menu button:hover,
 .recipient-move-menu button:focus-visible {
     background: var(--id-fill);
+}
+
+/* #3819 — the composer is a modal <dialog> in the top layer, so its move
+ * menu and chip controls must carry the phone touch target inside it. The
+ * menu is capped to the composer and scrolls instead of overhanging; every
+ * option is a 44px row even before the module applies its inline geometry. */
+#compose-modal :is(.recipient-chip-move, .recipient-chip-remove) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+}
+
+#compose-modal .recipient-move-menu {
+    max-inline-size: calc(100% - 1rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+#compose-modal .recipient-move-menu button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    text-align: start;
 }
 
 .attachment-inline {

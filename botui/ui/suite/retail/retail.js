@@ -14,7 +14,7 @@ async function apiCall(url,options){
     catch(e){ return {ok:false,status:e.status||0,error:e.message,data:null}; }
 }
 
-var states=window.GBRetailStates||{loading:function(){},empty:function(){},error:function(){},denied:function(){}};
+var states=window.GBRetailStates||{loading:function(){},empty:function(){},filtered:function(){},error:function(){},denied:function(){}};
 
 function switchTab(tab,btn){
     state.currentTab=tab;
@@ -140,6 +140,7 @@ function renderStock(){
     if(filtered.length===0){
         if(state.branchDenied || state.stockDenied) states.denied(tbody,loadStock,'table');
         else if(state.stockError) states.error(tbody,loadStock,'table');
+        else if(state.currentBranch && state.currentBranch!=='all') states.filtered(tbody,{onAction:function(){filterBranch('all');}});
         else states.empty(tbody,{titleKey:'retail-no-stock',titleFallback:'No stock entries for this branch and period.'});
         return;
     }

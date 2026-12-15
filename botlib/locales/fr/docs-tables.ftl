@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = Tableau {$n}
 docs-tables-a11y-none = Ce document ne contient aucun tableau
 docs-tables-shortcut = Appuyez sur Ctrl+Alt+T pour ouvrir les outils de tableau
 docs-tables-toolbar-hint = Modification du tableau — sélectionnez des cellules ou placez le curseur
+
+docs-table-insert-title = Insérer un tableau
+docs-table-rows = Lignes
+docs-table-columns = Colonnes
+docs-table-bounds = Lignes de corps 1–12 (une ligne d’en-tête est ajoutée automatiquement) · Colonnes 1–8
+docs-table-error-required = Saisissez un nombre entier pour les lignes et les colonnes.
+docs-table-error-both = Les lignes doivent être comprises entre 1 et 12 et les colonnes entre 1 et 8, en nombres entiers.
+docs-table-error-rows = Les lignes doivent être un nombre entier de 1 à 12.
+docs-table-error-columns = Les colonnes doivent être un nombre entier de 1 à 8.
+docs-table-insert = Insérer
+docs-table-header-numbered = En-tête {$number}

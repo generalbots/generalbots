@@ -1,0 +1,225 @@
+/* General Bots — shared application frame (#3658, follows #3369/#3367).
+ *
+ * One opt-in framing contract for suite apps that carry a destination rail:
+ * the Assistant frame rendered as the reference — 6px inset and gap, a 1px
+ * identity border and panel radius on every surface, and the rail at 264px
+ * expanded / 48px collapsed at equal available width.
+ *
+ * Opt in:  <div class="gb-frame"> with
+ *   .gb-frame-rail      destinations (left, full height)
+ *   .gb-frame-header    commands (top of the content column)
+ *   .gb-frame-content   panes (below the header)
+ *   .gb-frame-inspector optional right-hand surface
+ *   .gb-frame-main      optional wrapper carrying header + content
+ *   .gb-frame-toggle    collapse control (aria-expanded)
+ *   .gb-frame-nav-select compact presentation of the same navigation model
+ *
+ * Only one navigation system is visible: the rail from 901px of measured
+ * frame width, the select below; is-compact is applied by js/gb-frame.js from
+ * the frame's own inline size, never from the viewport.
+ *
+ * Load this file AFTER the app stylesheet so the frame wins ties.
+ */
+
+:root {
+  --gb-frame-inset: 6px;
+  --gb-frame-gap: 6px;
+  --gb-frame-rail-width: 264px;
+  --gb-frame-rail-collapsed: 48px;
+  --gb-frame-compact-at: 900px;
+}
+
+.gb-frame {
+  container: gb-frame / inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--gb-frame-gap);
+  padding: var(--gb-frame-inset);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--id-frame);
+  background-image: var(--id-pattern);
+  background-size: var(--id-pattern-size);
+  background-position: var(--id-pattern-pos);
+  color: var(--id-ink);
+}
+
+.gb-frame > :is(.gb-frame-rail, .gb-frame-header, .gb-frame-content,
+  .gb-frame-main, .gb-frame-inspector) {
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  background-color: var(--id-surface-solid);
+}
+
+/* Destinations: full-height rail, expanded 264px, collapsed 48px. */
+.gb-frame > .gb-frame-rail {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  width: var(--gb-frame-rail-width);
+  min-width: var(--gb-frame-rail-width);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  font-size: var(--id-text-sm);
+  transition: width .16s ease, min-width .16s ease;
+}
+
+.gb-frame > .gb-frame-rail.is-collapsed {
+  width: var(--gb-frame-rail-collapsed);
+  min-width: var(--gb-frame-rail-collapsed);
+}
+
+/* Collapsed rail keeps destinations reachable as icons only. */
+.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-label,
+.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-rail-heading {
+  display: none;
+}
+
+.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-nav-item {
+  gap: 0;
+  justify-content: center;
+  padding-inline: 0;
+  font-size: 0;
+}
+
+/* Commands sit above the content column, never in the destination rail. */
+.gb-frame > .gb-frame-header {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.gb-frame > .gb-frame-content {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Optional wrapper: header + content inside one panel. */
+.gb-frame > .gb-frame-main {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.gb-frame > .gb-frame-main > :is(.gb-frame-header, .gb-frame-content) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-width: 0;
+  min-height: 0;
+}
+
+.gb-frame > .gb-frame-main > .gb-frame-header {
+  border-bottom: 1px solid var(--id-line);
+}
+
+.gb-frame > .gb-frame-main > .gb-frame-content {
+  flex: 1;
+}
+
+/* Inspector: a right-hand surface at the same frame inset. */
+.gb-frame > .gb-frame-inspector {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  justify-self: end;
+  align-self: stretch;
+  width: min(360px, 42cqi);
+  overflow-y: auto;
+}
+
+/* Collapse control — identity neutral, keyboard reachable. */
+.gb-frame-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  cursor: pointer;
+}
+
+.gb-frame-toggle:hover {
+  background: var(--id-fill);
+  color: var(--id-ink);
+}
+
+.gb-frame-toggle:focus-visible,
+.gb-frame-nav-select:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+/* Compact: the rail leaves the layout and the select carries the model. */
+.gb-frame.is-compact,
+.gb-frame.is-narrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gb-frame.is-compact > .gb-frame-rail,
+.gb-frame.is-narrow > .gb-frame-rail {
+  display: none;
+}
+
+.gb-frame.is-compact > :is(.gb-frame-header, .gb-frame-content, .gb-frame-main),
+.gb-frame.is-narrow > :is(.gb-frame-header, .gb-frame-content, .gb-frame-main) {
+  grid-column: 1;
+}
+
+.gb-frame.is-compact > .gb-frame-header,
+.gb-frame.is-narrow > .gb-frame-header {
+  grid-row: 1;
+}
+
+.gb-frame.is-compact > .gb-frame-content,
+.gb-frame.is-narrow > .gb-frame-content {
+  grid-row: 2;
+}
+
+.gb-frame.is-compact > .gb-frame-main,
+.gb-frame.is-narrow > .gb-frame-main {
+  grid-row: 1 / -1;
+}
+
+.gb-frame.is-compact > .gb-frame-inspector,
+.gb-frame.is-narrow > .gb-frame-inspector {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: stretch;
+  width: auto;
+}
+
+/* Only one active navigation system at a time. */
+.gb-frame:not(.is-compact):not(.is-narrow) > .gb-frame-nav-select {
+  display: none;
+}
+
+.gb-frame.is-compact > .gb-frame-toggle,
+.gb-frame.is-narrow > .gb-frame-toggle {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-frame > .gb-frame-rail {
+    transition: none;
+  }
+}

@@ -269,10 +269,7 @@
     if (activeDialog) activeDialog.close();
     const dialog = S.createDialog("sheet-structured-goalseek", "Goal Seek");
     activeDialog = dialog;
-    dialog.body.appendChild(S.localNote(
-      "sheet-structured-preview-note",
-      "Preview stays in this browser. Apply changes the workbook.",
-    ));
+    dialog.body.appendChild(S.previewNote());
 
     const form = document.createElement("div");
     form.className = "ss-structured-form";
@@ -433,9 +430,10 @@
           reviewedPreview = null;
           lastSolution = null;
           stalePreview = false;
-          const message = t("sheet-structured-goalseek-applied", "Wrote {value} to {cell}; undo is available.", {
-            value: fmt(reviewed.proposed), cell: changing,
-          });
+          const message = S.appliedMessage(result,
+            "sheet-structured-goalseek-applied", "Wrote {value} to {cell}; undo is available.",
+            "sheet-structured-goalseek-applied-local", "Applied {value} to {cell} in this browser only; the workbook was not changed.",
+            { value: fmt(reviewed.proposed), cell: changing });
           dialog.setStatus(message, false);
           S.notify(message, false);
         });

@@ -124,6 +124,10 @@ function applyDeltaEdit(article, position, content, removeLength) {
   }
   range.deleteContents();
   if (insert.length > 0) range.insertNode(frag);
+  // #3724 — an applied delta mutates the article outside the input path, so the
+  // cached plain-text length must move with it before the next paste derives
+  // its pre-edit offsets.
+  if (typeof docsNoteTextLength === "function") docsNoteTextLength(article, article.textContent.length);
 }
 
 function setCaretPosition(element, offset) {

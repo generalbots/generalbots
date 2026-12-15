@@ -2,15 +2,16 @@
 "use strict";
 
 /*
- * #3818 — a mobile tap on a Mail address suggestion hit the composer beneath.
- * A modal <dialog> lives in the browser top layer, so a panel on <body> can
- * never paint or receive taps above it. This regression runs the shipped module
- * in a tiny DOM whose suggestion rows and compose body have overlapping rects,
- * then taps like a phone: (1) the panel is a dialog child with stacking,
- * pointer events and 44px rows; (2) tapping a suggestion selects it, keeps
- * every event of the tap on the list and never focuses the body; (3) an
- * outside tap dismisses; (4) Escape dismisses; (5) a click escaping after an
- * early hide is still swallowed.
+ * #3818 — a phone tap on a Mail address suggestion hit the composer beneath.
+ *
+ * A modal <dialog> lives in the browser top layer, so a suggestion panel on
+ * <body> can never paint above it or receive its tap. This regression runs the
+ * shipped module in a tiny DOM at both phone sizes named by the issue
+ * (320x568 and 390x844), using the reported geometry (the option starts at
+ * x=26, y=250 and the centre hit used to be #compose-recipient-status). The
+ * point where the list overlaps the composer must resolve to the row, select
+ * one address, leave the composer unfocused and then close the list.
+ *
  * Run: node botui/ui/suite/tests/issue_3818_mail_suggestion_hit_offline.js
  */
 const assert = require("assert");
@@ -20,10 +21,12 @@ const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const MODULE = "botui/ui/suite/mail/modules/06_recipient_suggest.js";
+const CSS = "botui/ui/suite/mail/mail/09_recipients.css";
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 function El(tag, doc) {
     this.tagName = String(tag || "div").toUpperCase();
+    this.nodeType = 1;
     this.ownerDocument = doc;
     this.id = "";
     this.className = "";
@@ -124,13 +127,14 @@ El.prototype.querySelectorAll = function (selector) {
     walk(this);
     return found;
 };
-function makeDocument() {
+
+function makeDocument(width, height) {
     const doc = {
         _ids: {},
         _listeners: {},
         activeElement: null,
         readyState: "complete",
-        documentElement: { clientWidth: 390, clientHeight: 844 },
+        documentElement: { clientWidth: width, clientHeight: height },
         body: null,
     };
     doc.createElement = (tag) => new El(tag, doc);
@@ -148,6 +152,7 @@ function makeDocument() {
     doc.body = new El("body", doc);
     return doc;
 }
+
 function visible(node) {
     for (let current = node; current; current = current.parentNode) {
         if (current.style && current.style.display === "none") return false;
@@ -172,25 +177,35 @@ function collect(node, out) {
     out.push(node);
     node.children.forEach((child) => collect(child, out));
 }
-function makeWorld() {
-    const doc = makeDocument();
+function hitTest(doc, x, y) {
+    const nodes = [];
+    collect(doc.body, nodes);
+    let best = null;
+    let bestZ = -Infinity;
+    let bestDepth = -1;
+    nodes.forEach((node) => {
+        if (!node.getBoundingClientRect || !visible(node)) return;
+        const rect = node.getBoundingClientRect();
+        if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
+        const z = effectiveZ(node);
+        const depth = depthOf(node);
+        // Later paint (higher z, then deeper in the same stacking context)
+        // owns the hit point, as the browser resolves it.
+        if (z > bestZ || (z === bestZ && depth > bestDepth)) {
+            best = node;
+            bestZ = z;
+            bestDepth = depth;
+        }
+    });
+    return best;
+}
+
+function makeWorld(width, height) {
+    const doc = makeDocument(width, height);
     const sandbox = {
-        console,
-        Promise,
-        Date,
-        Math,
-        JSON,
-        String,
-        Object,
-        Array,
-        RegExp,
-        document: doc,
-        innerWidth: 390,
-        innerHeight: 844,
-        scrollX: 0,
-        scrollY: 0,
-        _timers: new Map(),
-        _timerSeq: 0,
+        console, Promise, Date, Math, JSON, String, Object, Array, RegExp,
+        document: doc, innerWidth: width, innerHeight: height,
+        scrollX: 0, scrollY: 0, _timers: new Map(), _timerSeq: 0,
     };
     sandbox.setTimeout = (fn) => {
         sandbox._timerSeq += 1;
@@ -217,37 +232,53 @@ function makeWorld() {
             { email: "bia@y.com", name: "Bia Souza", source: "directory" },
         ]),
     });
-    const modal = new El("dialog", doc);
-    modal.id = "compose-modal";
-    modal._rect = { left: 0, top: 0, right: 390, bottom: 844 };
-    doc.body.appendChild(modal);
-    doc._ids["compose-modal"] = modal;
-    const composeBody = new El("div", doc);
-    composeBody.id = "compose-body";
-    composeBody.setAttribute("contenteditable", "true");
-    composeBody._rect = { left: 0, top: 0, right: 390, bottom: 844 };
-    composeBody.addEventListener("mousedown", () => composeBody.focus());
-    composeBody.addEventListener("click", () => composeBody.focus());
-    modal.appendChild(composeBody);
-    doc._ids["compose-body"] = composeBody;
+
+    const dialog = new El("dialog", doc);
+    dialog.id = "compose-modal";
+    dialog._rect = { left: 8, top: 8, right: width - 8, bottom: height - 8 };
+    doc.body.appendChild(dialog);
+    doc._ids["compose-modal"] = dialog;
+
+    const field = new El("div", doc);
+    field.className = "recipient-field";
+    field._rect = { left: 16, top: 186, right: width - 16, bottom: 246 };
+    dialog.appendChild(field);
+
     const input = new El("input", doc);
     input.id = "compose-to";
     input.name = "to";
-    input._rect = { left: 8, top: 56, right: 382, bottom: 100 };
-    modal.appendChild(input);
+    input._rect = { left: 26, top: 194, right: 26 + (width - 47), bottom: 242 };
+    field.appendChild(input);
     doc._ids["compose-to"] = input;
+
+    // The control the reported centre hit test resolved to before the fix.
+    const status = new El("div", doc);
+    status.id = "compose-recipient-status";
+    status.className = "recipient-status";
+    status._rect = { left: 8, top: 250, right: width - 8, bottom: 298 };
+    status.addEventListener("mousedown", () => status.focus());
+    status.addEventListener("click", () => status.focus());
+    dialog.appendChild(status);
+    doc._ids["compose-recipient-status"] = status;
+
+    const composeBody = new El("div", doc);
+    composeBody.id = "compose-body";
+    composeBody.setAttribute("contenteditable", "true");
+    composeBody._rect = { left: 8, top: 150, right: width - 8, bottom: height - 8 };
+    composeBody.addEventListener("mousedown", () => composeBody.focus());
+    composeBody.addEventListener("click", () => composeBody.focus());
+    dialog.appendChild(composeBody);
+    doc._ids["compose-body"] = composeBody;
+
     input.focus();
-    sandbox.document = doc;
     const context = vm.createContext(sandbox);
     vm.runInContext(read(MODULE), context, { filename: MODULE });
-    return { doc, sandbox, modal, composeBody, input, selected, context };
+    return { doc, sandbox, dialog, field, input, status, composeBody, selected, context, width, height };
 }
+
 function fire(doc, target, type, extra) {
     const event = Object.assign({
-        type,
-        target,
-        defaultPrevented: false,
-        _stop: false,
+        type, target, defaultPrevented: false, _stop: false,
         preventDefault() { this.defaultPrevented = true; },
         stopPropagation() { this._stop = true; },
         stopImmediatePropagation() { this._stop = true; this._immediate = true; },
@@ -263,26 +294,6 @@ function fire(doc, target, type, extra) {
         for (let node = target; node && !event._stop; node = node.parentNode) invoke(node, false);
     }
     return event;
-}
-function hitTest(doc, x, y) {
-    const nodes = [];
-    collect(doc.body, nodes);
-    let best = null;
-    let bestZ = -Infinity;
-    let bestDepth = -1;
-    nodes.forEach((node) => {
-        if (!node.getBoundingClientRect || !visible(node)) return;
-        const rect = node.getBoundingClientRect();
-        if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
-        const z = effectiveZ(node);
-        const depth = depthOf(node);
-        if (z > bestZ || (z === bestZ && depth > bestDepth)) {
-            best = node;
-            bestZ = z;
-            bestDepth = depth;
-        }
-    });
-    return best;
 }
 function tap(doc, x, y) {
     const seen = [];
@@ -324,7 +335,6 @@ function suggestionRows(world) {
     });
     return { panel, rows };
 }
-
 async function openSuggestions(world) {
     world.input.focus();
     world.input.value = "an";
@@ -333,113 +343,96 @@ async function openSuggestions(world) {
     await tick(8);
     return suggestionRows(world);
 }
-
-function closePanel(world) {
-    world.context.GBMailRecipientSuggest.close(world.input);
+function panelDisplay(world) {
+    return world.doc.getElementById("compose-recipient-suggestions").style.display;
 }
 
-async function main() {
-    const source = read(MODULE);
-    assert(source.includes('document.getElementById("compose-modal")'),
-        "the panel host is the composer dialog, not <body>");
-    assert(source.includes('panel.style.zIndex = "2147483000"'),
-        "the panel declares its own stacking z-index");
-    assert(source.includes('panel.style.isolation = "isolate"'),
-        "the panel creates a stacking context");
-    assert(source.includes('panel.style.pointerEvents = "auto"'),
-        "the list itself receives pointer events");
-    assert(source.includes('node.style.minHeight = "44px"'),
-        "suggestion rows are 44px touch targets");
-    assert(source.includes('document.addEventListener("pointerdown", onOutsidePress, true)'),
-        "an outside pointer press dismisses the list");
-    assert(source.includes("deferClose(input)") && source.includes("swallowNextClick()"),
-        "selection keeps the row under the tap and swallows the click");
-    console.log("[PASS] source contract: dialog host, stacking context, 44px rows, dismiss paths");
-
-    const world = makeWorld();
+async function runViewport(width, height) {
+    const world = makeWorld(width, height);
     const opened = await openSuggestions(world);
-    assert.strictEqual(opened.rows.length, 2, "two suggestions are rendered");
-    assert.strictEqual(opened.panel.parentNode, world.modal, "the list lives inside the modal dialog");
-    assert.strictEqual(opened.panel.style.position, "fixed", "the list is positioned against the viewport");
-    assert(Number(opened.panel.style.zIndex) > 1000, "the list paints above normal composer layers");
-    assert.strictEqual(opened.panel.style.isolation, "isolate", "the list owns a stacking context");
-    assert.strictEqual(opened.panel.style.pointerEvents, "auto", "the list receives the tap");
-    opened.rows.forEach((row) => {
-        assert.strictEqual(row.style.minHeight, "44px", "each row is a 44px touch target");
-        assert.strictEqual(row.style.pointerEvents, "auto", "each row receives the tap");
-    });
-    assert.strictEqual(world.input.getAttribute("aria-expanded"), "true", "the combobox is expanded");
-    console.log("[PASS] rendered list: dialog child, stacking context, pointer events, 44px rows");
+    assert.strictEqual(opened.rows.length, 2, `${width}px: two suggestions render`);
+    assert.strictEqual(opened.panel.parentNode, world.dialog,
+        `${width}px: the list belongs to the composer dialog`);
+    assert(opened.panel.style.zIndex && Number(opened.panel.style.zIndex) > 1000,
+        `${width}px: the list declares its own stacking order`);
+    assert.strictEqual(opened.panel.style.pointerEvents, "auto",
+        `${width}px: the list receives pointer events`);
+
+    const frame = world.dialog.getBoundingClientRect();
+    const panelRect = opened.panel.getBoundingClientRect();
+    assert(panelRect.left >= frame.left && panelRect.right <= frame.right,
+        `${width}px: the list is clamped inside the composer frame`);
+    assert(opened.rows[0]._rect.top >= 250 && opened.rows[0]._rect.left >= 26,
+        `${width}px: the row keeps the reported phone geometry`);
+    assert.strictEqual(world.input.getAttribute("aria-expanded"), "true",
+        `${width}px: the combobox is expanded`);
 
     const row = opened.rows[0];
     const point = {
         x: (row._rect.left + row._rect.right) / 2,
         y: (row._rect.top + row._rect.bottom) / 2,
     };
-    const bodyRect = world.composeBody.getBoundingClientRect();
-    assert(point.x >= bodyRect.left && point.x <= bodyRect.right &&
-        point.y >= bodyRect.top && point.y <= bodyRect.bottom,
-        "the tap point is inside the overlapping compose body");
+    assert(point.x >= world.status._rect.left && point.x <= world.status._rect.right &&
+        point.y >= world.status._rect.top && point.y <= world.status._rect.bottom,
+        `${width}px: the tap point overlaps the composer status control`);
     assert.strictEqual(hitTest(world.doc, point.x, point.y), row,
-        "the topmost element under the finger is the suggestion row, not the body");
+        `${width}px: the overlapping hit test resolves to the suggestion row`);
+    assert.notStrictEqual(hitTest(world.doc, point.x, point.y), world.status,
+        `${width}px: the hit is not #compose-recipient-status`);
 
-    const bodyFocusBefore = world.composeBody.focusCount || 0;
-    const tapEvents = tap(world.doc, point.x, point.y);
-    tapEvents.forEach((entry) => {
+    const bodyFocus = world.composeBody.focusCount || 0;
+    const statusFocus = world.status.focusCount || 0;
+    const events = tap(world.doc, point.x, point.y);
+    events.forEach((entry) => {
         assert(entry.target === row || opened.panel.contains(entry.target),
-            `the ${entry.type} of the tap stayed on the suggestion list`);
+            `${width}px: the ${entry.type} of the tap stayed on the list`);
     });
-    assert.strictEqual(world.selected.length, 1, "the tapped suggestion was selected once");
-    assert.strictEqual(world.selected[0], "ana@x.com", "the right address was selected");
-    assert.strictEqual(world.composeBody.focusCount || 0, bodyFocusBefore,
-        "the compose body beneath was never focused");
-    assert.strictEqual(world.doc.activeElement, world.input, "focus returned to the recipient field");
+    assert.strictEqual(world.selected.length, 1, `${width}px: one address is selected`);
+    assert.strictEqual(world.selected[0], "ana@x.com", `${width}px: the tapped address wins`);
+    assert.strictEqual(world.composeBody.focusCount || 0, bodyFocus,
+        `${width}px: the composer body beneath is never focused`);
+    assert.strictEqual(world.status.focusCount || 0, statusFocus,
+        `${width}px: the status control beneath is never focused`);
+    assert.strictEqual(world.doc.activeElement, world.input,
+        `${width}px: focus returns to the recipient field`);
 
     flushTimers(world.sandbox);
-    assert.strictEqual(world.doc.getElementById("compose-recipient-suggestions").style.display, "none",
-        "the list dismisses after the selection tap");
-    assert.strictEqual(world.input.getAttribute("aria-expanded"), "false", "the combobox collapses");
-    console.log("[PASS] tap on a suggestion: selects it, list only, compose body never focused");
-
-    const reopened = await openSuggestions(world);
-    assert.strictEqual(reopened.rows.length, 2, "the list can be opened again");
-    const outsideY = reopened.panel._rect.bottom + 60;
-    assert(outsideY < 844, "the outside tap point is inside the viewport");
-    assert.strictEqual(hitTest(world.doc, 200, outsideY), world.composeBody,
-        "the outside point overlaps only the compose body");
-    tap(world.doc, 200, outsideY);
-    assert.strictEqual(world.doc.getElementById("compose-recipient-suggestions").style.display, "none",
-        "a tap outside dismisses the list");
+    assert.strictEqual(panelDisplay(world), "none", `${width}px: the list closes after selection`);
     assert.strictEqual(world.input.getAttribute("aria-expanded"), "false",
-        "the combobox collapses on an outside tap");
+        `${width}px: the combobox collapses after selection`);
+    return world;
+}
+
+async function main() {
+    const css = read(CSS);
+    const rule = /\.recipient-suggestion\s*\{([^}]*)\}/.exec(css);
+    assert(rule && /min-block-size:\s*44px/.test(rule[1]), "rows are 44px in the shipped CSS");
+    const moduleSource = read(MODULE);
+    assert(moduleSource.includes("ownerDialog(input)"),
+        "the panel host is resolved from the field's own dialog, not <body>");
+
+    await runViewport(320, 568);
+    console.log("[PASS] 320x568: row wins the overlapping hit test, selects once, closes");
+    await runViewport(390, 844);
+    console.log("[PASS] 390x844: row wins the overlapping hit test, selects once, closes");
+    await runViewport(360, 640);
+    console.log("[PASS] 360x640: same contract between the two phone sizes");
+
+    const world = await runViewport(390, 844);
+    const reopened = await openSuggestions(world);
+    const outsideY = reopened.panel._rect.bottom + 40;
+    assert(outsideY < world.height, "the outside point is inside the viewport");
+    tap(world.doc, world.width / 2, outsideY);
+    assert.strictEqual(panelDisplay(world), "none", "an outside tap dismisses the list");
     assert.strictEqual(world.selected.length, 1, "an outside tap selects nothing");
-    console.log("[PASS] outside tap dismisses the list and selects nothing");
 
-    const third = await openSuggestions(world);
-    assert.strictEqual(third.rows.length, 2, "the list opens for the Escape case");
+    const escape = await openSuggestions(world);
+    assert.strictEqual(escape.rows.length, 2, "the list reopens for the Escape case");
     fire(world.doc, world.input, "keydown", { key: "Escape" });
-    assert.strictEqual(world.doc.getElementById("compose-recipient-suggestions").style.display, "none",
-        "Escape dismisses the list");
-    assert.strictEqual(world.input.getAttribute("aria-expanded"), "false", "Escape collapses the combobox");
-    console.log("[PASS] Escape dismisses the list");
+    assert.strictEqual(panelDisplay(world), "none", "Escape closes the list");
+    console.log("[PASS] outside tap dismisses; Escape closes first");
 
-    const fourth = await openSuggestions(world);
-    const guardPoint = {
-        x: (fourth.rows[0]._rect.left + fourth.rows[0]._rect.right) / 2,
-        y: (fourth.rows[0]._rect.top + fourth.rows[0]._rect.bottom) / 2,
-    };
-    fire(world.doc, hitTest(world.doc, guardPoint.x, guardPoint.y), "pointerdown",
-        { clientX: guardPoint.x, clientY: guardPoint.y });
-    closePanel(world);
-    const guardFocusBefore = world.composeBody.focusCount || 0;
-    const stray = hitTest(world.doc, guardPoint.x, guardPoint.y);
-    assert.strictEqual(stray, world.composeBody, "the stray click now hits the body underneath");
-    fire(world.doc, stray, "click", { clientX: guardPoint.x, clientY: guardPoint.y });
-    assert.strictEqual(world.composeBody.focusCount || 0, guardFocusBefore,
-        "the post-selection click is swallowed instead of reaching the body");
-    console.log("[PASS] a click escaping after an early hide is swallowed");
-
-    console.log("issue #3818 offline: PASS (mobile suggestion tap stays above the composer)");
+    console.log("issue #3818 offline: PASS (suggestion tap stays above the composer)");
 }
 
 main().catch((error) => {

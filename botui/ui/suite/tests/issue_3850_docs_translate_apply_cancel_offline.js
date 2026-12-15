@@ -226,7 +226,7 @@ test("cancel during generation discards the late result and keeps the newer edit
   await flush();
   equal(env.translateCalls().length, 1, "the translation request starts");
 
-  env.sandbox.translateCancel();
+  env.sandbox.closeTranslateModal();
   env.article.innerHTML = "<p>Preço 99</p>";
   await env.resolveTranslation({ result: "success", content: "<p>Price 42</p>" });
   await running;

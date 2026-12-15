@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = 표 {$n}
 docs-tables-a11y-none = 이 문서에는 표가 없습니다
 docs-tables-shortcut = Ctrl+Alt+T를 눌러 표 도구를 여세요
 docs-tables-toolbar-hint = 표 편집 중 — 셀을 선택하거나 커서를 두세요
+
+docs-table-insert-title = 표 삽입
+docs-table-rows = 행
+docs-table-columns = 열
+docs-table-bounds = 본문 행 1–12 (머리글 행이 자동으로 추가됨) · 열 1–8
+docs-table-error-required = 행과 열에 정수를 입력하세요.
+docs-table-error-both = 행은 1–12, 열은 1–8의 정수여야 합니다.
+docs-table-error-rows = 행은 1–12 사이의 정수여야 합니다.
+docs-table-error-columns = 열은 1–8 사이의 정수여야 합니다.
+docs-table-insert = 삽입
+docs-table-header-numbered = 머리글 {$number}

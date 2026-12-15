@@ -154,6 +154,12 @@
       obj.isMaximized = false;
       const anyMaximized = this.openWindows.some((w) => w.isMaximized);
       if (!anyMaximized) document.body.classList.remove("window-maximized");
+      // #3661 — `previousState` was clamped for the viewport it was captured
+      // in. Leaving maximized mode on a smaller workspace must not restore the
+      // window off the right/bottom edge (title bar controls stay reachable).
+      if (typeof this._clampWindowIntoView === "function") {
+        this._clampWindowIntoView(id);
+      }
     } else {
       obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left };
       el.style.width = "100%";

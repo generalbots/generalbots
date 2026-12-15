@@ -3,8 +3,11 @@
   var O = window.GBSlidesOutline;
   var state = { matches: [], find: "", replace: "", cases: false, whole: false };
   // Whole-word boundaries follow Unicode letters, numbers and combining marks.
-  // Hyphen and underscore are word connectors on purpose, so a query such as EU
-  // never matches inside a hyphenated identifier such as EU-West.
+  // Chosen hyphen rule: "-" is a word connector, so EU-West is ONE word and a
+  // whole-word query for EU does not match its first half (issue #3781 keeps
+  // the standalone EU as the only preview row and the only change). The count
+  // reported by Replace all is the number of spans actually rewritten, never
+  // the number of preview rows.
   var WORD_CHAR = /[\p{L}\p{N}\p{M}_-]/u;
 
   function isWordChar(text, index) {
@@ -170,9 +173,14 @@
       var group = groups[key];
       var before = group.ref.text;
       var after = applyPreview(before, group.spans, inputs.replace);
-      if (after !== before) {
+      // A span whose matched text already equals the replacement is a no-op;
+      // counting it would report more replacements than the preview shows.
+      var changed = group.spans.filter(function (span) {
+        return before.slice(span.start, span.end) !== inputs.replace;
+      }).length;
+      if (changed > 0 && after !== before) {
         changes.push({ ref: group.ref, before: before, after: after });
-        replaced += group.spans.length;
+        replaced += changed;
         writeRef(group.ref, before, after);
       }
     });

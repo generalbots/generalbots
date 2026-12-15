@@ -9,9 +9,11 @@
  *   1. clicking × opens exactly one confirmation and sends no request;
  *   2. a second × while the question is open still sends no request;
  *   3. Cancel sends nothing and keeps both tabs;
- *   4. confirming twice rapidly sends exactly one delete for the captured
+ *   4. Escape and a backdrop dismissal send nothing and reopen the gate, so a
+ *      later × can still ask and send exactly one request;
+ *   5. confirming twice rapidly sends exactly one delete for the captured
  *      worksheet, and the tab disappears only after the response succeeds;
- *   5. a failed response keeps the tab and does not reload the workbook.
+ *   6. a failed response keeps the tab and does not reload the workbook.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3793_sheet_delete_confirm_offline.js
@@ -130,6 +132,28 @@ function boot() {
         job.resolve(result);
     }
 
+    // GBModal listens for Escape on the document (capture phase); the harness
+    // records those handlers, so one key event reaches the shipped dialog.
+    function pressEscape() {
+        var event = {
+            key: "Escape",
+            target: doc.activeElement,
+            preventDefault: function () { this.defaultPrevented = true; },
+            stopPropagation: function () { this.propagationStopped = true; },
+        };
+        (doc._listeners.keydown || []).slice().forEach(function (handler) { handler(event); });
+        assert(event.defaultPrevented, "Escape did not reach the confirmation");
+        return event;
+    }
+
+    // A tap on the backdrop (not on the dialog card) dismisses the question.
+    function dismissBackdrop() {
+        var backdrop = dialog();
+        (backdrop._listeners.mousedown || []).slice().forEach(function (handler) {
+            handler({ target: backdrop });
+        });
+    }
+
     return {
         ctx: ctx,
         doc: doc,
@@ -142,6 +166,8 @@ function boot() {
         dialog: dialog,
         confirmations: confirmations,
         reply: reply,
+        pressEscape: pressEscape,
+        dismissBackdrop: dismissBackdrop,
         loads: function () { return loads; },
     };
 }
@@ -175,6 +201,74 @@ test("Cancel sends nothing and keeps the worksheet", function () {
         assert(env.tabCount() === 2, "Cancel removed the tab");
         assert(env.ctx.__LOADED_SHEET.worksheets.length === 2, "Cancel changed the workbook");
         assert(env.loads() === 0, "Cancel reloaded the workbook");
+    });
+});
+
+test("Escape sends nothing and reopens the gate for a later attempt", function () {
+    var env = boot();
+    env.deleteButton(0).click();
+    return settle().then(function () {
+        assert(env.deletes.length === 0, "opening the question dispatched a delete");
+        env.pressEscape();
+        return settle();
+    }).then(function () {
+        assert(env.deletes.length === 0, "Escape dispatched a delete");
+        assert(env.pending.length === 0, "Escape left a delete request pending");
+        assert(env.confirmations() === 0, "Escape left the question open");
+        assert(env.tabCount() === 2, "Escape removed the tab");
+        assert(env.loads() === 0, "Escape reloaded the workbook");
+        env.deleteButton(0).click();
+        return settle();
+    }).then(function () {
+        assert(env.confirmations() === 1, "the delete gate stayed closed after Escape");
+        env.dialog().querySelector("[data-gb-modal-accept]").click();
+        return settle();
+    }).then(function () {
+        assert(env.deletes.length === 1, "the reopened question sent " + env.deletes.length + " requests");
+        assert(env.deletes[0].index === 0, "the reopened question targeted the wrong worksheet");
+        env.reply({ ok: true, status: 200, text: "<div class=\"ss-tabs\"></div>" });
+        return settle();
+    }).then(function () {
+        assert(env.tabCount() === 1, "the confirmed delete did not remove the tab");
+    });
+});
+
+test("a backdrop dismissal sends nothing", function () {
+    var env = boot();
+    env.deleteButton(0).click();
+    return settle().then(function () {
+        env.dismissBackdrop();
+        return settle();
+    }).then(function () {
+        assert(env.deletes.length === 0, "a backdrop dismissal dispatched a delete");
+        assert(env.pending.length === 0, "a backdrop dismissal left a request pending");
+        assert(env.confirmations() === 0, "a backdrop dismissal left the question open");
+        assert(env.tabCount() === 2, "a backdrop dismissal changed the tabs");
+        env.deleteButton(0).click();
+        return settle();
+    }).then(function () {
+        assert(env.confirmations() === 1, "the delete gate stayed closed after a backdrop dismissal");
+        env.dialog().querySelector("[data-gb-modal-cancel]").click();
+        return settle();
+    }).then(function () {
+        assert(env.deletes.length === 0, "cancelling the reopened question dispatched a delete");
+    });
+});
+
+test("a workbook switch while the question waits sends nothing", function () {
+    var env = boot();
+    env.deleteButton(0).click();
+    return settle().then(function () {
+        env.ctx.__LOADED_SHEET = { id: "other-workbook", worksheets: [{ name: "Other A" }, { name: "Other B" }] };
+        return settle();
+    }).then(function () {
+        env.dialog().querySelector("[data-gb-modal-accept]").click();
+        return settle();
+    }).then(function () {
+        assert(env.deletes.length === 0, "a stale confirmation reached the API");
+        assert(env.pending.length === 0, "a stale confirmation left a request pending");
+        assert(env.ctx.__LOADED_SHEET.id === "other-workbook", "the workbook switch was undone");
+        assert(env.tabCount() === 2, "the stale confirmation changed the visible tabs");
     });
 });
 

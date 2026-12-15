@@ -257,6 +257,10 @@
             closeProjectMoreMenu(false);
             if (typeof window.triggerImportPicker === "function") window.triggerImportPicker();
         });
+        onClick("project-import-mpp-menu-btn", function () {
+            closeProjectMoreMenu(false);
+            if (typeof window.triggerMppImportPicker === "function") window.triggerMppImportPicker();
+        });
         onClick("project-export-menu-btn", function () {
             closeProjectMoreMenu(false);
             if (typeof window.exportProject === "function") window.exportProject("xml");

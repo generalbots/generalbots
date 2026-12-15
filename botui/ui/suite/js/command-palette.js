@@ -339,35 +339,7 @@
       return;
     }
     if (!r.command) return;
-    // #3785 — a reviewed navigation row opens the app with the chosen record.
-    // It never becomes a Chat draft; Chat stays for actions without intent.
-    var navigation = r.deepLink || (r.command.navigation && r.command.deep_link);
-    if (navigation) {
-      var api = rank();
-      var required = (api ? api.commandNeeds(r.command) : r.needs) || [];
-      if (!required.length) {
-        window.openDeepLink(r.appId, {});
-        return;
-      }
-      // A command that needs a selection never runs from typing alone: the
-      // value is asked for, and cancelling leaves everything untouched.
-      var params = {};
-      (function askNext(index) {
-        if (index >= required.length) { window.openDeepLink(r.appId, params); return; }
-        var key = required[index];
-        var promptText = tr("palette-value-prompt", "{name}: {summary} — value for {key}:", {
-          name: r.command.name || "",
-          summary: r.summary || "",
-          key: key,
-        });
-        GBModal.prompt(promptText, function (value) {
-          if (value === null) return;
-          if (value.trim() !== "") params[key] = value.trim();
-          askNext(index + 1);
-        });
-      })(0);
-      return;
-    }
+    if (window.GBPaletteNav && window.GBPaletteNav.run(r, tr)) return;
     if (window.GBPaletteChat) window.GBPaletteChat.send(r.command, tr);
   }
 

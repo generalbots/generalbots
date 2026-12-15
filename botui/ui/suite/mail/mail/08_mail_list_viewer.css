@@ -289,6 +289,9 @@
 }
 
 .mail-item-thread {
+    /* Let vertical scrolling and pinch zoom win; the swipe handler owns the
+     * horizontal axis so a left drag cannot trigger browser navigation. */
+    touch-action: pan-y pinch-zoom;
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
     column-gap: 10px;

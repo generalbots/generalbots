@@ -4,7 +4,7 @@
   var WM = _I.WM, WindowManager = _I.WindowManager;
   var store = _I.store, helpTexts = _I.helpTexts;
   var translate = _I.translate, escapeHtml = _I.escapeHtml;
-  var renderStatus = _I.renderStatus, listenApp = _I.listenApp;
+  var renderStatus = _I.renderStatus, listenApp = _I.listenApp, disposeApp = _I.disposeApp;
   var setStatus = _I.setStatus, clearStatus = _I.clearStatus, getStatus = _I.getStatus, controller = _I.controller;
   var resolveTarget = _I.resolveTarget;
 
@@ -93,9 +93,17 @@
   document.addEventListener("gb-window-changed", function (event) {
     var detail = event && event.detail ? event.detail : {};
     if (detail.action === "open" && detail.id) {
-      listenApp(detail.id);
+      listenApp(detail.id, true);
       renderStatus(detail.id);
     }
+  });
+
+  /* #3671 — closing one window (or Close all, which runs the same close path)
+   * releases the status channel owned by that instance instead of keeping it
+   * for the lifetime of the desktop page. */
+  document.addEventListener("gb-window-close", function (event) {
+    var id = event && event.detail ? event.detail.id : "";
+    if (id && typeof disposeApp === "function") disposeApp(id);
   });
 
   document.addEventListener("localeChanged", function () {
@@ -144,7 +152,7 @@
       return registerHelp(target, key, text);
     },
     _statusBarInit(id) {
-      listenApp(id);
+      listenApp(id, true);
       renderStatus(id);
       return this;
     },

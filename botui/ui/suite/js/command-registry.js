@@ -1,63 +1,96 @@
 "use strict";
 /*
- * #3675 — shared toolbar command registry.
+ * #3675 — one shared toolbar command catalogue.
  *
- * One command id -> canonical label key + shortcut + tooltip. Apps keep their
- * own catalogue namespace (`docs-*`, `mail-*`), so a toolbar never borrows the
- * Paper (`paper-*`), Goals (`goals-*`) or Campaign (`campaign-*`) strings of
- * another app.
+ * A command id keeps the `<app>.<verb>` prefix the command palette expects
+ * (#3787), while the visible name, tooltip, English fallback and keyboard
+ * shortcut live in one shared definition. Docs, Slides and Sheet therefore
+ * cannot drift apart: "Undo" is `command-undo` with Control+Z everywhere.
  *
  *  - labelKey   translation key for the visible label / aria-label
+ *  - fallback   English text used when no catalogue is loaded
+ *  - tooltipKey translation key for the title; normally the label key
+ *  - tooltip    English title text, kept separate for a longer description
  *  - shortcut   ARIA keyshortcut syntax ("Control+B", alternatives separated
  *               by a space); empty when the command has no keyboard shortcut
- *  - tooltipKey translation key for the title; normally the label key, kept
- *               separate for commands whose tooltip is more descriptive
  *
- * Markup adds `data-gb-command="docs.bold"` and the registry keeps the title,
- * aria-label and aria-keyshortcuts in sync. Slides, Sheet and Paper still read
- * the shared `paper-*` keys — migrating them to their own command ids is the
- * documented follow-up for this issue.
+ * Markup adds `data-gb-command="docs.bold"` plus the catalogue attributes
+ * (`data-i18n-title`, `data-i18n-aria-label`) and the registry keeps title,
+ * aria-label and aria-keyshortcuts in sync after every swap and locale change.
  */
 (function (window, document) {
   "use strict";
 
   if (!window || window.GBCommands) return;
 
-  var COMMANDS = {
-    "docs.toggle-sidebar": { labelKey: "docs-command-toggle-sidebar", shortcut: "", tooltipKey: "docs-command-toggle-sidebar" },
-    "docs.undo": { labelKey: "docs-command-undo", shortcut: "Control+Z", tooltipKey: "docs-command-undo" },
-    "docs.redo": { labelKey: "docs-command-redo", shortcut: "Control+Y Control+Shift+Z", tooltipKey: "docs-command-redo" },
-    "docs.page-break": { labelKey: "docs-command-page-break", shortcut: "Control+Enter", tooltipKey: "docs-command-page-break" },
-    "docs.bold": { labelKey: "docs-command-bold", shortcut: "Control+B", tooltipKey: "docs-command-bold" },
-    "docs.italic": { labelKey: "docs-command-italic", shortcut: "Control+I", tooltipKey: "docs-command-italic" },
-    "docs.underline": { labelKey: "docs-command-underline", shortcut: "Control+U", tooltipKey: "docs-command-underline" },
-    "docs.strikethrough": { labelKey: "docs-command-strikethrough", shortcut: "", tooltipKey: "docs-command-strikethrough" },
-    "docs.font-colour": { labelKey: "docs-command-font-colour", shortcut: "", tooltipKey: "docs-command-font-colour" },
-    "docs.highlight": { labelKey: "docs-command-highlight", shortcut: "", tooltipKey: "docs-command-highlight" },
-    "docs.align-left": { labelKey: "docs-command-align-left", shortcut: "", tooltipKey: "docs-command-align-left" },
-    "docs.align-center": { labelKey: "docs-command-align-center", shortcut: "", tooltipKey: "docs-command-align-center" },
-    "docs.align-right": { labelKey: "docs-command-align-right", shortcut: "", tooltipKey: "docs-command-align-right" },
-    "docs.align-justify": { labelKey: "docs-command-align-justify", shortcut: "", tooltipKey: "docs-command-align-justify" },
-    "docs.bulleted-list": { labelKey: "docs-command-bulleted-list", shortcut: "", tooltipKey: "docs-command-bulleted-list" },
-    "docs.numbered-list": { labelKey: "docs-command-numbered-list", shortcut: "", tooltipKey: "docs-command-numbered-list" },
-    "docs.insert-table": { labelKey: "docs-command-insert-table", shortcut: "", tooltipKey: "docs-command-insert-table" },
-    "docs.insert-image": { labelKey: "docs-command-insert-image", shortcut: "", tooltipKey: "docs-command-insert-image" },
-    "docs.insert-link": { labelKey: "docs-command-insert-link", shortcut: "", tooltipKey: "docs-command-insert-link" },
-    "docs.ai-assistant": { labelKey: "docs-command-ai-assistant", shortcut: "", tooltipKey: "docs-command-ai-assistant" },
-    "docs.activity": { labelKey: "docs-command-activity", shortcut: "", tooltipKey: "docs-command-activity" },
-    "docs.versions": { labelKey: "docs-command-versions", shortcut: "", tooltipKey: "docs-command-versions" },
-    "docs.comments": { labelKey: "docs-command-comments", shortcut: "", tooltipKey: "docs-command-comments" },
-    "mail.bold": { labelKey: "mail-command-bold", shortcut: "Control+B", tooltipKey: "mail-command-bold" },
-    "mail.italic": { labelKey: "mail-command-italic", shortcut: "Control+I", tooltipKey: "mail-command-italic" },
-    "mail.underline": { labelKey: "mail-command-underline", shortcut: "Control+U", tooltipKey: "mail-command-underline" },
-    "mail.bulleted-list": { labelKey: "mail-command-bulleted-list", shortcut: "", tooltipKey: "mail-command-bulleted-list" },
-    "mail.numbered-list": { labelKey: "mail-command-numbered-list", shortcut: "", tooltipKey: "mail-command-numbered-list" },
-    "mail.attach": { labelKey: "mail-command-attach", shortcut: "", tooltipKey: "mail-command-attach" },
-    "mail.insert-link": { labelKey: "mail-command-insert-link", shortcut: "", tooltipKey: "mail-command-insert-link" },
-    "mail.insert-image": { labelKey: "mail-command-insert-image", shortcut: "", tooltipKey: "mail-command-insert-image" },
-    "mail.insert-template": { labelKey: "mail-command-insert-template", shortcut: "", tooltipKey: "mail-command-insert-template" },
-    "mail.insert-signature": { labelKey: "mail-command-insert-signature", shortcut: "", tooltipKey: "mail-command-insert-signature" }
+  /*
+   * One definition per shared action. `apps` lists the toolbars that consume
+   * it; a command id is generated for each app so the palette can filter by
+   * the focused window without losing the shared catalogue.
+   */
+  var SHARED = {
+    undo: { fallback: "Undo", tooltip: "Undo", shortcut: "Control+Z", apps: ["docs", "slides", "sheet"] },
+    redo: { fallback: "Redo", tooltip: "Redo", shortcut: "Control+Y Control+Shift+Z", apps: ["docs", "slides", "sheet"] },
+    bold: { fallback: "Bold", tooltip: "Bold", shortcut: "Control+B", apps: ["docs", "slides", "sheet"] },
+    italic: { fallback: "Italic", tooltip: "Italic", shortcut: "Control+I", apps: ["docs", "slides", "sheet"] },
+    underline: { fallback: "Underline", tooltip: "Underline", shortcut: "Control+U", apps: ["docs", "sheet"] },
+    strikethrough: { fallback: "Strikethrough", tooltip: "Strikethrough", shortcut: "", apps: ["docs", "sheet"] },
+    "align-left": { fallback: "Align left", tooltip: "Align left", shortcut: "", apps: ["docs", "slides", "sheet"] },
+    "align-center": { fallback: "Align centre", tooltip: "Align centre", shortcut: "", apps: ["docs", "slides", "sheet"] },
+    "align-right": { fallback: "Align right", tooltip: "Align right", shortcut: "", apps: ["docs", "slides", "sheet"] },
+    comments: { fallback: "Comments", tooltip: "Comments", shortcut: "", apps: ["docs", "slides"] },
+    activity: { fallback: "Activity log", tooltip: "Activity log", shortcut: "", apps: ["docs", "slides"] },
+    versions: { fallback: "Version history", tooltip: "Version history", shortcut: "", apps: ["docs", "slides"] },
+    share: { fallback: "Share", tooltip: "Share", shortcut: "", apps: ["docs", "slides", "sheet"] },
+    find: { fallback: "Find and replace", tooltip: "Find and replace", shortcut: "", apps: ["docs", "sheet"] },
+    print: { fallback: "Print", tooltip: "Print", shortcut: "", apps: ["docs", "sheet"] },
+    "toggle-sidebar": { fallback: "Toggle sidebar", tooltip: "Toggle sidebar", shortcut: "", apps: ["docs", "slides", "sheet"] }
   };
+
+  /* Commands whose meaning is specific to Docs keep the Docs namespace. */
+  var DOCS_ONLY = {
+    "page-break": { labelKey: "docs-command-page-break", fallback: "Insert page break", tooltip: "Insert page break", tooltipKey: "docs-command-page-break", shortcut: "Control+Enter" },
+    "font-colour": { labelKey: "docs-command-font-colour", fallback: "Font colour", tooltip: "Font colour", tooltipKey: "docs-command-font-colour", shortcut: "" },
+    highlight: { labelKey: "docs-command-highlight", fallback: "Highlight", tooltip: "Highlight", tooltipKey: "docs-command-highlight", shortcut: "" },
+    "align-justify": { labelKey: "docs-command-align-justify", fallback: "Justify", tooltip: "Justify", tooltipKey: "docs-command-align-justify", shortcut: "" },
+    "bulleted-list": { labelKey: "docs-command-bulleted-list", fallback: "Bulleted list", tooltip: "Bulleted list", tooltipKey: "docs-command-bulleted-list", shortcut: "" },
+    "numbered-list": { labelKey: "docs-command-numbered-list", fallback: "Numbered list", tooltip: "Numbered list", tooltipKey: "docs-command-numbered-list", shortcut: "" },
+    "insert-table": { labelKey: "docs-command-insert-table", fallback: "Insert table", tooltip: "Insert table", tooltipKey: "docs-command-insert-table", shortcut: "" },
+    "insert-image": { labelKey: "docs-command-insert-image", fallback: "Insert image", tooltip: "Insert image", tooltipKey: "docs-command-insert-image", shortcut: "" },
+    "insert-link": { labelKey: "docs-command-insert-link", fallback: "Insert link", tooltip: "Insert link", tooltipKey: "docs-command-insert-link", shortcut: "" },
+    "ai-assistant": { labelKey: "docs-command-ai-assistant", fallback: "AI assistant", tooltip: "AI assistant", tooltipKey: "docs-command-ai-assistant", shortcut: "" }
+  };
+
+  /* Mail keeps its own catalogue until the compose toolbar is migrated. */
+  var MAIL_ONLY = {
+    "mail.bold": { labelKey: "mail-command-bold", shortcut: "Control+B", tooltipKey: "mail-command-bold", fallback: "Bold", tooltip: "Bold" },
+    "mail.italic": { labelKey: "mail-command-italic", shortcut: "Control+I", tooltipKey: "mail-command-italic", fallback: "Italic", tooltip: "Italic" },
+    "mail.underline": { labelKey: "mail-command-underline", shortcut: "Control+U", tooltipKey: "mail-command-underline", fallback: "Underline", tooltip: "Underline" },
+    "mail.bulleted-list": { labelKey: "mail-command-bulleted-list", shortcut: "", tooltipKey: "mail-command-bulleted-list", fallback: "Bulleted list", tooltip: "Bulleted list" },
+    "mail.numbered-list": { labelKey: "mail-command-numbered-list", shortcut: "", tooltipKey: "mail-command-numbered-list", fallback: "Numbered list", tooltip: "Numbered list" },
+    "mail.attach": { labelKey: "mail-command-attach", shortcut: "", tooltipKey: "mail-command-attach", fallback: "Attach file", tooltip: "Attach file" },
+    "mail.insert-link": { labelKey: "mail-command-insert-link", shortcut: "", tooltipKey: "mail-command-insert-link", fallback: "Insert link", tooltip: "Insert link" },
+    "mail.insert-image": { labelKey: "mail-command-insert-image", shortcut: "", tooltipKey: "mail-command-insert-image", fallback: "Insert image", tooltip: "Insert image" },
+    "mail.insert-template": { labelKey: "mail-command-insert-template", shortcut: "", tooltipKey: "mail-command-insert-template", fallback: "Insert template", tooltip: "Insert template" },
+    "mail.insert-signature": { labelKey: "mail-command-insert-signature", shortcut: "", tooltipKey: "mail-command-insert-signature", fallback: "Insert signature", tooltip: "Insert signature" }
+  };
+
+  var COMMANDS = {};
+  Object.keys(SHARED).forEach(function (name) {
+    var definition = SHARED[name];
+    definition.apps.forEach(function (app) {
+      var key = "command-" + name;
+      COMMANDS[app + "." + name] = {
+        labelKey: key,
+        fallback: definition.fallback,
+        tooltipKey: key,
+        tooltip: definition.tooltip,
+        shortcut: definition.shortcut
+      };
+    });
+  });
+  Object.keys(DOCS_ONLY).forEach(function (name) { COMMANDS["docs." + name] = DOCS_ONLY[name]; });
+  Object.keys(MAIL_ONLY).forEach(function (id) { COMMANDS[id] = MAIL_ONLY[id]; });
 
   function get(id) {
     return Object.prototype.hasOwnProperty.call(COMMANDS, id) ? COMMANDS[id] : null;
@@ -77,7 +110,7 @@
   function commandTitle(id) {
     var entry = get(id);
     if (!entry) return "";
-    var title = t(entry.tooltipKey || entry.labelKey, entry.labelKey);
+    var title = t(entry.tooltipKey || entry.labelKey, entry.tooltip || entry.fallback || entry.labelKey);
     var keys = shortcutText(entry.shortcut);
     return keys ? title + " (" + keys + ")" : title;
   }
@@ -90,7 +123,7 @@
     element.setAttribute("data-i18n-title", entry.tooltipKey || entry.labelKey);
     element.setAttribute("data-i18n-aria-label", entry.labelKey);
     if (entry.shortcut) element.setAttribute("aria-keyshortcuts", entry.shortcut);
-    var label = t(entry.labelKey, entry.labelKey);
+    var label = t(entry.labelKey, entry.fallback || entry.labelKey);
     var title = commandTitle(id);
     element.setAttribute("aria-label", label);
     element.setAttribute("title", title);
@@ -133,6 +166,7 @@
   window.GBCommands = {
     command: get,
     commands: COMMANDS,
+    shared: SHARED,
     decorate: decorate,
     apply: apply,
     title: commandTitle,

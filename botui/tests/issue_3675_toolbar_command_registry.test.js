@@ -92,11 +92,14 @@ check(ids.length >= 30, "registry covers the Docs and Mail toolbars (" + ids.len
 for (const id of ids) {
   const entry = entries[id];
   const app = id.split(".")[0];
-  check(app === "docs" || app === "mail", "registry id names an in-scope app: " + id);
-  check(typeof entry.labelKey === "string" && entry.labelKey.startsWith(app + "-"),
-    id + " uses its own label namespace (" + entry.labelKey + ")");
-  check(typeof entry.tooltipKey === "string" && entry.tooltipKey.startsWith(app + "-"),
-    id + " uses its own tooltip namespace (" + entry.tooltipKey + ")");
+  check(["docs", "slides", "sheet", "mail"].includes(app),
+    "registry id names an in-scope app: " + id);
+  check(typeof entry.labelKey === "string" &&
+    (entry.labelKey.startsWith(app + "-") || entry.labelKey.startsWith("command-")),
+  id + " uses a shared or app label key (" + entry.labelKey + ")");
+  check(typeof entry.tooltipKey === "string" &&
+    (entry.tooltipKey.startsWith(app + "-") || entry.tooltipKey.startsWith("command-")),
+  id + " uses a shared or app tooltip key (" + entry.tooltipKey + ")");
   check(typeof entry.shortcut === "string", id + " declares a shortcut field");
 }
 
@@ -110,8 +113,8 @@ for (const [app, files] of Object.entries(TOOLBARS)) {
     const text = fs.readFileSync(file, "utf8");
 
     for (const key of keysIn(text)) {
-      const owned = key.startsWith(app + "-") || key.startsWith("action-") ||
-        key.startsWith("status-") || SHARED.has(key);
+      const owned = key.startsWith(app + "-") || key.startsWith("command-") ||
+        key.startsWith("action-") || key.startsWith("status-") || SHARED.has(key);
       check(owned, relative + " does not borrow another app's key: " + key);
       if (!owned) {
         check(!/^(paper|goals|campaign|slides|sheet|chat|attendant|minutes|settings)-/.test(key),

@@ -96,6 +96,11 @@
   }
 
   function rowHtml(item) {
+    var A = window.GBCollabAudience;
+    if (A) {
+      item = A.activityView(A.current(), item);
+      if (!item) return "";
+    }
     var color = ACTION_COLORS[item.action] || "#64748b";
     return '<div class="gba-row">' +
       '<span class="gba-dot" style="background:' + color + '"></span>' +
@@ -140,15 +145,22 @@
     }
     api("/api/activity?" + q)
       .then(function (items) {
+        var A = window.GBCollabAudience;
+        var pol = A ? A.current() : null;
+        var rows = (items || []).map(function (item) {
+          return A ? A.activityView(pol, item) : item;
+        }).filter(Boolean);
         if (!append) listEl.innerHTML = "";
-        if (!items.length) {
+        if (!rows.length) {
           state.done = true;
           if (!append) listEl.innerHTML = '<div class="gba-empty">' +
-            esc(T("activity-empty", "No activity yet")) + '</div>';
+            esc(pol && pol.activity === "none"
+              ? T("activity-hidden", "Activity details are hidden by the document classification")
+              : T("activity-empty", "No activity yet")) + '</div>';
           moreBtn.style.display = "none";
           return;
         }
-        var html = items.map(rowHtml).join("");
+        var html = rows.map(rowHtml).join("");
         listEl.insertAdjacentHTML(append ? "beforeend" : "afterbegin", html);
         state.before = items[items.length - 1].created_at;
         state.done = items.length < PAGE_SIZE;
@@ -160,6 +172,13 @@
   }
 
   function open(opts) {
+    if (window.GBCollabAudience && typeof window.GBCollabAudience.setContext === "function" &&
+        (opts.classification || opts.role)) {
+      window.GBCollabAudience.setContext({
+        classification: opts.classification,
+        role: opts.role,
+      });
+    }
     state.resourceType = opts.resourceType;
     state.resourceId = opts.resourceId;
     state.title = opts.title || T("activity-title", "Activity");

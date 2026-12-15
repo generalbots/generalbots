@@ -233,24 +233,41 @@ test("RUNTIME: Escape, backdrop click and Tab trap are active on the real dialog
   assert(hub.dialog === null, "backdrop pointerdown did not close");
 });
 
-test("RUNTIME: media options, live preview and optionValues use real field handlers", function () {
+test("RUNTIME: media options show only the chosen source with real field handlers", function () {
   env.reset();
   hub.open();
   hub.setCategory("media");
   hub.select("media-image");
-  ["url", "drivePath", "file", "alt", "fit"].forEach(function (name) {
+  ["url", "alt", "fit"].forEach(function (name) {
     assert(hub.options.querySelector('[data-si-name="' + name + '"]') !== null,
       "missing option field " + name);
   });
+  assert(hub.options.querySelector('[data-si-name="drivePath"]') === null,
+    "the link card still renders a Drive path field");
+  assert(hub.options.querySelector('[data-si-name="file"]') === null,
+    "the link card still renders a local file input");
   var fit = hub.options.querySelector('[data-si-name="fit"]');
   assert(fit.value === "contain" && fit.children.length === 3, "fit choices wrong");
-  assert(hub.options.querySelector(".sl-insert-resolve") !== null, "Drive attach action missing");
   var url = hub.options.querySelector('[data-si-name="url"]');
   url.value = "http://localhost/pic.png";
   h.fire(url, "input", {});
   assert(hub.preview.querySelector(".sl-insert-preview-image") !== null, "live image preview missing");
   assert(hub.preview.querySelector(".sl-insert-preview-image").src === url.value, "preview src stale");
   assert(hub.optionValues().src === url.value, "optionValues ignored optionCache");
+
+  hub.select("media-drive");
+  assert(hub.options.querySelector('[data-si-name="drivePath"]') !== null, "Drive path field missing");
+  assert(hub.options.querySelector(".sl-insert-resolve") !== null, "Drive attach action missing");
+  assert(hub.options.querySelector('[data-si-name="url"]') === null,
+    "the Drive card still asks for an image URL");
+  assert(hub.options.querySelector('[data-si-name="file"]') === null,
+    "the Drive card still asks for a local image");
+
+  hub.select("media-upload");
+  assert(hub.options.querySelector('[data-si-name="file"]') !== null, "local file input missing");
+  assert(hub.options.querySelector('[data-si-name="url"]') === null &&
+    hub.options.querySelector('[data-si-name="drivePath"]') === null,
+    "the upload card still asks for a remote source");
   hub.close();
 });
 
@@ -277,7 +294,7 @@ test("RUNTIME: init adopts the legacy button and binds the Ctrl+Alt+I shortcut",
 
 test("RUNTIME: typeOf maps insert kinds onto the existing element API", function () {
   var expected = {
-    image: "image", video: "image", chart: "chart", table: "table",
+    image: "image", video: "video", chart: "chart", table: "table",
     shape: "shape", diagram: "shape", text: "text", icon: "text",
     equation: "text", field: "text", layout: "text", reuse: "text",
   };

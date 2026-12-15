@@ -1,19 +1,11 @@
 "use strict";
 
-/* #3483 — one accessible suggestion list for To and Cc.
- *
- * Recent correspondents, permitted directory entries and XRM contacts arrive
- * as one JSON list with a `source` badge. The panel is a `listbox` driven from
- * the field's keyboard: ArrowUp/ArrowDown move, Enter picks, Escape closes.
- * A response is applied only while it still belongs to the same field, input
- * and account; anything later is dropped, so a slow answer cannot overwrite
- * what the user typed after it. Bcc never asks for suggestions, so a blind
- * copy is not exposed through the picker, activity links or chat.
- *
- * #3818 — on a phone the picker lived on <body> while the composer is a modal
- * <dialog> in the top layer, so taps on a visible suggestion hit the body
- * underneath. The panel now lives inside the dialog with its own stacking
- * context and pointer events, 44px rows, and a swallowed dismissing tap. */
+/* #3483 — one accessible suggestion list for To and Cc (recent, directory,
+ * XRM) with Arrow/Enter/Escape keyboard control; a stale response is dropped
+ * by its snapshot and Bcc never asks, so a blind copy stays private.
+ * #3818 — the panel lives in the composer <dialog> (top layer) with its own
+ * stacking context, 44px rows and a swallowed dismissing tap; hosted on
+ * <body> it sat under the modal and the tap hit the composer instead. */
 
 (function () {
     var requestId = 0;
@@ -69,8 +61,17 @@
         return (parts[parts.length - 1] || "").trim();
     }
 
-    function ensurePanel() {
-        var host = document.getElementById("compose-modal") || document.body;
+    function ownerDialog(input) {
+        for (var node = input; node && node.nodeType === 1; node = node.parentNode) {
+            if (String(node.tagName || "").toLowerCase() === "dialog") return node;
+        }
+        return document.getElementById("compose-modal") || null;
+    }
+
+    function ensurePanel(input) {
+        // #3818 — the list belongs to the dialog that owns the field; a panel
+        // on <body> can never paint above a modal dialog in the top layer.
+        var host = ownerDialog(input) || document.body;
         if (!panel) {
             panel = document.createElement("div");
             panel.id = "compose-recipient-suggestions";
@@ -82,16 +83,16 @@
         }
         if (panel.parentNode !== host) host.appendChild(panel);
         panel.style.position = "fixed";
-        panel.style.zIndex = "2147483000";
-        panel.style.isolation = "isolate";
+        panel.style.boxSizing = "border-box";
+        panel.style.zIndex = "2147483000"; panel.style.isolation = "isolate";
         panel.style.pointerEvents = "auto"; panel.style.touchAction = "manipulation";
         panel.style.overscrollBehavior = "contain";
+        panel.style.webkitOverflowScrolling = "touch";
         return panel;
     }
 
     function close(clearInput) {
-        // Every close path must clear the combobox state on the field that
-        // owned the list, not only the path that passes the input explicitly.
+        // Every close path clears the combobox state on the field that owned it.
         var input = clearInput || (context && context.input);
         if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
         if (panel) {
@@ -108,8 +109,7 @@
     }
 
     function deferClose(input) {
-        // Leave the list under the finger through pointerup/click; a timeout
-        // close is still "dismiss on selection" and never under-hits the body.
+        // Keep the row under the finger through pointerup/click.
         if (closeTimer) clearTimeout(closeTimer);
         closeTimer = setTimeout(function () {
             closeTimer = null;
@@ -140,17 +140,25 @@
         var rect = input.getBoundingClientRect();
         var vw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 320;
         var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 640;
-        var width = Math.min(Math.max(rect.width || 0, 240), Math.max(240, vw - 16));
+        // Clamp to the composer frame, not only the viewport: at 320px the
+        // inset dialog edge would otherwise be overhung.
+        var dialog = ownerDialog(input);
+        var frame = dialog && dialog.getBoundingClientRect ? dialog.getBoundingClientRect() : null;
+        var leftEdge = Math.max(8, frame && frame.left ? frame.left + 8 : 8);
+        var rightEdge = Math.min(vw - 8, frame && frame.right ? frame.right - 8 : vw - 8);
+        var width = Math.min(Math.max(rect.width || 0, 240), Math.max(200, rightEdge - leftEdge));
         var top = rect.bottom + 4;
-        var spaceBelow = vh - top - 8;
+        var bottomEdge = frame && frame.bottom ? Math.min(vh - 8, frame.bottom - 8) : vh - 8;
+        var spaceBelow = bottomEdge - top;
         var maxHeight = Math.min(280, Math.max(88, spaceBelow));
         if (spaceBelow < 88 && rect.top > vh / 2) {
             maxHeight = Math.min(280, Math.max(88, rect.top - 12));
             top = Math.max(8, rect.top - maxHeight - 4);
         }
-        panel.style.left = Math.min(Math.max(8, rect.left), Math.max(8, vw - width - 8)) + "px";
+        panel.style.left = Math.min(Math.max(leftEdge, rect.left), Math.max(leftEdge, rightEdge - width)) + "px";
         panel.style.top = top + "px";
-        panel.style.minWidth = width + "px"; panel.style.maxWidth = Math.max(240, vw - 16) + "px";
+        panel.style.minWidth = width + "px";
+        panel.style.maxWidth = Math.max(200, rightEdge - leftEdge) + "px";
         panel.style.maxHeight = maxHeight + "px";
     }
 
@@ -183,6 +191,9 @@
     }
 
     function render(snapshot, data) {
+        // A swap can replace the form under a live panel; re-home it before
+        // the rows are measured.
+        ensurePanel(snapshot.input);
         var scope = accountLabel();
         var header = '';
         if (scope) {
@@ -215,18 +226,9 @@
             secondary.appendChild(badge);
             node.appendChild(primary);
             node.appendChild(secondary);
-            // #3818 — a finger tap must land on the row and stop there. The
-            // row is a 44px touch target with its own pointer events so the
-            // composer underneath can never receive the same press.
-            node.style.minHeight = "44px";
-            node.style.boxSizing = "border-box";
-            node.style.display = "flex";
-            node.style.flexDirection = "column";
-            node.style.justifyContent = "center";
-            node.style.pointerEvents = "auto";
-            node.style.touchAction = "manipulation";
-            // Pointer Events plus a mousedown fallback; the short guard in
-            // pressRow stops the compatibility press from picking twice.
+            // #3818 — 44px row + pointer behaviour come from 09_recipients.css,
+            // so the touch target is real before JS runs. Pointer Events with
+            // a mousedown fallback; the guard in pressRow stops a double pick.
             ["pointerdown", "mousedown"].forEach(function (type) {
                 node.addEventListener(type, function (event) { pressRow(event, index); });
             });
@@ -419,14 +421,15 @@
         var modal = document.getElementById("compose-modal");
         if (modal && modal.dataset.suggestCloseBound !== "1") {
             modal.dataset.suggestCloseBound = "1";
-            // Minimizing or discarding closes the dialog; a list floating over
-            // the page would otherwise outlive the field it belongs to.
+            // Minimizing/discarding closes the dialog; the list must not outlive it.
             modal.addEventListener("close", function () { close(); });
         }
         if (!dismissBound) {
             dismissBound = true;
-            // A tap anywhere outside the list dismisses it; Escape closes it
-            // even when focus has moved away from the recipient field.
+            // An outside tap dismisses; Escape closes even after focus moved.
+            // A new press also releases the post-pick guard so the next tap
+            // (Send) is never swallowed.
+            document.addEventListener("pointerdown", releaseClickGuard, true);
             document.addEventListener("pointerdown", onOutsidePress, true);
             document.addEventListener("mousedown", onOutsidePress, true);
             document.addEventListener("keydown", onEscape, true);
@@ -439,11 +442,8 @@
     }
 
     window.GBMailRecipientSuggest = { init: init, close: close, selfTest: function () { return true; } };
-
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", init);
-    } else {
-        init();
-    }
+    } else init();
     document.addEventListener("htmx:afterSwap", init);
 })();

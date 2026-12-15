@@ -7,15 +7,20 @@
  *
  * The shipped palette modules run in a Node vm (no server, no browser, no
  * cargo). The fixture mirrors the serialized `/api/apps/catalog` shape: only
- * reviewed navigation rows carry `navigation: true` and a `deep_link` template,
- * while write verbs keep their template private and stay in Chat review.
+ * reviewed navigation rows carry `navigation: true` and are opened; a write
+ * verb may declare a destination template but `navigation: false` keeps it in
+ * Chat review.
  *
  * Contract:
  *   - Enter on a navigation row asks for its required key once and calls the
  *     deep-link launcher with that value;
- *   - no Chat send happens and the composer is left untouched;
- *   - cancelling the required value opens nothing and sends nothing;
- *   - a write verb (no navigation intent) still goes to Chat review.
+ *   - no Chat send happens and the composer (empty or holding a draft) is left
+ *     untouched;
+ *   - cancelling or leaving the required value blank opens nothing and sends
+ *     nothing;
+ *   - a write verb (no navigation intent) still goes to Chat review, even when
+ *     it declares a destination template;
+ *   - a template naming a different app is a no-op, never a Chat draft.
  *
  * Run: node botui/ui/suite/tests/issue_3785_palette_office_open_offline.js
  */
@@ -35,8 +40,10 @@ function check(condition, label, detail) {
   console.error("FAIL:", label, detail == null ? "" : JSON.stringify(detail));
 }
 
-// The serialized catalog of this build after #3785. docs.delete deliberately
-// declares no navigation intent: a write must never be opened by the palette.
+// The serialized catalog of this build after #3785. docs.delete keeps its
+// destination template but declares navigation false: a write verb must never
+// be opened by the palette. docs.misdirected names another app on purpose: a
+// template that does not match the row's app is not trusted.
 function officeCatalog() {
   return [
     {
@@ -51,7 +58,14 @@ function officeCatalog() {
         {
           name: "docs.delete", label: "Delete document",
           summary: "Delete a document. Confirm first.",
-          derived: false, navigation: false, deep_link: null,
+          derived: false, navigation: false,
+          deep_link: "app://docs?file={file_id}",
+        },
+        {
+          name: "docs.misdirected", label: "Misdirected open",
+          summary: "A navigation template that names another app.",
+          derived: false, navigation: true,
+          deep_link: "app://sheet?id={id}",
         },
       ],
     },
@@ -136,6 +150,37 @@ function select(fixture, query) {
     check(f.deepLinks.length === 0, "cancelling opens no document", f.deepLinks);
     check(f.chatSends.length === 0, "cancelling issues no Chat send", f.chatSends);
     check(f.chatInput.value === "", "cancelling leaves the composer untouched",
+      f.chatInput.value);
+  }
+
+  // A blank required value is a cancel: nothing opens, nothing is drafted.
+  {
+    const f = create({ promptValue: "   " });
+    select(f, "Open document");
+    check(f.deepLinks.length === 0, "a blank required value opens no document", f.deepLinks);
+    check(f.chatSends.length === 0, "a blank required value issues no Chat send", f.chatSends);
+    check(f.chatInput.value === "", "a blank required value leaves the composer untouched",
+      f.chatInput.value);
+  }
+
+  // An existing unsent draft is never replaced by a navigation row.
+  ["Open document", "Open spreadsheet"].forEach(function (label) {
+    const f = create({ promptValue: "qa-42" });
+    f.chatInput.value = "unsent draft";
+    select(f, label);
+    check(f.chatSends.length === 0, label + " issues no Chat send over a draft", f.chatSends);
+    check(f.chatInput.value === "unsent draft",
+      label + " keeps the existing Chat draft", f.chatInput.value);
+    check(f.deepLinks.length === 1, label + " still opens the target app", f.deepLinks);
+  });
+
+  // A template that names another app is not trusted: no window, no draft.
+  {
+    const f = create({ promptValue: "qa-42" });
+    select(f, "Misdirected open");
+    check(f.deepLinks.length === 0, "a mismatched target app opens nothing", f.deepLinks);
+    check(f.chatSends.length === 0, "a mismatched target app issues no Chat send", f.chatSends);
+    check(f.chatInput.value === "", "a mismatched target app leaves the composer untouched",
       f.chatInput.value);
   }
 

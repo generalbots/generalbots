@@ -59,9 +59,10 @@
     if (label) return label;
     var entry = registryEntry(commandId);
     if (entry && entry.labelKey) {
+      var fallback = entry.fallback || entry.labelKey;
       return typeof window.gbT === "function"
-        ? window.gbT(entry.labelKey, entry.labelKey)
-        : entry.labelKey;
+        ? window.gbT(entry.labelKey, fallback)
+        : fallback;
     }
     var title = node.getAttribute("title");
     if (title) return String(title).replace(/\s*\([^)]*\)\s*$/, "");

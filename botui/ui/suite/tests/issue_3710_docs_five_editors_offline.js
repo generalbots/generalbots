@@ -10,10 +10,11 @@
  * only from the revision the client based on; the negative control proves the
  * unconditional autosave loses an earlier editor.
  *
- * Known server gap, reported but not simulated away: POST /api/docs/autosave
- * has no base_version/If-Match, so the live server still accepts a stale
- * whole-document body. The guard detects that from previous_version on the
- * reply and keeps the draft, but cannot make the server refuse the write.
+ * The live server now implements the same precondition (#3710): a stale
+ * `expected_version` is refused with `409 doc_save_version_conflict` carrying
+ * `current_version`/`current_content`. This harness drives the shipped client
+ * against the deterministic model; the server contract is asserted by
+ * `issue_3710_docs_autosave_conditional_offline.js`.
  *
  * Run: node botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
  */
@@ -297,7 +298,9 @@ async function main() {
 
     const rust = read(RUST);
     const start = rust.indexOf("pub struct DocsSaveRequest");
-    const request = rust.slice(start, rust.indexOf("}", start));
+    // Stop at the closing brace on its own line: the doc comments mention
+    // `{id, content}`, and a bare `indexOf("}")` stopped inside that example.
+    const request = rust.slice(start, rust.indexOf("\n}", start));
     const conditional = /base_version|expected_version|If-Match/.test(request);
     if (conditional) {
       note("SERVER GAP CLOSED: DocsSaveRequest carries a version precondition");

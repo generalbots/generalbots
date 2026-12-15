@@ -9,10 +9,11 @@
  * both sides changed is never silently chosen: both revisions are kept in the
  * body and listed for recovery.
  *
- * The server gap is explicit: POST /api/docs/autosave ignores `expected_version`
- * today, so the guard also inspects `previous_version` on the reply. A real
- * conditional write (409) is handled and retried; without it the affected
- * block is reported as a conflict instead of pretending the save was clean.
+ * A save now carries the base revision as `expected_version`. The server
+ * refuses a stale one with `409 doc_save_version_conflict` naming
+ * `current_version`/`current_content`; the guard merges that body and retries
+ * from the current version. `previous_version` on a success reply is still
+ * inspected, for a server that predates the precondition.
  */
 (function (window) {
   var NS = (window.DocsConflictGuard = window.DocsConflictGuard || {});

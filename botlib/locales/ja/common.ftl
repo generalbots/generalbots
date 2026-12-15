@@ -385,6 +385,9 @@ gb-state-empty-desc = 表示できる内容はまだありません。
 gb-state-error-title = この内容を読み込めませんでした
 gb-state-error-desc = リクエストに失敗しました。接続を確認して、もう一度お試しください。
 gb-state-retry = 再試行
+gb-state-filtered-title = 一致する結果がありません
+gb-state-filtered-desc = 現在のフィルターに一致する結果はありません。
+gb-state-clear-filters = フィルターをクリア
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 app-not-installed = That app is not installed.

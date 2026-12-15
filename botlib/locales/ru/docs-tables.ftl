@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = Таблица{$n}
 docs-tables-a11y-none = В настоящем документе нет таблиц
 docs-tables-shortcut = Нажмите Ctrl+Alt+T для инструментов для открытия стола
 docs-tables-toolbar-hint = Редактирование таблицы — выбранные ячейки или место курсора
+
+docs-table-insert-title = Вставить таблицу
+docs-table-rows = Строки
+docs-table-columns = Столбцы
+docs-table-bounds = Строки тела 1–12 (строка заголовка добавляется автоматически) · Столбцы 1–8
+docs-table-error-required = Введите целое число строк и столбцов.
+docs-table-error-both = Строки должны быть от 1 до 12, а столбцы — от 1 до 8, целыми числами.
+docs-table-error-rows = Строки должны быть целым числом от 1 до 12.
+docs-table-error-columns = Столбцы должны быть целым числом от 1 до 8.
+docs-table-insert = Вставить
+docs-table-header-numbered = Заголовок {$number}

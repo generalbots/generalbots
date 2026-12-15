@@ -11,7 +11,11 @@
  *   - typing the replacement before or after Find has identical results;
  *   - every action re-reads both inputs and re-scans the current text;
  *   - only spans produced by the current query are edited, with Unicode
- *     letter/number/mark boundaries and the documented hyphen rule;
+ *     letter/number/mark boundaries and the documented hyphen rule
+ *     (EU-West is one word, so whole-word EU matches only the standalone EU);
+ *   - preview rows match the changed spans and the Replace all status reports
+ *     exactly the spans rewritten, including no-op matches already equal to
+ *     the replacement; a second pass reports no matches and writes nothing;
  *   - a late click on a stale preview cannot write the old target or the old
  *     replacement, and a changed source invalidates that target;
  *   - notes and table cells share the same span list, and undo/redo is one step.
@@ -84,6 +88,7 @@ function replaceOne(index) {
 }
 function replaceAll() { h.byKey("slides-outline-fr-all").click(); }
 function textOf(d) { return d.thumb.querySelector("p").textContent; }
+function statusText() { return doc.getElementById("slides-tools-status").textContent; }
 
 test("[RUNTIME] #3781 replacement typed after Find is used by Replace", function () {
   h.resetUndo();
@@ -123,6 +128,72 @@ test("[RUNTIME] #3781 Replace all is independent of typing order", function () {
   openFind("EU", "NEW", false, true);
   replaceAll();
   equal(textOf(d), "NEW EU-West", "same result with NEW typed before Find");
+});
+
+test("[RUNTIME] #3781 whole-word count equals the changed span on EU EU-West", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU EU-West", id: "x0" }]);
+  openFind("EU", "", false, true);
+  equal(matches().length, 1, "one preview row for the standalone EU");
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW EU-West", "hyphen keeps EU-West as one word");
+  assert(statusText().indexOf("Replaced 1 item(s)") >= 0,
+    "status must report the one rewritten span, got: " + statusText());
+  replaceAll();
+  equal(textOf(d), "NEW EU-West", "a second pass writes nothing");
+  assert(statusText().indexOf("No matches to replace") >= 0,
+    "a second pass reports no matches, got: " + statusText());
+});
+
+test("[RUNTIME] #3781 substring rule changes both EU spans and reports 2", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU EU-West", id: "x0" }]);
+  openFind("EU", "", false, false);
+  equal(matches().length, 2, "without whole words both EU occurrences preview");
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW NEW-West", "both spans change under the substring rule");
+  assert(statusText().indexOf("Replaced 2 item(s)") >= 0,
+    "status matches the two rewritten spans, got: " + statusText());
+  replaceAll();
+  equal(textOf(d), "NEW NEW-West", "a second pass writes nothing");
+});
+
+test("[RUNTIME] #3781 count ignores matches already equal to the replacement", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU eu", id: "x0" }]);
+  openFind("eu", "", false, true);
+  equal(matches().length, 2, "case-insensitive query previews both spellings");
+  setReplace("EU");
+  replaceAll();
+  equal(textOf(d), "EU EU", "only the lower-case match needs rewriting");
+  assert(statusText().indexOf("Replaced 1 item(s)") >= 0,
+    "one actual replacement must not be counted as two, got: " + statusText());
+});
+
+test("[RUNTIME] #3781 hyphen rule applies to notes and table cells", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([
+    { type: "text", text: "EU body", id: "x0" },
+    { type: "table", text: "EU EU-West", id: "tab0" }
+  ]);
+  h.O.save("notes", { "0": [{ id: "n1", text: "EU EU-West" }] });
+  openFind("EU", "", false, true);
+  equal(matches().length, 3, "body, table cell and note each preview one span");
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW body", "text element");
+  equal(d.thumb.querySelector("td").textContent, "NEW EU-West", "table cell keeps EU-West");
+  equal(h.O.load("notes", {})["0"][0].text, "NEW EU-West", "note keeps EU-West");
+  assert(statusText().indexOf("Replaced 3 item(s)") >= 0,
+    "one replacement per logical field, got: " + statusText());
+  replaceAll();
+  equal(h.O.load("notes", {})["0"][0].text, "NEW EU-West", "second pass leaves notes intact");
 });
 
 test("[RUNTIME] #3781 IVA inside IVAÇÃO remains intact", function () {

@@ -30,6 +30,7 @@
     if (collabLoading) return collabLoading;
     var files = [
       "/suite/js/collab-a11y.js",
+      "/suite/js/collab-audience.js",
       "/suite/js/collab-comments/01_helpers.js",
       "/suite/js/collab-comments/02_data.js",
       "/suite/js/collab-comments/99_panel.js",

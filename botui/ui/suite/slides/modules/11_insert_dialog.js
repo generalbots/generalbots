@@ -28,6 +28,7 @@ SlidesInsertHub.open = function (opener) {
   this.optionCache = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
+  this.cancelDriveResolve();
   var host = document.getElementById("slides-modal-container") || document.body;
   this.dialog = this.build();
   host.appendChild(this.dialog);
@@ -48,6 +49,7 @@ SlidesInsertHub.close = function () {
   this.optionCache = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
+  this.cancelDriveResolve();
 };
 
 SlidesInsertHub.build = function () {
@@ -220,7 +222,12 @@ SlidesInsertHub.renderGrid = function () {
     card.addEventListener("dblclick", function () { self.select(item.id); self.doInsert(); });
     card.addEventListener("dragstart", function (event) {
       event.dataTransfer.setData("application/x-slides-insert", item.id);
+      // Browsers that strip custom MIME types still expose text/plain, and a
+      // synthetic drop may not expose either; remember the payload so the
+      // canvas drop handler can complete the insert.
+      try { event.dataTransfer.setData("text/plain", "slides-insert:" + item.id); } catch (e) {   }
       event.dataTransfer.effectAllowed = "copy";
+      self.rememberDrag({ kind: "insert", id: item.id });
     });
     card.addEventListener("keydown", function (event) { self.onCardKey(event, card); });
     self.grid.appendChild(card);
@@ -273,6 +280,23 @@ SlidesInsertHub.renderPreview = function (item) {
     } else {
       stage.appendChild(this.previewGlyph(item, "sl-insert-preview-icon"));
     }
+  } else if (item.kind === "video") {
+    var videoSrc = this.stagedSrc(item);
+    if (videoSrc && this.supportedVideo(videoSrc)) {
+      var video = this.el("video", "sl-insert-preview-video");
+      video.src = videoSrc;
+      video.controls = true;
+      video.muted = true;
+      video.preload = "metadata";
+      video.setAttribute("playsinline", "playsinline");
+      stage.appendChild(video);
+    } else {
+      stage.appendChild(this.previewGlyph(item, "sl-insert-preview-icon"));
+      if (videoSrc) {
+        stage.appendChild(this.el("span", "sl-insert-preview-caption",
+          siT("slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV.")));
+      }
+    }
   } else if (item.kind === "layout") {
     var mini = this.el("div", "sl-insert-mini-layout sl-insert-mini-" + item.layout);
     ["sl-insert-mini-a", "sl-insert-mini-b", "sl-insert-mini-c"].forEach(function (c) {
@@ -318,7 +342,15 @@ SlidesInsertHub.optionValue = function (name) {
 SlidesInsertHub.renderOptions = function (item) {
   var self = this;
   this.options.textContent = "";
-  var list = item.options || [];
+  // #3810 — only the chosen source is on screen: a Drive card has no image URL
+  // field, a link card has no Drive path or local file input.
+  var list = (item.options || []).filter(function (option) {
+    if (!item.mediaSource) return true;
+    if (option.type === "drive") return item.mediaSource === "drive";
+    if (option.type === "file") return item.mediaSource === "file";
+    if (option.name === "url") return item.mediaSource === "url";
+    return true;
+  });
   list.forEach(function (option) {
     var wrap = self.el("label", "sl-insert-field");
     wrap.appendChild(self.el("span", "sl-insert-field-label", siT(option.key, option.fallback)));
@@ -352,7 +384,14 @@ SlidesInsertHub.renderOptions = function (item) {
     if (option.type === "file") {
       field.addEventListener("change", function () {
         var file = field.files && field.files[0];
-        if (!file) return;
+        if (!file) {
+          // A cancelled pick clears the previous local image instead of
+          // leaving it staged behind an empty file input.
+          self.stageSource("file", "");
+          self.renderPreview(item);
+          self.syncInsertState(item);
+          return;
+        }
         self.stageSource("file", "");
         if (file.size > 1024 * 1024) {
           self.setStatus(siT("slides-insert-file-too-large", "Images larger than 1 MB cannot be inserted offline."));
@@ -374,15 +413,16 @@ SlidesInsertHub.renderOptions = function (item) {
     } else {
       field.addEventListener("input", function () {
         if (option.type === "drive") {
-          self.stageSource("drive", "");
-          self.renderPreview(item);
-          self.syncInsertState(item);
+          self.beginDrivePick(item, field.value);
           return;
         }
         if (option.name === "url" || option.name === "src") {
           self.stageSource("url", field.value);
           self.renderPreview(item);
           self.syncInsertState(item);
+          if (item.kind === "video" && field.value.trim() && !self.supportedVideo(field.value)) {
+            self.setStatus(siT("slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV."));
+          }
         }
       });
     }
@@ -392,18 +432,7 @@ SlidesInsertHub.renderOptions = function (item) {
       var resolve = self.el("button", "sl-insert-resolve", siT("slides-insert-resolve-drive", "Attach Drive file"));
       resolve.type = "button";
       resolve.addEventListener("click", function () {
-        var generation = self.mediaGeneration;
-        SlidesInsertPlace.resolveDrive(field.value).then(function (url) {
-          if (generation !== self.mediaGeneration || !self.dialog || self.selectedId !== item.id) return;
-          if (!url) throw new Error("missing link");
-          self.stageSource("drive", url);
-          self.renderPreview(item);
-          self.syncInsertState(item);
-          self.setStatus(siT("slides-insert-drive-attached", "Drive file attached."));
-        }).catch(function () {
-          if (generation !== self.mediaGeneration || !self.dialog) return;
-          self.setStatus(siT("slides-insert-drive-link-failed", "Could not create a Drive link for this file."));
-        });
+        self.beginDrivePick(item, field.value);
       });
       self.options.appendChild(resolve);
     }

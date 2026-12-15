@@ -111,6 +111,36 @@ function makeGrid(D, ranges) {
   return grid;
 }
 
+function makeWindowHost(doc) {
+  var body = doc.createElement("div");
+  body.id = "window-body-sheet-1";
+  body.dataset.windowId = "sheet-1";
+  body.isConnected = true;
+  doc.body.appendChild(body);
+  var host = doc.createElement("div");
+  host.id = "sheet-content";
+  body.appendChild(host);
+  body._map["#sheet-content"] = host;
+  doc.activeElement = body;
+  return { body: body, host: host };
+}
+
+function activate(ctx, body, grid, sheetId) {
+  var inst = {
+    windowId: "sheet-1",
+    body: body,
+    sheetId: sheetId,
+    loadedSheet: null,
+    worksheetIndex: 0,
+    grid: grid,
+  };
+  grid.instance = inst;
+  ctx.__SHEET_INSTANCES__["sheet-1"] = inst;
+  ctx.__SHEET_ACTIVE_WINDOW_ID__ = "sheet-1";
+  ctx.SheetVirtualGrid = grid;
+  return inst;
+}
+
 function loadPipeline(doc) {
   var sandbox = makeSandbox(doc);
   load("sheet/js/constants/01_constants.js", sandbox);
@@ -253,31 +283,11 @@ test("a first-viewport reply that arrives after /load never overwrites the workb
   var ctx = sandbox.context;
   var D = ctx.SheetDefaults;
 
-  var body = doc.createElement("div");
-  body.id = "window-body-sheet-1";
-  body.dataset.windowId = "sheet-1";
-  body.isConnected = true;
-  doc.body.appendChild(body);
-  var host = doc.createElement("div");
-  host.id = "sheet-content";
-  body.appendChild(host);
-  body._map["#sheet-content"] = host;
-  doc.activeElement = body;
+  var mounted = makeWindowHost(doc);
 
   var ranges = { rows: { start: 0 }, cols: { start: 0 } };
   var grid = makeGrid(D, ranges);
-  var inst = {
-    windowId: "sheet-1",
-    body: body,
-    sheetId: "race-sheet",
-    loadedSheet: null,
-    worksheetIndex: 0,
-    grid: grid,
-  };
-  grid.instance = inst;
-  ctx.__SHEET_INSTANCES__["sheet-1"] = inst;
-  ctx.__SHEET_ACTIVE_WINDOW_ID__ = "sheet-1";
-  ctx.SheetVirtualGrid = grid;
+  var inst = activate(ctx, mounted.body, grid, "race-sheet");
 
   var pendingWindow = null;
   ctx.sessionStorage = { getItem: function () { return null; }, setItem: function () {} };
@@ -318,8 +328,8 @@ test("a bounded preview remounts a grid detached by the loading placeholder", fu
   var ctx = sandbox.context;
   var D = ctx.SheetDefaults;
 
-  var host = doc.createElement("div");
-  host.id = "sheet-content";
+  var mounted = makeWindowHost(doc);
+  var host = mounted.host;
   host.innerHTML = '<div>Loading...</div>';
   var ranges = { rows: { start: 0 }, cols: { start: 0 } };
   var grid = makeGrid(D, ranges);
@@ -327,17 +337,7 @@ test("a bounded preview remounts a grid detached by the loading placeholder", fu
   grid.root = {};
   grid.root.parentNode = null;
   grid.host = host;
-  var inst = {
-    windowId: "sheet-1",
-    sheetId: "reattach",
-    loadedSheet: null,
-    worksheetIndex: 0,
-    grid: grid,
-  };
-  grid.instance = inst;
-  ctx.__SHEET_INSTANCES__["sheet-1"] = inst;
-  ctx.__SHEET_ACTIVE_WINDOW_ID__ = "sheet-1";
-  ctx.SheetVirtualGrid = grid;
+  var inst = activate(ctx, mounted.body, grid, "reattach");
   ctx.fetch = function () {
     return Promise.resolve(jsonResponse({
       id: "reattach",
@@ -369,31 +369,13 @@ test("loadSheet paints /window before the deferred whole-workbook read resolves"
   var ctx = sandbox.context;
   var D = ctx.SheetDefaults;
 
-  var body = doc.createElement("div");
-  body.id = "window-body-sheet-1";
-  body.dataset.windowId = "sheet-1";
-  body.isConnected = true;
-  doc.body.appendChild(body);
-  var host = doc.createElement("div");
-  host.id = "sheet-content";
-  body.appendChild(host);
-  body._map["#sheet-content"] = host;
-  doc.activeElement = body;
+  var mounted = makeWindowHost(doc);
+  var body = mounted.body;
+  var host = mounted.host;
 
   var ranges = { rows: { start: 0 }, cols: { start: 0 } };
   var grid = makeGrid(D, ranges);
-  var inst = {
-    windowId: "sheet-1",
-    body: body,
-    sheetId: "big-workbook",
-    loadedSheet: null,
-    worksheetIndex: 0,
-    grid: grid,
-  };
-  grid.instance = inst;
-  ctx.__SHEET_INSTANCES__["sheet-1"] = inst;
-  ctx.__SHEET_ACTIVE_WINDOW_ID__ = "sheet-1";
-  ctx.SheetVirtualGrid = grid;
+  var inst = activate(ctx, body, grid, "big-workbook");
 
   var pendingWindow = null;
   var pendingLoad = null;

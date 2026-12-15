@@ -94,9 +94,34 @@
             menu.style.touchAction = "manipulation";
             menu.style.overscrollBehavior = "contain";
             menu.style.boxSizing = "border-box";
+            menu.addEventListener("keydown", onMenuKeydown);
         }
         if (menu.parentNode !== owner) owner.appendChild(menu);
         return menu;
+    }
+
+    function enabledOptions() {
+        return Array.prototype.filter.call(menu ? menu.children : [], function (node) {
+            return node.tagName === "BUTTON" && !node.disabled;
+        });
+    }
+
+    /* role="menu" is a keyboard widget: Arrows move between enabled choices,
+     * Home/End jump to the edges, and the disabled source field is skipped. */
+    function onMenuKeydown(event) {
+        if (!context || !menu) return;
+        var items = enabledOptions();
+        if (!items.length) return;
+        var index = items.indexOf(event.target);
+        var next = null;
+        if (event.key === "ArrowDown") next = items[(index + 1) % items.length];
+        else if (event.key === "ArrowUp") next = items[(index - 1 + items.length) % items.length];
+        else if (event.key === "Home") next = items[0];
+        else if (event.key === "End") next = items[items.length - 1];
+        if (!next) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof next.focus === "function") next.focus();
     }
 
     function option(target) {

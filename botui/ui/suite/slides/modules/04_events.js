@@ -275,59 +275,8 @@ document.addEventListener("click", function (e) {
   }
 });
 
-function deletePresentation(id) {
-  if (!id) return;
-  var question = window.gbT ? window.gbT("slides-delete-confirm", "Delete this presentation?") : "Delete this presentation?";
-  var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
-    ? window.GBModal.confirm(question, { destructive: true })
-    : Promise.resolve(false);
-  asked.then(function (confirmed) {
-    if (confirmed) deletePresentationConfirmed(id);
-  });
-  return asked;
-}
-
-function deletePresentationConfirmed(id) {
-  fetch("/api/slides/delete", {
-    method: "POST",
-    headers: Object.assign(
-      { "Content-Type": "application/json" },
-      (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
-        ? window.GBSidebarConvos.authHeaders()
-        : {}
-    ),
-    body: JSON.stringify({ id: id }),
-  })
-    .then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    })
-    .then(function () {
-      var scope = document.querySelector('[id^="window-body-slides"]') || document;
-      var list = scope.querySelector("#sidebar-files");
-      if (window.htmx && list) {
-        htmx.ajax("GET", "/suite/slides/fragments/presentation-list", {
-          target: list,
-          swap: "innerHTML",
-        });
-      }
-      if (window.__SLIDES_PRESENTATION_ID === id) {
-        window.__SLIDES_PRESENTATION_ID = null;
-      }
-      var status = scope.querySelector("#saveStatus");
-      if (status) status.textContent = (window.gbT ? window.gbT("slides-deleted", "Presentation deleted") : "Presentation deleted");
-    })
-    .catch(function (err) {
-      var scope = document.querySelector('[id^="window-body-slides"]') || document;
-      var status = scope.querySelector("#saveStatus");
-      if (status) {
-        status.textContent = window.gbT
-          ? window.gbT("slides-delete-failed", "Delete failed: {error}", { error: err.message })
-          : "Delete failed: " + err.message;
-      }
-    });
-}
-window.deletePresentation = deletePresentation;
+// #3799 — presentation deletion lives in 04a_delete_presentation.js and opens
+// the named Office task dialog instead of a generic confirm.
 
 function initSidebar() {
   var saved = null;

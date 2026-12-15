@@ -214,6 +214,9 @@
       cancel(gesture);
       reset();
     }
+    // Lost capture means this list will not see that pointer's up event, so
+    // drop it here; a stale id would make every later gesture look multitouch.
+    release(event.pointerId);
   }
 
   function bindRows() {

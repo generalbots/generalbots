@@ -253,18 +253,22 @@ check('Project maps every allowed extension to a format',
 check('Project dispatches MPP through the importer',
   /ImportFormat::MsProjectMpp => self\.import_ms_project_mpp/.test(projectDispatch));
 
-// #3698 ships `MPP_UNSUPPORTED_MESSAGE` — the guard must be the shipped
-// constant and must return before any Project is built or persisted.
+// #3699 — a real reader replaced the #3698 no-op. MPP14 is parsed; the guard
+// still refuses before any Project is built or persisted for every input the
+// decoder cannot read (legacy generations, encryption, damaged containers).
 const mppStart = projectMpp.indexOf('pub(super) fn import_ms_project_mpp');
 const mppEnd = projectMpp.indexOf('pub(super) fn import_json', mppStart);
 const mppGuard = mppStart >= 0 && mppEnd > mppStart ? projectMpp.slice(mppStart, mppEnd) : '';
 const mppMessage = (projectMpp.match(/MPP_UNSUPPORTED_MESSAGE: &str = "([^"]+)"/) || [])[1] || '';
-check('Project MPP guard returns the shipped MPP_UNSUPPORTED_MESSAGE',
-  /Err\(MPP_UNSUPPORTED_MESSAGE\.to_string\(\)\)/.test(mppGuard),
-  'the .mpp importer no longer returns the shipped unsupported guard');
-check('Project MPP guard consumes the reader without parsing it',
-  /fn import_ms_project_mpp<R: Read>\(\s*&self,\s*_reader: R,\s*_options: &ImportOptions,/.test(mppGuard),
-  'the .mpp importer signature changed; check it still never reads the bytes');
+check('Project MPP reader validates and decodes the binary container',
+  /alterion_mpp_parser::read_from/.test(mppGuard) &&
+  /CFB_SIGNATURE/.test(mppGuard) &&
+  /mpp_plan::plan_to_import_result/.test(mppGuard),
+  'the .mpp importer no longer calls the binary reader');
+check('Project MPP reader consumes the upload bytes and names older generations',
+  /fn import_ms_project_mpp<R: Read>\(\s*&self,\s*mut reader: R,\s*options: &ImportOptions,/.test(mppGuard) &&
+  /UnsupportedGeneration \{ found \}/.test(mppGuard),
+  'the .mpp importer signature changed; check it still reads the bytes and names legacy files');
 check('Project MPP guard never builds or persists a Project',
   !/\bProject\s*\{/.test(mppGuard) && !/import_data/.test(mppGuard),
   'the .mpp guard must refuse before any project row is created');
@@ -428,22 +432,20 @@ const ROWS = [
 const COLS = ['drive', 'mail', 'docs', 'sheets', 'slides', 'project'];
 
 // A format is `U` when the upload policy admits it but the shipped importer
-// explicitly refuses it. `.mpp` is the real case (#3698): the guard returns
-// MPP_UNSUPPORTED_MESSAGE before any project is created. The expected side is
-// a snapshot; the actual side is read from the guard, so drift fails here.
+// refuses the whole extension. `.mpp` left this set in #3699: MPP14 imports and
+// only individual older/encrypted/damaged files are refused, which is a
+// per-file outcome, not a format-level no-op.
 const EXPECTED_UNSUPPORTED = {
   docs: [],
   sheets: [],
   slides: [],
-  project: ['mpp'],
+  project: [],
 };
 const actualUnsupported = {
   docs: setOf([]),
   sheets: setOf([]),
   slides: setOf([]),
-  project: setOf(
-    /Err\(MPP_UNSUPPORTED_MESSAGE\.to_string\(\)\)/.test(mppGuard) ? ['mpp'] : []
-  ),
+  project: setOf([]),
 };
 const expectedUnsupported = {
   docs: setOf(EXPECTED_UNSUPPORTED.docs),
@@ -533,9 +535,12 @@ console.log('');
 
 console.log('Unsupported by the importer (honest disclosure)');
 console.log('  - Project .mpp: the upload policy accepts it (' + loc(POLICY, 'static PROJECT_IMPORT_LIMITS') +
-  ') but the guard returns the shipped MPP_UNSUPPORTED_MESSAGE (' + loc(PROJECT_MPP, 'MPP_UNSUPPORTED_MESSAGE') +
-  ') before reading the bytes, so no project is created. The matrix marks it U, never Y.');
-console.log('    The message gives the supported alternative: File > Save As > XML (' +
+  ') and the importer reads MPP14 (Project 2010 and later) through a real decoder (' +
+  loc(PROJECT_MPP, 'alterion_mpp_parser::read_from') + '). Older generations, password-protected ' +
+  'files and damaged containers are refused per file with MPP_UNSUPPORTED_MESSAGE (' +
+  loc(PROJECT_MPP, 'MPP_UNSUPPORTED_MESSAGE') + ') before any project is created, so the matrix marks ' +
+  'the extension Y and the version outcome is disclosed at import time.');
+console.log('    The refusal gives the supported alternative: File > Save As > XML (' +
   loc(PROJECT_MPP, 'File > Save As > XML') + ').');
 console.log('  - Every other Y above is backed by the importer dispatch arm for that exact extension.');
 console.log('');
@@ -562,8 +567,8 @@ console.log('  - Slides import accepts .md/.json (' + loc(POLICY, 'static SLIDES
   '); only .pptx reaches Slides through Explorer.');
 console.log('  - .odp is accepted by Drive and refused by every importer; Slides has no odp arm (' +
   loc(SLIDES_IMPORT, 'let slides = match ext.as_str()') + '). .odp has no open-with route either.');
-console.log('  - .mpp is accepted by Project but the importer refuses it as unsupported (see above, cell U); ' +
-  'the .mpp guard never parses the file and no project is created.');
+console.log('  - .mpp is accepted by Project and read for MPP14; older generations are refused per file ' +
+  '(see above). The guard still never creates a project from a file it cannot decode.');
 console.log('  - .tsv is accepted only by Sheets; Drive and Project refuse it, and Explorer has no open route.');
 console.log('');
 

@@ -131,13 +131,22 @@
         if (typeof refreshDocsShareState === "function") refreshDocsShareState();
         var stats = document.getElementById("doc-stats");
         if (stats) {
-          var text = String(doc.content || "").replace(/<[^>]*>/g, " ");
-          var words = text.trim().split(/\s+/).filter(Boolean).length;
-          stats.textContent = docsT(
-            "docs-word-count",
-            words + (words === 1 ? " word" : " words"),
-            { count: words },
-          );
+          var modelStats = loaded && virtual && virtual.stats ? virtual.stats(loaded) : null;
+          if (modelStats) {
+            stats.textContent = docsT(
+              "docs-word-count",
+              modelStats.words + (modelStats.words === 1 ? " word" : " words"),
+              { count: modelStats.words },
+            );
+          } else {
+            var text = String(doc.content || "").replace(/<[^>]*>/g, " ");
+            var words = text.trim().split(/\s+/).filter(Boolean).length;
+            stats.textContent = docsT(
+              "docs-word-count",
+              words + (words === 1 ? " word" : " words"),
+              { count: words },
+            );
+          }
         }
       });
   }

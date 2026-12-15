@@ -356,4 +356,61 @@ test("a snapped window also ends inside the workspace", function () {
   assertInside(el, LIVE_WORKSPACE, "snapped XRM");
 });
 
+/* #3661 live repro: 1363x936 CSS px, Chat already open, XRM, Mail and Docs
+ * opened from Start with these exact rectangles (no manual move or resize).
+ * Every right/bottom edge used to land outside the 1363x936 viewport. */
+var ISSUE_VIEWPORT = { width: 1363, height: 936 };
+var ISSUE_TASKBAR = 29;
+var ISSUE_WINDOWS = [
+  { id: "xrm", title: "XRM", left: 284, top: 150, width: 1240, height: 820 },
+  { id: "mail", title: "Mail", left: 312, top: 178, width: 1280, height: 800 },
+  { id: "docs", title: "Docs", left: 340, top: 206, width: 1180, height: 800 },
+];
+
+test("live repro 1363x936: the issue's XRM, Mail and Docs rectangles end inside the workspace", function () {
+  var wsRect = rectOf(0, 0, ISSUE_VIEWPORT.width, ISSUE_VIEWPORT.height);
+  var env = openWorkspace(ISSUE_VIEWPORT, wsRect, null, true);
+  env.animating = true;
+  maximizeChat(env);
+  var opened = ISSUE_WINDOWS.map(function (spec) {
+    var el = launchFromMenu(env, spec.id, spec.title, {
+      left: spec.left, top: spec.top, width: spec.width, height: spec.height,
+    });
+    return { spec: spec, el: el };
+  });
+  env.animating = false;
+  opened.forEach(function (entry) {
+    var el = entry.el;
+    var spec = entry.spec;
+    var rect = el.getBoundingClientRect();
+    assertInside(el, wsRect, spec.id + " from the #3661 live repro");
+    // Only the origin moves: the requested size still fits the workspace.
+    assert(Math.abs(rect.width - spec.width) <= EPSILON,
+      spec.id + " keeps its width " + spec.width + ", got " + rect.width);
+    assert(Math.abs(rect.height - spec.height) <= EPSILON,
+      spec.id + " keeps its height " + spec.height + ", got " + rect.height);
+    // Title bar, window controls and footer stay reachable: 8px gutter on the
+    // left/right/top, taskbar excluded at the bottom.
+    assert(rect.left >= 8 - EPSILON, spec.id + " title bar starts before the 8px gutter");
+    assert(rect.right <= ISSUE_VIEWPORT.width - 8 + EPSILON,
+      spec.id + " controls pass the right gutter at " + rect.right);
+    assert(rect.top >= 8 - EPSILON, spec.id + " title bar is above the top gutter");
+    assert(rect.bottom <= ISSUE_VIEWPORT.height - ISSUE_TASKBAR - 8 + EPSILON,
+      spec.id + " footer overlaps the taskbar at " + rect.bottom);
+  });
+  // 1363 - 8 - width / 936 - 29 - 16 - height.
+  assertRect(opened[0].el, { left: 115, top: 79, right: 1355, bottom: 899 }, "XRM at 1363x936");
+  assertRect(opened[1].el, { left: 75, top: 99, right: 1355, bottom: 899 }, "Mail at 1363x936");
+  assertRect(opened[2].el, { left: 175, top: 99, right: 1355, bottom: 899 }, "Docs at 1363x936");
+});
+
+test("the clamp keeps an already valid user rectangle", function () {
+  var wsRect = rectOf(0, 0, ISSUE_VIEWPORT.width, ISSUE_VIEWPORT.height);
+  var env = openWorkspace(ISSUE_VIEWPORT, wsRect, null, true);
+  var el = launchFromMenu(env, "xrm", "XRM", { left: 40, top: 50, width: 900, height: 600 });
+  assertRect(el, { left: 40, top: 50, right: 940, bottom: 650, width: 900, height: 600 },
+    "valid user rectangle");
+  assertInside(el, wsRect, "valid user rectangle");
+});
+
 h.finish();

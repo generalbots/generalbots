@@ -68,11 +68,15 @@
 
   window.SlidesPresence = {
     cursor: function (msg) {
+      var A = window.GBCollabAudience;
+      if (A && !A.cursorAllowed(A.current())) { if (msg) removeCursor(msg.user_id); return; }
       if (!msg || !msg.element_id) { if (msg) removeCursor(msg.user_id); return; }
       showCursor(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), msg.element_id, msg.slide_index);
     },
 
     selection: function (msg) {
+      var A = window.GBCollabAudience;
+      if (A && !A.selectionAllowed(A.current())) { if (msg) removeCursor(msg.user_id); return; }
       if (!msg || !msg.data) return;
       const ids = Array.isArray(msg.data.element_ids) ? msg.data.element_ids : [];
       if (!ids.length) { removeCursor(msg.user_id); return; }
@@ -80,6 +84,8 @@
     },
 
     typing: function (msg) {
+      var A = window.GBCollabAudience;
+      if (A && !A.typingAllowed(A.current())) { if (msg) clearTyping(msg.user_id); return; }
       if (!msg || !msg.element_id) return;
       showTyping(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), msg.element_id);
     },
@@ -87,8 +93,10 @@
     clearTyping: clearTyping,
 
     sync: function (users) {
+      const A = window.GBCollabAudience;
+      const safe = A ? A.visibleUsers(A.current(), users || []) : (users || []);
       const prev = new Set(onlineUsers.map(function (u) { return u.user_id; }));
-      onlineUsers = users || [];
+      onlineUsers = safe;
       const active = new Set(onlineUsers.map(function (u) { return u.user_id; }));
       cursors.forEach(function (_, id) { if (!active.has(id)) removeCursor(id); });
       typings.forEach(function (_, id) { if (!active.has(id)) clearTyping(id); });
@@ -107,6 +115,8 @@
     },
 
     follow: function (userId) {
+      const A = window.GBCollabAudience;
+      if (A && !A.followAllowed(A.current())) return;
       const c = cursors.get(userId);
       if (!c) return;
       const reveal = function (remaining) {

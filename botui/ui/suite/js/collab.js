@@ -52,11 +52,23 @@
   var avatar = R.avatar;
   var escapeHtml = R.escapeHtml;
   var renderAvatars = R.renderAvatars;
+  var renderPresenceCount = R.renderPresenceCount;
   var renderTypingIndicator = R.renderTypingIndicator;
   var tr = R.tr;
 
 
   function T(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
+
+  function audienceApi() { return window.GBCollabAudience || null; }
+
+  function audienceInput(opts) {
+    return {
+      classification: opts && (opts.classification || opts.classificationLevel),
+      role: opts && (opts.role || opts.audienceRole),
+      isGuest: !!(opts && opts.isGuest),
+      isAnonymous: !!(opts && opts.isAnonymous)
+    };
+  }
 
 
   function defaultUrl(app, docId) {
@@ -83,6 +95,9 @@
     this.user = readUser();
     this.lastSeq = this.opts.lastSeq || 0;
     this.knownUsers = new Map();
+    this._audienceIds = new Set();
+    this._audience = audienceInput(this.opts);
+    this._audienceCount = 0;
     this.callbacks = {
       onPresence: this.opts.onPresence || function () {},
       onTyping: this.opts.onTyping || function () {},
@@ -96,8 +111,30 @@
     this.typingEl = this.opts.typingEl || document.getElementById("typing-indicator");
   };
 
+  GBCollab.prototype._policy = function () {
+    var A = audienceApi();
+    return A ? A.policy(this._audience || {}) : null;
+  };
+
+  GBCollab.prototype.setAudience = function (input) {
+    var A = audienceApi();
+    this._audience = Object.assign({}, this._audience || {}, input || {});
+    if (A && typeof A.setContext === "function") A.setContext(this._audience);
+    this._audienceIds.clear();
+    if (this.knownUsers) this.knownUsers.clear();
+    this._audienceCount = 0;
+    this._renderPresence();
+    if (this.callbacks && this.callbacks.onPresence) this.callbacks.onPresence([]);
+    return this._policy();
+  };
+
+  GBCollab.prototype.getAudience = function () { return this._policy(); };
+
+  GBCollab.prototype._audienceCountOf = function () { return this._audienceIds.size; };
+
   GBCollab.prototype.connect = function (opts) {
     this._init(opts || this.opts);
+    this.setAudience(this._audience);
     if (!this.app || !this.docId) {
       console.warn("[GBCollab] app and docId required");
       return null;
@@ -150,7 +187,9 @@
       this._stopHeartbeat();
       this.callbacks.onDisconnect();
       this.knownUsers.clear();
-      renderAvatars(this.collaboratorsEl, []);
+      this._audienceIds.clear();
+      this._audienceCount = 0;
+      this._renderPresence();
       if (!this._manualClose) this._scheduleReconnect(ev);
     }.bind(this));
 
@@ -236,16 +275,51 @@
       }.bind(this));
   };
 
+  GBCollab.prototype._visibleUsers = function () {
+    var A = audienceApi();
+    var users = Array.from(this.knownUsers.values());
+    return A ? A.visibleUsers(this._policy(), users, this.user.id) : users;
+  };
+
+  GBCollab.prototype._allows = function (kind) {
+    var A = audienceApi();
+    if (!A) return true;
+    var pol = this._policy();
+    if (kind === "cursor") return A.cursorAllowed(pol);
+    if (kind === "selection") return A.selectionAllowed(pol);
+    if (kind === "typing") return A.typingAllowed(pol);
+    if (kind === "mention") return A.mentionsAllowed(pol);
+    return true;
+  };
+
   GBCollab.prototype._dispatch = function (msg) {
     const t = msg.msg_type;
+    var A = audienceApi();
+    var pol = this._policy();
     if (t === "join" || t === "leave" || t === "presence" || t === "pong") {
       if (msg.user_id && msg.user_id !== this.user.id) {
-        if (t === "leave") this.knownUsers.delete(msg.user_id);
-        else this.knownUsers.set(msg.user_id, msg);
+        if (t === "leave") this._audienceIds.delete(msg.user_id);
+        else this._audienceIds.add(msg.user_id);
+        if (pol && pol.presence === "full") {
+          if (t === "leave") this.knownUsers.delete(msg.user_id);
+          else this.knownUsers.set(msg.user_id, msg);
+        } else if (t === "leave") {
+          this.knownUsers.delete(msg.user_id);
+        } else {
+          this.knownUsers.set(msg.user_id, msg);
+        }
       }
+      this._audienceCount = this._audienceIds.size;
+      if (pol && (pol.presence === "count" || pol.presence === "none")) this.knownUsers.clear();
       this._renderPresence();
-      this.callbacks.onPresence(Array.from(this.knownUsers.values()));
-    } else if (t === "typing_start" || t === "typing_stop") this.callbacks.onTyping(msg);
+      this.callbacks.onPresence(this._visibleUsers());
+      return;
+    }
+    if (A && (t === "cursor" || t === "cell_select") && !A.cursorAllowed(pol)) return;
+    if (A && t === "selection" && !A.selectionAllowed(pol)) return;
+    if (A && (t === "typing_start" || t === "typing_stop") && !A.typingAllowed(pol)) return;
+    if (A && t === "mention" && !A.mentionsAllowed(pol)) return;
+    if (t === "typing_start" || t === "typing_stop") this.callbacks.onTyping(msg);
     else if (t === "selection") this.callbacks.onSelection(msg);
     else if (t === "edit" || t === "cell_update" || t === "slide_update" || t === "plan_update") {
       if (typeof msg.seq === "number" && msg.seq > this.lastSeq) this.lastSeq = msg.seq;
@@ -255,8 +329,12 @@
   };
 
   GBCollab.prototype._renderPresence = function () {
-    const users = Array.from(this.knownUsers.values());
-    if (this.collaboratorsEl) renderAvatars(this.collaboratorsEl, users);
+    var pol = this._policy();
+    if (pol && (pol.presence === "count" || pol.presence === "none") && typeof renderPresenceCount === "function") {
+      renderPresenceCount(this.collaboratorsEl, this._audienceCount || 0);
+      return;
+    }
+    if (this.collaboratorsEl) renderAvatars(this.collaboratorsEl, this._visibleUsers());
   };
 
   GBCollab.prototype._toastMention = function (msg) {
@@ -272,6 +350,10 @@
   };
 
   GBCollab.prototype.send = function (type, payload) {
+    if (type === "cursor" || type === "cell_select") { if (!this._allows("cursor")) return false; }
+    else if (type === "selection") { if (!this._allows("selection")) return false; }
+    else if (type === "typing_start" || type === "typing_stop") { if (!this._allows("typing")) return false; }
+    else if (type === "mention") { if (!this._allows("mention")) return false; }
     const msg = Object.assign({ msg_type: type, user_id: this.user.id, user_name: this.user.name, user_color: this.user.color, doc_id: this.docId, timestamp: Date.now() }, payload || {});
     return this._sendRaw(msg);
   };
@@ -282,10 +364,12 @@
     return payload;
   }
   GBCollab.prototype.sendCursor = function (position, col) {
+    if (!this._allows("cursor")) return false;
     if (position === undefined || position === null) return this.send("cursor", {});
     return this.send("cursor", positionPayload(position, col));
   };
   GBCollab.prototype.sendTypingStart = function (position, col) {
+    if (!this._allows("typing")) return false;
     this._typingActive = true;
     if (position === undefined || position === null) return this.send("typing_start", {});
     return this.send("typing_start", positionPayload(position, col));
@@ -295,15 +379,19 @@
     return this.send("typing_stop");
   };
   GBCollab.prototype.debouncedTypingStart = function (position, col) {
+    if (!this._allows("typing")) return false;
     this.sendTypingStart(position, col);
     if (this.typingTimer) clearTimeout(this.typingTimer);
     this.typingTimer = setTimeout(function () { this.sendTypingStop(); }.bind(this), TYPING_AWAY_MS);
+    return true;
   };
   GBCollab.prototype.sendSelection = function (start, end, extra) {
+    if (!this._allows("selection")) return false;
     const data = Object.assign({ start: start, end: end }, extra || {});
     return this.send("selection", { position: start, content: JSON.stringify(data) });
   };
   GBCollab.prototype.sendMention = function (toUserId, message, position) {
+    if (!this._allows("mention")) return false;
     return this.send("mention", { position: position, content: JSON.stringify({ to_user_id: toUserId, message: message }) });
   };
   GBCollab.prototype.sendEdit = function (opts) {
@@ -323,9 +411,10 @@
   };
 
   GBCollab.prototype.getUser = function () { return this.user; };
-  GBCollab.prototype.getKnownUsers = function () { return Array.from(this.knownUsers.values()); };
+  GBCollab.prototype.getKnownUsers = function () { return this._visibleUsers(); };
+  GBCollab.prototype.getAudienceCount = function () { return this._audienceCountOf(); };
   GBCollab.prototype.isConnected = function () { return this.connected; };
-  GBCollab.helpers = { renderAvatars: renderAvatars, renderTypingIndicator: renderTypingIndicator, avatar: avatar, pickColor: pickColor, escapeHtml: escapeHtml, el: el };
+  GBCollab.helpers = { renderAvatars: renderAvatars, renderPresenceCount: renderPresenceCount, renderTypingIndicator: renderTypingIndicator, avatar: avatar, pickColor: pickColor, escapeHtml: escapeHtml, el: el };
   window.GBCollab = new GBCollab();
   window.GBCollab.helpers = GBCollab.helpers;
 })(window);

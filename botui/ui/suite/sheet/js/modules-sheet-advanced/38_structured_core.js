@@ -14,6 +14,10 @@
     return window.SheetVirtualGrid || null;
   }
 
+  function hasWorkbookWriter() {
+    return Boolean(window.SheetAPI && typeof window.SheetAPI.updateCell === "function");
+  }
+
   function sheetId() {
     try {
       if (window.SheetCore && typeof window.SheetCore.currentSheetId === "function") {
@@ -168,7 +172,11 @@
         undo.beforeBulk(t(labelKey, labelFallback), prepared.map(function (item) { return item.key; }));
       }
       prepared.forEach(function (item) {
-        grid.cells.set(item.key, { value: item.value });
+        const text = String(item.value), isFormula = text.charAt(0) === "=";
+        grid.cells.set(item.key, Object.assign({}, grid.cells.get(item.key) || {}, {
+          value: isFormula ? "" : text,
+          formula: isFormula ? text : undefined,
+        }));
       });
       if (undo && undo.recordBulk) undo.recordBulk();
     } finally {
@@ -399,6 +407,16 @@
     return note;
   }
 
+  // The note must match what Apply can do: no writer means browser-local.
+  function previewNote() {
+    return hasWorkbookWriter()
+      ? localNote("sheet-structured-preview-note", "Preview stays in this browser. Apply changes the workbook.")
+      : localNote("sheet-structured-local-note", "Local only — kept in this browser, not saved to the workbook.");
+  }
+  function appliedMessage(result, savedKey, savedFallback, localKey, localFallback, params) {
+    return result && result.local ? t(localKey, localFallback, params) : t(savedKey, savedFallback, params);
+  }
+
   function notify(message, isError) {
     if (window.sheetNotify) window.sheetNotify(message, Boolean(isError));
   }
@@ -422,6 +440,9 @@
     createDialog: createDialog,
     setStatus: setStatus,
     localNote: localNote,
+    previewNote: previewNote,
+    hasWorkbookWriter: hasWorkbookWriter,
+    appliedMessage: appliedMessage,
     notify: notify,
   };
   window.SheetStructured = api;

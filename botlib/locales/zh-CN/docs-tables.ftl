@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = 表格 {$n}
 docs-tables-a11y-none = 此文档中没有表格
 docs-tables-shortcut = 按 Ctrl+Alt+T 打开表格工具
 docs-tables-toolbar-hint = 正在编辑表格 — 选择单元格或放置光标
+
+docs-table-insert-title = 插入表格
+docs-table-rows = 行
+docs-table-columns = 列
+docs-table-bounds = 正文行 1–12（自动添加一行表头）· 列 1–8
+docs-table-error-required = 请输入行和列的整数。
+docs-table-error-both = 行必须为 1–12，列必须为 1–8，且为整数。
+docs-table-error-rows = 行必须为 1 到 12 的整数。
+docs-table-error-columns = 列必须为 1 到 8 的整数。
+docs-table-insert = 插入
+docs-table-header-numbered = 表头 {$number}

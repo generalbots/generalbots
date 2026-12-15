@@ -179,6 +179,46 @@ test("RUNTIME #3778: file-read failure is announced through the status region", 
   assert(ui.source.value === "Name\nAna\n", "typed CSV is preserved for a retry");
 });
 
+test("RUNTIME #3778: close and reopen keeps one load listener and one merge result", function () {
+  var f = loadForms({ window: { FileReader: makeFileReader() } });
+  makeArticle(f, "doc-3778");
+  f.NS.state.controls = [
+    f.NS.controls.create("text", { id: "f-name", label: "Name" }),
+    f.NS.controls.create("text", { id: "f-note", label: "Note" })
+  ];
+  var close = f.NS.dialogs.openMerge();
+  var first = parts(f);
+  assert((first.load._handlers.click || []).length === 1, "first open has one click listener");
+
+  first.source.value = "Name\nAna\n";
+  click(first.load);
+  assert(first.status.textContent === "1 records loaded", "first open loads pasted CSV");
+
+  close();
+  assert(f.doc.querySelectorAll(".gb-forms-backdrop").length === 0, "closing removes the backdrop");
+  var keydownAfterClose = (f.doc._listeners.keydown || []).length;
+
+  f.NS.dialogs.openMerge();
+  var second = parts(f);
+  assert(second.load !== first.load, "reopen builds a fresh load button");
+  assert(f.doc.querySelectorAll(".gb-forms-backdrop").length === 1, "reopen mounts a single dialog");
+  assert((f.doc._listeners.keydown || []).length === keydownAfterClose + 1,
+    "reopen installs one focus-trap listener, not a stacked pair");
+
+  second.source.value = "Name\nJo\u00e3o\n";
+  click(second.load);
+  click(second.load);
+  assert((second.load._handlers.click || []).length === 1, "repeated clicks never add a listener");
+  assert(second.status.textContent === "1 records loaded", "reopened button loads the CSV once");
+  assert(second.bar.textContent === "Record 1 of 1", "reopened dialog previews the first record");
+
+  click(second.run);
+  click(second.run);
+  assert(second.result.textContent === "Name: Jo\u00e3o\nNote: ", "merge output is emitted once");
+  assert((second.result.textContent.match(/Name:/g) || []).length === 1,
+    "reopen never doubles the generated merge data");
+});
+
 test("STATIC #3778: the load button never replaces the loadSource handler", function () {
   var src = readFile("docs/modules/64_forms_dialog_merge.js");
   assert(src.indexOf("var loadButton = D.button") >= 0, "button has its own binding");

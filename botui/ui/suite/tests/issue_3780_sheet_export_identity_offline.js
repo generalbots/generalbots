@@ -350,6 +350,33 @@ test("an empty package creates no download", function () {
   });
 });
 
+test("A -> B switch mid-flight keeps A's name and bytes for each of the seven formats", function () {
+  var chain = Promise.resolve();
+  FORMATS.forEach(function (entry) {
+    chain = chain.then(function () {
+      var app = boot();
+      var job = app.start(entry.method);
+      var request = app.lastRequest();
+      assert(request.id === SHEET_A.id, entry.method + " binds the request to A; got " + request.id);
+      assert(request.format === entry.format, entry.method + " requests its own format; got " + request.format);
+      app.switchToB();
+      app.resolve(okResponse("marker-" + entry.format));
+      return job.promise.then(function () {
+        var expected = "Budget_A." + entry.ext;
+        assert(app.downloads().length === 1, entry.method + " downloads exactly once; got " + JSON.stringify(app.downloads()));
+        assert(app.downloads()[0] === expected, entry.method + " keeps A's name; got " + app.downloads()[0]);
+        assert(app.markers()[0] === "marker-" + entry.format, entry.method + " saves A's bytes; got " + app.markers()[0]);
+        assert(app.notices.length === 0, entry.method + " does not overwrite B's save notice");
+        assert(app.toast().indexOf(expected) >= 0, entry.method + " notice names " + expected + "; got " + app.toast());
+        assert(app.toast().indexOf("Budget_B") === -1, entry.method + " never claims B");
+        assert(app.inst.loadedSheet.id === SHEET_B.id, entry.method + " leaves B live");
+        assert(app.ctx.__SHEET_INITIAL_ID === SHEET_B.id, entry.method + " leaves B as the save target");
+      });
+    });
+  });
+  return chain;
+});
+
 test("reopening another workbook changes the generation and discards the stale reply", function () {
   var app = boot();
   var job = app.start("xlsx");

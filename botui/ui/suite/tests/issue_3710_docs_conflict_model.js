@@ -6,8 +6,9 @@
  * The shipped autosave sends the whole article. This model is the server the
  * client guard is written against: a save is accepted only when its
  * `expected_version` still matches the stored revision, so two editors cannot
- * both overwrite one another. The current server lacks that check; the harness
- * reports that gap separately instead of pretending it is fixed.
+ * both overwrite one another. The live server implements the same rule since
+ * #3710; the harness keeps this deterministic copy so the client path is
+ * testable offline without cargo.
  */
 
 function paragraph(id, text) {

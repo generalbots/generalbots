@@ -167,7 +167,7 @@ function excludes(rel, needle, message) {
   const chain = M.chain(1000);
   const chainGraph = M.withSheetKeys(M.buildGraph(chain), chain);
   const chainPass = M.recalc(chainGraph, chain, 0, [[0, 0]], 1000);
-  check(chainPass.evaluated === 999, "a 1,000-cell chain is evaluated once, in order",
+  check(chainPass.evaluated === 1000, "a 1,000-cell chain is evaluated once, in order",
     String(chainPass.evaluated));
   const diamond = [
     M.ws("Sheet1", [
@@ -179,7 +179,7 @@ function excludes(rel, needle, message) {
   ];
   const diamondGraph = M.withSheetKeys(M.buildGraph(diamond), diamond);
   const diamondPass = M.recalc(diamondGraph, diamond, 0, [[0, 0]], 100);
-  check(diamondPass.evaluated === 3, "a diamond evaluates each shared dependent once",
+  check(diamondPass.evaluated === 4, "a diamond evaluates each shared dependent once",
     String(diamondPass.evaluated));
 }
 

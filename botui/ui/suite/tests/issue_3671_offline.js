@@ -113,11 +113,17 @@ function createHarness() {
     window: window,
     document: document,
     console: console,
+    CustomEvent: function CustomEvent(type, init) {
+      this.type = type;
+      this.detail = init && init.detail ? init.detail : null;
+    },
     setInterval: setIntervalFake,
     clearInterval: clearIntervalFake,
     setTimeout: setTimeoutFake,
     clearTimeout: clearTimeoutFake,
   };
+  sandbox.CustomEvent.prototype = {};
+  window.CustomEvent = sandbox.CustomEvent;
   vm.createContext(sandbox);
   vm.runInContext(read("botui/ui/suite/js/app-lifecycle.js"), sandbox, {
     filename: "app-lifecycle.js",
@@ -249,6 +255,143 @@ function close(h, id) {
     "a module executing inside the window body resolves its host instance");
 })();
 
+/* ── the window status registry follows the same close contract ─────────── */
+function loadWindowStatus(h) {
+  h.sandbox.window.APPS_REGISTRY = [];
+  var methods = {};
+  function WindowManager() {}
+  h.sandbox.window.WindowManager = { openWindows: [], _refreshCloseAll: function () {} };
+  h.sandbox.window.__GBWindowManager = {
+    APPS_REGISTRY: [],
+    WindowManager: WindowManager,
+    defineMethods: function (proto, table) {
+      Object.keys(table).forEach(function (key) { methods[key] = table[key]; });
+    },
+  };
+  [
+    "botui/ui/suite/js/window-manager/07_status_a_core.js",
+    "botui/ui/suite/js/window-manager/07_status_b_render.js",
+    "botui/ui/suite/js/window-manager/07_status_c_events.js",
+  ].forEach(function (rel) {
+    vm.runInContext(read(rel), h.sandbox, { filename: rel.split("/").pop() });
+  });
+  return {
+    methods: methods,
+    internals: h.sandbox.window.__GBStatusInternal,
+    listenApp: h.sandbox.window.__GBStatusInternal.listenApp,
+  };
+}
+
+function openInstance(h, status, id) {
+  status.listenApp(id, true);
+  var timer = h.setInterval(function () {}, 1000);
+  h.sandbox.window.GBAppLifecycle.onDispose(id, function () { h.clearInterval(timer); });
+}
+
+function statusListenerCount(h, id) {
+  return h.listenerCount("gb:status:" + id);
+}
+
+function liveStatusListeners(status) {
+  return Object.keys(status.internals.listeners).length;
+}
+
+/* Three reopen cycles of one app: the close event must remove the per-window
+ * status listener and the per-instance poller, so reopening never stacks a
+ * second gb:status channel or a second interval. */
+(function reopenDisposesStatusChannel() {
+  var h = createHarness();
+  var status = loadWindowStatus(h);
+  var baseline = h.listenerCount("gb-window-close");
+  var channelsOpen = [];
+  var channelsAfterClose = [];
+  var timersOpen = [];
+  for (var cycle = 0; cycle < 3; cycle += 1) {
+    var id = "tasks-c" + cycle + "-7f1";
+    openInstance(h, status, id);
+    channelsOpen.push(liveStatusListeners(status));
+    timersOpen.push(h.activeTimers());
+    check(statusListenerCount(h, id) === 1, "reopen cycle " + cycle + ": one status channel while open");
+    close(h, id);
+    channelsAfterClose.push(liveStatusListeners(status));
+    console.log("[#3671] reopen cycle " + cycle + ": channels open=" + channelsOpen[cycle] +
+      " after close=" + channelsAfterClose[cycle] + " timers=" + h.activeTimers());
+  }
+  check(channelsOpen.join(",") === "1,1,1",
+    "every reopen has exactly one status channel (got " + channelsOpen.join(",") + ")");
+  check(channelsAfterClose.join(",") === "0,0,0",
+    "close leaves no status channel (got " + channelsAfterClose.join(",") + ")");
+  check(timersOpen.join(",") === "1,1,1",
+    "every reopen has exactly one poller (got " + timersOpen.join(",") + ")");
+  check(h.activeTimers() === 0, "every reopen poller is cleared");
+  // A poll fetch that resolves after close must not resurrect the channel.
+  var late = status.internals.setStatus("tasks-c2-7f1", { state: "busy", text: "late" });
+  check(late === null, "a late status write after close is ignored");
+  check(statusListenerCount(h, "tasks-c2-7f1") === 0,
+    "a late status write after close does not re-arm the channel");
+  check(Object.keys(status.internals.store).length === 0,
+    "no window status snapshot survives a close (got " +
+      Object.keys(status.internals.store).length + ")");
+  // Reopening the same stable id clears the tombstone and restores the channel.
+  openInstance(h, status, "tasks");
+  check(statusListenerCount(h, "tasks") === 1, "reopening a closed id restores its channel");
+  close(h, "tasks");
+  check(statusListenerCount(h, "tasks") === 0, "the reopened id is disposed again");
+  check(h.listenerCount("gb-window-close") === baseline,
+    "reopen cycles never stack another gb-window-close listener");
+})();
+
+/* Close all runs the very same teardown for every snapshot entry, including a
+ * distinct instance id per window (the `app-<stamp>-<rand>` forceNew form). */
+var closeAllRun = (function closeAllDisposesEveryStatusChannel() {
+  var h = createHarness();
+  var status = loadWindowStatus(h);
+  vm.runInContext(read("botui/ui/suite/js/window-manager/04b_close_all.js"), h.sandbox, {
+    filename: "04b_close_all.js",
+  });
+  var wm = {
+    openWindows: [],
+    closed: [],
+    _closeGuards: {},
+    getWindow: function (id) {
+      return this.openWindows.filter(function (w) { return w.id === id; })[0] || null;
+    },
+  };
+  wm._closeNow = function (id) {
+    this.closed.push(id);
+    this.openWindows = this.openWindows.filter(function (w) { return w.id !== id; });
+    h.document.dispatchEvent({ type: "gb-window-close", detail: { id: id } });
+  };
+  wm.isWindowDirty = status.methods.isWindowDirty;
+  wm._runCloseGuard = status.methods._runCloseGuard;
+  wm._closeGuardFor = status.methods._closeGuardFor;
+  wm._confirmClose = status.methods._confirmClose;
+  wm._closeSnapshot = status.methods._closeSnapshot;
+  wm._refreshCloseAll = function () {};
+  wm._setCloseAllBusy = function () {};
+  wm.focus = function () {};
+  wm.closeAll = status.methods.closeAll;
+  wm.close = status.methods._requestClose;
+
+  ["docs", "sheet-1"].forEach(function (id, index) {
+    openInstance(h, status, id);
+    wm.openWindows.push({ id: id, title: id, openedAt: index + 1, ownerId: null, dirty: false });
+  });
+  check(liveStatusListeners(status) === 2, "close all starts with one status channel per window");
+  check(h.activeTimers() === 2, "close all starts with one poller per window");
+
+  return wm.closeAll().then(function (closed) {
+    check(closed === 2, "close all closes both snapshot windows");
+    check(liveStatusListeners(status) === 0, "close all leaves no status channel behind");
+    check(h.listenerCount("gb:status:docs") === 0, "close all drops the first app channel");
+    check(h.listenerCount("gb:status:sheet-1") === 0, "close all drops the second app channel");
+    check(h.activeTimers() === 0, "close all clears every window poller");
+    check(Object.keys(status.internals.store).length === 0, "close all drops the status snapshots");
+    console.log("[#3671] close all: status listeners=" + liveStatusListeners(status) +
+      " timers=" + h.activeTimers());
+  });
+})();
+
 /* ── the five named pollers are registered through the new disposer ─────── */
 (function shippedWiring() {
   const modules = [
@@ -282,5 +425,10 @@ function close(h, id) {
     "the agent runtime poller stops with its window");
 })();
 
-console.log("issue_3671_offline: " + passed + " checks passed (" + CYCLES +
-  " open/close cycles, no timer or listener accumulation)");
+closeAllRun.then(function () {
+  console.log("issue_3671_offline: " + passed + " checks passed (" + CYCLES +
+    " open/close cycles, 3 reopen cycles, close all: no timer or listener accumulation)");
+}, function (error) {
+  console.error(error && error.stack ? error.stack : error);
+  process.exitCode = 1;
+});

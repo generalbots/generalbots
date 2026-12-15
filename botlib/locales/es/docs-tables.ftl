@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = Tabla {$n}
 docs-tables-a11y-none = Este documento no tiene tablas
 docs-tables-shortcut = Pulse Ctrl+Alt+T para abrir las herramientas de tabla
 docs-tables-toolbar-hint = Editando tabla — seleccione celdas o coloque el cursor
+
+docs-table-insert-title = Insertar tabla
+docs-table-rows = Filas
+docs-table-columns = Columnas
+docs-table-bounds = Filas de cuerpo 1–12 (se añade automáticamente una fila de encabezado) · Columnas 1–8
+docs-table-error-required = Introduzca un número entero para filas y columnas.
+docs-table-error-both = Las filas deben ser 1–12 y las columnas 1–8, como números enteros.
+docs-table-error-rows = Las filas deben ser un número entero de 1 a 12.
+docs-table-error-columns = Las columnas deben ser un número entero de 1 a 8.
+docs-table-insert = Insertar
+docs-table-header-numbered = Encabezado {$number}
