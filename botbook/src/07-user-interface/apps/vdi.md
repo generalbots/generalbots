@@ -19,6 +19,8 @@ VDI connects the suite to remote desktops. Instead of leaving the browser to rea
 | **RDP** | Remote Desktop Protocol connections |
 | **Advanced** | The manual `host:port` connection form is kept under **Advanced** for external hosts |
 | **Session window** | The remote session runs inside the suite's window manager |
+| **Find and resume** | One **Find a desktop** field groups matches into **Current sessions** and **Saved connections**, with a **Running** filter; selecting a row only opens its detail, where **Resume**, **Show** and **End** stay explicit buttons |
+| **Personal label** | A label kept in this browser distinguishes similarly named sessions without changing the machine name or host; the row shows authoritative last-used time when the API supplies it |
 
 ## How a desktop is created
 
@@ -54,6 +56,14 @@ Operational work often requires a machine that is not the one you are sitting at
 ## Opening it
 
 VDI is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **VDI** from the app menu.
+
+## Finding the right session
+
+The **Find a desktop** field matches a row's personal label, machine name, host or protocol and splits the answer into **Current sessions** and **Saved connections**. **Running** limits the current group to connected or ready sessions; saved connections have no running state and drop out of that filter. **Clear** empties the field and resets the filter without touching a session.
+
+Selecting a row opens its detail. **Resume** (or **Show** for a ready session) and **End** are buttons inside that detail, so neither typing in the field nor pressing Enter starts, resumes or ends anything; Enter only selects the first result and Escape closes the detail and returns focus to the selected row. The selection is remembered in the browser session and restored when the same session is present again.
+
+A personal label is stored in this browser's local storage, not on the server, and never renames the remote machine or changes its host. When the API includes a last-used timestamp, the detail and saved results show it; otherwise the row omits the field rather than inventing one. Every control is reachable by keyboard, and buttons keep a minimum 44 px touch target.
 
 ## API
 

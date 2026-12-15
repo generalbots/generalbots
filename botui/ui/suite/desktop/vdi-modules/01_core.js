@@ -16,6 +16,10 @@ var VDI = window.VDI = window.VDI || {};
         return !!(sessionFilter && sessionFilter.value === "running");
     }
 
+    function findActive() {
+        return typeof VDI.findActive === "function" && VDI.findActive();
+    }
+
     function esc(s) {
         var d = document.createElement("div");
         d.textContent = s || "";
@@ -64,11 +68,13 @@ var VDI = window.VDI = window.VDI || {};
         var sections = document.querySelectorAll(".vdi-dashboard");
         var canvas = document.getElementById("vdi-canvas");
         var tools = document.querySelector(".vdi-dashboard-tools");
+        var findPanel = document.getElementById("vdi-find-results");
         for (var i = 0; i < sections.length; i += 1) {
             sections[i].classList.toggle("hidden", view === "canvas");
         }
         if (canvas) canvas.classList.toggle("hidden", view !== "canvas");
         if (tools) tools.classList.toggle("hidden", view === "canvas");
+        if (findPanel) findPanel.classList.toggle("hidden", view === "canvas");
     }
 
     function renderConnectionsError(detail) {
@@ -111,12 +117,15 @@ var VDI = window.VDI = window.VDI || {};
     function renderConnections() {
         var grid = document.getElementById("connections-grid");
         if (!grid) return;
+        if (typeof VDI.renderFind === "function") VDI.renderFind();
         updateConnectionCount();
-        if (savedSection) savedSection.hidden = filterRunning();
+        if (savedSection) savedSection.hidden = filterRunning() || findActive();
         var query = queryText();
         var matches = CONNECTIONS.filter(function (connection) {
             if (!query) return true;
-            var haystack = [connection.name, connection.host, connection.target_host,
+            var personal = typeof VDI.displayLabel === "function"
+                ? VDI.displayLabel("connection", connection.id) : "";
+            var haystack = [personal, connection.name, connection.host, connection.target_host,
                 connection.protocol, connection.port].join(" ").toLocaleLowerCase();
             return haystack.indexOf(query) !== -1;
         });
@@ -136,7 +145,10 @@ var VDI = window.VDI = window.VDI || {};
         grid.innerHTML = matches.map(function (c) {
             var host = c.host || c.target_host || "";
             var port = c.port || c.target_port || 5900;
-            var name = c.name || t("vdi-desktop", "Desktop");
+            var personal = typeof VDI.displayLabel === "function"
+                ? VDI.displayLabel("connection", c.id) : "";
+            var name = personal || c.name || t("vdi-desktop", "Desktop");
+            var machine = personal && c.name ? c.name : "";
             var lastUsed = c.last_used_at ? new Date(c.last_used_at) : null;
             return (
                 '<div class="vdi-connection-card" data-id="' + esc(c.id) + '">' +
@@ -144,6 +156,7 @@ var VDI = window.VDI = window.VDI || {};
                 '<span class="card-icon">&#128187;</span>' +
                 '<div class="card-info">' +
                 '<div class="card-name">' + esc(name) + "</div>" +
+                (machine ? '<div class="card-host">' + esc(machine) + "</div>" : "") +
                 '<div class="card-host">' + esc(host) + ":" + esc(port) + "</div>" +
                 (lastUsed && Number.isFinite(lastUsed.getTime())
                     ? '<div class="card-host">' + esc(t("vdi-last-used", "Last used")) + ": " + esc(lastUsed.toLocaleString()) + "</div>"
