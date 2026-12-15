@@ -10,7 +10,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 use botsheet_core::sessions::SheetSession;
-use botsheet_core::types::{CellData, Worksheet};
+use botsheet_core::types::{CellData, Spreadsheet};
+use chrono::{DateTime, Utc};
 
 /// Last used 0-based row and column, as sent by `RangeResponse`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -21,8 +22,9 @@ pub struct UsedBounds {
 
 #[derive(Clone, Copy)]
 struct CachedBounds {
-    /// Session version (`SheetSession::latest_seq`) the bounds were computed at.
-    revision: u64,
+    /// A collaborative sequence can be reserved before its workbook patch.
+    /// The workbook timestamp is set under the write guard at patch time.
+    revision: (u64, DateTime<Utc>),
     /// Defensive guard for a mutation that did not reserve a revision.
     cells: usize,
     bounds: UsedBounds,
@@ -48,30 +50,32 @@ fn lock_cache() -> MutexGuard<'static, Cache> {
 pub fn used_bounds(
     session: &SheetSession,
     worksheet_index: usize,
-    worksheet: &Worksheet,
+    workbook: &Spreadsheet,
 ) -> UsedBounds {
-    cached_used_bounds(
+    cached_used_bounds_with(
         session.cache_id(),
-        session.latest_seq(),
+        (session.latest_seq(), workbook.updated_at),
         worksheet_index,
-        &worksheet.data,
+        &workbook.worksheets[worksheet_index].data,
+        scan_used_bounds,
     )
 }
 
+#[cfg(test)]
 fn cached_used_bounds(
     session_id: u64,
     revision: u64,
     worksheet_index: usize,
     data: &HashMap<String, CellData>,
 ) -> UsedBounds {
-    cached_used_bounds_with(session_id, revision, worksheet_index, data, scan_used_bounds)
+    cached_used_bounds_with(session_id, (revision, DateTime::UNIX_EPOCH), worksheet_index, data, scan_used_bounds)
 }
 
 /// Cache lookup with an injectable scanner, so tests can count how many times
 /// a viewport request actually walks the worksheet.
 fn cached_used_bounds_with<F>(
     session_id: u64,
-    revision: u64,
+    revision: (u64, DateTime<Utc>),
     worksheet_index: usize,
     data: &HashMap<String, CellData>,
     scan: F,
@@ -129,6 +133,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use botsheet_core::types::Worksheet;
 
     fn worksheet(keys: &[&str]) -> Worksheet {
         let mut data = HashMap::new();
@@ -281,16 +286,32 @@ mod tests {
         let sheet = worksheet(&["3,3", "8,1"]);
         let scans = std::cell::Cell::new(0);
 
-        let first = cached_used_bounds_with(9_005, 1, 0, &sheet.data, counting_scan(&scans));
+        let first = cached_used_bounds_with(9_005, (1, DateTime::UNIX_EPOCH), 0, &sheet.data, counting_scan(&scans));
         assert_eq!(scans.get(), 1, "a cold viewport pays one dimension scan");
 
-        let second = cached_used_bounds_with(9_005, 1, 0, &sheet.data, counting_scan(&scans));
+        let second = cached_used_bounds_with(9_005, (1, DateTime::UNIX_EPOCH), 0, &sheet.data, counting_scan(&scans));
         assert_eq!(first, second);
         assert_eq!(scans.get(), 1, "an unchanged revision must not rescan");
 
-        let third = cached_used_bounds_with(9_005, 2, 0, &sheet.data, counting_scan(&scans));
+        let third = cached_used_bounds_with(9_005, (2, DateTime::UNIX_EPOCH), 0, &sheet.data, counting_scan(&scans));
         assert_eq!(third, second);
         assert_eq!(scans.get(), 2, "a new revision pays exactly one more scan");
+    }
+
+    #[test]
+    fn same_count_patch_invalidates_preallocated_collaboration_revision() {
+        let before = worksheet(&["10,10"]);
+        let after = worksheet(&["1,2"]);
+        let at = DateTime::UNIX_EPOCH;
+        let patched = at + chrono::Duration::seconds(1);
+        assert_eq!(
+            cached_used_bounds_with(9_007, (1, at), 0, &before.data, scan_used_bounds).total_rows,
+            10,
+        );
+        assert_eq!(
+            cached_used_bounds_with(9_007, (1, patched), 0, &after.data, scan_used_bounds).total_rows,
+            1,
+        );
     }
 
     #[test]
@@ -305,7 +326,7 @@ mod tests {
             for _ in 0..5 {
                 scope.spawn(|| {
                     start.wait();
-                    let bounds = cached_used_bounds_with(9_006, 1, 0, &sheet.data, |data| {
+                    let bounds = cached_used_bounds_with(9_006, (1, DateTime::UNIX_EPOCH), 0, &sheet.data, |data| {
                         scans.fetch_add(1, Ordering::Relaxed);
                         scan_used_bounds(data)
                     });

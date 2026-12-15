@@ -299,7 +299,7 @@ pub async fn handle_get_range(
         }
     }
 
-    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, worksheet);
+    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, &sheet);
 
     Ok(Json(RangeResponse {
         cells,
@@ -338,7 +338,7 @@ pub async fn handle_worksheet_meta(
     }
 
     let worksheet = &sheet.worksheets[req.worksheet_index];
-    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, worksheet);
+    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, &sheet);
 
     Ok(Json(WorksheetMetaResponse {
         total_rows: bounds.total_rows,
