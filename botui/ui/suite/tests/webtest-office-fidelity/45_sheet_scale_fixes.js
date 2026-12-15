@@ -186,17 +186,17 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
 h.staticTest("#2435 undo never records a refused edit and no hardcoded error literal was introduced (status-error key reused)", function () {
   var wrap = between(SHEET_KEYS, "    writer.updateCell = function (ref, value) {",
     "  /** Undo/redo buttons plus the edit wrap");
-  h.assert(wrap.indexOf("const res = orig(ref, value);") !== -1,
-    "the undo wrapper must delegate to the real updateCell");
+  h.assert(wrap.indexOf("const res = orig.apply(writer, [ref, value].concat(rest));") !== -1,
+    "the undo wrapper must delegate the full argument list to the real updateCell");
   h.assert(wrap.indexOf("guardrail refusal resolves with {ok:false}.") !== -1,
     "the refusal contract must be documented at the recording site");
   h.assert(wrap.indexOf("res.then(function (result) {") !== -1 &&
     wrap.indexOf("if (result && result.ok === false && !result.queued) return;") !== -1,
     "a refusal must short-circuit before any undo entry is pushed");
-  h.assert(wrap.indexOf('pushEntry("Edit", oldSnap, newSnap);') !== -1,
+  h.assert(wrap.indexOf('pushEntry("Edit", oldSnap, newSnap, owner);') !== -1,
     "successful edits must still be recorded as undoable");
   ordered(wrap, "if (result && result.ok === false && !result.queued) return;",
-    'pushEntry("Edit", oldSnap, newSnap);',
+    'pushEntry("Edit", oldSnap, newSnap, owner);',
     "the refusal guard must precede pushEntry");
 
   var serverLiterals = [

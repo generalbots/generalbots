@@ -250,7 +250,7 @@ h.staticTest("#3210 the sheet client no longer persists a whole snapshot on undo
   contains(SHEET_UNDO, "popMine(undoStack)", "undo pops only the caller's entry");
   contains(SHEET_UNDO, "author: me()", "entries are stamped with the author");
   contains(SHEET_UNDO, "applyKey", "inverse ops reach the grid through the adapter");
-  h.assert(undo.indexOf("applySnapshot(entry.old);") !== -1,
+  h.assert(undo.indexOf("applySnapshot(entry.old, entry.owner);") !== -1,
     "legacy fallback stays for a page without the engine");
 });
 

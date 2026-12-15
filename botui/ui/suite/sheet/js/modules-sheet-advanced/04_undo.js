@@ -14,8 +14,7 @@
     return window.SheetAPI || null;
   }
 
-  // Who is editing: the collaboration identity the server already trusts for
-  // this tab. Undo is per author (#3210), so every recorded entry is stamped.
+  // The collaboration identity this tab already trusts; undo is per author.
   function me() {
     try {
       if (window.GBCollab && window.GBCollab.getUser) {
@@ -28,8 +27,7 @@
     return "local";
   }
 
-  // The shared engine keeps the LWW register per cell, the per-author stacks,
-  // the stable anchors and the offline queue (js/collab-undo.js).
+  // The shared engine owns the LWW register, stacks, anchors and offline queue.
   function engine() {
     const shared = window.GBUndoEngine;
     if (!shared || typeof shared.configure !== "function") return null;
@@ -118,9 +116,7 @@
     return null;
   }
 
-  // #3210 — anchors restart per document, so history that belongs to the
-  // workbook that is no longer open must not survive: its ids would resolve to
-  // another cell. Returns true when the document changed.
+  // #3210 — anchors restart per document: a closed workbook's history is dropped.
   function bindDocument() {
     const anchors = window.SheetAnchors;
     if (!anchors || typeof anchors.ensure !== "function") return false;
@@ -131,9 +127,7 @@
     return true;
   }
 
-  // Why an entry cannot be reverted here right now: `null` when it can,
-  // `other` when its cell lives on another worksheet, `orphaned` when the cell
-  // (or its worksheet) is gone.
+  // null when revertible, else `other` worksheet or `orphaned` cell.
   function blockedReason(entry) {
     const anchors = window.SheetAnchors;
     if (!anchors || typeof anchors.statusOf !== "function") return null;
@@ -155,10 +149,7 @@
     return false;
   }
 
-  // #3210 — with a live collaboration socket the server plans and commits the
-  // inverse: per author, and only while that author still wins the cell, so the
-  // browser must not replay its own snapshot. With no socket there is no server
-  // history, and the local engine stays the path (and the offline queue).
+  // #3210 — with a live socket the server plans the inverse; otherwise local.
   function remoteStep(direction) {
     const remote = window.SheetHistoryRemote;
     return !!(remote && remote.request(direction) === true);
@@ -207,7 +198,7 @@
     return snap;
   }
 
-  function persistSnapshot(snap) {
+  function persistSnapshot(snap, owner) {
     const a = api();
     if (!a) return;
     const updates = [];
@@ -217,10 +208,10 @@
       const col = parseInt(p[1], 10);
       if (isNaN(row) || isNaN(col)) continue;
       const val = snap[k] === null ? "" : (snap[k].formula || snap[k].value);
-      updates.push(a.updateCell(colName(col) + (row + 1), val));
+      updates.push(a.updateCell(colName(col) + (row + 1), val, owner && owner.ctx));
     }
     Promise.all(updates).then(function () {
-      const g = grid();
+      const g = owner ? owner.grid : grid();
       if (g) {
         g.lastRenderedRange = null;
         g.requestRange();
@@ -228,8 +219,13 @@
     });
   }
 
-  function applySnapshot(snap) {
-    const g = grid();
+  // #3900 — an owner captured at edit time keeps the inverse on the same
+  // workbook/worksheet. A foreign owner never falls back to the active grid.
+  function applySnapshot(snap, owner) {
+    const g = owner && owner.grid
+      ? owner.grid
+      : (owner && owner.foreign ? null : grid());
+    if (!g) return;
     for (const k in snap) {
       const cell = snap[k];
       const parts = String(k).split(",");
@@ -242,12 +238,13 @@
     g.requestRange();
   }
 
-  function pushEntry(label, oldSnap, newSnap) {
+  function pushEntry(label, oldSnap, newSnap, owner) {
     bindDocument();
-    const anchors = cellAnchors(newSnap);
+    const anchors = owner && owner.foreign ? {} : cellAnchors(newSnap);
     const shared = engine();
-    if (shared && !shared.noteBulk(changesOf({ old: oldSnap, new: newSnap, anchors: anchors }))) return;
-    const entry = { label: label, old: oldSnap, new: newSnap, anchors: anchors, author: me() };
+    if (shared && !(owner && owner.foreign) &&
+      !shared.noteBulk(changesOf({ old: oldSnap, new: newSnap, anchors: anchors }))) return;
+    const entry = { label: label, old: oldSnap, new: newSnap, anchors: anchors, author: me(), owner: owner || null };
     undoStack.push(entry);
     if (undoStack.length > MAX_UNDO) undoStack.shift();
     redoStack = [];
@@ -282,11 +279,11 @@
     return changes;
   }
 
-  function persistQuietly(snap) {
+  function persistQuietly(snap, owner) {
     const previous = window.__gbSuspendUndo;
     window.__gbSuspendUndo = true;
     try {
-      persistSnapshot(snap);
+      persistSnapshot(snap, owner);
     } finally {
       window.__gbSuspendUndo = previous;
     }
@@ -315,35 +312,34 @@
       if (remoteStep("undo")) { updateButtons(); return true; }
       bindDocument();
       const shared = engine();
-      if (shared) {
-        const other = popMine(undoStack);
-        if (!other) return false;
-        const away = blockedReason(other);
-        if (away) return refuse(other, undoStack, away);
-        const result = shared.undo();
-        if (!result || !result.ok) {
-          // A peer overwrote the cell since our edit: keep their value.
-          showToast(t("collab-undo-skipped",
-            "A collaborator changed this cell — nothing was undone."));
-          updateButtons();
-          return false;
-        }
-        redoStack.push(other);
-        if (result.skipped && result.skipped.length) {
-          showToast(t("collab-undo-partial",
-            "Undid only your own changes: { $count } cell(s) belong to a collaborator.",
-            { count: result.skipped.length }));
-        }
-        updateButtons();
-        return true;
-      }
       const entry = popMine(undoStack);
       if (!entry) return false;
-      const away = blockedReason(entry);
-      if (away) return refuse(entry, undoStack, away);
+      const foreign = !!(entry.owner && entry.owner.foreign);
+      if (!foreign) {
+        const away = blockedReason(entry);
+        if (away) return refuse(entry, undoStack, away);
+        if (shared) {
+          const result = shared.undo();
+          if (!result || !result.ok) {
+            // A peer overwrote the cell since our edit: keep their value.
+            showToast(t("collab-undo-skipped",
+              "A collaborator changed this cell — nothing was undone."));
+            updateButtons();
+            return false;
+          }
+          redoStack.push(entry);
+          if (result.skipped && result.skipped.length) {
+            showToast(t("collab-undo-partial",
+              "Undid only your own changes: { $count } cell(s) belong to a collaborator.",
+              { count: result.skipped.length }));
+          }
+          updateButtons();
+          return true;
+        }
+      }
       redoStack.push(entry);
-      applySnapshot(entry.old);
-      persistQuietly(entry.old);
+      applySnapshot(entry.old, entry.owner);
+      persistQuietly(entry.old, entry.owner);
       updateButtons();
       return true;
     },
@@ -351,29 +347,28 @@
       if (remoteStep("redo")) { updateButtons(); return true; }
       bindDocument();
       const shared = engine();
-      if (shared) {
-        const other = popMine(redoStack);
-        if (!other) return false;
-        const away = blockedReason(other);
-        if (away) return refuse(other, redoStack, away);
-        const result = shared.redo();
-        if (!result || !result.ok) {
-          showToast(t("collab-undo-skipped",
-            "A collaborator changed this cell — nothing was redone."));
-          updateButtons();
-          return false;
-        }
-        undoStack.push(other);
-        updateButtons();
-        return true;
-      }
       const entry = popMine(redoStack);
       if (!entry) return false;
-      const awayEntry = blockedReason(entry);
-      if (awayEntry) return refuse(entry, redoStack, awayEntry);
+      const foreign = !!(entry.owner && entry.owner.foreign);
+      if (!foreign) {
+        const away = blockedReason(entry);
+        if (away) return refuse(entry, redoStack, away);
+        if (shared) {
+          const result = shared.redo();
+          if (!result || !result.ok) {
+            showToast(t("collab-undo-skipped",
+              "A collaborator changed this cell — nothing was redone."));
+            updateButtons();
+            return false;
+          }
+          undoStack.push(entry);
+          updateButtons();
+          return true;
+        }
+      }
       undoStack.push(entry);
-      applySnapshot(entry.new);
-      persistQuietly(entry.new);
+      applySnapshot(entry.new, entry.owner);
+      persistQuietly(entry.new, entry.owner);
       updateButtons();
       return true;
     },
