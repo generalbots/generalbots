@@ -60,3 +60,6 @@ office-save-more-warnings = y {count} advertencia(s) más
 
 office-save-dismiss = Cerrar el aviso de guardado
 office-save-no-report = El servidor no informó el resultado del guardado.
+
+office-save-classification-export = Clasificación: {label}
+office-save-classification-downgrade = Clasificación: {label} — la marca de agua no se aplicó a esta exportación.

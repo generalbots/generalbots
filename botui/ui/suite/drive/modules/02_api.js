@@ -128,6 +128,33 @@ function isPreviewable(path) {
     return PREVIEWABLE_EXT.indexOf(getFileExt(path)) !== -1;
 }
 
+function officePreviewRefusalMessage(body) {
+    var policy = window.GBArtifactClassification;
+    var code = body && body.code;
+    var message = policy && typeof policy.messageForCode === "function"
+        ? policy.messageForCode(code) : null;
+    return message || null;
+}
+
+function stampDriveClassification(path, classification) {
+    if (!classification || !classification.level) return;
+    var content = document.getElementById("drive-content") || document.getElementById("file-grid");
+    if (!content || !content.querySelectorAll) return;
+    var rows = content.querySelectorAll(".file-card, .drive-file-item");
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (row.getAttribute("data-path") !== path) continue;
+        row.setAttribute("data-classification", classification.level);
+        if (classification.label) row.setAttribute("data-classification-label", classification.label);
+        if (classification.watermark) row.setAttribute("data-watermark", classification.watermark);
+        row.removeAttribute("data-artifact-classified");
+    }
+    var policy = window.GBArtifactClassification;
+    if (policy && typeof policy.decorateThumbnails === "function") {
+        policy.decorateThumbnails(content);
+    }
+}
+
 async function previewFile(path, bucket) {
     try {
         var fileName = path.split("/").pop() || "preview";
@@ -144,9 +171,20 @@ async function previewFile(path, bucket) {
                 "&path=" + encodeURIComponent(path),
                 { headers: driveAuthHeaders() }
             );
-            if (!office.ok) throw new Error("HTTP " + office.status);
+            if (!office.ok) {
+                var denial = await office.json().catch(function () { return null; });
+                var refusal = new Error("HTTP " + office.status);
+                refusal.body = denial;
+                throw refusal;
+            }
             const html = await office.text();
-            if (mountGeneration === driveMountGeneration) showOfficePreviewModal(fileName, html);
+            if (mountGeneration === driveMountGeneration) {
+                var officeClassification = window.GBArtifactClassification &&
+                    typeof window.GBArtifactClassification.classificationFromHtml === "function"
+                    ? window.GBArtifactClassification.classificationFromHtml(html) : null;
+                if (officeClassification) stampDriveClassification(path, officeClassification);
+                showOfficePreviewModal(fileName, html);
+            }
             return;
         }
         const response = await fetch(API_BASE + "/download-inline", {
@@ -155,9 +193,17 @@ async function previewFile(path, bucket) {
             body: JSON.stringify({ bucket: previewBucket, path: path, scope: previewScope }),
         });
         if (!response.ok) throw new Error("HTTP " + response.status);
+        var policy = window.GBArtifactClassification;
+        var classification = policy && typeof policy.readResponse === "function"
+            ? policy.readResponse(response) : null;
         const blob = await response.blob();
-        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path);
+        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification);
     } catch (err) {
+        var refusalText = officePreviewRefusalMessage(err && err.body);
+        if (refusalText) {
+            showNotification(refusalText, "error");
+            return;
+        }
         if (typeof gbT === "function") showNotification(gbT("drive-preview-error", "Preview failed"), "error");
     }
 }

@@ -227,14 +227,15 @@ function renderDrivePreviewText(body, text, context) {
   renderDriveTextPreview(body, text, context);
 }
 
-function showPreviewModal(fileName, ext, blob, path) {
+function showPreviewModal(fileName, ext, blob, path, classification) {
   var normalizedExt = String(ext || "").toLowerCase();
   var shell = openDrivePreviewShell({
     title: fileName || "Preview",
     badge: normalizedExt || "file",
     size: blob && blob.size ? blob.size : 0,
     blob: blob,
-    path: path
+    path: path,
+    classification: classification
   });
   var body = shell.body;
   var context = { fileName: fileName, ext: normalizedExt, blob: blob, path: path };

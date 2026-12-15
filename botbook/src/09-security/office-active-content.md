@@ -126,13 +126,43 @@ exports are generated from the editor model rather than from a foreign package.
 HTML and Markdown exports run the same active-content sanitizer and carry the
 receipt.
 
+## Derived artifact classification
+
+A preview, thumbnail, search excerpt, attachment, version or export is a
+derived artifact (#3718). The source classification is the only authority:
+
+- A source with no classification is refused; an unrecognised level is not
+  downgraded to internal or public.
+- Previews and hosted PDFs carry the authored label. A thumbnail keeps the
+  label but cannot keep a required watermark, so it is shown as an explicit
+  downgrade instead of claiming the control was applied.
+- Export, print, download and reshare are independent permissions. An export
+  needs both the caller's permission and a source policy that authorises it.
+- The Drive preview refuses a missing, expired or unlabeled artifact with the
+  localized explanation and approved alternative, and labels the originating
+  thumbnail once the preview returns its classification.
+- A Docs, Sheet or Slides export that publishes the classifier (Docs PDF and
+  DOCX, the Sheet export job and every Slides format) carries the label in the
+  downloaded package and in `x-gb-artifact-metadata`; the Office save notice
+  shows the label, or the downgrade when the watermark was not applied. A
+  refused export never falls back to saving the editor HTML.
+- Docs ODT, HTML and Markdown exports, and the client-side Slides PDF print
+  path, do not publish classifier headers yet; they are recorded as a gap
+  rather than being shown as classified.
+
 ## Verification
 
 Offline contract (no browser, server or network):
 
 ```bash
+node botui/ui/suite/tests/issue_3718_office_classification_test.js
 node botui/ui/suite/tests/issue_3722_active_content_policy_offline.js
 ```
+
+`issue_3718_office_classification_test.js` runs the shipped client policy in a
+vm, checks every refusal and its alternative, reads synthetic preview/export
+metadata, and pins the preview, thumbnail and export wiring plus all ten
+locale catalogs.
 
 The test executes the shipped classification rows against inert synthetic part
 names and relationship targets, checks every feature/surface pair and action,

@@ -212,6 +212,7 @@
           }
         : null,
       untouched: untouched,
+      classification: response.classification || null,
       message: response.message || response.error || null,
       filename: options.filename || null
     };

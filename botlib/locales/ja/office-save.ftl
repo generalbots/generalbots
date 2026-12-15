@@ -60,3 +60,6 @@ office-save-more-warnings = 他 {count} 件の警告
 
 office-save-dismiss = 保存通知を閉じる
 office-save-no-report = サーバーは保存結果を報告しませんでした。
+
+office-save-classification-export = 分類: {label}
+office-save-classification-downgrade = 分類: {label} — このエクスポートには透かしが適用されていません。

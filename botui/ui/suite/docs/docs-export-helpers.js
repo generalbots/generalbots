@@ -159,7 +159,7 @@ function GBDocsExport(format, id, opts) {
     var fetchOptions = {};
     if (options.signal) fetchOptions.signal = options.signal;
     if (typeof options.onStart === "function") options.onStart();
-    var exportFidelity = null;
+    var exportHeaders = null;
     docsExportRequest("/api/docs/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), fetchOptions)
         .then(function (response) {
             if (response.status === 401 || response.status === 403) {
@@ -167,12 +167,21 @@ function GBDocsExport(format, id, opts) {
                 denial.denied = true;
                 throw denial;
             }
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            // #3270 — the DOCX export says whether the stored package was
-            // patched or rebuilt; carry that into the visible notice.
-            if (response.headers && typeof response.headers.get === "function") {
-                exportFidelity = response.headers.get("x-gb-docx-fidelity");
+            if (!response.ok) {
+                // #3718 — a classification refusal is not a reason to fall
+                // back to the editor HTML: the server refused a durable copy,
+                // and the client must show the typed explanation instead.
+                return response.json().catch(function () { return {}; }).then(function (body) {
+                    var refusal = new Error((body && body.error) || ("HTTP " + response.status));
+                    refusal.status = response.status;
+                    refusal.code = body && body.code;
+                    refusal.alternative = body && body.alternative;
+                    throw refusal;
+                });
             }
+            // #3270 — the DOCX export says whether the stored package was
+            // patched or rebuilt; #3718 adds the classifier headers.
+            exportHeaders = response.headers || null;
             return response.blob();
         })
         .then(function (blob) {
@@ -182,15 +191,29 @@ function GBDocsExport(format, id, opts) {
             var filename = slug + "." + format;
             gbDocsSaveBlob(blob, filename);
             if (window.GBOfficeSaveNotice) {
-                window.GBOfficeSaveNotice.fromHeaders(
-                    exportFidelity ? { "x-gb-docx-fidelity": exportFidelity } : {},
-                    { filename: filename, app: "docs" }
-                );
+                window.GBOfficeSaveNotice.fromHeaders(exportHeaders || {}, { filename: filename, app: "docs" });
             }
             settle("success");
         })
         .catch(function (error) {
             if (options.signal && options.signal.aborted) { settle("cancelled"); return; }
+            if (error && error.code &&
+                (error.code.indexOf("classification_") === 0 || error.code.indexOf("artifact_") === 0)) {
+                var policy = window.GBArtifactClassification;
+                var explanation = policy && typeof policy.messageForCode === "function"
+                    ? policy.messageForCode(error.code) : null;
+                var alternative = policy && typeof policy.alternativeForCode === "function"
+                    ? policy.alternativeForCode(error.code) : null;
+                if (window.GBToasts) {
+                    GBToasts.show(
+                        docsT("action-export", "Export"),
+                        [explanation || error.message, alternative].filter(Boolean).join(" "),
+                        "error",
+                    );
+                }
+                settle("error");
+                return;
+            }
             if (error && error.denied) {
                 if (window.GBToasts) {
                     GBToasts.show(
@@ -411,8 +434,26 @@ function gbDocsConfirmRemoval(form) {
         'Remove "{text}" from this match?',
         { text: text },
     );
-    if (typeof window.confirm === "function") return window.confirm(message);
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+        var answer = window.GBModal.confirm(message);
+        if (answer && typeof answer.then === "function") {
+            return answer.then(function (value) { return value === true; });
+        }
+        return answer === true;
+    }
     return true;
+}
+
+function gbDocsRunConfirmed(confirmed, action) {
+    if (confirmed === true) {
+        action();
+        return;
+    }
+    if (confirmed && typeof confirmed.then === "function") {
+        confirmed.then(function (answer) {
+            if (answer === true) action();
+        });
+    }
 }
 
 function GBDocsReplaceCurrent(event) {
@@ -423,12 +464,14 @@ function GBDocsReplaceCurrent(event) {
         gbDocsFindNotice(form, gbDocsFindMessage("docs-find-readonly", "Read-only document — search only"));
         return false;
     }
-    if (!form || !gbDocsConfirmRemoval(form)) return false;
-    var context = gbDocsFindContext(form);
-    var NS = window.DocsNav;
-    if (!context.article || !NS || typeof NS.replaceCurrent !== "function") return false;
-    NS.replaceCurrent(gbDocsFindDialog(form), NS.currentMatch(), context.article);
-    gbDocsFindRun(form);
+    if (!form) return false;
+    gbDocsRunConfirmed(gbDocsConfirmRemoval(form), function () {
+        var context = gbDocsFindContext(form);
+        var NS = window.DocsNav;
+        if (!context.article || !NS || typeof NS.replaceCurrent !== "function") return;
+        NS.replaceCurrent(gbDocsFindDialog(form), NS.currentMatch(), context.article);
+        gbDocsFindRun(form);
+    });
     return false;
 }
 window.GBDocsReplaceCurrent = GBDocsReplaceCurrent;
@@ -441,12 +484,14 @@ function GBDocsReplaceAll(event) {
         gbDocsFindNotice(form, gbDocsFindMessage("docs-find-readonly", "Read-only document — search only"));
         return false;
     }
-    if (!form || !gbDocsConfirmRemoval(form)) return false;
-    var context = gbDocsFindContext(form);
-    var NS = window.DocsNav;
-    if (!context.article || !NS || typeof NS.replaceAll !== "function") return false;
-    NS.replaceAll(gbDocsFindDialog(form), context.article);
-    gbDocsFindRun(form);
+    if (!form) return false;
+    gbDocsRunConfirmed(gbDocsConfirmRemoval(form), function () {
+        var context = gbDocsFindContext(form);
+        var NS = window.DocsNav;
+        if (!context.article || !NS || typeof NS.replaceAll !== "function") return;
+        NS.replaceAll(gbDocsFindDialog(form), context.article);
+        gbDocsFindRun(form);
+    });
     return false;
 }
 window.GBDocsReplaceAll = GBDocsReplaceAll;

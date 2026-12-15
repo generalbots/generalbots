@@ -259,6 +259,39 @@
     background: var(--border, var(--id-line));
     margin: 8px 0;
 }
+/* #3718 — the source classification on a Drive thumbnail. The badge keeps the
+   authored label; a thumbnail-only downgrade says the watermark is not shown. */
+.gb-artifact-classification {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--id-space-1);
+    flex-wrap: wrap;
+    margin: 0 0 var(--id-space-1);
+    padding: 2px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.gb-artifact-classification-badge {
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.gb-artifact-classification-downgrade {
+    color: var(--id-warn-text);
+    font-weight: 500;
+}
+
+/* A thumbnail carries the label, not the full watermark control. */
+.gb-artifact-classification .gb-artifact-classification-watermark {
+    display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

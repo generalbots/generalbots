@@ -128,6 +128,18 @@
     return t(entry[0], entry[1]);
   }
 
+  /* #3718 — every durable export carries the source classification. A
+   * thumbnail-only downgrade is shown honestly: the label is present, the
+   * watermark is not, and the notice says which control is missing. */
+  function classificationLine(state) {
+    var meta = state.classification;
+    if (!meta || !(meta.label || meta.classification)) return null;
+    var label = meta.label || meta.classification;
+    return meta.downgraded
+      ? t("office-save-classification-downgrade", "Classification: {label} — the watermark was not applied to this export.", { label: label })
+      : t("office-save-classification-export", "Classification: {label}", { label: label });
+  }
+
   /* #3301 — name the object the server deliberately did not write. */
   function untouchedLine(state) {
     if (!state.untouched) return null;
@@ -251,6 +263,7 @@
       state.message,
       state.filename,
       state.untouched ? state.untouched.path : "",
+      state.classification ? state.classification.label : "",
       patchKey
     ].join("|");
     if (options.dedupe && host.getAttribute("data-gb-office-signature") === signature) {
@@ -304,6 +317,7 @@
     }
 
     addLine(body, targetLine(state), null);
+    addLine(body, classificationLine(state), state.classification && state.classification.downgraded ? "is-warn" : null);
     addLine(body, untouchedLine(state), "is-warn");
     addLine(body, fidelityLine(state), null);
     addLine(body, reasonLine(state), outcome().isDegraded(state) ? "is-warn" : null);
@@ -401,6 +415,9 @@
       return headers[name] || null;
     };
     var warnings = get("x-gb-passthrough-warning-codes");
+    var rawClassification = get("x-gb-artifact-metadata");
+    var classification = null;
+    try { classification = rawClassification ? JSON.parse(rawClassification) : null; } catch (error) { classification = null; }
     var body = {
       success: true,
       fidelity:
@@ -410,6 +427,7 @@
       cells_reemitted: get("x-gb-cells-reemitted"),
       passthrough_warning_count: get("x-gb-passthrough-warnings"),
       warnings: warnings ? String(warnings).split(",") : [],
+      classification: classification,
       message: null
     };
     if (body.reason === "none") body.reason = null;
