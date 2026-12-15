@@ -314,6 +314,29 @@
     if (!r) return;
     var policy = window.GBPaletteCatalog;
     if (policy && policy.canOffer && !policy.canOffer(r.appId, r.command)) return;
+    if (r.command && policy && policy.commandDisposition) {
+      var overlay = window.GBCommandPalette.overlay;
+      if (!overlay || overlay.getAttribute("aria-busy") === "true") return;
+      overlay.setAttribute("aria-busy", "true");
+      policy.commandDisposition(r.command).then(function (disposition) {
+        overlay.removeAttribute("aria-busy");
+        if (overlay !== window.GBCommandPalette.overlay) return;
+        if (disposition === "stale") return;
+        if (disposition !== "route_allowed" && disposition !== "context_required") {
+          if (window.GBToasts) window.GBToasts.show(
+            tr(disposition === "denied" ? "error-permission-denied" : "app-service-unavailable",
+              disposition === "denied" ? "Permission denied" : "Service unavailable"),
+            r.title, "error");
+          return;
+        }
+        if (policy.canOffer(r.appId, r.command)) activateResult(r);
+      });
+      return;
+    }
+    activateResult(r);
+  }
+
+  function activateResult(r) {
     closePalette();
     if (r.type === "app") {
       var app = r.app || authorizedApps().filter(function (a) { return a.id === r.appId; })[0];

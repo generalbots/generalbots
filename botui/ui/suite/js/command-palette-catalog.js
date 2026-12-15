@@ -59,6 +59,28 @@
     return !command || !command.admin_only || !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
   }
 
+  function commandDisposition(command) {
+    if (!command || !command.name) return Promise.resolve("context_required");
+    var auth = window.__GB_SESSION__ || {};
+    if (auth.is_authenticated !== true) {
+      var rule = command.access_policy && command.access_policy.default_route_rule;
+      var localOwner = window.productConfig && window.productConfig.no_security === true;
+      return Promise.resolve(localOwner || (rule && rule.public)
+        ? "route_allowed" : "context_required");
+    }
+    var started = sessionScope();
+    var requestGeneration = generation;
+    return fetch("/api/apps/command-access?name=" + encodeURIComponent(command.name), {
+      credentials: "same-origin",
+      cache: "no-store",
+    }).then(function (response) {
+      return response.ok ? response.json() : null;
+    }).then(function (data) {
+      if (started !== sessionScope() || requestGeneration !== generation) return "stale";
+      return data && data.disposition || "unavailable";
+    }).catch(function () { return "unavailable"; });
+  }
+
   function apps(catalog) {
     var entries = catalog || [];
     var flags = {};
@@ -124,6 +146,7 @@
     invalidate: invalidate,
     apps: apps,
     canOffer: canOffer,
+    commandDisposition: commandDisposition,
     focusedAppId: focusedAppId,
     filterOptions: filterOptions,
   };

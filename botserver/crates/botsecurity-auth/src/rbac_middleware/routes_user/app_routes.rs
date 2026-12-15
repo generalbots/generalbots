@@ -85,6 +85,7 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // verbs with 403 "No matching route permission found" before the
         // handler ran. GET is read-only; POST increments a popularity count;
         // neither is public (anonymous stays denied).
+        RoutePermission::new("/api/apps/command-access", "GET", ""),
         RoutePermission::new("/api/apps/install", "GET", ""),
         RoutePermission::new("/api/apps/install", "POST", ""),
         RoutePermission::new("/api/apps/install/stats", "GET", ""),

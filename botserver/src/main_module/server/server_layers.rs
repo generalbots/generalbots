@@ -96,8 +96,9 @@ pub(super) fn apply_middleware(
             }
         }))
         .layer(axum::middleware::from_fn(
-            move |req: axum::http::Request<axum::body::Body>, next: axum::middleware::Next| {
+            move |mut req: axum::http::Request<axum::body::Body>, next: axum::middleware::Next| {
                 let rbac = rbac_manager.clone();
+                req.extensions_mut().insert(rbac.clone());
                 async move {
                     crate::security::rbac_middleware::rbac_middleware_fn(req, next, rbac).await
                 }
