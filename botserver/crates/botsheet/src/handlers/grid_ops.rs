@@ -215,11 +215,11 @@ pub async fn handle_paste(
             max_recalc_cells(),
         )
     };
-    let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
-    // The dependency-graph guards are not Send; release them before awaiting.
+    // No await may happen while the cached graph guards or the worksheet write
+    // guard are alive: the std::sync guards are not Send (#3704). Telemetry for
+    // paste is recorded without awaiting here.
     drop(workbook);
     drop(graphs);
-    record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
     state.sessions.record(
         &session,
