@@ -204,6 +204,62 @@ function main() {
   check(request.parameters.presentation_id === "deck1", "the deck identity is still resolved", request.parameters.presentation_id);
   check(/Gerando slides/.test(result.textContent), "progress is announced while the request is pending", result.textContent);
 
+  /* 3b. Type over the seeded prefill — the exact reported reproduction — and
+     inspect the body htmx would post: one prompt field, no seed, no command
+     alias, and the edited text encoded verbatim. */
+  textarea.value = "  Explain Alpha  ";
+  textarea.dispatchEvent({ type: "input", target: textarea, preventDefault() {}, stopPropagation() {} });
+  const typedRequest = submit(form, "Seed");
+  const typedBody = new URLSearchParams(typedRequest.parameters).toString();
+  check(
+    typedRequest.parameters.prompt === "Explain Alpha",
+    "typing replaces the prefilled seed",
+    JSON.stringify(typedRequest.parameters.prompt)
+  );
+  check(
+    (typedBody.match(/prompt=/g) || []).length === 1,
+    "the request body carries exactly one prompt field",
+    typedBody
+  );
+  check(typedBody.indexOf("Seed") === -1, "the request body does not contain the seed", typedBody);
+  check(typedBody.indexOf("command=") === -1, "the request body does not use the prompt command alias", typedBody);
+  const typedParams = new URLSearchParams(typedBody);
+  check(
+    typedParams.get("prompt") === "Explain Alpha" &&
+      typedParams.get("presentation_id") === "deck1" &&
+      typedParams.get("current_slide") === "2",
+    "the encoded body is the deck identity, current slide and the typed prompt",
+    typedBody
+  );
+
+  /* 3c. Internal whitespace and accents survive the single trim. */
+  const multiline = "Primeira linha\n\nSegunda linha — ação";
+  textarea.value = "  " + multiline + "  ";
+  const multilineRequest = submit(form, "Seed");
+  check(
+    multilineRequest.parameters.prompt === multiline,
+    "internal blank lines and accents are preserved",
+    JSON.stringify(multilineRequest.parameters.prompt)
+  );
+
+  /* 3d. Clearing a prefilled control must not issue a request, and the draft
+     area explains why nothing was sent. */
+  textarea.value = "   ";
+  result.textContent = "";
+  const cleared = submit(form, "Seed");
+  check(cleared.event.defaultPrevented === true, "clearing the prefill blocks the request");
+  check(
+    Object.prototype.hasOwnProperty.call(cleared.parameters, "prompt") === false,
+    "a cleared prefill emits no prompt",
+    JSON.stringify(cleared.parameters)
+  );
+  check(cleared.parameters.presentation_id === "deck1", "identity survives a refused clear");
+  check(
+    /Descreva a apresentação/.test(result.textContent),
+    "clearing a prefill explains the empty prompt",
+    result.textContent
+  );
+
   /* 4. Changing the prompt and submitting again invalidates the first
      generation; its late reply must not overwrite the panel. */
   textarea.value = "First draft";
