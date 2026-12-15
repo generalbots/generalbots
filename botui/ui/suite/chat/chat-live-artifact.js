@@ -19,6 +19,16 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     return normalized;
   }
 
+  function isArtifactLang(lang) {
+    return lang === "svg" || HTML_LANGS.indexOf(lang) >= 0;
+  }
+
+  function unfencedText(text) {
+    return text
+      .replace(/(```|~~~)[^\n]*\r?\n[\s\S]*?\1/g, "")
+      .replace(/(```|~~~)[^\n]*\r?\n[\s\S]*$/g, "");
+  }
+
 
   function unescapeMarkup(text) {
     return text
@@ -109,7 +119,7 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       var closed = end >= 0;
       var body = (closed ? rest.slice(0, end) : rest).trim();
       var lang = fenceLang(match[2], body);
-      if (body.length >= 12 && (match[2] !== "" || lang === "svg")) {
+      if (body.length >= 12 && isArtifactLang(lang)) {
         return { lang: lang || "html", body: body, closed: closed };
       }
     }
@@ -128,7 +138,7 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       }
     }
 
-    var dominant = dominantSvg(text);
+    var dominant = dominantSvg(unfencedText(text));
     if (dominant) return dominant;
     return null;
   }
