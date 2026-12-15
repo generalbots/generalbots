@@ -158,6 +158,10 @@ pub async fn handle_paste(
         *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
     }
     let index = req.worksheet_index;
+    // Hold the cached workbook topology across the write so the pasted
+    // formulas become edges for the next edit instead of leaving a stale
+    // cache behind (#3704).
+    let mut workbook = session.lock_workbook_graph(&sheet.worksheets);
     preflight_recalc_with_graph(&sheet.worksheets[index], &graphs[index], &paste_roots)?;
     {
         let worksheet = &mut sheet.worksheets[index];

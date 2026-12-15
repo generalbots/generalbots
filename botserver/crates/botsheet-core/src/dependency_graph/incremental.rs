@@ -98,7 +98,7 @@ impl DepGraph {
                 .data
                 .get(&key_str)
                 .and_then(|cell| cell.formula.as_deref())
-                .map(|formula| extract_referenced_cells(formula).into_iter().collect::<HashSet<CellKey>>());
+                .map(extract_referenced_cells);
             let old_refs = self.formula_refs.get(&key).cloned();
             if old_refs == new_refs {
                 continue;

@@ -1360,6 +1360,9 @@ jobs:
           # #3702 — the virtual grid cell cache is bounded and a failed viewport
           # offers one Retry at the same scroll position.
           node botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js
+          # #3704 — edit-time recalculation is incremental, invalidates exactly
+          # the changed dependency edges and stops at the configured cap.
+          node botui/ui/suite/tests/issue_3704_sheet_incremental_recalc_offline.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
           node botui/ui/suite/tests/webtest-mail-queue-status.js

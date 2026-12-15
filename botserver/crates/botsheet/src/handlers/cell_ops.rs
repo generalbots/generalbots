@@ -1,7 +1,9 @@
 use crate::auth::{resolve_user_id, resolve_user_name, SheetUser};
 use crate::collaboration::{broadcast_sheet_change, commit_cell_write, CellKey, WriteOutcome};
 use crate::formulas::{evaluate_formula, evaluate_formula_in};
-use crate::handlers::cascade::{preflight_recalc_workbook, recalc_after_edit, CascadeOutcome};
+use crate::handlers::cascade::{
+    preflight_recalc_with_graph, preflight_recalc_workbook, recalc_after_edit, CascadeOutcome,
+};
 use crate::handlers::cell_conflict::stale_write;
 use crate::state::SheetState;
 use crate::storage::import::create_new_spreadsheet;
@@ -15,6 +17,7 @@ use axum::{
     Json,
 };
 use botcore::shared::analytics::record_office_recalc_optional;
+use botsheet_core::dependency_graph::DepGraph;
 use botsheet_core::limits::max_recalc_cells;
 use chrono::Utc;
 use std::collections::HashMap;
@@ -166,12 +169,27 @@ pub async fn handle_update_cell(
     // topology is cached on the session and refreshed only for the edited
     // cell (#3704), so a keystroke does not re-parse every formula. A
     // single-worksheet workbook keeps the per-sheet fast path.
-    {
+    if sheet.worksheets.len() > 1 {
         let workbook = session.lock_workbook_graph(&sheet.worksheets);
         preflight_recalc_workbook(
             &sheet.worksheets,
             workbook.as_ref(),
             index,
+            &[(req.row, req.col)],
+        )?;
+    } else {
+        // One worksheet uses its cached graph, so even the budget check does
+        // not walk every cell before a keystroke (#3704).
+        let mut graphs = match session.dep_graphs.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if graphs.len() != sheet.worksheets.len() {
+            *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
+        }
+        preflight_recalc_with_graph(
+            &sheet.worksheets[index],
+            &graphs[index],
             &[(req.row, req.col)],
         )?;
     }

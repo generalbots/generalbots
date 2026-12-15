@@ -107,20 +107,32 @@ impl WorkbookDepGraph {
     /// formulas are removed, edges of the current formulas are added, and the
     /// cycle list is refreshed. Cells without a formula lose their old edges.
     pub fn on_edit(&mut self, worksheets: &[Worksheet], index: usize, keys: &[CellKey]) {
-        self.apply(worksheets, index, keys);
-        self.recompute_cycles();
+        if self.apply(worksheets, index, keys) {
+            self.recompute_cycles();
+        }
     }
 
     /// Edge maintenance without the cycle pass, so building a workbook does it
-    /// once instead of once per worksheet.
-    fn apply(&mut self, worksheets: &[Worksheet], index: usize, keys: &[CellKey]) {
+    /// once instead of once per worksheet. Returns true when a formula
+    /// appeared, disappeared or changed its referenced set (#3704).
+    fn apply(&mut self, worksheets: &[Worksheet], index: usize, keys: &[CellKey]) -> bool {
         let Some(worksheet) = worksheets.get(index) else {
-            return;
+            return false;
         };
         let owner = sheet_key(worksheet, index);
+        let mut changed = false;
         for &(row, col) in keys {
             let cell_id = (owner.clone(), row, col);
-            if let Some(old_refs) = self.formula_refs.remove(&cell_id) {
+            let new_refs = worksheet
+                .data
+                .get(&key_to_string((row, col)))
+                .and_then(|cell| cell.formula.as_deref())
+                .map(|formula| workbook_refs(formula, &owner));
+            let old_refs = self.formula_refs.get(&cell_id).cloned();
+            if old_refs == new_refs {
+                continue;
+            }
+            if let Some(old_refs) = old_refs {
                 for referenced in old_refs {
                     if let Some(dependents) = self.dependents.get_mut(&referenced) {
                         dependents.remove(&cell_id);
@@ -130,23 +142,23 @@ impl WorkbookDepGraph {
                     }
                 }
             }
-            let key_str = key_to_string((row, col));
-            let Some(formula) = worksheet
-                .data
-                .get(&key_str)
-                .and_then(|cell| cell.formula.as_deref())
-            else {
-                continue;
-            };
-            let new_refs = workbook_refs(formula, &owner);
-            for referenced in &new_refs {
-                self.dependents
-                    .entry(referenced.clone())
-                    .or_default()
-                    .insert(cell_id.clone());
+            match new_refs {
+                Some(new_refs) => {
+                    for referenced in &new_refs {
+                        self.dependents
+                            .entry(referenced.clone())
+                            .or_default()
+                            .insert(cell_id.clone());
+                    }
+                    self.formula_refs.insert(cell_id, new_refs);
+                }
+                None => {
+                    self.formula_refs.remove(&cell_id);
+                }
             }
-            self.formula_refs.insert(cell_id, new_refs);
+            changed = true;
         }
+        changed
     }
 
     /// Cells currently participating in reference cycles, cached since the

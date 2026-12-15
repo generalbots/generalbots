@@ -133,16 +133,19 @@ test("[STATIC][GAP] R9/A2 no size threshold, preview mode or read-only degradati
   );
 });
 
-test("[STATIC][POSITIVE] A6 one-cell edits already use an incremental dependency graph", function () {
+test("[STATIC][POSITIVE] A6 one-cell edits use the cached incremental dependency graph", function () {
   containsAll(CELL_OPS, [
-    "use botsheet_core::dependency_graph::DepGraph;",
-    "pub const MAX_RECALC_CELLS: usize = 1000;",
-    "graphs[index].on_edit(&sheet.worksheets[index], &[(req.row, req.col)]);",
-    "graphs[index].recalc_cascade_typed(",
+    "session.lock_workbook_graph(&sheet.worksheets)",
+    "recalc_after_edit(",
+    "max_recalc_cells()",
+  ]);
+  containsAll("botserver/crates/botsheet-core/src/dependency_graph/incremental.rs", [
+    "pub fn on_edit",
+    "pub fn recalc_cascade_typed_many",
   ]);
   finding(
     "issue claim now stale: incremental edit recalc",
-    "A6 is already shipped in cell_ops.rs via DepGraph::on_edit + recalc_cascade_typed (MAX_RECALC_CELLS=1000); only import-time recalculation is still workbook-wide"
+    "A6 is shipped: cell_ops reuses the session's cached DepGraph/WorkbookDepGraph through recalc_after_edit, bounded by max_recalc_cells(); only import-time recalculation is still workbook-wide"
   );
 });
 
