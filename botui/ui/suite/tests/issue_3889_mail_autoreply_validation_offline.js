@@ -58,6 +58,32 @@ function boot(settings) {
             state.triggerName = name;
         },
     };
+    ctx.FormData = function () { this.entries = []; this.get = function () { return null; }; };
+    function syncThen(value) {
+        return {
+            then: function (fulfilled, rejected) {
+                try {
+                    return fulfilled ? syncThen(fulfilled(value)) : syncThen(value);
+                } catch (error) {
+                    if (rejected) return syncThen(rejected(error));
+                    throw error;
+                }
+            },
+            "catch": function (rejected) { return syncThen(value); },
+        };
+    }
+    ctx.mailFetch = function () {
+        state.requests = (state.requests || 0) + 1;
+        var payload = { success: true, persisted: true, responder: { ok: true } };
+        var response = {
+            ok: true,
+            status: 200,
+            json: function () {
+                return { then: function (cb) { return syncThen(cb(payload)); } };
+            },
+        };
+        return { then: function (fulfilled) { return syncThen(fulfilled(response)); } };
+    };
     ctx.showNotification = function (message, kind) {
         state.notices.push({ message: String(message), kind: kind });
     };
@@ -137,9 +163,9 @@ test("a partially supplied or invalid schedule is rejected", function () {
 test("a valid enabled reply is submitted once", function () {
     var app = boot();
     app.save();
-    assert(app.state.triggers === 1, "exactly one submit is issued");
-    assert(app.state.triggerName === "submit", "the form submit is triggered");
-    assert(app.state.triggerTarget === app.form, "the auto-responder form is submitted");
+    assert(app.state.requests === 1, "exactly one save request is issued");
+    assert(app.state.triggers === 0, "the legacy htmx submit is not used");
+    assert(app.state.requests === 1, "the auto-responder form is posted once");
     assert(app.state.closes === 1, "a valid reply closes the dialog");
     assert(app.end.getAttribute("aria-invalid") === null, "no field is marked invalid");
     var node = errorNode(app.doc, app.end);
@@ -170,7 +196,7 @@ test("correcting the invalid field submits and clears its error", function () {
     assert(node.hidden === false, "the reason is visible");
     app.end.value = "2027-01-20T10:00";
     app.save();
-    assert(app.state.triggers === 1, "the corrected schedule is submitted once");
+    assert(app.state.requests === 1, "the corrected schedule is submitted once");
     assert(node.hidden === true, "the stale reason is hidden");
     assert(app.end.getAttribute("aria-invalid") === null,
         "the corrected field is no longer marked invalid");
@@ -184,14 +210,14 @@ test("disabling a responder with an expired schedule is allowed", function () {
         body: "",
     });
     app.save();
-    assert(app.state.triggers === 1, "a disabled responder may still be saved");
+    assert(app.state.requests === 1, "a disabled responder may still be saved");
     assert(app.state.closes === 1, "the dialog closes");
 });
 
 test("both dates empty is an indefinite absence, not an error", function () {
     var app = boot({ start: "", end: "" });
     app.save();
-    assert(app.state.triggers === 1, "an indefinite reply with a message is valid");
+    assert(app.state.requests === 1, "an indefinite reply with a message is valid");
     assert(app.state.closes === 1, "the dialog closes");
 });
 
