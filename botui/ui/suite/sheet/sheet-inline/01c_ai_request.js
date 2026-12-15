@@ -273,6 +273,13 @@
     var sheet = workbook(inst);
     var liveId = workbookId(inst);
     if (String(liveId) !== String(snapshot.sheetId)) return staleMessage();
+    // #3841 — switching tabs in the same workbook invalidates the snapshot
+    // too: the captured range and formula belong to the worksheet that was
+    // active when the dialog opened, not the one showing now.
+    if (snapshot.worksheetIndex != null &&
+        worksheetIndex(inst, node) !== Number(snapshot.worksheetIndex)) {
+      return staleMessage();
+    }
     var worksheet = worksheetAt(sheet, snapshot.worksheetIndex);
     if (!worksheet) return staleMessage();
     if (snapshot.worksheetId && worksheetIdentity(worksheet, snapshot.worksheetIndex) !== snapshot.worksheetId) {
@@ -396,6 +403,10 @@
       return;
     }
     var selection = refresh(snapshot, form) || snapshot.selection;
+    // Keep the dialog bound to the range actually submitted: the answer may
+    // arrive after the user moves the selection again.
+    snapshot.selection = selection;
+    form.__sheetAiSnapshot = snapshot;
     var parameters = detail.parameters || {};
     parameters.id = snapshot.sheetId;
     parameters.sheet_id = snapshot.sheetId;

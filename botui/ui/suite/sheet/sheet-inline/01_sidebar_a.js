@@ -869,10 +869,33 @@ function gbSheetAiPanelFor(target) {
     if (target.closest) return target.closest("#ai-panel") || target;
     return target;
 }
+function gbSheetAiResultSnapshot(detail) {
+    var elt = detail && detail.elt;
+    var form = elt && elt.tagName === "FORM"
+        ? elt
+        : (elt && elt.closest ? elt.closest("form") : null);
+    return form && form.__sheetAiSnapshot ? form.__sheetAiSnapshot : null;
+}
 function gbSheetAiHandleResult(detail) {
     var ctx = _sheetCtx(detail.elt);
     var target = _q(ctx, "#ai-response") || document.getElementById("ai-response");
     if (!target) return;
+    // #3841 — the answer belongs to the workbook/worksheet/range captured when
+    // the dialog opened. If the user switched tabs or workbooks while the model
+    // was running, never render an Apply proposal against the new surface.
+    var snapshot = gbSheetAiResultSnapshot(detail);
+    var stale = snapshot && window.SheetAI && typeof window.SheetAI.staleReason === "function"
+        ? window.SheetAI.staleReason(snapshot, detail.elt)
+        : "";
+    if (stale) {
+        var staleProposal = target.querySelector ? target.querySelector("[data-sheet-ai-proposal]") : null;
+        if (staleProposal && staleProposal.parentNode) staleProposal.parentNode.removeChild(staleProposal);
+        target.setAttribute("role", "alert");
+        target.setAttribute("aria-live", "assertive");
+        target.setAttribute("data-state", "stale");
+        target.textContent = stale;
+        return;
+    }
     var raw = detail.xhr && detail.xhr.responseText ? detail.xhr.responseText : "";
     var data = null;
     try { data = raw ? JSON.parse(raw) : null; } catch (error) { data = null; }
@@ -904,8 +927,11 @@ function gbSheetAiHandleResult(detail) {
         inst: inst,
         panel: panel,
         renderHost: target,
-        sheetId: String((inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || ""),
-        worksheetIndex: inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : null,
+        sheetId: String((snapshot && snapshot.sheetId) || (inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || ""),
+        worksheetIndex: snapshot && snapshot.worksheetIndex != null
+            ? snapshot.worksheetIndex
+            : (inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : null),
+        range: snapshot && snapshot.selection ? snapshot.selection.range : "",
         state: "pending",
         applying: false
     };
