@@ -141,9 +141,9 @@
         link.onload = () => {
             if (sheets.get(doc)?.link !== link) return;
             sheets.delete(doc);
+            old?.remove();
             link.media = "all";
             link.id = "theme-css";
-            old?.remove();
             applyAttributes(doc, doc === document && !parentState ? resolve(draft || saved) : state);
             done(true);
         };
@@ -185,6 +185,13 @@
     let booted = false;
     let revision = 0;
 
+    // One canonical completion event. Consumers subscribe to it or through
+    // ThemeManager.subscribe; the removed "gb-theme-changed" alias double
+    // announced every switch to assistive technology.
+    function announce(detail) {
+        window.dispatchEvent(new CustomEvent("gb:themechange", { detail }));
+    }
+
     function update(next = resolve(draft || saved), source = "appearance") {
         return new Promise((complete) => {
             paint(document, next, (ok) => {
@@ -194,8 +201,7 @@
                     active = resolved;
                     if (changed) {
                         const detail = { ...active, source };
-                        window.dispatchEvent(new CustomEvent("gb:themechange", { detail }));
-                        window.dispatchEvent(new CustomEvent("gb-theme-changed", { detail }));
+                        announce(detail);
                         document.querySelectorAll("iframe").forEach(syncFrame);
                     }
                 }

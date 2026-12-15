@@ -129,10 +129,24 @@ themeOptions.forEach((option) => {
 
 window.addEventListener("gb:themechange", () => reflectTheme(activeThemeId()));
 
-window.setTheme = function (theme, element) {
-  if (window.GBTheme && typeof window.GBTheme.set === "function") window.GBTheme.set(theme);
-  else if (window.ThemeManager && typeof window.ThemeManager.loadTheme === "function") window.ThemeManager.loadTheme(theme);
-  if (window.showNotification) window.showNotification("Theme updated", "success");
+window.setTheme = function (theme) {
+  const manager = window.GBTheme || window.ThemeManager;
+  if (!manager || typeof manager.set !== "function") return Promise.resolve(false);
+  // Announce only a committed change; a failed sheet already reports itself
+  // with a localized retry, so an unconditional success toast is a lie.
+  return Promise.resolve(manager.set(theme)).then((saved) => {
+    if (saved === true) {
+      const message = typeof window.gbT === "function"
+        ? window.gbT("theme-updated", "Theme updated")
+        : "Theme updated";
+      if (window.GBToasts && typeof window.GBToasts.show === "function") {
+        window.GBToasts.show(message, "", "success");
+      } else if (window.showNotification) {
+        window.showNotification(message, "success");
+      }
+    }
+    return saved;
+  });
 };
 
 function toggleQuickSetting(el) {

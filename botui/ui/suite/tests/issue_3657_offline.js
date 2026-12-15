@@ -20,13 +20,26 @@ function boot(accent = "mica") {
   const attrs = new Map();
   const storage = new Map([[KEY, JSON.stringify({ version: 1, scheme: "dark", accent })]]);
   const changes = [];
+  const events = [];
   const toasts = [];
   const translations = [];
+  const focus = { id: "composer" };
+  const scroll = { scrollTop: 48, scrollLeft: 7 };
   let writes = 0;
+  let documentWrites = 0;
 
   function createLink() {
+    let id = "";
     return {
       dataset: {},
+      get id() { return id; },
+      set id(value) {
+        if (value === "theme-css") {
+          const other = links.find((item) => item !== this && item.id === "theme-css");
+          assert.equal(other, undefined, "only one active theme link at a time");
+        }
+        id = value;
+      },
       remove() {
         const index = links.indexOf(this);
         if (index !== -1) links.splice(index, 1);
@@ -44,6 +57,8 @@ function boot(accent = "mica") {
   const document = {
     currentScript: { hasAttribute: (name) => name === "data-suite-appearance" },
     documentElement: root,
+    activeElement: focus,
+    scrollingElement: scroll,
     head: { appendChild: (link) => links.push(link) },
     createElement(tag) {
       assert.equal(tag, "link");
@@ -56,6 +71,7 @@ function boot(accent = "mica") {
     },
     addEventListener() {},
     write(html) {
+      documentWrites++;
       const tag = html.match(/^<link rel="stylesheet" id="theme-css" data-gb-theme-id="([^"]+)" href="([^"]+)">$/);
       assert.ok(tag, "boot inserts a parser-blocking stylesheet for the saved accent");
       const link = createLink();
@@ -77,7 +93,9 @@ function boot(accent = "mica") {
     },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener() {},
+    scrollTo: noLayout,
     dispatchEvent(event) {
+      events.push(event.type);
       if (event.type !== "gb:themechange") return;
       changes.push(event.detail.themeId);
       assert.equal(attrs.get("data-theme"), event.detail.themeId);
@@ -108,13 +126,28 @@ function boot(accent = "mica") {
     vm.runInContext(fs.readFileSync(path.join(SUITE, file), "utf8"), sandbox, { filename: file });
   }
   sandbox.GBThemeState.boot();
+  const bootDocumentWrites = documentWrites;
 
   return {
     api: sandbox.ThemeManager,
-    links, changes, toasts, translations,
+    state: () => sandbox.GBThemeState,
+    links, changes, toasts, translations, events,
     writes: () => writes,
+    documentWrites: () => documentWrites,
     saved: () => JSON.parse(storage.get(KEY)),
     active: () => document.getElementById("theme-css"),
+    still() {
+      assert.equal(document.activeElement, focus, "theme work never moves focus");
+      assert.equal(document.scrollingElement.scrollTop, 48, "theme work never scrolls the document");
+      assert.equal(document.scrollingElement.scrollLeft, 7, "theme work never pans the document");
+      assert.equal(documentWrites, bootDocumentWrites, "switches never write the document again");
+      assert.ok(!events.includes("gb-theme-changed"),
+        "no legacy duplicate announcement: " + events.join(","));
+      assert.ok(events.every((type) => type === "gb:themechange" || type === "gb:appearance-saved"),
+        "only canonical events leave the resolver: " + events.join(","));
+      assert.equal(events.filter((type) => type === "gb:themechange").length, changes.length,
+        "every change is announced once");
+    },
     staged(id) {
       const link = links.find((item) => item.dataset.gbThemeId === id && item.id !== "theme-css");
       assert.ok(link, id + " has a staged sheet");
@@ -142,6 +175,7 @@ async function success() {
   assert.equal(run.saved().accent, "mica");
   assert.equal(run.writes(), 0);
   assert.deepEqual(run.changes, []);
+  run.still();
 
   staged.onload();
   run.visible("nord", "light");
@@ -152,7 +186,9 @@ async function success() {
   assert.equal(run.saved().accent, "nord");
   assert.equal(run.saved().scheme, "light");
   assert.equal(run.writes(), 1);
+  assert.equal(run.documentWrites(), 1, "a successful switch never rewrites the document");
   assert.deepEqual(run.toasts, []);
+  run.still();
 }
 
 async function failure(initialAccent) {
@@ -171,20 +207,26 @@ async function failure(initialAccent) {
   assert.equal(run.api.get().accent, initialAccent);
   assert.equal(run.writes(), 0);
   assert.deepEqual(run.changes, []);
-  assert.deepEqual(run.toasts, [[
+  assert.equal(run.toasts.length, 1, "a failed sheet is announced exactly once");
+  const [title, body, kind, options] = run.toasts[0];
+  assert.deepEqual([title, body, kind], [
     "Theme not changed",
     'The theme "Aurora" could not be loaded. The previous theme was kept.',
     "error",
-  ]]);
+  ]);
+  assert.equal(typeof options.retry, "function", "failure offers an accessible retry");
   assert.ok(run.translations.includes("theme-load-failed-title"));
   assert.ok(run.translations.includes("theme-load-failed-body"));
+  run.still();
 
-  const retry = run.api.loadTheme("aurora");
+  const retry = options.retry();
   run.staged("aurora").onload();
   assert.equal(await retry, true);
   run.visible("aurora", "light");
   assert.equal(run.writes(), 1);
-  assert.equal(run.toasts.length, 1);
+  assert.equal(run.toasts.length, 1, "the retry never re-announces the old failure");
+  assert.deepEqual(run.changes, ["aurora"]);
+  run.still();
 }
 
 async function superseded() {
@@ -207,6 +249,7 @@ async function superseded() {
   assert.equal(run.writes(), 0);
   assert.deepEqual(run.changes, []);
   assert.deepEqual(run.toasts, []);
+  run.still();
 
   c.onload();
   assert.equal(await latest, true);
@@ -217,6 +260,7 @@ async function superseded() {
   assert.deepEqual(run.changes, ["carbon"]);
   assert.equal(run.writes(), 1);
   assert.deepEqual(run.toasts, []);
+  run.still();
 }
 
 async function nordWinsAndMicaRollsBack() {
@@ -231,6 +275,7 @@ async function nordWinsAndMicaRollsBack() {
   run.visible("carbon", "dark");
   assert.deepEqual(run.saved(), original);
   assert.equal(run.writes(), 0);
+  run.still();
 
   winner.onload();
   assert.equal(await nord, true);
@@ -255,6 +300,7 @@ async function nordWinsAndMicaRollsBack() {
   assert.equal(run.writes(), 1);
   assert.deepEqual(run.changes, ["nord"]);
   run.visible("nord", "dark");
+  run.still();
 }
 
 async function reselectActive() {
@@ -271,6 +317,62 @@ async function reselectActive() {
   assert.deepEqual(run.changes, []);
   assert.deepEqual(run.toasts, []);
   assert.equal(run.saved().accent, "mica");
+  run.still();
+}
+
+async function newestFailsThenRetryAndCancel() {
+  const run = boot("mica");
+  const old = run.active();
+  const first = run.api.loadTheme("nord");
+  const a = run.staged("nord");
+  const second = run.api.loadTheme("aurora");
+  const b = run.staged("aurora");
+  const latest = run.api.set({ scheme: "light", accent: "carbon" });
+  const c = run.staged("carbon");
+  assert.deepEqual(run.links, [old, c], "only the newest candidate is staged");
+  run.still();
+
+  c.onerror();
+  assert.equal(await latest, false);
+  a.onload();
+  b.onload();
+  a.onerror();
+  b.onerror();
+  assert.equal(await first, null, "a superseded choice never commits");
+  assert.equal(await second, null, "a superseded choice never commits");
+  run.visible("mica", "dark");
+  assert.deepEqual(run.links, [old], "the failed candidate leaves no orphan CSS");
+  assert.equal(run.saved().accent, "mica");
+  assert.equal(run.writes(), 0);
+  assert.deepEqual(run.changes, []);
+  assert.equal(run.toasts.length, 1);
+  assert.equal(typeof run.toasts[0][3].retry, "function");
+  run.still();
+
+  const retry = run.toasts[0][3].retry();
+  const retried = run.staged("carbon");
+  retried.onload();
+  assert.equal(await retry, true);
+  run.visible("carbon", "light");
+  assert.deepEqual(run.links, [retried]);
+  assert.deepEqual(run.changes, ["carbon"]);
+  assert.equal(run.writes(), 1);
+  assert.equal(run.toasts.length, 1);
+  run.still();
+
+  const preview = run.state().preview({ scheme: "dark", accent: "paper" });
+  const paper = run.staged("paper");
+  assert.deepEqual(run.links, [retried, paper]);
+  const cancelled = run.state().cancel();
+  assert.equal(await cancelled, true);
+  assert.equal(await preview, null, "a cancelled preview never commits");
+  assert.deepEqual(run.links, [retried], "cancelling a preview leaves the committed sheet");
+  run.visible("carbon", "light");
+  assert.equal(run.saved().accent, "carbon");
+  assert.equal(run.saved().scheme, "light");
+  assert.equal(run.writes(), 1, "cancelling a preview never persists");
+  assert.deepEqual(run.changes, ["carbon"]);
+  run.still();
 }
 
 function localizedErrors() {
@@ -278,6 +380,7 @@ function localizedErrors() {
     const catalog = fs.readFileSync(path.join(ROOT, "botlib/locales", locale, "ui-settings.ftl"), "utf8");
     assert.match(catalog, /^theme-load-failed-title\s*=/m, locale);
     assert.match(catalog, /^theme-load-failed-body\s*=/m, locale);
+    assert.match(catalog, /^theme-updated\s*=\s*\S/m, locale);
   }
 }
 
@@ -289,6 +392,7 @@ async function main() {
   await superseded();
   await reselectActive();
   await nordWinsAndMicaRollsBack();
+  await newestFailsThenRetryAndCancel();
   console.log("issue #3657 theme atomic switch — PASS");
   process.exitCode = 0;
 }
