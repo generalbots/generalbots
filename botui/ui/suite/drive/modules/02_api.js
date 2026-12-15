@@ -1,5 +1,9 @@
 "use strict";
 
+function driveAuthHeaders(defaults) {
+    return window.GBSessionCompat.headers(defaults);
+}
+
 async function apiRequest(endpoint, options = {}) {
     const url = API_BASE + endpoint;
     if (window.ApiClient) {
@@ -10,14 +14,10 @@ async function apiRequest(endpoint, options = {}) {
             throw err;
         }
     }
-    const defaultHeaders = { "Content-Type": "application/json" };
-    const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    if (token) defaultHeaders["Authorization"] = "Bearer " + token;
+    const headers = new Headers(driveAuthHeaders({ "Content-Type": "application/json" }));
+    new Headers(options.headers).forEach((value, key) => headers.set(key, value));
     try {
-        const response = await fetch(url, {
-            headers: Object.assign({}, defaultHeaders, options.headers || {}),
-            ...options,
-        });
+        const response = await fetch(url, { ...options, headers });
         if (!response.ok) {
             const error = await response.json().catch(() => ({ error: response.statusText }));
             const message = error.message || error.error || response.statusText || "Request failed";
@@ -41,10 +41,7 @@ async function fetchUserInfo(mount) {
         return;
     }
     try {
-        const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        const headers = {};
-        if (token) headers["Authorization"] = "Bearer " + token;
-        const res = await fetch("/api/auth/me", { headers });
+        const res = await fetch("/api/auth/me", { headers: driveAuthHeaders() });
         if (res.ok) {
             const profile = await res.json();
             if (mount && !driveRootIsCurrent(mount)) return;
@@ -81,9 +78,7 @@ async function retryWithBackoff() {
 async function downloadFile(path, bucket) {
     try {
         const fileName = path.split("/").pop() || "download";
-        const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        const headers = { "Content-Type": "application/json" };
-        if (token) headers["Authorization"] = "Bearer " + token;
+        const headers = driveAuthHeaders({ "Content-Type": "application/json" });
         const res = await fetch(API_BASE + "/download-binary", {
             method: "POST",
             headers: headers,
@@ -143,14 +138,11 @@ async function previewFile(path, bucket) {
         showNotification("Loading preview...", "info");
         if (window.loadDriveFeature) await window.loadDriveFeature("preview");
         if (mountGeneration !== driveMountGeneration) return;
-        const headers = { "Content-Type": "application/json" };
-        const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        if (token) headers["Authorization"] = "Bearer " + token;
         if (OFFICE_PREVIEW_EXT.indexOf(ext) !== -1 && !parseLocalBucket(previewBucket)) {
             const office = await fetch(
                 "/api/files/office-preview?bucket=" + encodeURIComponent(previewBucket) +
                 "&path=" + encodeURIComponent(path),
-                { headers: token ? { "Authorization": "Bearer " + token } : {} }
+                { headers: driveAuthHeaders() }
             );
             if (!office.ok) throw new Error("HTTP " + office.status);
             const html = await office.text();
@@ -159,7 +151,7 @@ async function previewFile(path, bucket) {
         }
         const response = await fetch(API_BASE + "/download-inline", {
             method: "POST",
-            headers: headers,
+            headers: driveAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ bucket: previewBucket, path: path, scope: previewScope }),
         });
         if (!response.ok) throw new Error("HTTP " + response.status);

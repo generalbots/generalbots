@@ -80,9 +80,6 @@ function finishChatHandoff(files, attached) {
 
 async function useInChat(path, bucket) {
     var name = path.split("/").pop() || "file";
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
 
     useInChatNotify(useInChatMessage("drive-use-in-chat-preparing", "Preparing ") + name + "…", "info");
 
@@ -97,7 +94,7 @@ async function useInChat(path, bucket) {
     try {
         var response = await fetch(API_BASE + "/download-binary", {
             method: "POST",
-            headers: headers,
+            headers: driveAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
                 bucket: bucket || getEffectiveBucket(),
                 path: path,

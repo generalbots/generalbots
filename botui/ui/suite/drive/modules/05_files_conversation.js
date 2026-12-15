@@ -34,10 +34,7 @@ function driveListParams(path) {
 }
 
 function driveChatRequest(path) {
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    var headers = {};
-    if (token) headers.Authorization = "Bearer " + token;
-    return fetch(path, { headers: headers }).then(function (response) {
+    return fetch(path, { headers: driveAuthHeaders() }).then(function (response) {
         if (!response.ok) {
             var error = new Error("HTTP " + response.status);
             error.status = response.status;
@@ -216,11 +213,8 @@ async function loadChatAttachmentsTab() {
 
 async function downloadDriveAttachment(name) {
     try {
-        var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        var headers = {};
-        if (token) headers.Authorization = "Bearer " + token;
         var response = await fetch("/api/chat/attachments/preview?download=1&bot=" +
-            encodeURIComponent(driveParityBot()) + "&name=" + encodeURIComponent(name), { headers: headers });
+            encodeURIComponent(driveParityBot()) + "&name=" + encodeURIComponent(name), { headers: driveAuthHeaders() });
         if (!response.ok) {
             var error = new Error("HTTP " + response.status);
             error.ownerUnrecorded =

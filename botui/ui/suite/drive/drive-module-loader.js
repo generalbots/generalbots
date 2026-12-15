@@ -42,6 +42,7 @@
         '/suite/js/free-model-disclosure.js',
         '/suite/drive/modules/15_free_disclosure.js',
     ];
+    if (!window.GBSessionCompat) modules.unshift('/suite/js/gb-shared_a.js');
     window.DriveAI = window.DriveAI || null;
     window.DriveComments = window.DriveComments || null;
 

@@ -10,13 +10,9 @@ async function extApiRequest(endpoint, options = {}) {
     if (window.ApiClient) {
         return await window.ApiClient.request(EXT_BASE + endpoint, options);
     }
-    const headers = { "Content-Type": "application/json" };
-    const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    if (token) headers["Authorization"] = "Bearer " + token;
-    const response = await fetch(EXT_BASE + endpoint, {
-        headers: Object.assign({}, headers, options.headers || {}),
-        ...options,
-    });
+    const headers = new Headers(driveAuthHeaders({ "Content-Type": "application/json" }));
+    new Headers(options.headers).forEach((value, key) => headers.set(key, value));
+    const response = await fetch(EXT_BASE + endpoint, { ...options, headers });
     if (!response.ok) {
         const error = await response.json().catch(function () { return { error: "HTTP " + response.status }; });
         throw new Error(error.error || "Request failed");
@@ -255,11 +251,8 @@ async function disconnectExternalProvider(providerId) {
 
 async function downloadExternalFile(providerId, remoteId) {
     try {
-        const headers = {};
-        const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        if (token) headers["Authorization"] = "Bearer " + token;
         const url = EXT_BASE + "/download/" + encodeURIComponent(providerId) + "/" + encodeURIComponent(remoteId);
-        const response = await fetch(url, { headers: headers });
+        const response = await fetch(url, { headers: driveAuthHeaders() });
         if (!response.ok) throw new Error("HTTP " + response.status);
         const blob = await response.blob();
         const disposition = response.headers.get("Content-Disposition") || "";
