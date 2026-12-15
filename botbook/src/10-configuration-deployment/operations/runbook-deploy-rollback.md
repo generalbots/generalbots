@@ -114,6 +114,25 @@ WebSocket upgrades are refused in pilot mode. Session, editor and AI activity
 limits use the publisher's observed signals, so the pilot still needs the
 separate workload admission controls and rehearsal specified in the decision.
 
+## Offline verification
+
+Run these before publishing a policy or after changing the decision record. They
+need no server, database or browser:
+
+```bash
+python3 scripts/pilot_cohort.py --self-test
+python3 -m unittest scripts.tests.test_pilot_cohort
+node botui/ui/suite/tests/issue_3775_pilot_gate_offline.js
+python3 scripts/pilot_cohort.py --now 2026-12-14T23:00:00Z validate
+python3 scripts/pilot_cohort.py --now 2026-12-14T23:00:00Z rollback --dry-run \
+  --state ops/pilot-state.example.json
+```
+
+Expected: the shipped record stays `proposed`, every feature gate is off, the
+hard cap is 20, and the dry run preserves both rehearsal writes with no
+reconciliation gap. The regression also pins the localized refusal codes and the
+server fail-closed checks, so it must stay green before any admission.
+
 ## Verification
 
 ```bash
