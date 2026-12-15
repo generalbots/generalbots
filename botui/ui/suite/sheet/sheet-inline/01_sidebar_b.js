@@ -46,7 +46,7 @@ async function saveSheet(arg) {
         });
     }).then(function(j) {
         if (!stillOpen()) return false;
-        if (!j || j.success === false) throw new Error((j && j.message) || "Save failed");
+        if (!j || j.success !== true) throw new Error((j && j.message) || "Save failed");
         // #3270 — the save response names the file written and the fidelity
         // achieved. Show that instead of a bare "✓ Sheet saved" toast.
         if (window.GBOfficeSaveNotice) {

@@ -86,11 +86,14 @@ function flushDocSave(id) {
   var write = entry.next;
   if (!write) return Promise.resolve();
   entry.next = null;
-  entry.running = Promise.resolve().then(write).finally(function () {
+  entry.running = Promise.resolve().then(write).catch(function (error) {
+    entry.failed = true;
+    console.warn("[gb-docs] Could not flush document save", error);
+  }).finally(function () {
     entry.running = null;
     if (!entry.next && !entry.failed && !entry.sourceUnchanged) docsWrites.delete(id);
   });
-  return entry.running;
+  return entry.running.then(function () { if (entry.next) return flushDocSave(id); });
 }
 function flushAllDocSaves() {
   docsWrites.forEach(function (_, id) { flushDocSave(id); });
@@ -244,6 +247,8 @@ function scheduleSave(id, content) {
     entry.title = title;
   }
   entry.failed = false;
+  entry.denied = false;
+  entry.versionMismatch = false;
   entry.content = content;
   clearTimeout(entry.timer);
   function active() {
@@ -258,7 +263,10 @@ function scheduleSave(id, content) {
     var localBody = docsResolveContent(entry.content);
     // A provider whose article left the DOM has nothing current to send; never
     // fall back to a stale synchronous capture from the typing path.
-    if (localBody === null || localBody === undefined) return Promise.resolve();
+    if (localBody === null || localBody === undefined) {
+      entry.failed = true;
+      return Promise.resolve();
+    }
     var body = localBody;
     if (typeof docsSeedConflictEntry === "function") docsSeedConflictEntry(entry, docId);
     var guard = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
@@ -304,6 +312,7 @@ function scheduleSave(id, content) {
           // Keep the local body until the user reviews the other revision; the
           // server copy already changed, so this draft is the recovery path.
           entry.sourceUnchanged = true;
+          entry.versionMismatch = true;
           if (window.GBOfflineDraft) {
             var conflictMeta = {};
             if (entry.title !== undefined) conflictMeta.title = entry.title;
@@ -374,6 +383,7 @@ function scheduleSave(id, content) {
         if (entry.next) return;
         entry.failed = true;
         if (err && err.denied) {
+          entry.denied = true;
           if (active()) setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
           return;
         }
@@ -433,53 +443,44 @@ function docsCloseName(article) {
   return name || docsT("docs-untitled", "Untitled Document");
 }
 
-// #3799 — closing is a task, not a generic confirmation. The dialog names the
-// document, states whether the file or only a copy was written, and makes the
-// destructive verb explicit; Cancel keeps the window open.
-function docsConfirmClose(id, article, pending) {
-  var name = docsCloseName(article);
-  var degraded = !!(pending && pending.sourceUnchanged && !pending.failed);
-  var status = degraded
-    ? docsT("docs-close-degraded", "The Docs copy was saved, but the original file was not updated. Closing now discards the remaining changes.")
-    : docsT("docs-close-unsaved", "Changes were not saved. Closing now discards them.");
-  var title = docsT("docs-close-title", "Close document?");
-  var confirmLabel = docsT("office-close-discard", "Close without saving");
-  var cancelLabel = docsT("office-close-keep", "Keep editing");
-  var description = name + " — " + status;
-  if (window.GBOfficeTaskDialog && typeof window.GBOfficeTaskDialog.open === "function") {
-    return window.GBOfficeTaskDialog.open({
-      id: "docs-close-" + (id || "current"),
-      title: title,
-      description: description,
-      confirmLabel: confirmLabel,
-      cancelLabel: cancelLabel,
-      destructive: true,
-      restoreFocus: false
-    }).then(function (result) { return !!(result && result.confirmed); });
-  }
-  // A cached page without the task shell still gets explicit labels.
-  if (window.GBModal && typeof window.GBModal.confirm === "function") {
-    return window.GBModal.confirm(description, {
-      title: title,
-      confirmLabel: confirmLabel,
-      cancelLabel: cancelLabel,
-      destructive: true
-    }).then(function (confirmed) { return confirmed === true; });
-  }
-  return Promise.resolve(false);
-}
-
 function bindDocsClose(article) {
   var app = article.closest && article.closest("[data-gb-app]");
   if (!app) return;
+  app.gbHasUnsaved = function () { return docsWrites.has(article.dataset.docId); };
   app.gbBeforeClose = async function () {
     var id = article.dataset.docId;
-    await flushDocSave(id);
-    if (!docsWrites.has(id)) return true;
-    var pending = docsWrites.get(id);
-    if (!await docsConfirmClose(id, article, pending)) return false;
-    docsWrites.delete(id);
-    return true;
+    var save = async function (retry) {
+      var pending = docsWrites.get(id);
+      if (retry && pending && !pending.next && !pending.running) {
+        scheduleSave(id, pending.content, pending.title);
+      }
+      await flushDocSave(id);
+      return !docsWrites.has(id);
+    };
+    var modal = window.GBModal;
+    if (!modal || typeof modal.saveAndClose !== "function") return save(false);
+    return modal.saveAndClose(save, function () {
+      var pending = docsWrites.get(id);
+      var degraded = pending && pending.sourceUnchanged && !pending.failed && !pending.versionMismatch;
+      var status = degraded
+        ? docsT("docs-close-degraded", "The Docs copy was saved, but the original file was not updated. Closing now discards the remaining changes.")
+        : docsT("docs-close-unsaved", "Changes were not saved. Closing now discards them.");
+      if (pending && pending.versionMismatch) {
+        status = docsT("docs-save-version-warning", "Another editor saved first — your draft is still kept");
+      }
+      if (pending && pending.denied) {
+        status = docsT("docs-save-denied", "You do not have permission to edit this document.");
+      }
+      return {
+        title: docsT("docs-close-title", "Close document?"),
+        message: docsCloseName(article) + " — " + status,
+        confirmLabel: degraded ? docsT("action-close", "Close") : undefined
+      };
+    }, function () {
+      // Only clear the live write. An existing recovery record remains usable
+      // on reopen, including a draft retained after a version mismatch.
+      docsWrites.delete(id);
+    });
   };
 }
 

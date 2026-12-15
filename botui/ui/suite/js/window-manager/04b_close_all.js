@@ -10,9 +10,9 @@
    *     `gb-window-saved` or an explicit `setWindowDirty(id, false)`.
    *   - `registerCloseGuard(id, fn)` lets an app flush pending writes; a
    *     `false`/rejected guard cancels the close and the window stays open.
-   *   - `closeAll()` snapshots the roots once, asks a single confirmation
-   *     that lists every dirty window, then closes only that snapshot in
-   *     sequence. New windows opened meanwhile are left alone.
+   *   - `closeAll()` snapshots the roots once and confirms generic dirty
+   *     windows together. Editor save decisions run in snapshot order.
+   *     New windows opened meanwhile are left alone.
    */
   var WM = window.__GBWindowManager;
   if (!WM) return;
@@ -104,7 +104,7 @@
       }
       return allowed.then(function (result) {
         if (result === false) return false;
-        if (opts && opts.confirmed) return true;
+        if (opts && (opts.confirmed || opts.approvedWindow === windowEl(id))) return true;
         if (!self.isWindowDirty(id)) return true;
         return self._confirmClose([id]);
       });
@@ -195,10 +195,16 @@
       if (!snapshot.length) return Promise.resolve(0);
       var previousFocus = document.activeElement;
       var dirty = snapshot
-        .filter(function (entry) { return self.isWindowDirty(entry.id); })
+        .filter(function (entry) {
+          var host = windowEl(entry.id);
+          var app = host && host.querySelector("[data-gb-app]");
+          return !(app && typeof app.gbBeforeClose === "function") && self.isWindowDirty(entry.id);
+        })
         .map(function (entry) { return entry.id; });
       this._setCloseAllBusy(true);
-      var ask = dirty.length ? this._confirmClose(dirty) : Promise.resolve(true);
+      var ask = Promise.resolve().then(function () {
+        return dirty.length ? self._confirmClose(dirty) : true;
+      });
       this._closeAllRunning = ask.then(function (allowed) {
         if (!allowed) {
           self._closeAllRunning = null;
@@ -284,6 +290,16 @@
   }
 
   function initDirtyTracking() {
+    window.addEventListener("beforeunload", function (event) {
+      var wm = window.WindowManager;
+      if (!wm || !wm.openWindows.some(function (entry) {
+        var host = windowEl(entry.id);
+        var app = host && host.querySelector("[data-gb-app]");
+        return app && typeof app.gbHasUnsaved === "function" && app.gbHasUnsaved();
+      })) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
     document.addEventListener("input", function (event) {
       var target = event.target;
       if (!target || !target.closest) return;

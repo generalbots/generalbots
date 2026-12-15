@@ -241,6 +241,7 @@
       }
     });
   }
+  var orderAttempted = false;
   function save() {
     var list = host();
     if (!list) return Promise.resolve();
@@ -250,19 +251,14 @@
     status(t("slides-saving", "Saving…"), "info");
     var button = document.querySelector("#" + BAR_ID + ' [data-film="save"]');
     if (button) button.disabled = true;
-    savePromise = fetch("/api/slides/slide/reorder", {
-      method: "POST",
-      headers: authHeaders(),
-      credentials: "same-origin",
-      body: JSON.stringify({ presentation_id: deck(), slide_order: payload }),
-    })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
-      })
-      .then(function () {
+    var retryKeys = orderAttempted ? thumbs().map(function (thumb) { return thumb.dataset.thumbKey; }) : null;
+    orderAttempted = true;
+    savePromise = window.GBSlidesClose.reorder(deck(), payload, authHeaders(), retryKeys)
+      .then(function (body) {
+        if (!body || body.success !== true) throw new Error("Order was not saved");
         status(t("slides-filmstrip-saved", "Order saved."), "success");
         previousOrder = null;
+        orderAttempted = false;
         if (typeof window.refreshSlideView === "function") window.refreshSlideView();
       })
       .catch(function (error) {
@@ -275,8 +271,7 @@
     return savePromise;
   }
   function flush() {
-    if (savePromise) return savePromise;
-    return previousOrder ? save() : Promise.resolve();
+    return savePromise || (previousOrder ? save() : Promise.resolve());
   }
   function undo() {
     if (!previousOrder) {
@@ -444,6 +439,8 @@
     order: order,
     save: save,
     flush: flush,
+    hasUnsaved: function () { return !!(savePromise || previousOrder); },
+    discardPending: function () { previousOrder = null; orderAttempted = false; },
     undo: undo,
     clear: clearSelection,
   };

@@ -87,9 +87,12 @@ check(typeof app.gbBeforeClose === "function", "the slides app gets an async gbB
 var promptCalls = [];
 var promptAnswer = false;
 sandbox.GBModal = {
-  confirm: function (message, options, onYes, onNo) {
-    promptCalls.push({ message: message, options: options });
-    setTimeout(function () { promptAnswer ? onYes() : onNo(); }, 0);
+  saveAndClose: async function (flush, describe, discard) {
+    if (await flush(false)) return true;
+    promptCalls.push(describe());
+    if (!promptAnswer) return false;
+    discard();
+    return true;
   }
 };
 
@@ -115,9 +118,9 @@ sandbox.GBModal = {
   failedWrite.catch(function () {});
   var kept = await app.gbBeforeClose();
   check(kept === false, "\"keep editing\" returns false so the window stays open");
-  check(promptCalls.length === 1, "a failed deck write asks through GBModal.confirm");
-  check(!!promptCalls[0].options && !!promptCalls[0].options.cancelLabel,
-    "the confirm offers an explicit keep-editing action");
+  check(promptCalls.length === 1, "a failed deck write asks through GBModal.saveAndClose");
+  check(promptCalls[0].confirmLabel === "Discard changes",
+    "the close decision explicitly names the discard action");
   check(close.hasUnsaved() === true, "the unsaved state survives the cancelled close");
 
   promptAnswer = true;
@@ -136,7 +139,7 @@ sandbox.GBModal = {
   check(promptCalls.length === 2, "the flushed title does not ask for a discard");
 
   var htmxClosed = false;
-  documentListeners["htmx:beforeRequest"]({
+  documentListeners["htmx:beforeSend"]({
     detail: { path: "/api/slides/slide/notes", verb: "POST", elt: title }
   });
   var htmxClose = app.gbBeforeClose().then(function (ok) { htmxClosed = true; return ok; });

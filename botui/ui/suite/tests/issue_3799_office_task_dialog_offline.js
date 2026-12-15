@@ -2,11 +2,11 @@
 "use strict";
 
 /*
- * #3799 — Office task dialogs. Runs the shared shell plus the migrated Docs and
- * Sheets close guards against the mini-DOM: explicit labels and danger primary,
+ * #3799 — Office task dialogs and the Docs and Sheet close contracts.
+ * Covers explicit labels and danger primary,
  * focus on Cancel, Escape/Cancel restoring focus, aria-busy and duplicate-submit
  * protection, field validation, failure retaining values, file-aware copy, and
- * no fall-back to the generic GBModal. No browser, server, network or cargo.
+ * safe close decisions. No browser, server, network or cargo.
  * Run: node botui/ui/suite/tests/issue_3799_office_task_dialog_offline.js
  */
 
@@ -168,10 +168,7 @@ function boot() {
     sandbox.SheetDefaults.pendingWrites.set("wb-1", new Set());
     sandbox.saveSheet = function () { return Promise.resolve(false); };
 
-    let genericCalls = 0;
-    sandbox.GBModal = {
-        confirm() { genericCalls += 1; return Promise.resolve(false); },
-    };
+    vm.runInContext(read("botui/ui/suite/js/gb-modal.js"), sandbox, { filename: "gb-modal.js" });
 
     vm.runInContext(read(STYLE), sandbox, { filename: path.basename(STYLE) });
     vm.runInContext(read(FIELDS), sandbox, { filename: path.basename(FIELDS) });
@@ -188,7 +185,6 @@ function boot() {
         sheetApp,
         docId: "doc-1",
         sheetId: "wb-1",
-        genericCalls: () => genericCalls,
         writes: sandbox.SheetDefaults.pendingWrites,
     };
 }
@@ -364,86 +360,98 @@ async function openShell(sandbox, options) {
         sandbox.docsWrites.set(env.docId, { failed: true, sourceUnchanged: false });
         const closing = env.docsApp.gbBeforeClose();
         await settle();
-        const dlg = dialogOf(doc);
-        assert(dlg, "Docs did not open the task dialog");
+        const dlg = doc.querySelector(".gb-modal");
+        assert(dlg, "Docs did not open the save-and-close dialog");
         assert.equal(doc.getElementById(dlg.getAttribute("aria-labelledby")).textContent, "Close document?");
         const description = doc.getElementById(dlg.getAttribute("aria-describedby")).textContent;
         assert(description.indexOf("Q3 Report") >= 0);
         assert(description.indexOf("Changes were not saved") >= 0);
-        assert.equal(dlg.querySelector(".office-task__primary").textContent, "Close without saving");
-        assert.equal(dlg.querySelector(".office-task__cancel").textContent, "Keep editing");
-        dlg.querySelector(".office-task__cancel").click();
+        assert.equal(dlg.querySelector("[data-gb-modal-accept]").textContent, "Close without saving");
+        assert.equal(dlg.querySelector("[data-gb-modal-cancel]").textContent, "Keep editing");
+        dlg.querySelector("[data-gb-modal-cancel]").click();
         assert.equal(await closing, false);
         assert.equal(sandbox.docsWrites.has(env.docId), true);
-        assert.equal(env.genericCalls(), 0);
     });
     await step("Docs confirm closes once and clears the pending write", async () => {
         const closing = env.docsApp.gbBeforeClose();
         await settle();
-        const dlg = dialogOf(doc);
-        assert(dlg, "Docs did not reopen the task dialog");
-        dlg.querySelector(".office-task__primary").click();
+        const dlg = doc.querySelector(".gb-modal");
+        assert(dlg, "Docs did not reopen the save-and-close dialog");
+        dlg.querySelector("[data-gb-modal-accept]").click();
         assert.equal(await closing, true);
         assert.equal(sandbox.docsWrites.has(env.docId), false);
-        assert.equal(env.genericCalls(), 0);
     });
     await step("Docs degraded save says the original file was not updated", async () => {
         sandbox.docsWrites.set(env.docId, { failed: false, sourceUnchanged: true });
         const closing = env.docsApp.gbBeforeClose();
         await settle();
-        const dlg = dialogOf(doc);
+        const dlg = doc.querySelector(".gb-modal");
         const description = doc.getElementById(dlg.getAttribute("aria-describedby")).textContent;
         assert(description.indexOf("original file was not updated") >= 0);
-        dlg.querySelector(".office-task__cancel").click();
+        dlg.querySelector("[data-gb-modal-cancel]").click();
         assert.equal(await closing, false);
         assert.equal(sandbox.docsWrites.has(env.docId), true);
         sandbox.docsWrites.delete(env.docId);
-        assert.equal(env.genericCalls(), 0);
     });
     await step("Sheets names the spreadsheet, shows the failed save and Cancel keeps the write", async () => {
         const closing = env.sheetApp.gbBeforeClose();
         await settle();
-        const dlg = dialogOf(doc);
-        assert(dlg, "Sheets did not open the task dialog");
+        const dlg = doc.querySelector(".gb-modal");
+        assert(dlg, "Sheets did not open the save-and-close dialog");
         assert.equal(doc.getElementById(dlg.getAttribute("aria-labelledby")).textContent, "Close spreadsheet?");
         const description = doc.getElementById(dlg.getAttribute("aria-describedby")).textContent;
         assert(description.indexOf("Budget") >= 0);
         assert(description.indexOf("could not be saved") >= 0);
-        assert.equal(dlg.querySelector(".office-task__primary").textContent, "Close without saving");
-        assert.equal(dlg.querySelector(".office-task__cancel").textContent, "Keep editing");
-        dlg.querySelector(".office-task__cancel").click();
+        assert.equal(dlg.querySelector("[data-gb-modal-accept]").textContent, "Close without saving");
+        assert.equal(dlg.querySelector("[data-gb-modal-cancel]").textContent, "Keep editing");
+        dlg.querySelector("[data-gb-modal-cancel]").click();
         assert.equal(await closing, false);
         assert.equal(env.writes.has(env.sheetId), true);
-        assert.equal(env.genericCalls(), 0);
     });
     await step("Sheets confirm closes and a successful save skips the dialog", async () => {
         let closing = env.sheetApp.gbBeforeClose();
         await settle();
-        const confirmDlg = dialogOf(doc);
-        confirmDlg.querySelector(".office-task__primary").click();
+        const confirmDlg = doc.querySelector(".gb-modal");
+        confirmDlg.querySelector("[data-gb-modal-accept]").click();
         assert.equal(await closing, true);
-        assert.equal(dialogOf(doc), null);
+        assert.equal(doc.querySelector(".gb-modal"), null);
 
         env.sandbox.saveSheet = function () { return Promise.resolve(true); };
-        env.writes.set(env.sheetId, new Set());
+        env.writes.delete(env.sheetId);
         closing = env.sheetApp.gbBeforeClose();
         await settle();
         assert.equal(await closing, true);
-        assert.equal(dialogOf(doc), null);
-        assert.equal(env.genericCalls(), 0);
+        assert.equal(doc.querySelector(".gb-modal"), null);
     });
     await step("Sheets discloses a throwing save instead of closing silently", async () => {
         env.writes.set(env.sheetId, new Set());
         env.sandbox.saveSheet = function () { throw new Error("offline"); };
         const closing = env.sheetApp.gbBeforeClose();
         await settle();
-        const dlg = dialogOf(doc);
+        const dlg = doc.querySelector(".gb-modal");
         assert(dlg, "a throwing save must still ask before discarding");
         assert(doc.getElementById(dlg.getAttribute("aria-describedby")).textContent.indexOf("could not be saved") >= 0);
-        dlg.querySelector(".office-task__cancel").click();
+        dlg.querySelector("[data-gb-modal-cancel]").click();
         assert.equal(await closing, false);
         assert.equal(env.writes.has(env.sheetId), true);
     });
+    await step("Sheet Retry awaits another save before closing", async () => {
+        let attempts = 0;
+        env.sandbox.saveSheet = async function () {
+            attempts += 1;
+            if (attempts === 1) return false;
+            env.writes.delete(env.sheetId);
+            return true;
+        };
+        const closing = env.sheetApp.gbBeforeClose();
+        await settle();
+        const dlg = doc.querySelector(".gb-modal");
+        assert.equal(doc.activeElement, dlg.querySelector("[data-gb-modal-cancel]"));
+        dlg.querySelector("[data-gb-modal-retry]").click();
+        assert.equal(await closing, true);
+        assert.equal(attempts, 2);
+    });
+
     console.log(passed + " passed, " + failed + " failed");
     if (failed) process.exitCode = 1;
 })();
