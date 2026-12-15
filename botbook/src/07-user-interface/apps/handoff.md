@@ -107,6 +107,12 @@ the agent already left — late messages, an empty transcript, a missing chat
 session or an error — is discarded instead of replacing the visible thread, its
 history events or its scroll position.
 
+A transfer follows the same ownership rule. The reason and internal note stay
+with the conversation that opened the dialog, pending work is tracked per queue
+entry, and a completion updates only that row and that transcript. A result that
+arrives after the agent opened another conversation never closes, focuses or
+rewrites the newer dialog.
+
 ### Transcripts
 
 **Transcripts** lists every resolved conversation. **View** opens the stored

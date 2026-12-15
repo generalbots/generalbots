@@ -406,15 +406,15 @@
                     agentName: (event.payload && event.payload.agent_name) || agentName,
                     channel: item.channel || '',
                     reason: reasonText,
-                    createdAt: event.created_at
+                    createdAt: event.created_at || new Date().toISOString()
                 };
                 transferEvents.set(id, app.state.lastTransfer);
                 appendTimeline(app.state.lastTransfer);
             }
             if (updated) adoptQueueEntry(updated);
-            const ownsUnchangedDraft = activeTransfer === dialog && captureTransfer(id) === sent;
+            const ownsDialog = activeTransfer === dialog;
             if (transferDrafts.get(id) === sent) transferDrafts.delete(id);
-            if (ownsUnchangedDraft) {
+            if (ownsDialog) {
                 setTransferState('accepted');
                 app.closeTransferModal(false);
             }
@@ -423,16 +423,18 @@
             }), 'success');
             if (!updated) await refreshOwner(id);
         } catch (error) {
-            if (dialog.scope !== workspaceIdentity() || activeTransfer !== dialog) return;
-            renderTransferPreview('proposed');
-            setTransferButton(error && error.status === 409);
-            if (note) {
-                note.textContent = error && error.status === 409
-                    ? t('handoff-transfer-target-lost', 'The recipient became unavailable. The draft and original owner are unchanged.')
-                    : t('handoff-transfer-failed', 'Transfer failed: {error}', { error: error.message });
+            if (dialog.scope !== workspaceIdentity()) return;
+            if (activeTransfer === dialog) {
+                renderTransferPreview('proposed');
+                setTransferButton(error && error.status === 409);
+                if (note) {
+                    note.textContent = error && error.status === 409
+                        ? t('handoff-transfer-target-lost', 'The recipient became unavailable. The draft and original owner are unchanged.')
+                        : t('handoff-transfer-failed', 'Transfer failed: {error}', { error: error.message });
+                    note.focus();
+                }
             }
             if (error && error.status === 409) await refreshOwner(id);
-            if (note && activeTransfer === dialog) note.focus();
         } finally {
             if (transferPending.get(id) === dialog) {
                 transferPending.delete(id);
