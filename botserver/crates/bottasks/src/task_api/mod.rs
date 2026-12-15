@@ -1,4 +1,6 @@
 pub mod assignee;
+pub mod dependencies;
+pub mod dependency_graph;
 pub mod engine;
 pub mod engine_persist;
 pub mod handlers;

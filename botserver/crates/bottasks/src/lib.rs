@@ -10,11 +10,12 @@ pub use task_api::TaskEngine;
 pub use types::{AutoTask, NewAutoTask, TaskManifest};
 
 use axum::{
-    routing::{get, post},
+    routing::{get, post, put},
     Router,
 };
 use std::sync::Arc;
 
+use task_api::dependencies::handle_replace_dependencies;
 use task_api::handlers::*;
 use task_api::stats::handle_tasks_stats;
 use task_api::ui_fragments::*;
@@ -23,6 +24,7 @@ pub const TASKS_LIST: &str = "/api/tasks";
 pub const TASKS_CREATE: &str = "/api/tasks";
 pub const TASKS_STATS: &str = "/api/tasks/stats";
 pub const TASKS_BY_ID: &str = "/api/tasks/:id";
+pub const TASKS_DEPENDENCIES: &str = "/api/tasks/:id/blocked-by";
 pub const TASKS_EXECUTE: &str = "/api/tasks/:id/execute";
 pub const TASKS_CANCEL: &str = "/api/tasks/:id/cancel";
 pub const TASKS_COMPLETE: &str = "/api/tasks/:id/complete";
@@ -47,6 +49,7 @@ pub fn configure_tasks_routes() -> Router<Arc<TasksState>> {
                 .patch(handle_update_task)
                 .delete(handle_delete_task),
         )
+        .route(TASKS_DEPENDENCIES, put(handle_replace_dependencies))
         .route(TASKS_EXECUTE, post(handle_execute_task))
         .route(TASKS_CANCEL, post(handle_cancel_task))
         .route(TASKS_COMPLETE, post(handle_complete_task))
