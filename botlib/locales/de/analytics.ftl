@@ -259,3 +259,10 @@ analytics-brush-role-assistant = Assistent
 analytics-brush-role-system = System
 analytics-brush-none = —
 analytics-brush-records-note = Der Nachrichtentext ist im Ruhezustand verschlüsselt; diese Tabelle listet die Metadaten der Datensätze auf.
+
+analytics-period-label = Zeitraum der Diagramme
+analytics-period-showing = Angezeigte Daten: { $period }.
+analytics-period-failed-previous = Aktualisierung fehlgeschlagen. Angezeigte Daten: { $period }.
+analytics-period-failed = Das Diagramm konnte nicht geladen werden.
+analytics-period-empty = Für diesen Zeitraum sind keine Daten vorhanden.
+analytics-brush-records-reduce-range = Wählen Sie höchstens 31 Tage aus, um einzelne Datensätze anzuzeigen.

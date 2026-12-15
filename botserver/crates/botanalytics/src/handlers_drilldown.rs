@@ -177,7 +177,7 @@ fn load_records(
         "response_time" => {
             "SELECT id, session_id, role, processing_time_ms, llm_model, created_at
              FROM message_history
-             WHERE created_at >= $1 AND created_at < $2 AND role = 1
+             WHERE created_at >= $1 AND created_at < $2 AND role = 1 AND processing_time_ms >= 0
              ORDER BY created_at DESC
              LIMIT 201"
         }

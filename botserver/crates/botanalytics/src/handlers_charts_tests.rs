@@ -44,6 +44,8 @@ fn the_first_point_sits_on_the_baseline_and_the_last_on_the_top() {
     assert_eq!(points[0], (0.0, 200.0));
     assert!((points[1].1 - 110.0).abs() < 1e-9, "midpoint y {}", points[1].1);
     assert!((points[2].1 - 20.0).abs() < 1e-9, "top y {}", points[2].1);
+    assert_eq!(points[1].0, 240.0);
+    assert_eq!(points[2].0, 480.0);
 }
 
 #[test]
@@ -90,5 +92,32 @@ fn a_non_positive_scale_does_not_emit_infinite_coordinates() {
     assert_eq!(points.len(), 2);
     assert_eq!(points[0], (0.0, 200.0));
     assert_eq!(points[1].1, 200.0);
-    assert!((points[1].0 - 20.869_565_217_391_305).abs() < 1e-9);
+    assert_eq!(points[1].0, 480.0);
+}
+
+#[test]
+fn requested_period_controls_both_bucket_width_and_complete_window() {
+    for (range, hours, interval, count) in [
+        ("1h", 1, "5m", 12),
+        ("6h", 6, "15m", 24),
+        ("24h", 24, "1h", 24),
+        ("7d", 168, "6h", 28),
+        ("30d", 720, "1d", 30),
+        ("90d", 2160, "1d", 90),
+    ] {
+        let parsed = serde_json::from_value::<ChartTypeQuery>(serde_json::json!({ "range": range }));
+        assert!(parsed.is_ok(), "valid range: {range}");
+        if let Ok(query) = parsed {
+            let now = DateTime::from_timestamp(1_800_000_037, 0);
+            assert!(now.is_some());
+            if let Some(now) = now {
+                let window = query.range.unwrap_or_default().window(now);
+                assert_eq!(window.end - window.start, Duration::hours(hours));
+                assert_eq!(window.end.timestamp(), 1_800_000_000);
+                assert_eq!(window.interval, interval);
+                assert_eq!(window.labels().len(), count);
+            }
+        }
+    }
+    assert!(serde_json::from_value::<ChartTypeQuery>(serde_json::json!({"range":"unbounded"})).is_err());
 }

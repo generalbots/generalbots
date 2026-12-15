@@ -260,3 +260,10 @@ analytics-brush-records-note = O texto das mensagens é criptografado em repouso
 
 analytics-brush-permitted = Filtros permitidos: { $filters }
 analytics-brush-access = Você não tem mais acesso a esta métrica.
+
+analytics-period-label = Período dos gráficos
+analytics-period-showing = Dados exibidos: { $period }.
+analytics-period-failed-previous = Falha ao atualizar. Dados exibidos: { $period }.
+analytics-period-failed = Não foi possível carregar o gráfico.
+analytics-period-empty = Não há dados para este período.
+analytics-brush-records-reduce-range = Selecione até 31 dias para ver os registros individuais.

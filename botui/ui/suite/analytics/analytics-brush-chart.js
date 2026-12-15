@@ -132,21 +132,27 @@
   }
 
   function seriesHash(series) {
-    return series.metric + ":" + series.buckets.map(function (b) {
+    return series.metric + ":" + series.start + ":" + series.interval + ":" + series.buckets.map(function (b) {
       return b.label + "=" + b.value;
     }).join(",");
+  }
+
+  function bucketMilliseconds(series) {
+    var interval = /^(\d+)(m|h|d)$/.exec(series.interval || "");
+    var units = { m: 60000, h: 3600000, d: 86400000 };
+    return interval ? Number(interval[1]) * units[interval[2]] : 3600000;
   }
 
   function bucketTime(series, index) {
     var start = Date.parse(series.start || "");
     if (!isFinite(start)) return null;
-    return new Date(start + index * 3600 * 1000);
+    return new Date(start + index * bucketMilliseconds(series));
   }
 
   function toLocal(date) {
     var pad = function (n) { return String(n).padStart(2, "0"); };
     return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
-      "T" + pad(date.getHours()) + ":00";
+      "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
   }
 
   // Selection indexes become a half-open UTC window; the server never has to
@@ -384,6 +390,7 @@
     baseline: baseline,
     seriesHash: seriesHash,
     bucketTime: bucketTime,
+    bucketMilliseconds: bucketMilliseconds,
     toLocal: toLocal,
     recordsUrl: recordsUrl,
     describe: describe,

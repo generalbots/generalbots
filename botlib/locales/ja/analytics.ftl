@@ -259,3 +259,10 @@ analytics-brush-role-assistant = アシスタント
 analytics-brush-role-system = システム
 analytics-brush-none = —
 analytics-brush-records-note = メッセージ本文は保存時に暗号化されます。このテーブルにはレコードのメタデータが表示されます。
+
+analytics-period-label = グラフの期間
+analytics-period-showing = 表示中のデータ: { $period }。
+analytics-period-failed-previous = 更新できませんでした。表示中のデータ: { $period }。
+analytics-period-failed = グラフを読み込めませんでした。
+analytics-period-empty = この期間のデータはありません。
+analytics-brush-records-reduce-range = 個別のレコードを表示するには31日以内を選択してください。

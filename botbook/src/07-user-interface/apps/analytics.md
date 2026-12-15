@@ -29,6 +29,18 @@ workspace and department. Aggregation, server-side suppression and refresh are
 not implemented in the browser bundle; the tab renders whatever the API
 returns.
 
+### Chart periods and refresh
+
+The Product tab's period selector updates Messages Over Time and Response
+Time Distribution. Each chart keeps its selected period when refreshed
+manually or on its regular timer. The last successful period is shown below
+each chart. If a new period fails to load, the previous chart stays visible
+and Retry requests the currently selected period.
+
+Short periods show smaller time buckets, while 30 and 90 days use daily
+buckets. UTC bucket boundaries come from the service and are shared by the
+chart, the selection, and the records view.
+
 ### Brush and drill-down
 
 The Product tab's timeseries charts carry an inert JSON series payload in
@@ -47,7 +59,8 @@ metric definition, interval, range, totals and permitted filter names to Chat as
 an editable draft — it never sends automatically.
 
 Opening Table view also requests `GET /api/ui/analytics/drilldown` for the records
-inside the selected UTC window. The table lists each record's time, role, session,
+inside the selected UTC window. Select 31 days or less to see individual
+records. The table lists each record's time, role, session,
 latency and model; message text stays encrypted at rest, so it is not rendered in
 the drill-down.
 

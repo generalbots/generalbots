@@ -262,3 +262,10 @@ analytics-brush-records-note = Message text is encrypted at rest; this table lis
 
 analytics-brush-permitted = Permitted filters: { $filters }
 analytics-brush-access = You no longer have access to this metric.
+
+analytics-period-label = Chart period
+analytics-period-showing = Showing { $period } data.
+analytics-period-failed-previous = Refresh failed. Showing { $period } data.
+analytics-period-failed = The chart could not be loaded.
+analytics-period-empty = No data for this period.
+analytics-brush-records-reduce-range = Select 31 days or less to see individual records.

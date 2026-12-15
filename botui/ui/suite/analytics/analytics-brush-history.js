@@ -90,18 +90,34 @@
     });
   }
 
-  function filterSelect() {
+  var ROOT = "[data-gb-app=analytics]";
+  var SELECT = "[data-analytics-range]";
+
+  function filterSelect(root) {
+    if (root) return root.querySelector(SELECT);
     return document.getElementById ? document.getElementById("timeRange") : null;
   }
 
-  function currentFilter() {
-    var select = filterSelect();
-    return { range: select ? select.value : "" };
+  function windows() {
+    return document.querySelectorAll ? Array.from(document.querySelectorAll(ROOT)) : [];
   }
 
-  function currentBrushes() {
+  function windowKey(root) {
+    var owner = root && root.closest("[data-gb-window-app=analytics]");
+    return owner ? owner.id : "";
+  }
+
+  function windowState(state, root) {
+    var key = windowKey(root);
+    if (!key) return state;
+    var map = state && state[HISTORY_KEY] && state[HISTORY_KEY].windows;
+    return { [HISTORY_KEY]: map && map[key] };
+  }
+
+  function currentBrushes(root) {
     var brushes = [];
-    var panels = document.querySelectorAll ? document.querySelectorAll(".chart-panel") : [];
+    var host = root || document;
+    var panels = host.querySelectorAll ? host.querySelectorAll(".chart-panel") : [];
     Array.prototype.forEach.call(panels, function (panel) {
       var model = panel.__gbBrush;
       if (!model || !model.series) return;
@@ -110,10 +126,20 @@
     return brushes;
   }
 
-  function capture(push) {
+  function capture(push, root, resetBrushes) {
     var history = window.history;
     if (!history || typeof history.pushState !== "function") return;
-    var state = mergeHistoryState(history.state, currentFilter(), currentBrushes());
+    var select = filterSelect(root);
+    var range = { range: select ? select.value : "" };
+    var scoped = windowState(history.state, root);
+    var state = mergeHistoryState(resetBrushes ? {} : scoped, range, resetBrushes ? [] : currentBrushes(root));
+    var old = history.state && history.state[HISTORY_KEY];
+    var key = windowKey(root);
+    var map = Object.assign({}, old && old.windows);
+    if (key) map[key] = state[HISTORY_KEY];
+    var saved = key ? Object.assign({}, old) : state[HISTORY_KEY];
+    saved.windows = map;
+    state = Object.assign({}, history.state, { [HISTORY_KEY]: saved });
     var url = window.location && window.location.href;
     try {
       if (push) history.pushState(state, "", url);
@@ -123,19 +149,21 @@
     }
   }
 
-  function restore(state, resetMissing, render) {
-    var filter = readHistoryFilter(state);
-    var select = filterSelect();
+  function restoreWindow(state, resetMissing, render, root) {
+    var scoped = windowState(state, root);
+    var filter = readHistoryFilter(scoped) || (resetMissing && root ? "24h" : null);
+    var select = filterSelect(root);
     if (filter && select && select.value !== filter) {
       select.value = filter;
-      if (typeof window.updateTimeRange === "function") window.updateTimeRange(filter);
+      if (typeof window.updateTimeRange === "function") window.updateTimeRange(filter, root);
     }
     var applied = false;
-    var panels = document.querySelectorAll ? document.querySelectorAll(".chart-panel") : [];
+    var host = root || document;
+    var panels = host.querySelectorAll ? host.querySelectorAll(".chart-panel") : [];
     Array.prototype.forEach.call(panels, function (panel) {
       var model = panel.__gbBrush;
       if (!model || !panel.__gbBrushUI) return;
-      var saved = readHistoryState(state, model.series.metric);
+      var saved = readHistoryState(scoped, model.series.metric);
       if (!saved && !resetMissing) return;
       var count = model.series.buckets.length;
       model.selection = saved ? clampSelection(model.series, saved) : { from: 0, to: count - 1 };
@@ -146,18 +174,26 @@
     return applied;
   }
 
+  function restore(state, resetMissing, render) {
+    var roots = windows();
+    if (!roots.length) return restoreWindow(state, resetMissing, render, null);
+    return roots.map(function (root) { return restoreWindow(state, resetMissing, render, root); }).some(Boolean);
+  }
+
   function wire(render) {
     window.addEventListener("popstate", function (event) {
       var state = event ? event.state : (window.history && window.history.state);
-      restore(state, !(state && state[HISTORY_KEY]), render);
+      restore(state, true, render);
     });
     document.addEventListener("htmx:historyRestore", function () {
       restore(window.history && window.history.state, false, render);
     });
-    var select = filterSelect();
-    if (select) {
-      select.addEventListener("change", function () { capture(true); });
-    }
+    document.addEventListener("change", function (event) {
+      var select = event.target;
+      if (!select || !select.matches || !select.matches(SELECT)) return;
+      var root = select.closest(ROOT);
+      if (root) capture(true, root, true);
+    });
   }
 
   window.GBBrushHistory = {
@@ -168,6 +204,7 @@
     readHistoryState: readHistoryState,
     readHistoryFilter: readHistoryFilter,
     readHistoryMetrics: readHistoryMetrics,
+    initialRange: function (root) { return readHistoryFilter(windowState(window.history && window.history.state, root)); },
     capture: capture,
     restore: restore,
     wire: wire,

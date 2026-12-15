@@ -259,3 +259,10 @@ analytics-brush-role-assistant = 어시스턴트
 analytics-brush-role-system = 시스템
 analytics-brush-none = —
 analytics-brush-records-note = 메시지 텍스트는 저장 시 암호화됩니다. 이 표에는 레코드 메타데이터가 나열됩니다.
+
+analytics-period-label = 차트 기간
+analytics-period-showing = 표시 중인 데이터: { $period }.
+analytics-period-failed-previous = 새로 고치지 못했습니다. 표시 중인 데이터: { $period }.
+analytics-period-failed = 차트를 불러오지 못했습니다.
+analytics-period-empty = 이 기간의 데이터가 없습니다.
+analytics-brush-records-reduce-range = 개별 기록을 보려면 31일 이하를 선택하세요.

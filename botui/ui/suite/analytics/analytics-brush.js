@@ -41,8 +41,9 @@
     return (container.closest && container.closest(".chart-panel")) || container.parentNode;
   }
 
-  function captureHistory(push) {
-    if (window.GBBrushHistory) window.GBBrushHistory.capture(push);
+  function captureHistory(push, model) {
+    var root = model.container.closest && model.container.closest("[data-gb-app=analytics]");
+    if (window.GBBrushHistory) window.GBBrushHistory.capture(push, root);
   }
 
   function enhance(container) {
@@ -119,7 +120,7 @@
       model.selection = { from: 0, to: model.series.buckets.length - 1 };
       model.cursor = 0;
       renderUI(ui, model);
-      captureHistory(true);
+      captureHistory(true, model);
       plot.focus();
     });
     actions.appendChild(resetBtn);
@@ -180,7 +181,7 @@
       : t("analytics-brush-to", "To")));
     var input = document.createElement("input");
     input.type = "datetime-local";
-    input.step = "3600";
+    input.step = "60";
     input.addEventListener("change", function () { applyDates(model); });
     wrap.appendChild(input);
     host.appendChild(wrap);
@@ -195,12 +196,13 @@
     var start = Date.parse(model.series.start || "");
     if (!api || !isFinite(start) || !isFinite(from) || !isFinite(to)) return;
     var count = model.series.buckets.length;
-    var a = Math.max(0, Math.min(count - 1, Math.round((from - start) / 3600000)));
-    var b = Math.max(0, Math.min(count - 1, Math.round((to - start) / 3600000)));
+    var interval = api.bucketMilliseconds(model.series);
+    var a = Math.max(0, Math.min(count - 1, Math.round((from - start) / interval)));
+    var b = Math.max(0, Math.min(count - 1, Math.round((to - start) / interval)));
     model.selection = { from: Math.min(a, b), to: Math.max(a, b) };
     model.cursor = model.selection.from;
     renderUI(ui, model);
-    captureHistory(true);
+    captureHistory(true, model);
   }
 
   function wirePlot(ui, plot, model) {
@@ -221,7 +223,7 @@
         try { plot.setPointerCapture(event.pointerId); } catch (e) { /* unsupported */ }
       }
       renderUI(ui, model);
-      captureHistory(false);
+      captureHistory(false, model);
       event.preventDefault();
     });
     plot.addEventListener("pointermove", function (event) {
@@ -231,13 +233,13 @@
       model.cursor = index;
       model.selection = { from: model.dragAnchor, to: index };
       renderUI(ui, model);
-      captureHistory(false);
+      captureHistory(false, model);
     });
     function stop() {
       if (!dragging) return;
       dragging = false;
       model.dragAnchor = null;
-      captureHistory(true);
+      captureHistory(true, model);
     }
     plot.addEventListener("pointerup", stop);
     plot.addEventListener("pointercancel", stop);
@@ -252,7 +254,7 @@
         if (event.shiftKey && model.selection) model.selection.to = next;
         else model.selection = { from: next, to: next };
         renderUI(ui, model);
-        captureHistory(false);
+        captureHistory(false, model);
         return;
       }
       if (event.key === "Home" || event.key === "Escape") {
@@ -260,7 +262,7 @@
         model.selection = { from: 0, to: count - 1 };
         model.cursor = 0;
         renderUI(ui, model);
-        captureHistory(true);
+        captureHistory(true, model);
         return;
       }
       if (event.key === "End") {
@@ -268,14 +270,14 @@
         model.cursor = count - 1;
         model.selection = { from: 0, to: count - 1 };
         renderUI(ui, model);
-        captureHistory(true);
+        captureHistory(true, model);
         return;
       }
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         if (!model.selection) model.selection = { from: 0, to: count - 1 };
         renderUI(ui, model);
-        captureHistory(true);
+        captureHistory(true, model);
         if (model.expanded) return;
       }
     });
@@ -395,7 +397,7 @@
         panel.__gbBrushUI.parentNode.removeChild(panel.__gbBrushUI);
       }
       panel.__gbBrushUI = null;
-      enhance(target);
+      if (!enhance(target)) panel.__gbBrush = null;
       restoreCurrent();
       return;
     }
