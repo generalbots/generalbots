@@ -133,6 +133,10 @@ project-action-export = ⬇ 导出
 # semantic i18n key (#3698)
 project-import-mpp-unsupported = 无法在此读取原生 Microsoft Project (.mpp) 文件。请在 Microsoft Project 中选择“文件”>“另存为”>“XML”，然后再次选择“打开”。未创建任何项目。
 project-import-choose-xml = 选择 XML
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 及更高版本可直接打开。更早版本请使用“文件”>“另存为”>“XML”。
+project-import-mpp-version-unsupported = 此文件为 {version}。仅 Microsoft Project 2010 及更高版本可直接读取。请在 Microsoft Project 中选择“文件”>“另存为”>“XML”。未创建任何项目。
+project-import-mpp-password = 此 Microsoft Project (.mpp) 文件受密码保护，无法读取其内容。请在 Microsoft Project 中移除密码后重试，或将其另存为 XML。未创建任何项目。
 
 # semantic i18n key (#2542)
 project-zoom-quarter = 季度
@@ -1056,3 +1060,4 @@ sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 sheet-panel-back = 返回工作表
+docs-ai-prompt-required = 在请求 AI 之前请先输入指令。

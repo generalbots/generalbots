@@ -132,6 +132,10 @@ project-action-export = ⬇ 내보내기
 # semantic i18n key (#3698)
 project-import-mpp-unsupported = 기본 Microsoft Project(.mpp) 파일은 여기에서 읽을 수 없습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택한 다음 다시 열기를 선택하세요. 프로젝트가 생성되지 않았습니다.
 project-import-choose-xml = XML 선택
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 이상은 직접 열 수 있습니다. 이전 버전은 파일 > 다른 이름으로 저장 > XML을 사용하세요.
+project-import-mpp-version-unsupported = 이 파일은 {version}입니다. Microsoft Project 2010 이상만 직접 읽을 수 있습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택하세요. 프로젝트가 생성되지 않았습니다.
+project-import-mpp-password = 이 Microsoft Project(.mpp) 파일은 암호로 보호되어 있어 내용을 읽을 수 없습니다. Microsoft Project에서 암호를 제거한 후 다시 시도하거나 XML로 저장하세요. 프로젝트가 생성되지 않았습니다.
 
 # semantic i18n key (#2542)
 project-zoom-quarter = 분기
@@ -1229,3 +1233,4 @@ sheet-note-offline = You are offline. The note was not saved.
 sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
+docs-ai-prompt-required = AI에 요청하기 전에 지시를 입력하세요.

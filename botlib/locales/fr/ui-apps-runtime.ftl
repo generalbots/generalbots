@@ -133,6 +133,10 @@ project-action-export = ⬇ Exporter
 # semantic i18n key (#3698)
 project-import-mpp-unsupported = Les fichiers natifs Microsoft Project (.mpp) ne peuvent pas être lus ici. Dans Microsoft Project, choisissez Fichier > Enregistrer sous > XML, puis choisissez à nouveau Ouvrir. Aucun projet n'a été créé.
 project-import-choose-xml = Choisir XML
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 et versions ultérieures s'ouvrent directement. Versions antérieures : Fichier > Enregistrer sous > XML.
+project-import-mpp-version-unsupported = Ce fichier est {version}. Seuls Microsoft Project 2010 et versions ultérieures sont lus directement. Dans Microsoft Project, choisissez Fichier > Enregistrer sous > XML. Aucun projet n'a été créé.
+project-import-mpp-password = Ce fichier Microsoft Project (.mpp) est protégé par un mot de passe ; son contenu ne peut pas être lu. Retirez le mot de passe dans Microsoft Project, puis réessayez ou enregistrez-le au format XML. Aucun projet n'a été créé.
 
 # semantic i18n key (#2542)
 project-zoom-quarter = Trimestre
@@ -1056,3 +1060,4 @@ sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 sheet-panel-back = Retour à la feuille
+docs-ai-prompt-required = Écrivez une instruction avant de demander à l’IA.

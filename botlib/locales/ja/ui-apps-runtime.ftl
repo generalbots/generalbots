@@ -133,6 +133,10 @@ project-action-export = ⬇ エクスポート
 # semantic i18n key (#3698)
 project-import-mpp-unsupported = ネイティブの Microsoft Project (.mpp) ファイルはここでは読み取れません。Microsoft Project で [ファイル] > [名前を付けて保存] > XML を選択し、もう一度 [開く] を選択してください。プロジェクトは作成されていません。
 project-import-choose-xml = XML を選択
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 以降は直接開けます。以前のバージョンは [ファイル] > [名前を付けて保存] > XML を使用してください。
+project-import-mpp-version-unsupported = このファイルは {version} です。直接読み取れるのは Microsoft Project 2010 以降のみです。Microsoft Project で [ファイル] > [名前を付けて保存] > XML を選択してください。プロジェクトは作成されていません。
+project-import-mpp-password = この Microsoft Project (.mpp) ファイルはパスワードで保護されているため、内容を読み取れません。Microsoft Project でパスワードを解除して再試行するか、XML として保存してください。プロジェクトは作成されていません。
 
 # semantic i18n key (#2542)
 project-zoom-quarter = 四半期
@@ -1056,3 +1060,4 @@ sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 sheet-panel-back = シートに戻る
+docs-ai-prompt-required = AI に依頼する前に指示を入力してください。
