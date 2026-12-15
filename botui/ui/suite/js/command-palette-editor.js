@@ -8,11 +8,8 @@
  * catalog commands, so searching a toolbar label ("Bold", "Insert table",
  * "Attach file") used to fall through to an unrelated Sheet verb.
  *
- * This module reads the focused app's own window (`window-<app>`) and turns its
- * decorated controls into palette candidates. It keeps the element reference
- * captured at collection time; activation re-checks the same window instance
- * and the focused app before clicking, so a closed window or a switched editor
- * can never run a stale toolbar command.
+ * Candidates retain the focused window and permission revision. Activation
+ * checks both before forwarding the action to its decorated control.
  */
 (function (window) {
   if (window.GBPaletteEditor) return;
@@ -39,13 +36,16 @@
 
   function windowRoot(appId) {
     var doc = window.document;
-    if (!doc || appId === "") return null;
-    var root = typeof doc.getElementById === "function" ? doc.getElementById("window-" + appId) : null;
-    if (root) return root;
-    if (typeof doc.querySelector === "function") {
-      return doc.querySelector("[data-gb-window-app='" + appId + "']");
-    }
-    return null;
+    if (!doc || !appId) return null;
+    var manager = window.WindowManager;
+    if (!manager) return doc.getElementById("window-" + appId);
+    var id = manager.activeWindowId;
+    var record = (manager.openWindows || []).find(function (entry) { return entry.id === id; });
+    if (!record || record.isMinimized || record.accessPlaceholder) return null;
+    var root = doc.getElementById("window-" + id);
+    if (!root || root.hidden || root.inert || root.getAttribute("aria-hidden") === "true") return null;
+    var canonical = root.dataset && root.dataset.windowApp || record.appId;
+    return canonical === appId ? root : null;
   }
 
   function registryEntry(commandId) {
@@ -96,11 +96,13 @@
   function collect(options) {
     var opts = options || {};
     var focused = String(opts.focused || "");
-    if (!focused) return [];
+    var catalog = window.GBPaletteCatalog;
+    if (!focused || (catalog && !catalog.canOffer(focused))) return [];
     if (opts.appFilter && opts.appFilter !== focused) return [];
     var root = windowRoot(focused);
     if (!root || typeof root.querySelectorAll !== "function") return [];
 
+    var policyRevision = catalog && catalog.policyRevision();
     var nodes = root.querySelectorAll("[data-gb-command]");
     var seen = {};
     var rows = [];
@@ -120,6 +122,7 @@
         appTitle: appTitleOf(opts.apps, focused),
         element: node,
         instance: root,
+        policyRevision: policyRevision,
       });
     }
     return rows;
@@ -138,8 +141,7 @@
   function stillCurrent(row) {
     var doc = window.document;
     if (!doc || !row || !row.element || !row.instance) return false;
-    if (typeof doc.getElementById === "function" &&
-        doc.getElementById("window-" + row.appId) !== row.instance) return false;
+    if (windowRoot(row.appId) !== row.instance) return false;
     if (doc.body && typeof doc.body.contains === "function" && !doc.body.contains(row.instance)) {
       return false;
     }
@@ -147,8 +149,8 @@
       return false;
     }
     var catalog = window.GBPaletteCatalog;
-    if (catalog && typeof catalog.focusedAppId === "function" &&
-        catalog.focusedAppId() !== row.appId) return false;
+    if (catalog && (catalog.focusedAppId() !== row.appId || !catalog.canOffer(row.appId) ||
+        catalog.policyRevision() !== row.policyRevision)) return false;
     return true;
   }
 
@@ -159,7 +161,14 @@
    */
   function run(row) {
     if (!row || row.disabled) return false;
-    if (!stillCurrent(row)) return false;
+    if (!stillCurrent(row)) {
+      if (window.GBToasts) {
+        var message = typeof window.gbT === "function"
+          ? window.gbT("app-actions-unavailable", "Action unavailable") : "Action unavailable";
+        window.GBToasts.show(message, row.title, "error");
+      }
+      return false;
+    }
     var element = row.element;
     // The palette may stay open while the editor changes its own state; read
     // the control's current enabled state instead of trusting the snapshot.

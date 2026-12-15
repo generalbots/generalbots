@@ -302,6 +302,7 @@
           disabled: !!local.disabled,
           element: local.element,
           instance: local.instance,
+          policyRevision: local.policyRevision,
           score: value,
           exact: labelScore === 1000 || exactId,
           exactId: exactId,

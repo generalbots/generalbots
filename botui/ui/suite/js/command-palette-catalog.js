@@ -111,7 +111,12 @@
 
   function focusedAppId() {
     var WM = window.WindowManager || {};
-    return String(WM.activeWindowId || window.__GBActiveAppId || "");
+    var id = String(WM.activeWindowId || window.__GBActiveAppId || "");
+    return id && typeof WM._windowAppId === "function" ? WM._windowAppId(id) : id;
+  }
+
+  function policyRevision() {
+    return JSON.stringify([generation, sessionScope()]);
   }
 
   function filterOptions(results, options) {
@@ -148,6 +153,7 @@
     canOffer: canOffer,
     commandDisposition: commandDisposition,
     focusedAppId: focusedAppId,
+    policyRevision: policyRevision,
     filterOptions: filterOptions,
   };
 })(window);
