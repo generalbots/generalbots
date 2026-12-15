@@ -97,6 +97,15 @@ mail-dialog-start-date = Start date
 mail-dialog-end-date = End date
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = Enter a valid start and end date.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = Choose an end date after the start date.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = Write the reply people will receive.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = Send only to people in my organization
 
 # semantic i18n key (#2542)

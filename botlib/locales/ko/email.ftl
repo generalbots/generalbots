@@ -97,6 +97,15 @@ mail-dialog-start-date = 시작 날짜
 mail-dialog-end-date = 종료 날짜
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = 유효한 시작 날짜와 종료 날짜를 입력하세요.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = 종료 날짜는 시작 날짜 이후로 선택하세요.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = 받는 사람에게 전달될 답장을 작성하세요.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 조직 내 사용자에게만 보내기
 
 # semantic i18n key (#2542)

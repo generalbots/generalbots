@@ -57,6 +57,12 @@
 
   function saveAutoResponder() {
     var form = document.getElementById("autoresponder-form");
+    // #3889 — show the field reason and keep the dialog open instead of
+    // posting an enabled reply the server cannot validate.
+    var validator = window.GBMailAutoResponder;
+    if (form && validator && typeof validator.validate === "function" && !validator.validate(form)) {
+      return;
+    }
     if (form && typeof htmx !== "undefined") {
       htmx.trigger(form, "submit");
     }

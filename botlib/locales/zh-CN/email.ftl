@@ -97,6 +97,15 @@ mail-dialog-start-date = 开始日期
 mail-dialog-end-date = 结束日期
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = 请输入有效的开始日期和结束日期。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = 请选择晚于开始日期的结束日期。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = 请填写收件人将收到的回复内容。
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 仅发送给组织内的人员
 
 # semantic i18n key (#2542)

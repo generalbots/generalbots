@@ -97,6 +97,15 @@ mail-dialog-start-date = 開始日
 mail-dialog-end-date = 終了日
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = 有効な開始日時と終了日時を入力してください。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = 終了日時は開始日時より後にしてください。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = 受信者に届く返信を入力してください。
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 組織内のユーザーにのみ送信する
 
 # semantic i18n key (#2542)
