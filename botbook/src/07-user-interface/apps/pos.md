@@ -27,8 +27,8 @@ the query. There is no camera or dedicated scanner integration.
 
 | Control | Behaviour |
 |---|---|
-| Quantity +/− | increments or decrements while stock allows |
-| Quantity field | type a quantity and press Enter; zero removes the line |
+| Quantity +/− | increments or decrements while stock allows; going below one removes the line |
+| Quantity field | type a whole quantity inside the current stock range and press Enter or leave the field; an invalid, blank, fractional or over-stock entry keeps the committed line, total and Undo history, and shows the allowed range inline; `Escape` restores the committed value; an explicit zero removes the line |
 | Remove | drops the line |
 | Undo | restores the previous cart state (up to 20 changes) |
 | Totals | subtotal, the configured **tax rate** and the total, all computed in the browser |
@@ -37,20 +37,39 @@ the query. There is no camera or dedicated scanner integration.
 | Confirm Order | `POST /api/pos/orders` with `items[]`, `subtotal`, `tax`, `total`, `payment_method`, `client_reference` |
 | Clear Cart | empties the cart without posting |
 
+A quantity edit is validated as a whole value before it can change the cart
+(`botui/ui/suite/pos/pos-quantity.js`). While an entry is unresolved, the input
+carries `aria-invalid` and an inline message naming the item and the accepted
+range, and **Confirm Order** is refused with that explanation. The committed
+line, the total, the `sessionStorage` recovery record and the Undo stack do not
+change until a valid number is committed.
+
 After a successful post the cart is cleared, the product list is reloaded and a
 toast confirms the order. A post with no response keeps the cart and asks the
 server whether the sale exists before allowing another charge, so a lost reply
 cannot create a second order.
 
+## Sample mode
+
+**Load sample products** swaps the product grid for two synthetic products. The
+demonstration starts from an empty cart with its own undo history; the working
+basket, totals, payment selection and checkout reference are parked while it
+runs. **Exit sample mode** restores them as they were, and no demo line, undo
+step or saved cart can reach a normal checkout. Confirm stays disabled during
+the demonstration and refuses a cart that still contains a demo line. Switching
+is refused while an order is submitting or waiting for its status check.
+
 ## Recovery
 
 The cart is saved in `sessionStorage` for the current window after every change.
 Reloading the POS fragment restores the cart and the chosen payment method. A
-confirmation with no response is stored with the cart too; on reload the POS
-queries `GET /api/pos/orders?client_reference=…` and shows the receipt if the
-sale was recorded. Every retry sends the same `client_reference`, and the server
-returns the existing order instead of inserting a duplicate. Cart changes are
-locked while an unconfirmed sale waits for its status check.
+demonstration cart is never saved: reloading while sample mode is on restores
+the pre-demo basket. A confirmation with no response is stored with the cart
+too; on reload the POS queries `GET /api/pos/orders?client_reference=…` and
+shows the receipt if the sale was recorded. Every retry sends the same
+`client_reference`, and the server returns the existing order instead of
+inserting a duplicate. Cart changes are locked while an unconfirmed sale waits
+for its status check.
 
 ## What it does not do
 
