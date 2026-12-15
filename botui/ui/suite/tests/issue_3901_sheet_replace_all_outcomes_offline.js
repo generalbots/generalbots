@@ -105,6 +105,7 @@ function boot(cells) {
   };
   ctx.SheetUndo = undo;
   ctx.confirm = function () { return true; };
+  ctx.GBModal = { confirm: function () { return Promise.resolve(true); } };
   ctx.gbT = function (key, fallback, params) {
     var text = fallback == null ? key : fallback;
     Object.keys(params || {}).forEach(function (name) {
@@ -136,36 +137,42 @@ function boot(cells) {
   };
 }
 
+function afterConfirm(fn) {
+  return settle(5).then(fn);
+}
+
 var A1_A3 = { "0,0": { value: "Blue" }, "1,0": { value: "Blue" }, "2,0": { value: "Blue" } };
 
 test("#3901: a stale write keeps its old value and is counted as rejected", function () {
   var app = boot(A1_A3);
   var running = app.core.replaceAll();
 
-  assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
-  app.reply("A1", { success: true, seq: 1 });
-  app.reply("A2", {
-    ok: false, stale: true, code: "sheet_write_stale",
-    error: "This cell changed after you last synced",
-    conflict: { seq: 7, value: "Blue" },
-  });
-  app.reply("A3", { success: true, seq: 2 });
+  return afterConfirm(function () {
+    assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
+    app.reply("A1", { success: true, seq: 1 });
+    app.reply("A2", {
+      ok: false, stale: true, code: "sheet_write_stale",
+      error: "This cell changed after you last synced",
+      conflict: { seq: 7, value: "Blue" },
+    });
+    app.reply("A3", { success: true, seq: 2 });
 
-  return settle().then(function () {
-    var shown = values(app.grid);
-    assert(shown["0,0"] === "Green", "A1 is applied; got " + shown["0,0"]);
-    assert(shown["1,0"] === "Blue", "the stale A2 keeps its old value; got " + shown["1,0"]);
-    assert(shown["2,0"] === "Green", "A3 is applied; got " + shown["2,0"]);
-    assert(app.status().indexOf("Replaced 2 occurrences") >= 0,
-      "the summary counts only the applied writes; got " + app.status());
-    assert(app.status().indexOf("1 cell(s) rejected") >= 0,
-      "the summary names the rejection; got " + app.status());
-    assert(app.undo.before === 1 && app.undo.recorded === 1 && app.undo.cancelled === 0,
-      "undo records the real edits; before=" + app.undo.before +
-      " recorded=" + app.undo.recorded + " cancelled=" + app.undo.cancelled);
-    return running;
-  }).then(function (result) {
-    assert(result === false, "a partial refusal must not report success");
+    return settle().then(function () {
+      var shown = values(app.grid);
+      assert(shown["0,0"] === "Green", "A1 is applied; got " + shown["0,0"]);
+      assert(shown["1,0"] === "Blue", "the stale A2 keeps its old value; got " + shown["1,0"]);
+      assert(shown["2,0"] === "Green", "A3 is applied; got " + shown["2,0"]);
+      assert(app.status().indexOf("Replaced 2 occurrences") >= 0,
+        "the summary counts only the applied writes; got " + app.status());
+      assert(app.status().indexOf("1 cell(s) rejected") >= 0,
+        "the summary names the rejection; got " + app.status());
+      assert(app.undo.before === 1 && app.undo.recorded === 1 && app.undo.cancelled === 0,
+        "undo records the real edits; before=" + app.undo.before +
+        " recorded=" + app.undo.recorded + " cancelled=" + app.undo.cancelled);
+      return running;
+    }).then(function (result) {
+      assert(result === false, "a partial refusal must not report success");
+    });
   });
 });
 
@@ -173,21 +180,23 @@ test("#3901: a locally refused write (null) is restored and rejected", function 
   var app = boot(A1_A3);
   var running = app.core.replaceAll();
 
-  assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
-  app.reply("A1", { success: true }); app.reply("A2", null); app.reply("A3", { success: true });
+  return afterConfirm(function () {
+    assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
+    app.reply("A1", { success: true }); app.reply("A2", null); app.reply("A3", { success: true });
 
-  return settle().then(function () {
-    var shown = values(app.grid);
-    assert(shown["0,0"] === "Green" && shown["2,0"] === "Green", "the valid neighbours are applied");
-    assert(shown["1,0"] === "Blue", "the validation refusal never shows Green; got " + shown["1,0"]);
-    assert(app.status().indexOf("Replaced 2 occurrences") >= 0,
-      "the refused cell is not counted as replaced; got " + app.status());
-    assert(app.status().indexOf("1 cell(s) rejected") >= 0,
-      "the summary reports one rejection; got " + app.status());
-    assert(app.undo.recorded === 1, "undo is recorded once for the applied edits");
-    return running;
-  }).then(function (result) {
-    assert(result === false, "a validation refusal must not report success");
+    return settle().then(function () {
+      var shown = values(app.grid);
+      assert(shown["0,0"] === "Green" && shown["2,0"] === "Green", "the valid neighbours are applied");
+      assert(shown["1,0"] === "Blue", "the validation refusal never shows Green; got " + shown["1,0"]);
+      assert(app.status().indexOf("Replaced 2 occurrences") >= 0,
+        "the refused cell is not counted as replaced; got " + app.status());
+      assert(app.status().indexOf("1 cell(s) rejected") >= 0,
+        "the summary reports one rejection; got " + app.status());
+      assert(app.undo.recorded === 1, "undo is recorded once for the applied edits");
+      return running;
+    }).then(function (result) {
+      assert(result === false, "a validation refusal must not report success");
+    });
   });
 });
 
@@ -195,23 +204,25 @@ test("#3901: when every write is refused nothing is painted or replaced", functi
   var app = boot(A1_A3);
   var running = app.core.replaceAll();
 
-  assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
-  app.replyAll({ ok: false, error: "write refused" });
+  return afterConfirm(function () {
+    assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
+    app.replyAll({ ok: false, error: "write refused" });
 
-  return settle().then(function () {
-    var shown = values(app.grid);
-    assert(shown["0,0"] === "Blue" && shown["1,0"] === "Blue" && shown["2,0"] === "Blue",
-      "no cell changed; got " + JSON.stringify(shown));
-    assert(app.status().indexOf("Replaced 0 occurrences") >= 0,
-      "nothing is reported as replaced; got " + app.status());
-    assert(app.status().indexOf("3 cell(s) rejected") >= 0,
-      "all three refusals are counted; got " + app.status());
-    assert(app.undo.recorded === 0 && app.undo.cancelled === 1,
-      "the bulk undo entry is cancelled; recorded=" + app.undo.recorded +
-      " cancelled=" + app.undo.cancelled);
-    return running;
-  }).then(function (result) {
-    assert(result === false, "an all-refused Replace All is not a success");
+    return settle().then(function () {
+      var shown = values(app.grid);
+      assert(shown["0,0"] === "Blue" && shown["1,0"] === "Blue" && shown["2,0"] === "Blue",
+        "no cell changed; got " + JSON.stringify(shown));
+      assert(app.status().indexOf("Replaced 0 occurrences") >= 0,
+        "nothing is reported as replaced; got " + app.status());
+      assert(app.status().indexOf("3 cell(s) rejected") >= 0,
+        "all three refusals are counted; got " + app.status());
+      assert(app.undo.recorded === 0 && app.undo.cancelled === 1,
+        "the bulk undo entry is cancelled; recorded=" + app.undo.recorded +
+        " cancelled=" + app.undo.cancelled);
+      return running;
+    }).then(function (result) {
+      assert(result === false, "an all-refused Replace All is not a success");
+    });
   });
 });
 
@@ -219,20 +230,22 @@ test("#3901: an offline write stays visible but counts as pending, not replaced"
   var app = boot(A1_A3);
   var running = app.core.replaceAll();
 
-  assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
-  app.reply("A1", { success: true });
-  app.reply("A2", { ok: false, queued: true });
-  app.reply("A3", { success: true });
+  return afterConfirm(function () {
+    assert(app.requests.length === 3, "three cells are written; got " + app.requests.length);
+    app.reply("A1", { success: true });
+    app.reply("A2", { ok: false, queued: true });
+    app.reply("A3", { success: true });
 
-  return settle().then(function () {
-    assert(values(app.grid)["1,0"] === "Green", "the queued edit keeps its local intent visible");
-    assert(app.status().indexOf("Replaced 2 occurrences") >= 0,
-      "queued is not counted as replaced; got " + app.status());
-    assert(app.status().indexOf("1 cell(s) waiting for network") >= 0,
-      "the summary distinguishes the offline write; got " + app.status());
-    return running;
-  }).then(function (result) {
-    assert(result === false, "no final success while a write is pending");
+    return settle().then(function () {
+      assert(values(app.grid)["1,0"] === "Green", "the queued edit keeps its local intent visible");
+      assert(app.status().indexOf("Replaced 2 occurrences") >= 0,
+        "queued is not counted as replaced; got " + app.status());
+      assert(app.status().indexOf("1 cell(s) waiting for network") >= 0,
+        "the summary distinguishes the offline write; got " + app.status());
+      return running;
+    }).then(function (result) {
+      assert(result === false, "no final success while a write is pending");
+    });
   });
 });
 

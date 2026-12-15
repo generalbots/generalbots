@@ -45,6 +45,7 @@ body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans
 .version-info {{ font-size: 14px; }}
 .version-date {{ color: #666; font-size: 13px; }}
 </style>
+<script src="/suite/js/gb-open.js?v=1"></script>
 </head>
 <body>
 <div class="container">
@@ -154,7 +155,7 @@ alert('Failed to save document: ' + e.message);
 }}
 
 function downloadPdf() {{
-window.open(`/api/legal/documents/${{docId}}/pdf`, '_blank');
+if (window.GBOpen) window.GBOpen.external(`/api/legal/documents/${{docId}}/pdf`);
 }}
 
 async function viewHistory() {{

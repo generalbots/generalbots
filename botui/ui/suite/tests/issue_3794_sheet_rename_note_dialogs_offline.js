@@ -110,21 +110,13 @@ async function step(label, fn) {
         await settle();
         assert.equal(env.state.worksheets[0].name, "Alpha", "a rejected name changed the worksheet");
 
-        // Native fallback still works and is validated the same way.
+        // Without the shared dialog the handler refuses: no native prompt and
+        // no rename can happen behind an unthemed window.
         env.sandbox.GBModal = null;
-        env.native.answers = ["", "Delta"];
         env.sandbox.SheetTabs.renameWorksheet(0);
         await settle();
-        assert.equal(env.renames.length, 0, "the native fallback wrote a blank name");
-        assert.ok(env.native.alerts.length, "the native fallback rejected a blank name silently");
-        const pending = env.sandbox.SheetTabs.renameWorksheet(0);
-        await settle();
-        assert.equal(env.renames.length, 1, "the native fallback did not apply the valid name");
-        assert.equal(env.renames[0].name, "Delta", "the native fallback wrote the wrong name");
-        assert.equal(env.native.prompts.length, 2, "the native prompt did not receive both answers");
-        env.resolveRename({ ok: true, status: 200 });
-        await pending;
-        await settle();
+        assert.equal(env.renames.length, 0, "a missing shared dialog wrote a rename");
+        assert.equal(env.native.prompts.length, 0, "no native prompt is used");
     });
 
     await step("an HTTP failure keeps the old name and a retry succeeds", async () => {

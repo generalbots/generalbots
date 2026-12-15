@@ -80,6 +80,24 @@ The Suite has one stacking scale, declared once in
 | `--z-overlay` | 1600 | app-owned overlay panels (artifact viewer, sandbox panel, chart editor) |
 | `--z-system` | 2000 | shell chrome: start menu, command palette, power menu |
 | `--z-blocker` | 3000 | full-screen blockers: boot splash, screensaver, tour backdrop, fullscreen window |
+
+### Shared dialogs and openers
+
+Suite surfaces use two shared helpers instead of browser dialogs or raw
+popups:
+
+- `botui/ui/suite/js/gb-modal.js` — `GBModal.confirm`, `GBModal.prompt` and
+  `GBModal.alert` render the themed, focus-trapped dialog in a portal. The
+  suite shell loads it once; an app never falls back to
+  `window.confirm`/`window.prompt`/`window.alert`.
+- `botui/ui/suite/js/gb-open.js` — `GBOpen.app` opens an app inside the window
+  manager, `GBOpen.external` opens one `noopener,noreferrer` tab (Tauri opener
+  first) and `GBOpen.route` maps a desktop or settings URL to the app opener.
+
+`python3 scripts/check_native_dialogs.py --check` fails when first-party code
+calls one of the native APIs or `window.open` outside `gb-open.js`;
+`botui/ui/suite/tests/issue_3654_gbopen_popup_migration_offline.js` keeps the
+contract green offline.
 | `--z-top` | 4000 | the rare surface that must beat a blocker (tour step) |
 
 Rules for app authors:

@@ -106,7 +106,7 @@ var GBOfficeTaskDialog = window.GBOfficeTaskDialog || (function () {
     settle(dialog, null);
   }
 
-  function confirm(dialog, values) {
+  function acceptDialog(dialog, values) {
     var handler = dialog.options.onConfirm;
     if (typeof handler !== "function") {
       settle(dialog, { confirmed: true, values: values });
@@ -160,7 +160,7 @@ var GBOfficeTaskDialog = window.GBOfficeTaskDialog || (function () {
           Fields.showFailure(dialog, result);
           return;
         }
-        confirm(dialog, values);
+        acceptDialog(dialog, values);
       }, function () {
         if (dialog.settled) return;
         setBusy(dialog, false);
@@ -173,7 +173,7 @@ var GBOfficeTaskDialog = window.GBOfficeTaskDialog || (function () {
       Fields.showFailure(dialog, validation);
       return;
     }
-    confirm(dialog, values);
+    acceptDialog(dialog, values);
   }
 
   function trapKey(dialog, event) {

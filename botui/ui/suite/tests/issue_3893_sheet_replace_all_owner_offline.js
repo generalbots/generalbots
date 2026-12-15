@@ -131,6 +131,7 @@ function boot(aCells, bCells) {
   };
   ctx.SheetUndo = undo;
   ctx.confirm = function () { return true; };
+  ctx.GBModal = { confirm: function () { return Promise.resolve(true); } };
 
   load(CORE, sandbox);
 
@@ -201,26 +202,28 @@ test("#3893: multi-cell Replace All with out-of-order replies keeps A and B apar
   var beforeB = app.bytesB();
   var running = app.core.replaceAll();
 
-  assert(app.requests.length === 2, "both matching cells are written; got " + app.requests.length);
-  assert(app.requests.every(function (request) { return request.context === app.instA; }),
-    "every batched request is bound to A");
+  return settle(5).then(function () {
+    assert(app.requests.length === 2, "both matching cells are written; got " + app.requests.length);
+    assert(app.requests.every(function (request) { return request.context === app.instA; }),
+      "every batched request is bound to A");
 
-  app.switchToB();
-  // Resolve the second request before the first: reply order must not matter.
-  app.requests[1].resolve({ success: true });
-  app.requests[0].resolve({ success: true });
+    app.switchToB();
+    // Resolve the second request before the first: reply order must not matter.
+    app.requests[1].resolve({ success: true });
+    app.requests[0].resolve({ success: true });
 
-  return settle().then(function () {
-    assert(app.gridA.cells.get("0,0").value === "Green", "A1 in A is replaced");
-    assert(app.gridA.cells.get("1,0").value === "Green", "A2 in A is replaced");
-    assert(app.gridB.cells.get("0,0").value === "Orange", "B is untouched");
-    assert(app.bytesB() === beforeB, "B's cache is byte-for-byte unchanged");
-    assert(app.undo.recorded === 0 && app.undo.cancelled === 1,
-      "the bulk undo entry is dropped, never captured from B; recorded=" +
-      app.undo.recorded + " cancelled=" + app.undo.cancelled);
-    return running;
-  }).then(function (result) {
-    assert(result === true, "the operation still reports success");
+    return settle().then(function () {
+      assert(app.gridA.cells.get("0,0").value === "Green", "A1 in A is replaced");
+      assert(app.gridA.cells.get("1,0").value === "Green", "A2 in A is replaced");
+      assert(app.gridB.cells.get("0,0").value === "Orange", "B is untouched");
+      assert(app.bytesB() === beforeB, "B's cache is byte-for-byte unchanged");
+      assert(app.undo.recorded === 0 && app.undo.cancelled === 1,
+        "the bulk undo entry is dropped, never captured from B; recorded=" +
+        app.undo.recorded + " cancelled=" + app.undo.cancelled);
+      return running;
+    }).then(function (result) {
+      assert(result === true, "the operation still reports success");
+    });
   });
 });
 
