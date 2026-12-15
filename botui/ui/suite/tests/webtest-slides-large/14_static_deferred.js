@@ -50,12 +50,13 @@ test("[STATIC] #2529: element-scoped server persistence and a deck manifest are 
   note("STATIC NOT SHIPPED: one move writes one element. Observed request is element-scoped but the server performs load_pres!/save_pres! of the whole deck. Payload proportionality needs a browser/CDP round-trip measurement.");
 });
 
-test("[STATIC] #2529: windowed thumbnails and lazy loading are not shipped", function () {
+test("#3711: windowed thumbnails and keyed preview refresh are shipped", function () {
   var combined = s.allJs() + s.rust("getBridge") + s.rust("panels");
-  ["IntersectionObserver", "lazy_thumb", "thumbnail_window", "slide_window"].forEach(function (marker) {
-    assert(!s.has(combined, marker), "criterion marker absent: " + marker);
-  });
-  note("STATIC NOT SHIPPED: active slide plus a small thumbnail window with lazy loading. The view is already single-slide; the thumbnail rail and sorter still render every slide. First-slide paint must be measured in a browser.");
+  ["NS.visibleRange", "NS.reconcile", "data-window-total", "NS.refreshSlide", "data-thumb-key"]
+    .forEach(function (marker) {
+      assert(s.has(combined, marker), "window marker present: " + marker);
+    });
+  note("WINDOW SHIPPED (static): the rail and sorter mount a bounded visible set with overscan and spacers, and an edit requests one preview. First-slide paint and repeated-scroll memory still need browser/CDP measurement.");
 });
 
 test("[STATIC] #2529: element-delta sync, import progress/cancel and degradation are not shipped", function () {

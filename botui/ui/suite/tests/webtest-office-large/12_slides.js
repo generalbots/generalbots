@@ -23,12 +23,12 @@ H.matrixCell("Slides", "progress_cancel", "GAP", function () {
 }, anchor(INIT, "Opening deck"),
   "setStatus('Opening deck...') is a one-shot label; no progress meter or cancel action for import/export");
 
-H.matrixCell("Slides", "virtualized_render", "GAP", function () {
-  H.equal(M.scanAppJs(H, "Slides", M.PATTERNS.virtualization), 0,
-    "no virtual grid / render window / overscan in slides JS");
+H.matrixCell("Slides", "virtualized_render", "PASS", function () {
+  H.assert(M.scanAppJs(H, "Slides", M.PATTERNS.virtualization) > 0,
+    "thumbnail rail/sorter use a viewport window plus overscan");
   H.assert(anchor(GUARD, "slide-thumbnails").line > 0);
 }, anchor(GUARD, "slide-thumbnails"),
-  "presentation-view + slide-thumbnails fragments render the full deck and every thumbnail; no viewport windowing");
+  "slide-thumbnails still renders the requested deck; the client mounts a bounded rail/sorter window (#3711)");
 
 H.matrixCell("Slides", "memory_caps", "PASS", function () {
   H.assert(anchor("botserver/crates/botslides/src/handlers/admission.rs",

@@ -458,7 +458,7 @@ function the_server_fragments_agree_on_the_deck_identity() {
   var bridge = readRepo("botserver/crates/botslides/src/ui_fragments/get_bridge.rs");
   check(bridge.indexOf("data-deck-id=") !== -1,
     "the filmstrip fragment carries the deck id it rendered");
-  check(bridge.indexOf("for (index, slide) in pres.slides.iter().enumerate()") !== -1,
+  check(bridge.indexOf("for index in 0..total") !== -1,
     "the filmstrip renders one thumbnail per stored slide");
   var cards = readRepo("botserver/crates/botslides/src/ui_fragments/mod.rs");
   check(cards.indexOf("data-slides-deck-id=") !== -1,

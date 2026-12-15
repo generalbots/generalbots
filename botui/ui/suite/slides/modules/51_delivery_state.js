@@ -100,7 +100,9 @@
   };
 
   D.slideCount = function () {
-    var thumbs = document.querySelectorAll(".sl-thumb");
+    var thumbs = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.railNodes
+      ? window.GBSlidesThumbWindow.railNodes()
+      : document.querySelectorAll(".sl-thumb");
     return thumbs.length || 1;
   };
   D.currentSlide = function () {
@@ -112,7 +114,9 @@
   D.jump = function (index) {
     var count = D.slideCount();
     var target = Math.max(0, Math.min(count - 1, Number(index) || 0));
-    var thumbs = document.querySelectorAll(".sl-thumb");
+    var thumbs = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.railNodes
+      ? window.GBSlidesThumbWindow.railNodes()
+      : document.querySelectorAll(".sl-thumb");
     if (thumbs[target] && typeof thumbs[target].click === "function") {
       thumbs[target].click();
       return true;

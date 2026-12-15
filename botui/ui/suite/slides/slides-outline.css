@@ -92,7 +92,7 @@
 .slides-tools-toolbar select { width: auto; min-width: 140px; }
 
 /* Outline */
-.slides-outline-list { border-top: 1px solid var(--id-line-soft); padding-top: 6px; }
+.slides-outline-list { border-top: 1px solid var(--id-line-soft); padding-top: 6px; max-height: 60vh; overflow: auto; }
 .slides-outline-row {
   display: flex; align-items: center; gap: 6px;
   padding: 3px 4px; border-radius: var(--id-radius-sm);

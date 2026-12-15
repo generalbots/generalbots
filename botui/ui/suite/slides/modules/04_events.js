@@ -246,6 +246,11 @@ window.refreshSlideView = function (slideIndex) {
   );
   var thumbs = document.getElementById("sidebar-thumbs");
   if (thumbs) {
+    // #3711 — a larger deck updates the touched preview in place; the full
+    // rail is only requested when the change is structural (no slide index).
+    var rail = window.GBSlidesThumbWindow;
+    var target = slideIndex === undefined || slideIndex === null ? null : slideIndex;
+    if (rail && rail.refreshSlide && target !== null && rail.refreshSlide(thumbs, target, deck)) return;
     htmx.ajax(
       "GET",
       "/suite/slides/fragments/slide-thumbnails?id=" + encodeURIComponent(deck),
@@ -547,7 +552,10 @@ document.addEventListener("htmx:afterSwap", function (e) {
           });
         }
         if (window.SlidesPresenter && window.SlidesPresenter.isPresenter && window.SlidesPresenter.isPresenter()) {
-          var idx = $$(".sl-thumb").indexOf(thumb);
+          var all = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.nodes
+            ? window.GBSlidesThumbWindow.nodes(thumbsHost, ".sl-thumb")
+            : $$(".sl-thumb");
+          var idx = all.indexOf(thumb);
           if (idx >= 0 && window.GBCollab) window.GBCollab.send("remote_nav", { slide_index: idx });
         }
       });

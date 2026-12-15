@@ -194,32 +194,26 @@ pub(super) async fn load_or_blank<D: DriveOps>(
     }
 }
 
-fn thumbnails_html(pres: &Presentation) -> Html<String> {
-    // #3756 — the rail carries the deck identity it was rendered for, so a
-    // late blank-deck response can be rejected instead of replacing the
-    // selected deck's thumbnails.
-    let mut html = format!(
-        r#"<div class="sl-thumb-rail" data-deck-id="{}" style="display:flex;flex-direction:column;gap:8px;padding:8px;">"#,
-        html_escape(&pres.id)
-    );
-    if pres.slides.is_empty() {
-        html.push_str(&super::empty_fragment(
-            "No slides. Add a slide to get started.",
-        ));
-    }
-    let total = pres.slides.len();
-    for (index, slide) in pres.slides.iter().enumerate() {
-        let delete_button = if total > 1 {
-            format!(
-                r##"<button type="button" title="Delete slide" onclick="event.stopPropagation()" hx-post="/api/slides/slide/delete" hx-vals='{{"presentation_id":"{id}","slide_index":{index}}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) refreshSlideView()" style="background:#7f1d1d;color:#fecaca;border:1px solid #991b1b;border-radius:3px;cursor:pointer;font-size:11px;line-height:1;padding:2px 4px;">×</button>"##,
-                id = html_escape(&pres.id),
-                index = index
-            )
-        } else {
-            String::new()
-        };
-        html.push_str(&format!(
-            r#"<div class="sl-thumb" data-index="{index}" data-slide="{index}" style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px;cursor:pointer;">
+fn thumbnail_html(pres: &Presentation, index: usize, total: usize) -> String {
+    let slide = &pres.slides[index];
+    let delete_button = if total > 1 {
+        format!(
+            r##"<button type="button" title="Delete slide" onclick="event.stopPropagation()" hx-post="/api/slides/slide/delete" hx-vals='{{"presentation_id":"{id}","slide_index":{index}}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) refreshSlideView()" style="background:#7f1d1d;color:#fecaca;border:1px solid #991b1b;border-radius:3px;cursor:pointer;font-size:11px;line-height:1;padding:2px 4px;">×</button>"##,
+            id = html_escape(&pres.id),
+            index = index
+        )
+    } else {
+        String::new()
+    };
+    // #3711 — a stable key survives reorder, so the windowed rail can keep an
+    // unchanged preview instead of re-rendering the whole deck.
+    let key = if slide.id.is_empty() {
+        index.to_string()
+    } else {
+        slide.id.clone()
+    };
+    format!(
+        r#"<div class="sl-thumb" data-index="{index}" data-slide="{index}" data-thumb-key="{key}" data-thumb-total="{total}" style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px;cursor:pointer;">
 <div style="position:absolute;top:4px;right:4px;display:flex;gap:2px;z-index:2;">
 <button type="button" title="Duplicate slide" onclick="event.stopPropagation()" hx-post="/api/slides/slide/duplicate" hx-vals='{{"presentation_id":"{id}","slide_index":{index}}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) refreshSlideView()" style="background:#1e3a8a;color:#bfdbfe;border:1px solid #1d4ed8;border-radius:3px;cursor:pointer;font-size:11px;line-height:1;padding:2px 4px;">⧉</button>
 {delete}
@@ -227,12 +221,33 @@ fn thumbnails_html(pres: &Presentation) -> Html<String> {
 <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;">Slide {n}</div>
 <div style="background:#fff;border-radius:4px;overflow:hidden;aspect-ratio:16/9;">{preview}</div>
 </div>"#,
-            index = index,
-            n = index + 1,
-            preview = super::sidebars::render_slide(slide),
-            id = html_escape(&pres.id),
-            delete = delete_button
+        index = index,
+        n = index + 1,
+        total = total,
+        preview = super::sidebars::render_slide(slide),
+        id = html_escape(&pres.id),
+        key = html_escape(&key),
+        delete = delete_button
+    )
+}
+
+fn thumbnails_html(pres: &Presentation) -> Html<String> {
+    // #3756 — the rail carries the deck identity it was rendered for, so a
+    // late blank-deck response can be rejected instead of replacing the
+    // selected deck's thumbnails.
+    let total = pres.slides.len();
+    let mut html = format!(
+        r#"<div class="sl-thumb-rail" data-deck-id="{}" data-thumb-total="{}" style="display:flex;flex-direction:column;gap:8px;padding:8px;">"#,
+        html_escape(&pres.id),
+        total
+    );
+    if pres.slides.is_empty() {
+        html.push_str(&super::empty_fragment(
+            "No slides. Add a slide to get started.",
         ));
+    }
+    for index in 0..total {
+        html.push_str(&thumbnail_html(pres, index, total));
     }
     html.push_str("</div>");
     Html(html)
@@ -287,7 +302,21 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
                 None => String::new(),
             };
             match load_or_blank(&state, &user, &id, transient_new).await {
-                Ok(pres) => thumbnails_html(&pres),
+                Ok(pres) => {
+                    // #3711 — an edit asks for the touched preview only; the
+                    // rail keeps the other thumbnails it already mounted.
+                    let single = query
+                        .get("index")
+                        .and_then(|value| value.parse::<usize>().ok());
+                    match single {
+                        Some(index) if index < pres.slides.len() => Html(thumbnail_html(
+                            &pres,
+                            index,
+                            pres.slides.len(),
+                        )),
+                        _ => thumbnails_html(&pres),
+                    }
+                }
                 Err(message) => Html(super::err_fragment(&message)),
             }
         }

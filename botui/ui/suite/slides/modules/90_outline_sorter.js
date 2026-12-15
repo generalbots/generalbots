@@ -27,6 +27,11 @@
     return null;
   }
   function thumbsHost(root) { return root ? root.querySelector("#sidebar-thumbs") : null; }
+  function nodesFor(host, selector) {
+    var W = window.GBSlidesThumbWindow;
+    if (W && typeof W.nodes === "function") return W.nodes(host, selector);
+    return host ? Array.prototype.slice.call(host.querySelectorAll(selector)) : [];
+  }
   function panelHost(root) {
     var host = root.querySelector("#slides-tools-panel-host");
     if (!host) {
@@ -66,7 +71,7 @@
     var host = thumbsHost(root);
     var result = [];
     if (!host) return result;
-    var nodes = host.querySelectorAll(".sl-thumb");
+    var nodes = nodesFor(host, ".sl-thumb");
     for (var i = 0; i < nodes.length; i += 1) {
       var node = nodes[i];
       result.push({
@@ -90,7 +95,10 @@
     return null;
   }
   function rows(list) {
-    return list ? Array.prototype.slice.call(list.querySelectorAll("." + ROW)) : [];
+    if (!list) return [];
+    var W = window.GBSlidesThumbWindow;
+    if (W && typeof W.nodes === "function") return W.nodes(list, "." + ROW);
+    return Array.prototype.slice.call(list.querySelectorAll("." + ROW));
   }
   function markSelected(list, id) {
     rows(list).forEach(function (row) {
@@ -115,6 +123,8 @@
     return node;
   }
   function renderRows(root, list) {
+    var W = window.GBSlidesThumbWindow;
+    if (W && typeof W.reset === "function") W.reset(list);
     list.textContent = "";
     var current = root[SEL_KEY] || currentKey(root);
     slides(root).forEach(function (slide, index) {
@@ -124,26 +134,21 @@
       row.setAttribute("data-index", slide.key);
       row.setAttribute("role", "option");
       row.__root = root;
-
       var grip = document.createElement("span");
       grip.className = "slides-outline-grip";
       grip.setAttribute("aria-hidden", "true");
       grip.textContent = "⋮⋮";
-
       var num = document.createElement("span");
       num.className = "sl-outline-num";
       num.textContent = String(index + 1);
-
       var label = document.createElement("span");
       label.className = "slides-outline-text";
       label.textContent = slide.title;
-
       var actions = document.createElement("span");
       actions.className = "slides-outline-row-actions";
       var moveLabel = t("action-move", "Move");
       actions.appendChild(button("sl-outline-up", "↑", moveLabel + " ↑"));
       actions.appendChild(button("sl-outline-down", "↓", moveLabel + " ↓"));
-
       row.appendChild(grip);
       row.appendChild(num);
       row.appendChild(label);
@@ -151,6 +156,9 @@
       list.appendChild(row);
     });
     markSelected(list, current);
+    if (W && typeof W.ensure === "function") {
+      W.ensure(list, { selector: "." + ROW, threshold: 100, overscan: 2, itemHeight: 36 });
+    }
   }
   function build(root) {
     var existing = document.getElementById(PANEL_ID);
@@ -204,14 +212,20 @@
     if (!panel || !host) return;
     var order = rows(panel).map(function (row) { return row.getAttribute("data-outline-id"); });
     var byId = {};
-    var thumbs = host.querySelectorAll(".sl-thumb");
+    var W = window.GBSlidesThumbWindow;
+    var thumbs = nodesFor(host, ".sl-thumb");
     for (var i = 0; i < thumbs.length; i += 1) byId[stableId(thumbs[i], i)] = thumbs[i];
     var container = thumbs.length ? thumbs[0].parentNode : null;
     if (!container || typeof container.appendChild !== "function") return;
-    order.forEach(function (id) {
-      if (byId[id] && container.contains(byId[id])) container.appendChild(byId[id]);
-    });
-    Array.prototype.slice.call(container.querySelectorAll(".sl-thumb")).forEach(function (node, index) {
+    if (W && W.active && W.active(host)) {
+      var ordered = order.map(function (id) { return byId[id]; }).filter(Boolean);
+      W.setOrder(host, ordered);
+    } else {
+      order.forEach(function (id) {
+        if (byId[id] && container.contains(byId[id])) container.appendChild(byId[id]);
+      });
+    }
+    nodesFor(host, ".sl-thumb").forEach(function (node, index) {
       var n = String(index + 1);
       node.setAttribute("data-index", String(index));
       node.setAttribute("data-slide", String(index));
@@ -237,7 +251,15 @@
     var from = all.indexOf(row);
     var to = from + delta;
     if (from < 0 || to < 0 || to >= all.length) return;
-    list.insertBefore(row, delta > 0 ? all[to].nextSibling : all[to]);
+    var W = window.GBSlidesThumbWindow;
+    if (W && W.active && W.active(list)) {
+      var ordered = all.slice();
+      ordered.splice(from, 1);
+      ordered.splice(to, 0, row);
+      W.setOrder(list, ordered);
+    } else {
+      list.insertBefore(row, delta > 0 ? all[to].nextSibling : all[to]);
+    }
     renumber(list);
     commit(row.__root || scope());
   }
@@ -249,9 +271,11 @@
     root[SEL_KEY] = id;
     markSelected(row.parentNode, id);
     var host = thumbsHost(root);
-    var thumbs = host ? host.querySelectorAll(".sl-thumb") : [];
+    var W = window.GBSlidesThumbWindow;
+    var thumbs = nodesFor(host, ".sl-thumb");
     for (var i = 0; i < thumbs.length; i += 1) {
       if (stableId(thumbs[i], i) === id) {
+        if (W && W.active && W.active(host)) W.scrollToIndex(host, i);
         if (typeof thumbs[i].click === "function") thumbs[i].click();
         if (typeof thumbs[i].scrollIntoView === "function") {
           thumbs[i].scrollIntoView({ block: "nearest" });
@@ -278,7 +302,10 @@
     if (root.__slOutlineHost === host) return;
     root.__slOutlineHost = host;
     if (root.__slOutlineObserver) root.__slOutlineObserver.disconnect();
-    var observer = new Observer(scheduleRender);
+    var observer = new Observer(function () {
+      if (host.getAttribute && host.getAttribute("data-window-mutating") === "1") return;
+      scheduleRender();
+    });
     observer.observe(host, { childList: true });
     root.__slOutlineObserver = observer;
   }
