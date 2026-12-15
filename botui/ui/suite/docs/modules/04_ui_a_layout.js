@@ -187,6 +187,11 @@ function docsAfterContentLoad(article) {
     images[i].addEventListener("error", refresh);
   }
   setTimeout(refresh, 400);
+  var virtual = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
+  if (virtual && virtual.afterLoad) {
+    virtual.afterLoad(article);
+    if (typeof updatePageCount === "function") updatePageCount();
+  }
 }
 window.docsAfterContentLoad = docsAfterContentLoad;
 

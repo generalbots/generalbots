@@ -45,6 +45,12 @@
       identity.article.innerHTML === transaction.appliedHtml;
   }
 
+  function virtualFor(article) {
+    var NSV = window.DocsLarge && window.DocsLarge.Virtual;
+    var editor = NSV && NSV.Editor;
+    return editor && editor.isVirtual && editor.isVirtual(article) ? editor : null;
+  }
+
   function undoUnavailable() {
     var message = tr("docs-find-undo-unavailable", "Undo unavailable: the document changed since the replacement");
     NS.status(message);
@@ -151,6 +157,8 @@
     var result = [];
     if (!query || !article) return result;
     var opts = options || {};
+    var virtual = virtualFor(article);
+    if (virtual) return virtual.searchIn(article, query, opts) || result;
     var pattern = matcher(query, opts);
     if (!pattern) return result;
     var scopes = NS.searchScopes(article);
@@ -224,6 +232,11 @@
 
   function sameMatch(left, right) {
     if (!left || !right) return false;
+    if (left.virtual || right.virtual) {
+      return !!left.virtual && !!right.virtual &&
+        left.blockIndex === right.blockIndex &&
+        left.start === right.start && left.end === right.end;
+    }
     var a = left.segments || [];
     var b = right.segments || [];
     if (a.length !== b.length) return false;
@@ -237,8 +250,13 @@
 
   function revealMatch(match, index, total) {
     if (!match) return;
-    var target = (match.node && match.node.parentElement) || match.block;
-    if (target && typeof NS.jumpTo === "function") NS.jumpTo(target);
+    var virtual = match.virtual ? virtualFor(NS.getArticle()) : null;
+    if (virtual) {
+      virtual.reveal(NS.getArticle(), match);
+    } else {
+      var target = (match.node && match.node.parentElement) || match.block;
+      if (target && typeof NS.jumpTo === "function") NS.jumpTo(target);
+    }
     if (index >= 0 && total > 0) {
       NS.status(tr("docs-find-position", "{$current} of {$total}",
         { current: index + 1, total: total }));
@@ -412,6 +430,43 @@
       });
     }
     if (!target) target = matches[0];
+    var virtual = virtualFor(article);
+    if (virtual) {
+      var before = article.innerHTML;
+      var outcome = virtual.replaceIn(article, query, options, replacement, "one", target);
+      if (!outcome || !outcome.count || !outcome.changed.length) {
+        NS.status(tr("docs-find-no-change", "No changes to apply"));
+        renderPreview(dialog, matches);
+        return 0;
+      }
+      var after = article.innerHTML;
+      var validation = NS.validateHtml(after, before);
+      if (!validation.ok) {
+        article.innerHTML = before;
+        NS.status(validation.error);
+        return 0;
+      }
+      var identity = identityFor(article);
+      var transaction = { article: article,
+        editorInstance: identity ? identity.editorInstance : "",
+        docId: identity ? identity.docId : (article.dataset ? String(article.dataset.docId || "") : ""),
+        revision: identity ? identity.revision : 0,
+        html: before };
+      undoStack[undoStack.length] = transaction;
+      staleReason = "";
+      transaction.appliedHtml = after;
+      NS.save();
+      NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
+      if (NS.refreshPane) NS.refreshPane();
+      var remainingVirtual = matchesIn(article, query, options);
+      searchSession = {
+        article: article, query: query, options: options, matches: remainingVirtual,
+        index: remainingVirtual.length ? Math.min(searchSession.index, remainingVirtual.length - 1) : -1,
+        dialog: dialog
+      };
+      renderPreview(dialog, remainingVirtual);
+      return 1;
+    }
     var clone = article.cloneNode(true);
     applyMatchToClone(article, clone, target, replacement);
     if (clone.innerHTML === article.innerHTML) {
@@ -461,6 +516,45 @@
       return 0;
     }
     var replacement = fieldValue(dialog, "#fr-replace");
+    var virtual = virtualFor(article);
+    if (virtual) {
+      var before = article.innerHTML;
+      var outcome = virtual.replaceIn(article, query, options, replacement, "all");
+      if (!outcome || !outcome.count) {
+        NS.status(tr("docs-nav-no-results", "No matches"));
+        return 0;
+      }
+      var after = article.innerHTML;
+      if (after === before) {
+        NS.status(tr("docs-find-no-change", "No changes to apply"));
+        return 0;
+      }
+      var validation = NS.validateHtml(after, before);
+      if (!validation.ok) {
+        article.innerHTML = before;
+        NS.status(validation.error);
+        return 0;
+      }
+      var identity = identityFor(article);
+      var transaction = { article: article,
+        editorInstance: identity ? identity.editorInstance : "",
+        docId: identity ? identity.docId : (article.dataset ? String(article.dataset.docId || "") : ""),
+        revision: identity ? identity.revision : 0,
+        html: before };
+      undoStack[undoStack.length] = transaction;
+      staleReason = "";
+      transaction.appliedHtml = after;
+      NS.save();
+      NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: outcome.count }));
+      if (NS.refreshPane) NS.refreshPane();
+      var remainingVirtual = matchesIn(article, query, options);
+      searchSession = {
+        article: article, query: query, options: options, matches: remainingVirtual,
+        index: remainingVirtual.length ? 0 : -1, dialog: dialog
+      };
+      renderPreview(dialog, remainingVirtual);
+      return outcome.count;
+    }
     var clone = article.cloneNode(true);
     var count = applyToClone(clone, query, options, replacement);
     if (!count) {

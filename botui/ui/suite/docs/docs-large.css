@@ -175,3 +175,24 @@
 
 .gb-large-baseline-table th { background: var(--id-surface-solid); color: var(--id-muted); }
 .gb-large-deferred { margin: 8px 0 0; font-size: var(--text-2xs); color: var(--id-muted); }
+
+/* #3709 — real-editor virtualization. Spacers reserve the full document height
+ * so page count and scroll anchoring stay stable while only a bounded window is
+ * mounted. They are inert and never enter the selection. */
+.docs-virtual-spacer {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+article[data-docs-virtual="true"] > [data-vblock] {
+  overflow-anchor: none;
+}
+
+article[data-docs-virtual="true"] > [data-vwrap="1"] {
+  display: inline;
+}

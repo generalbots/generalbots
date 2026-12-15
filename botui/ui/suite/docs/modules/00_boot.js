@@ -115,7 +115,19 @@
         if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
         if (typeof ensureDocArticle === "function") ensureDocArticle();
         if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(activeArticle());
+        var loaded = activeArticle();
+        var virtual = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
+        if (loaded && virtual && virtual.afterLoad) {
+          virtual.afterLoad(loaded);
+          if (typeof updatePageCount === "function") updatePageCount();
+        }
         setTitle(doc.title || "Untitled Document");
+        // #3710 — remember the body/version this editor loaded. The save path
+        // merges against this base when another editor moved on.
+        if (loaded && window.DocsConflictGuard &&
+            typeof window.DocsConflictGuard.adopt === "function") {
+          window.DocsConflictGuard.adopt(loaded, doc);
+        }
         if (typeof refreshDocsShareState === "function") refreshDocsShareState();
         var stats = document.getElementById("doc-stats");
         if (stats) {
@@ -371,6 +383,14 @@
     if (event.target && event.target.id === "docs-content") {
       var view = document.getElementById("doc-view");
       if (view && view.dataset && view.dataset.title) setTitle(view.dataset.title);
+      // #3710 — an HTMX load also establishes the merge base.
+      var article = activeArticle();
+      var id = view && view.dataset ? view.dataset.id : "";
+      var version = view && view.dataset ? view.dataset.version : "";
+      if (article && id && window.DocsConflictGuard &&
+          typeof window.DocsConflictGuard.adopt === "function") {
+        window.DocsConflictGuard.adopt(article, { id: id, version: version });
+      }
     }
   });
 
