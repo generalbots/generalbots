@@ -19,6 +19,7 @@ pub(crate) use tower_http::services::ServeDir;
 pub(crate) use tower_http::trace::TraceLayer;
 
 pub(super) mod pilot_admission;
+mod pilot_slots;
 mod run_axum_server;
 mod server_layers;
 

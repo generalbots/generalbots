@@ -60,6 +60,7 @@ pub(in crate::main_module) fn handler_metrics() -> [(&'static str, f64); 3] {
 }
 
 pub(super) struct Gate {
+    pool: botcore::DbPool,
     path: Option<PathBuf>,
     build: String,
     digest: Option<String>,
@@ -77,6 +78,7 @@ struct Policy {
     expires_at: DateTime<Utc>,
     max_accounts: usize,
     max_inflight_handlers_per_replica: usize,
+    max_inflight_handlers_deployment: i32,
     accounts: Vec<Uuid>,
     routes: Vec<AllowedRoute>,
 }
@@ -91,8 +93,9 @@ struct AllowedRoute {
 impl Gate {
     /// A policy path is the opt-in. An explicitly empty or unusable path
     /// still enables the gate and fails closed.
-    pub(super) fn from_env() -> Self {
+    pub(super) fn from_env(pool: botcore::DbPool) -> Self {
         Self {
+            pool,
             path: std::env::var_os("GB_PILOT_POLICY").map(PathBuf::from),
             build: botcore::product::build_info::full_commit(),
             digest: std::env::var("GB_DEPLOYED_IMAGE_DIGEST").ok(),
@@ -113,6 +116,7 @@ impl Gate {
             return next.run(request).await;
         }
         let Some(user_id) = request.extensions().get::<AuthenticatedUser>()
+            .filter(|user| user.is_authenticated())
             .map(|user| user.user_id)
             .filter(|id| !id.is_nil())
         else {
@@ -132,10 +136,28 @@ impl Gate {
         ) {
             return denied(&request, StatusCode::FORBIDDEN, "error-permission-denied");
         }
-        let Some(_permit) = HandlerPermit::try_acquire(policy.max_inflight_handlers_per_replica) else {
+        // Each distributed slot occupies one pool connection. Leave room
+        // for handlers themselves and for the surrounding middleware.
+        let local_limit = policy.max_inflight_handlers_per_replica.min(self.pool.max_size() as usize / 4);
+        let Some(_permit) = HandlerPermit::try_acquire(local_limit) else {
             SATURATED.fetch_add(1, Ordering::Relaxed);
             return denied(&request, StatusCode::TOO_MANY_REQUESTS, "error-http-429");
         };
+        let _deployment_permit = match super::pilot_slots::acquire(
+            self.pool.clone(), policy.max_inflight_handlers_deployment,
+        ).await {
+            Ok(permit) => permit,
+            Err(super::pilot_slots::ClaimError::Full) => {
+                SATURATED.fetch_add(1, Ordering::Relaxed);
+                return denied(&request, StatusCode::TOO_MANY_REQUESTS, "error-http-429");
+            }
+            Err(super::pilot_slots::ClaimError::Unavailable) => {
+                return denied(&request, StatusCode::SERVICE_UNAVAILABLE, "error-http-503");
+            }
+        };
+        if Utc::now() >= policy.expires_at {
+            return denied(&request, StatusCode::SERVICE_UNAVAILABLE, "error-http-503");
+        }
         ADMITTED.fetch_add(1, Ordering::Relaxed);
         next.run(request).await
     }
@@ -165,6 +187,7 @@ impl Gate {
             || (policy.expires_at - policy.issued_at).num_seconds() > MAX_POLICY_LIFETIME_SECONDS
             || !(1..=MAX_ACCOUNTS).contains(&policy.max_accounts)
             || !(1..=MAX_HANDLER_CONCURRENCY).contains(&policy.max_inflight_handlers_per_replica)
+            || !(1..=128).contains(&policy.max_inflight_handlers_deployment)
             || policy.accounts.is_empty()
             || policy.accounts.len() > policy.max_accounts
         {

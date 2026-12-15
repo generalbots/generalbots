@@ -104,7 +104,7 @@ pub(super) fn apply_middleware(
             },
         ))
         .layer(axum::middleware::from_fn({
-            let gate = Arc::new(super::pilot_admission::Gate::from_env());
+            let gate = Arc::new(super::pilot_admission::Gate::from_env(app_state.conn.clone()));
             move |request, next| {
                 let gate = Arc::clone(&gate);
                 async move { gate.apply(request, next).await }

@@ -847,8 +847,11 @@ def runtime_policy(
             raise PilotConfigError([f"{key} is missing or reached its ceiling"])
 
     handler_limit = state.get("max_inflight_handlers_per_replica")
-    if not integer(handler_limit) or not 1 <= handler_limit <= 128:
-        raise PilotConfigError(["max_inflight_handlers_per_replica must be between 1 and 128"])
+    deployment_limit = state.get("max_inflight_handlers_deployment")
+    if not integer(deployment_limit) or not 1 <= deployment_limit <= 128:
+        raise PilotConfigError(["max_inflight_handlers_deployment must be between 1 and 128"])
+    if not integer(handler_limit) or not 1 <= handler_limit <= deployment_limit:
+        raise PilotConfigError(["max_inflight_handlers_per_replica must be within the deployment cap"])
 
     accounts = state.get("accounts")
     if not isinstance(accounts, dict) or not accounts:
@@ -896,6 +899,7 @@ def runtime_policy(
         ).isoformat(),
         "max_accounts": config["cohort.max_accounts"],
         "max_inflight_handlers_per_replica": handler_limit,
+        "max_inflight_handlers_deployment": deployment_limit,
         "accounts": sorted(str(user) for user in enrolled),
         "routes": allowed,
     }
