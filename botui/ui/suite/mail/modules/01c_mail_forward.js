@@ -145,17 +145,128 @@
     var text = forwardReadableText(root).trim();
     return forwardLooksLikeDate(text) ? text : "";
   }
-  // Only the single-message pane renders the original file names; the thread
-  // renderer keeps a has-attachments flag, so a thread forward lists nothing
-  // it cannot name. Never inherited from a previous draft (#3826).
+  // The single-message pane renders the original file names as nodes; the
+  // thread renderer resolves them on the server and carries the list on the
+  // message (a per-message IMAP read in the browser would be wrong). Both
+  // surfaces name the original files. Never inherited from a previous draft
+  // (#3826).
   function forwardAttachmentNames(message) {
-    var nodes = forwardFindAllClass(message, "mail-attachment-name", []);
     var names = [];
-    nodes.forEach(function (node) {
+    forwardFindAllClass(message, "mail-attachment-name", []).forEach(function (node) {
       var name = forwardReadableText(node).trim();
       if (name && names.indexOf(name) < 0) names.push(name);
     });
+    var joined = message && message.getAttribute
+      ? message.getAttribute("data-forward-attachments")
+      : null;
+    String(joined == null ? "" : joined).split(",").forEach(function (name) {
+      var trimmed = name.trim();
+      if (trimmed && names.indexOf(trimmed) < 0) names.push(trimmed);
+    });
     return names;
+  }
+  function forwardHasAttachments(message) {
+    return !!(message && message.getAttribute
+      && message.getAttribute("data-forward-has-attachments") != null);
+  }
+  // #3827 — a message whose body never arrived is a load failure, not an empty
+  // original. Only a body node that exists and reads empty is "no text body".
+  function forwardBodyNode(message) {
+    return forwardFindClass(message, "mail-body")
+      || forwardFindClass(message, "mail-body-plain");
+  }
+  function forwardSourceFailed(message) {
+    if (!message) return true;
+    if (message.getAttribute && message.getAttribute("aria-busy") === "true") return true;
+    return !forwardBodyNode(message);
+  }
+  function forwardFindByAttr(root, name) {
+    if (!root) return null;
+    if (root.getAttribute && root.getAttribute(name) != null) return root;
+    var children = root.children || [];
+    for (var i = 0; i < children.length; i += 1) {
+      var found = forwardFindByAttr(children[i], name);
+      if (found) return found;
+    }
+    return null;
+  }
+  function forwardLoadFailureHost(message) {
+    return message || document.getElementById("mail-content");
+  }
+  function clearForwardLoadFailure(message) {
+    var panel = forwardFindClass(forwardLoadFailureHost(message), "mail-forward-load-error");
+    if (panel && panel.remove) panel.remove();
+  }
+  // #3827 — Retry re-reads the pane (the body may have arrived after a slow
+  // swap) and, when the fragment itself failed, re-requests it through HTMX.
+  // Cancel leaves the composer closed: the user never sends a silent empty
+  // forward.
+  function forwardReloadPane(message) {
+    if (!window.htmx || typeof window.htmx.ajax !== "function") return false;
+    var view = message;
+    while (view && !forwardHasClass(view, "thread-view")) view = view.parentNode;
+    if (view && view.getAttribute) {
+      var threadId = view.getAttribute("data-thread-id");
+      var refresh = forwardFindByAttr(view, "hx-get");
+      var folder = "inbox";
+      if (refresh) {
+        var match = /[?&]folder=([^&]+)/.exec(String(refresh.getAttribute("hx-get") || ""));
+        if (match) folder = decodeURIComponent(match[1]);
+      }
+      if (threadId) {
+        window.htmx.ajax("GET", "/api/ui/email/thread/" + encodeURIComponent(threadId)
+          + "?folder=" + encodeURIComponent(folder),
+        { target: "#mail-content", swap: "innerHTML" });
+        return true;
+      }
+    }
+    var owner = forwardFindByAttr(message, "data-email-id");
+    if (!owner) return false;
+    window.htmx.ajax("GET", "/api/ui/email/content/"
+      + encodeURIComponent(owner.getAttribute("data-email-id")),
+    { target: "#mail-content", swap: "innerHTML" });
+    return true;
+  }
+  function showForwardLoadFailure(button, message) {
+    var host = forwardLoadFailureHost(message);
+    if (!host) return;
+    clearForwardLoadFailure(message);
+    var panel = document.createElement("div");
+    panel.className = "mail-forward-load-error";
+    panel.setAttribute("role", "status");
+    panel.setAttribute("aria-live", "polite");
+    panel.setAttribute("data-mail-forward-load-error", "1");
+    var text = document.createElement("p");
+    text.textContent = mailT("mail-forward-load-failed",
+      "The original message could not be loaded, so it was not forwarded.");
+    panel.appendChild(text);
+    var retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn-link";
+    retry.setAttribute("data-mail-forward-retry", "1");
+    retry.textContent = mailT("action-retry", "Retry");
+    retry.addEventListener("click", function () {
+      if (forwardSourceFailed(message)) {
+        panel.setAttribute("aria-busy", "true");
+        forwardReloadPane(message);
+        panel.removeAttribute("aria-busy");
+        return;
+      }
+      clearForwardLoadFailure(message);
+      openForwardFrom(button);
+    });
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn-link";
+    cancel.setAttribute("data-mail-forward-cancel", "1");
+    cancel.textContent = mailT("action-cancel", "Cancel");
+    cancel.addEventListener("click", function () {
+      clearForwardLoadFailure(message);
+    });
+    panel.appendChild(retry);
+    panel.appendChild(cancel);
+    host.appendChild(panel);
+    if (retry.focus) retry.focus();
   }
   function forwardMeta(button, message) {
     var from = forwardReadableText(forwardFindClass(message, "thread-from")).trim();
@@ -172,6 +283,13 @@
     if (!button) return false;
     var message = forwardMessageFor(button);
     if (!message || typeof window.openCompose !== "function") return false;
+    // #3827 — a fragment that never delivered its body cannot be quoted. Stop
+    // before openCompose() clears the composer and offer Retry/Cancel instead.
+    if (forwardSourceFailed(message)) {
+      showForwardLoadFailure(button, message);
+      return true;
+    }
+    clearForwardLoadFailure(message);
     var meta = forwardMeta(button, message);
     window.openCompose();
     if (typeof window.loadMailAccounts === "function") window.loadMailAccounts(true);
@@ -200,6 +318,9 @@
       facts.push(mailT("mail-forward-attachments", "Attachments: {value}", {
         value: files.join(", "),
       }));
+    } else if (forwardHasAttachments(message)) {
+      facts.push(mailT("mail-forward-attachments-unnamed",
+        "Attachments: included (file names unavailable)"));
     }
     if (facts.length) {
       lines.push('<p class="mail-forward-meta">' + facts.map(forwardEscape).join("<br>") + "</p>");

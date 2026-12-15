@@ -134,3 +134,21 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* #3827 — a failed message load stops the forward and offers Retry/Cancel. */
+.mail-forward-load-error {
+    margin: var(--id-space-2) 0;
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-2, var(--id-fill));
+    color: var(--id-text);
+}
+
+.mail-forward-load-error p {
+    margin: 0 0 var(--id-space-1);
+}
+
+.mail-forward-load-error button {
+    margin-inline-end: var(--id-space-2);
+}

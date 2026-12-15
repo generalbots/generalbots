@@ -301,6 +301,7 @@ pub(crate) fn detail_html(
     styles: &AccountStyles,
     folder: &str,
     labels: &[LabelChip],
+    attachments: &HashMap<Uuid, Vec<String>>,
 ) -> String {
     if messages.is_empty() {
         return empty_state("mail-thread-empty", "No messages in this conversation");
@@ -369,9 +370,19 @@ pub(crate) fn detail_html(
             .map(escape)
             .unwrap_or_default();
         let subject = escape(&conversation.subject);
+        // #3827 — the forward quote names the original files, resolved by the
+        // handler and carried here; `has_attachments` alone still says one was included.
+        let attachment_data = match attachments.get(&message.id) {
+            Some(names) if !names.is_empty() => format!(
+                r#" data-forward-has-attachments="1" data-forward-attachments="{}""#,
+                escape(&names.join(", "))
+            ),
+            _ if message.has_attachments => String::from(r#" data-forward-has-attachments="1""#),
+            _ => String::new(),
+        };
         if let Err(e) = write!(
             html,
-            r##"<details class="thread-message{unread}"{open} data-id="{id}"><summary class="thread-msg-header"><span class="account-dot" style="background:{color};"></span><span class="thread-sender">{sender}</span><span class="thread-from text-sm text-gray">&lt;{from}&gt;</span><span class="thread-date text-sm text-gray">{date}</span></summary><div class="thread-msg-actions"><button type="button" class="thread-msg-action" data-reply-from="{reply_from}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply">Reply</button><button type="button" class="thread-msg-action" data-reply-from="{reply_from}" data-reply-to="{reply_to}" data-reply-cc="{reply_cc}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply-all">Reply all</button><button type="button" class="thread-msg-action" data-forward-from="{reply_from}" data-forward-subject="{subject}" data-i18n="mail-thread-forward">Forward</button><details class="thread-more"><summary class="thread-more-toggle" data-i18n-title="mail-thread-more" data-i18n-aria-label="mail-thread-more" title="More" aria-label="More">&#8943;</summary><div class="thread-more-menu"><button type="button" hx-post="/api/ui/email/thread/{thread}/archive?folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n="mail-thread-archive">Archive</button><button type="button" onclick="mailMoveTo('{id}')" data-i18n="mail-move-to">Move to…</button><button type="button" onclick="mailCategorize('{id}')" data-i18n="mail-categorize">Categorize…</button><button type="button" hx-delete="/api/ui/email/{id}/delete" hx-target="#mail-list" hx-swap="innerHTML" data-i18n="action-delete">Delete</button></div></details></div>{body}</details>"##,
+            r##"<details class="thread-message{unread}"{open} data-id="{id}"{attachment_data}><summary class="thread-msg-header"><span class="account-dot" style="background:{color};"></span><span class="thread-sender">{sender}</span><span class="thread-from text-sm text-gray">&lt;{from}&gt;</span><span class="thread-date text-sm text-gray">{date}</span></summary><div class="thread-msg-actions"><button type="button" class="thread-msg-action" data-reply-from="{reply_from}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply">Reply</button><button type="button" class="thread-msg-action" data-reply-from="{reply_from}" data-reply-to="{reply_to}" data-reply-cc="{reply_cc}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply-all">Reply all</button><button type="button" class="thread-msg-action" data-forward-from="{reply_from}" data-forward-subject="{subject}" data-i18n="mail-thread-forward">Forward</button><details class="thread-more"><summary class="thread-more-toggle" data-i18n-title="mail-thread-more" data-i18n-aria-label="mail-thread-more" title="More" aria-label="More">&#8943;</summary><div class="thread-more-menu"><button type="button" hx-post="/api/ui/email/thread/{thread}/archive?folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n="mail-thread-archive">Archive</button><button type="button" onclick="mailMoveTo('{id}')" data-i18n="mail-move-to">Move to…</button><button type="button" onclick="mailCategorize('{id}')" data-i18n="mail-categorize">Categorize…</button><button type="button" hx-delete="/api/ui/email/{id}/delete" hx-target="#mail-list" hx-swap="innerHTML" data-i18n="action-delete">Delete</button></div></details></div>{body}</details>"##,
             id = message.id,
             color = color,
             sender = escape(&sender_label(&message.from_address)),
@@ -384,6 +395,7 @@ pub(crate) fn detail_html(
             in_reply_to = in_reply_to,
             thread = conversation.id,
             folder = botsecurity_core::validation::sanitize_html(folder),
+            attachment_data = attachment_data,
             body = message_body(message),
         ) {
             log::warn!("Failed to render a conversation message: {e}");

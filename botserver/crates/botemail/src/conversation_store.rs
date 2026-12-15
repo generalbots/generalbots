@@ -40,6 +40,8 @@ pub struct StoredMessage {
     pub body_text: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub body_html: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub uid: i64,
     #[diesel(sql_type = diesel::sql_types::Bool)]
     pub has_attachments: bool,
     #[diesel(sql_type = diesel::sql_types::Bool)]
@@ -106,7 +108,7 @@ pub fn load_user_messages(
     diesel::sql_query(
         "SELECT m.id, m.account_id, m.folder, m.message_id_header, m.in_reply_to, \
                 m.subject, m.normalized_subject, m.from_address, m.to_addresses, \
-                m.body_text, m.body_html, \
+                m.body_text, m.body_html, m.uid, \
                 m.has_attachments, m.is_read, m.is_flagged, m.received_at \
          FROM email_messages m \
          JOIN user_email_accounts a ON a.id = m.account_id \

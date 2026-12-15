@@ -58,7 +58,40 @@ pub async fn get_thread(
                     }
                 }
                 let chips = for_messages(&labels, &summary.message_ids);
-                Ok((styles, Some((summary, messages, chips))))
+                // #3827 — the forward quote lists the original files. The
+                // names are not stored, so the newest messages with
+                // attachments are read here (a bounded number; a mailbox
+                // hiccup omits the names, never the thread).
+                let mut attachment_names: HashMap<Uuid, Vec<String>> = HashMap::new();
+                for message in messages
+                    .iter()
+                    .rev()
+                    .filter(|message| message.has_attachments)
+                    .take(12)
+                {
+                    match crate::attachments::list_for_message(
+                        &pool,
+                        message.account_id,
+                        &message.folder,
+                        message.uid,
+                    ) {
+                        Ok(found) => {
+                            let names: Vec<String> = found
+                                .into_iter()
+                                .map(|attachment| attachment.filename.trim().to_string())
+                                .filter(|name| !name.is_empty())
+                                .collect();
+                            if !names.is_empty() {
+                                attachment_names.insert(message.id, names);
+                            }
+                        }
+                        Err(e) => log::warn!(
+                            "Could not list attachments for message {}: {e}",
+                            message.id
+                        ),
+                    }
+                }
+                Ok((styles, Some((summary, messages, chips, attachment_names))))
             }
             None => Ok((styles, None)),
         }
@@ -69,8 +102,13 @@ pub async fn get_thread(
 
     let (styles, conversation) = loaded;
     match conversation {
-        Some((summary, messages, chips)) => Ok(axum::response::Html(detail_html(
-            &summary, &messages, &styles, &folder, &chips,
+        Some((summary, messages, chips, attachment_names)) => Ok(axum::response::Html(detail_html(
+            &summary,
+            &messages,
+            &styles,
+            &folder,
+            &chips,
+            &attachment_names,
         ))),
         None => Ok(axum::response::Html(empty_state(
             "mail-thread-empty",

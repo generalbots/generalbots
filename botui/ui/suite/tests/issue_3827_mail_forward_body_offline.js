@@ -5,15 +5,18 @@
  * #3827 — Forward kept the subject but dropped the selected message body, so a
  * "See below" note arrived without anything below it.
  *
- * Runs the shipped `mail/modules/01_compose.js` and `01c_mail_forward.js` in
- * the shared tiny-DOM VM and asserts the real outgoing payload (`/api/email/
- * send`) for both surfaces that expose Forward: the conversation reader
- * (`.thread-message` rows) and the inbox single-message pane
- * (`.mail-content-view`). Also: the original subject is carried verbatim
- * (#3024), the source message is never mutated, To/Cc/Bcc stay empty, a
- * previous draft's attachments are not inherited (#3826) and the original
- * file names are listed, an original without a readable body is explicit, and
- * Reply is not claimed by the forward handler.
+ * Runs the shipped `mail/modules/01_compose.js` and `01c_mail_forward.js` (plus
+ * the draft modules that snapshot the composer) in the shared tiny-DOM VM and
+ * asserts the real model for both surfaces that expose Forward: the
+ * conversation reader (`.thread-message` rows) and the inbox single-message
+ * pane (`.mail-content-view`). Coverage: the outgoing payload (`/api/email/
+ * send`), the saved draft payload (`/api/email/draft/auto`), the original
+ * subject verbatim (#3024), the source message is never mutated, To/Cc/Bcc stay
+ * empty, a previous draft's attachments are not inherited (#3826), the original
+ * file names are listed on both surfaces (thread names arrive on the rendered
+ * message), an original without a readable body is explicit, a message whose
+ * body did not load offers Retry/Cancel instead of forwarding empty, and Reply
+ * is not claimed by the forward handler.
  *
  * No server, browser, database or cargo.
  *
@@ -21,245 +24,16 @@
  */
 
 var h = require("./shared_ui_harness");
+var f = require("./issue_3827_mail_forward_stub_dom");
 
 var assert = h.assert;
 var test = h.test;
-var makeDocument = h.makeDocument;
-var makeSandbox = h.makeSandbox;
-var load = h.load;
-
-var MARKER = "QA-DECISION-42";
-
-function settle(rounds) {
-    var promise = Promise.resolve();
-    for (var i = 0; i < (rounds || 30); i += 1) {
-        promise = promise.then(function () {});
-    }
-    return promise;
-}
-
-function element(doc, id, tag) {
-    var node = doc.createElement(tag || "div");
-    node.id = id;
-    doc.body.appendChild(node);
-    return node;
-}
-
-function add(parent, className, text, tag) {
-    var node = parent.ownerDocument.createElement(tag || "div");
-    if (className) node.className = className;
-    if (text != null) node.textContent = text;
-    parent.appendChild(node);
-    return node;
-}
-
-function snapshot(node) {
-    return JSON.stringify({
-        html: String(node.innerHTML || ""),
-        text: String(node.textContent || ""),
-        children: (node.children || []).length,
-        attrs: JSON.stringify(node.attributes || {}),
-    });
-}
-
-function occurrences(value, needle) {
-    return String(value || "").split(needle).length - 1;
-}
-
-function boot(options) {
-    options = options || {};
-    var doc = makeDocument();
-    var sandbox = makeSandbox(doc);
-    var ctx = sandbox.context;
-    var state = { sends: [], notices: [], closes: 0, shows: 0, draftsBegun: 0 };
-
-    var form = element(doc, "compose-form", "form");
-    var to = element(doc, "compose-to", "input");
-    var cc = element(doc, "compose-cc", "input");
-    var bcc = element(doc, "compose-bcc", "input");
-    var subject = element(doc, "compose-subject", "input");
-    var thread = element(doc, "compose-in-reply-to", "input");
-    var body = element(doc, "compose-body");
-    var hidden = element(doc, "compose-body-hidden", "input");
-    var attachments = element(doc, "compose-attachments");
-    var account = element(doc, "compose-account", "select");
-    account.value = "account-1";
-    element(doc, "compose-status");
-    var modal = element(doc, "compose-modal");
-    modal.showModal = function () { state.shows += 1; };
-    modal.close = function () { state.closes += 1; };
-
-    var sendButton = doc.createElement("button");
-    sendButton.setAttribute("type", "submit");
-    sendButton.textContent = "Send";
-    form.appendChild(sendButton);
-    function querySubmit(selector) {
-        return /submit/.test(String(selector)) ? sendButton : null;
-    }
-    doc.querySelector = querySubmit;
-    form.querySelector = querySubmit;
-
-    var content = element(doc, "mail-content");
-    var originalSubject = options.subject == null ? "Budget" : options.subject;
-
-    function makeForward(parent) {
-        var button = doc.createElement("button");
-        button.setAttribute("data-forward-from", "ana@example.com");
-        button.setAttribute("data-forward-subject", originalSubject);
-        parent.appendChild(button);
-        return button;
-    }
-
-    if (options.view === "inbox") {
-        /* list_emails_htmx.rs — the individual message opened from the inbox:
-         * .mail-actions with the Forward button, then h2, meta and .mail-body. */
-        var view = add(content, "mail-content-view");
-        state.forwardButton = makeForward(add(view, "mail-actions"));
-        add(view, "", originalSubject, "h2");
-        var meta = add(view, "");
-        var person = add(meta, "");
-        add(person, "", "Ana");
-        add(person, "", "to: me@example.com");
-        add(meta, "text-sm text-gray", "Dec 14, 2026 10:24");
-        var inboxBody = add(view, "mail-body");
-        inboxBody.innerHTML = "<p>" + (options.bodyText == null
-            ? MARKER + " approve the budget" : options.bodyText) + "</p>";
-        var files = add(view, "mail-attachments");
-        (options.files || ["report.pdf", "budget.xlsx"]).forEach(function (name) {
-            add(add(files, "mail-attachment", null, "button"), "mail-attachment-name", name, "span");
-        });
-        state.source = view;
-        state.sourceBody = inboxBody;
-    } else if (options.withMessage !== false) {
-        /* The shipped thread renderer nests body, sender, date and Forward in
-         * the same .thread-message element. */
-        var message = add(content, "thread-message", null, "details");
-        add(message, "thread-from", "<ana@example.com>");
-        add(message, "thread-date", "Dec 14, 2026 10:24");
-        if (options.bodyText !== null) {
-            var bodyNode = add(message, options.bodyClass || "mail-body-plain",
-                options.bodyText == null ? MARKER + " approve the budget" : options.bodyText);
-            if (options.bodyHtml != null) bodyNode.innerHTML = options.bodyHtml;
-            state.sourceBody = bodyNode;
-        }
-        state.forwardButton = makeForward(message);
-        var reply = doc.createElement("button");
-        reply.setAttribute("data-reply-from", "ana@example.com");
-        reply.setAttribute("data-reply-subject", "Re: " + originalSubject);
-        reply.setAttribute("data-in-reply-to", "<message-1@example.com>");
-        message.appendChild(reply);
-        state.replyButton = reply;
-        state.source = message;
-
-        /* Middle of a three-message thread: the forward action and the quote
-         * must resolve to this message only, never its neighbours. */
-        if (options.middle) {
-            function adjacent(text) {
-                var sibling = add(content, "thread-message", null, "details");
-                add(sibling, "thread-from", "<other@example.com>");
-                add(sibling, "thread-date", "Dec 13, 2026 09:00");
-                add(sibling, "mail-body-plain", text);
-                makeForward(sibling);
-                return sibling;
-            }
-            var older = adjacent("OLDER-ADJACENT old decision");
-            content.children.pop();
-            older.parentNode = content;
-            content.children.unshift(older);
-            content.appendChild(adjacent("NEWER-ADJACENT later reply"));
-        }
-    }
-
-    ctx.mailSessionReady = function () { return Promise.resolve(); };
-    ctx.mailHasSession = function () { return false; };
-    ctx.mailAuthHeaders = function () { return {}; };
-    ctx.mailSuiteToken = function () { return "suite-token"; };
-    ctx.mailAccessToken = function () { return "access-token"; };
-    ctx.mailFetch = function (url, init) {
-        state.sends.push({
-            url: String(url),
-            body: init && init.body ? JSON.parse(init.body) : null,
-        });
-        return Promise.resolve({
-            ok: true,
-            status: 200,
-            json: function () { return Promise.resolve({ data: [] }); },
-            text: function () { return Promise.resolve(""); },
-        });
-    };
-    ctx.showNotification = function (message, kind) {
-        state.notices.push({ message: String(message || ""), kind: kind });
-    };
-    ctx.refreshMailList = function () {};
-    function setRecipient(name, value) {
-        var field = doc.getElementById("compose-" + name);
-        if (field) field.value = String(value || "");
-    }
-    ctx.GBRecipientChips = {
-        hasInvalid: function () { return []; },
-        valueFor: function (name) {
-            var field = doc.getElementById("compose-" + name);
-            return field ? String(field.value || "") : "";
-        },
-        setValues: function (values) {
-            ["to", "cc", "bcc"].forEach(function (name) {
-                setRecipient(name, values && values[name]);
-            });
-        },
-        reset: function () {
-            ["to", "cc", "bcc"].forEach(function (name) { setRecipient(name, ""); });
-        },
-    };
-    ctx.GBMailDrafts = {
-        begin: function () { state.draftsBegun += 1; },
-        forget: function () {},
-        clear: function () {},
-    };
-    ctx.__mailPendingAttachments = options.pendingAttachments || [];
-
-    load("mail/modules/01_compose.js", sandbox);
-    load("mail/modules/01c_mail_forward.js", sandbox);
-
-    var legacyCalls = 0;
-    doc.addEventListener("click", function () { legacyCalls += 1; }, true);
-
-    function click(target) {
-        var event = {
-            target: target,
-            prevented: 0,
-            propagated: 0,
-            stopped: false,
-            preventDefault: function () { this.prevented += 1; },
-            stopPropagation: function () { this.propagated += 1; },
-            stopImmediatePropagation: function () { this.stopped = true; },
-        };
-        var handlers = (doc._listeners.click || []).slice();
-        for (var i = 0; i < handlers.length; i += 1) {
-            if (event.stopped) break;
-            handlers[i](event);
-        }
-        return event;
-    }
-
-    function submit() {
-        var handlers = doc._listeners.submit || [];
-        assert(handlers.length === 1, "the composer binds exactly one submit handler");
-        handlers[0]({
-            target: form,
-            preventDefault: function () {},
-            stopPropagation: function () {},
-        });
-        return settle();
-    }
-
-    return {
-        ctx: ctx, state: state, doc: doc, form: form, to: to, cc: cc, bcc: bcc,
-        subject: subject, thread: thread, body: body, hidden: hidden,
-        attachments: attachments, modal: modal, sendButton: sendButton,
-        click: click, submit: submit,
-        legacyCalls: function () { return legacyCalls; },
-    };
-}
+var MARKER = f.MARKER;
+var boot = f.boot;
+var add = f.add;
+var snapshot = f.snapshot;
+var occurrences = f.occurrences;
+var findByAttr = f.findByAttr;
 
 function forward(app) {
     return app.click(app.state.forwardButton);
@@ -311,9 +85,30 @@ test("reader forward quotes the selected message in the outgoing request", funct
     assert(snapshot(app.state.source) === before && snapshot(app.state.sourceBody) === bodyBefore,
         "building the quote does not mutate the source message");
 
-    // A note typed above the quote is sent together with the original.
+    // A note typed above the quote and the original reach the saved draft.
     app.to.value = "new@example.com";
-    return app.submit().then(function () {
+    return app.saveDraft().then(function () {
+        assert(app.state.saves.length === 1, "one draft save");
+        var draft = app.state.saves[0];
+        assert(draft.subject === "Budget",
+            "the saved draft keeps the original subject: " + draft.subject);
+        assert(draft.body.indexOf(MARKER) >= 0,
+            "the saved draft carries the original message");
+        assert(occurrences(draft.body, MARKER) === 1,
+            "the saved draft has the original exactly once");
+        assert(draft.body.indexOf("mail-forward-quote") >= 0,
+            "the saved draft keeps the removable quote block");
+        assert(draft.body.indexOf("Forwarded message") >= 0,
+            "the saved draft keeps the quote heading");
+        assert(Array.isArray(draft.attachments) && draft.attachments.length === 0,
+            "the saved draft carries no inherited file");
+        assert(draft.body === app.body.innerHTML,
+            "the saved draft snapshot is the composer body");
+        var keys = Object.keys(app.store);
+        assert(keys.length === 1 && JSON.parse(app.store[keys[0]]).body === draft.body,
+            "the local draft copy keeps the same body");
+        return app.submit();
+    }).then(function () {
         assert(app.state.sends.length === 1, "one send request");
         var payload = app.state.sends[0].body;
         assert(payload.subject === "Budget", "the request keeps the original subject");
@@ -359,6 +154,38 @@ test("inbox forward carries the individual message and its subject", function ()
     });
 });
 
+test("thread forward lists the original attachment filenames", function () {
+    var app = boot({
+        threadAttachments: ["report.pdf", "budget.xlsx"],
+        pendingAttachments: [{ name: "old-draft.pdf" }],
+    });
+    forward(app);
+    assert(app.body.innerHTML.indexOf("Attachments: report.pdf, budget.xlsx") >= 0,
+        "the thread quote names the files rendered by the server");
+    assert(app.body.innerHTML.indexOf("old-draft.pdf") < 0,
+        "a previous draft's file is not named as the original");
+    assert(occurrences(app.body.innerHTML, MARKER) === 1,
+        "the thread body is still quoted once");
+    app.to.value = "new@example.com";
+    return app.submit().then(function () {
+        var payload = app.state.sends[0].body;
+        assert(payload.body.indexOf("Attachments: report.pdf, budget.xlsx") >= 0,
+            "the outgoing thread forward lists the original files");
+        assert(payload.body.indexOf("old-draft.pdf") < 0,
+            "the outgoing thread forward does not inherit a file");
+    });
+});
+
+test("thread forward says a file is included even when its name is unavailable", function () {
+    var app = boot({ threadHasAttachments: true });
+    forward(app);
+    assert(app.body.innerHTML.indexOf(
+        "Attachments: included (file names unavailable)") >= 0,
+    "a thread attachment with no resolved name is stated, not silently dropped");
+    assert(app.body.innerHTML.indexOf("mail-forward-attachments") < 0,
+        "no empty attachment label is rendered");
+});
+
 test("the middle message of a three-message thread is the one quoted", function () {
     var app = boot({ middle: true });
     forward(app);
@@ -370,6 +197,62 @@ test("the middle message of a three-message thread is the one quoted", function 
         "the adjacent messages are absent from the quote");
 });
 
+test("a message whose body did not load offers Retry or Cancel", function () {
+    var app = boot({ missingBody: true });
+    forward(app);
+    assert(app.state.shows === 0,
+        "no composer opens with an empty forward");
+    assert(app.state.sends.length === 0, "nothing is sent");
+    var message = app.state.source;
+    var panel = findByAttr(message, "data-mail-forward-load-error");
+    assert(panel, "the load failure is visible on the message");
+    assert(panel.getAttribute("role") === "status"
+        && panel.getAttribute("aria-live") === "polite",
+        "the failure is announced as a status region");
+    var retry = findByAttr(panel, "data-mail-forward-retry");
+    var cancel = findByAttr(panel, "data-mail-forward-cancel");
+    assert(retry && cancel, "both Retry and Cancel are offered");
+    assert(panel.getAttribute("data-mail-forward-load-error") === "1"
+        && panel.className.indexOf("mail-forward-load-error") >= 0,
+        "the panel is the shipped error state");
+
+    // Retry while the body is still missing: the panel stays, nothing opens.
+    retry.click();
+    assert(app.state.shows === 0, "a failed Retry still does not open the composer");
+    assert(findByAttr(message, "data-mail-forward-load-error"),
+        "the failure stays visible for another Retry or Cancel");
+
+    // The body arrives (a slow swap or a real Retry): Retry now forwards it.
+    app.restoreBody();
+    retry.click();
+    assert(app.state.shows === 1, "Retry opens the composer once the body is there");
+    assert(occurrences(app.body.innerHTML, MARKER) === 1,
+        "Retry quotes the selected message exactly once");
+    assert(!findByAttr(message, "data-mail-forward-load-error"),
+        "a successful Retry clears the failure panel");
+});
+
+test("Cancel stops a failed forward without opening an empty composer", function () {
+    var app = boot({ missingBody: true });
+    forward(app);
+    var cancel = findByAttr(app.state.source, "data-mail-forward-cancel");
+    assert(cancel, "Cancel is offered");
+    cancel.click();
+    assert(app.state.shows === 0, "Cancel leaves the composer closed");
+    assert(app.state.sends.length === 0, "Cancel sends nothing");
+    assert(!findByAttr(app.state.source, "data-mail-forward-load-error"),
+        "Cancel removes the failure panel");
+});
+
+test("a message still announced as loading is not forwarded empty", function () {
+    var app = boot({ missingBody: true });
+    app.state.source.setAttribute("aria-busy", "true");
+    forward(app);
+    assert(app.state.shows === 0, "an aria-busy message does not open a composer");
+    assert(findByAttr(app.state.source, "data-mail-forward-load-error"),
+        "the busy message shows the Retry/Cancel state");
+});
+
 test("an original with no readable body is handled explicitly", function () {
     var app = boot({ bodyText: null, subject: "" });
     forward(app);
@@ -378,6 +261,8 @@ test("an original with no readable body is handled explicitly", function () {
         "the composer says the original had no text instead of silently sending nothing");
     assert(app.body.innerHTML.indexOf("no text body") >= 0,
         "the empty-original explanation is visible");
+    assert(app.state.shows === 1,
+        "a genuinely empty original is not treated as a load failure");
 });
 
 test("whitespace-only original text is treated as an empty body", function () {
