@@ -348,8 +348,18 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
 
   var uploadArea = document.getElementById("uploadArea");
   var fileInput = document.getElementById("fileInput");
+  var chooseImage = document.getElementById("btnChooseImage");
+  var openFromDrive = document.getElementById("btnOpenFromDrive");
   if (uploadArea && fileInput) {
-    uploadArea.addEventListener("click", function () { fileInput.click(); });
+    uploadArea.addEventListener("click", function (event) {
+      if (event.target.closest && event.target.closest("button")) return;
+      fileInput.click();
+    });
+    uploadArea.addEventListener("keydown", function (event) {
+      if (event.target !== uploadArea || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      fileInput.click();
+    });
     uploadArea.addEventListener("dragover", function (event) {
       event.preventDefault();
       uploadArea.classList.add("dragover");
@@ -362,6 +372,24 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
     fileInput.addEventListener("change", function (event) {
       if (event.target.files.length) handleFile(event.target.files[0]);
+    });
+  }
+  if (chooseImage && fileInput) {
+    chooseImage.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      fileInput.click();
+    });
+  }
+  if (openFromDrive) {
+    openFromDrive.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!window.GBDrivePicker || typeof window.GBDrivePicker.open !== "function") {
+        showToast(t("vision-service-unavailable", "Vision service unavailable"), "error");
+        return;
+      }
+      window.GBDrivePicker.open({ onFile: function (file) { handleFile(file); } });
     });
   }
 

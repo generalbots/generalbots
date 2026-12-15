@@ -267,6 +267,8 @@
       esc(record.id) + '" tabindex="0" role="button" aria-pressed="' + (selected ? "true" : "false") + '">' +
       '<div class="history-thumb" aria-hidden="true">' + esc(kindIcon(record.kind)) + "</div>" +
       '<div class="history-info"><div class="history-type">' + esc(kindLabel(record.kind)) + "</div>" +
+      (record.parameters && record.parameters.filename
+        ? '<div class="history-file">' + esc(record.parameters.filename) + "</div>" : "") +
       '<div class="history-time">' + esc(formatTime(record.created_at)) + "</div>" +
       '<div class="history-count"><span class="status-pill ' + tone(status) + '">' +
       esc(statusLabel(status)) + '</span> <code class="history-digest">' + esc(digest) + "</code>" +

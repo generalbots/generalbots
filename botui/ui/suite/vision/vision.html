@@ -16,10 +16,14 @@
   </div>
 
   <div class="content">
-    <div class="upload-area" id="uploadArea">
+    <div class="upload-area" id="uploadArea" tabindex="0" role="button" aria-describedby="visionUploadHint">
       <span class="icon" aria-hidden="true" data-icon="image" data-icon-size="40"></span>
       <span class="text" data-i18n="vision-drag-image-hint">Drag an image here or click to choose</span>
-      <span class="hint" data-i18n="vision-upload-formats">Supports JPG, PNG and WEBP (max. 10 MB)</span>
+      <span class="hint" id="visionUploadHint" data-i18n="vision-upload-formats">Supports JPG, PNG and WEBP (max. 10 MB)</span>
+      <div class="vision-start-actions">
+        <button type="button" class="btn btn-primary" id="btnChooseImage" data-i18n="vision-choose-image">Choose image</button>
+        <button type="button" class="btn" id="btnOpenFromDrive" data-i18n="vision-open-from-drive">Open from Drive</button>
+      </div>
       <input type="file" id="fileInput" accept="image/*">
     </div>
 
@@ -46,16 +50,17 @@
         </div>
       </div>
 
-      <div class="history-panel">
-        <div class="history-header">
-          <h3 data-i18n="vision-review-heading">Review</h3>
-          <p class="review-hint" data-i18n="vision-review-hint">Select a run to see what was recorded.</p>
-        </div>
-        <div class="history-list" id="historyList">
-          <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Loading…</div>
-        </div>
-      </div>
     </div>
+
+    <section class="history-panel" aria-labelledby="visionHistoryHeading">
+      <div class="history-header">
+        <h3 id="visionHistoryHeading" data-i18n="vision-review-heading">Review</h3>
+        <p class="review-hint" data-i18n="vision-review-hint">Select a run to see what was recorded.</p>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Loading…</div>
+      </div>
+    </section>
 
     <div id="visionAssistant"></div>
   </div>
@@ -64,5 +69,6 @@
 </div>
 
 <script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/chat/chat-drive-picker.js?v=1"></script>
 <script src="/suite/vision/modules/21_vision_evidence.js?v=1"></script>
 <script src="/suite/vision/vision.js?v=5"></script>
