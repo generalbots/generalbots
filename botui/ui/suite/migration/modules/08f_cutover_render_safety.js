@@ -163,6 +163,7 @@
     if (impact.coverage === "complete") {
       [
         ["destination_only", "migration-rollback-impact-destination", "Changed only at the destination"],
+        ["source_only", "migration-rollback-impact-source", "Changed only at the source"],
         ["conflicts", "migration-rollback-impact-conflicts", "Changed on both sides. Review required"],
         ["unchanged", "migration-rollback-impact-unchanged", "Unchanged"]
       ].forEach(function (group) {

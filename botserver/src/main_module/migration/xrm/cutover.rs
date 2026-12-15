@@ -85,6 +85,8 @@ pub struct RollbackImpact {
     pub cutover_revision: String,
     pub coverage: String,
     pub surfaces: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) counts: Option<super::rollback_ledger::Counts>,
 }
 
 pub(super) fn check_rollback_revision(
@@ -127,6 +129,7 @@ fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
         assessed_at: chrono::Utc::now().to_rfc3339(),
         cutover_revision: row.updated_at.to_rfc3339(),
         coverage: "unknown".into(),
+        counts: None,
         surfaces,
     })
 }

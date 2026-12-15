@@ -638,3 +638,5 @@ migration-exec-mode-verified = Esecuzione verificata
 migration-exec-mode-run = Esecuzione — verifica in sospeso
 
 migration-exec-review-dry-run-stale = La mappatura o l’inventario salvato è cambiato dall’ultima simulazione.
+
+migration-rollback-impact-source = Modificato solo all’origine

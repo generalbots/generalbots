@@ -46,13 +46,21 @@ pub(super) fn cutover_doc(
         .map_err(|error| super::api_error_internal("read cutover", error))?;
     let approvals = store::load_approvals(conn, job_id)
         .map_err(|error| super::api_error_internal("read approvals", error))?;
-    Ok(cutover::evaluate(
+    let mut document = cutover::evaluate(
         inventory.as_ref(),
         Some(&map),
         dryrun.as_ref(),
         &row,
         &approvals,
-    ))
+    );
+    if let Some(impact) = document.rollback_impact.as_mut() {
+        let ledger = store::latest_run(conn, job_id, super::rollback_ledger::RUN_KIND)
+            .map_err(|error| super::api_error_internal("read rollback ledger", error))?;
+        if let Some(ledger) = ledger {
+            super::rollback_ledger::enrich(impact, ledger.report);
+        }
+    }
+    Ok(document)
 }
 
 pub async fn get_cutover(

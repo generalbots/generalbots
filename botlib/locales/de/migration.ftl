@@ -638,3 +638,5 @@ migration-exec-mode-verified = Verifizierte Ausführung
 migration-exec-mode-run = Ausführung — Verifizierung ausstehend
 
 migration-exec-review-dry-run-stale = Die gespeicherte Zuordnung oder das Inventar hat sich seit dem letzten Probelauf geändert.
+
+migration-rollback-impact-source = Nur an der Quelle geändert

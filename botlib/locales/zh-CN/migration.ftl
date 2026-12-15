@@ -638,3 +638,5 @@ migration-exec-mode-verified = 已验证执行
 migration-exec-mode-run = 执行——等待验证
 
 migration-exec-review-dry-run-stale = 保存的映射或清单在上次试运行后已更改。
+
+migration-rollback-impact-source = 仅在源端更改

@@ -638,3 +638,5 @@ migration-exec-mode-verified = 검증된 실행
 migration-exec-mode-run = 실행 — 검증 대기 중
 
 migration-exec-review-dry-run-stale = 마지막 모의 실행 이후 저장된 매핑 또는 인벤토리가 변경되었습니다.
+
+migration-rollback-impact-source = 원본에서만 변경됨

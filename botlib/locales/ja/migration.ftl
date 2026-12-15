@@ -638,3 +638,5 @@ migration-exec-mode-verified = 検証済み実行
 migration-exec-mode-run = 実行 — 検証待ち
 
 migration-exec-review-dry-run-stale = 前回のドライラン以降に、保存済みのマッピングまたはインベントリが変更されました。
+
+migration-rollback-impact-source = 移行元でのみ変更済み
