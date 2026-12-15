@@ -30,6 +30,7 @@ const { createDocument } = require("../../../tests/lib/mini_dom.js");
 const ROOT = path.resolve(__dirname, "../../../..");
 const CSS_REL = "botui/ui/suite/sheet/css/11_structured.css";
 const MODULES = [
+  "botui/ui/suite/sheet/js/modules-sheet-advanced/37a_structured_geometry.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/38_structured_core.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/39_structured_sparklines.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/40_structured_slicer.js",
@@ -179,10 +180,13 @@ function px(text) {
 function makeEnvironment(width, height) {
   const document = createDocument();
   document.body.innerHTML =
-    '<div class="window-element-glass" id="window-sheet">' +
-    '<div class="window-body-glass"><div id="sheet-app">' +
+    '<div class="workspace-v15" id="desktop-content">' +
+    '<div class="window-element-glass" id="window-sheet" data-window-id="sheet">' +
+    '<div class="window-header-glass"><div class="window-title">Sheet</div></div>' +
+    '<div class="window-body-glass" id="window-body-sheet"><div id="sheet-app">' +
     '<div id="sheet-content"></div><div class="modal-host" id="sheet-modal-container"></div>' +
-    "</div></div></div>";
+    "</div></div><div class=\"window-statusbar\">Ready</div></div></div>" +
+    '<footer class="toolbar-v15" id="taskbar"></footer>';
 
   const cells = new Map();
   const sandbox = {

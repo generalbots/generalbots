@@ -21,6 +21,7 @@ const { createDocument } = require("../../../tests/lib/mini_dom.js");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const MODULES = [
+  "botui/ui/suite/sheet/js/modules-sheet-advanced/37a_structured_geometry.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/38_structured_core.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/41_structured_goalseek.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/42_structured_scenarios.js",
