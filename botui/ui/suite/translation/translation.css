@@ -4,6 +4,8 @@
  * lives in translation-review.css. */
 
 .gb-translation {
+  container-type: inline-size;
+  min-inline-size: 0;
   display: flex;
   flex-direction: column;
   gap: var(--id-space-3);
@@ -87,6 +89,13 @@
   .gb-tr-layout {
     grid-template-columns: 1fr;
   }
+}
+
+@container (max-width: 900px) {
+  .gb-tr-layout { grid-template-columns: minmax(0, 1fr); }
+  .gb-tr-review-head, .gb-tr-actions { flex-wrap: wrap; min-inline-size: 0; }
+  .gb-tr-panel, .gb-tr-approve { min-inline-size: 0; }
+  .gb-tr-btn { min-block-size: 44px; white-space: normal; }
 }
 
 .gb-tr-panel {

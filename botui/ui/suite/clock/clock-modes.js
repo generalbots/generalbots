@@ -91,13 +91,16 @@
             }
             var running = saved.running === true &&
                 Number.isFinite(startedAt) && startedAt > 0;
+            var lapTotal = 0;
             var laps = Array.isArray(saved.laps) ? saved.laps.reduce(function (valid, lap) {
                 if (!lap || typeof lap !== "object") return valid;
                 var split = Number(lap.split);
                 var total = Number(lap.total);
-                if (!Number.isFinite(split) || split < 0 || !Number.isFinite(total) || total < 0) {
+                if (!Number.isFinite(split) || split < 0) {
                     return valid;
                 }
+                if (!Number.isFinite(total) || total < lapTotal) total = lapTotal + split;
+                lapTotal = total;
                 valid.push({ split: split, total: total });
                 return valid;
             }, []) : [];
@@ -122,6 +125,7 @@
                 running: stopwatch.running,
                 startedAt: stopwatch.startedAt,
                 accumulated: stopwatch.accumulated,
+                laps_version: 1,
                 laps: stopwatch.laps.map(function (lap) {
                     return { split: lap.split, total: lap.total };
                 }),

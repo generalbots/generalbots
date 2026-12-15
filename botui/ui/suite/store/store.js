@@ -9,6 +9,7 @@
   let activeCat = "all";
   let query = "";
   let selectedId = null;
+  let detailOpener = null;
 
   function t(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
@@ -316,11 +317,25 @@
         if (app && openVerdict(app).openable) launch(app);
       });
     });
-    Array.from(grid.querySelectorAll(".store-card, [data-detail]")).forEach(function (node) {
-      node.addEventListener("click", function () {
+    Array.from(grid.querySelectorAll(".store-detail-btn")).forEach(function (node) {
+      node.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const app = catalog.find(function (a) { return a.id === node.dataset.detail; });
+        if (app) {
+          detailOpener = node;
+          renderDetail(app);
+        }
+      });
+    });
+    Array.from(grid.querySelectorAll(".store-card")).forEach(function (node) {
+      node.addEventListener("click", function (event) {
+        if (event && event.target && event.target.closest && event.target.closest("button")) return;
         const id = node.dataset.detail;
         const app = catalog.find(function (a) { return a.id === id; });
-        if (app) renderDetail(app);
+        if (app) {
+          detailOpener = node.querySelector(".store-detail-btn") || node;
+          renderDetail(app);
+        }
       });
     });
     if (selectedId) {
@@ -334,8 +349,12 @@
     if (action.key === "open") openApp(app);
     else if (action.key === "enable") install(app.id, app.title);
     else if (action.key === "request") {
-      setDetailStatus(t("store-request-hint",
-        "This app is available on request. Ask an administrator to enable it for this account."));
+      if (!detailNode() || detailNode().hidden || selectedId !== app.id) renderDetail(app);
+      const status = t("store-request-hint",
+        "This app is available on request. Ask an administrator to enable it for this account.");
+      setDetailStatus(status);
+      const node = document.getElementById("storeDetailStatus");
+      if (node) node.focus();
     } else {
       setDetailStatus(blockerLabel(app, openVerdict(app)));
     }
@@ -387,7 +406,7 @@
         : '<button type="button" class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" id="storeDetailRun"' + (action.disabled ? " disabled" : "") + ">" + escapeHtml(actionLabel(action)) + "</button>") +
       '<button type="button" class="store-detail-btn" id="storeDetailAsk">' + escapeHtml(t("store-detail-ask", "What can I do with this app?")) + "</button>" +
       "</div>" +
-      '<p class="store-detail-status" id="storeDetailStatus" role="status" aria-live="polite"></p>';
+      '<p class="store-detail-status" id="storeDetailStatus" role="status" aria-live="polite" tabindex="-1"></p>';
     const close = document.getElementById("storeDetailClose");
     if (close) close.addEventListener("click", closeDetail);
     const run = document.getElementById("storeDetailRun");
@@ -408,6 +427,11 @@
     }
     selectedId = null;
     const grid = document.getElementById("storeGrid");
+    if (detailOpener && detailOpener.isConnected) {
+      detailOpener.focus();
+      detailOpener = null;
+      return;
+    }
     if (grid && previous) {
       const card = grid.querySelector('[data-detail="' + previous + '"]');
       if (card) card.focus();

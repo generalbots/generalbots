@@ -12,7 +12,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     lastData: null,
     clientDigest: "",
     reviewId: null,
-    reviewItems: []
+    reviewItems: [],
+    historyQuery: "",
+    historyScrollTop: 0,
+    historyFocusId: ""
   };
   // Only OCR is connected to BotModels. Keep the other modes visible as a
   // truthful roadmap without allowing a click to create a fake analysis run.
@@ -350,17 +353,34 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   function renderHistory() {
     var historyList = document.getElementById("historyList");
     if (!historyList) return;
+    var previousScroll = historyList.scrollTop;
+    var query = state.historyQuery.toLocaleLowerCase();
+    var visible = state.reviewItems.filter(function (item) {
+      if (!query) return true;
+      var filename = item.parameters && item.parameters.filename;
+      return String(filename || item.filename || item.name || "").toLocaleLowerCase().indexOf(query) !== -1;
+    });
     historyList.innerHTML = evidenceModule()
-      ? evidenceModule().renderHistory(state.reviewItems, { selectedId: state.reviewId })
+      ? evidenceModule().renderHistory(visible, { selectedId: state.reviewId })
       : "";
+    historyList.scrollTop = state.historyScrollTop || previousScroll;
+    if (state.historyFocusId) {
+      var focusRow = Array.prototype.slice.call(historyList.querySelectorAll("[data-review-id]")).filter(function (row) {
+        return String(row.getAttribute("data-review-id")) === String(state.historyFocusId);
+      })[0];
+      if (focusRow) focusRow.focus();
+    }
   }
 
-  function selectReview(id) {
+  async function selectReview(id) {
     var item = state.reviewItems.filter(function (entry) {
       return String(entry.id) === String(id);
     })[0];
     if (!item) return;
     state.reviewId = item.id;
+    state.historyFocusId = item.id;
+    var historyList = document.getElementById("historyList");
+    if (historyList) state.historyScrollTop = historyList.scrollTop;
     renderHistory();
     var resultsArea = document.getElementById("resultsArea");
     var resultsTitle = document.getElementById("resultsTitle");
@@ -370,6 +390,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       resultsTitle.textContent = tabLabel(item.kind) + " · " + t("vision-review-heading", "Review");
     }
     if (back) back.hidden = false;
+    try {
+      var detailResponse = await fetch(API_BASE + "/history/" + encodeURIComponent(String(item.id)));
+      if (detailResponse.ok) item = await detailResponse.json();
+    } catch (error) { void error; }
+    if (String(state.reviewId) !== String(id)) return;
     renderResults(item, { fromReview: true });
     setStoredPreview(item);
   }
@@ -479,6 +504,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       selectReview(row.getAttribute("data-review-id"));
     });
   }
+
+  var historySearch = document.getElementById("visionHistorySearch");
+  if (historySearch) historySearch.addEventListener("input", function () {
+    state.historyQuery = historySearch.value.trim();
+    state.historyScrollTop = 0;
+    renderHistory();
+  });
 
   var backToUpload = document.getElementById("btnBackToUpload");
   if (backToUpload) backToUpload.addEventListener("click", restoreCurrent);

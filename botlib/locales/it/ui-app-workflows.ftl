@@ -76,6 +76,7 @@ clock-chat-suggest-2 = How does the day boundary change?
 clock-chat-note = Only the manually selected zones and time range are shared. Detected location and calendar content are excluded.
 clock-copy-draft = Copy draft
 clock-draft-copied = Draft copied.
+clock-draft-stale = The selected time changed. Refresh the time block to keep your manual notes.
 kyc-group-state = Grouped by state
 kyc-group-age = Age
 kyc-age-new = New

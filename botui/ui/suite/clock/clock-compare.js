@@ -23,6 +23,7 @@
         chat: null,
         live: true,
         lastMinute: "",
+        draftGenerated: "",
     };
 
     function t(key, fallback, params) {
@@ -138,9 +139,21 @@
 
     function setInstant(next, live) {
         if (!(next instanceof Date) || isNaN(next.getTime())) return;
+        var draftPanel = el('gb-clock-calendar-draft');
+        var draftField = el('gb-clock-draft-text');
+        var draftWasGenerated = draftField && draftField.value === state.draftGenerated;
         state.instant = next;
         state.live = live === true;
         render();
+        if (draftPanel && draftField && !draftPanel.hidden) {
+            if (draftWasGenerated || !draftField.value) {
+                state.draftGenerated = draftText();
+                draftField.value = state.draftGenerated;
+            } else {
+                showStatus(t('clock-draft-stale',
+                    'The selected time changed. Refresh the time block to keep your manual notes.'));
+            }
+        }
         updateChat();
     }
 
@@ -172,7 +185,13 @@
         var panel = el('gb-clock-calendar-draft');
         var text = el('gb-clock-draft-text');
         if (!panel || !text) return;
-        text.value = draftText();
+        if (!text.value || text.value === state.draftGenerated) {
+            state.draftGenerated = draftText();
+            text.value = state.draftGenerated;
+        } else if (text.value !== state.draftGenerated) {
+            showStatus(t('clock-draft-stale',
+                'The selected time changed. Refresh the time block to keep your manual notes.'));
+        }
         panel.hidden = false;
         text.focus();
     }

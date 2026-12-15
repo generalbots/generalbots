@@ -349,7 +349,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 const raw = localStorage.getItem("gb-paper-local:" + id);
                 if (!raw) return false;
                 const draft = JSON.parse(raw);
-                if (!draft || !draft.content) return false;
+                if (!draft || typeof draft.content !== "string" ||
+                    (!draft.content && !(draft.title && String(draft.title).trim()))) return false;
                 const appRoot = document.getElementById("paper-app");
                 if (appRoot) appRoot.setAttribute("data-note-id", id);
                 try { localStorage.setItem("gb-paper-active-id", id); } catch (error) { /* storage disabled */ }

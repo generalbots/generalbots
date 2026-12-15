@@ -1,4 +1,4 @@
-use axum::extract::Json;
+use axum::extract::{Path, Json};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use diesel::RunQueryDsl;
@@ -251,7 +251,7 @@ pub async fn list_history(
                 .and_then(|evidence| evidence.get("ocr_text"))
                 .and_then(|text| text.as_str());
             serde_json::json!({
-                "id": r.id, "image_url": r.image_url, "kind": r.kind, "status": r.status,
+                "id": r.id, "kind": r.kind, "status": r.status,
                 "labels": r.labels, "confidence": r.confidence.to_string(),
                 "parameters": r.parameters, "evidence": r.evidence,
                 "engine": if text.is_some() { "botmodels" } else { "none" },
@@ -261,6 +261,58 @@ pub async fn list_history(
         })
         .collect();
     Ok(Json(serde_json::json!({"items": items})))
+}
+
+/// Returns the original only after a reviewer explicitly opens one history
+/// row. The list endpoint deliberately stays metadata-only so old scans do
+/// not transfer their data URLs on every mount or refresh.
+pub async fn get_history_item(
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    ensure_schema_sync()?;
+    let branch = resolve_branch(&headers);
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|error| {
+        botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
+            &error,
+            "botvision::history_detail::pool",
+            StatusCode::INTERNAL_SERVER_ERROR,
+        )
+    })?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)] image_url: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] kind: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+        #[diesel(sql_type = diesel::sql_types::Jsonb)] labels: serde_json::Value,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] confidence: Decimal,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Jsonb>)] parameters: Option<serde_json::Value>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Jsonb>)] evidence: Option<serde_json::Value>,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
+    }
+    let row: Row = diesel::sql_query(
+        "SELECT id, image_url, kind, status, labels, confidence, parameters, evidence, created_at
+         FROM vision_analysis WHERE id = $1 AND branch_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .get_result(&mut conn)
+    .map_err(|error| {
+        if let diesel::result::Error::NotFound = error {
+            (StatusCode::NOT_FOUND, "Vision run not found".to_string())
+        } else {
+            db::map_diesel_err(error)
+        }
+    })?;
+    let text = row.evidence.as_ref().and_then(|value| value.get("ocr_text")).and_then(|value| value.as_str());
+    Ok(Json(serde_json::json!({
+        "id": row.id, "image_url": row.image_url, "kind": row.kind, "status": row.status,
+        "labels": row.labels, "confidence": row.confidence.to_string(), "parameters": row.parameters,
+        "evidence": row.evidence, "engine": if text.is_some() { "botmodels" } else { "none" },
+        "capability": capability_for(&row.status), "text": text, "created_at": row.created_at,
+    })))
 }
 
 #[cfg(test)]

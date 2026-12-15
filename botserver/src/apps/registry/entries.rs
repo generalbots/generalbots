@@ -124,8 +124,8 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             category: "ai",
             color: "#06b6d4",
             url: "/suite/vision/vision.html",
-            description: "Computer vision: image analysis, QR codes and video description.",
-            keywords: "vision image qr computer",
+            description: "Computer vision for OCR, image analysis, QR codes and object review.",
+            keywords: "vision image qr ocr text computer objects",
             icon: "<path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
         }),
         app(AppSpec {

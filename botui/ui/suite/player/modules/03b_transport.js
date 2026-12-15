@@ -30,32 +30,58 @@ function plRestorePosition(media) {
 
 function plUpdateCaptionsButton() {
     const button = plElement("btn-captions");
+    const selector = plElement("captions-track-select");
     const media = PL.player;
     const tracks = media && media.textTracks ? media.textTracks : null;
     if (!button) return;
-    const count = tracks ? tracks.length : 0;
-    let showing = false;
-    for (let i = 0; count && i < count; i += 1) {
-        if (tracks[i].mode === "showing") showing = true;
+    const eligible = [];
+    for (let i = 0; tracks && i < tracks.length; i += 1) {
+        if (tracks[i].kind === "captions" || tracks[i].kind === "subtitles") eligible.push(tracks[i]);
     }
+    const count = eligible.length;
+    let showing = false;
+    eligible.forEach((track) => { if (track.mode === "showing") showing = true; });
     button.disabled = count === 0;
     button.setAttribute("aria-pressed", showing ? "true" : "false");
+    if (!selector) return;
+    selector.textContent = "";
+    selector.hidden = count < 2;
+    eligible.forEach((track, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = track.label || track.language || plTr("player-caption-default", "Caption {n}", { n: index + 1 });
+        option.selected = track.mode === "showing";
+        selector.appendChild(option);
+    });
+}
+
+function plEligibleCaptionTracks() {
+    const media = PL.player;
+    const tracks = media && media.textTracks ? media.textTracks : null;
+    const result = [];
+    for (let i = 0; tracks && i < tracks.length; i += 1) {
+        if (tracks[i].kind === "captions" || tracks[i].kind === "subtitles") result.push(tracks[i]);
+    }
+    return result;
+}
+
+function plSelectCaption(index) {
+    const eligible = plEligibleCaptionTracks();
+    const selected = eligible[index] || eligible[0];
+    eligible.forEach((track) => { track.mode = track === selected ? "showing" : "disabled"; });
+    plUpdateCaptionsButton();
+    if (selected) plAnnounce(plTr("player-caption-selected", "Captions: {name}", { name: selected.label || selected.language || "" }));
 }
 
 function plToggleCaptions() {
-    const media = PL.player;
-    const tracks = media && media.textTracks ? media.textTracks : null;
-    if (!tracks || !tracks.length) {
+    const eligible = plEligibleCaptionTracks();
+    if (!eligible.length) {
         plAnnounce(plTr("player-captions-none", "No captions are available for this media."));
         return;
     }
     let showing = false;
-    for (let i = 0; i < tracks.length; i += 1) {
-        if (tracks[i].mode === "showing") showing = true;
-    }
-    for (let i = 0; i < tracks.length; i += 1) {
-        tracks[i].mode = showing ? "disabled" : "showing";
-    }
+    eligible.forEach((track) => { if (track.mode === "showing") showing = true; });
+    eligible.forEach((track, index) => { track.mode = showing ? "disabled" : (index === 0 ? "showing" : "disabled"); });
     plUpdateCaptionsButton();
     plAnnounce(showing
         ? plTr("player-captions-off", "Captions off")
