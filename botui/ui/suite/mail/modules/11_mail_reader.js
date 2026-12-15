@@ -13,6 +13,8 @@
 (function (window, document) {
   if (window.GBMailReader) return;
 
+  var activeChip = null;
+
   function t(key, fallback, params) {
     if (window.GBMailTriage) return window.GBMailTriage.t(key, fallback, params);
     var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -69,7 +71,9 @@
       .catch(function () { return false; });
   }
 
-  function contextBlock(ref, question) {
+  /* The scoped context the shared handoff stages in the Chat composer. It is
+   * the same identity the chip shows and never includes the message body. */
+  function contextLines(ref) {
     return [
       t("mail-chat-context-prefix", "Context: {type} {label}", {
         type: t("mail-chat-type-mail", "mail"),
@@ -78,15 +82,74 @@
       "- " + t("mail-chat-reference", "Message: {subject}", { subject: ref.subject }),
       "- " + t("mail-chat-sender", "From: {sender}", { sender: ref.sender || "—" }),
       "- " + t("mail-chat-messages", "Messages in the conversation: {count}", { count: ref.count }),
-      "",
-      t("mail-chat-question-prefix", "Question: {question}", { question: question }),
-    ].join("\n");
+      "- " + t("mail-chat-folder", "Folder") + ": " + currentFolder(),
+    ];
   }
 
   function composeBody() {
     return document.getElementById("compose-body");
   }
 
+  /* #3837 — only reviewed reply prose may reach the composer. The private
+   * question and the thread facts are internal metadata; a provider that
+   * echoes either back is filtered before insertion. */
+  function internalLine(value) {
+    return /^(?:context|question|message|from|folder|messages in the conversation)\s*:/i
+      .test(String(value || "").trim());
+  }
+
+  function publicProse(value, ref, question) {
+    var asked = String(question == null ? "" : question).trim();
+    var facts = t("mail-chat-from-line", "From {sender} · {count} messages in this conversation", {
+      sender: ref && ref.sender ? ref.sender : "—",
+      count: ref && ref.count ? ref.count : 0,
+    });
+    var kept = [];
+    String(value == null ? "" : value).replace(/\r\n?/g, "\n").split("\n").forEach(function (line) {
+      var trimmed = line.trim();
+      if ((asked && trimmed === asked) || trimmed === facts || internalLine(trimmed)) return;
+      kept.push(line.replace(/\s+$/, ""));
+    });
+    return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  /* An async access check is invalid if the active draft changed meanwhile. */
+  function draftIdentity(ref) {
+    var form = document.getElementById("compose-form");
+    var thread = document.getElementById("compose-in-reply-to");
+    var subject = document.getElementById("compose-subject");
+    var view = activeView();
+    return [
+      form ? form.getAttribute("data-draft-id") || "" : "",
+      thread ? thread.value || "" : "",
+      subject ? subject.value || "" : "",
+      view ? view.getAttribute("data-thread-id") || "" : "",
+      ref ? ref.id || "" : "",
+    ].join("\u0000");
+  }
+
+  function insertAtCursor(body, text) {
+    if (!body || !text) return false;
+    if (typeof body.focus === "function") body.focus();
+    if (typeof document.execCommand === "function") {
+      try {
+        if (document.execCommand("insertText", false, text)) return true;
+      } catch (error) {
+        /* Fall back to the plain append below. */
+      }
+    }
+    body.innerHTML = String(body.innerHTML || "") + esc(text).replace(/\n/g, "<br>");
+    return true;
+  }
+
+  function undoInsert() {
+    var body = composeBody();
+    if (!body || typeof body.__mailChatUndo !== "string") return false;
+    body.innerHTML = body.__mailChatUndo;
+    delete body.__mailChatUndo;
+    if (typeof body.focus === "function") body.focus();
+    return true;
+  }
   function openReply(ref) {
     if (typeof window.openCompose !== "function") return false;
     var view = activeView();
@@ -105,6 +168,7 @@
   }
 
   function removeChip() {
+    activeChip = null;
     var chip = document.getElementById("mail-chat-context");
     if (chip && chip.parentNode) chip.parentNode.removeChild(chip);
   }
@@ -129,9 +193,10 @@
       '<textarea class="mail-chat-question" rows="2">' +
       esc(t("mail-chat-default-question", "Draft a polite reply to this message.")) + "</textarea></label>" +
       '<p class="mail-chat-context-status" role="status" aria-live="polite"></p>' +
+      '<div class="mail-chat-review" hidden></div>' +
       '<div class="mail-chat-context-actions">' +
       '<button type="button" class="btn-secondary" data-mail-chat-ask>' + esc(t("mail-chat-ask", "Ask Chat")) + "</button>" +
-      '<button type="button" class="btn-primary" data-mail-chat-insert>' + esc(t("mail-chat-insert", "Add to the reply draft")) + "</button>" +
+      '<button type="button" class="btn-primary" data-mail-chat-insert disabled>' + esc(t("mail-chat-insert", "Add to the reply draft")) + "</button>" +
       "</div>";
     var modalBody = document.querySelector("#compose-form #compose-body");
     if (modalBody && modalBody.parentNode) modalBody.parentNode.insertBefore(host, modalBody);
@@ -139,56 +204,146 @@
 
     var status = host.querySelector(".mail-chat-context-status");
     var question = host.querySelector(".mail-chat-question");
+    var insert = host.querySelector("[data-mail-chat-insert]");
+    var preview = host.querySelector(".mail-chat-review");
+    var reviewed = "";
+
+    /* The preview and the insert button only become live after a reply was
+     * produced. The private question and the source facts never enter it. */
+    function offer(value) {
+      var prose = publicProse(value, ref, question ? question.value : "");
+      reviewed = prose;
+      if (insert) insert.disabled = !prose;
+      if (preview) {
+        preview.textContent = prose;
+        preview.hidden = !prose;
+      }
+      if (status) {
+        status.textContent = prose
+          ? t("mail-chat-review-ready", "A reply is ready. Review it before adding it to the draft.")
+          : "";
+      }
+    }
+
+    function insertNow() {
+      if (!reviewed) {
+        if (status) status.textContent = t("mail-chat-review-empty", "Prepare a reply in Chat first, then review it here.");
+        return Promise.resolve(false);
+      }
+      var body = composeBody();
+      if (!body) {
+        if (status) status.textContent = t("mail-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
+        return Promise.resolve(false);
+      }
+      var identity = draftIdentity(ref);
+      var snippet = reviewed;
+      if (status) status.textContent = t("mail-chat-checking", "Checking access…");
+      return verifyAccess(ref).then(function (allowed) {
+        if (!allowed) {
+          if (status) status.textContent = t("mail-chat-access-denied", "You no longer have access to this item.");
+          return false;
+        }
+        if (body !== composeBody() || draftIdentity(ref) !== identity || reviewed !== snippet) {
+          if (status) status.textContent = t("mail-chat-review-stale", "The draft changed while the reply was prepared. Review the suggestion again.");
+          return false;
+        }
+        body.__mailChatUndo = String(body.innerHTML || "");
+        if (!insertAtCursor(body, snippet)) {
+          if (status) status.textContent = t("mail-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
+          return false;
+        }
+        reviewed = "";
+        if (insert) insert.disabled = true;
+        if (preview) {
+          preview.textContent = "";
+          preview.hidden = true;
+        }
+        if (typeof body.dispatchEvent === "function" && typeof window.Event === "function") {
+          body.dispatchEvent(new window.Event("input", { bubbles: true }));
+        }
+        if (status) status.textContent = t("mail-chat-inserted", "Added to the reply draft. Review and send it when ready.");
+        return true;
+      });
+    }
+
+    activeChip = {
+      ref: ref,
+      host: host,
+      insert: insert,
+      offer: offer,
+      insertNow: insertNow,
+      canInsert: function () { return !!reviewed && !!insert && !insert.disabled; },
+    };
+
     host.querySelector("[data-mail-chat-remove]").addEventListener("click", function () {
       if (status) status.textContent = "";
       removeChip();
     });
-    host.querySelector("[data-mail-chat-insert]").addEventListener("click", function () {
-      status.textContent = t("mail-chat-checking", "Checking access…");
-      verifyAccess(ref).then(function (allowed) {
-        if (!allowed) {
-          status.textContent = t("mail-chat-access-denied", "You no longer have access to this item.");
-          return;
-        }
-        var body = composeBody();
-        if (!body) {
-          status.textContent = t("mail-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
-          return;
-        }
-        var block = contextBlock(ref, String(question.value || "").trim());
-        var existing = String(body.innerHTML || "");
-        body.innerHTML = existing ? existing + "<br><br>" + esc(block).replace(/\n/g, "<br>") : esc(block).replace(/\n/g, "<br>");
-        body.focus();
-        status.textContent = t("mail-chat-inserted", "Added to the reply draft. Review and send it when ready.");
-      });
-    });
+    if (insert) insert.addEventListener("click", function () { insertNow(); });
     host.querySelector("[data-mail-chat-ask]").addEventListener("click", function () {
+      var questionText = String(question.value || "").trim();
+      if (!questionText) {
+        status.textContent = t("mail-chat-question-required", "Write a question first.");
+        question.focus();
+        return;
+      }
       status.textContent = t("mail-chat-checking", "Checking access…");
       verifyAccess(ref).then(function (allowed) {
-        if (!allowed) {
-          status.textContent = t("mail-chat-access-denied", "You no longer have access to this item.");
+        var live = activeView();
+        // Never hand off a thread that changed during the access check.
+        if (!allowed || !live || live.getAttribute("data-thread-id") !== ref.id) {
+          status.textContent = t("mail-chat-access-denied", "You no longer have access to this conversation.");
           return;
         }
         var shared = window.GBEntityChat;
-        if (!shared || typeof shared.open !== "function") {
+        if (!shared || typeof shared.handoff !== "function") {
           status.textContent = t("mail-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
+          question.focus();
           return;
         }
-        shared.open({
-          app: "mail",
-          entity: { type: "mail", id: ref.id, label: ref.subject },
-          facts: [
-            { label: t("mail-chat-sender", "From"), value: ref.sender || "—" },
-            { label: t("mail-chat-messages", "Messages"), value: String(ref.count) },
-            { label: t("mail-chat-folder", "Folder"), value: currentFolder() },
-          ],
-          question: String(question.value || "").trim(),
-          verify: function () { return verifyAccess(ref); },
-        });
+        status.textContent = t("mail-chat-opening", "Opening the conversation…");
+        var result;
+        try {
+          // The shared handoff validates the access again and stages a scoped
+          // draft in Chat. Nothing is sent and the question stays editable.
+          result = shared.handoff("mail:" + ref.id, contextLines(ref).join("\n"), questionText, {
+            checkAccess: function () {
+              var current = activeView();
+              return !!current && current.getAttribute("data-thread-id") === ref.id;
+            },
+          });
+        } catch (error) {
+          result = null;
+        }
+        if (!result || result.ok !== true) {
+          // Surface the real failure instead of the review instruction.
+          status.textContent = (result && result.reason) ||
+            t("mail-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
+          question.focus();
+          return;
+        }
         status.textContent = t("mail-chat-review", "Review the context, then add it to the chat draft.");
+      }, function () {
+        status.textContent = t("mail-chat-access-denied", "You no longer have access to this conversation.");
       });
     });
     return host;
+  }
+
+  /* A Chat reply that finishes while the chip is open becomes the reviewed
+   * snippet. It is displayed in the chip first; only the explicit insert
+   * button may add it to the draft. */
+  function reviewReply(text, refId) {
+    if (!activeChip) return false;
+    if (refId && String(refId) !== String(activeChip.ref.id)) return false;
+    activeChip.offer(text);
+    return true;
+  }
+
+  function captureChatReply(event) {
+    if (!activeChip || !activeChip.host || !activeChip.host.parentNode) return;
+    var content = event && event.detail ? event.detail.content : "";
+    activeChip.offer(content);
   }
 
   function draftReplyWithChat() {
@@ -272,12 +427,23 @@
     enhanceReader();
     clearChipOnCompose();
   });
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("gb-chat-bot-complete", captureChatReply);
+  }
 
   window.mailDraftReplyWithChat = draftReplyWithChat;
   window.GBMailReader = {
     reference: reference,
     verifyAccess: verifyAccess,
     draftReplyWithChat: draftReplyWithChat,
+    review: reviewReply,
+    insertReviewed: function () {
+      return activeChip ? activeChip.insertNow() : Promise.resolve(false);
+    },
+    canInsert: function () {
+      return !!(activeChip && activeChip.canInsert && activeChip.canInsert());
+    },
+    undoInsert: undoInsert,
     enhanceReader: enhanceReader,
   };
 })(window, document);
