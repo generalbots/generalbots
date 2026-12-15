@@ -104,7 +104,9 @@ lock. The replica cap is also limited to one quarter of its pool capacity. At th
 new handlers receive HTTP 429 while admitted handlers finish. Inspect
 `gb_pilot_handlers_in_flight`, `gb_pilot_handlers_admitted_total` and
 `gb_pilot_handlers_saturated_total` on the Prometheus scrape endpoint by replica.
-This cap does not count response streams, sessions, editors or AI turns.
+Streaming responses retain their slot until the body ends, errors or is dropped
+on disconnect. WebSocket upgrades remain disabled in pilot mode. Track signed-in
+sessions, active editors and AI turns independently of the HTTP cap.
 
 WebSocket upgrades are refused in pilot mode. Session, editor and AI activity
 limits use the publisher's observed signals, so the pilot still needs the

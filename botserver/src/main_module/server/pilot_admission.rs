@@ -6,10 +6,13 @@
 use std::{
     collections::HashSet,
     path::PathBuf,
+    pin::Pin,
     sync::atomic::{AtomicU64, AtomicUsize, Ordering},
+    task::{Context, Poll},
 };
 
 use axum::{
+    body::{Body, Bytes},
     extract::{MatchedPath, Request},
     http::{Method, StatusCode},
     middleware::Next,
@@ -17,6 +20,7 @@ use axum::{
     Json,
 };
 use chrono::{DateTime, Utc};
+use http_body::{Body as HttpBody, Frame, SizeHint};
 use serde::Deserialize;
 use tokio::io::AsyncReadExt;
 use uuid::Uuid;
@@ -48,6 +52,35 @@ impl HandlerPermit {
 impl Drop for HandlerPermit {
     fn drop(&mut self) {
         IN_FLIGHT.fetch_sub(1, Ordering::Release);
+    }
+}
+
+struct AdmittedBody {
+    body: Body,
+    permits: Option<(HandlerPermit, super::pilot_slots::Claim)>,
+}
+
+impl HttpBody for AdmittedBody {
+    type Data = Bytes;
+    type Error = axum::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
+        let frame = Pin::new(&mut self.body).poll_frame(cx);
+        if matches!(&frame, Poll::Ready(None | Some(Err(_)))) || self.body.is_end_stream() {
+            self.permits.take();
+        }
+        frame
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
     }
 }
 
@@ -139,11 +172,11 @@ impl Gate {
         // Each distributed slot occupies one pool connection. Leave room
         // for handlers themselves and for the surrounding middleware.
         let local_limit = policy.max_inflight_handlers_per_replica.min(self.pool.max_size() as usize / 4);
-        let Some(_permit) = HandlerPermit::try_acquire(local_limit) else {
+        let Some(permit) = HandlerPermit::try_acquire(local_limit) else {
             SATURATED.fetch_add(1, Ordering::Relaxed);
             return denied(&request, StatusCode::TOO_MANY_REQUESTS, "error-http-429");
         };
-        let _deployment_permit = match super::pilot_slots::acquire(
+        let deployment_permit = match super::pilot_slots::acquire(
             self.pool.clone(), policy.max_inflight_handlers_deployment,
         ).await {
             Ok(permit) => permit,
@@ -159,7 +192,14 @@ impl Gate {
             return denied(&request, StatusCode::SERVICE_UNAVAILABLE, "error-http-503");
         }
         ADMITTED.fetch_add(1, Ordering::Relaxed);
-        next.run(request).await
+        let (parts, body) = next.run(request).await.into_parts();
+        if body.is_end_stream() {
+            return Response::from_parts(parts, body);
+        }
+        Response::from_parts(parts, Body::new(AdmittedBody {
+            body,
+            permits: Some((permit, deployment_permit)),
+        }))
     }
 
     async fn read_policy(&self, path: &std::path::Path) -> Option<Policy> {

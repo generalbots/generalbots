@@ -336,6 +336,7 @@ futures = { workspace = true }
 futures-util = { workspace = true }
 hex = { workspace = true }
 hmac = { workspace = true }
+http-body = "1"
 log = { workspace = true }
 num-format = { workspace = true }
 once_cell = { workspace = true }
