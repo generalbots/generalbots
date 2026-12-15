@@ -146,8 +146,7 @@
     min-inline-size: 0;
 }
 
-.mail-toolbar .mail-toolbar-actions,
-.mail-toolbar .mail-mobile-actions {
+.mail-toolbar .mail-toolbar-actions {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -294,6 +293,24 @@
         order: 3;
         flex: 1 1 100%;
         box-sizing: border-box;
+    }
+
+    /* #3952 — when the Mail surface is narrower than the desk layout (a
+     * 550px window beside a document) the toolbar wraps: folder + commands
+     * keep the first line, search owns the next. Every command and the search
+     * filter stay 44px so the reader toggle, refresh and help remain
+     * reachable without horizontal scrolling or a clipped title bar. */
+    .mail-toolbar .mail-toolbar-actions .icon-btn,
+    .mail-toolbar .search-box .btn-icon {
+        inline-size: 44px;
+        block-size: 44px;
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        box-sizing: border-box;
+    }
+
+    .mail-toolbar .search-box {
+        min-block-size: 44px;
     }
 
     #bulk-actions {
