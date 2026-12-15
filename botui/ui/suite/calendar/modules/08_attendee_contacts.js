@@ -11,15 +11,6 @@
     var lastQuery = "";
     var timer = null;
 
-    function token() {
-        try {
-            if (typeof window.getGBAccessToken === "function") return window.getGBAccessToken();
-            return window.localStorage ? localStorage.getItem("gb-access-token") || "" : "";
-        } catch (err) {
-            return "";
-        }
-    }
-
     function field() {
         var modal = document.getElementById("event-modal");
         return modal ? modal.querySelector('input[name="attendees"]') : null;
@@ -58,9 +49,7 @@
     function suggest(term, list) {
         if (term.length < 2 || term === lastQuery) return;
         lastQuery = term;
-        var headers = {};
-        var value = token();
-        if (value) headers.Authorization = "Bearer " + value;
+        var headers = window.CalendarAuthHeaders ? window.CalendarAuthHeaders() : {};
         fetch("/api/xrm/contacts/suggestions?q=" + encodeURIComponent(term), { headers: headers })
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (contacts) { render(list, Array.isArray(contacts) ? contacts : []); })

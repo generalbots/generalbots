@@ -68,18 +68,10 @@
         opts = Object.assign({}, opts, { ownerId: caller });
       }
     }
-    // #3436 — administrator-only surfaces never open for another account.
-    if (typeof WM.isAdminAppId === "function" && WM.isAdminAppId(appId) &&
-        !(typeof WM.canSeeAdminApps === "function" && WM.canSeeAdminApps())) {
-      this.closeStartMenu();
-      this.open(appId, window.gbT ? window.gbT("app-admin-only-title", "Administrator only") : "Administrator only", "", { ownerId: opts.ownerId || null });
-      const deniedBody = document.getElementById(`window-body-${appId}`);
-      if (deniedBody) {
-        const t = window.gbT ? window.gbT : function (k, f) { return f; };
-        this._injectBodyContent(appId,
-          '<div class="gb-state gb-state-error" role="status" aria-live="polite"><p>' +
-          t("app-admin-only-body", "This console is available to administrator accounts only.") + "</p></div>");
-      }
+    const accessReason = WM.appAccessReason && WM.appAccessReason(appId);
+    if (accessReason) {
+      const known = APPS_REGISTRY.find((a) => a.id === appId);
+      this._openAccessDenied(appId, known ? known.title : appId, opts, accessReason);
       return;
     }
     if (!window.GBPreviewMode.isOn() && isPreviewId(appId)) {
@@ -87,11 +79,6 @@
       return;
     }
     const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === appId);
-    const known = APPS_REGISTRY.find((a) => a.id === appId);
-    if (!app && known && typeof WM.isAuthWithheldApp === "function" && WM.isAuthWithheldApp(appId)) {
-      this._openLoginRequired(appId, known.title || appId, opts);
-      return;
-    }
     const title = app
       ? window.gbAppTitle
         ? window.gbAppTitle(app)
@@ -108,6 +95,7 @@
     const existed = !forceNew && this.getWindow(targetId) !== null;
     this.open(targetId, title, "", {
       noMaximize: appId === "vibe",
+      appId,
       ownerId: opts.ownerId || null,
     });
     window.__gbAppParams__ = existed
@@ -123,9 +111,12 @@
       }));
       return;
     }
+    const record = this.openWindows.find((entry) => entry.id === targetId);
+    const stillAllowed = () => this.openWindows.includes(record) && !(WM.appAccessReason && WM.appAccessReason(appId));
     const qs = Object.keys(params || {}).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join("&");
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
     fetch(hxGet + sep + (qs ? qs + "&" : "") + "_=" + Date.now()).then((r) => r.text()).then((html) => {
+      if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${targetId}`);
       if (body) this._injectBodyContent(targetId, html);
       document.dispatchEvent(new CustomEvent("gb:deep-link", {
@@ -133,14 +124,29 @@
       }));
       this._clampWindowIntoView(targetId);
     }).catch(() => {
+      if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${targetId}`);
       if (body) this._injectBodyContent(targetId, `<div style="padding:20px"><h3>${title}</h3><p>Application loading...</p></div>`);
     });
   },
 
+  _openAccessDenied(appId, title, opts, reason) {
+    if (reason === "login") return this._openLoginRequired(appId, title, opts);
+    this.closeStartMenu();
+    const t = window.gbT || function (_, fallback) { return fallback; };
+    this.open(appId, t("app-admin-only-title", "Administrator only"), "", {
+      ownerId: opts.ownerId || null,
+      accessPlaceholder: true,
+    });
+    const body = document.getElementById(`window-body-${appId}`);
+    if (body) this._injectBodyContent(appId,
+      '<div class="gb-state gb-state-error" role="status" aria-live="polite"><p>' +
+      t("app-admin-only-body", "This console is available to administrator accounts only.") + "</p></div>");
+  },
+
   _openLoginRequired(appId, title, opts) {
     this.closeStartMenu();
-    this.open(appId, title, "", { ownerId: (opts && opts.ownerId) || null });
+    this.open(appId, title, "", { ownerId: (opts && opts.ownerId) || null, accessPlaceholder: true });
     const body = document.getElementById(`window-body-${appId}`);
     if (!body) return;
     const t = (k, f) => window.gbT ? window.gbT(k, f) : f;

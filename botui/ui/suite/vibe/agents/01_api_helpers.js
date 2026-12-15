@@ -29,10 +29,7 @@ function vibeApi(path, options) {
         options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(options.body);
     }
-    var request = window.GBSession && typeof window.GBSession.fetch === "function"
-        ? window.GBSession.fetch(path, options)
-        : window.fetch(path, options);
-    return request.then(function (response) {
+    return vibeAuthFetch(path, options).then(function (response) {
         var status = response.status;
         return response.json().then(function (data) {
             if (!response.ok) {

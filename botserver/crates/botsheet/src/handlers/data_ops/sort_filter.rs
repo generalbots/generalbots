@@ -132,9 +132,9 @@ fn sort_key(cell: Option<&CellData>) -> SortKey {
     SortKey { class, number, text }
 }
 
-/// Total order for one sort cell. Equal keys are broken by display text; the
-/// caller adds the row's current position so the order is total and stable.
-/// Descending is the reverse of this comparison, so asc/desc are exact inverses.
+/// Total order for one sort cell: class rank, then numeric value, then display
+/// text. The caller adds the row's original position so equal keys stay stable.
+/// Only this key comparison is reversed for descending; ties keep their order.
 fn compare_sort_cells(a: Option<&CellData>, b: Option<&CellData>) -> std::cmp::Ordering {
     let key_a = sort_key(a);
     let key_b = sort_key(b);
@@ -193,19 +193,15 @@ pub async fn handle_sort_range(
 
     let sort_col_idx = (req.sort_col - req.start_col) as usize;
     rows.sort_by(|a, b| {
-        // The row's current position breaks ties, making the order total and
-        // stable; reversing the whole comparison keeps descending the exact
-        // inverse of ascending (#3767).
-        let cmp = compare_sort_cells(
+        // #3767 — reverse only the key comparison for descending. The row's
+        // original position breaks ties afterwards, so equal keys keep their
+        // order in both directions instead of flipping with the direction.
+        let key = compare_sort_cells(
             a.1.get(sort_col_idx).and_then(|c| c.as_ref()),
             b.1.get(sort_col_idx).and_then(|c| c.as_ref()),
-        )
-        .then_with(|| a.0.cmp(&b.0));
-        if req.ascending {
-            cmp
-        } else {
-            cmp.reverse()
-        }
+        );
+        let key = if req.ascending { key } else { key.reverse() };
+        key.then_with(|| a.0.cmp(&b.0))
     });
 
     for (row_offset, (source_row, row_data)) in rows.iter().enumerate() {
@@ -407,8 +403,9 @@ mod tests {
 
     fn sort_order(mut rows: Vec<(u32, CellData)>, ascending: bool) -> Vec<String> {
         rows.sort_by(|a, b| {
-            let cmp = compare_sort_cells(Some(&a.1), Some(&b.1)).then_with(|| a.0.cmp(&b.0));
-            if ascending { cmp } else { cmp.reverse() }
+            let key = compare_sort_cells(Some(&a.1), Some(&b.1));
+            let key = if ascending { key } else { key.reverse() };
+            key.then_with(|| a.0.cmp(&b.0))
         });
         rows.into_iter().map(|(_, c)| c.value.unwrap_or_default()).collect()
     }

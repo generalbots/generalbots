@@ -78,14 +78,11 @@
   }
 
   function authHeaders() {
-    if (window.GBShared && window.GBShared.auth) return window.GBShared.auth.headers({ "Content-Type": "application/json" });
-    var token =
-      (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-      window.localStorage.getItem("gb-access-token") ||
-      window.sessionStorage.getItem("gb-access-token") ||
-      "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
+    }
     return headers;
   }
 

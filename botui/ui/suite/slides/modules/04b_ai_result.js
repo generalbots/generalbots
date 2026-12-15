@@ -121,12 +121,9 @@
 
   function postNotes(proposal, text) {
     var headers = { "Content-Type": "application/json" };
-    try {
-      var token = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
-      if (!token && window.localStorage) token = window.localStorage.getItem("gb-access-token") || "";
-      if (token) headers.Authorization = "Bearer " + token;
-    } catch (error) {
-      if (window.gbLogError) window.gbLogError(error, "slides-ai-notes-auth");
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
     }
     return fetch("/api/slides/slide/notes", {
       method: "POST",

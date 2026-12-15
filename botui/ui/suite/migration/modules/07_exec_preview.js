@@ -194,7 +194,41 @@
     return snapshot();
   }
 
+  var pauseRevision = 0;
+  var pausePlan = "";
+  var pauseAt = null;
+
+  function planRevision() {
+    return JSON.stringify([M.state.inventory.snapshotId, M.state.mapping.version, M.state.mapping.dirty]);
+  }
+
+  function resumePreview() {
+    var changed = pauseRevision > 0 && pausePlan !== planRevision();
+    return {
+      job_id: fixture.id,
+      revision: String(pauseRevision),
+      plan_revision: pausePlan,
+      plan_changed: changed,
+      can_continue: fixture.state === "paused" && !changed && !M.state.mapping.dirty,
+      newly_discovered: changed ? null : 0,
+      surfaces: surfaceRows().map(function (row) {
+        var unresolved = Math.min(row.failed, row.total - row.done);
+        var skipped = Math.min(row.skipped, row.total - row.done - unresolved);
+        return { surface: row.surface, checkpoint_at: pauseAt, confirmed: row.done,
+          unresolved: unresolved, skipped: skipped, untouched: row.total - row.done - unresolved - skipped,
+          unknown: 0 };
+      })
+    };
+  }
+
   function action(code, body) {
+    if (code === "resume") {
+      var review = resumePreview();
+      if (!review.can_continue || !body || body.checkpoint_revision !== review.revision ||
+          body.plan_revision !== review.plan_revision) {
+        return Promise.reject(new Error("stale resume review"));
+      }
+    }
     logLine("info", "", "Control " + code + " accepted by the preview engine.");
     if (code === "start") {
       fixture.state = "seeding";
@@ -202,6 +236,9 @@
     } else if (code === "pause") {
       fixture.state = "paused";
       note("pause", (body && body.reason) || "");
+      pauseRevision += 1;
+      pauseAt = fixture.timeline[fixture.timeline.length - 1].at;
+      pausePlan = planRevision();
     } else if (code === "resume") {
       fixture.state = "seeding";
       note("resume", "");
@@ -236,6 +273,7 @@
 
   window.GBMigrationExecPreview = {
     snapshot: snapshot,
+    resumePreview: resumePreview,
     tick: tick,
     start: function (body) { return action("start", body); },
     pause: function (body) { return action("pause", body); },

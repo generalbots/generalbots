@@ -21,6 +21,7 @@
 
 pub mod api;
 pub mod api_cutover;
+mod api_rollback;
 pub mod cutover;
 pub mod cutover_store;
 pub mod dryrun;

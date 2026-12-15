@@ -231,6 +231,8 @@
       }
 
       (cmdByApp[app.id] || []).forEach(function (command) {
+        var policy = window.GBPaletteCatalog;
+        if (policy && policy.canOffer && !policy.canOffer(app.id, command)) return;
         var label = command.label || command.name || "";
         var fullName = fold(command.name || "");
         // The complete command name is always a candidate, so a qualified id

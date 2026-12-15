@@ -171,7 +171,10 @@
   function runAction(name) {
     if (name === "start") { M.execControls.start(); return; }
     if (name === "pause") { M.execControls.pause(); return; }
-    if (name === "resume") { M.execControls.resume(); return; }
+    if (name === "resume") { M.resumeReview.open(); return; }
+    if (name === "resume-refresh") { M.resumeReview.open(); return; }
+    if (name === "resume-confirm") { M.resumeReview.confirm(); return; }
+    if (name === "resume-close") { M.resumeReview.close(); return; }
     if (name === "retry") { M.execControls.retry(); return; }
     if (name === "cancel") { M.execControls.cancel(); return; }
     if (name === "skip") { M.execErrors.skipSelected(); }

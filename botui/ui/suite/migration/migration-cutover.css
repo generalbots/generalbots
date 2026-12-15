@@ -169,3 +169,31 @@ a.gb-mig-btn {
 
 a.gb-mig-btn:hover { background: var(--id-fill); }
 a.gb-mig-btn:focus-visible { box-shadow: var(--id-focus); border-color: var(--id-accent); }
+
+.gb-mig-rollback-impact {
+    display: grid;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.gb-mig-rollback-impact summary,
+.gb-mig-rollback-impact > button {
+    min-block-size: 44px;
+}
+
+.gb-mig-rollback-impact summary {
+    align-content: center;
+    cursor: pointer;
+}
+
+.gb-mig-rollback-impact summary:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.gb-mig-rollback-impact > button {
+    justify-self: start;
+}

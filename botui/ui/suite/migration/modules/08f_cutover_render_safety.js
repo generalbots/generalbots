@@ -126,7 +126,55 @@
     }
   }
 
+  function renderRollbackImpact() {
+    var host = document.querySelector("[data-cutover-rollback-impact]");
+    if (!host) return;
+    C.clearNode(host);
+    var impact = C.section("rollback_impact");
+    if (M.state.cutover.impactJobId !== M.state.jobId || !impact.assessed_at) {
+      host.appendChild(C.emptyState(M.t("migration-rollback-impact-unavailable",
+        "No post-cutover assessment is available for this job.")));
+      return;
+    }
+
+    host.appendChild(M.el("p", "gb-mig-note", M.t("migration-rollback-impact-assessed",
+      "Cutover: {cutover} · Read-only report generated: {assessed}.", {
+        cutover: C.fmtWhen(impact.cutover_at),
+        assessed: C.fmtWhen(impact.assessed_at)
+      })));
+    var deadline = Date.parse(C.section("rollback").deadline || "");
+    if (Number.isFinite(deadline) && deadline <= Date.now()) {
+      host.appendChild(M.el("p", "gb-mig-note", M.t("migration-rollback-impact-expired",
+        "The recorded recovery deadline has passed.")));
+    }
+    if (impact.coverage !== "complete") {
+      host.appendChild(M.el("p", "gb-mig-note", M.t("migration-rollback-impact-unknown",
+        "Record changes cannot be verified. The migration administrator must review both systems before choosing a recovery plan.")));
+    }
+    if (Array.isArray(impact.surfaces) && impact.surfaces.length) {
+      var list = M.el("ul", "gb-mig-cutover-list");
+      impact.surfaces.forEach(function (surface) {
+        list.appendChild(M.el("li", "gb-mig-cutover-list-item",
+          M.t(M.key("surface", surface), surface)));
+      });
+      host.appendChild(list);
+    }
+    var counts = impact.counts || {};
+    if (impact.coverage === "complete") {
+      [
+        ["destination_only", "migration-rollback-impact-destination", "Changed only at the destination"],
+        ["conflicts", "migration-rollback-impact-conflicts", "Changed on both sides. Review required"],
+        ["unchanged", "migration-rollback-impact-unchanged", "Unchanged"]
+      ].forEach(function (group) {
+        if (!Number.isSafeInteger(counts[group[0]]) || counts[group[0]] < 0) return;
+        host.appendChild(row(M.t(group[1], group[2]), M.fmtInt(counts[group[0]]),
+          group[0] === "conflicts" && counts[group[0]] ? "blocked" : "pending"));
+      });
+    }
+  }
+
   function renderRollback() {
+    renderRollbackImpact();
     var rollback = C.section("rollback");
     var hours = Number(rollback.window_hours || 72);
     var pill = document.querySelector("[data-cutover-rollback-state]");

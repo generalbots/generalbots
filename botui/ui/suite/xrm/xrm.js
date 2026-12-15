@@ -18,20 +18,10 @@
     };
 
     function authHeaders(extra) {
-        // Cookie-only sessions carry no readable token. GBSecurity adds the
-        // CSRF double-submit header the state-changing XRM routes require.
-        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
-            try {
-                return window.GBSecurity.buildAuthHeaders(Object.assign({}, extra || {}));
-            } catch (error) {
-                if (window.gbLogError) gbLogError(error, 'xrm authHeaders');
-            }
-        }
-        var token = localStorage.getItem('gb-access-token')
-            || (typeof window.getGBAccessToken === 'function' ? window.getGBAccessToken() : '')
-            || '';
-        var headers = token ? { 'Authorization': 'Bearer ' + token } : {};
-        return Object.assign(headers, extra || {});
+        var headers = Object.assign({}, extra || {});
+        var security = window.GBSecurity;
+        return security && typeof security.buildAuthHeaders === 'function'
+            ? security.buildAuthHeaders(headers) : headers;
     }
     window.authHeaders = authHeaders;
 

@@ -37,36 +37,11 @@
     if (window.htmx && typeof htmx.process === "function") htmx.process(host);
   }
 
-  function docsAccessToken() {
-    var token = "";
-    try {
-      if (typeof window.getGBAccessToken === "function") token = window.getGBAccessToken() || "";
-    } catch (e) { window.gbLogError ? gbLogError(e, "docsAccessToken") : console.error("docsAccessToken", e); }
-    if (!token) {
-      try {
-        if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
-          token = window.GBSecurity.getToken() || "";
-        }
-      } catch (e) { window.gbLogError ? gbLogError(e, "docsAccessToken") : console.error("docsAccessToken", e); }
-    }
-    if (!token) {
-      try {
-        token =
-          window.localStorage.getItem("gb-access-token") ||
-          window.sessionStorage.getItem("gb-access-token") ||
-          window.localStorage.getItem("gb_token") ||
-          window.sessionStorage.getItem("gb_token") ||
-          "";
-      } catch (e) { window.gbLogError ? gbLogError(e, "docsAccessToken") : console.error("docsAccessToken", e); }
-    }
-    return token || "";
-  }
-
   function docsAuthHeaders(extra) {
     var headers = Object.assign({}, extra || {});
-    var token = docsAccessToken();
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function json(url, options) {

@@ -32,7 +32,7 @@
 
   function api(path) {
     if (typeof window.vibeApi === "function") return window.vibeApi(path);
-    return fetch(path, { credentials: "same-origin" }).then(function (response) {
+    return vibeAuthFetch(path).then(function (response) {
       return response.json().catch(function () { return { success: false, error: "HTTP " + response.status }; });
     });
   }

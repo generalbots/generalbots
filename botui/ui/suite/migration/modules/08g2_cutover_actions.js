@@ -17,7 +17,11 @@
     if (M.cutoverMount && typeof M.cutoverMount.render === "function") M.cutoverMount.render();
   }
 
+  var latestLoad = 0;
+
   function load() {
+    var loadId = ++latestLoad;
+    var jobId = state.jobId;
     if (!state.jobId && state.source !== "preview") {
       var missing = new Error("no_job");
       missing.code = "no_job";
@@ -28,11 +32,15 @@
     }
     M.status(M.t("migration-cutover-loading", "Reading the cutover document from the engine…"), "info");
     return M.cutoverApi.load().then(function (document) {
+      if (loadId !== latestLoad || jobId !== state.jobId) return false;
+      state.cutover.impactJobId = jobId;
       C.ingest(document);
       refresh();
       M.status(M.t("migration-cutover-loaded", "Cutover document loaded."), "ok");
       return true;
     }).catch(function (error) {
+      if (loadId !== latestLoad || jobId !== state.jobId) return false;
+      state.cutover.impactJobId = null;
       C.fail(error);
       refresh();
       M.status(M.cutoverApi.describe(error), "error");
@@ -60,16 +68,32 @@
       M.status(C.whyDisabled(action), "error");
       return Promise.resolve(false);
     }
+    ++latestLoad;
+    var jobId = state.jobId;
     C.busy(name);
     return request().then(function (payload) {
       C.busy("");
+      if (jobId !== state.jobId) return false;
+      ++latestLoad;
+      state.cutover.impactJobId = jobId;
       ingestResponse(payload);
       M.status(M.t("migration-cutover-action-done", "The engine recorded the step."), "ok");
       return true;
     }).catch(function (error) {
       C.busy("");
+      if (jobId !== state.jobId) return false;
+      var code = error && error.code;
+      if (code === "xrm_cutover_revision_changed") {
+        state.cutover.impactJobId = null;
+        M.status(M.t("migration-exec-review-stale",
+          "The job or plan changed. Refresh the review."), "error");
+      } else if (code === "xrm_cutover_recovery_expired") {
+        M.status(M.t("migration-rollback-impact-expired",
+          "The recorded recovery deadline has passed."), "error");
+      } else {
+        M.status(M.cutoverApi.describe(error), "error");
+      }
       refresh();
-      M.status(M.cutoverApi.describe(error), "error");
       return false;
     });
   }
@@ -81,6 +105,7 @@
 
   function actions() {
     return {
+      "refresh-impact": load,
       approve: function () {
         return run("approve", function () {
           return M.cutoverApi.approve({
@@ -131,7 +156,11 @@
           return Promise.resolve(false);
         }
         return run("rollback", function () {
-          return M.cutoverApi.rollback({ reason: state.cutover.rollbackReason });
+          var impact = state.cutover.impactJobId === state.jobId && C.section("rollback_impact");
+          return M.cutoverApi.rollback({
+            reason: state.cutover.rollbackReason,
+            impact_revision: impact && impact.cutover_revision || null
+          });
         });
       },
       decommission: function () {

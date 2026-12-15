@@ -232,14 +232,45 @@ function isAdminAppId(id) {
   }
   return false;
 }
-/** #3436 — the current account may list administrator-only apps. */
+/** The server resolves the role for the current bot's organization. */
 function canSeeAdminApps() {
-  try {
-    if (window.GBAuth && typeof window.GBAuth.isAdmin === "function" && window.GBAuth.isAdmin()) return true;
-  } catch (e) {
-    window.gbLogError ? gbLogError(e, "canSeeAdminApps") : console.error("canSeeAdminApps", e);
+  var session = window.__GB_SESSION__;
+  if (window.GBSession) {
+    return !!(session && session.is_authenticated === true && session.role === "admin");
   }
-  return !!(document.body && document.body.classList.contains("is-admin"));
+  return !!(window.GBAuth && typeof window.GBAuth.isAdmin === "function" && window.GBAuth.isAdmin());
+}
+
+function appAccessReason(id) {
+  var canonical = APP_ALIASES[id] || id;
+  if (isAdminAppId(canonical) && !canSeeAdminApps()) return "admin";
+  var localOwner = window.productConfig && window.productConfig.no_security === true;
+  var signedIn = window.GBSession && typeof window.GBSession.isAuthenticated === "function"
+    ? window.GBSession.isAuthenticated() : !anonymousGate;
+  if (!localOwner && !signedIn && AUTH_GATED_IDS.indexOf(canonical) !== -1) return "login";
+  return "";
+}
+
+function revalidateAppAccess() {
+  refreshAppsCatalog();
+  var wm = window.WindowManager;
+  if (!wm || !Array.isArray(wm.openWindows) || typeof wm._closeNow !== "function") return;
+  var revoked = false;
+  wm.openWindows.slice().forEach(function (record) {
+    var denied = !!appAccessReason(record.appId || record.id);
+    if (denied === (record.accessPlaceholder === true)) return;
+    if (denied) revoked = true;
+    var host = document.getElementById("window-" + record.id);
+    if (host) {
+      host.inert = true;
+      host.hidden = true;
+    }
+    wm._closeNow(record.id, { force: true, immediate: true });
+  });
+  if (revoked && window.GBToasts && typeof window.GBToasts.show === "function") {
+    var t = window.gbT || function (_, fallback) { return fallback; };
+    window.GBToasts.show(t("error-permission-denied", "Permission denied"), "", "info");
+  }
 }
 function toRegistryApp(a) {
   if (a.hxGet !== undefined) return a;
@@ -307,15 +338,12 @@ function rebuildAppsRegistry() {
   var authenticated = false;
   try {
     authenticated = !!(
-      (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
-        window.GBSession.isAuthenticated()) ||
-      (window.GBSecurity && GBSecurity.isAuthenticated && GBSecurity.isAuthenticated()) ||
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      window.__GB_COOKIE_SESSION__
+      window.GBSession && typeof window.GBSession.isAuthenticated === "function"
+        ? window.GBSession.isAuthenticated()
+        : window.GBSecurity && GBSecurity.isAuthenticated && GBSecurity.isAuthenticated()
     );
   } catch (e) { window.gbLogError ? gbLogError(e, "rebuildAppsRegistry") : console.error("rebuildAppsRegistry", e); }
-  if (!authenticated && !noSecurityBuild) {
+  if (!authenticated && !noSecurityBuild && !window.GBSession) {
     try {
       if (window.__BOT_IS_PUBLIC__ !== true) {
         var sess = gbStoreGet("gb_chat_default", null);
@@ -415,7 +443,8 @@ const CATEGORY_LABELS = {
   WM.refreshAppsCatalog = refreshAppsCatalog;
   WM.isCoreAppId = isCoreAppId;
   WM.isPreviewId = isPreviewId;
-  WM.isAuthWithheldApp = function (id) { return anonymousGate && AUTH_GATED_IDS.indexOf(id) !== -1; };
+  WM.isAuthWithheldApp = function (id) { return appAccessReason(id) === "login"; };
+  WM.appAccessReason = appAccessReason;
   // #3377/#3378/#3424/#3430/#3432/#3436 — shared launcher contracts.
   WM.APP_ALIASES = APP_ALIASES;
   WM.APP_ALIAS_PARAMS = APP_ALIAS_PARAMS;
@@ -427,10 +456,12 @@ const CATEGORY_LABELS = {
   // #3669 — shared transport contract for window creation and app actions.
   WM.appTransportOf = appTransportOf;
   WM.appTransportReason = appTransportReason;
-  // #3436 — the admin role arrives with the auth probe; re-render the
-  // launchers when it lands so an administrator sees the event stream.
-  window.addEventListener("gb:session:ready", function () {
-    if (!window.GBPreviewMode || typeof refreshAppsCatalog !== "function") return;
-    refreshAppsCatalog();
+  window.addEventListener("gb:session:ready", revalidateAppAccess);
+  window.addEventListener("gb:session:cleared", revalidateAppAccess);
+  document.addEventListener("visibilitychange", function () {
+    var session = window.GBSession;
+    if (!document.hidden && session && session.isAuthenticated() && typeof session.probe === "function") {
+      session.probe(null, true);
+    }
   });
 })(window);

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Sticky Notes</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/notes/notes.css?v=3" />
+<link rel="stylesheet" href="/suite/notes/notes.css?v=4" />
 </head>
 <body>
     <div class="gb-notes" id="gb-notes">
@@ -16,7 +16,12 @@
             <button class="notes-undo" id="notesUndo" type="button" data-i18n="action-undo" hidden>Undo</button>
             <span class="notes-count" id="notesCount" role="status" aria-live="polite" aria-atomic="true">0 notes</span>
             <span class="notes-add-status" id="notesAddStatus" role="status" aria-live="polite" aria-atomic="true"></span>
+            <span class="notes-reminder-status" id="notesReminderStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
             <span class="notes-undo-status" id="notesUndoStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
+        </div>
+        <div class="notes-reminder-banner" id="notesReminderBanner" role="region" aria-labelledby="notesReminderTitle" hidden>
+            <p class="notes-reminder-title" id="notesReminderTitle"></p>
+            <ul class="notes-reminder-items" id="notesReminderItems"></ul>
         </div>
         <p class="notes-hidden-note" id="notesHiddenNote" role="status" aria-live="polite" hidden></p>
         <div class="notes-board notes-list" id="notesBoard" aria-live="polite" aria-relevant="additions removals text" aria-label="Notes board" data-i18n-aria-label="notes-board"></div>
@@ -25,10 +30,12 @@
     <!-- #3038 — per-note sharing uses the shared collab ACL dialog. -->
     <script src="/suite/js/collab-share.js"></script>
     <script src="/suite/notes/notes.js?v=5"></script>
-    <script src="/suite/notes/modules/11_render.js?v=1"></script>
+    <script src="/suite/notes/modules/11_render.js?v=2"></script>
     <script src="/suite/notes/modules/16_placement.js?v=1"></script>
     <script src="/suite/notes/modules/10_view.js?v=1"></script>
-    <script src="/suite/notes/modules/12_actions.js?v=1"></script>
+    <script src="/suite/notes/modules/12_actions.js?v=2"></script>
+    <script src="/suite/notes/modules/14_reminders.js?v=1"></script>
+    <script src="/suite/notes/modules/14b_reminder_editor.js?v=1"></script>
     <script src="/suite/notes/modules/15_status.js?v=2"></script>
     <script src="/suite/notes/modules/17_pending.js?v=1"></script>
     <script src="/suite/notes/modules/20_arrange.js?v=3"></script>

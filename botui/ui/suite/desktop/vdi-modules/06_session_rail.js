@@ -32,6 +32,12 @@ function render() {
     var list = document.getElementById("vdi-session-list");
     var count = document.getElementById("vdi-sessions-count");
     if (!section || !list) return;
+    var active = document.activeElement;
+    var activeRow = active && list.contains(active) && active.closest("[data-session-id]");
+    var activeId = activeRow && activeRow.dataset.sessionId;
+    var activeAction = activeId && ["resume", "focus", "help", "end"].find(function (action) {
+        return active.hasAttribute("data-session-" + action);
+    });
     var query = typeof VDI.dashboardQuery === "function" ? VDI.dashboardQuery() : "";
     var runningOnly = typeof VDI.dashboardRunningOnly === "function" && VDI.dashboardRunningOnly();
     var rows = [];
@@ -46,7 +52,7 @@ function render() {
     if (count) count.textContent = String(rows.length);
     if (!rows.length) {
         list.innerHTML = sessions.size
-            ? '<div class="vdi-empty-state" role="status">' + esc(t("vdi-no-matches", "No matching desktops or sessions.")) + "</div>"
+            ? '<div class="vdi-empty-state" role="status" aria-live="polite">' + esc(t("vdi-no-matches", "No matching desktops or sessions.")) + "</div>"
             : "";
         return;
     }
@@ -73,6 +79,16 @@ function render() {
             esc(t("vdi-end-session", "End")) + '</button>' +
             '</div></div>';
     }).join("");
+    if (activeId && activeAction) {
+        var restored = Array.from(list.querySelectorAll("[data-session-id]")).find(function (row) {
+            return row.dataset.sessionId === activeId;
+        });
+        var target = restored && (
+            restored.querySelector("[data-session-" + activeAction + "]") ||
+            restored.querySelector("[data-session-resume], [data-session-focus]")
+        );
+        if (target) target.focus({ preventScroll: true });
+    }
 }
 
 document.addEventListener("click", function (event) {
@@ -101,7 +117,7 @@ document.addEventListener("click", function (event) {
     if (end) {
         event.preventDefault();
         var candidate = sessions.get(end.getAttribute("data-session-end"));
-        if (candidate) VDI.confirmEnd(candidate);
+        if (candidate) VDI.confirmEnd(candidate, end);
     }
 });
 

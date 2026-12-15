@@ -121,7 +121,7 @@ var VDI = window.VDI = window.VDI || {};
             return haystack.indexOf(query) !== -1;
         });
         if (!matches.length && CONNECTIONS.length) {
-            grid.innerHTML = '<div class="vdi-empty-state" role="status">' + esc(t("vdi-no-matches", "No matching desktops or sessions.")) + "</div>";
+            grid.innerHTML = '<div class="vdi-empty-state" role="status" aria-live="polite">' + esc(t("vdi-no-matches", "No matching desktops or sessions.")) + "</div>";
             return;
         }
         if (!CONNECTIONS.length) {
@@ -136,14 +136,18 @@ var VDI = window.VDI = window.VDI || {};
         grid.innerHTML = matches.map(function (c) {
             var host = c.host || c.target_host || "";
             var port = c.port || c.target_port || 5900;
-            var name = c.name || "Desktop";
+            var name = c.name || t("vdi-desktop", "Desktop");
+            var lastUsed = c.last_used_at ? new Date(c.last_used_at) : null;
             return (
                 '<div class="vdi-connection-card" data-id="' + esc(c.id) + '">' +
                 '<div class="card-header">' +
                 '<span class="card-icon">&#128187;</span>' +
                 '<div class="card-info">' +
                 '<div class="card-name">' + esc(name) + "</div>" +
-                '<div class="card-host">' + esc(host) + ":" + port + "</div>" +
+                '<div class="card-host">' + esc(host) + ":" + esc(port) + "</div>" +
+                (lastUsed && Number.isFinite(lastUsed.getTime())
+                    ? '<div class="card-host">' + esc(t("vdi-last-used", "Last used")) + ": " + esc(lastUsed.toLocaleString()) + "</div>"
+                    : "") +
                 "</div>" +
                 "</div>" +
                 '<div class="card-footer">' +

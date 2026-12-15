@@ -341,12 +341,9 @@ function disconnectSession(sessionId) {
     toast(t("vdi-disconnect-kept", "Session kept for resume. End it from the dashboard to release it."), "info");
 }
 
-function confirmEnd(session) {
+function confirmEnd(session, opener) {
     var region = document.getElementById("vdi-session-confirm");
-    if (!region) {
-        endSession(session.id);
-        return;
-    }
+    if (!region) return;
     region.textContent = "";
     var text = document.createElement("span");
     text.textContent = t("vdi-end-confirm", "End this session? Unsaved work inside the desktop is lost.");
@@ -366,12 +363,18 @@ function confirmEnd(session) {
     cancel.addEventListener("click", function () {
         region.classList.add("hidden");
         region.textContent = "";
+        var target = opener && opener.isConnected ? opener
+            : Array.from(document.querySelectorAll("[data-session-end]")).find(function (button) {
+                return button.dataset.sessionEnd === session.id;
+            });
+        if (!target) target = document.getElementById("vdi-session-search");
+        if (target) target.focus();
     });
     region.appendChild(text);
     region.appendChild(confirm);
     region.appendChild(cancel);
     region.classList.remove("hidden");
-    confirm.focus();
+    cancel.focus();
 }
 
 async function endSession(sessionId) {

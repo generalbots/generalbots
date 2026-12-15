@@ -63,6 +63,7 @@
     var catalog = window.GBPaletteCatalog;
     if (!catalog) return Promise.resolve(state.catalog);
     return catalog.load().then(function (data) {
+      if (data === null) return state.catalog;
       state.catalog = data;
       return data;
     });
@@ -311,6 +312,8 @@
   function runResult(idx) {
     var r = state.results[idx];
     if (!r) return;
+    var policy = window.GBPaletteCatalog;
+    if (policy && policy.canOffer && !policy.canOffer(r.appId, r.command)) return;
     closePalette();
     if (r.type === "app") {
       var app = r.app || authorizedApps().filter(function (a) { return a.id === r.appId; })[0];
@@ -427,9 +430,21 @@
     }
   });
 
-  window.addEventListener("localeChanged", function () {
+  function refreshOpenPalette() {
     if (window.GBCommandPalette.overlay) renderPalette(window.GBCommandPalette.overlay);
-  });
+  }
+  function refreshSessionCatalog() {
+    var catalog = window.GBPaletteCatalog;
+    if (catalog && catalog.invalidate) catalog.invalidate();
+    state.catalog = [];
+    refreshOpenPalette();
+    if (window.GBCommandPalette.overlay) loadCatalog().then(refreshOpenPalette);
+  }
+
+  window.addEventListener("gb:session:ready", refreshSessionCatalog);
+  window.addEventListener("gb:session:cleared", refreshSessionCatalog);
+  window.addEventListener("localeChanged", refreshOpenPalette);
+  window.addEventListener("gb-apps-catalog-loaded", refreshOpenPalette);
 
   window.GBCommandPalette.toggle = toggle;
   window.GBCommandPalette.open = openPalette;

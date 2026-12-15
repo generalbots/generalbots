@@ -51,8 +51,17 @@
     return collabLoading;
   }
 
+  function hasAppAccess(id) {
+    var manager = window.WindowManager;
+    var policy = window.__GBWindowManager;
+    var record = manager && manager.openWindows.find(function (entry) { return entry.id === id; });
+    return !!record && !record.accessPlaceholder &&
+      !(policy && policy.appAccessReason && policy.appAccessReason(record.appId || id));
+  }
+
   function openCollab(kind, id) {
     ensureCollab().then(function () {
+      if (!hasAppAccess(id)) return;
       var opts = { resourceType: "app", resourceId: id, title: appTitle(id) };
       if (kind === "comments" && window.GBCollabComments) window.GBCollabComments.open(opts);
       else if (kind === "activity" && window.GBCollabActivity) window.GBCollabActivity.open(opts);
@@ -85,7 +94,12 @@
     b.className = "gb-app-actions-item";
     b.setAttribute("role", "menuitem");
     b.textContent = t(labelKey, fallback);
-    b.addEventListener("click", function (e) { e.stopPropagation(); closeAll(); onClick(); });
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var allowed = hasAppAccess(currentId);
+      closeAll();
+      if (allowed) onClick();
+    });
     return b;
   }
 
@@ -179,7 +193,7 @@
   }
 
   function open(id, anchor) {
-    if (!id) return;
+    if (!id || !hasAppAccess(id)) return;
     var wasOpen = menu && !menu.hidden && currentId === id;
     closeAll();
     if (wasOpen) return;
@@ -205,6 +219,10 @@
       anchor.setAttribute("aria-expanded", "true");
     }
   }
+
+  document.addEventListener("gb-window-close", function (event) {
+    if (event.detail && event.detail.id === currentId) closeAll();
+  });
 
   document.addEventListener("click", function (e) {
     if (!menu || menu.hidden) return;
