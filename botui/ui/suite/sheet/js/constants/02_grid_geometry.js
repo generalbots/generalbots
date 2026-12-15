@@ -304,7 +304,9 @@
     if (typeof this.currentCacheScope === "function") {
       var scope = this.currentCacheScope();
       if (this.__cacheScope !== scope) {
-        this.resetCellCache();
+        // First request adopts the scope without discarding edits made before
+        // it; only a real scope change drops the previous sheet's cache.
+        if (this.__cacheScope !== null) this.resetCellCache();
         this.__cacheScope = scope;
       }
     }
