@@ -164,6 +164,12 @@ window.GBNotepad = window.GBNotepad || {};
         scope: userScope, note: current,
       })
       : null;
+    var exporter = window.GBNotepadExport
+      ? window.GBNotepadExport.init({
+        root: root, ta: ta, status: status, t: t, logError: logError,
+        scope: userScope, note: current,
+      })
+      : null;
 
     function resetFinder() {
       if (finder) finder.reset();
@@ -355,6 +361,7 @@ window.GBNotepad = window.GBNotepad || {};
           if (key !== "gb-user-data" && key !== "gb-local-identity") return;
           if (scopeGuard()) {
             resetFinder();
+            if (exporter) exporter.reset();
             renderList(null);
             focusEditor();
           }
