@@ -1,8 +1,17 @@
 "use strict";
 
+let driveSelectionLocation = null;
+
 async function loadFiles(path, bucket) {
     if (path !== undefined) currentPath = path;
     if (bucket !== undefined) currentBucket = bucket;
+
+    const selectionLocation = [currentBucket || "", currentPath || "", currentScope || ""].join("\u0000");
+    if (driveSelectionLocation !== selectionLocation) {
+        selectedFiles.clear();
+        if (typeof updateSelectionBar === "function") updateSelectionBar();
+        driveSelectionLocation = selectionLocation;
+    }
 
     var generation = beginDriveListingRequest();
 
