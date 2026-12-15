@@ -123,6 +123,29 @@
   if (!bucket || !path) {
     setState({ sheetId: "current", bootPromise: Promise.resolve() });
     loadFilesSidebar();
+    // #3754 — My Sheets only lists real workbook ids. A window opened from the
+    // launcher used to boot the sentinel `current`, so its first Save wrote a
+    // `current.json` that the catalogue hides and no window reopens: the
+    // workbook never appeared in My Sheets. Open a real draft (the same call
+    // "+ New" makes) and bind it before the grid boots.
+    var draftInput = q('.sheet-name-input') || q('#sheetName');
+    function stillScratch() {
+      if (!inst) return true;
+      var bound = typeof D.boundSheetId === 'function' ? D.boundSheetId(inst) : (inst.sheetId || '');
+      return !(typeof D.isRealSheetId === 'function' && D.isRealSheetId(bound));
+    }
+    setState({ bootPromise: fetch('/api/sheet/new', { method: 'GET' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (draft) {
+      // A workbook opened while this call was in flight wins over the draft.
+      if (!draft || !draft.id || !stillScratch()) return;
+      setState({ sheetId: draft.id });
+      if (draftInput && !draftInput.dataset.modified) draftInput.value = draft.name || draftInput.value;
+      if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(inst);
+    }).catch(function (error) {
+      console.error('Sheet draft open error:', error);
+    }) });
     return;
   }
 
