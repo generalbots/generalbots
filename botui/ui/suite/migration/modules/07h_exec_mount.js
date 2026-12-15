@@ -31,6 +31,8 @@
   }
 
   function renderAll() {
+    var bundle = q("[data-exec-bundle-form]");
+    if (bundle) bundle.hidden = M.state.source === "preview";
     if (M.execRender) M.execRender.render();
     if (M.execControls) M.execControls.render();
     if (M.execErrors) M.execErrors.render();
@@ -89,7 +91,58 @@
 
   /* --- wiring ---------------------------------------------------------- */
 
+  function handleBundleUpload(form) {
+    var input = form.querySelector("[data-exec-bundle-file]");
+    var status = form.querySelector("[data-exec-bundle-status]");
+    var button = form.querySelector('button[type="submit"]');
+    var file = input.files[0];
+    if (M.state.source === "preview" || button.disabled || !file) return;
+    if (file.size === 0 || file.size > 25 * 1024 * 1024) {
+      status.textContent = M.t("migration-bundle-size", "Choose a ZIP file up to 25 MiB.");
+      return;
+    }
+    var previous = M.state.jobId;
+    button.disabled = true;
+    status.textContent = M.t("migration-loading", "Reading the job from the server…");
+    var reader = new FileReader();
+    var encoded = new Promise(function (resolve, reject) {
+      reader.onload = function () { resolve(String(reader.result).split(",")[1]); };
+      reader.onerror = reader.onabort = reject;
+      reader.readAsDataURL(file);
+    });
+    encoded.then(function (bundle) {
+      if (!form.isConnected || M.state.source === "preview") return null;
+      return M.api.request("/api/migration/import", { method: "POST", body: {
+        bundle_base64: bundle, filename: file.name, resumable: true
+      } });
+    }).then(function (payload) {
+      if (!payload || !form.isConnected) return;
+      var counts = payload.dry_run && payload.dry_run.totals;
+      if (!payload.job_id || !counts) throw new Error("missing bundle review");
+      status.textContent = M.t("migration-bundle-reviewed",
+        "Plan ready. {pending} to import, {skipped} already present, {rejected} rejected.", {
+          pending: M.fmtInt(counts.new),
+          skipped: M.fmtInt(counts.duplicate),
+          rejected: M.fmtInt(counts.rejected)
+        });
+      if (M.state.jobId !== previous) return;
+      M.resumeReview.close(false);
+      M.state.jobId = payload.job_id;
+      input.value = "";
+      M.execStream.connect();
+    }).catch(function (error) {
+      status.textContent = error && error.status ? M.api.describe(error)
+        : M.t("migration-bundle-read-failed", "The ZIP could not be read.");
+    }).finally(function () { button.disabled = false; });
+  }
+
   function wire(root) {
+    var form = root.querySelector("[data-exec-bundle-form]");
+    form.hidden = M.state.source === "preview";
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      handleBundleUpload(form);
+    });
     root.addEventListener("click", function (event) {
       var target = event.target;
       var action = target.closest("[data-exec-action]");

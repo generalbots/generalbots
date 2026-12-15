@@ -11,6 +11,11 @@
   var M = namespace;
 
   var TEMPLATE = [
+    '<form class="gb-mig-card" data-exec-bundle-form>',
+    '  <label class="gb-mig-field"><span data-i18n="migration-bundle-zip">Migration ZIP bundle</span><input type="file" accept=".zip,application/zip" required data-exec-bundle-file></label>',
+    '  <button type="submit" class="gb-mig-btn" data-i18n="migration-bundle-review">Upload and review</button>',
+    '  <p class="gb-mig-note" data-exec-bundle-status role="status" aria-live="polite"></p>',
+    '</form>',
     '<div class="gb-mig-toolbar">',
     '  <div class="gb-mig-actions">',
     '    <button class="gb-mig-btn gb-mig-btn-accent" type="button" data-exec-action="start" data-i18n="migration-exec-start">Start job</button>',

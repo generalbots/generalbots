@@ -82,7 +82,7 @@
     }).catch(function (error) {
       C.busy("");
       if (jobId !== state.jobId) return false;
-      var code = error && error.code;
+      var code = error && (error.detailCode || error.code);
       if (code === "xrm_cutover_revision_changed") {
         state.cutover.impactJobId = null;
         M.status(M.t("migration-exec-review-stale",

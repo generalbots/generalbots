@@ -640,3 +640,10 @@ migration-exec-mode-run = Esecuzione — verifica in sospeso
 migration-exec-review-dry-run-stale = La mappatura o l’inventario salvato è cambiato dall’ultima simulazione.
 
 migration-rollback-impact-source = Modificato solo all’origine
+
+migration-bundle-zip = Pacchetto ZIP di migrazione
+migration-bundle-review = Carica e verifica
+migration-bundle-size = Scegli un file ZIP fino a 25 MiB.
+migration-bundle-reviewed = Piano pronto. {pending} da importare, {skipped} già presenti, {rejected} rifiutati.
+migration-bundle-read-failed = Impossibile leggere il file ZIP.
+migration-exec-state-pause-requested = Completamento dell’elemento corrente

@@ -640,3 +640,10 @@ migration-exec-mode-run = 実行 — 検証待ち
 migration-exec-review-dry-run-stale = 前回のドライラン以降に、保存済みのマッピングまたはインベントリが変更されました。
 
 migration-rollback-impact-source = 移行元でのみ変更済み
+
+migration-bundle-zip = 移行用 ZIP パッケージ
+migration-bundle-review = アップロードして確認
+migration-bundle-size = 25 MiB 以下の ZIP ファイルを選択してください。
+migration-bundle-reviewed = 計画の準備ができました。取り込み {pending} 件、既存 {skipped} 件、拒否 {rejected} 件。
+migration-bundle-read-failed = ZIP ファイルを読み込めませんでした。
+migration-exec-state-pause-requested = 現在の項目を処理中

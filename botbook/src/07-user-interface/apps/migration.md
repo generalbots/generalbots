@@ -62,10 +62,12 @@ switch in the left sidebar, then open **Migration** from the app menu.
 
 ### Pause and resume a ZIP bundle job
 
-An administrator can upload an assistant export to `POST /api/migration/import`
-with `resumable` set to `true`. The response includes the dry-run plan and a
-`job_id`. Use the same bot when opening or controlling the job. Review the plan
-before starting it from Run or `POST /api/migrations/{job_id}/start`.
+In the Run tab, choose a migration ZIP and select **Upload and review**.
+The app shows the dry-run counts and selects the new job. Review the counts
+before selecting **Start job**. An API client can use
+`POST /api/migration/import` with `resumable` set to `true`, then start the
+returned `job_id` through `POST /api/migrations/{job_id}/start`.
+Use the same bot when opening or controlling the job.
 
 Pause waits for the current item to finish. Resume Review shows confirmed,
 unresolved, untouched and skipped items with their last saved checkpoint. The

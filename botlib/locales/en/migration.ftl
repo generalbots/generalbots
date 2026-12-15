@@ -640,3 +640,10 @@ migration-exec-mode-run = Execution — verification pending
 migration-exec-review-dry-run-stale = The saved mapping or inventory has changed since the last dry run.
 
 migration-rollback-impact-source = Changed only at the source
+
+migration-bundle-zip = Migration ZIP bundle
+migration-bundle-review = Upload and review
+migration-bundle-size = Choose a ZIP file up to 25 MiB.
+migration-bundle-reviewed = Plan ready. {pending} to import, {skipped} already present, {rejected} rejected.
+migration-bundle-read-failed = The ZIP could not be read.
+migration-exec-state-pause-requested = Finishing the current item

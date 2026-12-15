@@ -101,6 +101,7 @@
           failure.status = response.status;
           failure.path = path;
           failure.detail = payload.error || payload.message || "";
+        failure.detailCode = typeof payload.code === "string" ? payload.code : "";
           throw failure;
         }
         return payload;
