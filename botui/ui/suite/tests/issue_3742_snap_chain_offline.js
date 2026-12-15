@@ -252,7 +252,7 @@ h.test("Restore returns the saved rect after a viewport resize and reflow", func
 
   resize(run, 1024, 768);
   run.manager._reflowSnappedWindows();
-  assertRect(styleRect(run), { left: 687, top: 4, width: 333, height: 760 }, "reflowed right third");
+  assertRect(styleRect(run), { left: 660, top: 4, width: 360, height: 760 }, "reflowed right third");
   eq(run.obj.floatingState.left, "110px", "reflow must not overwrite the snapshot");
 
   run.manager.restoreWindow("docs");
@@ -261,6 +261,22 @@ h.test("Restore returns the saved rect after a viewport resize and reflow", func
   eq(run.el.style.width, "800px", "restored width after resize");
   eq(run.el.style.height, "640px", "restored height after resize");
   eq(run.el.style.borderRadius, "12px", "restored radius after resize");
+});
+
+h.test("a phone sheet keeps the snap fraction and restores the original desktop radius", function () {
+  var run = scenario(1440, 900);
+  run.manager.snapWindow("docs", "third-right");
+  resize(run, 390, 844);
+  run.manager._clampWindowIntoView("docs");
+  run.manager._reflowSnappedWindows();
+  eq(run.el.classList.contains("gb-window-sheet"), true, "phone sheet remains active");
+  eq(run.obj.floatingState.width, "800px", "sheet preserves floating snapshot");
+  run.manager.restoreWindow("docs");
+  eq(run.el.classList.contains("gb-window-sheet"), true, "Restore keeps the phone sheet");
+  resize(run, 1440, 900);
+  run.manager._clampWindowIntoView("docs");
+  assertRect(styleRect(run), { left: 110, top: 70, width: 800, height: 640 }, "desktop restore");
+  eq(run.el.style.borderRadius, "12px", "normal radius");
 });
 
 h.test("the shipped clamp keeps a snapped rect authoritative and recovers a stale one", function () {
@@ -284,7 +300,7 @@ h.test("the shipped clamp keeps a snapped rect authoritative and recovers a stal
   eq(run.obj.snapLayout, "third-right", "the stale snap still records its layout");
 
   run.manager._reflowSnappedWindows();
-  assertRect(styleRect(run), { left: 687, top: 4, width: 333, height: 760 }, "reflow after clamp");
+  assertRect(styleRect(run), { left: 660, top: 4, width: 360, height: 760 }, "reflow after clamp");
   eq(run.el.style.maxHeight, "", "reflow drops the clamp height cap");
   eq(run.el.style.maxWidth, "", "reflow drops the clamp width cap");
 

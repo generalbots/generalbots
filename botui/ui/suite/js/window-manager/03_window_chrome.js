@@ -106,37 +106,35 @@
     const ws = typeof this.getWorkspace === "function" ? this.getWorkspace() : null;
     const wsRect = ws && typeof ws.getBoundingClientRect === "function"
       ? ws.getBoundingClientRect() : null;
-    let left = 0, top = 0, width = vw, height = Math.max(120, vh - margin * 2);
+    let left = 0, top = 0, right = vw, bottom = offsetTop + vh;
     if (wsRect && wsRect.width > 0 && wsRect.height > 0) {
-      // #3661 — clamp to the workspace padding box (border/scrollbar inset),
-      // intersected with the visible viewport, never to the wider viewport.
       left = wsRect.left + (ws.clientLeft || 0);
       top = wsRect.top + (ws.clientTop || 0);
-      const innerW = ws.clientWidth || wsRect.width;
-      const innerH = ws.clientHeight || wsRect.height;
-      const right = Math.min(left + innerW, vw);
-      const bottom = Math.min(top + innerH, offsetTop + vh);
-      if (right - left > 0) width = right - left;
-      if (bottom - top > 0) height = Math.max(120, bottom - top - margin * 2);
+      right = Math.min(left + (ws.clientWidth || wsRect.width), vw);
+      bottom = Math.min(top + (ws.clientHeight || wsRect.height), bottom);
     }
     const taskbar = document.getElementById("taskbar")
       || (typeof document.querySelector === "function" ? document.querySelector(".toolbar-v15") : null);
-    if (taskbar && typeof taskbar.getBoundingClientRect === "function") {
-      const tb = taskbar.getBoundingClientRect();
-      if (tb.top > 0 && tb.top < offsetTop + vh) {
-        const usable = tb.top - margin - top - margin;
-        if (usable < height) height = Math.max(120, usable);
-      }
-    }
+    const tb = taskbar && taskbar.getBoundingClientRect && taskbar.getBoundingClientRect();
+    if (tb && tb.top > 0) bottom = Math.min(bottom, tb.top);
+
+    const visibleTop = Math.max(top, offsetTop);
+    const visibleLeft = Math.max(0, left);
+    const width = Math.max(0, right - left);
+    const height = Math.max(120, bottom - visibleTop - margin * 2);
     return {
-      margin, offsetTop, width, height,
-      top: margin, bottom: margin + height,
-      workspaceRect: wsRect,
+      margin, offsetTop, width, height, top: margin, bottom: margin + height, workspaceRect: wsRect,
+      snapBounds: {
+        left: visibleLeft - left, top: visibleTop - top,
+        width: Math.max(0, right - visibleLeft), height: Math.max(0, bottom - visibleTop),
+        originLeft: left, originTop: top,
+      },
     };
   },
 
+  _clearDesktopWindowBounds(el) { desktopBounds.delete(el); },
+
   _isSheetMode() {
-    // Match compact layout when a desktop browser is resized with a mouse.
     return window.innerWidth < 768;
   },
 
@@ -144,14 +142,10 @@
     const win = document.getElementById(`window-${id}`);
     if (!win) return;
     if (typeof this._syncResizeGrip === "function") this._syncResizeGrip(win);
-    // #3661 — only the maximized window itself owns the workspace; the old
-    // global body flag skipped clamping for every window (size clamped, position not).
     if (win.classList.contains("window-maximized-target")) return;
     const b = this._viewportBounds();
 
     if (this._isSheetMode()) {
-      // Do not let the temporary phone width overwrite a desktop window's
-      // CSS sizing or the user's last drag/resize coordinates.
       if (!desktopBounds.has(win)) {
         const { left, top, width, height } = win.style;
         desktopBounds.set(win, { left, top, width, height });
@@ -175,7 +169,6 @@
     win.style.maxWidth = "";
     win.style.maxHeight = "";
 
-    // READ PHASE —
     const rect = win.getBoundingClientRect();
     const curTop = parseFloat(win.style.top || "0") || 0;
     const curLeft = parseFloat(win.style.left || "0") || 0;
@@ -202,7 +195,6 @@
     const left = targetLeft;
     const top = targetTop;
 
-    // WRITE PHASE
     if (clampH !== null) {
       win.style.height = `${clampH}px`;
       win.style.maxHeight = `${clampH}px`;
@@ -241,7 +233,7 @@
 
   _glassHeader(id, title, opts) {
     const fullscreen = opts && opts.noMaximize !== true
-      ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
+      ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
       : "";
     const safeTitle = escapeText(title);
     return `<div class="window-header-glass">
@@ -264,7 +256,7 @@
   _legacyHeader(id, title, opts) {
     const safeTitle = escapeText(title);
     const fullscreen = opts && opts.noMaximize !== true
-      ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
+      ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
       : "";
     return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${this._chatButton(id)}${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
   },

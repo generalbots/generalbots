@@ -128,6 +128,13 @@
   max-height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - 24px);
 }
 
+/* Snap Assist computes the border box against the usable workspace. */
+.gb-window-snapped:not(.gb-window-sheet, .window-maximized-target, .window-fullscreen-active) {
+  box-sizing: border-box;
+  max-width: none;
+  max-height: none;
+}
+
 /* VB6/Delphi-style floating tool windows: slim titlebar, no status bar
    (the status bar is omitted in JS) and a smaller footprint — half the
    height of a normal app window so they float beside the main app. */
@@ -216,14 +223,20 @@
    generic 1000×500 default window. Keys keep a natural size and the window
    floats beside real work instead of dominating the desktop. */
 #window-calculator {
-  width: 380px !important;
-  height: 560px !important;
   min-width: 340px;
 }
 
+#window-calculator:not(.gb-window-snapped) {
+  width: 380px !important;
+  height: 560px !important;
+}
+
 #window-vibe {
-  width: 1000px !important;
   min-width: 860px;
+}
+
+#window-vibe:not(.gb-window-snapped) {
+  width: 1000px !important;
 }
 
 #window-vibe-metrics {

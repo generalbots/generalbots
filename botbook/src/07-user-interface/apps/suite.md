@@ -58,6 +58,12 @@ The desktop is a window manager over a persistent app rail:
 - **Maximized windows** use `position: fixed` and fill the viewport above the
   taskbar, covering the app rail; the taskbar stays reachable to restore or
   switch windows.
+- **Snap Assist** arranges desktop windows inside the workspace above the
+  taskbar. Hover over the window’s Fullscreen control, or focus it and press
+  Shift+F10, to choose a layout. Alt+Left and Alt+Right apply halves.
+  Alt+Shift+Left and Alt+Shift+Right apply thirds. Dragging a title bar to a
+  workspace edge previews a half or corner layout. Choose **Restore floating
+  window** in the picker to recover the original position and size.
 - **One scrollbar per window** — the window frame clips (`overflow: hidden`)
   and only `.window-body`/the app's own list scrolls.
 - **Session lifetime** — suite sessions last seven days by default (sliding

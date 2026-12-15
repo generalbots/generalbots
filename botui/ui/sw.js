@@ -1,4 +1,4 @@
-var CACHE = "gb-desktop-shell-v50";
+var CACHE = "gb-desktop-shell-v51";
 var CORE = [
   "/suite/desktop.html",
   "/suite/desktop-inline/01_boot_flags.js",
@@ -21,7 +21,10 @@ var CORE = [
   "/suite/js/window-manager/02_class_core.js?v=132",
   "/suite/js/window-manager/03_window_chrome.js?v=134",
   "/suite/js/window-manager/03b_snap_geometry.js?v=2",
-  "/suite/js/window-manager/04_window_state.js?v=131",
+  "/suite/js/snap-assist.js?v=2",
+  "/suite/js/multitasking.css?v=3",
+  "/suite/css/desktop/windows-partials/01_root.css",
+  "/suite/js/window-manager/04_window_state.js?v=132",
   "/suite/js/window-manager/05_start_menu.js?v=131",
   "/suite/js/window-manager/06_deeplinks.js?v=132",
   "/suite/js/window-manager/07_status_a_core.js?v=133",
@@ -41,7 +44,7 @@ var CORE = [
   "/suite/css/config-colors.css",
   "/suite/css/app-identity.css?v=1",
   "/suite/css/desktop/widgets.css?v=1",
-  "/suite/css/desktop/windows.css?v=15",
+  "/suite/css/desktop/windows.css?v=16",
   "/suite/css/desktop/taskbar.css?v=4",
   "/suite/css/desktop/sidebar.css?v=5",
   "/suite/css/desktop/start-menu.css?v=1",

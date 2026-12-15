@@ -333,16 +333,14 @@
     if (obj.isMinimized) this.toggleMinimize(id);
     if (obj.isMaximized) this.toggleMaximize(id);
     if (obj.snapLayout) {
-      // #3742 — `floatingState` is the snapshot taken before the *first*
-      // snap. It is never overwritten by later snaps, so Restore returns the
-      // user's floating rectangle (and radius), not the snapped one.
       const el = document.getElementById(`window-${id}`);
-      if (el && obj.floatingState && typeof this._restoreFloatingState === "function") {
+      if (el && this._snapModeAvailable() && !el.classList.contains("gb-window-sheet")) {
         this._restoreFloatingState(el, obj.floatingState);
+        obj.floatingState = null;
+      } else {
+        obj.restoreSnapOnDesktop = true;
       }
       obj.snapLayout = null;
-      obj.floatingState = null;
-    }
     // #3661 — a restored rectangle was clamped for the viewport it was saved
     // in. After a shrink (or a wider display) it can exceed the usable
     // workspace, so the restore always ends with the workspace clamp.
@@ -354,33 +352,22 @@
     this.focus(id);
   },
 
-  snapWindow(id, layout) {
+  snapWindow(id, layout, dragFloating) {
     const obj = this.openWindows.find((w) => w.id === id);
-    if (!obj) return;
     const el = document.getElementById(`window-${id}`);
-    if (!el) return;
-    if (typeof this.resolveSnapRect !== "function") return;
-    const rect = this.resolveSnapRect(layout);
-    if (!rect) return;
+    if (!this.canSnapWindow(obj, el)) return false;
+    const rect = this.resolveSnapRect(layout, id);
+    if (!rect) return false;
     if (obj.isMaximized) this.toggleMaximize(id);
-    // Snapshot the floating rectangle before the first mutation only. A second
-    // snap must not capture the already-snapped geometry (that made Restore
-    // keep the snapped rectangle).
-    if (!obj.snapLayout || !obj.floatingState) {
-      obj.floatingState = this._readFloatingState(el);
-    }
-    this._applySnapRect(el, rect);
-    obj.isMaximized = false;
-    obj.snapLayout = layout;
-    // #3661 — a snap is workspace-relative too: finish with the workspace
-    // clamp so the snapped rectangle never exceeds its right/bottom edge.
-    if (typeof this._clampWindowIntoView === "function") {
+    if (obj.restoreSnapOnDesktop || el.classList.contains("gb-window-sheet")) {
       this._clampWindowIntoView(id);
     }
-    if (typeof this._syncWindowWidthState === "function") {
-      this._syncWindowWidthState(id);
-    }
+    if (!obj.floatingState) obj.floatingState = dragFloating || this._readFloatingState(el);
+    this._applySnapRect(el, rect);
+    obj.snapLayout = layout;
+    this._syncWindowWidthState(id);
     this.focus(id);
+    return true;
   },
   });
 })(window);

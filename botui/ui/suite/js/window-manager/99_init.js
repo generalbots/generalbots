@@ -47,7 +47,7 @@ if (document.readyState === "loading") {
     if (typeof wm._reflowSnappedWindows === "function") wm._reflowSnappedWindows();
     wm.openWindows.forEach(function (w) {
       if (!w || !w.id) return;
-      if (w.snapLayout && !(wm._isSheetMode && wm._isSheetMode())) return;
+      if (w.snapLayout && wm._snapModeAvailable() && wm.resolveSnapRect(w.snapLayout, w.id)) return;
       if (wm.isFullscreen && wm.isFullscreen(w.id)) return;
       if (typeof wm._clampWindowIntoView === "function") wm._clampWindowIntoView(w.id);
     });

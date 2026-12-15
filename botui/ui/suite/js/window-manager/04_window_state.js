@@ -128,6 +128,7 @@
     if (obj.isMinimized) {
       el.style.display = "flex";
       obj.isMinimized = false;
+      if (obj.snapLayout) this._reflowSnappedWindows?.();
       this.focus(id);
     } else {
       el.style.display = "none";
@@ -149,7 +150,7 @@
       el.style.height = obj.previousState.height;
       el.style.top = obj.previousState.top;
       el.style.left = obj.previousState.left;
-      el.style.borderRadius = "";
+      el.style.borderRadius = obj.previousState.borderRadius || "";
       el.classList.remove("window-maximized-target");
       obj.isMaximized = false;
       const anyMaximized = this.openWindows.some((w) => w.isMaximized);
@@ -161,7 +162,7 @@
         this._clampWindowIntoView(id);
       }
     } else {
-      obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left };
+      obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left, borderRadius: el.style.borderRadius };
       el.style.width = "100%";
       el.style.height = "100%";
       el.style.top = "0";
@@ -242,7 +243,7 @@
     const header = el.querySelector(".window-header-glass") || el.querySelector(".window-header");
     if (!header) return;
     let dragging = false, pointerId = null, startX = 0, startY = 0;
-    let initialLeft = 0, initialTop = 0, moved = false, previousUserSelect = "";
+    let initialLeft = 0, initialTop = 0, moved = false, previousUserSelect = "", dragFloating;
 
     const endDrag = () => {
       if (!dragging) return;
@@ -264,11 +265,12 @@
       if (e.target.closest(".window-dot") || e.target.closest("button") || e.target.closest(".window-resize-grip")) return;
       const id = el.id.replace("window-", "");
       this.focus(id);
-      if (this._isSheetMode()) return;
+      if (this._isSheetMode() || (this._isCompactLayout && this._isCompactLayout())) return;
       if (this.isFullscreen && this.isFullscreen(id)) return;
       const wd = this.openWindows.find((w) => w.id === id);
       if (wd && wd.isMaximized && !wd.noMaximize) this.toggleMaximize(id);
       dragging = true;
+      dragFloating = null;
       moved = false;
       pointerId = e.pointerId;
       startX = e.clientX;
@@ -285,17 +287,35 @@
 
     const onMove = (e) => {
       if (!dragging || e.pointerId !== pointerId) return;
-      if (this._isSheetMode()) { endDrag(); return; }
+      if (this._isSheetMode() || (this._isCompactLayout && this._isCompactLayout())) {
+        endDrag();
+        window.GBSnapAssist?.finishDrag(el.id.replace("window-", ""));
+        return;
+      }
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+      if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+        moved = true;
+        const id = el.id.replace("window-", "");
+        const wd = this.openWindows.find((w) => w.id === id);
+        if (wd && wd.snapLayout) {
+          dragFloating = wd.floatingState;
+          this.restoreWindow(id);
+          initialLeft = parseFloat(el.style.left) || 0;
+          initialTop = parseFloat(el.style.top) || 0;
+        }
+      }
+      if (!moved) return;
       el.style.left = `${Math.max(-200, initialLeft + dx)}px`;
       el.style.top = `${Math.max(0, initialTop + dy)}px`;
+      window.GBSnapAssist?.previewDrag(el.id.replace("window-", ""), e.clientX, e.clientY);
     };
 
     const onUp = (e) => {
       if (e && pointerId != null && e.pointerId !== pointerId) return;
+      const drop = moved && e && e.type === "pointerup" ? e : null;
       endDrag();
+      window.GBSnapAssist?.finishDrag(el.id.replace("window-", ""), drop, dragFloating);
     };
 
     header.style.touchAction = "none";
@@ -407,7 +427,7 @@
     });
 
     grip.addEventListener("keydown", (e) => {
-      if (!canResize()) return;
+      if (e.altKey || !canResize()) return;
       const step = e.shiftKey ? 48 : 16;
       const delta = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] }[e.key];
       if (!delta) return;

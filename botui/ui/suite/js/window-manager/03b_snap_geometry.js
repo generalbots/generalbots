@@ -27,8 +27,8 @@
   };
 
   // The intentional gutter between two adjacent snapped windows. The outer
-  // edge uses the same inset, so the rectangles never overlap and the only
-  // space between neighbours is `2 * SNAP_GUTTER`.
+  // edge uses the same inset. Adjacent slots that fit their minimum sizes
+  // have exactly `2 * SNAP_GUTTER` between them.
   var SNAP_GUTTER = 4;
 
   WM.SNAP_LAYOUTS = SNAP_LAYOUTS;
@@ -43,31 +43,55 @@
     },
 
     _snapUsableBounds() {
-      // #3661/#3742 — resolve against the desktop workspace, not `innerWidth`
-      // and not the wider viewport. `_viewportBounds` already excludes the
-      // taskbar and the workspace margins.
-      var b = typeof this._viewportBounds === "function" ? this._viewportBounds() : null;
-      var width = b && b.width > 0 ? b.width : Math.max(1, window.innerWidth || 1);
-      var height = b && b.height > 0 ? b.height : Math.max(1, window.innerHeight || 1);
-      // #3742 — `_viewportBounds().height` already excludes the 8px workspace
-      // margin on both vertical edges, while its `width` does not. Recover the
-      // full height: the 4px snap gutter must be the only inset on every outer
-      // edge, otherwise a full-height snap kept 4px at the top but 20px at the
-      // bottom and lost 16px of height against the reported rectangle.
-      if (b && b.height > 0 && b.margin > 0) height += b.margin * 2;
-      return { left: 0, top: 0, width: width, height: height };
+      var b = this._viewportBounds();
+      return b.snapBounds;
     },
 
-    resolveSnapRect(layout) {
-      var l = SNAP_LAYOUTS[layout];
-      if (!l) return null;
+    _snapModeAvailable() {
+      return !(this._isSheetMode && this._isSheetMode()) &&
+        !(this._isCompactLayout && this._isCompactLayout());
+    },
+
+    canSnapWindow(obj, el) {
+      return this._snapModeAvailable() && !!obj && !!el &&
+        !obj.isMinimized && !obj.noMaximize && !obj.isFullscreen && !obj.tool &&
+        !(this.isFullscreen && this.isFullscreen(obj.id)) &&
+        !el.classList.contains("window-popup") &&
+        !el.classList.contains("window-settings-modal");
+    },
+
+    resolveSnapRect(layout, id) {
+      var preset = this.snapLayout(layout);
+      if (!preset) return null;
       var bounds = this._snapUsableBounds();
       var g = SNAP_GUTTER;
+      var el = id && document.getElementById("window-" + id);
+      var app = id && (this._windowAppId ? this._windowAppId(id) : id);
+      var minimums = WM.LAYOUT_LIMITS && WM.LAYOUT_LIMITS.appMinimums;
+      var minimum = (minimums && minimums[app]) || {};
+      var style = el && window.getComputedStyle && window.getComputedStyle(el);
+      var minWidth = Math.ceil(Math.max(320, minimum.width || 0, parseFloat(style && style.minWidth) || 0));
+      var minHeight = Math.ceil(Math.max(240, minimum.height || 0, parseFloat(style && style.minHeight) || 0));
+      var width = Math.floor(bounds.width);
+      var height = Math.floor(bounds.height);
+      if (width - 2 * g < minWidth || height - 2 * g < minHeight) return null;
+
+      // Round shared edges once so adjacent presets keep the same gutter
+      // on odd-sized workspaces. If a slot is too small, grow inward.
+      var x1 = Math.round(preset.x * width) + g;
+      var y1 = Math.round(preset.y * height) + g;
+      var x2 = Math.round((preset.x + preset.w) * width) - g;
+      var y2 = Math.round((preset.y + preset.h) * height) - g;
+      var w = Math.max(minWidth, x2 - x1);
+      var h = Math.max(minHeight, y2 - y1);
+      if (layout === "third-right" && w >= width - Math.round(width / 3) - 2 * g) {
+        return null;
+      }
       return {
-        left: Math.round(l.x * bounds.width) + g,
-        top: Math.round(l.y * bounds.height) + g,
-        width: Math.round(l.w * bounds.width) - g * 2,
-        height: Math.round(l.h * bounds.height) - g * 2,
+        left: bounds.left + (preset.x > 0 ? x2 - w : x1),
+        top: bounds.top + (preset.y > 0 ? y2 - h : y1),
+        width: w,
+        height: h,
       };
     },
 
@@ -83,11 +107,13 @@
 
     _applySnapRect(el, rect) {
       if (!el || !rect) return;
+      this._clearDesktopWindowBounds?.(el);
       el.style.left = rect.left + "px";
       el.style.top = rect.top + "px";
       el.style.width = rect.width + "px";
       el.style.height = rect.height + "px";
       el.style.borderRadius = "0";
+      el.classList.add("gb-window-snapped");
       // #3742 — a clamp on a stale snap may have capped the box; the resolved
       // rectangle is authoritative, or a later widen keeps the old cap.
       el.style.maxWidth = "";
@@ -95,7 +121,10 @@
     },
 
     _restoreFloatingState(el, saved) {
-      if (!el || !saved) return;
+      if (!el) return;
+      this._clearDesktopWindowBounds?.(el);
+      el.classList.remove("gb-window-snapped");
+      if (!saved) { el.style.borderRadius = ""; return; }
       el.style.left = saved.left;
       el.style.top = saved.top;
       el.style.width = saved.width;
@@ -107,40 +136,37 @@
     },
 
     _reflowSnappedWindows() {
-      if (!Array.isArray(this.openWindows)) return;
-      var self = this;
-      this.openWindows.forEach(function (obj) {
-        if (!obj || !obj.snapLayout || obj.isMaximized || obj.isMinimized) return;
-        // #3741 — a parked compact window keeps the sheet rect until the split
-        // returns; reflowing the snap now would reveal it behind the active app.
-        if (self._compactLayout && self._compactLayout.ids.indexOf(obj.id) !== -1) return;
+      if (!this._snapModeAvailable()) return;
+      this.openWindows.forEach((obj) => {
+        if (!obj.snapLayout || obj.isMaximized || obj.isMinimized || obj.isFullscreen) return;
         var el = document.getElementById("window-" + obj.id);
-        if (!el) return;
-        var rect = self.resolveSnapRect(obj.snapLayout);
-        if (rect) self._applySnapRect(el, rect);
-        if (typeof self._syncWindowWidthState === "function") {
-          self._syncWindowWidthState(obj.id);
+        if (el && el.classList.contains("gb-window-sheet") && clampWindowIntoView) {
+          clampWindowIntoView.call(this, obj.id);
+        }
+        var rect = this.resolveSnapRect(obj.snapLayout, obj.id);
+        if (el && rect) {
+          this._applySnapRect(el, rect);
+          this._syncWindowWidthState(obj.id);
         }
       });
     },
   });
 
-  // #3742 — keep a snapped rectangle authoritative. The generic clamp would
-  // shrink it against the inner margins and reopen a gutter on every resize.
-  // Wrap instead of editing 03_window_chrome.js so the compact/sheet work
-  // stays independent; the sheet path still runs at phone width.
   var clampWindowIntoView = WindowManager.prototype._clampWindowIntoView;
   if (typeof clampWindowIntoView === "function") {
     WM.defineMethods(WindowManager.prototype, {
       _clampWindowIntoView(id) {
-        if (typeof this._isSheetMode === "function" && !this._isSheetMode()) {
-          var wd = Array.isArray(this.openWindows)
-            ? this.openWindows.find(function (w) { return w && w.id === id && w.snapLayout; })
-            : null;
-          // #3661 — the snap stays authoritative only while it is inside the
-          // workspace. A stale/viewport-sized snap still gets the real clamp.
-          if (wd && this._snapInsideWorkspace(id)) {
-            if (typeof this._syncWindowWidthState === "function") this._syncWindowWidthState(id);
+        var obj = this.openWindows.find((w) => w.id === id);
+        var el = document.getElementById("window-" + id);
+        if (obj && el && this._snapModeAvailable()) {
+          if (obj.restoreSnapOnDesktop) {
+            clampWindowIntoView.call(this, id);
+            this._restoreFloatingState(el, obj.floatingState);
+            obj.restoreSnapOnDesktop = false;
+            obj.floatingState = null;
+          } else if (obj.snapLayout && !obj.isMaximized &&
+              !el.classList.contains("gb-window-sheet") && this._snapInsideWorkspace(id)) {
+            this._syncWindowWidthState(id);
             return;
           }
         }

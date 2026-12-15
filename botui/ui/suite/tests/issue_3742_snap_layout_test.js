@@ -46,23 +46,10 @@ function makeContext(width, height) {
   manager.__width = width;
   manager.__height = height;
   manager._viewportBounds = function () {
-    // Faithful to 03_window_chrome.js: `height` is the usable height, i.e. the
-    // viewport minus the 8px workspace margin on both vertical edges (`width`
-    // is not reduced). `_snapUsableBounds` adds that margin back so a full
-    // height snap keeps its 4px inset top and bottom.
-    var margin = 8;
-    var height = Math.max(120, this.__height - margin * 2);
-    return {
-      margin: margin,
-      width: this.__width,
-      height: height,
-      top: margin,
-      bottom: margin + height,
-      workspaceRect: {
-        left: 0, top: 0, right: this.__width, bottom: this.__height,
-        width: this.__width, height: this.__height,
-      },
-    };
+    return { snapBounds: {
+      left: 0, top: 0, originLeft: 0, originTop: 0,
+      width: this.__width, height: this.__height,
+    } };
   };
   manager._syncWindowWidthState = function () {};
   manager._ensureWindowStyles = function () {};
@@ -267,33 +254,95 @@ test("Restore returns the saved rectangle after a viewport resize", function () 
   eq(el.style.borderRadius, "12px", "restored radius after resize");
 });
 
-test("keyboard presets dispatch distinct layouts through snap-assist", function () {
+test("each named preset applies its resolved rect and restores the floating style", function () {
+  var ctx = makeContext(1440, 900);
+  var el = addWindow(ctx, "docs", FLOATING);
+  Object.keys(ctx.layouts).forEach(function (layout) {
+    var rect = ctx.manager.resolveSnapRect(layout, "docs");
+    assert(ctx.manager.snapWindow("docs", layout), layout + " applies");
+    Object.keys(rect).forEach(function (key) {
+      eq(num(el.style[key]), rect[key], layout + " " + key);
+    });
+    ctx.manager.restoreWindow("docs");
+    Object.keys(FLOATING).forEach(function (key) {
+      eq(el.style[key], FLOATING[key], layout + " restores " + key);
+    });
+  });
+});
+
+test("every shortcut applies its preset and stays inactive at phone width", function () {
   var ctx = makeContext(1440, 900);
   var el = addWindow(ctx, "docs", FLOATING);
   ctx.manager.activeWindowId = "docs";
   load("js/snap-assist.js", ctx.sandbox);
   ctx.sandbox.context.GBSnapAssist.init();
+  ctx.manager._isSheetMode = function () { return this.__width < 768; };
 
   var listeners = ctx.doc._listeners.keydown || [];
   assert(listeners.length > 0, "snap-assist registers a keydown listener");
   function press(key, shiftKey) {
+    var prevented = false;
     var event = {
       altKey: true, ctrlKey: false, metaKey: false, shiftKey: shiftKey, key: key,
-      preventDefault: function () {},
+      preventDefault: function () { prevented = true; },
     };
     listeners.forEach(function (handler) { handler(event); });
+    return prevented;
   }
-  press("ArrowRight", true);
-  eq(ctx.manager.openWindows[0].snapLayout, "third-right", "Alt+Shift+Right => right third");
-  eq(num(el.style.left), 964, "right third geometry");
+  [
+    ["ArrowLeft", false, "left"], ["ArrowRight", false, "right"],
+    ["ArrowUp", false, "full"], ["ArrowDown", false, "bottom"],
+    ["ArrowLeft", true, "third-left"], ["ArrowRight", true, "third-right"],
+    ["ArrowUp", true, "top"], ["ArrowDown", true, "bottom"],
+  ].forEach(function (shortcut) {
+    var layout = shortcut[2];
+    assert(press(shortcut[0], shortcut[1]), layout + " handles shortcut");
+    eq(ctx.manager.openWindows[0].snapLayout, layout, "shortcut preset");
+    var rect = ctx.manager.resolveSnapRect(layout, "docs");
+    Object.keys(rect).forEach(function (key) {
+      eq(num(el.style[key]), rect[key], layout + " " + key);
+    });
+  });
+  ctx.manager.restoreWindow("docs");
+  Object.keys(FLOATING).forEach(function (key) {
+    eq(el.style[key], FLOATING[key], "shortcut restore " + key);
+  });
+  ctx.manager.__width = 390;
+  assert(!press("ArrowRight", true), "phone leaves the shortcut unhandled");
+  assert(!ctx.manager.snapWindow("docs", "two-thirds"), "phone rejects direct snap commands");
+  eq(ctx.manager.openWindows[0].snapLayout, null, "phone never enters a snap");
+});
 
-  press("ArrowLeft", true);
-  eq(ctx.manager.openWindows[0].snapLayout, "third-left", "Alt+Shift+Left => left third");
-  eq(num(el.style.left), 4, "left third geometry");
+test("odd workspace dimensions still leave exactly one gutter between halves", function () {
+  var ctx = makeContext(1441, 901);
+  var left = ctx.manager.resolveSnapRect("left");
+  var right = ctx.manager.resolveSnapRect("right");
+  var top = ctx.manager.resolveSnapRect("top");
+  var bottom = ctx.manager.resolveSnapRect("bottom");
+  eq(right.left - left.left - left.width, 8, "horizontal gutter");
+  eq(bottom.top - top.top - top.height, 8, "vertical gutter");
+  eq(right.left + right.width, 1437, "right inset");
+  eq(bottom.top + bottom.height, 897, "bottom inset");
+});
 
-  press("ArrowRight", false);
-  eq(ctx.manager.openWindows[0].snapLayout, "right", "Alt+Right => right half");
-  eq(num(el.style.left), 724, "right half geometry");
+test("edge drag previews the same border box it applies in an offset workspace", function () {
+  var ctx = makeContext(1440, 900);
+  var el = addWindow(ctx, "docs", FLOATING);
+  ctx.manager._viewportBounds = function () {
+    return { snapBounds: { left: 0, top: 0, width: 1300, height: 830, originLeft: 32, originTop: 20 } };
+  };
+  load("js/snap-assist.js", ctx.sandbox);
+  var snap = ctx.sandbox.context.GBSnapAssist;
+  snap.previewDrag("docs", 1328, 100);
+  var ghost = ctx.doc.body.querySelector(".gb-snap-ghost");
+  assert(ghost, "drag displays a ghost");
+  var preview = { left: num(ghost.style.left) - 32, top: num(ghost.style.top) - 20,
+    width: num(ghost.style.width), height: num(ghost.style.height) };
+  snap.finishDrag("docs", { clientX: 1328, clientY: 100 });
+  Object.keys(preview).forEach(function (key) {
+    eq(num(el.style[key]), preview[key], "ghost matches dropped " + key);
+  });
+  eq(ctx.manager.openWindows[0].snapLayout, "right", "drop uses the workspace right edge");
 });
 
 test("snap-assist no longer remaps two-thirds to right third", function () {
