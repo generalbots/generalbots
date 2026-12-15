@@ -12,6 +12,21 @@ function csvCell(v) {
     if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
     return '"' + s.replace(/"/g,'""') + '"';
 }
+function parseCsvLine(line) {
+    const cells = [];
+    let value = '', quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (quoted && line[i + 1] === '"') { value += '"'; i += 1; }
+            else { quoted = !quoted; }
+        } else if (ch === ',' && !quoted) {
+            cells.push(value.trim()); value = '';
+        } else value += ch;
+    }
+    cells.push(value.trim());
+    return cells;
+}
 let allLists = [];
 let currentFilter = 'all';
 let currentSearch = '';
@@ -273,7 +288,7 @@ function processImport() {
         const lines = e.target.result.split('\n').filter(l => l.trim());
         var added = 0, failed = 0;
         for (let i = 1; i < lines.length; i++) {
-            const cols = lines[i].split(',').map(c => c.replace(/"/g, '').trim());
+            const cols = parseCsvLine(lines[i]);
             if (cols[0]) {
                 try {
                     const resp = await fetch('/api/xrm/lists/' + listId + '/members', {
