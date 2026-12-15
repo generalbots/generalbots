@@ -39,8 +39,11 @@ choice survives a reload and applies to every suite page of that browser.
 ### Finding a setting and previewing appearance
 
 The sidebar carries a **Find a setting** field (`/` or `Ctrl/Cmd+K`). It
-searches section names, card headings, control labels and select options, then
-jumps to the match and highlights the control.
+searches section names, card and group headings, control labels, descriptions
+and select options. Each result names the control Enter will focus — a nested
+toggle in a grouped card shows its own title, never the card heading — and
+describes that control's effect, with the section and group as supporting
+context. Enter jumps to the match and highlights the control.
 
 Theme, text size and compact density preview in place. While any of them differ
 from the values in effect when the section opened, a sticky footer shows the
