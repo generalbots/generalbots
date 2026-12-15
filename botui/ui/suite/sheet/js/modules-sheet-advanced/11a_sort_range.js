@@ -260,17 +260,30 @@
       a.end_row === b.end_row && a.end_col === b.end_col;
   }
 
+  // Returns the row a selection may legitimately anchor the sort on, or null
+  // when it is not a real record anchor for the sorted column.
+  function selectionAnchorRow(selectionRange, sortCol) {
+    if (!selectionRange) return null;
+    if (sortCol < selectionRange.start_col || sortCol > selectionRange.end_col) return null;
+    const confined = selectionRange.start_col === sortCol && selectionRange.end_col === sortCol;
+    const row = selectionRange.start_row;
+    if (confined) return row;
+    const table = tableForCell(row, sortCol);
+    const filter = filterBodyForCell(row, sortCol);
+    return (table || filter) ? row : null;
+  }
+
   function resolveSortRange(sortCol) {
     const sel = selection();
     const selectionRange = normalizedSelection(sel);
-    // A selection in another table (or another column) must not move the
-    // anchor away from the column being sorted (#3743): only a selection that
-    // spans the sort column describes where that column's records start.
-    // Otherwise a sort handle on a table would silently do nothing while a
-    // far-away block is selected.
-    const selectionSpansSortCol = !!selectionRange &&
-      sortCol >= selectionRange.start_col && sortCol <= selectionRange.end_col;
-    const anchorRow = selectionSpansSortCol ? selectionRange.start_row : firstDataRow(sortCol);
+    // #3743 — a selection only anchors the sort when it names a record region:
+    // either a declared table/AutoFilter that contains the sort column, or a
+    // selection confined to that column (the deliberate "start here" case). A
+    // whole-row or multi-column selection elsewhere (another block, a stray
+    // note row) used to drag the anchor there and sort unrelated cells; in that
+    // case the record region starts at the column's first data row instead.
+    const fromSelection = selectionAnchorRow(selectionRange, sortCol);
+    const anchorRow = fromSelection !== null ? fromSelection : firstDataRow(sortCol);
     if (anchorRow === null || anchorRow === undefined || !isFinite(anchorRow)) return null;
 
     let range = tableForCell(anchorRow, sortCol);
