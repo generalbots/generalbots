@@ -214,8 +214,12 @@ fn resolve_week_days(
             .unwrap_or_default();
     }
     own.iter()
-        .filter_map(|day| day.day_type.and_then(weekday_from_ms))
-        .map(|day_type| (day_type, working_hours(day)))
+        .filter_map(|day| {
+            day.day_type
+                .and_then(weekday_from_ms)
+                .map(|weekday| (weekday, day))
+        })
+        .map(|(weekday, day)| (weekday, working_hours(day)))
         .collect()
 }
 
