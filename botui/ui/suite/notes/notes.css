@@ -107,8 +107,10 @@
 .gb-notes .note-card textarea:focus-visible { box-shadow: var(--id-focus); }
 .gb-notes .note-card-footer {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: var(--id-space-1);
     margin-top: var(--id-space-1);
 }
 .gb-notes .note-time {
@@ -209,4 +211,143 @@
   margin: 0 0 var(--id-space-2);
   font-size: var(--id-text-sm);
   color: var(--id-muted);
+}
+
+/* #4031 — personal reminders: overdue banner, card badge and date/time editor. */
+.gb-notes .notes-reminder-status {
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+.gb-notes .notes-reminder-status[hidden] { display: none; }
+
+.gb-notes .notes-reminder-banner {
+  margin: 0 var(--id-space-4) var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-left: 3px solid var(--id-accent);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent-soft);
+  color: var(--id-ink);
+}
+.gb-notes .notes-reminder-banner[hidden] { display: none; }
+.gb-notes .notes-reminder-title {
+  margin: 0 0 var(--id-space-1);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+}
+.gb-notes .notes-reminder-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+}
+.gb-notes .notes-reminder-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-1);
+  font-size: var(--text-2xs);
+}
+.gb-notes .notes-reminder-text {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gb-notes .notes-reminder-action {
+  min-height: 44px;
+  min-width: 44px;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+.gb-notes .notes-reminder-action:hover { background: var(--id-accent); color: var(--id-on-accent); }
+.gb-notes .notes-reminder-action:focus-visible { box-shadow: var(--id-focus); }
+
+.gb-notes .note-remind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  border-radius: var(--id-radius-sm);
+  color: color-mix(in srgb, var(--id-on-accent) 65%, transparent);
+  cursor: pointer;
+  font-size: var(--id-text-xs);
+  padding: 2px;
+  transition: background var(--id-dur-fast) var(--id-ease),
+              color var(--id-dur-fast) var(--id-ease);
+}
+.gb-notes .note-remind:hover {
+  background: color-mix(in srgb, var(--id-on-accent) 10%, transparent);
+  color: var(--id-on-accent);
+}
+.gb-notes .note-remind.is-set { color: var(--id-on-accent); }
+.gb-notes .note-remind.is-overdue { color: var(--id-danger); }
+.gb-notes .note-remind:focus-visible { box-shadow: var(--id-focus); }
+.gb-notes .note-card[data-remind-due="1"] {
+  box-shadow: 0 0 0 2px var(--id-danger), var(--id-shadow-card);
+}
+
+.gb-notes .note-reminder-panel {
+  margin-top: var(--id-space-2);
+  padding-top: var(--id-space-2);
+  border-top: 1px solid color-mix(in srgb, var(--id-on-accent) 20%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  color: var(--id-on-accent);
+}
+.gb-notes .note-reminder-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.gb-notes .note-reminder-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font-size: var(--id-text-xs);
+}
+.gb-notes .note-reminder-input:focus-visible { box-shadow: var(--id-focus); }
+.gb-notes .note-reminder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+}
+.gb-notes .note-reminder-actions button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+.gb-notes .note-reminder-actions button:hover { background: var(--id-accent); color: var(--id-on-accent); }
+.gb-notes .note-reminder-actions button:focus-visible { box-shadow: var(--id-focus); }
+.gb-notes .note-reminder-limits {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: color-mix(in srgb, var(--id-on-accent) 70%, transparent);
+}
+@media (max-width: 550px) {
+  .gb-notes .notes-reminder-banner { margin-inline: var(--id-space-2); }
+  .gb-notes .notes-reminder-action { flex: 1 1 auto; }
+  .gb-notes .note-card { min-width: 0; }
 }
