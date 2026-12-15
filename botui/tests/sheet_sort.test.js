@@ -271,7 +271,77 @@ function mixedLabels(cells) {
   return labels;
 }
 
+// Exact #3767 sample: numeric 2 and 10 plus the cell explicitly typed as text
+// "15". Each row carries its ID so a detached amount is visible immediately.
+function issueSample() {
+  const num = function (n) { return { value: String(n), typed: { t: "number", v: n } }; };
+  const text = function (s) { return { value: s, typed: { t: "text", v: s } }; };
+  return [
+    { id: "A", cell: num(2) },
+    { id: "B", cell: num(10) },
+    { id: "C", cell: text("15") },
+  ];
+}
+
+function permutations(items) {
+  if (items.length <= 1) return [items];
+  const out = [];
+  items.forEach(function (item, i) {
+    permutations(items.slice(0, i).concat(items.slice(i + 1))).forEach(function (rest) {
+      out.push([item].concat(rest));
+    });
+  });
+  return out;
+}
+
+function issueOrder(sample, ascending) {
+  const rows = sample.map(function (entry) { return [entry.cell, entry.id]; });
+  return env.window.SheetSort.sortRows(rows, 0, ascending).map(function (row) { return row[1]; });
+}
+
+function runIssueSample() {
+  const sample = issueSample();
+  const ascending = permutations(sample).map(function (perm) { return issueOrder(perm, true).join(""); });
+  assertEqual(ascending, ["ABC", "ABC", "ABC", "ABC", "ABC", "ABC"],
+    "#3767 all six input permutations give one ascending order: numbers 2, 10, then numeric text 15");
+  const desc = issueOrder(sample, false);
+  assertEqual(desc, ["C", "B", "A"], "#3767 descending is the exact inverse of the mixed-type order");
+  assertEqual(issueOrder(sample, true), ["A", "B", "C"],
+    "#3767 ascending keeps every ID attached to its amount");
+}
+
+// #3767 acceptance: the policy must be a real total order across numbers,
+// numeric-looking text, text, boolean, error and blank values.
+function runTotalOrder() {
+  const num = function (n) { return { value: String(n), typed: { t: "number", v: n } }; };
+  const text = function (s) { return { value: s, typed: { t: "text", v: s } }; };
+  const values = [
+    num(2), num(10), text("15"), text("007"), text("apple"),
+    { value: "TRUE", typed: { t: "bool", v: true } },
+    { value: "#DIV/0!", typed: { t: "error", v: "#DIV/0!" } },
+    null,
+  ];
+  let antisymmetric = true;
+  let transitive = true;
+  for (let i = 0; i < values.length; i++) {
+    for (let j = 0; j < values.length; j++) {
+      const forward = env.window.SheetSort.compareCells(values[i], values[j]);
+      const backward = env.window.SheetSort.compareCells(values[j], values[i]);
+      if (Math.sign(forward) !== -Math.sign(backward)) antisymmetric = false;
+      for (let k = 0; k < values.length; k++) {
+        const next = env.window.SheetSort.compareCells(values[j], values[k]);
+        const span = env.window.SheetSort.compareCells(values[i], values[k]);
+        if (forward < 0 && next < 0 && !(span < 0)) transitive = false;
+      }
+    }
+  }
+  assertTrue(antisymmetric, "#3767 comparator is antisymmetric across every value class");
+  assertTrue(transitive, "#3767 comparator is transitive across every value class");
+}
+
 function runMixedSort() {
+  runIssueSample();
+  runTotalOrder();
   const expectedAsc = ["ca", "n2", "n2b", "n10", "n10b", "t2b", "t2a", "t007",
     "t010", "t10", "apple", "banana", ""];
   const original = mixedLabels(mixedCells());

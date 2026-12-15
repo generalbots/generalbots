@@ -110,6 +110,7 @@ sidebar-sign-in = サインイン
 sidebar-add-pin = PIN を追加
 
 collab-collaborators = 共同編集者 ({ $count })
+collab-audience-participant = 参加者
 collab-no-one-else = 他の人はここにいません
 collab-unavailable = コラボレーションを利用できません
 collab-retry = 再試行
@@ -182,6 +183,7 @@ activity-request-failed = リクエストに失敗しました ({ $status })
 activity-load-more = さらに読み込む
 activity-loading = 読み込んでいます…
 activity-empty = アクティビティはまだありません
+activity-hidden = アクティビティの詳細は文書の分類により非表示です
 activity-action-create = が作成しました
 activity-action-edit = が編集しました
 activity-action-comment = がコメントしました
@@ -384,6 +386,14 @@ docs-save-version-warning = 別の編集者が先に保存しました — 下�
 docs-save-draft-lost = 保存に失敗しました — 下書きは保持されていません
 docs-save-retry = 再試行
 docs-offline-draft-saved = オフラインです — 変更はローカルに保存されています
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = 以前のセッションの未保存の変更があります
+offline-draft-restore = 復元
+offline-draft-expired = ローカル下書きの有効期限が切れたため削除しました。
+offline-draft-legacy = 古いバージョンのローカル下書きは安全に復元できません。
+offline-draft-corrupt = ローカル下書きを読み取れなかったため削除しました。
+offline-draft-newer = 新しいバージョンで作成されたローカル下書きはここでは復元できません。
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = メインアプリ

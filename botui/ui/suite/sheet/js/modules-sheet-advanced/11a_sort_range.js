@@ -263,7 +263,14 @@
   function resolveSortRange(sortCol) {
     const sel = selection();
     const selectionRange = normalizedSelection(sel);
-    let anchorRow = selectionRange ? selectionRange.start_row : firstDataRow(sortCol);
+    // A selection in another table (or another column) must not move the
+    // anchor away from the column being sorted (#3743): only a selection that
+    // spans the sort column describes where that column's records start.
+    // Otherwise a sort handle on a table would silently do nothing while a
+    // far-away block is selected.
+    const selectionSpansSortCol = !!selectionRange &&
+      sortCol >= selectionRange.start_col && sortCol <= selectionRange.end_col;
+    const anchorRow = selectionSpansSortCol ? selectionRange.start_row : firstDataRow(sortCol);
     if (anchorRow === null || anchorRow === undefined || !isFinite(anchorRow)) return null;
 
     let range = tableForCell(anchorRow, sortCol);

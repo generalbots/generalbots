@@ -110,6 +110,7 @@ sidebar-sign-in = Se connecter
 sidebar-add-pin = Ajouter un code PIN
 
 collab-collaborators = Collaborateurs ({ $count })
+collab-audience-participant = Participant
 collab-no-one-else = Personne d'autre n'est ici
 collab-unavailable = Collaboration indisponible
 collab-retry = Réessayer
@@ -182,6 +183,7 @@ activity-request-failed = Échec de la requête ({ $status })
 activity-load-more = Charger plus
 activity-loading = Chargement…
 activity-empty = Aucune activité pour l'instant
+activity-hidden = Les détails de l’activité sont masqués par la classification du document
 activity-action-create = a créé
 activity-action-edit = a modifié
 activity-action-comment = a commenté
@@ -384,6 +386,14 @@ docs-save-version-warning = Un autre éditeur a enregistré en premier — votre
 docs-save-draft-lost = Échec de l'enregistrement — brouillon non conservé
 docs-save-retry = Réessayer
 docs-offline-draft-saved = Vous êtes hors ligne — les modifications sont enregistrées localement
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = Vous avez des modifications non enregistrées d’une session précédente
+offline-draft-restore = Restaurer
+offline-draft-expired = Votre brouillon local a expiré et a été supprimé.
+offline-draft-legacy = Un brouillon local d’une version précédente ne peut pas être restauré en toute sécurité.
+offline-draft-corrupt = Un brouillon local n’a pas pu être lu et a été supprimé.
+offline-draft-newer = Un brouillon local a été créé par une version plus récente et ne peut pas être restauré ici.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Applications principales

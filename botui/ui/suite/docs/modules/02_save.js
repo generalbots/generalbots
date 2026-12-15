@@ -195,9 +195,11 @@ function scheduleSave(id, content) {
         body = result.body;
         if (!saved || saved.success !== true || saved.id !== docId) throw new Error("Save refused");
         if (entry.next) return;
-        // #3710 — a conditional write would have refused a stale base. This
-        // server does not: the reply's previous_version is the only proof the
-        // edit landed on our base. A mismatch is reported, never painted green.
+        // #3710 — a conditional write refuses a stale base with a 409, which
+        // docsSendSave merges and retries. A server that predates the
+        // precondition still answers 200: the reply's previous_version is then
+        // the only proof the edit landed on our base, so a mismatch is
+        // reported, never painted green.
         var observed = guard
           ? guard.observe(docId, result.prepared.expectedVersion, saved)
           : { mismatch: false };
@@ -430,6 +432,17 @@ function restoreDocDraft() {
   if (window.GBOfflineDraft.isOnline()) flushDocSave(docId);
 }
 
+function docDraftUnavailableMessage(state) {
+  var fallbacks = {
+    expired: "Your local draft expired and was removed.",
+    legacy: "A local draft from an older version can't be restored safely.",
+    corrupt: "A local draft could not be read and was removed.",
+    newer: "A local draft was created by a newer version and can't be restored here."
+  };
+  if (!fallbacks[state]) return "";
+  return docsT("offline-draft-" + state, fallbacks[state]);
+}
+
 function checkDocDraftOnLoad() {
   if (!window.GBOfflineDraft) return;
   var article = getActiveArticle();
@@ -438,10 +451,22 @@ function checkDocDraftOnLoad() {
     ? docsEnsureArticleDocId(article)
     : (article.dataset ? article.dataset.docId : "");
   if (!docId || docId === "current") return;
-  if (!window.GBOfflineDraft.has(docDraftKey(docId))) return;
+  var draftState = typeof window.GBOfflineDraft.loadState === "function"
+    ? window.GBOfflineDraft.loadState(docDraftKey(docId)).state
+    : (window.GBOfflineDraft.has(docDraftKey(docId)) ? "ok" : "missing");
+  // Another identity's draft is never acknowledged. Expired/legacy/corrupt
+  // records get a precise explanation instead of a silent disappearance.
+  if (draftState === "missing" || draftState === "other-user" ||
+      draftState === "unavailable") return;
+  if (draftState !== "ok") {
+    window.GBOfflineDraft.showBanner(
+      docDraftUnavailableMessage(draftState)
+    );
+    return;
+  }
   window.GBOfflineDraft.showBanner(
-    "You have unsaved changes from a previous session",
-    { sticky: true, actionLabel: "Restore", onAction: restoreDocDraft }
+    docsT("offline-draft-previous-session", "You have unsaved changes from a previous session"),
+    { sticky: true, actionLabel: docsT("offline-draft-restore", "Restore"), onAction: restoreDocDraft }
   );
 
 }
@@ -579,6 +604,15 @@ function docsAiRequest(action, id, prompt) {
       end: selection.end,
       characters: selection.characters
     };
+  }
+  // #3720 — a direct driver call must obey the same destination/consent notice
+  // as the assistant form. Without a granted notice it sends nothing.
+  var destinationGuard = window.DocsAiDestination
+    && typeof window.DocsAiDestination.authorize === "function"
+    ? window.DocsAiDestination.authorize(body)
+    : null;
+  if (destinationGuard && !destinationGuard.allowed) {
+    return Promise.resolve(destinationGuard.message || "The selected text was not sent.");
   }
   return fetch("/api/docs/ai", {
     method: "POST",

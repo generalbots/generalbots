@@ -110,6 +110,7 @@ sidebar-sign-in = Anmelden
 sidebar-add-pin = PIN hinzufügen
 
 collab-collaborators = Mitwirkende ({ $count })
+collab-audience-participant = Teilnehmer
 collab-no-one-else = Niemand sonst ist hier
 collab-unavailable = Zusammenarbeit nicht verfügbar
 collab-retry = Erneut versuchen
@@ -182,6 +183,7 @@ activity-request-failed = Anfrage fehlgeschlagen ({ $status })
 activity-load-more = Mehr laden
 activity-loading = Wird geladen…
 activity-empty = Noch keine Aktivität
+activity-hidden = Aktivitätsdetails sind aufgrund der Dokumentklassifizierung ausgeblendet
 activity-action-create = hat erstellt
 activity-action-edit = hat bearbeitet
 activity-action-comment = hat kommentiert
@@ -384,6 +386,14 @@ docs-save-version-warning = Ein anderer Editor hat zuerst gespeichert — Ihr En
 docs-save-draft-lost = Speichern fehlgeschlagen — Entwurf nicht gesichert
 docs-save-retry = Erneut versuchen
 docs-offline-draft-saved = Sie sind offline — Änderungen werden lokal gespeichert
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = Sie haben nicht gespeicherte Änderungen aus einer früheren Sitzung
+offline-draft-restore = Wiederherstellen
+offline-draft-expired = Ihr lokaler Entwurf ist abgelaufen und wurde entfernt.
+offline-draft-legacy = Ein lokaler Entwurf aus einer älteren Version kann nicht sicher wiederhergestellt werden.
+offline-draft-corrupt = Ein lokaler Entwurf konnte nicht gelesen werden und wurde entfernt.
+offline-draft-newer = Ein lokaler Entwurf stammt aus einer neueren Version und kann hier nicht wiederhergestellt werden.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Hauptanwendungen

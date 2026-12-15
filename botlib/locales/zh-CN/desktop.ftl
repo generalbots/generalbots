@@ -110,6 +110,7 @@ sidebar-sign-in = 登录
 sidebar-add-pin = 添加 PIN
 
 collab-collaborators = 协作者({ $count })
+collab-audience-participant = 参与者
 collab-no-one-else = 没有其他人在此
 collab-unavailable = 协作不可用
 collab-retry = 重试
@@ -182,6 +183,7 @@ activity-request-failed = 请求失败({ $status })
 activity-load-more = 加载更多
 activity-loading = 正在加载…
 activity-empty = 暂无活动
+activity-hidden = 活动详情已按文档分类隐藏
 activity-action-create = 创建了
 activity-action-edit = 编辑了
 activity-action-comment = 评论了
@@ -384,6 +386,14 @@ docs-save-version-warning = 其他编辑者先保存了 — 你的草稿仍被�
 docs-save-draft-lost = 保存失败 — 草稿未保存
 docs-save-retry = 重试
 docs-offline-draft-saved = 您已离线 — 更改已保存在本地
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = 您有来自上一会话的未保存更改
+offline-draft-restore = 恢复
+offline-draft-expired = 本地草稿已过期并被删除。
+offline-draft-legacy = 旧版本的本地草稿无法安全恢复。
+offline-draft-corrupt = 无法读取本地草稿，已将其删除。
+offline-draft-newer = 本地草稿由较新版本创建，无法在此恢复。
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = 主要应用

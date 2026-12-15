@@ -110,6 +110,7 @@ sidebar-sign-in = 로그인
 sidebar-add-pin = PIN 추가
 
 collab-collaborators = 공동 작업자 ({ $count })
+collab-audience-participant = 참가자
 collab-no-one-else = 다른 사람은 없습니다
 collab-unavailable = 공동 작업을 사용할 수 없습니다
 collab-retry = 다시 시도
@@ -182,6 +183,7 @@ activity-request-failed = 요청 실패 ({ $status })
 activity-load-more = 더 불러오기
 activity-loading = 불러오는 중…
 activity-empty = 아직 활동이 없습니다
+activity-hidden = 활동 세부정보는 문서 분류에 따라 숨겨집니다
 activity-action-create = 생성함
 activity-action-edit = 편집함
 activity-action-comment = 댓글 작성함
@@ -384,6 +386,14 @@ docs-save-version-warning = 다른 편집자가 먼저 저장했습니다 — �
 docs-save-draft-lost = 저장 실패 — 초안이 보관되지 않음
 docs-save-retry = 다시 시도
 docs-offline-draft-saved = 오프라인 상태입니다 — 변경 사항이 로컬에 저장됩니다
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = 이전 세션에서 저장하지 않은 변경 사항이 있습니다
+offline-draft-restore = 복원
+offline-draft-expired = 로컬 초안이 만료되어 삭제되었습니다.
+offline-draft-legacy = 이전 버전의 로컬 초안은 안전하게 복원할 수 없습니다.
+offline-draft-corrupt = 로컬 초안을 읽을 수 없어 삭제했습니다.
+offline-draft-newer = 새 버전에서 만든 로컬 초안은 여기에서 복원할 수 없습니다.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = 주요 앱

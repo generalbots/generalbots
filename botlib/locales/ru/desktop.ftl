@@ -116,6 +116,7 @@ sidebar-sign-in = Подпишитесь
 sidebar-add-pin = Добавить булавку
 
 collab-collaborators = Сотрудничающие ({ $count })
+collab-audience-participant = Участник
 collab-no-one-else = Здесь больше никого нет.
 collab-unavailable = Отсутствие сотрудничества
 collab-retry = Повторить
@@ -188,6 +189,7 @@ activity-request-failed = Запрос не удовлетворен ({ $status 
 activity-load-more = Загружай больше
 activity-loading = Загрузка...
 activity-empty = Пока не было деятельности
+activity-hidden = Детали активности скрыты классификацией документа
 activity-action-create = Создан
 activity-action-edit = Отредактировано
 activity-action-comment = замечания по поводу
@@ -388,6 +390,14 @@ docs-save-version-warning = Другой редактор сохранил ра�
 docs-save-draft-lost = Не удалось сохранить — черновик не сохранён
 docs-save-retry = Повторить
 docs-offline-draft-saved = Вы не в сети — изменения сохранены локально
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = У вас есть несохранённые изменения из предыдущего сеанса
+offline-draft-restore = Восстановить
+offline-draft-expired = Срок хранения локального черновика истёк, и он удалён.
+offline-draft-legacy = Локальный черновик из старой версии нельзя безопасно восстановить.
+offline-draft-corrupt = Локальный черновик не удалось прочитать, и он удалён.
+offline-draft-newer = Локальный черновик создан более новой версией и не может быть восстановлен здесь.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Основные приложения

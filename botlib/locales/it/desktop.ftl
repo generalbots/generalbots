@@ -116,6 +116,7 @@ sidebar-sign-in = Firma
 sidebar-add-pin = Aggiungi PIN
 
 collab-collaborators = Collaboratori ({ $count })
+collab-audience-participant = Partecipante
 collab-no-one-else = Non c'è nessun altro qui.
 collab-unavailable = Collaborazione non disponibile
 collab-retry = Riprova
@@ -188,6 +189,7 @@ activity-request-failed = Richiesta non riuscita ({ $status })
 activity-load-more = Carica di più
 activity-loading = Caricamento in corso...
 activity-empty = Nessuna attività ancora
+activity-hidden = I dettagli dell’attività sono nascosti dalla classificazione del documento
 activity-action-create = creato
 activity-action-edit = modificato
 activity-action-comment = commentato
@@ -388,6 +390,14 @@ docs-save-version-warning = Un altro editor ha salvato prima — la tua bozza è
 docs-save-draft-lost = Salvataggio non riuscito — bozza non conservata
 docs-save-retry = Riprova
 docs-offline-draft-saved = Sei offline — le modifiche sono salvate localmente
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = Hai modifiche non salvate da una sessione precedente
+offline-draft-restore = Ripristina
+offline-draft-expired = La bozza locale è scaduta ed è stata rimossa.
+offline-draft-legacy = Una bozza locale di una versione precedente non può essere ripristinata in sicurezza.
+offline-draft-corrupt = Impossibile leggere una bozza locale; è stata rimossa.
+offline-draft-newer = Una bozza locale è stata creata da una versione più recente e non può essere ripristinata qui.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = App principali
