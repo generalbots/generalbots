@@ -222,9 +222,25 @@ pub async fn handle_get_range(
     let Some(range) = super::window::WindowRange::bounded(
         req.start_row, req.start_col, req.end_row, req.end_col,
     ) else {
-        return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({
-            "error": "Invalid or oversized sheet range",
-        }))));
+        // #3703 — name the rectangle and the limits instead of a bare refusal,
+        // so a client that asked for a whole sheet can correct the request. The
+        // grid's own scrolling window is far below these caps.
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": format!(
+                    "Requested range ({}, {})..=({}, {}) is invalid or too large: a viewport \
+                     request serves at most {} rows x {} columns",
+                    req.start_row,
+                    req.start_col,
+                    req.end_row,
+                    req.end_col,
+                    super::window::MAX_WINDOW_ROWS,
+                    super::window::MAX_WINDOW_COLS
+                ),
+                "code": "sheet_range_too_large",
+            })),
+        ));
     };
 
     let session = match state

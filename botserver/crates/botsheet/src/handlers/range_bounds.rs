@@ -346,3 +346,8 @@ mod tests {
         assert_eq!(cached_used_bounds(9_004, 0, 0, &second.data).total_rows, 8);
     }
 }
+
+#[cfg(test)]
+#[path = "issue_3703_range_bounds_tests.rs"]
+mod issue_3703_tests;
+
