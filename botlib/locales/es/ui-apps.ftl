@@ -394,3 +394,6 @@ player-help-context = {name} en {time}
 player-help-context-empty = Reproducción en {time}
 player-help-question = Explique qué ocurre en este punto.
 player-help-denied = Este medio ya no está en su biblioteca.
+player-queue-now-viewing = Viendo: {name}
+player-text-too-large = Este archivo de texto es demasiado grande para previsualizarlo. Descárgalo para abrirlo.
+player-text-invalid-utf8 = Este archivo de texto no es UTF-8 válido. Descárgalo para abrirlo.
