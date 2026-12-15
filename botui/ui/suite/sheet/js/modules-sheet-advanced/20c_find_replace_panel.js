@@ -130,6 +130,10 @@
   function enhance(form) {
     if (!form || form.__gbSheetFindReady) return state.form;
     form.__gbSheetFindReady = true;
+    // The server fragment only carries `ss-form`; 05_modal_find_replace.css
+    // anchors the 44px target on `.sheet-find button`, so adopt the class here
+    // instead of leaving the controls at the browser default height.
+    if (form.classList && form.classList.add) form.classList.add("sheet-find");
     // Never let the legacy form submit to the mutation endpoint.
     ["hx-post", "hx-vals", "hx-target", "hx-swap", "hx-trigger", "action"].forEach(function (name) {
       if (form.removeAttribute) form.removeAttribute(name);

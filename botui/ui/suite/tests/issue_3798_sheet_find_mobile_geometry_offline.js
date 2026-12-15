@@ -16,7 +16,10 @@
  *   2. the compact form is a two-row 44px grid at 342x204;
  *   3. query, Previous, Next, Replace and Replace all are all inside the modal
  *      and hit-testable at their centre point;
- *   4. 390x844 and 1280x800 keep the original vertical form and no inline cap.
+ *   4. every Find button resolves to >=44px in compact and normal layouts
+ *      (Previous, Next, Replace, Replace all), because the enhanced form must
+ *      carry the `.sheet-find` class the stylesheet anchors the target on;
+ *   5. 390x844 and 1280x800 keep the original vertical form and no inline cap.
  *
  * No browser, server, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3798_sheet_find_mobile_geometry_offline.js
@@ -63,6 +66,101 @@ function blockAt(source, selector) {
     }
   }
   throw new Error("unclosed CSS block: " + selector);
+}
+
+/* The button floor is a CSS contract, not a rect: jsdom has no layout engine,
+ * so resolve the shipped declarations against the real enhanced form and check
+ * the minimum block size every Find button inherits in either layout. */
+const ROOT_FONT_PX = 16;
+
+function cssBlocks(source) {
+  const out = [];
+  let index = 0;
+  while (index < source.length) {
+    const open = source.indexOf("{", index);
+    if (open === -1) break;
+    let depth = 1;
+    let close = open + 1;
+    for (; close < source.length; close += 1) {
+      if (source[close] === "{") depth += 1;
+      else if (source[close] === "}") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    out.push({ prelude: source.slice(index, open).trim(), body: source.slice(open + 1, close) });
+    index = close + 1;
+  }
+  return out;
+}
+
+function mediaAllows(prelude, width) {
+  const max = /max-width:\s*([\d.]+)px/.exec(prelude);
+  const min = /min-width:\s*([\d.]+)px/.exec(prelude);
+  if (!max && !min) return false;
+  if (max && width > Number(max[1])) return false;
+  if (min && width < Number(min[1])) return false;
+  return true;
+}
+
+function collectRules(source, width, out) {
+  cssBlocks(source).forEach((block) => {
+    if (block.prelude.charAt(0) === "@") {
+      if (/^@media/.test(block.prelude) && mediaAllows(block.prelude, width)) {
+        collectRules(block.body, width, out);
+      }
+      return;
+    }
+    const declarations = {};
+    block.body.split(";").forEach((part) => {
+      const colon = part.indexOf(":");
+      if (colon === -1) return;
+      declarations[part.slice(0, colon).trim().toLowerCase()] = part.slice(colon + 1).trim();
+    });
+    out.push({
+      selectors: block.prelude.split(",").map((item) => item.trim()).filter(Boolean),
+      declarations,
+    });
+  });
+  return out;
+}
+
+function cssPx(value) {
+  const text = String(value == null ? "" : value).trim();
+  if (text === "0") return 0;
+  const match = /^(-?[\d.]+)(px|rem)?$/.exec(text);
+  if (!match) return NaN;
+  return Number(match[1]) * (match[2] === "rem" ? ROOT_FONT_PX : 1);
+}
+
+/* Every matching floor is a minimum, so the effective touch target is the
+ * largest declared min-block-size/min-height across the rules that apply. */
+function resolvedBlockFloor(element, source, width) {
+  let floor = 0;
+  collectRules(source, width, []).forEach((rule) => {
+    rule.selectors.forEach((selector) => {
+      // mini_dom has no pseudo-class state; only the resting rules matter here.
+      if (selector.indexOf(":") !== -1 || !element.matches(selector)) return;
+      ["min-block-size", "min-height"].forEach((name) => {
+        if (rule.declarations[name] === undefined) return;
+        const px = cssPx(rule.declarations[name]);
+        if (px > floor) floor = px;
+      });
+    });
+  });
+  return floor;
+}
+
+function assertButtonFloors(env, label) {
+  const source = read(CSS_REL).replace(/\/\*[\s\S]*?\*\//g, "");
+  const width = env.modal._rect.width || 0;
+  [["sheet-find-previous", "Previous"], ["sheet-find-next", "Next"],
+    ["sheet-find-replace-one", "Replace"], ["sheet-find-replace-all", "Replace all"]].forEach(([id, name]) => {
+    const node = control(env.document, id);
+    check(node.tagName === "BUTTON", label + ": " + name + " is a button", node.tagName);
+    const floor = resolvedBlockFloor(node, source, width);
+    check(floor >= 44, label + ": " + name + " resolves to >=44px", String(floor) + "px");
+  });
 }
 
 function rect(left, top, width, height) {
@@ -266,6 +364,8 @@ function main() {
     "compact form overrides the legacy padding and gap");
   check(/display:\s*none/.test(blockAt(css, ".sheet-find--compact .sheet-find__head")),
     "the duplicate panel head is removed in compact mode");
+  check(/min-block-size:\s*2\.75rem/.test(blockAt(css, ".sheet-find button")),
+    "the Find button rule keeps the 44px floor (2.75rem)");
   check(/min-block-size:\s*2\.75rem/.test(blockAt(css, ".sheet-find--compact .sheet-find__field input")),
     "compact inputs keep the 44px target");
   check(/position:\s*absolute/.test(blockAt(css, ".sheet-find--compact .sheet-find__status")),
@@ -274,6 +374,9 @@ function main() {
   const short = boot(342, 204);
   check(short.form.classList.contains("sheet-find--compact"),
     "342x204: the find form switches to the compact layout");
+  check(short.form.classList.contains("sheet-find"),
+    "342x204: the enhanced form carries the .sheet-find scope of the button rule");
+  assertButtonFloors(short, "342x204");
   check(short.content.style.maxHeight === "100%" && short.content.style.minHeight === "0" &&
     short.content.style.overflow === "hidden",
     "342x204: the modal content is height-bounded");
@@ -313,6 +416,9 @@ function main() {
   const phone = boot(372, 648);
   check(!phone.form.classList.contains("sheet-find--compact"),
     "390x844: the vertical form is unchanged");
+  check(phone.form.classList.contains("sheet-find"),
+    "390x844: the vertical form keeps the .sheet-find button scope");
+  assertButtonFloors(phone, "390x844");
   check(!phone.content.style.maxHeight && !phone.content.style.overflow &&
     !phone.body.style.overflowY,
     "390x844: the layout adds no height cap or scroll owner");
@@ -320,6 +426,7 @@ function main() {
   const desktop = boot(1264, 696);
   check(!desktop.form.classList.contains("sheet-find--compact"),
     "1280x800: the desktop form is unchanged");
+  assertButtonFloors(desktop, "1280x800");
   check(!desktop.content.style.maxHeight && !desktop.body.style.overflowY,
     "1280x800: the desktop modal keeps its natural height");
 
