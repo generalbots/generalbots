@@ -280,6 +280,28 @@ const GBToasts = (() => {
     return id;
   }
 
+  // #4154 — presentation only: a session hint must never enter the local
+  // history, otherwise it survives the reauthentication that made it wrong.
+  function showEphemeral(title, message, kind) {
+    return show(title, message, kind, { ephemeral: true });
+  }
+
+  // #4154 — retire exactly the local entries the caller names. The server feed
+  // is untouched, so a genuine unread alert is never dismissed with it.
+  function retireLocal(match) {
+    if (typeof match !== "function") return 0;
+    if (!initialized) init();
+    var before = notifications.length;
+    notifications = notifications.filter(function (entry) { return !match(entry); });
+    var removed = before - notifications.length;
+    if (!removed) return 0;
+    persist();
+    updateBadge();
+    var center = document.getElementById("gb-notification-center");
+    if (center) renderCenter(center);
+    return removed;
+  }
+
   function dismiss(toast) {
     if (toast && toast.parentNode) {
       toast.classList.add("gb-toast-out");
@@ -546,6 +568,8 @@ const GBToasts = (() => {
   return {
     init,
     show,
+    showEphemeral,
+    retireLocal,
     announce,
     toggleCenter,
     list: () => notifications.slice(),
