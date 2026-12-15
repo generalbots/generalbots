@@ -14,6 +14,7 @@ function csvCell(v) {
 }
 let allLists = [];
 let currentFilter = 'all';
+let currentSearch = '';
 let editingListId = null;
 let membersListId = null;
 
@@ -83,10 +84,12 @@ function filterLists(view, btn) {
 }
 
 function searchLists(q) {
-    renderLists(q.toLowerCase());
+    currentSearch = String(q || '').toLowerCase();
+    renderLists();
 }
 
 function renderLists(searchQuery) {
+    searchQuery = searchQuery == null ? currentSearch : searchQuery;
     window.allLists = allLists;
     const grid = document.getElementById('listsList');
     let filtered = allLists;
