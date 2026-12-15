@@ -77,6 +77,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-block-size: 44px;
+  box-sizing: border-box;
   padding: 7px 9px;
   border-radius: var(--id-radius-sm);
   cursor: pointer;
@@ -92,14 +94,15 @@
   color: var(--id-ink);
   font-size: var(--id-text-sm);
   font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .settings-find-meta {
   color: var(--id-muted);
   font-size: var(--id-text-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .settings-find-empty {
