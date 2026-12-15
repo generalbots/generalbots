@@ -110,10 +110,6 @@ tax-mode-label = Modalidad
 minutes-title = Actas de reunión
 
 # semantic i18n key (#2542)
-minutes-action-schedule = Programar reunión
-minutes-action-new = Nueva acción
-minutes-action-attendance = Registrar asistencia
-minutes-action-create-document = Crear acta
 minutes-action-signature = Firma
 
 # semantic i18n key (#2542)
@@ -312,6 +308,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = Línea de tiempo
+plan-gantt-render-failed = No se pudo dibujar la línea de tiempo. Se sigue mostrando la vista anterior.
+plan-gantt-retry = Reintentar
+plan-gantt-bar-label = {task} · {start} a {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = Asistente
 entity-chat-help-only = Solo ayuda
@@ -352,7 +354,6 @@ vision-item-label = Hallazgo {index}
 vision-confidence-unavailable = n/a
 vision-region = Región
 vision-retry = Reintentar análisis
-vision-analyze-again = Analizar de nuevo
 vision-analyzing = Analizando imagen…
 vision-read-failed = No se pudo leer la imagen
 vision-analysis-failed = Análisis fallido
@@ -496,7 +497,9 @@ social-publish-denied = Ya no tienes permiso para publicar aquí.
 social-content-required = Escribe algo antes de publicar.
 social-publishing = Publicando…
 social-published = Publicado.
+social-published-other = Publicado en {community}. El borrador actual no se modificó.
 social-publish-failed = No se pudo publicar. Tu texto sigue aquí.
+social-publish-failed-other = No se pudo publicar en {community}. El borrador actual no se modificó.
 social-publish = Publicar
 social-preview = Vista previa
 social-assistant-question = Ayuda a mejorar esta publicación
@@ -584,6 +587,11 @@ minutes-select-line = Selecciona primero una línea en las notas en vivo.
 minutes-convert-unavailable = El formulario de decisión no está disponible aquí.
 minutes-converted-decision = Selección copiada al borrador de decisión. Revísala antes de registrarla.
 minutes-converted-followup = Selección copiada al borrador de seguimiento. Revisa responsable y fecha antes de asignarlo.
+minutes-convert-replace-confirm = Este formulario ya tiene un borrador. ¿Reemplazarlo con el texto seleccionado? Elige Cancelar para seguir editando el borrador actual.
+minutes-convert-kept = Borrador conservado. La selección no se aplicó.
+minutes-convert-replaced = Borrador reemplazado por la selección. Deshacer restaura los valores anteriores.
+minutes-convert-undone = Borrador anterior restaurado.
+minutes-convert-undo = Deshacer
 minutes-chat-unavailable = El Chat no está disponible aquí. Abre Chat desde el escritorio para redactar seguimientos.
 
 # --- #3520 JukeBox transport labels ---

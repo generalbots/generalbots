@@ -110,10 +110,6 @@ tax-mode-label = Mode
 minutes-title = Meeting Minutes
 
 # semantic i18n key (#2542)
-minutes-action-schedule = Schedule meeting
-minutes-action-new = New action
-minutes-action-attendance = Record attendance
-minutes-action-create-document = Create minutes
 minutes-action-signature = Signature
 
 # semantic i18n key (#2542)
@@ -320,6 +316,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = Timeline
+plan-gantt-render-failed = The timeline could not be drawn. The previous view is still shown.
+plan-gantt-retry = Retry
+plan-gantt-bar-label = {task} · {start} to {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = Assistant
 entity-chat-help-only = Help only
@@ -360,7 +362,6 @@ vision-item-label = Finding {index}
 vision-confidence-unavailable = n/a
 vision-region = Region
 vision-retry = Retry analysis
-vision-analyze-again = Analyze again
 vision-analyzing = Analyzing image…
 vision-read-failed = Could not read the image
 vision-analysis-failed = Analysis failed
@@ -504,7 +505,9 @@ social-publish-denied = You no longer have permission to publish here.
 social-content-required = Write something before publishing.
 social-publishing = Publishing…
 social-published = Published.
+social-published-other = Published to {community}. Your current draft is untouched.
 social-publish-failed = Could not publish. Your text is still here.
+social-publish-failed-other = Could not publish to {community}. Your current draft is untouched.
 social-publish = Publish
 social-preview = Preview
 social-assistant-question = Help refine this post
@@ -592,6 +595,11 @@ minutes-select-line = Select a line in the live notes first.
 minutes-convert-unavailable = The decision form is not available here.
 minutes-converted-decision = Selection copied into the decision draft. Review it before recording.
 minutes-converted-followup = Selection copied into the follow-up draft. Review owner and due date before assigning.
+minutes-convert-replace-confirm = This form already has a draft. Replace it with the selected text? Choose Cancel to keep editing the current draft.
+minutes-convert-kept = Draft kept. The selection was not applied.
+minutes-convert-replaced = Draft replaced with the selection. Undo restores the previous values.
+minutes-convert-undone = Previous draft restored.
+minutes-convert-undo = Undo
 minutes-chat-unavailable = Chat is not available here. Open Chat from the desktop to draft follow-ups.
 
 # --- #3520 JukeBox transport labels ---

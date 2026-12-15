@@ -110,10 +110,6 @@ tax-mode-label = Modalität
 minutes-title = Sitzungsprotokolle
 
 # semantic i18n key (#2542)
-minutes-action-schedule = Besprechung planen
-minutes-action-new = Neue Aufgabe
-minutes-action-attendance = Anwesenheit erfassen
-minutes-action-create-document = Protokoll erstellen
 minutes-action-signature = Unterschrift
 
 # semantic i18n key (#2542)
@@ -312,6 +308,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = Zeitleiste
+plan-gantt-render-failed = Die Zeitleiste konnte nicht gezeichnet werden. Die vorherige Ansicht bleibt sichtbar.
+plan-gantt-retry = Erneut versuchen
+plan-gantt-bar-label = {task} · {start} bis {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = Assistent
 entity-chat-help-only = Nur Hilfe
@@ -352,7 +354,6 @@ vision-item-label = Befund {index}
 vision-confidence-unavailable = n/a
 vision-region = Region
 vision-retry = Analyse wiederholen
-vision-analyze-again = Erneut analysieren
 vision-analyzing = Bild wird analysiert…
 vision-read-failed = Bild konnte nicht gelesen werden
 vision-analysis-failed = Analyse fehlgeschlagen
@@ -496,7 +497,9 @@ social-publish-denied = Sie dürfen hier nicht mehr veröffentlichen.
 social-content-required = Schreiben Sie etwas, bevor Sie veröffentlichen.
 social-publishing = Wird veröffentlicht…
 social-published = Veröffentlicht.
+social-published-other = In {community} veröffentlicht. Der aktuelle Entwurf bleibt unverändert.
 social-publish-failed = Veröffentlichen fehlgeschlagen. Ihr Text bleibt erhalten.
+social-publish-failed-other = Veröffentlichen in {community} fehlgeschlagen. Der aktuelle Entwurf bleibt unverändert.
 social-publish = Veröffentlichen
 social-preview = Vorschau
 social-assistant-question = Diesen Beitrag verbessern
@@ -584,6 +587,11 @@ minutes-select-line = Wählen Sie zuerst eine Zeile in den Live-Notizen.
 minutes-convert-unavailable = Das Entscheidungsformular ist hier nicht verfügbar.
 minutes-converted-decision = Auswahl in den Entscheidungsentwurf kopiert. Prüfen Sie sie vor dem Speichern.
 minutes-converted-followup = Auswahl in den Nachverfolgungsentwurf kopiert. Prüfen Sie Verantwortlichen und Frist vor dem Zuweisen.
+minutes-convert-replace-confirm = Dieses Formular enthält bereits einen Entwurf. Durch die Auswahl ersetzen? Wählen Sie Abbrechen, um den aktuellen Entwurf weiter zu bearbeiten.
+minutes-convert-kept = Entwurf beibehalten. Die Auswahl wurde nicht übernommen.
+minutes-convert-replaced = Entwurf durch die Auswahl ersetzt. Rückgängig stellt die vorherigen Werte wieder her.
+minutes-convert-undone = Vorheriger Entwurf wiederhergestellt.
+minutes-convert-undo = Rückgängig
 minutes-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um Nachverfolgungen zu entwerfen.
 
 # --- #3520 JukeBox transport labels ---

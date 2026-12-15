@@ -183,13 +183,106 @@
         return value.slice(lineStart, lineEnd).trim();
     }
 
-    function fillField(scope, selector, value) {
-        var field = scope ? scope.querySelector(selector) : null;
-        if (!field) return false;
+    // ---- #4050 a conversion is one guarded draft transition ----
+    function fieldValue(form, selector) {
+        var field = form && form.querySelector ? form.querySelector(selector) : null;
+        if (!field) return "";
+        return String(field.value == null ? "" : field.value);
+    }
+
+    function defaultPriority(form) {
+        var select = form && form.querySelector
+            ? form.querySelector('select[name="priority"]')
+            : null;
+        var option = select && select.querySelector
+            ? select.querySelector("option[selected]")
+            : null;
+        if (option && option.value) return String(option.value);
+        return "medium";
+    }
+
+    function readDraft(form, kind) {
+        var draft = { title: fieldValue(form, 'input[name="title"]') };
+        if (kind === "followup") {
+            draft.owner = fieldValue(form, 'input[name="owner"]');
+            draft.due = fieldValue(form, 'input[name="due"]');
+            draft.priority = fieldValue(form, 'select[name="priority"]');
+        } else {
+            draft.content = fieldValue(form, 'textarea[name="content"]');
+        }
+        return draft;
+    }
+
+    function hasMeaningfulEdits(form, draft, kind) {
+        if (String(draft.title || "").trim()) return true;
+        if (kind === "followup") {
+            if (String(draft.owner || "").trim()) return true;
+            if (String(draft.due || "").trim()) return true;
+            return Boolean(draft.priority) && draft.priority !== defaultPriority(form);
+        }
+        return String(draft.content || "").trim() !== "";
+    }
+
+    function writeField(form, selector, value) {
+        var field = form && form.querySelector ? form.querySelector(selector) : null;
+        if (!field) return;
         field.value = value;
         field.dispatchEvent(new window.Event("input", { bubbles: true }));
-        field.focus();
-        return true;
+    }
+
+    function focusTitle(form) {
+        var title = form && form.querySelector ? form.querySelector('input[name="title"]') : null;
+        if (title && title.focus) title.focus();
+    }
+
+    function applyDraft(form, kind, line) {
+        writeField(form, 'input[name="title"]', line);
+        if (kind === "followup") {
+            writeField(form, 'input[name="owner"]', "");
+            writeField(form, 'input[name="due"]', "");
+            writeField(form, 'select[name="priority"]', defaultPriority(form));
+        } else {
+            writeField(form, 'textarea[name="content"]', "");
+        }
+        focusTitle(form);
+    }
+
+    function restoreDraft(form, kind, draft) {
+        writeField(form, 'input[name="title"]', draft.title || "");
+        if (kind === "followup") {
+            writeField(form, 'input[name="owner"]', draft.owner || "");
+            writeField(form, 'input[name="due"]', draft.due || "");
+            writeField(form, 'select[name="priority"]', draft.priority || defaultPriority(form));
+        } else {
+            writeField(form, 'textarea[name="content"]', draft.content || "");
+        }
+        focusTitle(form);
+    }
+
+    function renderUndo(box, kind) {
+        var status = box ? box.querySelector("[data-minutes-notes-status]") : null;
+        if (!status || typeof doc.createElement !== "function") return;
+        var previous = status.querySelector ? status.querySelector("[data-minutes-undo]") : null;
+        if (previous && previous.parentNode) previous.parentNode.removeChild(previous);
+        var button = doc.createElement("button");
+        button.type = "button";
+        button.className = "gb-btn gb-btn-link";
+        button.setAttribute("data-minutes-undo", kind);
+        button.setAttribute("data-i18n", "minutes-convert-undo");
+        button.textContent = tr("minutes-convert-undo", "Undo");
+        status.appendChild(button);
+    }
+
+    function undoConversion(box) {
+        var pending = box ? box.__minutesUndo : null;
+        if (!pending) return;
+        if (pending.form && pending.form.isConnected !== false) {
+            restoreDraft(pending.form, pending.kind, pending.draft);
+        }
+        delete box.__minutesUndo;
+        var button = box.querySelector ? box.querySelector("[data-minutes-undo]") : null;
+        if (button && button.parentNode) button.parentNode.removeChild(button);
+        notesStatus(box, tr("minutes-convert-undone", "Previous draft restored."));
     }
 
     function convert(box, kind) {
@@ -210,12 +303,38 @@
                 "The decision form is not available here."));
             return;
         }
-        if (fillField(form, 'input[name="title"]', line)) {
-            if (kind === "followup") fillField(form, 'input[name="owner"]', "");
-            notesStatus(box, kind === "followup"
-                ? tr("minutes-converted-followup", "Selection copied into the follow-up draft. Review owner and due date before assigning.")
-                : tr("minutes-converted-decision", "Selection copied into the decision draft. Review it before recording."));
+        var meetingId = box.getAttribute ? box.getAttribute("data-meeting-id") || "" : "";
+        var formId = fieldValue(form, 'input[name="meeting_id"]');
+        if (meetingId && formId && meetingId !== formId) {
+            notesStatus(box, tr("minutes-convert-unavailable",
+                "The decision form is not available here."));
+            return;
         }
+        var before = readDraft(form, kind);
+        var replaced = false;
+        if (hasMeaningfulEdits(form, before, kind)) {
+            var question = tr("minutes-convert-replace-confirm",
+                "This form already has a draft. Replace it with the selected text? Choose Cancel to keep editing the current draft.");
+            if (typeof window.confirm !== "function" || !window.confirm(question)) {
+                notesStatus(box, tr("minutes-convert-kept",
+                    "Draft kept. The selection was not applied."));
+                return;
+            }
+            box.__minutesUndo = { form: form, kind: kind, draft: before };
+            replaced = true;
+        } else {
+            delete box.__minutesUndo;
+        }
+        applyDraft(form, kind, line);
+        if (replaced) {
+            notesStatus(box, tr("minutes-convert-replaced",
+                "Draft replaced with the selection. Undo restores the previous values."));
+            renderUndo(box, kind);
+            return;
+        }
+        notesStatus(box, kind === "followup"
+            ? tr("minutes-converted-followup", "Selection copied into the follow-up draft. Review owner and due date before assigning.")
+            : tr("minutes-converted-decision", "Selection copied into the decision draft. Review it before recording."));
     }
 
     function askChat(box) {
@@ -245,7 +364,10 @@
     function onClick(event) {
         var box = event.target.closest ? event.target.closest("[data-minutes-notes]") : null;
         if (!box) return;
-        if (event.target.closest("[data-minutes-to-decision]")) {
+        if (event.target.closest("[data-minutes-undo]")) {
+            event.preventDefault();
+            undoConversion(box);
+        } else if (event.target.closest("[data-minutes-to-decision]")) {
             event.preventDefault();
             convert(box, "decision");
         } else if (event.target.closest("[data-minutes-to-followup]")) {
