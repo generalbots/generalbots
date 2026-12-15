@@ -591,8 +591,15 @@ chat-ask-about-removed = 인용을 제거했습니다.
 chat-ask-about-added = 인용을 추가했습니다. 초안은 유지됩니다.
 chat-ask-about-reply = 답장 인용을 추가했습니다. 초안은 유지됩니다.
 chat-ask-about-question = 이 메시지는 무슨 뜻인가요?
+
+chat-ask-about-notes-included = Speaker notes included
+chat-ask-about-notes-remove = Remove speaker notes
+chat-ask-about-notes-remove-short = Remove
+chat-ask-about-notes-removed = Speaker notes removed.
+chat-ask-about-notes-added = Speaker notes added to the draft. Nothing is sent.
 chat-reply = 답장
 chat-you = 나
 chat-assistant = 도우미
 chat-this-conversation = 이 대화
 chat-message = 메시지
+chat-ask-about-notes-label = Speaker notes (private draft):

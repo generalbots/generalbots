@@ -569,8 +569,15 @@ chat-ask-about-removed = 已移除引用。
 chat-ask-about-added = 已添加引用。你的草稿已保留。
 chat-ask-about-reply = 已添加回复引用。你的草稿已保留。
 chat-ask-about-question = 这条消息是什么意思？
+
+chat-ask-about-notes-included = Speaker notes included
+chat-ask-about-notes-remove = Remove speaker notes
+chat-ask-about-notes-remove-short = Remove
+chat-ask-about-notes-removed = Speaker notes removed.
+chat-ask-about-notes-added = Speaker notes added to the draft. Nothing is sent.
 chat-reply = 回复
 chat-you = 你
 chat-assistant = 助手
 chat-this-conversation = 此对话
 chat-message = 消息
+chat-ask-about-notes-label = Speaker notes (private draft):

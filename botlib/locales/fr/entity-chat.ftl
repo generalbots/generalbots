@@ -40,3 +40,4 @@ entity-chat-question-required = Écrivez d’abord une question.
 entity-chat-type-campaign = Campagne
 entity-chat-type-event = Événement
 entity-chat-type-approval = Approbation
+entity-chat-notes-included = Speaker notes (private draft):

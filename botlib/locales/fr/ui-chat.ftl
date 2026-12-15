@@ -569,8 +569,15 @@ chat-ask-about-removed = Citation retirée.
 chat-ask-about-added = Citation ajoutée. Votre brouillon a été conservé.
 chat-ask-about-reply = Citation de réponse ajoutée. Votre brouillon a été conservé.
 chat-ask-about-question = Que signifie ce message ?
+
+chat-ask-about-notes-included = Speaker notes included
+chat-ask-about-notes-remove = Remove speaker notes
+chat-ask-about-notes-remove-short = Remove
+chat-ask-about-notes-removed = Speaker notes removed.
+chat-ask-about-notes-added = Speaker notes added to the draft. Nothing is sent.
 chat-reply = Répondre
 chat-you = Vous
 chat-assistant = Assistant
 chat-this-conversation = Cette conversation
 chat-message = message
+chat-ask-about-notes-label = Speaker notes (private draft):

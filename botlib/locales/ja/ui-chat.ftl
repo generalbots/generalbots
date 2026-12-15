@@ -569,8 +569,15 @@ chat-ask-about-removed = 引用を削除しました。
 chat-ask-about-added = 引用を追加しました。下書きは保持されています。
 chat-ask-about-reply = 返信の引用を追加しました。下書きは保持されています。
 chat-ask-about-question = このメッセージはどういう意味ですか？
+
+chat-ask-about-notes-included = Speaker notes included
+chat-ask-about-notes-remove = Remove speaker notes
+chat-ask-about-notes-remove-short = Remove
+chat-ask-about-notes-removed = Speaker notes removed.
+chat-ask-about-notes-added = Speaker notes added to the draft. Nothing is sent.
 chat-reply = 返信
 chat-you = あなた
 chat-assistant = アシスタント
 chat-this-conversation = この会話
 chat-message = メッセージ
+chat-ask-about-notes-label = Speaker notes (private draft):

@@ -40,3 +40,4 @@ entity-chat-question-required = 먼저 질문을 작성하세요.
 entity-chat-type-campaign = 캠페인
 entity-chat-type-event = 이벤트
 entity-chat-type-approval = 승인
+entity-chat-notes-included = Speaker notes (private draft):

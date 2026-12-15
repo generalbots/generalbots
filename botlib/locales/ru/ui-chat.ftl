@@ -591,8 +591,15 @@ chat-ask-about-removed = Цитата удалена.
 chat-ask-about-added = Цитата добавлена. Черновик сохранён.
 chat-ask-about-reply = Цитата ответа добавлена. Черновик сохранён.
 chat-ask-about-question = Что значит это сообщение?
+
+chat-ask-about-notes-included = Speaker notes included
+chat-ask-about-notes-remove = Remove speaker notes
+chat-ask-about-notes-remove-short = Remove
+chat-ask-about-notes-removed = Speaker notes removed.
+chat-ask-about-notes-added = Speaker notes added to the draft. Nothing is sent.
 chat-reply = Ответить
 chat-you = Вы
 chat-assistant = Ассистент
 chat-this-conversation = Этот разговор
 chat-message = сообщение
+chat-ask-about-notes-label = Speaker notes (private draft):

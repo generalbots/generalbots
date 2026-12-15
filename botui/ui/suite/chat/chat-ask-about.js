@@ -74,6 +74,7 @@
     el.querySelector(".gb-chat-ask-jump").addEventListener("click", jumpBack);
     el.querySelector(".gb-chat-ask-insert").addEventListener("click", insertQuestion);
     el.querySelector(".gb-chat-ask-remove").addEventListener("click", removeChip);
+    if (window.GBChatAskNotes) window.GBChatAskNotes.mount(el, removeNotes);
     if (form && form.parentNode === host) host.insertBefore(el, form);
     else host.appendChild(el);
     return el;
@@ -112,6 +113,7 @@
     el.querySelector(".gb-chat-ask-audience").textContent = ctx.audience
       ? t("chat-ask-about-audience", "Audience: {audience}", { audience: ctx.audience })
       : "";
+    if (window.GBChatAskNotes) window.GBChatAskNotes.render(el, ctx);
     el.querySelector(".gb-chat-ask-jump").textContent = t("chat-ask-about-jump", "Jump back");
     el.querySelector(".gb-chat-ask-remove").textContent = "\u00d7";
     var removeLabel = t("chat-ask-about-remove", "Remove quote");
@@ -119,13 +121,21 @@
     el.querySelector(".gb-chat-ask-remove").setAttribute("title", removeLabel);
     setQuestionButton(Boolean(ctx.question && composer() && composer().value.trim()));
   }
-
+  function removeNotes() {
+    if (!STATE.ctx || !STATE.ctx.notes) return;
+    if (window.GBChatAskNotes) window.GBChatAskNotes.remove(STATE.ctx.notes);
+    STATE.ctx.notes = "";
+    STATE.ctx.notesKey = "";
+    render();
+    announce(t("chat-ask-about-notes-removed", "Speaker notes removed."));
+    var input = composer();
+    if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
+  }
   function dispatchInput(input) {
     try { input.dispatchEvent(new window.Event("input", { bubbles: true })); } catch (error) {
       if (window.gbLogError) window.gbLogError(error, "GBChatAskAbout.input");
     }
   }
-
   function seedQuestion(question) {
     var input = composer();
     if (!input || !question) return;
@@ -136,7 +146,6 @@
     input.value = question;
     dispatchInput(input);
   }
-
   function insertQuestion() {
     var input = composer();
     if (!input || !STATE.ctx || !STATE.ctx.question) return;
@@ -149,8 +158,8 @@
     setQuestionButton(false);
     input.focus();
   }
-
   function removeChip() {
+    if (STATE.ctx && STATE.ctx.notes && window.GBChatAskNotes) window.GBChatAskNotes.remove(STATE.ctx.notes);
     STATE.ctx = null;
     var store = storage("sessionStorage");
     if (store) store.removeItem(RETURN_KEY);
@@ -159,14 +168,12 @@
     var input = composer();
     if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
   }
-
   function rememberReturn() {
     if (!STATE.ctx || !STATE.ctx.return) return;
     var store = storage("sessionStorage");
     if (!store) return;
     try { store.setItem(RETURN_KEY, JSON.stringify(STATE.ctx.return)); } catch (error) { /* ignore */ }
   }
-
   function jumpBack() {
     var ctx = STATE.ctx;
     if (!ctx) return;
@@ -199,7 +206,6 @@
     var input = composer();
     if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
   }
-
   function messageText(div) {
     if (!div) return "";
     var textEl = div.querySelector(".gb-message-text");
@@ -207,7 +213,6 @@
       (div.innerText || div.textContent || "");
     return String(raw || "").replace(/\s+/g, " ").trim().slice(0, 180);
   }
-
   function messageId(div) {
     if (!div) return "";
     if (div.dataset.messageId) return String(div.dataset.messageId);
@@ -215,32 +220,39 @@
       Math.floor(Math.random() * 1e4).toString(36);
     return div.dataset.gbAskId;
   }
-
   function authorFor(sender) {
     if (sender === "user") return t("chat-you", "You");
     var cs = window.ChatState || {};
     return cs.currentBotName || t("chat-assistant", "Assistant");
   }
-
   function audienceFor() {
     var cs = window.ChatState || {};
     return cs.currentSessionId || cs.currentBotName || t("chat-this-conversation", "This conversation");
   }
-
   function applyContext(ctx, options) {
+    if (STATE.ctx && STATE.ctx.notes &&
+        (!ctx || ctx.notesKey !== STATE.ctx.notesKey || ctx.notes !== STATE.ctx.notes) &&
+        window.GBChatAskNotes) {
+      window.GBChatAskNotes.remove(STATE.ctx.notes);
+    }
     STATE.ctx = ctx;
     rememberReturn();
     render();
     if (ctx && ctx.question) seedQuestion(ctx.question);
+    if (ctx && ctx.notes && window.GBChatAskNotes) window.GBChatAskNotes.seed(ctx.notes);
     if (!options || options.silent !== true) {
-      announce(ctx && ctx.question
-        ? t("chat-ask-about-added", "Quote added. Your draft was kept.")
-        : t("chat-ask-about-reply", "Reply quote added. Your draft was kept."));
+      if (ctx && ctx.notes) {
+        announce(t("chat-ask-about-notes-added",
+          "Speaker notes added to the draft. Nothing is sent."));
+      } else {
+        announce(ctx && ctx.question
+          ? t("chat-ask-about-added", "Quote added. Your draft was kept.")
+          : t("chat-ask-about-reply", "Reply quote added. Your draft was kept."));
+      }
     }
     var input = composer();
     if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
   }
-
   function contextFromMessage(div, sender, question) {
     var id = messageId(div);
     return {
@@ -250,18 +262,17 @@
       audience: audienceFor(),
       sessionId: sessionKey(),
       question: question || "",
+      notes: "",
+      notesKey: "",
       return: { app: "chat", messageId: id, params: {} }
     };
   }
-
   function checkAccess(ctx) {
     return Boolean(ctx && ctx.sessionId === sessionKey());
   }
-
   function entityChat() {
     return window.GBEntityChat || null;
   }
-
   function askAbout(div, sender) {
     var ctx = contextFromMessage(div, sender, t("chat-ask-about-question", "What does this message mean?"));
     var helper = entityChat();
@@ -310,6 +321,8 @@
       audience: audienceFor(),
       sessionId: sessionKey(),
       question: String(payload.question || ""),
+      notes: String(payload.notes || ""),
+      notesKey: String(payload.notesKey || ""),
       return: readReturn(),
       crossApp: true
     };
@@ -398,6 +411,7 @@
         window.setTimeout(function () { consumeStoredHandoff(); bindComposerQuestion(); }, 60);
       });
       window.addEventListener("gb-chat-message-sent", function () {
+        if (STATE.ctx && STATE.ctx.notes && window.GBChatAskNotes) window.GBChatAskNotes.remove(STATE.ctx.notes);
         STATE.ctx = null;
         var store = storage("sessionStorage");
         if (store) store.removeItem(RETURN_KEY);
@@ -405,6 +419,7 @@
       });
       window.setInterval(function () {
         if (STATE.ctx && STATE.ctx.sessionId && STATE.ctx.sessionId !== sessionKey()) {
+          if (STATE.ctx.notes && window.GBChatAskNotes) window.GBChatAskNotes.remove(STATE.ctx.notes);
           STATE.ctx = null;
           var store = storage("sessionStorage");
           if (store) store.removeItem(RETURN_KEY);
@@ -420,6 +435,7 @@
     replyTo: replyTo,
     jumpBack: jumpBack,
     removeChip: removeChip,
+    removeNotes: removeNotes,
     insertQuestion: insertQuestion,
     consumeStoredHandoff: consumeStoredHandoff,
     boot: boot

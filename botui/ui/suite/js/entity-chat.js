@@ -41,6 +41,20 @@
             .replace(/\s+/g, " ").trim().slice(0, 240);
     }
 
+    // Speaker notes are private document text, not a question. Keep paragraphs
+    // readable and keep them out of the 240-character question. A real limit is
+    // marked instead of silently cutting a draft in half (#3834).
+    function notesLine(value) {
+        const text = String(value == null ? "" : value)
+            .replace(/\r\n?/g, "\n")
+            .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ")
+            .replace(/[ \t]+\n/g, "\n")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+        if (text.length <= 4000) return { text, truncated: false };
+        return { text: text.slice(0, 3999) + "\u2026", truncated: true };
+    }
+
     function makeReference(record) {
         const { type, name, intent } = record;
         const id = String(record.id ?? "");
@@ -162,6 +176,12 @@
             question: questionLine(question),
             createdAt: Date.now()
         };
+        const notes = notesLine(opts.notes);
+        if (notes.text) {
+            payload.notes = notes.text;
+            payload.notesKey = contextLine(opts.notesKey).slice(0, 120);
+            if (notes.truncated) payload.notesTruncated = true;
+        }
         if (!payload.context && !payload.question) {
             return { ok: false, reason: t("entity-chat-question-required", "Write a question first.") };
         }
@@ -193,7 +213,11 @@
             const line = payload.context
                 ? t("entity-chat-context", "Context: {context}", { context: payload.context })
                 : "";
-            const text = [line, payload.question].filter(Boolean).join("\n");
+            let text = [line, payload.question].filter(Boolean).join("\n");
+            if (payload.notes) {
+                const label = t("entity-chat-notes-included", "Speaker notes (private draft):");
+                text += (text ? "\n\n" : "") + label + "\n" + payload.notes;
+            }
             if (text) {
                 const previous = String(input.value || "");
                 if (previous.indexOf(text) === -1) {
@@ -402,13 +426,16 @@
         if (existing) existing.remove();
     }
 
+    let lastPanel = null; // Alt+C owns the focused panel (#3860); last-focused, then first visible.
+    document.addEventListener("focus", event => { const panel = event.target?.closest?.(".gb-entity-chat-panel"); if (panel) lastPanel = panel; }, true);
     document.addEventListener("keydown", event => {
-        if (!event.altKey || String(event.key).toLowerCase() !== "c") return;
-        const ask = Array.from(document.querySelectorAll(".gb-entity-ask"))
-            .find(node => node.offsetParent !== null && !node.disabled);
-        if (!ask) return;
-        event.preventDefault();
-        ask.click();
+        if (!event.altKey || String(event.key).toLowerCase() !== "c") return; const active = document.activeElement, own = active?.closest?.(".gb-entity-chat-panel");
+        if (!own && (/^(input|textarea|select)$/i.test(active?.tagName || "") || active?.isContentEditable)) return;
+        let panel = own && own.offsetParent !== null ? own : lastPanel && lastPanel.offsetParent !== null ? lastPanel :
+            Array.from(document.querySelectorAll(".gb-entity-chat-panel")).find(node => node.offsetParent !== null);
+        const ask = panel?.querySelector(".gb-entity-ask");
+        if (!ask || ask.disabled || ask.offsetParent === null) return;
+        event.preventDefault(); ask.click();
     });
 
     document.addEventListener("click", event => {

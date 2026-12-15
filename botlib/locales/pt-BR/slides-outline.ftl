@@ -177,3 +177,21 @@ slides-present-notes-chat = Help present with speaker notes
 slides-present-notes-label = speaker notes included
 slides-present-notes-empty = sem notas
 slides-present-notes-included = Speaker notes (included explicitly, private draft): {notes}
+
+slides-present-notes-title = Notas do apresentador — slide {n}
+slides-present-notes-loading = Carregando notas…
+slides-present-notes-review = Revise as notas antes de adicioná-las ao Chat.
+slides-present-notes-remove = Notas incluídas · Remover
+slides-present-notes-removed = Notas removidas. O rascunho será aberto sem elas.
+slides-present-notes-add = Adicionar ao Chat
+slides-present-notes-continue = Continuar sem notas
+slides-present-notes-cancel = Cancelar
+slides-present-notes-retry = Tentar novamente
+slides-present-notes-failed = Não foi possível carregar as notas.
+slides-present-notes-pending = As notas ainda estão carregando.
+slides-present-notes-closed = Revisão das notas fechada.
+slides-present-notes-ready = Notas incluídas. Revise-as antes de adicioná-las ao rascunho.
+slides-present-notes-none = Não há notas para este slide.
+slides-present-notes-empty-panel = Não há notas para este slide. Continue sem elas.
+slides-present-staged-notes = O slide {n} está pronto para discussão no Chat com as notas. Revise o rascunho antes de enviar.
+

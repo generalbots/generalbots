@@ -591,8 +591,16 @@ chat-ask-about-removed = Citação removida.
 chat-ask-about-added = Citação adicionada. O seu rascunho foi mantido.
 chat-ask-about-reply = Citação de resposta adicionada. O seu rascunho foi mantido.
 chat-ask-about-question = O que significa esta mensagem?
+
+chat-ask-about-notes-included = Notas do apresentador incluídas
+chat-ask-about-notes-remove = Remover notas do apresentador
+chat-ask-about-notes-remove-short = Remover
+chat-ask-about-notes-removed = Notas do apresentador removidas.
+chat-ask-about-notes-added = Notas do apresentador adicionadas ao rascunho. Nada é enviado.
+
 chat-reply = Responder
 chat-you = Você
 chat-assistant = Assistente
 chat-this-conversation = Esta conversa
 chat-message = mensagem
+chat-ask-about-notes-label = Notas do apresentador (rascunho privado):

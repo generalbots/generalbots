@@ -34,6 +34,32 @@
   white-space: nowrap;
   color: var(--id-muted);
 }
+/* #3834 — speaker notes travel with the draft as removable, reviewable
+   context; they are never folded into the short question. */
+#chat-app .gb-chat-ask-notes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  max-width: 100%;
+  padding: 2px 4px 2px var(--id-space-2);
+  border: 1px solid var(--id-accent);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-surface-solid);
+  color: var(--id-accent-text);
+  font-size: var(--id-text-xs);
+}
+#chat-app .gb-chat-ask-notes[hidden] { display: none; }
+#chat-app .gb-chat-ask-notes-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chat-app .gb-chat-ask-notes-remove {
+  min-height: 28px;
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--id-accent-text) !important;
+}
 #chat-app .gb-chat-ask button {
   appearance: none;
   min-height: 28px;

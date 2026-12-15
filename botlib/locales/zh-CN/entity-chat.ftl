@@ -40,3 +40,4 @@ entity-chat-question-required = 请先写下问题。
 entity-chat-type-campaign = 活动
 entity-chat-type-event = 事件
 entity-chat-type-approval = 审批
+entity-chat-notes-included = Speaker notes (private draft):

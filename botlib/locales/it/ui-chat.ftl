@@ -591,8 +591,15 @@ chat-ask-about-removed = Citazione rimossa.
 chat-ask-about-added = Citazione aggiunta. La bozza è stata conservata.
 chat-ask-about-reply = Citazione di risposta aggiunta. La bozza è stata conservata.
 chat-ask-about-question = Cosa significa questo messaggio?
+
+chat-ask-about-notes-included = Speaker notes included
+chat-ask-about-notes-remove = Remove speaker notes
+chat-ask-about-notes-remove-short = Remove
+chat-ask-about-notes-removed = Speaker notes removed.
+chat-ask-about-notes-added = Speaker notes added to the draft. Nothing is sent.
 chat-reply = Rispondi
 chat-you = Tu
 chat-assistant = Assistente
 chat-this-conversation = Questa conversazione
 chat-message = messaggio
+chat-ask-about-notes-label = Speaker notes (private draft):

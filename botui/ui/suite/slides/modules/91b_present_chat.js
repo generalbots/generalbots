@@ -1,9 +1,11 @@
 "use strict";
-// #3505/#3833 — the contextual presenter handoff. The panel receives only the
-// deck revision and slide identity; speaker notes are included by an explicit
+// #3505/#3833/#3834 — the contextual presenter handoff. The panel receives only
+// the deck revision and slide identity; speaker notes are included by an explicit
 // action and stay in the private Chat draft. The slide is resolved when the
 // button is pressed, never when it was rendered, so a moved deck still hands
-// over the slide the presenter is looking at.
+// over the slide the presenter is looking at. Notes are fetched into a review
+// panel keyed to that slide, outside the short question, and stale responses
+// are discarded (see 91c_present_notes_review.js).
 (function (window) {
   function t(key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -99,35 +101,32 @@
     return false;
   }
 
-  // #3833 — the previous version called GBEntityChat.open without a record
-  // identity, so makeReference rejected it and Chat never opened. handoff takes
-  // the slide context and a reviewed question, opens Chat and leaves the
-  // composer unsent; checkAccess re-reads the active slide before delivering.
-  function stage(slide, notesLabel, notes) {
+  // #3833 — handoff takes the slide context and a reviewed question, opens Chat
+  // and leaves the composer unsent; checkAccess re-reads the active slide before
+  // delivering. #3834 — notes travel as a separate, removable context item.
+  function stage(slide, notes) {
     var helper = window.GBEntityChat;
     if (!helper || typeof helper.handoff !== "function") {
       return fail(t("slides-present-unavailable", "Could not open the chat."));
     }
-    var slideLabel = t("slides-present-slide-label", "Slide {n} — {title}", {
+    var slideLabel = t("slides-present-slide-label", "Slide {n} \u2014 {title}", {
       n: slide.index + 1,
       title: slide.title,
     });
-    var context = t("slides-present-context", "Deck {deck} · revision {rev} · {slide} · private draft", {
+    var context = t("slides-present-context", "Deck {deck} \u00b7 revision {rev} \u00b7 {slide} \u00b7 private draft", {
       deck: String(deck()).slice(0, 8),
       rev: revision(),
       slide: slideLabel,
     });
-    if (notesLabel) context += " · " + notesLabel;
+    if (notes) context += " \u00b7 " + t("slides-present-notes-label", "speaker notes included");
     var question = t("slides-present-question",
-      "Help me present slide {n} — {title}. What should I emphasise, and what question might the audience ask?",
+      "Help me present slide {n} \u2014 {title}. What should I emphasise, and what question might the audience ask?",
       { n: slide.index + 1, title: slide.title });
-    if (notes) {
-      question += "\n\n" + t("slides-present-notes-included",
-        "Speaker notes (included explicitly, private draft): {notes}", { notes: notes });
-    }
     var result;
     try {
       result = helper.handoff("slides:" + String(deck()).slice(0, 40) + ":slide:" + slide.id, context, question, {
+        notes: notes || "",
+        notesKey: "slides:" + String(deck()).slice(0, 40) + ":slide:" + slide.id,
         checkAccess: function () {
           var current = activeSlide();
           return !!current && current.id === slide.id;
@@ -139,19 +138,13 @@
     if (!result || result.ok !== true) {
       return fail((result && result.reason) || t("slides-present-unavailable", "Could not open the chat."));
     }
-    announce(t("slides-present-staged",
-      "Slide {n} is ready to discuss in Chat. Review the draft before sending.", { n: slide.index + 1 }));
+    announce(notes
+      ? t("slides-present-staged-notes",
+        "Slide {n} is ready to discuss in Chat with its speaker notes. Review the draft before sending.",
+        { n: slide.index + 1 })
+      : t("slides-present-staged",
+        "Slide {n} is ready to discuss in Chat. Review the draft before sending.", { n: slide.index + 1 }));
     return true;
-  }
-
-  // The notes request is asynchronous: re-check the slide after it resolves so
-  // notes for the old position cannot be handed to a deck that has moved.
-  function stageIfCurrent(slide, notesLabel, notes) {
-    var current = activeSlide();
-    if (!current || current.id !== slide.id) {
-      return fail(t("slides-present-lost", "The deck changed, so the draft was not created."));
-    }
-    return stage(current, notesLabel, notes);
   }
 
   function openPresentChat(withNotes) {
@@ -159,22 +152,12 @@
     if (!slide) {
       return fail(t("slides-present-no-slide", "Select a slide, then try again."));
     }
-    if (!withNotes) {
-      return stage(slide, t("slides-present-notes-empty", "no speaker notes"), "");
+    if (!withNotes) return stage(slide, "");
+    var notes = window.GBSlidesPresentNotes;
+    if (!notes || typeof notes.open !== "function") {
+      return stage(slide, "");
     }
-    fetch("/api/slides/presenter/notes?presentation_id=" + encodeURIComponent(deck()) +
-      "&slide_index=" + slide.index, { credentials: "same-origin" })
-      .then(function (response) { return response.ok ? response.json() : null; })
-      .then(function (data) {
-        var notes = data && data.notes ? String(data.notes).trim() : "";
-        stageIfCurrent(slide, notes
-          ? t("slides-present-notes-label", "speaker notes included")
-          : t("slides-present-notes-empty", "no speaker notes"), notes);
-      })
-      .catch(function () {
-        stageIfCurrent(slide, t("slides-present-notes-empty", "no speaker notes"), "");
-      });
-    return true;
+    return notes.open(slide);
   }
 
   function button(id, titleKey, title, glyph, withNotes) {
@@ -201,10 +184,29 @@
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"></path><path d="M8 8h8M8 12h5"></path></svg>', true));
   }
 
+  function delegate(name, args) {
+    var notes = window.GBSlidesPresentNotes;
+    if (!notes || typeof notes[name] !== "function") return false;
+    return notes[name].apply(notes, args || []);
+  }
+
   var Observer = window.MutationObserver || window.WebKitMutationObserver;
   if (Observer) new Observer(ensure).observe(document.body || document.documentElement, { childList: true, subtree: true });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ensure);
   else ensure();
   window.setTimeout(ensure, 0);
-  window.GBSlidesPresentChat = { open: openPresentChat, ensure: ensure };
+  window.GBSlidesPresentChat = {
+    open: openPresentChat,
+    ensure: ensure,
+    activeSlide: activeSlide,
+    deck: deck,
+    announce: announce,
+    fail: fail,
+    stage: stage,
+    retry: function () { return delegate("retry"); },
+    addNotes: function () { return delegate("add"); },
+    continueWithoutNotes: function () { return delegate("continueWithout"); },
+    removeNotes: function () { return delegate("remove"); },
+    cancel: function () { return delegate("cancel"); },
+  };
 })(window);

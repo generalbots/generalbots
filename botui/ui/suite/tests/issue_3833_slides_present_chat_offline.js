@@ -23,6 +23,7 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const entityChat = read("botui/ui/suite/js/entity-chat.js");
 const presentChat = read("botui/ui/suite/slides/modules/91b_present_chat.js");
+const presentNotes = read("botui/ui/suite/slides/modules/91c_present_notes_review.js");
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
 // ---- static guards --------------------------------------------------------
@@ -290,6 +291,7 @@ function build(options) {
   vm.createContext(sandbox);
   vm.runInContext(entityChat, sandbox, { filename: "entity-chat.js" });
   vm.runInContext(presentChat, sandbox, { filename: "91b_present_chat.js" });
+  vm.runInContext(presentNotes, sandbox, { filename: "91c_present_notes_review.js" });
   if (config.loadEntityChat === false) delete win.GBEntityChat;
 
   return {
@@ -380,6 +382,11 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
   assert(fixture.fetchCalls[0].indexOf("slide_index=2") !== -1,
     "the request targets the active slide index");
   await flush();
+  var notesPanel = fixture.doc.getElementById("slPresentNotesPanel");
+  assert(notesPanel, "the fetched notes open a review panel");
+  assert(notesPanel.querySelector(".sl-present-notes-body").textContent.indexOf("Pause before the chart.") !== -1,
+    "the notes are rendered in the review panel");
+  assert.strictEqual(fixture.app.addNotes(), true, "the presenter can add the reviewed notes");
   assert(fixture.input.value.indexOf("Pause before the chart.") !== -1,
     "the notes reach the reviewed draft");
   assert(fixture.input.value.indexOf("keep") !== -1, "the draft survives the notes path");
