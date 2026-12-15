@@ -11,16 +11,13 @@ use botcore::{
     MemoryAdmission, MemoryPolicy, WorkClass,
 };
 use botsheet_core::types::Spreadsheet;
-use std::sync::OnceLock;
 
 pub use botcore::WorkClass as SheetWorkClass;
 
 const MIB: u64 = 1024 * 1024;
 
-static ADMISSION: OnceLock<MemoryAdmission> = OnceLock::new();
-
 pub fn admission() -> &'static MemoryAdmission {
-    ADMISSION.get_or_init(MemoryAdmission::from_system)
+    botcore::shared::memory_admission::process_admission()
 }
 
 /// Content-free snapshot for a health/status route (#2530 Phase 3).

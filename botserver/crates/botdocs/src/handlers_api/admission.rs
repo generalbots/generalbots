@@ -11,7 +11,6 @@ use botcore::{
     AdmissionError, AdmissionPermit, AdmissionSnapshot, CgroupMemory, CgroupSource, ImportBudget,
     MemoryAdmission, MemoryPolicy, WorkClass,
 };
-use std::sync::OnceLock;
 
 pub use botcore::WorkClass as DocsWorkClass;
 
@@ -19,10 +18,8 @@ const MIB: u64 = 1024 * 1024;
 
 /// Process-wide gate. `from_system` is a one-shot cgroup read with a
 /// conservative fallback; it never panics and never starts a background task.
-static ADMISSION: OnceLock<MemoryAdmission> = OnceLock::new();
-
 pub fn admission() -> &'static MemoryAdmission {
-    ADMISSION.get_or_init(MemoryAdmission::from_system)
+    botcore::shared::memory_admission::process_admission()
 }
 
 /// Content-free snapshot for a health/status route (#2530 Phase 3). A caller in

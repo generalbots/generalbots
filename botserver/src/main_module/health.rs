@@ -14,12 +14,8 @@ use botcore::shared::state::AppState;
 /// #2530 Phase 3 — content-free view of the memory-admission policy. The
 /// cgroup ceiling and derived request budget are read once on first use and
 /// cached; no document bytes, names or tenant ids ever enter this snapshot.
-static ADMISSION: std::sync::OnceLock<botcore::MemoryAdmission> = std::sync::OnceLock::new();
-
 pub fn admission_snapshot() -> botcore::AdmissionSnapshot {
-    ADMISSION
-        .get_or_init(botcore::MemoryAdmission::from_system)
-        .snapshot()
+    botcore::shared::memory_admission::process_admission().snapshot()
 }
 
 /// How long the anonymous `/health` surface reuses one Vault probe. The route

@@ -9,14 +9,11 @@ use axum::{http::StatusCode, Json};
 use botcore::{
     AdmissionError, AdmissionPermit, AdmissionSnapshot, ImportBudget, MemoryAdmission, WorkClass,
 };
-use std::sync::OnceLock;
 
 type Rejection = (StatusCode, Json<serde_json::Value>);
 
-static ADMISSION: OnceLock<MemoryAdmission> = OnceLock::new();
-
 pub fn admission() -> &'static MemoryAdmission {
-    ADMISSION.get_or_init(MemoryAdmission::from_system)
+    botcore::shared::memory_admission::process_admission()
 }
 
 /// Content-free snapshot for a health/status route (#2530 Phase 3).

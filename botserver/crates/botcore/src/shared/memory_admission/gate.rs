@@ -10,7 +10,7 @@ use super::error::AdmissionError;
 use super::policy::{MemoryPolicy, WorkClass};
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
@@ -21,6 +21,11 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 /// retried by the client than held open. `GB_ADMISSION_WAIT_MS` raises or
 /// lowers it; a value of `0` keeps skipping the queue entirely.
 const DEFAULT_WAIT_MS: u64 = 2_000;
+static PROCESS_ADMISSION: OnceLock<MemoryAdmission> = OnceLock::new();
+
+pub fn process_admission() -> &'static MemoryAdmission {
+    PROCESS_ADMISSION.get_or_init(MemoryAdmission::from_system)
+}
 
 fn wait_limit() -> Duration {
     let millis = std::env::var("GB_ADMISSION_WAIT_MS")
@@ -36,6 +41,7 @@ pub struct AdmissionSnapshot {
     pub cgroup_source: CgroupSource,
     pub cgroup_current_bytes: Option<u64>,
     pub request_budget_bytes: u64,
+    pub reserved_peak_bytes: u64,
     pub active: [usize; 6],
     pub queued: [usize; 6],
     pub admitted_total: u64,
@@ -49,6 +55,7 @@ struct Gate {
     queued: [AtomicUsize; 6],
     admitted_total: AtomicU64,
     rejected_total: AtomicU64,
+    reserved_peak_bytes: AtomicU64,
 }
 
 /// Cancellation-safe queue accounting: a waiting future that is dropped (for
@@ -81,6 +88,7 @@ impl MemoryAdmission {
             queued: std::array::from_fn(|_| AtomicUsize::new(0)),
             admitted_total: AtomicU64::new(0),
             rejected_total: AtomicU64::new(0),
+            reserved_peak_bytes: AtomicU64::new(0),
         };
         Self {
             policy,
@@ -127,7 +135,7 @@ impl MemoryAdmission {
                 return Err(error);
             }
         };
-        Ok(self.build_permit(class, permit))
+        self.build_permit(class, payload_bytes, tenant, permit)
     }
 
     /// Queuing admission. The queue depth is visible through `snapshot()` and
@@ -178,7 +186,7 @@ impl MemoryAdmission {
                 return Err(error);
             }
         };
-        Ok(self.build_permit(class, permit))
+        self.build_permit(class, payload_bytes, tenant, permit)
     }
 
     pub fn queued_for(&self, class: WorkClass) -> usize {
@@ -191,6 +199,7 @@ impl MemoryAdmission {
             cgroup_source: self.policy.ceiling.source,
             cgroup_current_bytes: self.policy.ceiling.current_bytes,
             request_budget_bytes: self.policy.budget_bytes,
+            reserved_peak_bytes: self.gate.reserved_peak_bytes.load(Ordering::Relaxed),
             active: std::array::from_fn(|index| self.gate.active[index].load(Ordering::Relaxed)),
             queued: std::array::from_fn(|index| self.gate.queued[index].load(Ordering::Relaxed)),
             admitted_total: self.gate.admitted_total.load(Ordering::Relaxed),
@@ -198,16 +207,33 @@ impl MemoryAdmission {
         }
     }
 
-    fn build_permit(&self, class: WorkClass, permit: OwnedSemaphorePermit) -> AdmissionPermit {
+    fn build_permit(
+        &self,
+        class: WorkClass,
+        payload_bytes: u64,
+        tenant: Option<&str>,
+        permit: OwnedSemaphorePermit,
+    ) -> Result<AdmissionPermit, AdmissionError> {
+        let peak = self.policy.for_class(class).estimated_peak_bytes(payload_bytes);
+        // Aggregate pressure is a retryable refusal. Do not block smaller jobs
+        // in other classes behind a large request waiting for enough bytes.
+        if self.gate.reserved_peak_bytes.fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+            current.checked_add(peak).filter(|total| *total <= self.policy.budget_bytes)
+        }).is_err() {
+            let error = AdmissionError::Busy { class, queued: self.queued_for(class) };
+            self.emit_rejection(&error, tenant);
+            return Err(error);
+        }
         let index = class.index();
         self.gate.active[index].fetch_add(1, Ordering::Relaxed);
         self.gate.admitted_total.fetch_add(1, Ordering::Relaxed);
-        AdmissionPermit {
+        Ok(AdmissionPermit {
             class,
             gate: Arc::clone(&self.gate),
             started_at: Instant::now(),
             permit,
-        }
+            peak,
+        })
     }
 
     fn check_limits(
@@ -272,6 +298,7 @@ pub struct AdmissionPermit {
     gate: Arc<Gate>,
     started_at: Instant,
     permit: OwnedSemaphorePermit,
+    peak: u64,
 }
 
 impl AdmissionPermit {
@@ -287,6 +314,7 @@ impl AdmissionPermit {
 impl Drop for AdmissionPermit {
     fn drop(&mut self) {
         let index = self.class.index();
+        self.gate.reserved_peak_bytes.fetch_sub(self.peak, Ordering::AcqRel);
         self.gate.active[index].fetch_sub(1, Ordering::Relaxed);
         log::debug!(
             target: "gb.admission",
@@ -303,6 +331,27 @@ mod tests {
     use crate::shared::memory_admission::cgroup::FALLBACK_LIMIT_BYTES;
     use crate::shared::memory_admission::policy::MIB;
     use std::time::Duration;
+
+    #[test]
+    fn concurrent_office_classes_share_peak_budget_and_release_on_drop() -> Result<(), AdmissionError> {
+        let gate = MemoryAdmission::new(MemoryPolicy::from_ceiling(CgroupMemory {
+            limit_bytes: 1024 * MIB,
+            current_bytes: None,
+            source: CgroupSource::V2,
+        }));
+        let held = gate.try_admit_for(WorkClass::DocsImport, 20 * MIB, Some("tenant-a"))?;
+        assert!(matches!(
+            gate.try_admit_for(WorkClass::SheetsImport, 10 * MIB, Some("tenant-b")),
+            Err(AdmissionError::Busy { .. })
+        ));
+        let small = gate.try_admit_for(WorkClass::OfficeJsonSave, MIB, Some("tenant-c"))?;
+        assert_eq!(gate.snapshot().reserved_peak_bytes, 248 * MIB);
+        drop(held);
+        drop(small);
+        assert_eq!(gate.snapshot().reserved_peak_bytes, 0);
+        let _admitted = gate.try_admit_for(WorkClass::SheetsImport, 10 * MIB, Some("tenant-b"))?;
+        Ok(())
+    }
 
     fn four_gib() -> MemoryAdmission {
         let ceiling = CgroupMemory {
