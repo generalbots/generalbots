@@ -1974,4 +1974,5 @@ store-match-open = Ouvrir l’application
 store-task-timezones = comparer les fuseaux horaires, convertisseur de fuseau horaire, voir l’heure dans une autre ville
 store-task-stopwatch = chronométrer un tour, chronomètre, minuteur de tour
 store-task-translation = relire une traduction, traduire du texte, vérifier une traduction
+store-catalog-error = Le catalogue des applications n’a pas pu être chargé.
 store-empty-search = Aucune application ne correspond à votre recherche.

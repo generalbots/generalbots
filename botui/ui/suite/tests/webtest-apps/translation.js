@@ -353,6 +353,35 @@ h.test("[TRANSLATION] the stream and export actions are wired", function () {
   });
 });
 
+h.test("[TRANSLATION] exports include the visible dirty target", function () {
+  var sandbox = loadAll();
+  var A = sandbox.GBTranslation;
+  var downloads = [];
+  sandbox.URL.createObjectURL = function (blob) {
+    downloads.push(blob);
+    return "blob:translation";
+  };
+  sandbox.URL.revokeObjectURL = function () {};
+  sandbox.document.body.appendChild = function (link) {
+    link.click = function () {};
+  };
+  A.state.draft = {
+    id: "d1",
+    title: "Contract",
+    segments: [{ id: "s1", position: 0, source: "Hello", target: "saved A", status: "translated" }]
+  };
+  A.state.dirtyDraftId = "d1";
+  A.state.dirtySegments = { s1: "REVISION, \"approved\"" };
+  A.actions.exportCsv();
+  A.actions.exportText();
+  h.assert(downloads.length === 2, "both export actions should create a download");
+  h.assert(downloads[0].parts[0].indexOf("REVISION, \"\"approved\"\"") !== -1,
+    "CSV did not include the visible dirty target");
+  h.assert(downloads[1].parts[0] === "REVISION, \"approved\"",
+    "text export did not include the visible dirty target");
+  h.assert(A.state.draft.segments[0].target === "saved A", "export mutated the saved draft");
+});
+
 h.test("[TRANSLATION] the draft list and the glossaries render from the API contract", function () {
   var sandbox = appSandbox();
   var calls = [];

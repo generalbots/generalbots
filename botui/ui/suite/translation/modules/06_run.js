@@ -198,7 +198,17 @@
       A.setStatus(A.t("translation-export-empty"), "error");
       return null;
     }
-    return segments;
+    var dirty = A.state.dirtySegments || {};
+    var dirtyDraft = A.state.dirtyDraftId;
+    var draftId = A.state.draft && A.state.draft.id;
+    var useDirty = dirtyDraft !== null && dirtyDraft !== undefined && String(dirtyDraft) === String(draftId);
+    return segments.map(function (segment) {
+      var copy = Object.assign({}, segment);
+      if (useDirty && Object.prototype.hasOwnProperty.call(dirty, segment.id)) {
+        copy.target = dirty[segment.id];
+      }
+      return copy;
+    });
   }
 
   function exportCsv() {

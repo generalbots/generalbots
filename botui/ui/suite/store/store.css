@@ -169,6 +169,31 @@
     color: var(--id-muted);
     padding: 40px 0;
 }
+.gb-store .store-error {
+    display: grid;
+    justify-items: center;
+    gap: var(--id-space-3);
+}
+.gb-store .store-error p {
+    margin: 0;
+}
+.gb-store .store-retry-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    cursor: pointer;
+}
+.gb-store .store-retry-btn:hover {
+    background: var(--id-accent-hover);
+}
+.gb-store .store-retry-btn:disabled {
+    opacity: var(--id-disabled-opacity);
+    cursor: wait;
+}
 
 /* #3541 — categories/search stay visible beside the detail sheet. */
 .store-body {

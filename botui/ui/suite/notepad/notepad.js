@@ -294,7 +294,12 @@ window.GBNotepad = window.GBNotepad || {};
         function (name) {
           if (!name) return;
           var i = loadIndex();
-          if (i[name] === undefined) i[name] = "";
+          if (Object.prototype.hasOwnProperty.call(i, name)) {
+            status.textContent = t("notepad-name-exists", "A note with this name already exists.");
+            if (retryBtn) retryBtn.hidden = true;
+            return;
+          }
+          i[name] = "";
           if (!saveIndex(i)) { showFailure(); renderList(name); setTimeout(focusEditor, 0); return; }
           renderList(name);
           mark(false);

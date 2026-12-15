@@ -1977,4 +1977,5 @@ store-match-open = Apri app
 store-task-timezones = confrontare i fusi orari, convertitore di fuso orario, controllare l’ora in un’altra città
 store-task-stopwatch = cronometrare un giro, cronometro, timer giri
 store-task-translation = rivedere una traduzione, tradurre testo, controllare una traduzione
+store-catalog-error = Impossibile caricare il catalogo delle app.
 store-empty-search = Nessuna app corrisponde alla ricerca.

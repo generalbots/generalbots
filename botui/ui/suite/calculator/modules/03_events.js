@@ -113,6 +113,28 @@
     });
   }
 
+  function toggleSignExpression(expression) {
+    var expr = String(expression || "");
+    var wrapped = expr.match(/\(-((?:\d+(?:\.\d*)?)|(?:\.\d+))\)$/);
+    if (wrapped) return expr.slice(0, -wrapped[0].length) + wrapped[1];
+
+    var number = expr.match(/((?:\d+(?:\.\d*)?)|(?:\.\d+))$/);
+    if (!number) return expr + "(-";
+
+    var start = expr.length - number[1].length;
+    var before = expr.slice(0, start);
+    if (before.endsWith("(-")) return before.slice(0, -2) + number[1];
+    if (before === "-") return number[1];
+    if (before.endsWith("-")) {
+      var previous = before.charAt(before.length - 2);
+      if (before.length === 1 || /[+*/%^(-]/.test(previous)) {
+        return before.slice(0, -1) + number[1];
+      }
+    }
+    return before + "(-" + number[1] + ")";
+  }
+  app.toggleSignExpression = toggleSignExpression;
+
   function pressKey(value) {
     var expr = app.state.expr;
     if (value === "C") {
@@ -139,16 +161,7 @@
         return;
       }
     } else if (value === "±") {
-      var match = expr.match(/(\d+\.?\d*)$/);
-      if (match) {
-        var start = expr.length - match[1].length;
-        var before = expr.slice(0, start);
-        expr = before.endsWith("-")
-          ? before.slice(0, -1) + match[1]
-          : before + "(-" + match[1];
-      } else {
-        expr = expr + "(-";
-      }
+      expr = toggleSignExpression(expr);
     } else {
       expr += value;
     }

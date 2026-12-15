@@ -1974,4 +1974,5 @@ store-match-open = アプリを開く
 store-task-timezones = タイムゾーンを比較, タイムゾーン変換, 別の都市の時刻を確認
 store-task-stopwatch = ラップを計測, ストップウォッチ, ラップタイマー
 store-task-translation = 翻訳を確認, テキストを翻訳, 翻訳を見直す
+store-catalog-error = アプリカタログを読み込めませんでした。
 store-empty-search = 検索に一致するアプリはありません。

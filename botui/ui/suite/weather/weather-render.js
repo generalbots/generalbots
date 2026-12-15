@@ -76,9 +76,12 @@
       '<div class="weather-week">' +
       days
         .map(function (d, i) {
+          var label = d.day || text("weather-day-fallback", "Day {day}", { day: i + 1 });
+          var accessibleDay = d.accessibleDay || label;
+          var dateAttr = d.date ? ' datetime="' + escapeHtml(d.date) + '"' : "";
           return (
             '<div class="weather-week-row">' +
-            '<span class="ww-day">' + escapeHtml(d.day || text("weather-day-fallback", "Day {day}", { day: i + 1 })) + "</span>" +
+            '<time class="ww-day"' + dateAttr + ' aria-label="' + escapeHtml(accessibleDay) + '">' + escapeHtml(label) + "</time>" +
             '<span class="ww-icon" aria-hidden="true">' + conditionIcon(d.emoji, 16) + "</span>" +
             '<span class="ww-min">' + temp(d.min) + "</span>" +
             '<span class="ww-max">' + temp(d.max) + "</span>" +

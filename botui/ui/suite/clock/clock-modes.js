@@ -91,10 +91,21 @@
             }
             var running = saved.running === true &&
                 Number.isFinite(startedAt) && startedAt > 0;
+            var laps = Array.isArray(saved.laps) ? saved.laps.reduce(function (valid, lap) {
+                if (!lap || typeof lap !== "object") return valid;
+                var split = Number(lap.split);
+                var total = Number(lap.total);
+                if (!Number.isFinite(split) || split < 0 || !Number.isFinite(total) || total < 0) {
+                    return valid;
+                }
+                valid.push({ split: split, total: total });
+                return valid;
+            }, []) : [];
             return {
                 running: running,
                 startedAt: running ? startedAt : 0,
                 accumulated: accumulated,
+                laps: laps,
             };
         } catch (error) {
             return null;
@@ -111,6 +122,9 @@
                 running: stopwatch.running,
                 startedAt: stopwatch.startedAt,
                 accumulated: stopwatch.accumulated,
+                laps: stopwatch.laps.map(function (lap) {
+                    return { split: lap.split, total: lap.total };
+                }),
                 s: scope,
             }));
             return true;
@@ -139,13 +153,14 @@
         stopwatch.running = !!saved && saved.running;
         stopwatch.startedAt = saved ? saved.startedAt : 0;
         stopwatch.accumulated = saved ? saved.accumulated : 0;
-        if (!saved) stopwatch.laps = [];
+        stopwatch.laps = saved ? saved.laps : [];
         var box = root();
         var button = box ? box.querySelector("#gb-clock-sw-start") : null;
         if (button) {
             button.textContent = stopwatch.running ?
                 t("action-pause", "Pause") : t("action-start", "Start");
         }
+        renderLaps();
         if (stopwatch.running) stopwatch.timer = setInterval(renderStopwatch, 100);
     }
 
@@ -202,6 +217,23 @@
         renderStopwatch();
     }
 
+    function renderLaps() {
+        var box = root();
+        var lapsEl = box ? box.querySelector("#gb-clock-sw-laps") : null;
+        if (!lapsEl) return;
+        lapsEl.innerHTML = "";
+        stopwatch.laps.slice().reverse().forEach(function (lap, index) {
+            var item = document.createElement("li");
+            var name = document.createElement("span");
+            name.textContent = t("clock-lap", "Lap {n}", { n: stopwatch.laps.length - index });
+            var value = document.createElement("span");
+            value.textContent = formatStopwatch(lap.split);
+            item.appendChild(name);
+            item.appendChild(value);
+            lapsEl.appendChild(item);
+        });
+    }
+
     function addLap() {
         if (!stopwatch.running) return;
         var box = root();
@@ -219,6 +251,7 @@
         item.appendChild(name);
         item.appendChild(value);
         lapsEl.insertBefore(item, lapsEl.firstChild);
+        saveStopwatch();
     }
 
     stopwatch.bind = function (box) {

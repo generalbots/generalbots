@@ -1977,4 +1977,5 @@ store-match-open = 앱 열기
 store-task-timezones = 시간대 비교, 시간대 변환기, 다른 도시 시간 확인
 store-task-stopwatch = 랩 시간 측정, 스톱워치, 랩 타이머
 store-task-translation = 번역 검토, 텍스트 번역, 번역 확인
+store-catalog-error = 앱 카탈로그를 불러오지 못했습니다.
 store-empty-search = 검색과 일치하는 앱이 없습니다.

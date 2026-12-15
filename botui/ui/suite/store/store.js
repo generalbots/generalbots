@@ -179,7 +179,8 @@
   function loadCatalog() {
     const grid = document.getElementById("storeGrid");
     if (!grid) return;
-    grid.innerHTML = '<div class="store-loading">Loading the store…</div>';
+    grid.innerHTML = '<div class="store-loading" role="status" aria-live="polite">' +
+      escapeHtml(t("store-loading", "Loading the store…")) + "</div>";
     Promise.all([
       fetch("/api/apps/catalog").then(function (r) { return r.json(); }),
       fetch("/api/apps/install/stats").then(function (r) { return r.json(); }).catch(function () { return { installs: {} }; }),
@@ -225,9 +226,28 @@
         renderCats();
         render();
       })
-      .catch(function () {
-        grid.innerHTML = '<div class="store-empty">Store unavailable — check the API.</div>';
+      .catch(function (error) {
+        renderCatalogError(grid, error);
       });
+  }
+
+  function renderCatalogError(grid, error) {
+    if (!grid) return;
+    grid.innerHTML =
+      '<div class="store-empty store-error" role="alert">' +
+      '<p>' + escapeHtml(t("store-catalog-error", "The store catalog could not be loaded.")) + "</p>" +
+      '<button type="button" class="store-retry-btn" id="storeCatalogRetry">' +
+      escapeHtml(t("action-retry", "Retry")) +
+      "</button></div>";
+    const retry = document.getElementById("storeCatalogRetry");
+    if (retry) {
+      retry.addEventListener("click", function () {
+        retry.disabled = true;
+        loadCatalog();
+      });
+      retry.focus();
+    }
+    if (window.gbLogError && error) window.gbLogError(error, "storeCatalog");
   }
 
   function renderCats() {

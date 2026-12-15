@@ -1974,4 +1974,5 @@ store-match-open = App öffnen
 store-task-timezones = Zeitzonen vergleichen, Zeitzonenrechner, Uhrzeit in einer anderen Stadt prüfen
 store-task-stopwatch = eine Runde stoppen, Stoppuhr, Rundenzeitmesser
 store-task-translation = eine Übersetzung prüfen, Text übersetzen, Übersetzung überprüfen
+store-catalog-error = Der App-Katalog konnte nicht geladen werden.
 store-empty-search = Keine App entspricht Ihrer Suche.

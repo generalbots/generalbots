@@ -199,7 +199,9 @@ function boot(options) {
     },
     gbLogError() {},
     GBModal: {
-      prompt(title, initial, cb) { cb(initial); },
+      prompt(title, initial, cb) {
+        cb(Object.prototype.hasOwnProperty.call(cfg, "promptName") ? cfg.promptName : initial);
+      },
       confirm(title, cb) { cb(); },
     },
   };
@@ -253,6 +255,7 @@ function boot(options) {
       }
     },
     openExport() { ids["gb-notepad-export"].click(); },
+    createNote() { ids["gb-notepad-new"].click(); },
     download() { ids["gb-notepad-export-download"].click(); },
     cancel() { ids["gb-notepad-export-cancel"].click(); },
     lastBlobText() {
@@ -268,15 +271,25 @@ function main() {
   ["notepad-export", "notepad-export-scope", "notepad-export-entire", "notepad-export-selected",
     "notepad-export-filename", "notepad-export-summary", "notepad-export-download",
     "notepad-export-done", "notepad-export-empty-selection", "notepad-export-unsupported",
-    "notepad-export-manual"].forEach((key) => {
+    "notepad-export-manual", "notepad-name-exists"].forEach((key) => {
     LOCALES.forEach((locale) => {
       check(read("botlib/locales/" + locale + "/notepad.ftl").indexOf(key + " =") !== -1,
         locale + " carries " + key);
     });
   });
 
-  // 1. Export only the selected middle line, with exact UTF-8 and trailing spaces.
+  // 1b. A duplicate name is rejected without selecting or replacing the existing note.
   let env = boot();
+  const duplicateName = env.article;
+  env = boot({ promptName: duplicateName });
+  const duplicateBefore = env.ta.value;
+  env.createNote();
+  check(env.ta.value === duplicateBefore, "duplicate note creation preserves the active note text");
+  check(env.saveStatus.textContent.indexOf("already exists") !== -1,
+    "duplicate note creation reports the existing name");
+
+  // 1. Export only the selected middle line, with exact UTF-8 and trailing spaces.
+  env = boot();
   check(env.ta.value === env.noteText, "the live note loads into the editor");
   const middle = "Segunda linha 🚀  ";
   const start = env.noteText.indexOf("Segunda");

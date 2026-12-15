@@ -1974,4 +1974,5 @@ store-match-open = 打开应用
 store-task-timezones = 比较时区, 时区转换器, 查看其他城市时间
 store-task-stopwatch = 记录单圈时间, 秒表, 单圈计时器
 store-task-translation = 审阅翻译, 翻译文本, 检查翻译
+store-catalog-error = 无法加载应用目录。
 store-empty-search = 没有匹配搜索的应用。

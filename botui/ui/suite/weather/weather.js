@@ -21,12 +21,28 @@
     return typeof v === "string" && v ? v : (fallback || "");
   }
 
+  function calendarDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeStr(value));
+    if (!match) return null;
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function calendarDayLabel(value, options) {
+    const date = calendarDate(value);
+    if (!date) return "";
+    const formatOptions = Object.assign({ timeZone: "UTC" }, options || {});
+    return gbFormatDate(date, formatOptions);
+  }
+
   function normalize(data) {
     if (!data || typeof data !== "object") data = {};
     const daily = Array.isArray(data.daily)
       ? data.daily.map(function (dd) {
           return {
             day: safeStr(dd && dd.day),
+            date: safeStr(dd && dd.date),
+            accessibleDay: safeStr(dd && dd.accessibleDay),
             emoji: safeStr(dd && dd.emoji, "🌡"),
             min: safeNum(dd && dd.min),
             max: safeNum(dd && dd.max),
@@ -181,7 +197,9 @@
       wind: wx.current.wind_speed_10m,
       daily: (wx.daily && wx.daily.time || []).map(function (day, i) {
         return {
-          day: gbFormatDate(new Date(day), { weekday: "short" }),
+          date: day,
+          day: calendarDayLabel(day, { weekday: "short", month: "short", day: "numeric" }),
+          accessibleDay: calendarDayLabel(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
           emoji: emojiFor((wx.daily.weather_code || [])[i]),
           max: (wx.daily.temperature_2m_max || [])[i],
           min: (wx.daily.temperature_2m_min || [])[i],

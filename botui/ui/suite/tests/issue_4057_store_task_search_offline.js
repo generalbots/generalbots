@@ -22,7 +22,8 @@ function flush(rounds) {
 }
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 const KEYS = ["store-match-action", "store-match-task", "store-match-next", "store-match-open",
-  "store-task-timezones", "store-task-stopwatch", "store-task-translation", "store-empty-search"];
+  "store-task-timezones", "store-task-stopwatch", "store-task-translation", "store-catalog-error",
+  "store-empty-search"];
 
 const CATALOG = [
   { id: "receipts", title: "Receipts", category: "office", description: "Keep purchase paperwork",
@@ -193,6 +194,8 @@ async function main() {
     "store.html loads store-search.js before store.js");
   const storeSrc = read("botui/ui/suite/store/store.js");
   check(storeSrc.indexOf("GBStoreSearch") !== -1, "store.js uses the task search module");
+  check(storeSrc.indexOf("renderCatalogError") !== -1 && storeSrc.indexOf("storeCatalogRetry") !== -1,
+    "catalog failure exposes a retry action");
   check(storeSrc.indexOf('event.key === "Enter"') !== -1 && storeSrc.indexOf("preventDefault()") !== -1,
     "Enter in search is handled without executing an action");
 

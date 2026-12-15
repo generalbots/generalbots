@@ -1977,4 +1977,5 @@ store-match-open = Open app
 store-task-timezones = compare time zones, timezone converter, check time in another city, comparing time zones
 store-task-stopwatch = time a lap, stopwatch, lap timer, timing a lap
 store-task-translation = review a translation, translate text, check a translation, reviewing a translation
+store-catalog-error = The store catalog could not be loaded.
 store-empty-search = No apps match your search.
