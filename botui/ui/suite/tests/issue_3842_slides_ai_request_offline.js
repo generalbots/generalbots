@@ -26,6 +26,8 @@ const { createDocument } = require("../../../tests/lib/mini_dom.js");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const MODULE = "botui/ui/suite/slides/modules/04b_ai_request.js";
+const EVENTS = "botui/ui/suite/slides/modules/04_events.js";
+const RESULT = "botui/ui/suite/slides/modules/04b_ai_result.js";
 const MODAL_PATH = "/suite/slides/modals/ai";
 const REQUEST_PATH = "/api/slides/ai";
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
@@ -102,6 +104,11 @@ function makeEnvironment() {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
+  // Load in the same order as slides.html: the editor's request/result
+  // handlers run first, then the AI request builder (which stamps the bound
+  // slide on the request), then the result renderer.
+  vm.runInContext(read(EVENTS), sandbox, { filename: path.basename(EVENTS) });
+  vm.runInContext(read(RESULT), sandbox, { filename: path.basename(RESULT) });
   vm.runInContext(read(MODULE), sandbox, { filename: path.basename(MODULE) });
   return { document, sandbox };
 }
@@ -133,7 +140,9 @@ function setSlide(canvas, index, elementId, title) {
     '<div class="sl-element" data-id="' + elementId + '-title" data-type="title">' +
     "<h1>" + title + "</h1></div>" +
     '<div class="sl-element" data-id="' + elementId + '-body" data-type="text">' +
-    "<p>Body for " + title + "</p></div>";
+    "<p>Body for " + title + "</p></div>" +
+    '<div class="sl-element" data-id="' + elementId + '-chart" data-type="chart">' +
+    "Q1 Sales 42</div>";
 }
 
 function openDialog(editor) {
@@ -150,6 +159,7 @@ function openDialog(editor) {
     '<div class="sl-modal-body">' +
     '<form hx-post="/api/slides/ai" hx-vals=\'{"presentation_id":"deck1","slide_index":"2"}\' data-slide-index="2">' +
     '<textarea name="prompt">Explain Alpha</textarea>' +
+    '<textarea name="notes">private note</textarea>' +
     '<button type="submit">Ask AI</button>' +
     "</form>" +
     "</div>" +
@@ -162,7 +172,10 @@ function openDialog(editor) {
       pathInfo: { requestPath: MODAL_PATH },
     },
   });
-  return editor.host.querySelector("form");
+  const form = editor.host.querySelector("form");
+  const prompt = form && form.querySelector('textarea[name="prompt"]');
+  if (prompt) prompt.value = "Explain Alpha";
+  return form;
 }
 
 function submit(form, overrides) {
@@ -194,6 +207,19 @@ function staleText(editor) {
   return node ? node.textContent : "";
 }
 
+function respond(editor, request, payload) {
+  editor.host.dispatchEvent({
+    type: "htmx:afterRequest",
+    detail: {
+      pathInfo: { requestPath: REQUEST_PATH },
+      successful: true,
+      xhr: { responseText: JSON.stringify(payload) },
+      requestConfig: request.event.detail,
+    },
+  });
+  return staleText(editor);
+}
+
 // ---- runtime --------------------------------------------------------------
 
 function main() {
@@ -223,8 +249,52 @@ function main() {
     "request keeps the bound deck id", request.parameters.presentation_id);
   check(request.parameters.prompt === "Explain Alpha",
     "the live prompt is preserved", request.parameters.prompt);
+  check(request.parameters.slide_title === "Alpha",
+    "request carries the active slide title", String(request.parameters.slide_title));
+  const content = String(request.parameters.slide_content || "");
+  check(content.includes("Alpha") && content.includes("Body for Alpha"),
+    "request carries the slide's title and bullets", content);
+  check(content.includes("Q1 Sales 42"),
+    "request carries chart labels", content);
+  check(!content.includes("private note"),
+    "speaker notes stay out of the snapshot until opted in", content);
+
+  /* 2b. A result is bound to the slide the request named. */
+  respond(editor, request, {
+    response: "Generated notes",
+    action: "slides.slide.notes",
+    data: { notes: "Suggested speaker notes" },
+  });
+  const proposal = editor.host.querySelector("#slides-ai-notes-proposal");
+  check(proposal && proposal.getAttribute("data-slide-index") === "2",
+    "the notes proposal is bound to the requested slide",
+    proposal && proposal.getAttribute("data-slide-index"));
+  check(proposal && proposal.getAttribute("data-presentation-id") === "deck1",
+    "the notes proposal is bound to the requested deck",
+    proposal && proposal.getAttribute("data-presentation-id"));
+
+  /* 2c. A result that arrives after a slide switch is rejected. */
+  setSlide(editor.canvas, 2, "alpha", "Alpha");
+  form = openDialog(editor);
+  request = submit(form);
+  setSlide(editor.canvas, 0, "beta", "Beta");
+  const rejected = respond(editor, request, {
+    response: "Generated answer for Alpha",
+    action: "slides.slide.notes",
+    data: { notes: "Suggested speaker notes" },
+  });
+  check(/changed|mudou/i.test(rejected),
+    "a result after switching slides is rejected", rejected);
+  check(!rejected.includes("Generated answer for Alpha"),
+    "the stale answer is not rendered", rejected);
+  check(editor.host.querySelector("#ai-result").getAttribute("data-ai-result") === "stale",
+    "the rejected result is marked stale");
+  check(!editor.host.querySelector("#slides-ai-notes-proposal"),
+    "no proposal is offered for the wrong slide");
 
   /* 3. An unsaved text edit keeps the same slide identity. */
+  setSlide(editor.canvas, 2, "alpha", "Alpha");
+  form = openDialog(editor);
   const title = editor.canvas.querySelector(".sl-element[data-type='title'] h1");
   title.textContent = "Alpha revised";
   request = submit(form);
@@ -278,6 +348,10 @@ function main() {
   /* 6. A form that never saw the modal still binds the live slide. */
   const direct = env.document.createElement("form");
   direct.setAttribute("hx-post", REQUEST_PATH);
+  const directPrompt = env.document.createElement("textarea");
+  directPrompt.setAttribute("name", "prompt");
+  directPrompt.value = "Explain Beta";
+  direct.appendChild(directPrompt);
   editor.app.appendChild(direct);
   setSlide(editor.canvas, 0, "beta", "Beta");
   request = submit(direct, { presentation_id: "deck2", current_slide: 0 });

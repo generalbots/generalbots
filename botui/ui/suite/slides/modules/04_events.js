@@ -119,12 +119,20 @@ document.addEventListener("htmx:afterRequest", function (event) {
   var requestConfig = detail.requestConfig || detail;
   var token = requestConfig.__gbSlidesAiToken;
   var pending = requestConfig.__gbSlidesAiResult;
+  var snapshot = requestConfig.__gbSlidesAiSnapshot || null;
   var target = slidesAiResultNode();
   if (!target) return;
   // A newer submit replaced the generation, or the dialog was closed and
   // reopened. Either way this reply belongs to a surface that no longer owns
   // the panel, so discard it instead of showing an obsolete prompt's output.
   if (token !== undefined && (!pending || pending !== target || target.__gbSlidesAiToken !== token)) return;
+  // The presenter moved to another slide (or deck) while the model was
+  // thinking: the answer belongs to the slide the request named, so keep it
+  // out of the panel rather than binding it to the wrong slide (#3842).
+  var stale = window.SlidesAI && typeof window.SlidesAI.rejectResult === "function"
+    ? window.SlidesAI.rejectResult(snapshot, target)
+    : "";
+  if (stale) return;
   if (!detail.successful || !detail.xhr) {
     target.textContent = window.gbT ? window.gbT(
       "slides-ai-failed",
@@ -142,12 +150,21 @@ document.addEventListener("htmx:afterRequest", function (event) {
   // #3845 — keep a typed notes proposal inert and let the review surface show
   // its preview, Apply and Undo controls. Plain answers keep the old path.
   if (window.GBSlidesAiResult) {
-    var canvas = document.getElementById("slide-canvas");
-    var index = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
-    window.GBSlidesAiResult.render(target, data || { response: text }, {
-      deckId: getSlidesPresentationId(),
-      slideIndex: isFinite(index) && index >= 0 ? index : null
-    });
+    var context;
+    if (window.SlidesAI && typeof window.SlidesAI.resultContext === "function") {
+      context = window.SlidesAI.resultContext(snapshot);
+    } else {
+      var canvas = document.getElementById("slide-canvas");
+      var liveIndex = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
+      context = {
+        deckId: getSlidesPresentationId(),
+        slideIndex: isFinite(liveIndex) && liveIndex >= 0 ? liveIndex : null
+      };
+    }
+    if (typeof context.slideIndex === "number") {
+      target.setAttribute("data-ai-slide-index", String(context.slideIndex));
+    }
+    window.GBSlidesAiResult.render(target, data || { response: text }, context);
   } else {
     target.textContent = text;
   }

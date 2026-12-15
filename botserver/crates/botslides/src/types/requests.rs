@@ -187,10 +187,17 @@ pub struct SlidesAiRequest {
     // The AI modal posts `prompt`; the compact API uses `command`.
     #[serde(alias = "prompt")]
     pub command: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_opt_usize")]
     pub slide_index: Option<usize>,
     #[serde(default)]
     pub presentation_id: Option<String>,
+    // The active slide's rendered text: title, bullets, table cells and chart
+    // labels. Speaker notes are deliberately not part of this snapshot until
+    // the presenter opts in (#3842).
+    #[serde(default)]
+    pub slide_title: Option<String>,
+    #[serde(default)]
+    pub slide_content: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

@@ -60,6 +60,27 @@
     return fallback;
   }
 
+  // The model needs what is on the slide, not only its number. Read the
+  // rendered elements (title, body/bullets, table cells, chart labels) and keep
+  // the speaker-notes textarea out: notes stay private until the presenter
+  // explicitly opts in (#3842).
+  function slideContent(node) {
+    if (!node || typeof node.querySelectorAll !== "function") return "";
+    var elements = node.querySelectorAll(".sl-element");
+    var lines = [];
+    var size = 0;
+    for (var i = 0; i < elements.length; i += 1) {
+      var text = cleanText(elements[i].textContent).slice(0, 240);
+      if (!text) continue;
+      var type = String(elements[i].getAttribute("data-type") || "text");
+      var line = type + ": " + text;
+      if (size + line.length > 2000) break;
+      lines.push(line);
+      size += line.length + 1;
+    }
+    return lines.join("\n");
+  }
+
   // The rendered canvas carries the 0-based index in `data-slide-id` and the
   // stable element ids inside it. The element set distinguishes two slides
   // that occupy the same index after a reorder; a text edit leaves it intact,
@@ -81,6 +102,7 @@
       index: index,
       identity: ids.length ? ids.join(",") : String(index),
       title: slideText(canvas),
+      content: slideContent(canvas),
     };
   }
 
@@ -92,6 +114,7 @@
       index: slide.index,
       identity: slide.identity,
       title: slide.title,
+      content: slide.content,
       key: slide.index + "|" + slide.identity,
     };
   }
@@ -106,6 +129,32 @@
     var live = activeSlide();
     if (!live || liveKey(live) !== snapshot.key) return staleMessage();
     return "";
+  }
+
+  // The response handler calls these with the snapshot stamped on the request.
+  // A late answer is rejected on the spot and never rendered against the slide
+  // the presenter switched to; a live one is bound to the requested slide.
+  function rejectResult(snapshot, target) {
+    var stale = snapshot ? staleReason(snapshot) : "";
+    if (!stale || !target) return "";
+    target.setAttribute("data-ai-result", "stale");
+    target.setAttribute("role", "alert");
+    target.setAttribute("aria-live", "assertive");
+    target.setAttribute("data-state", "error");
+    target.textContent = stale;
+    return stale;
+  }
+
+  function resultContext(snapshot) {
+    if (snapshot && isFinite(snapshot.index)) {
+      return { deckId: snapshot.deckId, slideIndex: snapshot.index };
+    }
+    var canvas = document.getElementById("slide-canvas");
+    var index = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
+    return {
+      deckId: deckId(),
+      slideIndex: isFinite(index) && index >= 0 ? index : null,
+    };
   }
 
   function windowIdFor(node) {
@@ -195,10 +244,18 @@
     var parameters = detail.parameters || {};
     if (snapshot.deckId) parameters.presentation_id = snapshot.deckId;
     parameters.slide_index = snapshot.index;
+    if (snapshot.title) parameters.slide_title = snapshot.title;
+    else delete parameters.slide_title;
+    if (snapshot.content) parameters.slide_content = snapshot.content;
+    else delete parameters.slide_content;
     // The AI endpoint takes `slide_index`; do not leak the presenter/shell
     // aliases that the generic /slides/ htmx bridge injects.
     delete parameters.current_slide;
     delete parameters.slide;
+    delete parameters.slide_text;
+    // Keep the bound slide on the request so the response handler can reject
+    // a result that arrives after the presenter moved to another slide.
+    detail.__gbSlidesAiSnapshot = snapshot;
     delete pending[key];
   }
 
@@ -210,6 +267,8 @@
     capture: capture,
     bind: bind,
     staleReason: staleReason,
+    rejectResult: rejectResult,
+    resultContext: resultContext,
     pending: pending,
   };
 })(window);
