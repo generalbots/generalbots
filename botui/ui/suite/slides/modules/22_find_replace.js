@@ -242,11 +242,13 @@
       var options = O.el("div", "slides-fr-options");
       var cases = document.createElement("input");
       cases.type = "checkbox"; cases.id = "slides-fr-case";
-      var casesLabel = O.el("label", "", O.t("slides-outline-fr-case", "Match case"), "slides-outline-fr-case");
+      var casesLabel = O.el("label");
+      casesLabel.appendChild(O.el("span", "", O.t("slides-outline-fr-case", "Match case"), "slides-outline-fr-case"));
       casesLabel.appendChild(cases);
       var whole = document.createElement("input");
       whole.type = "checkbox"; whole.id = "slides-fr-whole";
-      var wholeLabel = O.el("label", "", O.t("slides-outline-fr-whole", "Whole words"), "slides-outline-fr-whole");
+      var wholeLabel = O.el("label");
+      wholeLabel.appendChild(O.el("span", "", O.t("slides-outline-fr-whole", "Whole words"), "slides-outline-fr-whole"));
       wholeLabel.appendChild(whole);
       options.appendChild(casesLabel); options.appendChild(wholeLabel);
       form.appendChild(options);

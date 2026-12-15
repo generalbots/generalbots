@@ -14,18 +14,50 @@
     }
   }
 
+  // A translatable label may wrap a checkbox, select or other control (e.g.
+  // the Slides find/replace options). Replacing textContent would delete that
+  // control, so translate the element's own text nodes and keep its children.
+  const EMBEDDED_CONTROLS =
+    "input, select, textarea, button, audio, video, iframe, canvas, object, embed";
+
+  function hasEmbeddedControl(element) {
+    return typeof element.querySelector === "function" &&
+      element.querySelector(EMBEDDED_CONTROLS) !== null;
+  }
+
+  function translateText(element, value) {
+    const nodes = element.childNodes || [];
+    let replaced = false;
+    for (let i = 0; i < nodes.length; i += 1) {
+      const node = nodes[i];
+      if (node.nodeType !== 3 || String(node.nodeValue || "").trim() === "") continue;
+      if (!replaced) {
+        node.nodeValue = value;
+        replaced = true;
+      } else {
+        node.nodeValue = "";
+      }
+    }
+    if (replaced) return true;
+    if (hasEmbeddedControl(element)) return false;
+    element.textContent = value;
+    return true;
+  }
+
   function translateElement(element) {
     const key = element.getAttribute("data-i18n");
     if (key) {
       const params = elementParams(element);
       const value = t(key, params);
-      if (value !== key) element.textContent = value;
+      if (value !== key && !translateText(element, value)) {
+        console.warn("i18n: keeping embedded control in label", key);
+      }
     }
 
     const htmlKey = element.getAttribute("data-i18n-html");
     if (htmlKey) {
       const value = t(htmlKey, elementParams(element));
-      if (value !== htmlKey) element.innerHTML = value;
+      if (value !== htmlKey && !hasEmbeddedControl(element)) element.innerHTML = value;
     }
 
     const placeholderKey = element.getAttribute("data-i18n-placeholder");
