@@ -1257,3 +1257,6 @@ sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 docs-ai-prompt-required = Write an instruction before asking the AI.
+sheet-cell-update-failed = Could not update {cell}. The previous value was kept.
+sheet-cell-update-queued = {cell} was not saved yet — the change is queued for the next connection.
+sheet-cell-update-stale = Could not update {cell}. The workbook changed first, so the previous value was kept.

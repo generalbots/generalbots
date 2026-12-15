@@ -1257,3 +1257,6 @@ sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 docs-ai-prompt-required = Scrivi un'istruzione prima di chiedere all'IA.
+sheet-cell-update-failed = Impossibile aggiornare {cell}. Il valore precedente è stato mantenuto.
+sheet-cell-update-queued = {cell} non è ancora stato salvato — la modifica è in coda per la prossima connessione.
+sheet-cell-update-stale = Impossibile aggiornare {cell}. La cartella è cambiata prima, quindi il valore precedente è stato mantenuto.

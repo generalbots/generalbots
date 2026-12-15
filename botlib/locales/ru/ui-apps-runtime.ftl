@@ -1257,3 +1257,6 @@ sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 docs-ai-prompt-required = Напишите инструкцию перед запросом к ИИ.
+sheet-cell-update-failed = Не удалось обновить {cell}. Прежнее значение сохранено.
+sheet-cell-update-queued = {cell} ещё не сохранён — изменение ожидает следующего подключения.
+sheet-cell-update-stale = Не удалось обновить {cell}. Книга изменилась раньше, поэтому прежнее значение сохранено.

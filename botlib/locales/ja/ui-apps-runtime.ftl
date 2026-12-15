@@ -1061,3 +1061,6 @@ sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 sheet-panel-back = シートに戻る
 docs-ai-prompt-required = AI に依頼する前に指示を入力してください。
+sheet-cell-update-failed = {cell} を更新できませんでした。以前の値は保持されています。
+sheet-cell-update-queued = {cell} はまだ保存されていません。変更は次の接続時に送信されます。
+sheet-cell-update-stale = {cell} を更新できませんでした。ワークブックが先に変更されたため、以前の値は保持されています。

@@ -1061,3 +1061,6 @@ sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
 sheet-panel-back = Zurück zum Blatt
 docs-ai-prompt-required = Schreiben Sie eine Anweisung, bevor Sie die KI fragen.
+sheet-cell-update-failed = {cell} konnte nicht aktualisiert werden. Der vorherige Wert wurde beibehalten.
+sheet-cell-update-queued = {cell} wurde noch nicht gespeichert — die Änderung steht für die nächste Verbindung in der Warteschlange.
+sheet-cell-update-stale = {cell} konnte nicht aktualisiert werden. Die Arbeitsmappe wurde zuerst geändert, daher blieb der vorherige Wert erhalten.
