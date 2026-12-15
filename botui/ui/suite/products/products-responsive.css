@@ -25,8 +25,17 @@
         overflow-x: auto;
     }
 
+    /* The catalog container query already stacks the search above the
+       primary action; here it only has to take the row's full width. */
     .products-search {
-        min-width: 100%;
+        flex: 1 1 100%;
+        min-inline-size: 0;
+    }
+
+    .products-tab,
+    .products-header-right .btn-primary,
+    .products-list-header .btn-primary {
+        min-block-size: 44px;
     }
 
     .products-summary .summary-card {
