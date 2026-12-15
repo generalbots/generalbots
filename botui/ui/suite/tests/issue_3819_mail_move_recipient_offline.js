@@ -136,6 +136,10 @@ test("all six directions move one chip without duplicating or removing it", func
 
             assert.deepStrictEqual(f.chipEmails(world, pair[0]), [], pair.join("→") + ": source is empty");
             assert.deepStrictEqual(f.chipEmails(world, pair[1]), [email], pair.join("→") + ": target holds one chip");
+            if (pair[1] !== "to") {
+                assert.strictEqual(world.ccRow.style.display, "flex",
+                    pair.join("→") + ": the Cc/Bcc row is visible to the sender");
+            }
             var total = f.chipEmails(world, "to").length + f.chipEmails(world, "cc").length +
                 f.chipEmails(world, "bcc").length;
             assert.strictEqual(total, 1, pair.join("→") + ": exactly one chip survives");
@@ -185,6 +189,23 @@ test("Escape cancels only the menu and returns focus to the move control", funct
     assert.strictEqual(world.doc.activeElement, button, "focus returns to the triggering chip");
     assert.strictEqual(button.getAttribute("aria-expanded"), "false", "the move control is collapsed again");
     f.assertPayloadMatches(world, "after Escape");
+});
+
+test("Escape closes the menu and consumes the dialog cancel it triggers", function () {
+    var world = f.boot(360);
+    f.setOnly(world, "to", "ana@example.com");
+    var button = f.moveButton(world, "to", "ana@example.com");
+    button._rect = world.anchor;
+    f.fire(world.doc, button, "click");
+    assert(world.doc.getElementById("recipient-move-menu"), "the menu is open");
+
+    f.fire(world.doc, world.doc, "keydown", { key: "Escape" });
+    assert.strictEqual(world.doc.getElementById("recipient-move-menu"), null, "Escape removes the menu");
+    var cancel = f.fire(world.doc, world.modal, "cancel");
+    assert.strictEqual(cancel.defaultPrevented, true,
+        "the cancel request that follows Escape does not close the composer");
+    assert.deepStrictEqual(f.chipEmails(world, "to"), ["ana@example.com"], "the chip stays in To");
+    f.assertPayloadMatches(world, "after Escape and its cancel");
 });
 
 test("Arrow keys move between enabled choices and Home/End reach the edges", function () {

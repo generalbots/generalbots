@@ -7,23 +7,18 @@
  *
  * Runs the shipped `mail/modules/02b_drafts.js`, `02e_drafts_recipients.js`
  * and `06b_recipient_chips.js` in the shared tiny-DOM VM (`mail-draft-stub-dom.js`)
- * with an in-memory localStorage and a transport double. It proves:
- *   1. the autosaved snapshot carries the text still in To (pending), while the
- *      strict `to` field stays empty and the status only claims a save that
- *      includes it;
- *   2. a committed address is always written to the snapshot;
- *   3. Minimize keeps committed chips plus partial text, and a fresh page
- *      restore brings the exact text back into the input (editable, not a
- *      sendable chip) with the prior chips, without duplicates;
- *   4. a draft that consists only of a pending address can be restored;
- *   5. an explicit save keeps the pending text out of the server payload and
- *      out of the delivery projection while committed addresses still reach it;
- *   6. an invalid committed chip survives Minimize and still blocks Send after
- *      restore;
- *   7. snapshots written before this fix (no `recipients` field) stay readable;
- *   8. To, Cc and Bcc pending text all survive Minimize and a fresh load;
- *   9. an autosave whose device write fails reports the failure, never "kept";
- *  10. Minimize does not close when the typed address has no durable copy.
+ * with an in-memory localStorage and a transport double. It proves: (1) the
+ * autosaved snapshot carries the text still in To, while the strict `to` field
+ * stays empty; (2) a committed address is always written; (3) Minimize keeps
+ * chips plus partial text and a fresh load restores it without duplicates;
+ * (4) a pending-only draft is restorable; (5) explicit save keeps pending text
+ * out of the server payload but keeps committed addresses; (6) an invalid chip
+ * survives and blocks Send; (7) pre-fix snapshots stay readable; (8) To, Cc and
+ * Bcc all survive Minimize; (9) a failed device write is never "kept"; (10)
+ * Minimize does not close without a durable copy; (11) blur stores the exact
+ * partial token once (chip or text, never both); (12) an IME composition is
+ * never committed on blur and restores verbatim; (13) rotation and a
+ * backgrounded app write pending text; (14) mixed chips and partials survive.
  *
  * No server, browser, database or cargo.
  *
@@ -145,9 +140,8 @@ test("a draft made only of a pending address is restorable", function () {
     fresh.ctx.GBMailDrafts.begin();
     fresh.flush(3);
     return settle().then(function () {
-        assert(fresh.to.value === "name@",
-            "the pending-only draft restores its address: " + fresh.to.value);
-        assert(fresh.chipCount("to") === 0, "it is not promoted to a recipient");
+        assert(fresh.to.value === "name@" && fresh.chipCount("to") === 0,
+            "the pending-only draft restores its address, not a chip: " + fresh.to.value);
         assert(fresh.draftState.textContent === "Draft restored",
             "the pending-only draft is not ignored");
     });
@@ -274,6 +268,133 @@ test("To, Cc and Bcc partial addresses survive Minimize and a reload", function 
             assert(fresh.bccRow.style.display === "flex",
                 "the restored Bcc row is visible for correction");
         });
+    });
+});
+
+test("blur stores the exact partial token exactly once", function () {
+    var store = makeStore();
+    var app = boot({ store: store });
+    app.subject.value = "Blur";
+    app.type(app.to, "bia@exa");
+    app.blur(app.to);
+    var data = app.record();
+    assert(data, "leaving the field wrote the draft without waiting for the timer");
+    assert(data.recipients.to.tokens.length === 1, "the blurred token became one chip");
+    assert(data.recipients.to.tokens[0].email === "bia@exa" &&
+        data.recipients.to.tokens[0].valid === false, "the chip keeps the exact invalid text");
+    assert(data.recipients.to.pending === "" && data.to === "",
+        "the same text is neither pending nor a delivery recipient");
+    var fresh = boot({ store: store });
+    fresh.ctx.GBMailDrafts.begin();
+    fresh.flush(3);
+    return settle().then(function () {
+        assert(fresh.chipCount("to") === 1, "the token comes back exactly once");
+        assert(fresh.chipEmails("to")[0] === "bia@exa", "the restored chip is the same text");
+        assert(fresh.to.value === "", "it is not duplicated in the input");
+        assert(fresh.ctx.GBRecipientChips.hasInvalid().length === 1, "Send stays blocked");
+    });
+});
+
+test("an IME composition is kept as text and never becomes a chip", function () {
+    var store = makeStore();
+    var first = boot({ store: store });
+    first.subject.value = "IME";
+    first.composeStart(first.to);
+    first.type(first.to, "b");
+    first.pressEnter(first.to); // Enter picks a candidate, it is not a commit
+    first.blur(first.to); // tap away while the candidate window is open
+    first.composeEnd(first.to, "bia@exa");
+    first.flush();
+    return settle().then(function () {
+        var data = first.record();
+        assert(data, "the draft was written");
+        assert(data.recipients.to.tokens.length === 0,
+            "the romaji fragment is not a chip: " + JSON.stringify(data.recipients.to.tokens));
+        assert(data.recipients.to.pending === "bia@exa", "the final composition is kept exactly");
+        var fresh = boot({ store: store });
+        fresh.ctx.GBMailDrafts.begin();
+        fresh.flush(3);
+        return settle().then(function () {
+            assert(fresh.chipCount("to") === 0, "no chip is invented on restore");
+            assert(fresh.to.value === "bia@exa", "the exact text is back once: " + fresh.to.value);
+        });
+    });
+});
+
+test("rotation and a backgrounded app keep mixed To, Cc and Bcc partials", function () {
+    var store = makeStore();
+    var first = boot({ store: store });
+    first.subject.value = "Rotate";
+    first.type(first.to, "ana@example.com");
+    first.pressEnter(first.to);
+    first.type(first.to, "bia@");
+    first.type(first.cc, "cc@");
+    first.type(first.bcc, "car");
+    first.rotate(); // no timer flush: the handler must write now
+    var data = first.record();
+    assert(data, "rotation wrote a snapshot without waiting for the debounce");
+    assert(data.recipients.to.pending === "bia@", "the To partial is kept");
+    assert(data.recipients.cc.pending === "cc@", "the Cc partial is kept");
+    assert(data.recipients.bcc.pending === "car", "the Bcc partial is kept");
+    first.type(first.bcc, "carol@");
+    first.interrupt(); // pagehide/visibilitychange
+    data = first.record();
+    assert(data.recipients.bcc.pending === "carol@", "the latest token is written on hide");
+    assert(data.recipients.to.tokens.length === 1, "the committed chip is not duplicated");
+    var fresh = boot({ store: store });
+    fresh.ctx.GBMailDrafts.begin();
+    fresh.flush(3);
+    return settle().then(function () {
+        assert(fresh.to.value === "bia@", "To restores exactly: " + fresh.to.value);
+        assert(fresh.cc.value === "cc@", "Cc restores exactly: " + fresh.cc.value);
+        assert(fresh.bcc.value === "carol@", "Bcc restores exactly: " + fresh.bcc.value);
+        assert(fresh.chipCount("to") === 1 && fresh.chipEmails("to")[0] === "ana@example.com",
+            "the committed chip comes back once");
+        assert(fresh.chipCount("cc") === 0 && fresh.chipCount("bcc") === 0,
+            "typed text is never promoted to a chip");
+        assert(fresh.ccRow.style.display === "flex" && fresh.bccRow.style.display === "flex",
+            "both rows are visible for correction");
+    });
+});
+
+test("mixed chips and partials in To, Cc and Bcc survive blur, IME and rotation", function () {
+    var store = makeStore();
+    var first = boot({ store: store });
+    first.subject.value = "Mixed lifecycle";
+    first.type(first.to, "ana@example.com");
+    first.pressEnter(first.to);
+    first.type(first.to, "bia@exa");
+    first.type(first.cc, "cc@example.com");
+    first.pressEnter(first.cc);
+    first.composeStart(first.cc);
+    first.type(first.cc, "cc@");
+    first.blur(first.cc); // tapping away mid-composition commits nothing
+    first.composeEnd(first.cc, "cc@partial");
+    first.type(first.bcc, "carl@");
+    first.rotate();
+    var saved = first.record();
+    assert(saved.recipients.to.pending === "bia@exa", "the To partial is kept");
+    assert(saved.recipients.to.tokens.length === 1 &&
+        saved.recipients.to.tokens[0].email === "ana@example.com", "the To chip is kept once");
+    assert(saved.recipients.cc.pending === "cc@partial", "the Cc composition is kept exactly");
+    assert(saved.recipients.cc.tokens.length === 1 &&
+        saved.recipients.cc.tokens[0].email === "cc@example.com", "the Cc chip is kept once");
+    assert(saved.recipients.bcc.pending === "carl@", "the Bcc partial is kept");
+    assert(saved.to === "ana@example.com" && saved.cc === "cc@example.com" &&
+        saved.bcc === "", "only valid chips are deliverable");
+    var fresh = boot({ store: store });
+    fresh.ctx.GBMailDrafts.begin();
+    fresh.flush(3);
+    return settle().then(function () {
+        assert(fresh.to.value === "bia@exa" && fresh.cc.value === "cc@partial" &&
+            fresh.bcc.value === "carl@", "every partial is restored verbatim");
+        assert(fresh.chipCount("to") === 1 && fresh.chipCount("cc") === 1 &&
+            fresh.chipCount("bcc") === 0, "each chip comes back exactly once");
+        var delivery = ["to", "cc", "bcc"].map(function (name) {
+            return fresh.ctx.GBRecipientChips.valueFor(name);
+        }).join("|");
+        assert(delivery === "ana@example.com|cc@example.com|",
+            "pending text never reaches the delivery projection: " + delivery);
     });
 });
 

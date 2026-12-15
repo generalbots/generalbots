@@ -67,18 +67,54 @@
         }).filter(Boolean);
     }
 
+    /* #3828 — a phone can blur, rotate or switch apps while an address is
+     * still being typed. The persisted record must never hold the same token
+     * twice: once as a committed chip (blur/late commit) and once as the text
+     * still in the input. When both describe the same address the chip wins;
+     * the pending copy would only render a second, editable duplicate. */
+    function parsedEmail(raw) {
+        var chips = window.GBRecipientChips;
+        var text = String(raw == null ? "" : raw);
+        if (!text.trim()) return "";
+        var parsed = chips && typeof chips.splitAddress === "function"
+            ? chips.splitAddress(text)
+            : { email: text };
+        return String(parsed && parsed.email || "").trim().toLowerCase();
+    }
+
+    function dedupeEntry(entry) {
+        var pending = parsedEmail(entry.pending);
+        if (!pending) return entry;
+        var duplicated = (Array.isArray(entry.tokens) ? entry.tokens : []).some(function (token) {
+            return String(token && token.email || "").trim().toLowerCase() === pending;
+        });
+        if (duplicated) entry.pending = "";
+        return entry;
+    }
+
+    function dedupe(state) {
+        FIELDS.forEach(function (name) {
+            state[name] = dedupeEntry(state[name] || {});
+        });
+        return state;
+    }
+
     function capture() {
         var state = {};
         FIELDS.forEach(function (name) {
             var input = field("compose-" + name);
             var tokens = chipTokens(name);
+            var committed = tokens.length > 0;
             // Test doubles and an unrendered chip host expose the committed
             // list through the chips API; the browser DOM path above is exact.
-            if (!tokens.length) tokens = apiTokens(name);
-            state[name] = {
+            if (!committed) tokens = apiTokens(name);
+            var entry = {
                 tokens: tokens,
                 pending: input ? String(input.value || "") : ""
             };
+            // A DOM chip can duplicate the pending text. The API fallback *is*
+            // that text, so deduping it would erase the only copy.
+            state[name] = committed ? dedupeEntry(entry) : entry;
         });
         return state;
     }
@@ -116,6 +152,22 @@
         });
     }
 
+    /* Any committed chip counts as work, valid or not: an invalid address that
+     * has to be corrected is still something a restored draft must keep. */
+    function hasTokens(state) {
+        state = state || {};
+        return FIELDS.some(function (name) {
+            var entry = state[name] || {};
+            return Array.isArray(entry.tokens) && entry.tokens.some(function (token) {
+                return !!(token && token.email);
+            });
+        });
+    }
+
+    function hasWork(state) {
+        return hasPending({ recipients: state }) || hasTokens(state);
+    }
+
     function canRestore(data) {
         if (!data) return false;
         var state = data.recipients;
@@ -137,6 +189,17 @@
             }
             return;
         }
+        // Never mutate the snapshot the caller still holds (an undecided offer
+        // keeps its own copy), and drop a duplicate pending/chip pair.
+        var clean = {};
+        FIELDS.forEach(function (name) {
+            var entry = state[name] || {};
+            clean[name] = {
+                tokens: Array.isArray(entry.tokens) ? entry.tokens.slice() : [],
+                pending: typeof entry.pending === "string" ? entry.pending : ""
+            };
+        });
+        state = dedupe(clean);
         var values = {};
         FIELDS.forEach(function (name) {
             var entry = state[name] || {};
@@ -151,8 +214,17 @@
             var entry = state[name] || {};
             var input = field("compose-" + name);
             if (!input || typeof entry.pending !== "string") return;
-            input.value = entry.pending;
-            if (entry.pending.trim()) revealRow(name);
+            if (entry.pending) {
+                input.value = entry.pending;
+                revealRow(name);
+                return;
+            }
+            // No pending text: chips carry the addresses. Clear the input only
+            // when they are really rendered — a tiny-DOM double keeps the
+            // committed value in the input itself.
+            if (Array.isArray(entry.tokens) && entry.tokens.length &&
+                chipTokens(name).length === 0) return;
+            input.value = "";
         });
     }
 
@@ -161,6 +233,8 @@
         project: project,
         restore: restore,
         canRestore: canRestore,
-        hasPending: hasPending
+        hasPending: hasPending,
+        hasTokens: hasTokens,
+        hasWork: hasWork
     };
 })();

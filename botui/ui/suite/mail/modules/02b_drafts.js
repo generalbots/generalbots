@@ -18,6 +18,7 @@
     var closingAfterDurableSave = false;
     var pendingOffer = null;
     var offerShown = false;
+    var cachedAttachments = null;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -118,10 +119,10 @@
         return Array.isArray(window.__mailPendingAttachments) ? window.__mailPendingAttachments : [];
     }
 
-    function snapshot() {
+    function snapshotData(attachments) {
         var draft = window.GBMailDraftRecipients.capture();
         var heading = window.GBMailDraftRecipients.project(draft);
-        var data = {
+        return {
             accountId: accountId(),
             // The delivery projection: valid committed chips only. The editable
             // state below is what a restored draft shows, not what Send uses.
@@ -134,16 +135,45 @@
             inReplyTo: (field("compose-in-reply-to") || {}).value || "",
             draftId: form() ? form().getAttribute("data-draft-id") || "" : "",
             updatedAt: new Date().toISOString(),
-            attachments: []
+            attachments: attachments || []
         };
+    }
+
+    function limitAttachments(attachments) {
+        var total = 0;
+        return attachments.map(function (item) {
+            if (!item.dataUrl) return item;
+            total += item.dataUrl.length;
+            if (total > MAX_SNAPSHOT_BYTES) return { name: item.name, type: item.type, size: item.size, dataUrl: "" };
+            return item;
+        });
+    }
+
+    /* #3828 — a pagehide, visibilitychange or rotation cannot wait for the
+     * debounce nor for FileReader. Reuse the attachment bytes already read by
+     * the last snapshot and never carry a file that is no longer pending. */
+    function attachmentsSync() {
+        var cached = Array.isArray(cachedAttachments) ? cachedAttachments : [];
+        return files().map(function (item) {
+            for (var i = 0; i < cached.length; i += 1) {
+                var candidate = cached[i];
+                if (candidate && candidate.name === item.name &&
+                    Number(candidate.size || 0) === Number(item.size || 0)) {
+                    return candidate;
+                }
+            }
+            return { name: item.name || "", type: item.type || "", size: Number(item.size) || 0, dataUrl: "" };
+        });
+    }
+
+    function snapshotSync() {
+        return snapshotData(attachmentsSync());
+    }
+
+    function snapshot() {
         return window.GBMailDraftAttachments.meta().then(function (attachments) {
-            var total = 0;
-            data.attachments = attachments.map(function (item) {
-                if (!item.dataUrl) return item;
-                total += item.dataUrl.length;
-                if (total > MAX_SNAPSHOT_BYTES) return { name: item.name, type: item.type, size: item.size, dataUrl: "" };
-                return item;
-            });
+            var data = snapshotData(limitAttachments(attachments));
+            cachedAttachments = data.attachments;
             return data;
         });
     }
@@ -166,6 +196,16 @@
         });
     }
 
+    /* #3828 — rotation, backgrounding or a page hide cannot wait for the
+     * debounce. This writes the exact current state (including the address
+     * still being typed) before the page can go away. */
+    function flushLocal() {
+        if (restoring || discarding || offerPending()) return null;
+        if (!composeIsOpen() && !composerHasWork()) return null;
+        var data = snapshotSync();
+        return { data: data, stored: writeLocal(data) };
+    }
+
     function composeIsOpen() {
         var modal = field("compose-modal");
         if (!modal) return false;
@@ -183,11 +223,13 @@
 
     /* #3828 — the address still being typed is work too. Without it a composer
      * holding nothing but a partial address was treated as empty, so the
-     * closing guard below could skip the snapshot that keeps that text. */
-    function pendingAddress() {
+     * closing guard below could skip the snapshot that keeps that text. A chip
+     * that is invalid (blur committed it) is also work: it needs correction. */
+    function recipientWork() {
         var model = window.GBMailDraftRecipients;
         if (!model || typeof model.capture !== "function") return false;
         var state = model.capture() || {};
+        if (typeof model.hasWork === "function") return !!model.hasWork(state);
         return ["to", "cc", "bcc"].some(function (name) {
             return String((state[name] || {}).pending || "").trim().length > 0;
         });
@@ -196,13 +238,12 @@
     function composerHasWork() {
         var subject = field("compose-subject");
         var body = field("compose-body");
-        var files = window.__mailPendingAttachments;
+        var attachments = window.__mailPendingAttachments;
         return !!(
-            committedTo() ||
-            pendingAddress() ||
+            recipientWork() ||
             (subject && String(subject.value || "").trim()) ||
             (body && String(body.innerHTML || "").trim()) ||
-            (Array.isArray(files) && files.length)
+            (Array.isArray(attachments) && attachments.length)
         );
     }
 
@@ -307,7 +348,8 @@
                 pendingOffer = null;
                 return;
             }
-            var hasIntent = committedTo() || (field("compose-subject") || {}).value || bodyHtml().trim();
+            var hasIntent = committedTo() || recipientWork() ||
+                (field("compose-subject") || {}).value || bodyHtml().trim();
             if (hasIntent) {
                 offerUnsentDraft(pendingOffer);
                 return;
@@ -493,6 +535,29 @@
         current.dataset.draftBound = "1";
         current.addEventListener("input", scheduleLocalSave);
         current.addEventListener("gb-recipients-changed", scheduleLocalSave);
+        /* #3828 — a phone interruption, a rotation or simply leaving the field
+         * must capture the token exactly as typed, before any commit and
+         * before the debounced save. */
+        current.addEventListener("focusout", function () {
+            flushLocal();
+        });
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) flushLocal();
+        });
+        document.addEventListener("pagehide", function () {
+            flushLocal();
+        });
+        function rotationSave() {
+            flushLocal();
+            scheduleLocalSave();
+        }
+        document.addEventListener("orientationchange", rotationSave);
+        if (typeof window.addEventListener === "function") {
+            window.addEventListener("pagehide", function () {
+                flushLocal();
+            });
+            window.addEventListener("orientationchange", rotationSave);
+        }
         var modal = document.getElementById("compose-modal");
         if (modal) {
             modal.addEventListener("close", function () {
@@ -521,6 +586,7 @@
         forget: forget,
         open: openServerDraft,
         persist: persistLocal,
+        flush: flushLocal,
         selfTest: function () { return true; }
     };
     window.openMailDraft = openServerDraft;

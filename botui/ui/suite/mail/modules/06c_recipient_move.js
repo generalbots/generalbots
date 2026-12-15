@@ -26,6 +26,11 @@
     var heading = null;
     var context = null;
     var bound = false;
+    /* Escape fires keydown and then the modal dialog's native `cancel`. The
+     * keydown closes the menu, leaving no context for the later cancel, which
+     * would then close the composer too. Remember the Escape just long enough
+     * to consume its own cancel request. */
+    var escapeCancelUntil = 0;
 
     function mailT(key, fallback, params) {
         if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
@@ -181,6 +186,7 @@
 
     function open(field, chip, anchor) {
         if (!field || !chip || !anchor) return;
+        escapeCancelUntil = 0;
         close(false);
         context = { field: field, chip: chip, anchor: anchor };
         ensureMenu(ownerFor(anchor));
@@ -239,12 +245,20 @@
         event.preventDefault();
         if (event.stopImmediatePropagation) event.stopImmediatePropagation();
         event.stopPropagation();
+        escapeCancelUntil = Date.now() + 1000;
         close(true);
     }
 
     /* Phone Back reaches a modal <dialog> as a cancel request, not a keydown.
-     * While the menu is open it is the only thing Back may dismiss. */
+     * While the menu is open it is the only thing Back may dismiss; the same
+     * request follows an Escape that already closed the menu. */
     function onCancel(event) {
+        if (Date.now() < escapeCancelUntil) {
+            escapeCancelUntil = 0;
+            event.preventDefault();
+            if (event.stopPropagation) event.stopPropagation();
+            return;
+        }
         if (!context) return;
         event.preventDefault();
         if (event.stopPropagation) event.stopPropagation();

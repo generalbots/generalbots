@@ -54,6 +54,7 @@ function makeFailingStore() {
 function boot(options) {
     options = options || {};
     var doc = h.makeDocument();
+    doc.hidden = false;
     var sandbox = h.makeSandbox(doc);
     var ctx = sandbox.context;
     var store = options.store || makeStore();
@@ -174,6 +175,43 @@ function boot(options) {
         // debounced autosave in a browser; dispatchEvent above does the same.
     }
 
+    function fire(node, type, event) {
+        var handlers = node && node._listeners && node._listeners[type];
+        if (handlers) handlers.slice().forEach(function (handler) { handler(event || { target: node }); });
+    }
+
+    /* A real focus change is blur on the input plus focusout on the form, where
+     * the drafts module writes the exact state without waiting for the timer. */
+    function blur(input) {
+        fire(input, "blur");
+        fire(form, "focusout");
+    }
+
+    function composeStart(input) {
+        fire(input, "compositionstart");
+    }
+
+    function composeEnd(input, text) {
+        input.value = text;
+        fire(input, "compositionend");
+        fire(input, "input");
+        fire(form, "input");
+    }
+
+    function rotate() {
+        fire(doc, "orientationchange");
+    }
+
+    function interrupt() {
+        doc.hidden = true;
+        fire(doc, "visibilitychange");
+        fire(doc, "pagehide");
+    }
+
+    function resume() {
+        doc.hidden = false;
+    }
+
     function record() {
         var raw = store.getItem(DRAFT_KEY);
         return raw ? JSON.parse(raw) : null;
@@ -196,6 +234,12 @@ function boot(options) {
         draftState: draftState,
         type: type,
         pressEnter: pressEnter,
+        blur: blur,
+        composeStart: composeStart,
+        composeEnd: composeEnd,
+        rotate: rotate,
+        interrupt: interrupt,
+        resume: resume,
         record: record,
         chipCount: function (name) { return chipNodes(name).length; },
         chipEmails: function (name) {

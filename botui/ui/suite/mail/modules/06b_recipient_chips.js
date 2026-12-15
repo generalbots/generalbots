@@ -10,6 +10,8 @@
         { field: "bcc", inputId: "compose-bcc", hostId: "compose-bcc-chips", label: "mail-bcc", fallback: "Bcc" }
     ];
     var state = { to: [], cc: [], bcc: [] };
+    // #3828 — per-field IME state: a composition in progress is never committed.
+    var composing = { to: false, cc: false, bcc: false };
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -286,10 +288,26 @@
         input.dataset.recipientChipsBound = "1";
         input.setAttribute("autocomplete", "off");
         input.setAttribute("aria-describedby", "compose-recipient-status");
+        /* #3828 — IME text is not an address until the composition ends. A
+         * blur while the candidate window is open used to commit the romaji
+         * fragment as an invalid chip and then the final text arrived again,
+         * so the draft held a bogus chip plus its own copy. Ignore commits
+         * while composing; the exact text stays pending for the draft. */
+        input.addEventListener("compositionstart", function () {
+            composing[field] = true;
+        });
+        input.addEventListener("compositionend", function () {
+            composing[field] = false;
+            if (/[,;\n\r]/.test(input.value)) commitInput(field);
+            else render(field);
+        });
         input.addEventListener("input", function () {
+            if (composing[field]) return;
             if (/[,;\n\r]/.test(input.value)) commitInput(field);
         });
         input.addEventListener("keydown", function (event) {
+            // Enter/Tab select an IME candidate; they are not a commit here.
+            if (composing[field]) return;
             if (event.key === "Enter" || event.key === "Tab") {
                 if (!input.value.trim()) {
                     if (event.key === "Enter") event.preventDefault();
@@ -331,6 +349,12 @@
             }
         });
         input.addEventListener("blur", function () {
+            if (composing[field]) {
+                // Keep the composition text exactly as typed; a commit here
+                // would turn an unfinished IME string into a chip.
+                composing[field] = false;
+                return;
+            }
             if (input.value.trim()) commitInput(field);
         });
     }
@@ -341,6 +365,7 @@
 
     function reset() {
         state = { to: [], cc: [], bcc: [] };
+        composing = { to: false, cc: false, bcc: false };
         FIELDS.forEach(function (cfg) {
             var input = inputFor(cfg.field);
             if (input) { input.value = ""; input.removeAttribute("aria-invalid"); }

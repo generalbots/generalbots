@@ -62,7 +62,12 @@ A picked or typed address becomes an editable chip: it can be removed with
 `Backspace`, moved between To/Cc/Bcc, or pasted as a list. An address that is not
 valid stays visible with its own warning, and Send refuses it. The composer keeps
 a local snapshot per account on every change, so minimizing, closing or losing
-the network keeps the text. **Save Draft** writes the same row
+the network keeps the text. The address still being typed is part of that
+snapshot: leaving the field, rotating the phone or sending the app to the
+background writes the exact text before the page can unload, and an input method
+composition is kept as text instead of being committed as a chip. A restored
+token appears once — as the chip a blur committed or as the text still in the
+field, never both. **Save Draft** writes the same row
 (`POST /api/email/draft/auto` with `draft_id`) instead of creating a copy; the
 **Drafts** view reopens it from `GET /api/email/draft/:id`. A row deleted
 elsewhere is
