@@ -104,7 +104,8 @@
 }
 [data-gb-app="vision"] .upload-preview img{
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   max-height: 260px;
   object-fit: contain;
   background: var(--id-fill);
@@ -197,6 +198,108 @@
 [data-gb-app="vision"] .recognized-text:focus-visible{
   outline: 0;
   box-shadow: var(--id-focus);
+}
+/* #4060 — alternative-text review: an editable draft next to the original. */
+[data-gb-app="vision"] .vision-description{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--id-space-3);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface);
+}
+[data-gb-app="vision"] .vision-alt-head{
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+}
+[data-gb-app="vision"] .vision-alt-purpose{
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+[data-gb-app="vision"] .vision-alt-guidance{
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+[data-gb-app="vision"] .vision-alt-controls{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--id-space-3);
+  align-items: end;
+}
+[data-gb-app="vision"] .vision-alt-field{
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+[data-gb-app="vision"] .vision-alt-field select{
+  min-height: 44px;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: inherit;
+}
+[data-gb-app="vision"] .vision-alt-field select:focus-visible{
+  outline: 0;
+  box-shadow: var(--id-focus);
+}
+[data-gb-app="vision"] .vision-alt-decorative{
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-height: 44px;
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+}
+[data-gb-app="vision"] .vision-alt-decorative input{
+  inline-size: 24px;
+  block-size: 24px;
+}
+[data-gb-app="vision"] .vision-alt-text{
+  inline-size: 100%;
+  min-block-size: 8rem;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: 400 var(--id-text-sm) var(--id-font-sans);
+  line-height: 1.5;
+}
+[data-gb-app="vision"] .vision-alt-text:focus-visible{
+  outline: 0;
+  box-shadow: var(--id-focus);
+}
+[data-gb-app="vision"] .vision-alt-actions{
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-alt-actions .btn{
+  min-height: 44px;
+}
+[data-gb-app="vision"] .vision-alt-compare{
+  display: grid;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-selected-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-selected-bg);
+}
+[data-gb-app="vision"] .vision-alt-compare[hidden]{
+  display: none;
+}
+[data-gb-app="vision"] .vision-alt-status{
+  min-height: 1.25em;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
 }
 [data-gb-app="vision"] .evidence-heading{
   font-size: var(--id-text-xs);
@@ -425,16 +528,6 @@
   }
 }
 [data-gb-app="vision"] .vision-history-search { display: block; margin: var(--id-space-2) 0; }
-[data-gb-app="vision"] .vision-compare { margin-block: var(--id-space-3); }
-[data-gb-app="vision"] .vision-compare-columns:not([hidden]) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: var(--id-space-3);
-}
-[data-gb-app="vision"] .vision-compare select { display: block; max-inline-size: 100%; min-block-size: 44px; }
-[data-gb-app="vision"] .vision-compare pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-[data-gb-app="vision"] .vision-compare-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2); }
-[data-gb-app="vision"] .vision-compare-actions button { min-block-size: 44px; }
 [data-gb-app="vision"] .vision-history-search input {
   width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 var(--id-space-2);
   border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
