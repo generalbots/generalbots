@@ -435,5 +435,5 @@ test("STATIC #3709: the real editor wires virtualization, find/replace and undo"
   assert(find.indexOf("replaceIn") >= 0, "replace writes through the model");
   var integration = h.readFile("docs/modules/96_virtual_integration.js");
   assert(integration.indexOf("formatTransaction") >= 0, "format commands snapshot virtual undo");
-  note("GAP #3709: copy across unmounted pages, print pagination, comment anchors, outline/word-count rebuild and measured font/image heights still need browser work; this regression covers indexing, bounded windowing, selection-offset mapping, scroll anchoring, save/export serialization, find/replace and undo/redo.");
+  note("GAP #3709: copy across unmounted pages, print pagination, comment anchors, outline/word-count rebuild, measured font/image heights and live browser evidence still need work; this regression covers indexing, bounded windowing, selection-offset mapping, scroll anchoring, save/export serialization, inline-run/entity-safe find/replace, paragraph split/merge and undo/redo.");
 });

@@ -15,7 +15,6 @@
   var pageHeight = D.pageHeight;
   var shouldVirtualize = D.shouldVirtualize;
   var getHost = D.getHost;
-  var htmlForNode = D.htmlForNode;
   var spacer = D.spacer;
   var defaultNode = D.defaultNode;
   var articleOffset = D.articleOffset;
@@ -47,18 +46,13 @@
     };
 
     function syncMounted() {
-      var nodes = [];
-      var children = article.children || article.childNodes || [];
-      for (var i = 0; i < children.length; i += 1) {
-        var child = children[i];
-        if (child.getAttribute && child.getAttribute("data-vblock") != null) nodes.push(child);
-      }
-      if (!nodes.length) return false;
-      var start = Number(nodes[0].getAttribute("data-vblock"));
-      if (!isFinite(start) || start < 0 || start >= model.blocks.length) return false;
-      var expected = ctrl.window ? ctrl.window.end - ctrl.window.start : nodes.length;
-      var htmls = nodes.map(htmlForNode);
-      var changed = nodes.length !== expected || start !== (ctrl.window ? ctrl.window.start : start);
+      var mountedNow = D.readMounted(article, model);
+      var entries = mountedNow.entries;
+      if (mountedNow.start < 0 || !entries.length) return false;
+      var start = mountedNow.start;
+      var htmls = entries.map(function (entry) { return entry.html; });
+      var changed = !ctrl.window || ctrl.window.start !== start ||
+        ctrl.window.end !== start + entries.length;
       if (!changed) {
         for (var j = 0; j < htmls.length; j += 1) {
           if (!model.blocks[start + j] || model.blocks[start + j].html !== htmls[j]) {
@@ -67,20 +61,10 @@
           }
         }
       }
-      nodes.forEach(function (node) { node.__virtualDirty = false; });
+      entries.forEach(function (entry) { entry.node.__virtualDirty = false; });
       if (!changed) return false;
-      var replacement = [];
-      htmls.forEach(function (html, j) {
-        var block = M.build(html).blocks[0];
-        block.id = "vb-" + (start + j);
-        replacement.push(block);
-      });
-      model.blocks.splice.apply(model.blocks, [start, htmls.length].concat(replacement));
-      M.reindex(model);
-      nodes.forEach(function (node, j) {
-        var block = model.blocks[start + j];
-        if (block) node.__virtualSource = block.html;
-      });
+      var cursor = D.replaceMounted(model, start, mountedNow.tagged, entries, htmls);
+      if (ctrl.window) ctrl.window.end = cursor;
       return true;
     }
     ctrl.syncMounted = syncMounted;
@@ -202,13 +186,16 @@
     }
     ctrl.applyBlockHtml = applyBlockHtml;
 
-    function applyRange(start, htmls) {
+    function applyRange(start, htmls, removeCount) {
       var replacement = htmls.map(function (html, j) {
         var block = M.build(html).blocks[0];
         block.id = "vb-" + (start + j);
         return block;
       });
-      model.blocks.splice.apply(model.blocks, [start, htmls.length].concat(replacement));
+      /* Undoing a structural edit removes the blocks the other side added, so
+       * the delete count is that side's length, not this snapshot's. */
+      var count = removeCount == null ? htmls.length : Math.max(0, Number(removeCount) || 0);
+      model.blocks.splice.apply(model.blocks, [start, count].concat(replacement));
       M.reindex(model);
       ctrl.skipSyncOnce = true;
       render(model.blocks[start] ? model.blocks[start].startY : 0, { anchor: false });
@@ -246,6 +233,7 @@
       ctrl.pending = {
         index: index,
         before: model.blocks[index].html,
+        range: snapshotRange(),
         selection: captureSelection(),
         inputType: inputType || "insertText",
         time: ctrl.now()
@@ -258,6 +246,13 @@
       if (!pending) return false;
       ctrl.pending = null;
       syncMounted();
+      /* Enter/Backspace can split or merge top-level blocks, which changes the
+       * window shape instead of one block. Record that as a range transaction. */
+      var afterRange = snapshotRange();
+      if (pending.range && (afterRange.start !== pending.range.start ||
+          afterRange.htmls.length !== pending.range.htmls.length)) {
+        return pushRangeEntry(pending.range, afterRange, pending.selection, captureSelection());
+      }
       var block = model.blocks[pending.index];
       if (!block || block.html === pending.before) return false;
       var entry = {
@@ -310,7 +305,8 @@
       if (!entry) return false;
       var selection = key === "before" ? entry.selectionBefore : entry.selectionAfter;
       if (entry.rangeStart != null) {
-        applyRange(entry.rangeStart, entry[key]);
+        var other = key === "before" ? entry.after : entry.before;
+        applyRange(entry.rangeStart, entry[key], other ? other.length : null);
       } else {
         applyBlockHtml(entry.blockIndex, entry[key]);
       }

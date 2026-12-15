@@ -127,6 +127,58 @@
   }
   D.pointFor = pointFor;
 
+  /* Read the mounted window back out of the article. Element children without
+   * data-vblock are blocks the browser created (Enter/paste) after mounting;
+   * they are kept so a split paragraph is never dropped on the next remount. */
+  function readMounted(article, model) {
+    var children = article.children || article.childNodes || [];
+    var entries = [];
+    var tagged = 0;
+    var start = -1;
+    for (var i = 0; i < children.length; i += 1) {
+      var child = children[i];
+      if (!child || !child.getAttribute) continue;
+      if (child.getAttribute("data-docs-virtual-spacer") != null) continue;
+      var attr = child.getAttribute("data-vblock");
+      if (attr != null) {
+        var index = Number(attr);
+        if (!isFinite(index) || index < 0 || index >= model.blocks.length) {
+          return { start: -1, tagged: 0, entries: [] };
+        }
+        if (start < 0) start = index;
+        tagged += 1;
+        entries.push({ node: child, html: htmlForNode(child) });
+      } else if (child.tagName) {
+        entries.push({ node: child, html: htmlForNode(child) });
+      }
+    }
+    return { start: start, tagged: tagged, entries: entries };
+  }
+  D.readMounted = readMounted;
+
+  function replaceMounted(model, start, tagged, entries, htmls) {
+    var replacement = htmls.map(function (html, offset) {
+      var block = M.build(html).blocks[0];
+      block.id = "vb-" + (start + offset);
+      return block;
+    });
+    model.blocks.splice.apply(model.blocks, [start, tagged].concat(replacement));
+    M.reindex(model);
+    var cursor = start;
+    entries.forEach(function (entry) {
+      var block = model.blocks[cursor];
+      entry.node.setAttribute("data-vblock", String(cursor));
+      if (block) {
+        entry.node.setAttribute("data-vid", block.id);
+        entry.node.setAttribute("data-vpage", String(block.page));
+        entry.node.__virtualSource = block.html;
+      }
+      cursor += 1;
+    });
+    return cursor;
+  }
+  D.replaceMounted = replaceMounted;
+
   function localPoint(model, doc, blockEl, local) {
     var text = String(blockEl.textContent || "");
     var target = Math.max(0, Math.min(Number(local) || 0, text.length));

@@ -84,7 +84,11 @@
     while (i < text.length) {
       var lt = text.indexOf("<", i);
       if (lt < 0) break;
-      if (lt > i) tokens.push({ type: "text", raw: text.slice(i, lt), start: plainStart, end: plainStart + M.decode(text.slice(i, lt)).length });
+      if (lt > i) {
+        var before = M.decode(text.slice(i, lt));
+        tokens.push({ type: "text", raw: text.slice(i, lt), start: plainStart, end: plainStart + before.length });
+        plainStart += before.length;
+      }
       var end;
       if (text.substr(lt, 4) === "<!--") {
         end = text.indexOf("-->", lt + 4);
@@ -96,7 +100,8 @@
       i = end + 1;
     }
     if (i < text.length) {
-      tokens.push({ type: "text", raw: text.slice(i), start: plainStart, end: plainStart + M.decode(text.slice(i)).length });
+      var tail = M.decode(text.slice(i));
+      tokens.push({ type: "text", raw: text.slice(i), start: plainStart, end: plainStart + tail.length });
     }
     return tokens;
   }
@@ -121,19 +126,8 @@
     var textTokens = tokens.filter(function (token) { return token.type === "text"; });
     var ordered = matches.slice().sort(function (a, b) { return a.start - b.start; });
     ordered.forEach(function (match) {
-      var owner = null;
-      for (var i = 0; i < textTokens.length; i += 1) {
-        if (textTokens[i].end >= match.start && textTokens[i].start <= match.start) {
-          owner = textTokens[i];
-          if (textTokens[i].start < match.start || textTokens[i].end > match.start) break;
-        }
-      }
-      if (!owner) {
-        for (var j = 0; j < textTokens.length; j += 1) {
-          if (textTokens[j].end >= match.start) { owner = textTokens[j]; break; }
-        }
-      }
-      if (!owner) return;
+      /* The match may span several text nodes (an inline run boundary). The
+       * replacement lands in the first touched node; the rest is removed. */
       textTokens.forEach(function (token) {
         var from = Math.max(match.start, token.start);
         var to = Math.min(match.end, token.end);
@@ -142,7 +136,7 @@
         token.edits.push({
           start: from - token.start,
           end: to - token.start,
-          text: token === owner && from === match.start ? escapeHtml(match.replacement) : ""
+          text: from === match.start ? String(match.replacement) : ""
         });
       });
     });
@@ -152,7 +146,9 @@
       (token.edits || []).sort(function (a, b) { return b.start - a.start; }).forEach(function (edit) {
         plain = plain.slice(0, edit.start) + edit.text + plain.slice(edit.end);
       });
-      return plain;
+      /* Re-escape: original entities were decoded for matching and the
+       * replacement is plain user text, so both must go back as text. */
+      return escapeHtml(plain);
     }).join("");
   }
   M.applyMatches = applyMatches;
@@ -182,7 +178,7 @@
       var next = applyMatches(block.html, byBlock[key]);
       if (next === block.html) return;
       block.html = next;
-      block.text = M.textOf(next);
+      block.text = M.flatText(next);
       block.kind = M.kindOf(next);
       block.measuredHeight = 0;
       changed.push(index);

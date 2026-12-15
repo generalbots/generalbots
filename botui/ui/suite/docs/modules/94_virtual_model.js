@@ -139,6 +139,29 @@
   }
   M.textOf = textOf;
 
+  /* The editable text coordinate space, identical to DOM textContent: only
+   * text nodes, decoded, no whitespace normalisation. Search matches, caret
+   * offsets and replace edits all share this space so they stay interchangeable. */
+  function flatText(html) {
+    var text = String(html == null ? "" : html);
+    if (text.indexOf("<") < 0) return decode(text);
+    var out = [];
+    var i = 0;
+    while (i < text.length) {
+      var lt = text.indexOf("<", i);
+      if (lt < 0) { out.push(decode(text.slice(i))); break; }
+      if (lt > i) out.push(decode(text.slice(i, lt)));
+      if (text.substr(lt, 4) === "<!--") {
+        var commentEnd = text.indexOf("-->", lt + 4);
+        i = commentEnd < 0 ? text.length : commentEnd + 3;
+      } else {
+        i = tagEnd(text, lt) + 1;
+      }
+    }
+    return out.join("");
+  }
+  M.flatText = flatText;
+
   function kindOf(html) {
     var text = String(html == null ? "" : html).replace(/^\s+/, "");
     if (!text) return "empty";
@@ -191,7 +214,7 @@
       index: index,
       html: String(html == null ? "" : html),
       kind: kind,
-      text: textOf(html),
+      text: flatText(html),
       height: estimateHeight(html, kind),
       measuredHeight: 0,
       nodeCost: nodeCost(html),
@@ -213,7 +236,7 @@
     blocks.forEach(function (block, index) {
       block.index = index;
       block.id = block.id || "vb-" + index;
-      block.text = block.text == null ? textOf(block.html) : block.text;
+      block.text = block.text == null ? flatText(block.html) : block.text;
       block.height = block.measuredHeight > 0
         ? block.measuredHeight : estimateHeight(block.html, block.kind);
       block.nodeCost = nodeCost(block.html);
