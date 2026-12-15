@@ -119,6 +119,7 @@
       input.addEventListener("input", function () {
         working.series[index].name = input.value;
         syncLabels();
+        redraw(false);
       });
       cell.appendChild(input);
       var remove = U.button("slides-charts-remove", "Remove", function () {
@@ -140,6 +141,7 @@
       label.addEventListener("input", function () {
         working.categories[rowIndex] = label.value;
         syncLabels();
+        redraw(false);
       });
       row.appendChild(label);
       var rowInputs = [];
@@ -149,6 +151,7 @@
         cell.value = C.num(series.values[rowIndex], 0);
         cell.addEventListener("input", function () {
           working.series[seriesIndex].values[rowIndex] = C.num(cell.value, 0);
+          redraw(false);
         });
         rowInputs.push(cell);
         row.appendChild(cell);
