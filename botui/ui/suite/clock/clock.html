@@ -73,11 +73,12 @@
 
     <section id="gb-clock-timer" class="gb-clock-panel" hidden>
         <div class="gb-clock-timer-inputs">
-            <input type="number" id="gb-clock-t-min" min="0" max="999" value="5" aria-label="Minutes" />
+            <input type="number" id="gb-clock-t-min" min="0" max="999" step="1" value="5" aria-label="Minutes" />
             <span>min</span>
-            <input type="number" id="gb-clock-t-sec" min="0" max="59" value="0" aria-label="Seconds" />
+            <input type="number" id="gb-clock-t-sec" min="0" max="59" step="1" value="0" aria-label="Seconds" />
             <span>sec</span>
         </div>
+        <p class="gb-clock-status" id="gb-clock-t-error" role="alert" aria-live="assertive" hidden></p>
         <div class="gb-clock-track">
             <div class="gb-clock-fill" id="gb-clock-t-fill"></div>
         </div>

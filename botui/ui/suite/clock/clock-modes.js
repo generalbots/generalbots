@@ -269,12 +269,87 @@
         } catch (error) { void error; }
     }
 
+    function readWholeField(input, min, max) {
+        var raw = input ? String(input.value).trim() : "";
+        if (!/^-?\d+$/.test(raw)) return { ok: false, reason: "number", field: input };
+        var value = Number(raw);
+        if (!Number.isSafeInteger(value) || value < min || value > max) {
+            return { ok: false, reason: "range", field: input };
+        }
+        return { ok: true, value: value, field: input };
+    }
+
     function readTimerInputs() {
         var box = root();
-        if (!box) return 0;
-        var minutes = parseInt(box.querySelector("#gb-clock-t-min").value, 10) || 0;
-        var seconds = parseInt(box.querySelector("#gb-clock-t-sec").value, 10) || 0;
-        return Math.max(0, minutes * 60000 + seconds * 1000);
+        if (!box) return { ok: false, totalMs: 0, error: "", field: null };
+        var minEl = box.querySelector("#gb-clock-t-min");
+        var secEl = box.querySelector("#gb-clock-t-sec");
+        var minutes = readWholeField(minEl, 0, 999);
+        if (!minutes.ok) {
+            return {
+                ok: false,
+                totalMs: 0,
+                field: minEl,
+                error: minutes.reason === "number"
+                    ? t("clock-timer-whole-number", "Enter whole numbers for minutes and seconds.")
+                    : t("clock-timer-minutes-range", "Minutes must be a whole number between 0 and 999."),
+            };
+        }
+        var seconds = readWholeField(secEl, 0, 59);
+        if (!seconds.ok) {
+            return {
+                ok: false,
+                totalMs: 0,
+                field: secEl,
+                error: seconds.reason === "number"
+                    ? t("clock-timer-whole-number", "Enter whole numbers for minutes and seconds.")
+                    : t("clock-timer-seconds-range", "Seconds must be a whole number between 0 and 59."),
+            };
+        }
+        var totalMs = minutes.value * 60000 + seconds.value * 1000;
+        if (totalMs <= 0) {
+            return {
+                ok: false,
+                totalMs: 0,
+                field: minEl,
+                error: t("clock-timer-positive-duration", "Enter a duration greater than zero."),
+            };
+        }
+        return { ok: true, totalMs: totalMs, minutes: minutes.value, seconds: seconds.value, error: "", field: null };
+    }
+
+    function showTimerError(result) {
+        var box = root();
+        if (!box) return;
+        var error = box.querySelector("#gb-clock-t-error");
+        var minEl = box.querySelector("#gb-clock-t-min");
+        var secEl = box.querySelector("#gb-clock-t-sec");
+        if (minEl) minEl.setAttribute("aria-invalid", result.ok ? "false" : String(result.field === minEl));
+        if (secEl) secEl.setAttribute("aria-invalid", result.ok ? "false" : String(result.field === secEl));
+        if (!error) return;
+        error.textContent = result.ok ? "" : result.error;
+        error.hidden = result.ok;
+    }
+
+    function applyTimerInputs() {
+        var box = root();
+        var result = readTimerInputs();
+        showTimerError(result);
+        timer.totalMs = result.ok ? result.totalMs : 0;
+        timer.remainingMs = timer.totalMs;
+        if (!box) return result;
+        var display = box.querySelector("#gb-clock-t-display");
+        var fill = box.querySelector("#gb-clock-t-fill");
+        if (!result.ok) {
+            if (display) {
+                display.textContent = "--:--";
+                display.classList.remove("done");
+            }
+            if (fill) fill.style.width = "0%";
+            return result;
+        }
+        renderTimer(timer.remainingMs);
+        return result;
     }
 
     function renderTimer(remainingMs) {
@@ -321,9 +396,11 @@
             return;
         }
         if (timer.remainingMs <= 0) {
-            timer.totalMs = readTimerInputs();
-            timer.remainingMs = timer.totalMs;
-            if (timer.totalMs <= 0) return;
+            var result = applyTimerInputs();
+            if (!result.ok) {
+                if (result.field && typeof result.field.focus === "function") result.field.focus();
+                return;
+            }
         }
         timer.deadline = Date.now() + timer.remainingMs;
         timer.running = true;
@@ -334,9 +411,7 @@
 
     timer.resetFromInputs = function () {
         pauseTimer();
-        timer.totalMs = readTimerInputs();
-        timer.remainingMs = timer.totalMs;
-        renderTimer(timer.remainingMs);
+        applyTimerInputs();
     };
 
     timer.pause = pauseTimer;
@@ -348,9 +423,7 @@
         ["#gb-clock-t-min", "#gb-clock-t-sec"].forEach(function (selector) {
             box.querySelector(selector).addEventListener("input", function () {
                 if (timer.running) return;
-                timer.totalMs = readTimerInputs();
-                timer.remainingMs = timer.totalMs;
-                renderTimer(timer.remainingMs);
+                applyTimerInputs();
             });
         });
         timer.resetFromInputs();

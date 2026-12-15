@@ -173,6 +173,10 @@ monitoring-alert-details = Alert Details
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = Stopwatch
 clock-tab-timer = Timer
+clock-timer-positive-duration = Enter a duration greater than zero.
+clock-timer-seconds-range = Seconds must be a whole number between 0 and 59.
+clock-timer-minutes-range = Minutes must be a whole number between 0 and 999.
+clock-timer-whole-number = Enter whole numbers for minutes and seconds.
 weather-search-prompt = Search for a city to see current conditions.
 
 # weather search failure states (#3548)

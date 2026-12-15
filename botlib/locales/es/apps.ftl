@@ -171,6 +171,10 @@ monitoring-alert-details = Detalles de alerta
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = Cronómetro
 clock-tab-timer = Temporizador
+clock-timer-positive-duration = Ingresa una duración mayor que cero.
+clock-timer-seconds-range = Los segundos deben ser un número entero entre 0 y 59.
+clock-timer-minutes-range = Los minutos deben ser un número entero entre 0 y 999.
+clock-timer-whole-number = Ingresa números enteros para minutos y segundos.
 weather-search-prompt = Busca una ciudad para ver las condiciones actuales.
 
 # weather search failure states (#3548)

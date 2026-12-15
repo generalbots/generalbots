@@ -173,6 +173,10 @@ monitoring-alert-details = 告警详情
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = 秒表
 clock-tab-timer = 计时器
+clock-timer-positive-duration = 请输入大于零的时长。
+clock-timer-seconds-range = 秒必须是 0 到 59 之间的整数。
+clock-timer-minutes-range = 分钟必须是 0 到 999 之间的整数。
+clock-timer-whole-number = 分钟和秒请输入整数。
 weather-search-prompt = 搜索城市以查看当前天气状况。
 
 # weather search failure states (#3548)

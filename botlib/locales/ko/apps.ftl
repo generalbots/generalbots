@@ -173,6 +173,10 @@ monitoring-alert-details = 알림 세부 정보
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = 스톱워치
 clock-tab-timer = 타이머
+clock-timer-positive-duration = 0보다 큰 시간을 입력하세요.
+clock-timer-seconds-range = 초는 0에서 59 사이의 정수여야 합니다.
+clock-timer-minutes-range = 분은 0에서 999 사이의 정수여야 합니다.
+clock-timer-whole-number = 분과 초에는 정수를 입력하세요.
 weather-search-prompt = 도시를 검색하여 현재 날씨를 확인하세요.
 
 # weather search failure states (#3548)

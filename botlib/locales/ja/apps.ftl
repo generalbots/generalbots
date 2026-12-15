@@ -173,6 +173,10 @@ monitoring-alert-details = アラート詳細
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = ストップウォッチ
 clock-tab-timer = タイマー
+clock-timer-positive-duration = 0より大きい時間を入力してください。
+clock-timer-seconds-range = 秒は0〜59の整数にしてください。
+clock-timer-minutes-range = 分は0〜999の整数にしてください。
+clock-timer-whole-number = 分と秒には整数を入力してください。
 weather-search-prompt = 都市を検索して現在の状況を確認してください。
 
 # weather search failure states (#3548)
