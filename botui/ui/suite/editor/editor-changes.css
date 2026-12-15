@@ -59,6 +59,7 @@
   display: flex;
 }
 .editor-tab-panes[hidden] { display: none; }
+.editor-compare-summary { margin: 8px 0; color: var(--id-muted); font-size: var(--id-text-xs); }
 .editor-file-pane { flex: 1 1 auto; min-width: 0; min-height: 0; }
 .editor-file-pane[hidden] { display: none; }
 .editor-file-textarea {

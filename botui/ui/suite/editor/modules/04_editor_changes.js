@@ -15,6 +15,7 @@
     var compareEl = null;
     var conflictEl = null;
     var visibleConflict = null;
+    var compareState = { operations: [], offset: 0, pageSize: 800 };
     var lineDiff = window.GBEditorDiff.lineDiff;
     var stats = window.GBEditorDiff.stats;
 
@@ -195,9 +196,23 @@
             else buffer.textarea.focus();
             return;
         }
-        var info = lineDiff(buffer.saved, buffer.value);
+        compareState.operations = lineDiff(buffer.saved, buffer.value).filter(function (op) {
+            return op.type !== "same";
+        });
+        compareState.offset = 0;
+        renderComparePage();
+        compareEl.hidden = false;
+    }
+
+    function renderComparePage() {
+        if (!compareEl) return;
+        var operations = compareState.operations;
+        var start = compareState.offset;
+        var end = Math.min(start + compareState.pageSize, operations.length);
         var body = compareEl.querySelector("[data-editor-compare-body]");
-        body.innerHTML = info.slice(0, 800).map(function (op) {
+        var summary = compareEl.querySelector("[data-editor-compare-summary]");
+        var more = compareEl.querySelector("[data-editor-compare-more]");
+        body.innerHTML = operations.slice(start, end).map(function (op) {
             var prefix = op.type === "add" ? "+" : (op.type === "del" ? "−" : " ");
             var line = op.newLine || op.oldLine || 1;
             return '<div class="editor-diff-line ' + op.type + '" data-line="' + line + '">' +
@@ -205,7 +220,15 @@
                 (op.type === "same" ? "" : line) + "</span>" +
                 prefix + " " + escapeHtml(op.text) + "</div>";
         }).join("");
-        compareEl.hidden = false;
+        if (summary) summary.textContent = operations.length
+            ? t("editor-compare-page", "Showing changes {from}–{to} of {total}.", {
+                from: start + 1, to: end, total: operations.length
+            })
+            : t("editor-compare-no-changes", "No changes.");
+        if (more) {
+            more.hidden = end >= operations.length;
+            more.textContent = t("editor-compare-more", "Show more changes");
+        }
     }
 
     function createPane(path, content) {
@@ -399,9 +422,15 @@
             escapeHtml(t("editor-compare-title", "Saved version vs current buffer")) + "</span>" +
             '<button type="button" class="btn btn-small" data-editor-compare-close>' +
             escapeHtml(t("action-close", "Close")) + "</button></header>" +
-            '<div class="editor-diff" data-editor-compare-body></div>';
+            '<p class="editor-compare-summary" data-editor-compare-summary role="status" aria-live="polite"></p>' +
+            '<div class="editor-diff" data-editor-compare-body></div>' +
+            '<button type="button" class="btn btn-small" data-editor-compare-more></button>';
         panesEl.appendChild(compareEl);
         compareEl.querySelector("[data-editor-compare-close]").addEventListener("click", toggleCompare);
+        compareEl.querySelector("[data-editor-compare-more]").addEventListener("click", function () {
+            compareState.offset += compareState.pageSize;
+            renderComparePage();
+        });
         var compareBody = compareEl.querySelector("[data-editor-compare-body]");
         compareBody.addEventListener("click", function (event) {
             var row = event.target && event.target.closest

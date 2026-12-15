@@ -16,11 +16,14 @@
     async function performSave(buffer, force) {
         var submittedValue = buffer.value;
         var submittedRevision = buffer.editRevision || 0;
+        var submittedPath = buffer.path;
+        var submittedProject = E.projectId();
         var spinner = document.getElementById("save-spinner");
         if (spinner) spinner.style.display = "inline-block";
         try {
             if (!force) {
-                var check = await E.api(E.fileUrl(buffer.path));
+                var check = await E.api("/api/vibe/projects/" + encodeURIComponent(submittedProject) +
+                    "/files/content?path=" + encodeURIComponent(submittedPath));
                 if (!check || !check.ok) {
                     throw new Error(t("editor-save-verify-failed",
                         "Could not verify the latest file version. No changes were written."));
@@ -41,7 +44,7 @@
             }
             var response = await E.api("/api/vibe/projects/" + encodeURIComponent(E.projectId()) + "/files", {
                 method: "POST",
-                body: JSON.stringify({ path: buffer.path, content: submittedValue })
+                body: JSON.stringify({ path: submittedPath, content: submittedValue })
             });
             if (!response.ok) throw new Error("HTTP " + response.status);
             buffer.saved = submittedValue;
@@ -71,7 +74,17 @@
 
     function saveBuffer(buffer, force) {
         if (!buffer) return;
-        if (buffer.savePromise) return buffer.savePromise;
+        if (buffer.savePromise) {
+            buffer.saveQueued = true;
+            buffer.queuedForce = buffer.queuedForce || !!force;
+            return buffer.savePromise.then(function () {
+                if (!buffer.saveQueued) return;
+                var queuedForce = buffer.queuedForce;
+                buffer.saveQueued = false;
+                buffer.queuedForce = false;
+                return saveBuffer(buffer, queuedForce);
+            });
+        }
         var promise = performSave(buffer, force).finally(function () {
             if (buffer.savePromise === promise) buffer.savePromise = null;
         });

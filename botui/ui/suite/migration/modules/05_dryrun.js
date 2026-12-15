@@ -333,6 +333,11 @@
     render();
   }
 
+  function planKey() {
+    return [state.jobId || "", state.mapping.version == null ? "" : state.mapping.version,
+      state.inventory.snapshotId || ""].join("|");
+  }
+
   function run() {
     if (!state.jobId && state.source !== "preview") {
       M.status(M.t("migration-no-job",
@@ -340,6 +345,8 @@
       return Promise.resolve(null);
     }
     state.dryRun.status = "running";
+    var run = { generation: ++state.dryRun.runGeneration, plan: planKey(),
+      jobId: state.jobId, mapVersion: state.mapping.version, snapshotId: state.inventory.snapshotId };
     setStatePill();
     setBanner();
     var acceptances = Object.keys(state.dryRun.accepted).map(function (key) {
@@ -351,10 +358,25 @@
       map_version: state.mapping.version,
       acceptances: acceptances
     }).then(function (payload) {
+      if (run.generation !== state.dryRun.runGeneration || run.plan !== planKey()) {
+        state.dryRun.status = "stale";
+        state.dryRun.staleReason = "inputs-changed";
+        render();
+        M.status(M.t("migration-dryrun-obsolete", "The dry run finished for an older map or snapshot."), "error");
+        return null;
+      }
+      state.dryRun.mapVersionAtRun = run.mapVersion;
+      state.dryRun.snapshotIdAtRun = run.snapshotId;
       ingest(payload);
       M.status(M.t("migration-dryrun-done", "Dry run finished: nothing was written to the target."), "ok");
       return payload;
     }).catch(function (error) {
+      if (run.generation !== state.dryRun.runGeneration || run.plan !== planKey()) {
+        state.dryRun.status = "stale";
+        state.dryRun.staleReason = "inputs-changed";
+        render();
+        return null;
+      }
       state.dryRun.status = "none";
       state.dryRun.result = null;
       setStatePill();
@@ -365,7 +387,8 @@
   }
 
   function invalidate(reason) {
-    if (!state.dryRun.result) return;
+    state.dryRun.runGeneration += 1;
+    if (!state.dryRun.result && state.dryRun.status !== "running") return;
     state.dryRun.status = "stale";
     state.dryRun.staleReason = reason || "";
     render();

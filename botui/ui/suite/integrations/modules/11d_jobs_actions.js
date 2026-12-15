@@ -192,6 +192,12 @@
         if (!jobs || !job || jobs.actionBusy) {
             return;
         }
+        var originId = job.id;
+        var originSelection = jobs.selectionGeneration;
+        var stillSelected = function () {
+            return jobs.selectedId === originId && jobs.selectionGeneration === originSelection &&
+                jobs.detail && jobs.detail.id === originId;
+        };
         setBusy(root, true);
         setNotice(root, t("integrations-jobs-control-running", "Updating the job…"), false);
         try {
@@ -200,18 +206,25 @@
                 { method: "POST" }
             );
             var updated = namespace.jobsEntry(payload);
-            jobs.detail = updated;
+            var listEntry = jobs.items.find(function (item) { return item.id === originId; });
+            if (listEntry) {
+                listEntry.status = updated.status;
+                listEntry.progress = updated.progress;
+                listEntry.updatedAt = updated.updatedAt;
+            }
+            if (stillSelected()) jobs.detail = updated;
             namespace.jobsAudit("control_" + action, {
-                job: job.id,
+                job: originId,
                 provider: job.provider,
                 status: updated.status
             });
-            setNotice(root, t("integrations-jobs-control-ok", "The job is now {status}.", {
+            setNotice(root, t("integrations-jobs-control-ok", "Job {job} is now {status}.", {
+                job: originId,
                 status: namespace.jobsStatusLabel(updated.status)
             }), false);
             setBusy(root, false);
             await namespace.jobsLoadList(root);
-            namespace.jobsLoadDetail(root, job.id, { quiet: true });
+            if (stillSelected()) namespace.jobsLoadDetail(root, originId, { quiet: true });
         } catch (error) {
             namespace.jobsAudit("control_error", {
                 job: job.id,
@@ -286,21 +299,30 @@
         if (!jobs || !job) {
             return;
         }
+        var id = job.id;
+        var requestId = ++jobs.auditRequest;
+        var selectionGeneration = jobs.selectionGeneration;
+        var isCurrent = function () {
+            return requestId === jobs.auditRequest && jobs.selectedId === id &&
+                jobs.detail && jobs.detail.id === id && jobs.selectionGeneration === selectionGeneration;
+        };
         jobs.auditStatus = "loading";
         jobs.auditError = "";
         namespace.jobsRenderDetail(root);
         try {
             var payload = await namespace.jobsFetch(
-                namespace.jobsControlUrl(job.id, "audit")
+                namespace.jobsControlUrl(id, "audit")
             );
+            if (!isCurrent()) return;
             jobs.audit = Array.isArray(payload.events) ? payload.events : [];
             jobs.auditStatus = "ready";
         } catch (error) {
+            if (!isCurrent()) return;
             jobs.audit = [];
             jobs.auditStatus = "error";
             jobs.auditError = namespace.jobsErrorMessage(error);
         }
-        namespace.jobsRenderDetail(root);
+        if (isCurrent()) namespace.jobsRenderDetail(root);
     };
 
     namespace.jobsOpenFiles = function (root) {

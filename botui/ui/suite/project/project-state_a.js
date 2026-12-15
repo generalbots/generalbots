@@ -23,6 +23,7 @@ var currentTasks = [];
 var currentTasksLoaded = false;
 var currentProjectAnalysis = null;
 var resourceById = {};
+var resourceReadGeneration = 0;
 
 // Edit and export may only act on a project whose load actually finished.
 // #3786 — the task list is required: a header alone is not a loaded schedule.
@@ -184,6 +185,7 @@ async function loadProjectData(projectId) {
     // required task list has loaded as an array. A failed task read is an
     // error state, not an empty plan.
     const generation = ++projectLoadGeneration;
+    resourceReadGeneration += 1;
     currentProjectId = projectId;
     currentProjectData = null;
     currentTasksLoaded = false;
@@ -531,17 +533,23 @@ function renderTimelineView(tasks) {
 async function renderResourceView() {
     const container = document.getElementById('resource-container');
     if (!container) return;
-    if (!currentProjectId) {
+    const projectIdAtRead = currentProjectId;
+    const readGeneration = ++resourceReadGeneration;
+    const isCurrentRead = () => readGeneration === resourceReadGeneration &&
+        String(projectIdAtRead || '') === String(currentProjectId || '');
+    if (!projectIdAtRead) {
         container.innerHTML = '<div class="empty-state-inline">' + projectT('project-select-project-resources', 'Select a project to view resources') + '</div>';
         return;
     }
     try {
-        const resp = await fetch(`/api/projects/${currentProjectId}/resources`);
+        const resp = await fetch(`/api/projects/${projectIdAtRead}/resources`);
+        if (!isCurrentRead()) return;
         if (!resp.ok) {
             container.innerHTML = '<div class="empty-state-inline">' + projectT('project-resources-failed', 'Failed to load resources') + '</div>';
             return;
         }
         const resources = await resp.json();
+        if (!isCurrentRead()) return;
         if (!resources || resources.length === 0) {
             container.innerHTML = '<div class="empty-state-inline">' + projectT('project-resources-empty', 'No resources assigned to this project') + '</div>';
             return;
@@ -564,6 +572,7 @@ async function renderResourceView() {
         html += '</tbody></table>';
         container.innerHTML = html;
     } catch (e) {
+        if (!isCurrentRead()) return;
         container.innerHTML = '<div class="empty-state-inline">' + projectT('project-resources-error', 'Error loading resources') + '</div>';
     }
 }

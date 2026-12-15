@@ -54,6 +54,7 @@
             detailStatus: "idle",
             detailError: "",
             detailRequest: 0,
+            selectionGeneration: 0,
             listRequest: 0,
             pollTimer: 0,
             pollAttempts: 0,
@@ -65,6 +66,7 @@
             audit: [],
             auditStatus: "idle",
             auditError: "",
+            auditRequest: 0,
             form: null
         };
         return state.jobs;
