@@ -101,7 +101,24 @@
     function duplicateRecords(contact) {
         const ids = Array.isArray(contact && contact.duplicateIds) ? contact.duplicateIds : [];
         const key = contact && identityKey(contact);
-        return key ? ids.map(findContact).filter((record) => record && identityKey(record) === key) : [];
+        const exact = key ? ids.map(findContact).filter((record) => record && identityKey(record) === key) : [];
+        if (exact.length) return exact;
+        // #4083 — the directory keeps contradictory rows separate (#4082), but
+        // a record with the same name and mailbox remains reviewable as a
+        // possible duplicate (conflicting phone, notes and tags are the point
+        // of the comparison sheet). A different name sharing the mailbox is
+        // never a candidate.
+        const name = contact
+            ? `${contact.firstName || ""} ${contact.lastName || ""}`.trim().toLowerCase()
+            : "";
+        const email = mailbox(contact || {});
+        if (!name || !email) return [];
+        const pool = (state.directoryAll || [])
+            .concat(state.secondaryDirectoryAll || [], state.contacts || []);
+        return pool.filter((record) => record && record.id !== contact.id &&
+            `${record.firstName || ""} ${record.lastName || ""}`.trim().toLowerCase() === name &&
+            mailbox(record) === email)
+            .filter((record, index, list) => list.findIndex((item) => item.id === record.id) === index);
     }
 
     /// Called by showContact after the profile HTML is in the DOM.

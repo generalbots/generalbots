@@ -130,14 +130,18 @@
             if (modal && modal.close) modal.close();
         }
 
-        function showPeopleNotice(message, kind) {
+        function showPeopleNotice(message, kind, options) {
             if (window.GBToasts && typeof window.GBToasts.show === "function") {
-                window.GBToasts.show("People", message, kind || "info");
+                window.GBToasts.show("People", message, kind || "info", options);
             } else if (typeof showToast === "function") {
                 showToast(message, kind || "info");
             } else {
                 console[kind === "error" ? "error" : "info"](message);
             }
+        }
+
+        function contactDraftStore() {
+            try { return window.sessionStorage || null; } catch (error) { return null; }
         }
 
         function confirmPeopleAction(message, title) {
@@ -287,52 +291,48 @@
                     label = person.email ? `${label} <${person.email}>` : `${label} [${String(person.id).slice(0, 8)}]`;
                 }
                 const draftKey = `gb-chat-draft:person:${contactId}`;
-                const draft = peopleT("people-message-draft", "Draft a message to {name} for my review. Do not send it.", { name: label }) + " ";
+                const draft = peopleT("people-message-draft",
+                    "Draft a message to {name} for my review. Do not send it.", { name: label });
+                const context = peopleT("people-chat-draft-prefix", "About {name}:", { name: label });
 
-                function seedDraft() {
-                    const input = document.getElementById("messageInput");
-                    if (!input) return false;
-                    // A draft belongs to the open Chat; never write person A's
-                    // text into person B's key when the window is reused.
-                    const switching = input.dataset.personDraftKey &&
-                        input.dataset.personDraftKey !== draftKey;
-                    if (input.dataset.personDraftKey !== draftKey) {
-                        input.dataset.personDraftKey = draftKey;
-                        if (!input.dataset.personDraftBound) {
-                            input.dataset.personDraftBound = "1";
-                            input.addEventListener("input", () => {
-                                const key = input.dataset.personDraftKey;
-                                if (key) sessionStorage.setItem(key, input.value);
-                            });
-                        }
-                    }
-                    // Existing text belongs to another draft; never overwrite it.
-                    if (!input.value.trim()) {
-                        const stored = sessionStorage.getItem(draftKey) || "";
-                        input.value = stored || draft;
-                        try { input.setSelectionRange(input.value.length, input.value.length); } catch (error) { /* no selection in some shells */ }
-                    } else if (switching) {
-                        // Keep the previous text but make the entity the user
-                        // just clicked explicit in the same composer.
-                        input.value = input.value.replace(/\s+$/, "") + "\n" + draft;
-                    }
-                    input.focus();
-                    return true;
+                function stillAvailable() {
+                    const current = (state.contacts || []).concat(state.directory || [])
+                        .find((item) => item.id === contactId);
+                    return Boolean(current) && chatAllowed();
                 }
 
-                if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
-                    window.WindowManager.openDeepLink("chat", { contact: contactId });
-                    let tries = 0;
-                    const timer = setInterval(() => {
-                        tries += 1;
-                        if (seedDraft() || tries > 20) clearInterval(timer);
-                    }, 250);
+                // The app no longer touches #messageInput: the shared handoff
+                // restores/prepares this contact's scoped draft, waits for Chat,
+                // revalidates the contact and moves focus. If Chat cannot open,
+                // the question is kept and the toast offers Retry.
+                const api = window.GBEntityChat;
+                if (!api || typeof api.handoff !== "function") {
+                    showPeopleNotice(peopleT("entity-chat-chat-unavailable",
+                        "Chat is not available here. Your question was kept."), "error");
                     return;
                 }
-                // No desktop shell: open Chat without putting the record id or
-                // name in the URL. The draft is restored from sessionStorage.
-                sessionStorage.setItem(draftKey, sessionStorage.getItem(draftKey) || draft);
-                window.location.href = "/#chat";
+                if (!stillAvailable()) {
+                    showPeopleNotice(peopleT("people-chat-entity-missing",
+                        "This contact is no longer in the directory. Refresh and try again."), "error");
+                    return;
+                }
+                const result = api.handoff("people", context, draft, {
+                    draftKey: draftKey,
+                    draftStore: contactDraftStore(),
+                    placement: "below",
+                    checkAccess: stillAvailable,
+                    onUnavailable: function (payload, retry) {
+                        showPeopleNotice(peopleT("entity-chat-chat-unavailable",
+                            "Chat is not available here. Your question was kept."), "error", {
+                            retry: retry
+                        });
+                    }
+                });
+                if (!result || result.ok === false) {
+                    showPeopleNotice((result && result.reason) ||
+                        peopleT("entity-chat-chat-unavailable",
+                            "Chat is not available here. Your question was kept."), "error");
+                }
             });
         }
 

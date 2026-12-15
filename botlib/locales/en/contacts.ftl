@@ -503,6 +503,37 @@ people-history-coverage-retry = Retry
 people-history-coverage-unlinked = { $count } records were not linked because they carry no explicit person identity.
 people-history-due = Due { $date }
 people-history-count = { $count } events
+people-history-source-xrm = CRM activities
+people-history-source-tickets = Support cases
+people-history-source-calendar = Calendar
+people-history-source-marketing = Marketing touches
 
 people-shared-address = Shared email address
 people-existing-contact = Opened the existing matching contact.
+
+# #4083 — compare two duplicate profiles before merging
+people-merge-title = Merge duplicate profiles
+people-merge-scope = These two records are in scope: { $survivor } (kept) and { $duplicate } (deleted).
+people-merge-pick-duplicate = Choose the duplicate to merge
+people-merge-kept-record = Kept record
+people-merge-deleted-record = Deleted record
+people-merge-record-id = Record { $id }
+people-merge-conflict-intro = The records differ. Choose what to keep for every conflicting field.
+people-merge-no-conflict = No field conflicts. Unique values from the deleted record are carried over.
+people-merge-choice-kept = Keep { $value } (kept record)
+people-merge-choice-deleted = Keep { $value } (deleted record)
+people-merge-choice-joined = Keep both notes (joined)
+people-merge-joined-preview = Joined notes preview
+people-merge-result = Final result
+people-merge-pending = Not chosen
+people-merge-tags = Tags: { $tags }
+people-merge-no-tags = No tags
+people-merge-delete-note = The deleted record is removed only after the kept record is saved with your choices.
+people-merge-conflict-required = Choose a value for every conflicting field before merging.
+people-merge-saving = Saving the kept record…
+people-merge-removing = Removing the duplicate…
+people-merge-partial = The kept record was saved, but the duplicate still exists. Retry removes only the duplicate.
+people-merge-retry = Retry removal
+people-merge-apply = Merge records
+people-merge-stale = One of these records changed. Review the updated comparison before merging again.
+people-merge-unverified = Could not verify the records before merging ({ $reason }). No changes were made.

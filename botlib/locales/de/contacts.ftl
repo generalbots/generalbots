@@ -503,6 +503,37 @@ people-history-coverage-retry = Erneut versuchen
 people-history-coverage-unlinked = { $count } Datensätze wurden nicht verknüpft, da sie keine ausdrückliche Personenidentität tragen.
 people-history-due = Fällig { $date }
 people-history-count = { $count } Ereignisse
+people-history-source-xrm = CRM-Aktivitäten
+people-history-source-tickets = Supportfälle
+people-history-source-calendar = Kalender
+people-history-source-marketing = Marketing-Kontakte
 
 people-shared-address = Gemeinsame E-Mail-Adresse
 people-existing-contact = Der passende bestehende Kontakt wurde geöffnet.
+
+# #4083 — zwei doppelte Profile vor dem Zusammenführen vergleichen
+people-merge-title = Doppelte Profile zusammenführen
+people-merge-scope = Diese beiden Datensätze sind betroffen: { $survivor } (behalten) und { $duplicate } (gelöscht).
+people-merge-pick-duplicate = Wähle das zusammenzuführende Duplikat
+people-merge-kept-record = Behaltener Datensatz
+people-merge-deleted-record = Gelöschter Datensatz
+people-merge-record-id = Datensatz { $id }
+people-merge-conflict-intro = Die Datensätze unterscheiden sich. Wähle für jedes abweichende Feld, was behalten werden soll.
+people-merge-no-conflict = Keine abweichenden Felder. Einmalige Werte des gelöschten Datensatzes werden übernommen.
+people-merge-choice-kept = { $value } behalten (behaltener Datensatz)
+people-merge-choice-deleted = { $value } behalten (gelöschter Datensatz)
+people-merge-choice-joined = Beide Notizen behalten (zusammengeführt)
+people-merge-joined-preview = Vorschau der zusammengeführten Notizen
+people-merge-result = Endergebnis
+people-merge-pending = Nicht gewählt
+people-merge-tags = Tags: { $tags }
+people-merge-no-tags = Keine Tags
+people-merge-delete-note = Der gelöschte Datensatz wird erst entfernt, nachdem der behaltene Datensatz mit deiner Auswahl gespeichert wurde.
+people-merge-conflict-required = Wähle vor dem Zusammenführen einen Wert für jedes abweichende Feld.
+people-merge-saving = Behaltener Datensatz wird gespeichert…
+people-merge-removing = Duplikat wird entfernt…
+people-merge-partial = Der behaltene Datensatz wurde gespeichert, aber das Duplikat existiert noch. Erneut versuchen entfernt nur das Duplikat.
+people-merge-retry = Entfernen erneut versuchen
+people-merge-apply = Datensätze zusammenführen
+people-merge-stale = Einer dieser Datensätze wurde geändert. Prüfe den aktualisierten Vergleich, bevor du erneut zusammenführst.
+people-merge-unverified = Die Datensätze konnten vor dem Zusammenführen nicht geprüft werden ({ $reason }). Es wurden keine Änderungen vorgenommen.

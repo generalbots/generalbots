@@ -1,8 +1,12 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/people/people-layout.css?v=4" />
 <link rel="stylesheet" href="/suite/people/people-detail-forms.css?v=3" />
+<link rel="stylesheet" href="/suite/people/people-history.css?v=1" />
+<link rel="stylesheet" href="/suite/css/gb-frame.css?v=1" />
+<script src="/suite/js/gb-frame.js?v=1"></script>
+<script src="/suite/js/gb-frame-apps.js?v=1"></script>
 
-<div class="people-container gb-app" data-gb-app="people">
+<div class="people-container gb-app" data-gb-app="people" data-gb-frame="people">
     <!-- Header -->
     <header class="people-header">
         <div class="header-left">
@@ -58,6 +62,7 @@
             class="tab-btn active"
             role="tab"
             aria-selected="true"
+            data-gb-view="contacts"
             onclick="showTab('contacts', this)"
         >
             <svg
@@ -77,6 +82,7 @@
             class="tab-btn"
             role="tab"
             aria-selected="false"
+            data-gb-view="groups"
             onclick="showTab('groups', this)"
         >
             <svg
@@ -98,6 +104,7 @@
             class="tab-btn"
             role="tab"
             aria-selected="false"
+            data-gb-view="directory"
             onclick="showTab('directory', this)"
         >
             <svg
@@ -119,6 +126,7 @@
             class="tab-btn"
             role="tab"
             aria-selected="false"
+            data-gb-view="recent"
             onclick="showTab('recent', this)"
         >
             <svg
@@ -493,4 +501,6 @@
 <script src="/suite/people/modules/people-state/02b_contact_profile.js?v=4"></script>
 <script src="/suite/people/modules/people-state/04_profile_actions.js?v=4"></script>
 <script src="/suite/people/modules/people-state/03_directory_boot.js?v=4"></script>
+<script src="/suite/people/modules/people-state/06_relationship_history.js?v=1"></script>
+<script src="/suite/people/modules/people-state/06b_relationship_history_view.js?v=1"></script>
 <script src="/suite/people/modules/people-io.js?v=4"></script>

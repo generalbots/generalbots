@@ -503,6 +503,37 @@ people-history-coverage-retry = 重试
 people-history-coverage-unlinked = 由于没有明确的人物身份，{ $count } 条记录未关联。
 people-history-due = 截止 { $date }
 people-history-count = { $count } 个事件
+people-history-source-xrm = CRM 活动
+people-history-source-tickets = 支持案例
+people-history-source-calendar = 日历
+people-history-source-marketing = 营销触点
 
 people-shared-address = 共享电子邮件地址
 people-existing-contact = 已打开匹配的现有联系人。
+
+# #4083 — 合并前比较两条重复的个人资料
+people-merge-title = 合并重复的个人资料
+people-merge-scope = 本次涉及两条记录：{ $survivor }（保留）和 { $duplicate }（删除）。
+people-merge-pick-duplicate = 选择要合并的重复记录
+people-merge-kept-record = 保留的记录
+people-merge-deleted-record = 删除的记录
+people-merge-record-id = 记录 { $id }
+people-merge-conflict-intro = 记录存在差异。请为每个冲突字段选择要保留的值。
+people-merge-no-conflict = 没有冲突字段。删除记录中的独有值将被保留。
+people-merge-choice-kept = 保留 { $value }（保留的记录）
+people-merge-choice-deleted = 保留 { $value }（删除的记录）
+people-merge-choice-joined = 保留两条备注（合并）
+people-merge-joined-preview = 合并备注预览
+people-merge-result = 最终结果
+people-merge-pending = 未选择
+people-merge-tags = 标签：{ $tags }
+people-merge-no-tags = 无标签
+people-merge-delete-note = 只有在按您的选择保存保留记录后，才会删除被删除的记录。
+people-merge-conflict-required = 合并前请为每个冲突字段选择一个值。
+people-merge-saving = 正在保存保留的记录…
+people-merge-removing = 正在删除重复记录…
+people-merge-partial = 保留的记录已保存，但重复记录仍然存在。重试只会删除重复记录。
+people-merge-retry = 重试删除
+people-merge-apply = 合并记录
+people-merge-stale = 其中一条记录已更改。再次合并前请查看更新后的比较。
+people-merge-unverified = 合并前无法验证记录（{ $reason }）。未做任何更改。

@@ -503,6 +503,37 @@ people-history-coverage-retry = Réessayer
 people-history-coverage-unlinked = { $count } enregistrements n'ont pas été liés car ils ne portent pas d'identité explicite de la personne.
 people-history-due = Échéance { $date }
 people-history-count = { $count } événements
+people-history-source-xrm = Activités CRM
+people-history-source-tickets = Cas de support
+people-history-source-calendar = Calendrier
+people-history-source-marketing = Interactions marketing
 
 people-shared-address = Adresse e-mail partagée
 people-existing-contact = Le contact existant correspondant a été ouvert.
+
+# #4083 — comparer deux profils en double avant de les fusionner
+people-merge-title = Fusionner les profils en double
+people-merge-scope = Ces deux enregistrements sont concernés : { $survivor } (conservé) et { $duplicate } (supprimé).
+people-merge-pick-duplicate = Choisissez le doublon à fusionner
+people-merge-kept-record = Enregistrement conservé
+people-merge-deleted-record = Enregistrement supprimé
+people-merge-record-id = Enregistrement { $id }
+people-merge-conflict-intro = Les enregistrements diffèrent. Choisissez ce qu'il faut conserver pour chaque champ en conflit.
+people-merge-no-conflict = Aucun champ en conflit. Les valeurs propres à l'enregistrement supprimé sont reprises.
+people-merge-choice-kept = Conserver { $value } (enregistrement conservé)
+people-merge-choice-deleted = Conserver { $value } (enregistrement supprimé)
+people-merge-choice-joined = Conserver les deux notes (réunies)
+people-merge-joined-preview = Aperçu des notes réunies
+people-merge-result = Résultat final
+people-merge-pending = Non choisi
+people-merge-tags = Étiquettes : { $tags }
+people-merge-no-tags = Aucune étiquette
+people-merge-delete-note = L'enregistrement supprimé n'est retiré qu'après l'enregistrement du enregistrement conservé avec vos choix.
+people-merge-conflict-required = Choisissez une valeur pour chaque champ en conflit avant de fusionner.
+people-merge-saving = Enregistrement de l'enregistrement conservé…
+people-merge-removing = Suppression du doublon…
+people-merge-partial = L'enregistrement conservé a été enregistré, mais le doublon existe encore. Réessayer supprime uniquement le doublon.
+people-merge-retry = Réessayer la suppression
+people-merge-apply = Fusionner les enregistrements
+people-merge-stale = L'un de ces enregistrements a changé. Examinez la comparaison mise à jour avant de fusionner à nouveau.
+people-merge-unverified = Impossible de vérifier les enregistrements avant la fusion ({ $reason }). Aucune modification n'a été effectuée.

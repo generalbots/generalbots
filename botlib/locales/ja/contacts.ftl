@@ -503,6 +503,37 @@ people-history-coverage-retry = 再試行
 people-history-coverage-unlinked = 人物の明示的な識別情報がないため、{ $count } 件の記録は関連付けられませんでした。
 people-history-due = 期限 { $date }
 people-history-count = { $count } 件のイベント
+people-history-source-xrm = CRM アクティビティ
+people-history-source-tickets = サポートケース
+people-history-source-calendar = カレンダー
+people-history-source-marketing = マーケティング接触
 
 people-shared-address = 共有メールアドレス
 people-existing-contact = 一致する既存の連絡先を開きました。
+
+# #4083 — 重複プロフィールを統合する前に比較する
+people-merge-title = 重複プロフィールを統合
+people-merge-scope = 対象の 2 件: { $survivor }（保持）と { $duplicate }（削除）。
+people-merge-pick-duplicate = 統合する重複を選択
+people-merge-kept-record = 保持するレコード
+people-merge-deleted-record = 削除するレコード
+people-merge-record-id = レコード { $id }
+people-merge-conflict-intro = レコードが異なります。競合する各項目で保持する値を選択してください。
+people-merge-no-conflict = 競合する項目はありません。削除するレコード固有の値は引き継がれます。
+people-merge-choice-kept = { $value } を保持（保持するレコード）
+people-merge-choice-deleted = { $value } を保持（削除するレコード）
+people-merge-choice-joined = 両方のメモを保持（統合）
+people-merge-joined-preview = 統合されたメモのプレビュー
+people-merge-result = 最終結果
+people-merge-pending = 未選択
+people-merge-tags = タグ: { $tags }
+people-merge-no-tags = タグなし
+people-merge-delete-note = 削除するレコードは、選択内容で保持するレコードを保存した後にのみ削除されます。
+people-merge-conflict-required = 統合する前に、競合する各項目の値を選択してください。
+people-merge-saving = 保持するレコードを保存しています…
+people-merge-removing = 重複を削除しています…
+people-merge-partial = 保持するレコードは保存されましたが、重複はまだ存在します。再試行すると重複のみが削除されます。
+people-merge-retry = 削除を再試行
+people-merge-apply = レコードを統合
+people-merge-stale = いずれかのレコードが変更されました。再度統合する前に更新された比較を確認してください。
+people-merge-unverified = 統合前のレコードを確認できませんでした（{ $reason }）。変更は行われていません。

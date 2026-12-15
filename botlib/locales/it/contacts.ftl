@@ -503,6 +503,37 @@ people-history-coverage-retry = Riprova
 people-history-coverage-unlinked = { $count } registrazioni non collegate perché prive di identità esplicita della persona.
 people-history-due = Scadenza { $date }
 people-history-count = { $count } eventi
+people-history-source-xrm = Attività CRM
+people-history-source-tickets = Casi di supporto
+people-history-source-calendar = Calendario
+people-history-source-marketing = Interazioni di marketing
 
 people-shared-address = Indirizzo email condiviso
 people-existing-contact = È stato aperto il contatto esistente corrispondente.
+
+# #4083 — confronta due profili duplicati prima dell'unione
+people-merge-title = Unisci profili duplicati
+people-merge-scope = Questi due record sono interessati: { $survivor } (mantenuto) e { $duplicate } (eliminato).
+people-merge-pick-duplicate = Scegli il duplicato da unire
+people-merge-kept-record = Record mantenuto
+people-merge-deleted-record = Record eliminato
+people-merge-record-id = Record { $id }
+people-merge-conflict-intro = I record sono diversi. Scegli cosa mantenere per ogni campo in conflitto.
+people-merge-no-conflict = Nessun campo in conflitto. I valori esclusivi del record eliminato vengono conservati.
+people-merge-choice-kept = Mantieni { $value } (record mantenuto)
+people-merge-choice-deleted = Mantieni { $value } (record eliminato)
+people-merge-choice-joined = Mantieni entrambe le note (unite)
+people-merge-joined-preview = Anteprima delle note unite
+people-merge-result = Risultato finale
+people-merge-pending = Non scelto
+people-merge-tags = Tag: { $tags }
+people-merge-no-tags = Nessun tag
+people-merge-delete-note = Il record eliminato viene rimosso solo dopo che il record mantenuto è stato salvato con le tue scelte.
+people-merge-conflict-required = Scegli un valore per ogni campo in conflitto prima di unire.
+people-merge-saving = Salvataggio del record mantenuto…
+people-merge-removing = Rimozione del duplicato…
+people-merge-partial = Il record mantenuto è stato salvato, ma il duplicato esiste ancora. Riprovare rimuove solo il duplicato.
+people-merge-retry = Riprova rimozione
+people-merge-apply = Unisci record
+people-merge-stale = Uno di questi record è cambiato. Rivedi il confronto aggiornato prima di unire di nuovo.
+people-merge-unverified = Impossibile verificare i record prima dell'unione ({ $reason }). Nessuna modifica è stata apportata.
