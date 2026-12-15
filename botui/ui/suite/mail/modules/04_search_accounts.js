@@ -624,22 +624,33 @@ function mailEscapeHtml(value) {
 }
 
 function initFolderHandlers() {
-  document
-    .querySelectorAll(".nav-item[data-folder]")
-    .forEach(function (item) {
-      item.addEventListener("click", function () {
-        document.querySelectorAll(".nav-item").forEach(function (i) {
-          i.classList.remove("active");
-        });
-        this.classList.add("active");
-        currentFolder = this.dataset.folder;
-        cancelContinuation();
-        mailSearchState = normalizeSearchState({ folder: currentFolder, account: currentSearchAccount() });
-        applySearchStateToControls(mailSearchState);
-        forgetStoredSearch();
-        renderSearchChips(mailSearchState);
+  // Delegated: the rail is re-rendered by htmx after boot, so binding the
+  // current nodes once left late-rendered folders inert and pinned
+  // currentFolder to "inbox" (#3746).
+  if (!window.__gbMailFolderBound) {
+    window.__gbMailFolderBound = true;
+    document.addEventListener("click", function (event) {
+      var item = event.target && event.target.closest
+        ? event.target.closest("#mail-folders .nav-item[data-folder]")
+        : null;
+      if (!item) return;
+      document.querySelectorAll(".nav-item").forEach(function (i) {
+        i.classList.remove("active");
       });
+      item.classList.add("active");
+      currentFolder = item.dataset.folder;
+      var title = document.getElementById("folder-title");
+      if (title) {
+        var label = item.textContent ? item.textContent.trim() : "";
+        if (label) title.textContent = label;
+      }
+      cancelContinuation();
+      mailSearchState = normalizeSearchState({ folder: currentFolder, account: currentSearchAccount() });
+      applySearchStateToControls(mailSearchState);
+      forgetStoredSearch();
+      renderSearchChips(mailSearchState);
     });
+  }
 
   var searchInput = document.getElementById("email-search");
   if (searchInput) {

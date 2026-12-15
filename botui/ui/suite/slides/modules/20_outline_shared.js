@@ -51,13 +51,26 @@ function soSave(name, value) {
 
 function soSlides() {
   var host = so$("#sidebar-thumbs");
-  var thumbs = host ? so$$(".sl-thumb", host) : [];
+  var thumbs = [];
+  if (host) {
+    // #3806 — a windowed rail keeps only the visible slice in the DOM; its
+    // model is the order source, so ask it for every thumbnail (mounted or
+    // detached) instead of reading the live children only.
+    var api = typeof window !== "undefined" ? window.GBSlidesThumbWindow : null;
+    if (api && typeof api.nodes === "function" && typeof api.active === "function" && api.active(host)) {
+      thumbs = api.nodes(host, ".sl-thumb") || [];
+    } else {
+      thumbs = so$$(".sl-thumb", host);
+    }
+  }
   var list = [];
   thumbs.forEach(function (thumb, position) {
-    var raw = thumb.getAttribute("data-index") || thumb.getAttribute("data-slide");
+    var resolved = thumb && thumb.closest ? thumb.closest(".sl-thumb") : thumb;
+    if (!resolved) return;
+    var raw = resolved.getAttribute("data-index") || resolved.getAttribute("data-slide");
     var index = parseInt(raw, 10);
     if (!isFinite(index)) index = position;
-    list.push({ index: index, thumb: thumb, elements: so$$(".sl-element", thumb), canvasElements: [] });
+    list.push({ index: index, thumb: resolved, elements: so$$(".sl-element", resolved), canvasElements: [] });
   });
   if (!list.length) {
     var fallbackCanvas = so$("#slide-canvas") || document.getElementById("slide-canvas");

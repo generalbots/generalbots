@@ -129,8 +129,9 @@ fn sheet_with_content() -> Spreadsheet {
         name: "Budget".to_string(),
         ..Worksheet::default()
     };
+    // `Worksheet::data` is keyed by `"row,col"` (botsheet-core types/core.rs).
     worksheet.data.insert(
-        "A1".to_string(),
+        "0,0".to_string(),
         CellData {
             value: Some("keep me".to_string()),
             ..CellData::default()
@@ -179,7 +180,7 @@ fn stored_cell_value(drive: &Arc<FailingReadDrive>) -> Option<String> {
         .worksheets
         .first()?
         .data
-        .get("A1")?
+        .get("0,0")?
         .value
         .clone()
 }
@@ -345,7 +346,7 @@ async fn absent_workbook_is_still_created_for_a_new_id() {
 
     // Reads answer the ordinary 404 for this id: only that may become a draft.
     let result = handle_update_cell(
-        State(state),
+        State(state.clone()),
         Some(Extension(alice())),
         Json(CellUpdateRequest {
             sheet_id: new_id.to_string(),
@@ -362,12 +363,25 @@ async fn absent_workbook_is_still_created_for_a_new_id() {
         result.is_ok(),
         "a brand-new sheet id must still accept its first edit: {result:?}"
     );
+    // The handler answers as soon as the session holds the edit; the workbook
+    // reaches Drive through the session's 600 ms debounced autosave
+    // (`schedule_save`), so a real client sees the write on the next read.
+    // Flush it here instead of sleeping, so the assertion is deterministic.
+    let session = state
+        .sessions
+        .get_or_load(&state, "u-alice", new_id)
+        .await
+        .expect("the edited session stays registered");
+    session
+        .persist_now(&state)
+        .await
+        .expect("the first edit is persisted");
     let bytes = drive
         .stored(&format!("users/u-alice/sheets/{new_id}.json"))
         .expect("the new workbook is persisted");
     let sheet: Spreadsheet = serde_json::from_slice(&bytes).expect("persisted workbook parses");
     assert_eq!(
-        sheet.worksheets[0].data.get("A1").and_then(|c| c.value.as_deref()),
+        sheet.worksheets[0].data.get("0,0").and_then(|c| c.value.as_deref()),
         Some("first edit")
     );
 }

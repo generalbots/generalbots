@@ -444,10 +444,10 @@ fn graphics_support_status(gpu: Option<&str>, vaapi: Option<&str>, glx: Option<&
 }
 
 /// Redact common secret shapes before a diagnostics bundle leaves the host.
-/// #3575 — delegates to the shared rule set used by errors and exports, so a
-/// shape masked in one surface cannot leak through another.
+/// #3575 — masks `Authorization` values first (the shared rules stop at the
+/// scheme word), then delegates to the rule set used by errors and exports.
 fn redact(text: &str) -> String {
-    botsecurity_core::redaction::redact_secrets(text)
+    crate::os_appliance_redaction::redact(text)
 }
 
 /// #2468 — one-click, downloadable diagnostics bundle with secrets redacted.

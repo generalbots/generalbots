@@ -8,24 +8,63 @@
       return parseInt(box.getAttribute("data-bulk-index"), 10);
     });
   }
+  // #3806 — a thumbnail is never a direct child of #sidebar-thumbs: the server
+  // renders it inside a .sl-thumb-rail wrapper. Resolve the real element (the
+  // closest .sl-thumb) and the real container instead of comparing parentNode
+  // against the sidebar itself.
+  function asThumb(node) {
+    if (!node) return null;
+    if (typeof node.closest === "function") return node.closest(".sl-thumb");
+    return node.classList && node.classList.contains("sl-thumb") ? node : null;
+  }
   function thumbFor(index) {
     var found = null;
-    O.slides().forEach(function (slide) { if (slide.index === index) found = slide.thumb; });
+    O.slides().forEach(function (slide) {
+      if (slide.index === index && !found) found = asThumb(slide.thumb) || slide.thumb;
+    });
     return found;
+  }
+  function railOf(host) {
+    if (!host) return null;
+    var rail = typeof host.querySelector === "function" ? host.querySelector(".sl-thumb-rail") : null;
+    if (rail) return rail;
+    var first = typeof host.querySelector === "function" ? host.querySelector(".sl-thumb") : null;
+    if (first && first.parentNode) return first.parentNode;
+    return host;
+  }
+  function thumbKey(thumb) {
+    return thumb.getAttribute("data-thumb-key") || thumb.getAttribute("data-index") || "";
+  }
+  function windowApi(host) {
+    var api = typeof window !== "undefined" ? window.GBSlidesThumbWindow : null;
+    if (!api || !host || typeof api.active !== "function" || !api.active(host)) return null;
+    return api;
   }
   function label(indices) {
     return indices.map(function (index) { return O.t("slides-outline-untitled", "Slide {n}", { n: index + 1 }); });
   }
   function snapshot() {
-    return O.slides().map(function (slide) { return slide.thumb; }).filter(Boolean);
+    return O.slides().map(function (slide) { return asThumb(slide.thumb) || slide.thumb; }).filter(Boolean);
+  }
+  function persistOrder(thumbs) {
+    O.save(STORE.order, thumbs.map(thumbKey));
   }
   function restoreOrder(thumbs) {
-    var rail = O.$("#sidebar-thumbs");
-    if (!rail || !thumbs.length) return;
-    // No parentNode guard: a removed slide is detached and must be appended
-    // back when its undo snapshot is restored.
-    thumbs.forEach(function (thumb) { if (thumb) rail.appendChild(thumb); });
-    O.save(STORE.order, thumbs.map(function (thumb) { return thumb.getAttribute("data-index"); }));
+    var host = O.$("#sidebar-thumbs");
+    var ordered = thumbs.filter(Boolean);
+    if (!host || !ordered.length) return false;
+    // A removed slide is detached and must be appended back when its undo
+    // snapshot is restored; a windowed rail keeps its order in the model, so
+    // ask it to reorder (DOM appends alone would be overwritten on remount).
+    var api = windowApi(host);
+    if (api && typeof api.setOrder === "function" && api.setOrder(host, ordered)) {
+      persistOrder(ordered);
+      return true;
+    }
+    var rail = railOf(host) || host;
+    ordered.forEach(function (thumb) { rail.appendChild(thumb); });
+    persistOrder(ordered);
+    return true;
   }
   function sameOrder(first, second) {
     if (first.length !== second.length) return false;
@@ -86,28 +125,36 @@
   function move(host, direction) {
     var indices = requireSelection(host);
     if (!indices) return;
-    var rail = O.$("#sidebar-thumbs");
-    if (!rail) return;
     var nodes = snapshot();
+    if (!nodes.length || !O.$("#sidebar-thumbs")) {
+      O.status(O.t("slides-outline-bulk-empty", "No slides loaded"));
+      return;
+    }
     var moving = [];
     indices.forEach(function (index) {
       var thumb = thumbFor(index);
-      if (thumb && thumb.parentNode === rail && nodes.indexOf(thumb) >= 0 && moving.indexOf(thumb) < 0) {
-        moving.push(thumb);
-      }
+      // The thumb lives in .sl-thumb-rail (or in the windowed rail model), so
+      // only require that this deck owns it — never parentNode === sidebar.
+      if (thumb && nodes.indexOf(thumb) >= 0 && moving.indexOf(thumb) < 0) moving.push(thumb);
     });
-    if (!nodes.length || !moving.length) return;
+    if (!moving.length) {
+      O.status(O.t("slides-outline-bulk-empty", "No slides loaded"));
+      return;
+    }
     var before = nodes.slice();
     var after = reordered(nodes, moving, direction);
-    // No success path for an unchanged order: a block already at the edge
-    // must not add a history entry that undoes to the same state.
-    if (sameOrder(before, after)) return;
+    // #3806 — never a silent no-op: an unchanged block reports that nothing
+    // moved and adds no history entry that would undo to the same state.
+    if (sameOrder(before, after)) {
+      O.status(O.t("slides-outline-fr-no-changes", "Nothing changed"));
+      return;
+    }
     restoreOrder(after);
     renderRows(host);
     reselect(host, indices);
     O.pushUndo({
       label: O.t("slides-outline-action-bulk-move", "move slides"),
-      // One entry restores the exact previous node order (including local
+      // One entry restores the exact previous model order (including local
       // duplicates), and the panel list follows the rail on both directions.
       undo: function () { restoreOrder(before); renderRows(host); reselect(host, indices); },
       redo: function () { restoreOrder(after); renderRows(host); reselect(host, indices); }

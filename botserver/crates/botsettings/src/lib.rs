@@ -13,6 +13,7 @@ pub mod on_device_ai;
 pub mod ops;
 pub mod os;
 pub mod os_appliance;
+mod os_appliance_redaction;
 pub mod os_data;
 pub mod os_data_protection;
 pub mod os_power;
