@@ -6,7 +6,10 @@
 //! and compares the planned writes with the envelope, so a field renamed on one
 //! side and not the other fails here instead of at an operator's restore.
 
+use super::export::assemble_envelope;
+use super::export_scope::objective_in_export_scope;
 use super::export_test_fixtures::*;
+use super::export_types::ExportScope;
 use super::import_model::{
     CheckInMatch, ImportWrite, KeyResultMatch, ObjectiveMatch, ResolvedCheckIn, ResolvedGrade,
 };
@@ -15,6 +18,70 @@ use super::import_plan::{plan_import, ImportPlan};
 use super::import_types::ImportFormat;
 use super::*;
 use std::collections::HashMap;
+
+#[test]
+fn export_ids_and_counts_follow_the_selected_branch() {
+    let second_branch = Uuid::from_u128(0x21);
+    let other_org = Uuid::from_u128(0x22);
+    let other_branch = Uuid::from_u128(0x23);
+    let personal_id = Uuid::from_u128(0x31);
+    let shared_id = Uuid::from_u128(0x32);
+    let second_id = Uuid::from_u128(0x33);
+    let foreign_id = Uuid::from_u128(0x34);
+
+    let personal = objective_record(personal_id, "Personal", viewer(), None, "private", None);
+    let shared = objective_record(shared_id, "Shared", other_user(), None, "organization", None);
+    let mut second = objective_record(second_id, "Second", viewer(), None, "private", None);
+    second.branch_id = second_branch;
+    let mut foreign = objective_record(
+        foreign_id,
+        "Foreign",
+        other_user(),
+        None,
+        "organization",
+        None,
+    );
+    foreign.org_id = other_org;
+    foreign.branch_id = other_branch;
+    let records = [personal, second, foreign, shared];
+
+    // Model the same user in two already approved contexts. Use the real
+    // export predicate before assembly, as the handler does after its query.
+    for (selected_branch, expected) in [
+        (branch(), vec![personal_id, shared_id]),
+        (second_branch, vec![second_id]),
+    ] {
+        let actor = ActorScope::new(viewer(), false, OrgUnitIndex::default(), vec![], vec![]);
+        let mut scope = scope_info(false);
+        scope.branch_id = selected_branch;
+        let sources = records
+            .iter()
+            .filter(|record| {
+                objective_in_export_scope(
+                    record,
+                    ExportScope::Visible,
+                    &[viewer()],
+                    None,
+                    false,
+                    scope.org_id,
+                    selected_branch,
+                    &actor,
+                )
+            })
+            .map(|record| source(record.clone(), Vec::new(), Vec::new(), None))
+            .collect();
+        let export = assemble_envelope(scope, at(1), today(), sources);
+        let mut ids: Vec<_> = export
+            .objectives
+            .iter()
+            .map(|objective| objective.id)
+            .collect();
+        ids.sort_unstable();
+        assert_eq!(export.scope.branch_id, selected_branch);
+        assert_eq!(export.counts.objectives, expected.len());
+        assert_eq!(ids, expected);
+    }
+}
 
 /// Snapshot the plan as the next import would see it, so idempotency (the
 /// #3214 contract) is tested on the same values the export produced.

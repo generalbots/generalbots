@@ -4,9 +4,9 @@ Source review for [#3664](https://github.com/generalbots/generalbots/issues/3664
 in the `dev2` worktree, starting at `af662714390ca98c2dd178a6d546d5821c0916f3`.
 App IDs join
 to the [#3655 role matrix](https://github.com/generalbots/generalbots/issues/3655).
+This continuation reviewed base revision `702941789287496ba8a268c16bb2ecfa27f69c05`.
 Roles decide which operations a caller may perform. Data scope decides which
-records those operations may touch. Browser and fixture results are pending
-for every app.
+records those operations may touch.
 
 ## Access policy
 
@@ -71,7 +71,8 @@ runtime verdict.
 | fraud | Alerts and fraud rules | unclassified | `botui/ui/suite/fraud/fraud.html` | Trace independent rule and alert ownership. |
 | goals | Organization-unit list, detail and memberships | branch | `botserver/crates/botanalytics/src/goals/org_unit_store.rs` | Queries filter on both organization and branch. |
 | goals | Company business plan versioning | organization | `botserver/crates/botanalytics/src/business_plan.rs`, `botui/ui/suite/goals/modules/16_business_plan.js` | Current version is keyed by organization and language. Reads also filter by branch. Review the default bot context and the read/write difference. |
-| goals | Objectives, key results, reports, suggestions and export | unclassified | `botserver/crates/botanalytics/src/goals/export_scope.rs`, `botui/ui/suite/goals/goals.html` | Export predicate checks organization and branch. Verify resolver and other operation paths before extending that classification. |
+| goals | Objective list, detail and export | branch | `botserver/crates/botanalytics/src/goals/list_objectives.rs`, `botserver/crates/botanalytics/src/goals/export.rs`, `botserver/crates/botanalytics/src/goals/export_scope.rs` | These paths filter on organization and branch. Organization visibility and the admin export mode both stay within the selected branch. Verify the injected context and rendered results. |
+| goals | Key result changes, reports and suggestions | unclassified | `botserver/crates/botanalytics/src/goals/routes.rs`, `botui/ui/suite/goals/goals.html` | Trace changes, side effects and secondary result sets independently of the export predicate. |
 | handoff | Queues, transfers, transcripts and analytics | unclassified | `botui/ui/suite/handoff/handoff.html` | Trace owner and downstream handoff actions. |
 | hr | Employees and People directory | unclassified | `botui/ui/suite/hr/hr.html` | Trace HR handlers and linked People lookup independently. |
 | integrations | External drive transfers, MCP sources and integration metadata | unclassified | `botui/ui/suite/integrations/integrations.html` | Trace configured credentials, transfer ownership and shared metadata independently. |
@@ -90,7 +91,8 @@ runtime verdict.
 | notepad | Note content, recovery and text export | local | `botui/ui/suite/notepad/notepad.js`, `botui/ui/suite/notepad/modules/30_recovery.js`, `botui/ui/suite/notepad/modules/26_export.js` | Uses browser storage and a local download. Browser profile and legacy local state need fixture review. |
 | notes | Sticky note list, create, edit and delete | user | `botserver/src/main_module/routes/notes_routes.rs` | Uses authenticated owner identity with matching grants on listing and editing. Delete requires ownership. |
 | o365 | Office connectors, calendar, drives and sync | unclassified | `botui/ui/suite/o365/o365.html` | Trace provider identity and deferred sync permissions. |
-| paper | Paper UI resources | unclassified | `botui/ui/suite/paper/paper.html` | Trace rendered fragments and underlying resource ownership. |
+| paper | Document list, search, detail, save, import, autosave, delete and export | user | `botserver/src/paper/user_middleware.rs`, `botserver/crates/botpaper/src/handlers.rs`, `botserver/crates/botpaper/src/storage.rs`, `botserver/crates/botpaper/src/export.rs` | The verified user selects the Drive prefix for each action and the export copy goes under that owner's export prefix. Verify the deployment bucket binding independently. |
+| paper | Bot bucket binding and AI actions | unclassified | `botserver/src/main_module/routes/feature_routers/resolve_default_bot_id.rs`, `botserver/crates/botpaper/src/ai_handlers.rs` | The storage adapter takes the app state's bucket. Trace its selection and the provider context for submitted content. |
 | people | People records, directory counts and CSV or ZIP export | branch | `botserver/crates/botpeople/src/list_people.rs`, `botserver/crates/botpeople/src/request_scope.rs`, `botserver/crates/botpeople/src/export.rs` | Record queries and export use a branch. The resolver retains a default-bot fallback. Compare directory pages and exports against the same fixture. |
 | people | HR and XRM lookups, related records and fragments | unclassified | `botui/ui/suite/people/people.html`, `botserver/crates/botpeople/src/list_time_off.rs` | Trace secondary operations and service boundaries independently. |
 | photos | Drive photos, uploads, downloads and shares | unclassified | `botui/ui/suite/photos/photos.html` | Trace the Drive media paths and grants used by Photos. |
@@ -104,14 +106,17 @@ runtime verdict.
 | products | Services, inventory, prices, counts and suggestions | unclassified | `botserver/crates/botproducts/src/list_price_lists.rs`, `botserver/crates/botproducts/src/handle_product_detail_view.rs`, `botserver/crates/botproducts/src/routes.rs` | Trace each operation and fragment, including auxiliary stock and POS paths. |
 | project | Projects, tasks, fragments and imports | unclassified | `botui/ui/suite/project/project.html` | Trace project and task access and import destination. |
 | recycle | Drive trash, restore and deletion | unclassified | `botui/ui/suite/recycle/recycle.html` | Trace owner for listing and mutation destinations. |
-| research | Research and Paper resources | unclassified | `botui/ui/suite/research/research.html` | Trace Research fragment scoping and its use of Paper. |
+| research | Collection list, detail, creation, source counts and saved-answer shares | bot | `botserver/crates/botresearch/src/bot_scope_clause.rs`, `botserver/crates/botresearch/src/share.rs` | The resolver selects the default bot for the verified branch. Collection reads and source counts use the bot predicate. Saved-answer creation and reopening require resolved bot scope. |
+| research | Recent searches and trending counts | branch | `botserver/crates/botresearch/src/handle_search.rs` | Search history records a branch and both history fragments query by branch. Review their nil fallback and parity with the search resolver. |
+| research | Search results, citation export and linked Paper actions | unclassified | `botserver/crates/botresearch/src/handle_search.rs`, `botserver/crates/botresearch/src/lib.rs`, `botui/ui/suite/research/research.html` | Verify scope consistently covers every search result and trace export and delegated Paper access. |
 | retail | Branches, stock, promotions and suppliers | unclassified | `botui/ui/suite/retail/retail.html` | Trace authorized branch selection and organization-wide candidates. |
 | settings | Account, model, system and protection settings | unclassified | `botui/ui/suite/settings/index.html` | Trace settings per resource and provider. |
 | sheet | Workbooks, worksheets and Drive imports | unclassified | `botui/ui/suite/sheet/sheet.html` | Trace workbook owner and delegated Drive operations. |
 | slides | Presentations, media and generated slides | unclassified | `botui/ui/suite/slides/slides.html` | Trace owner of saved presentations, media and generation work. |
 | social | Posts, feeds and communities | unclassified | `botui/ui/suite/social/social.html` | Trace membership, visibility and post destinations. |
 | store | Built-in app metadata | shared catalog | `botserver/src/apps/catalog_handler.rs`, `botserver/src/apps/registry/mod.rs` | Registry metadata is shared. Product and launch visibility affect the catalog projection. |
-| store | Installed state, install and uninstall, dynamic tiles | unclassified | `botserver/src/apps/installs.rs`, `botserver/src/apps/catalog_handler.rs` | Trace per-caller state and dynamic ownership separately from built-in metadata. |
+| store | Installed app list in the browser | local | `botui/ui/suite/store/store.js` | Install and uninstall update browser storage. The server install endpoint also records a popularity count. |
+| store | Install popularity and dynamic tiles | unclassified | `botserver/src/apps/installs.rs`, `botserver/src/apps/install_handler.rs`, `botserver/src/apps/catalog_handler.rs` | Popularity counts are process-wide and keyed by built-in app ID. Confirm the intended visibility of those aggregates and trace dynamic tile ownership. |
 | tasks | Tasks, autotasks, directory suggestions and goal links | unclassified | `botui/ui/suite/tasks/tasks.html` | Trace Tasks, AutoTask and Goals services independently. |
 | tax | Tax records and SPED exports | unclassified | `botui/ui/suite/tax/tax.html` | Trace branch and organization context for records and exports. |
 | terminal | Terminal and Vibe project sessions | unclassified | `botui/ui/suite/partials/terminal.html` | Trace execution session ownership and project binding. |
@@ -119,27 +124,47 @@ runtime verdict.
 | tickets | Ticket side effects, comments, attachments, SLAs and ITSM | unclassified | `botserver/crates/bottickets/src/list_categories.rs`, `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` | Trace linked records, attachment access and background processing. |
 | timeclock | Timeclock entries and HR employee lookup | unclassified | `botui/ui/suite/timeclock/timeclock.html` | Trace punch destinations and employee lookup independently. |
 | timer | Timer state, routines and preferences | local | `botui/ui/suite/timer/timer.js` | Stored in browser local storage. |
-| translation | Translation jobs and language catalog | unclassified | `botui/ui/suite/translation/translation.html` | Trace job and output scope apart from locale metadata. |
+| translation | Strategy and language picker metadata | shared catalog | `botserver/src/main_module/translation/handlers/read.rs` | The picker projects static strategy and language definitions without a caller-specific query. |
+| translation | Drafts, versions, glossaries, spend, execution and results | user | `botserver/src/main_module/translation/handlers.rs`, `botserver/src/main_module/translation/handlers/read.rs`, `botserver/src/main_module/translation/handlers/jobs.rs`, `botserver/src/main_module/translation/handlers/glossary.rs`, `botserver/src/main_module/translation/handlers/run.rs`, `botserver/src/main_module/translation/handlers/stream.rs` | The handlers derive the owner key from the authenticated user ID and pass it into storage lookups and writes. Verify permission rechecks during long-running work. |
+| translation | Linked source documents, chat turns and attachment destinations | unclassified | `botserver/src/main_module/translation/handlers/jobs.rs`, `botui/ui/suite/translation/translation.html` | Trace delegated source and destination permissions separately from draft ownership. |
 | vault | Credential records and actions | unclassified | `botui/ui/suite/vault/vault.html` | Trace owner context and secret access policy. |
 | vibe | Projects, runs, database and browser sessions | unclassified | `botui/ui/suite/partials/vibe.html` | Trace owner context across delegated services and jobs. |
 | video | Video jobs, exports and camera resources | unclassified | `botui/ui/suite/video/video.html` | Trace artifact, device and queued work ownership separately. |
 | vision | Vision operations and model provider calls | unclassified | `botui/ui/suite/vision/vision.html` | Trace submitted data and output scope. |
 | weather | Weather results and user profile preferences | unclassified | `botui/ui/suite/weather/weather.html` | Trace shared weather data and personal preferences independently. |
-| workspace | Workspaces, members and pages | unclassified | `botui/ui/suite/workspace/workspace.html` | Trace resource membership and branch resolver per operation. |
+| workspace | Workspace list, creation, count and current workspace selection | branch | `botserver/crates/botworkspaces/src/handlers.rs`, `botserver/crates/botworkspaces/src/lib.rs`, `botserver/crates/botworkspaces/src/ui_current.rs`, `botserver/crates/botworkspaces/src/ui_views.rs` | The traced API and UI paths key on branch. Their shared resolver selects the oldest default-bot row and takes no caller context. |
+| workspace | Workspace detail, member changes, pages, search and rendered fragments | unclassified | `botserver/crates/botworkspaces/src/handlers_pages.rs`, `botserver/crates/botworkspaces/src/ui_views.rs`, `botserver/crates/botworkspaces/src/ui_current.rs` | Trace parent workspace membership, page destinations and API/fragment parity. |
 | xrm | Contacts, contact CSV and opportunity attachment records | branch | `botserver/crates/botxrm/src/handlers/contacts.rs`, `botserver/crates/botxrm/src/handlers/contacts_csv.rs`, `botserver/crates/botxrm/src/handlers/attachments.rs` | Traced queries use branch, including attachment parent records. Some paths use default bot context. File-byte access and linked changes remain unverified. |
 | xrm | Deal counts and pipeline fragments | branch | `botserver/crates/botxrm/src/ui/fragments/stats.rs`, `botserver/crates/botxrm/src/ui/fragments/mod.rs` | Both filter by branch and may use default bot context when branch resolution fails. |
 | xrm | Recipient suggestions | branch | `botserver/crates/botxrm/src/ui/fragments/recipient_suggestions.rs` | Branch and viewer visibility constrain results. The resolver can select the default branch when it resolves neither a branch nor a viewer user ID. |
 | xrm | Accounts, other deal paths, exports, fragments and changes | unclassified | `botserver/crates/botxrm/src/routes.rs` | Trace filters and side effects separately across JSON, rendered fragments and jobs. |
 
+## Isolated fixture evidence
+
+The fixtures use synthetic records. App IDs join to the data-scope column of
+the #3655 coverage matrix. Fixture execution and role-matrix results are
+pending.
+
+| App ID | Fixture source | Assertions | Result |
+| --- | --- | --- | --- |
+| events | `botserver/crates/botevents/src/office/runtime_tenant_tests.rs` | Two branches of one organization and one branch of another each see their own stream IDs, cursor pages and dead-letter counts. The same actor publishes in both branches of the first organization. Delayed replay stays in the issuing branch and leaves the other queues intact. | Authored, awaiting execution |
+| goals | `botserver/crates/botanalytics/src/goals/export_roundtrip_tests.rs` | The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A workspace-shared objective stays in its issuing branch and a foreign organization is excluded. | Authored, awaiting execution |
+
+The Events fixture calls the in-memory runtime with preselected scopes and its
+built-in demo transport. It checks replay and queue destinations. The Goals
+fixture passes synthetic rows to the production export predicate and assembler.
+Its shared objective represents workspace visibility. An explicitly shared
+catalog and actual multi-branch grant resolution still need fixture coverage.
+
 ## Remaining acceptance evidence
 
-- The issuing branch, a second branch in the same organization, another
-  organization, an explicitly shared resource and an approved multi-branch
-  identity still need isolated synthetic fixtures. Compare list and detail
-  results, counts, pagination, suggestions, exports and write destinations.
+- API and rendered list/detail, record counts and pagination, suggestions,
+  database write destinations, and shared-catalog visibility still need
+  service-level fixture coverage. Run the isolated fixtures and record their
+  app IDs and results against #3655 at the tested revision.
 - Compare API responses with rendered fragments after branch selection. Review
-  missing-context behavior, grant revocation, attachment bytes and at least
-  one delayed job after switching branches.
+  missing-context behavior, grant revocation, attachment bytes and current
+  permission checks when a delayed worker runs after a branch switch.
 - Static built-in registry IDs are the coverage denominator. Dynamic bot and
   published-app tiles, route-level completeness, and the relevant desktop
   flow in a browser remain outside the recorded evidence.
