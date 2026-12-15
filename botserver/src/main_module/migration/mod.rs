@@ -55,6 +55,9 @@ mod adapters;
 mod audit;
 mod bundle;
 mod bundle_keys;
+mod bundle_upload;
+mod bundle_worker;
+mod bundle_worker_store;
 mod contract;
 mod drive_write;
 mod engine;
@@ -152,8 +155,8 @@ pub fn command_catalog() -> Vec<Value> {
             "name": "migration_import_upload",
             "method": "POST",
             "path": "/api/migration/import",
-            "params": ["bot_id", "bundle_base64", "filename"],
-            "returns": "import id plus the dry-run report (counts and per-item status)",
+            "params": ["bot_id", "bundle_base64", "filename", "resumable"],
+            "returns": "import id, dry-run report, and a job id for an administrator-managed resumable import",
             "description": "Upload an external assistant export bundle and receive its dry-run import plan. Nothing is written.",
         }),
         serde_json::json!({

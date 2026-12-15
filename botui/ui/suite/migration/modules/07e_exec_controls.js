@@ -55,6 +55,9 @@
 
   function draRunReady() {
     if (M.state.source === "preview") return true;
+    if (exec.job && exec.job.bundle_worker === true && exec.job.id === M.state.jobId) {
+      return state() === "draft";
+    }
     var status = M.state.dryRun && M.state.dryRun.status;
     return status === "ready";
   }
@@ -283,7 +286,7 @@
   function render() {
     var current = state();
     var running = ACTIVE.indexOf(current) !== -1;
-    var paused = current === "paused";
+    var paused = current === "paused" || current === "pause_requested";
     setDisabled("[data-exec-action=start]", isBusy("start") || running || paused || !draRunReady(),
       "migration-exec-start-blocked",
       "A dry run must pass before the job can start.");

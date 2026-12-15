@@ -167,6 +167,7 @@ impl MigrationStore {
         org_id: Uuid,
         branch_id: Uuid,
         job_id: Uuid,
+        bot_id: Uuid,
     ) -> Result<Option<serde_json::Value>, String> {
         use diesel::sql_types::{Jsonb, Uuid as DieselUuid};
         use diesel::{OptionalExtension, QueryableByName, RunQueryDsl};
@@ -179,8 +180,9 @@ impl MigrationStore {
 
         diesel::sql_query(
             "WITH scoped AS (
-                SELECT id, updated_at FROM migration_jobs
+                SELECT id, updated_at, payload FROM migration_jobs
                 WHERE id = $1 AND org_id = $2 AND branch_id = $3
+                  AND (NOT (payload ? 'bundle_run') OR payload #>> '{bundle_run,bot_id}' = $4::uuid::text)
              ), plan AS (
                 SELECT
                     (SELECT r.snapshot_id FROM migration_runs r JOIN scoped j ON j.id = r.job_id
@@ -209,8 +211,12 @@ impl MigrationStore {
              )
              SELECT jsonb_build_object(
                 'job_id', j.id,
-                'revision', j.updated_at,
-                'can_continue', false,
+                'revision', COALESCE(j.payload #>> '{bundle_run,checkpoint_revision}', j.updated_at::text),
+                'plan_revision', j.payload #>> '{bundle_run,plan_revision}',
+                'bundle_worker', j.payload ? 'bundle_run',
+                'can_continue', j.payload->>'state' = 'paused'
+                    AND j.payload #>> '{bundle_run,plan_revision}' IS NOT NULL
+                    AND j.payload #>> '{bundle_run,in_flight}' IS NULL,
                 'dry_run_stale', CASE
                     WHEN d.snapshot_id IS NOT NULL AND d.map_version IS NOT NULL
                     THEN p.inventory_snapshot IS DISTINCT FROM d.snapshot_id
@@ -220,6 +226,8 @@ impl MigrationStore {
                 'surfaces', COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
                         'surface', COALESCE(l.surface, c.surface),
+                        'total', l.total, 'done', l.confirmed + l.skipped, 'failed', l.unresolved,
+                        'state', j.payload->>'state',
                         'checkpoint_at', c.updated_at,
                         'confirmed', l.confirmed,
                         'unresolved', l.unresolved,
@@ -234,6 +242,7 @@ impl MigrationStore {
         .bind::<DieselUuid, _>(job_id)
         .bind::<DieselUuid, _>(org_id)
         .bind::<DieselUuid, _>(branch_id)
+        .bind::<DieselUuid, _>(bot_id)
         .get_result::<Projection>(conn)
         .optional()
         .map(|row| row.map(|record| record.payload))

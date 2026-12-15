@@ -21,12 +21,12 @@ use super::{
 
 #[derive(Deserialize)]
 pub(super) struct JobQuery {
-    bot_id: Option<Uuid>,
-    limit: Option<i64>,
-    offset: Option<i64>,
+    pub(super) bot_id: Option<Uuid>,
+    pub(super) limit: Option<i64>,
+    pub(super) offset: Option<i64>,
 }
 
-fn scope(
+pub(super) fn scope(
     state: &Arc<AppState>,
     headers: &HeaderMap,
     user: &AuthenticatedUser,
@@ -96,6 +96,23 @@ pub(super) async fn detail(
                 "error-http-404",
             )
         })?;
+    if let Some(worker) = &job.bundle_run {
+        if worker.bot_id != scope.bot_id {
+            return Err(super::bundle_worker::error(super::bundle_worker_store::WorkerError::Missing, &headers));
+        }
+        let progress = MigrationStore::resume_preview(&mut conn, scope.org_id, scope.branch_id, job_id, scope.bot_id)
+            .map_err(|err| api_error_internal("read bundle worker progress", err))?
+            .ok_or_else(|| super::bundle_worker::error(super::bundle_worker_store::WorkerError::Missing, &headers))?;
+        let mut display = serde_json::to_value(&job)
+            .map_err(|err| api_error_internal("bundle worker progress", err))?;
+        display["surfaces"] = progress["surfaces"].clone();
+        display["bundle_worker"] = json!(true);
+        // The public job view never needs the internal worker claim.
+        if let Some(object) = display.as_object_mut() {
+            object.remove("bundle_run");
+        }
+        return Ok(Json(json!({ "job": display })));
+    }
     Ok(Json(json!({ "job": job })))
 }
 
@@ -109,19 +126,38 @@ pub(super) async fn resume_preview(
     headers: HeaderMap,
 ) -> Result<(HeaderMap, Json<Value>), ApiError> {
     let scope = scope(&state, &headers, &user, &query)?;
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|err| api_error_internal("migration resume preview pool", err))?;
-    let projection = MigrationStore::resume_preview(&mut conn, scope.org_id, scope.branch_id, job_id)
+    let (mut projection, hash) = {
+        let mut conn = state.conn.get()
+            .map_err(|err| api_error_internal("migration resume preview pool", err))?;
+        let projection = MigrationStore::resume_preview(
+            &mut conn, scope.org_id, scope.branch_id, job_id, scope.bot_id,
+        )
         .map_err(|err| api_error_internal("read migration resume preview", err))?
-        .ok_or_else(|| {
-            api_error(
-                &botcore::i18n::locale_from_headers(&headers),
-                StatusCode::NOT_FOUND,
-                "error-http-404",
-            )
-        })?;
+        .ok_or_else(|| super::bundle_worker::error(super::bundle_worker_store::WorkerError::Missing, &headers))?;
+        let hash = if projection["can_continue"] == true {
+            MigrationStore::get_job(&mut conn, scope.org_id, scope.branch_id, job_id)
+                .map_err(|err| api_error_internal("read migration bundle revision", err))?
+                .and_then(|job| job.bundle_run)
+                .filter(|run| run.bot_id == scope.bot_id)
+                .map(|run| run.bundle_sha256)
+        } else {
+            None
+        };
+        (projection, hash)
+    };
+    if projection["can_continue"] == true {
+        let stored = super::drive_write::read_bundle(&state, &scope, &job_id.to_string()).await;
+        let verified = hash.as_deref().is_some_and(|expected| {
+            stored.as_ref().is_ok_and(|bytes| super::parse::sha256_of(bytes) == expected)
+        });
+        projection["can_continue"] = json!(verified);
+        projection["plan_changed"] = json!(hash.is_some() && stored.is_ok() && !verified);
+        if verified {
+            // The ZIP is immutable. Newly discovered source work belongs to
+            // a separate upload, never to the paused revision.
+            projection["newly_discovered"] = json!(0);
+        }
+    }
     let mut response_headers = HeaderMap::new();
     response_headers.insert(
         header::CACHE_CONTROL,
@@ -180,6 +216,7 @@ pub(super) async fn create_draft(
         created_by: scope.user_id,
         created_at: now,
         updated_at: now,
+        bundle_run: None,
         counters: JobCounters {
             discovered: 0,
             pending: 0,
@@ -208,6 +245,10 @@ pub(super) async fn start(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let scope = scope(&state, &headers, &user, &query)?;
+    if super::bundle_worker::is_registered(&state, &scope, job_id)? {
+        let job = super::bundle_worker::begin(state, scope, job_id, None, &headers).await?;
+        return Ok(Json(json!({ "job": job })));
+    }
     let mut conn = state
         .conn
         .get()
@@ -240,5 +281,39 @@ pub(super) async fn start(
             },
         )
     })?;
+    Ok(Json(json!({ "job": job })))
+}
+
+
+pub(super) async fn pause(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(job_id): Path<Uuid>,
+    Query(query): Query<JobQuery>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let scope = scope(&state, &headers, &user, &query)?;
+    let job = super::bundle_worker::request_pause(&state, &scope, job_id, &headers)?;
+    Ok(Json(json!({ "job": job })))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ResumeRevision {
+    checkpoint_revision: Uuid,
+    plan_revision: Uuid,
+}
+
+pub(super) async fn resume(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(job_id): Path<Uuid>,
+    Query(query): Query<JobQuery>,
+    headers: HeaderMap,
+    Json(reviewed): Json<ResumeRevision>,
+) -> Result<Json<Value>, ApiError> {
+    let scope = scope(&state, &headers, &user, &query)?;
+    let revision = (reviewed.checkpoint_revision, reviewed.plan_revision);
+    let job = super::bundle_worker::begin(state, scope, job_id, Some(revision), &headers).await?;
     Ok(Json(json!({ "job": job })))
 }

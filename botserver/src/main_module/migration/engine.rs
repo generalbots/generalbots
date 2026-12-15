@@ -41,6 +41,8 @@ pub enum JobState {
     Mapped,
     DryRun,
     Seeding,
+    PauseRequested,
+    Paused,
     Delta,
     Cutover,
     Verifying,
@@ -104,6 +106,19 @@ pub struct Job {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub counters: JobCounters,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle_run: Option<BundleRun>,
+}
+
+/// The immutable plan identity and the single claim held by the ZIP worker.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BundleRun {
+    pub bot_id: Uuid,
+    pub bundle_sha256: String,
+    pub plan_revision: Uuid,
+    pub checkpoint_revision: Uuid,
+    pub generation: Uuid,
+    pub in_flight: Option<String>,
 }
 
 impl Job {

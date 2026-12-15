@@ -107,9 +107,17 @@
 
   /* --- connection ------------------------------------------------------ */
 
+  var connectionGeneration = 0;
+  var snapshotSequence = 0;
+
   function reconcile() {
     if (typeof M.execApi.snapshot !== "function") return Promise.resolve(null);
+    var jobId = M.state.jobId;
+    var generation = connectionGeneration;
+    var sequence = ++snapshotSequence;
     return M.execApi.snapshot().then(function (job) {
+      if (jobId !== M.state.jobId || generation !== connectionGeneration ||
+          sequence !== snapshotSequence) return null;
       M.execUtil.applySnapshot(job);
       notify();
       return job;
@@ -236,6 +244,24 @@
     }, PREVIEW_TICK);
   }
 
+  function pollBundle(generation) {
+    if (closedByUs || generation !== connectionGeneration) return;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      reconcile().then(function (snapshot) {
+        if (closedByUs || generation !== connectionGeneration) return;
+        if (!snapshot) {
+          setPhase("offline", M.t("migration-exec-stream-offline",
+            "The live stream is offline. Progress shown below is the last state the server sent."));
+        } else {
+          setPhase("live", "");
+          if (M.execUtil.isTerminal()) return;
+        }
+        pollBundle(generation);
+      });
+    }, 3000);
+  }
+
   function connect() {
     disconnect();
     attempts = 0;
@@ -245,13 +271,22 @@
       openPreview();
       return Promise.resolve(true);
     }
-    return reconcile().then(function () {
-      open();
+    var generation = connectionGeneration;
+    return reconcile().then(function (snapshot) {
+      if (generation !== connectionGeneration) return false;
+      if (snapshot && snapshot.job && snapshot.job.bundle_worker === true) {
+        closedByUs = false;
+        setPhase("live", "");
+        if (!M.execUtil.isTerminal()) pollBundle(generation);
+      } else {
+        open();
+      }
       return true;
     });
   }
 
   function disconnect() {
+    connectionGeneration += 1;
     closedByUs = true;
     stopTimers();
     if (controller) {

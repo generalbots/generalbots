@@ -58,3 +58,22 @@ switch in the left sidebar, then open **Migration** from the app menu.
 - [Incus migration](../../12-ecosystem-reference/incus-migration.md) - Moving BotServer itself
 - [Knowledge Base Migration](../../12-ecosystem-reference/kb-migration.md) - Moving a knowledge base
 - [Apps overview](./) - Stability classification for the whole suite
+
+
+### Pause and resume a ZIP bundle job
+
+An administrator can upload an assistant export to `POST /api/migration/import`
+with `resumable` set to `true`. The response includes the dry-run plan and a
+`job_id`. Use the same bot when opening or controlling the job. Review the plan
+before starting it from Run or `POST /api/migrations/{job_id}/start`.
+
+Pause waits for the current item to finish. Resume Review shows confirmed,
+unresolved, untouched and skipped items with their last saved checkpoint. The
+resume request carries the checkpoint and plan revisions from that review.
+Changes to the stored ZIP require a fresh upload. A second operator cannot
+reuse a revision after the first operator has resumed the job.
+
+The worker never automatically repeats a write with an unconfirmed outcome.
+If a process stops during a write and the journal cannot confirm the outcome,
+investigate that item before creating a replacement import. Other provider
+migrations use their own execution paths.

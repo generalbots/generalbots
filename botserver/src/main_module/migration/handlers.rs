@@ -30,8 +30,6 @@ use uuid::Uuid;
 use super::apply;
 use super::audit;
 use super::drive_write;
-use super::parse::parse_bundle;
-use super::plan::plan_bundle;
 use super::scope::TenantScope;
 use super::ApiError;
 
@@ -46,6 +44,8 @@ pub struct ImportUploadRequest {
     /// The bundle's file name, as the browser sent it.
     #[serde(default)]
     pub filename: Option<String>,
+    #[serde(default)]
+    pub resumable: bool,
 }
 
 /// Body of the apply endpoint.
@@ -78,6 +78,8 @@ pub fn router() -> Router<Arc<AppState>> {
             get(super::engine_routes::list).post(super::engine_routes::create_draft),
         )
         .route("/api/migrations/:job_id", get(super::engine_routes::detail))
+        .route("/api/migrations/:job_id/pause", post(super::engine_routes::pause))
+        .route("/api/migrations/:job_id/resume", post(super::engine_routes::resume))
         .route(
             "/api/migrations/:job_id/resume-preview",
             get(super::engine_routes::resume_preview),
@@ -99,7 +101,7 @@ pub fn router() -> Router<Arc<AppState>> {
         //   GET      /api/migrations/:job_id/decommission/manifest
         .merge(super::xrm::routes::router())
         .route("/api/migration/inventory", get(inventory))
-        .route("/api/migration/import", post(upload))
+        .route("/api/migration/import", post(super::bundle_upload::upload))
         .route("/api/migration/imports", get(history))
         .route("/api/migration/import/:import_id/apply", post(apply))
         .route("/api/migration/import/:import_id/report", get(report))
@@ -116,77 +118,6 @@ async fn inventory() -> Response {
 /// Upload a bundle and answer with its dry-run report. Nothing is written to
 /// the tenant's objects: only the bundle itself is stored, so a later apply
 /// reads exactly what this report described.
-async fn upload(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Json(request): Json<ImportUploadRequest>,
-) -> Response {
-    let scope = match TenantScope::resolve(&state, &headers, requested_bot(request.bot_id.as_ref()))
-    {
-        Ok(scope) => scope,
-        Err(error) => return error.into_response(),
-    };
-    let bytes = match decode_bundle(&request) {
-        Ok(bytes) => bytes,
-        Err(error) => return error.into_response(),
-    };
-    // The shared persisted-upload gate: size, filename, magic bytes, archive
-    // structure, hostile parts and the malware scan, before anything is read.
-    if let Err(error) = botsecurity_core::upload_policy::validate_upload(
-        botsecurity_core::upload_policy::UploadClass::Drive,
-        request.filename.as_deref().unwrap_or("bundle.zip"),
-        "application/zip",
-        &bytes,
-    ) {
-        let (status, body) = botsecurity_core::upload_policy::rejection_json(&error, &headers);
-        return (status, body).into_response();
-    }
-    // A bundle the importer cannot read is refused here, with the importer's
-    // own typed code (unsupported shape vs unreadable manifest vs gate), so
-    // nothing unusable ever reaches the tenant's Drive.
-    let parsed = match parse_bundle(&bytes) {
-        Ok(parsed) => parsed,
-        Err(error) => {
-            let (status, body) = error.response(&headers);
-            return (status, body).into_response();
-        }
-    };
-    let plan = match plan_bundle(&parsed, &scope, &state) {
-        Ok(plan) => plan,
-        Err(error) => return error.into_response(),
-    };
-
-    let import_id = Uuid::new_v4();
-    if let Err(error) =
-        drive_write::put_bundle(&state, &scope, &import_id.to_string(), bytes.clone()).await
-    {
-        return api_error_internal("migration upload: store bundle", error).into_response();
-    }
-    if let Err(error) = drive_write::put_report(
-        &state,
-        &scope,
-        &import_id.to_string(),
-        "dry-run",
-        &plan.to_json().to_string(),
-    )
-    .await
-    {
-        log::warn!("dry-run report could not be stored: {error}");
-    }
-    apply::record_dry_run(&state, &scope, import_id, &plan).await;
-
-    let plan_json = plan.to_json();
-    (
-        StatusCode::OK,
-        Json(json!({
-            "import_id": import_id,
-            "phase": "dry-run",
-            "dry_run": plan_json,
-        })),
-    )
-        .into_response()
-}
-
 /// Apply a stored bundle. Re-reading the bundle is deliberate: the apply
 /// executes the plan it computes from the stored bytes, never from memory.
 async fn apply(
@@ -208,6 +139,13 @@ async fn apply(
         )
         .into_response();
     };
+    match super::bundle_worker::is_registered(&state, &scope, import_id) {
+        Ok(false) => {}
+        Ok(true) => return super::api_error(
+            &botcore::i18n::locale_from_headers(&headers), StatusCode::CONFLICT, "error-http-409",
+        ).into_response(),
+        Err(error) => return error.into_response(),
+    }
     match apply::apply_bundle(&state, &scope, import_id).await {
         Ok(outcome) => (
             StatusCode::OK,
@@ -339,7 +277,7 @@ async fn history(
 }
 
 /// Decodes the bundle's base64 payload.
-fn decode_bundle(request: &ImportUploadRequest) -> Result<Vec<u8>, ApiError> {
+pub(super) fn decode_bundle(request: &ImportUploadRequest) -> Result<Vec<u8>, ApiError> {
     let locale = botcore::i18n::Locale::default();
     let trimmed = request.bundle_base64.trim();
     if trimmed.is_empty() {
@@ -367,7 +305,7 @@ fn decode_bundle(request: &ImportUploadRequest) -> Result<Vec<u8>, ApiError> {
 
 /// The bot the caller asked for. An unparseable id is refused rather than
 /// silently falling back to another tenant's bot.
-fn requested_bot(raw: Option<&String>) -> Option<Uuid> {
+pub(super) fn requested_bot(raw: Option<&String>) -> Option<Uuid> {
     raw.map(|value| Uuid::parse_str(value.trim()))
         .and_then(|parsed| parsed.ok())
 }
@@ -413,6 +351,7 @@ mod tests {
     #[test]
     fn an_empty_payload_is_refused_before_the_gate() {
         let request = ImportUploadRequest {
+            resumable: false,
             bot_id: None,
             bundle_base64: "   ".to_string(),
             filename: None,
@@ -423,6 +362,7 @@ mod tests {
     #[test]
     fn a_base64_payload_decodes_from_both_engines() {
         let standard = ImportUploadRequest {
+            resumable: false,
             bot_id: None,
             bundle_base64: base64::engine::general_purpose::STANDARD.encode(b"PK\x03\x04bundle"),
             filename: Some("bundle.zip".to_string()),
@@ -433,6 +373,7 @@ mod tests {
         };
         assert_eq!(decoded, b"PK\x03\x04bundle".to_vec());
         let url_safe = ImportUploadRequest {
+            resumable: false,
             bot_id: None,
             bundle_base64: base64::engine::general_purpose::URL_SAFE_NO_PAD
                 .encode(b"PK\x03\x04bundle??"),
