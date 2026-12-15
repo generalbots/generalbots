@@ -74,7 +74,12 @@
 
   function afterDelete(id) {
     var scope = slidesScope();
-    var list = scope.querySelector ? scope.querySelector("#sidebar-files") : null;
+    var list = null;
+    if (scope.querySelector) {
+      list = scope.querySelector("#slides-sidebar-files") ||
+        scope.querySelector('[data-sidebar-content="files"]') ||
+        scope.querySelector("#sidebar-files");
+    }
     if (window.htmx && list) {
       window.htmx.ajax("GET", "/suite/slides/fragments/presentation-list", {
         target: list,

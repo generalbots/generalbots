@@ -46,6 +46,7 @@ pub async fn handle_share_form(
     }
     Html(format!(
         r##"<form class="ss-form" id="share-form" hx-post="/api/sheet/share" hx-vals='{{"id":"{id}","emails":""}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) this.closest('.ss-modal').remove()" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+<div id="share-status" role="status" aria-live="polite" aria-atomic="true"></div>
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{}
 <input type="email" name="email" placeholder="usuario@empresa.com" required style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
 </label>

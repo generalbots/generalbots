@@ -434,3 +434,7 @@ mod policy_export_tests;
 #[cfg(test)]
 #[path = "policy_audit_tests.rs"]
 mod policy_audit_tests;
+
+#[cfg(test)]
+#[path = "share_resolution_tests.rs"]
+mod share_resolution_tests;

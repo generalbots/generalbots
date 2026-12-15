@@ -1,8 +1,8 @@
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::handlers::admission::admit;
 use crate::state::{
-    delete_sheet_from_drive, list_sheets_from_drive, load_sheet_from_drive, persist_sheet_to_drive,
-    save_sheet_to_drive, SheetState,
+    delete_sheet_from_drive, list_sheets_for, load_sheet_by_id, load_sheet_from_drive,
+    persist_sheet_to_drive, save_sheet_to_drive, SheetState,
 };
 use crate::storage::import::{
     create_new_spreadsheet, parse_csv_to_worksheets, parse_xlsx_to_worksheets,
@@ -62,8 +62,12 @@ pub async fn handle_list_sheets(
     user: Option<Extension<SheetUser>>,
 ) -> Result<Json<Vec<SpreadsheetMetadata>>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let user_name = user
+        .as_deref()
+        .map(|value| value.name.clone())
+        .unwrap_or_default();
 
-    match list_sheets_from_drive(&state, &user_id).await {
+    match list_sheets_for(&state, &user_id, &user_name).await {
         Ok(sheets) => Ok(Json(sheets)),
         Err(e) => {
             log::error!("Failed to list sheets: {e}");
@@ -78,8 +82,12 @@ pub async fn handle_search_sheets(
     Query(query): Query<SearchQuery>,
 ) -> Result<Json<Vec<SpreadsheetMetadata>>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let user_name = user
+        .as_deref()
+        .map(|value| value.name.clone())
+        .unwrap_or_default();
 
-    let sheets = match list_sheets_from_drive(&state, &user_id).await {
+    let sheets = match list_sheets_for(&state, &user_id, &user_name).await {
         Ok(sheets) => sheets,
         Err(e) => {
             log::warn!("Failed to search sheets in drive: {e}");

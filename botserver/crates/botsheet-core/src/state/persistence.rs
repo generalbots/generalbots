@@ -221,7 +221,7 @@ pub async fn resolve_sheet_id(state: &SheetState, user_id: &str, sheet_id: &str)
     if !trimmed.is_empty() && trimmed != "current" {
         return trimmed.to_string();
     }
-    match list_sheets_from_drive(state, user_id).await {
+    match list_own_sheets_from_drive(state, user_id).await {
         Ok(mut sheets) => {
             sheets.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
             sheets.into_iter().next().map_or_else(String::new, |m| m.id)

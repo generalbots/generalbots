@@ -186,7 +186,11 @@ pub async fn handle_save_sheet(
     // #2043 — a full-snapshot save must not erase the import identity: the
     // source bucket/path/bytes are what lets the save-back patch the opened
     // workbook instead of regenerating one.
-    let mut sheet = match load_sheet_from_drive(&state, &user_id, &Some(sheet_id.clone())).await {
+    // #4130 — a collaborator with an edit grant must save the owner's workbook,
+    // not fork a private copy. `load_sheet_by_id` is the same read the open
+    // endpoint uses: it resolves both the caller's namespace and a shared
+    // grant. The write below is anchored to the owner that read named.
+    let mut sheet = match load_sheet_by_id(&state, &user_id, &sheet_id).await {
         Ok(existing) => {
             // A view-only or comment-only grant must not become a write just
             // because the save body is a full snapshot (#3053).
@@ -218,7 +222,20 @@ pub async fn handle_save_sheet(
     sheet.worksheets = req.worksheets;
     sheet.updated_at = Utc::now();
 
-    let outcome = match save_sheet_to_drive(&state, &user_id, &sheet).await {
+    // The workbook lives in its owner's namespace. Saving under the caller
+    // would create a second private copy and the owner would never see the
+    // collaborator's edit.
+    let storage_owner = if sheet.owner_id == user_id
+        || sheet.owner_id.trim().is_empty()
+        || sheet.owner_id == "default-user"
+    {
+        user_id.clone()
+    } else if crate::state::can_write_sheet(&user_id, &sheet) {
+        sheet.owner_id.clone()
+    } else {
+        return Err(acl_denied());
+    };
+    let outcome = match save_sheet_to_drive(&state, &storage_owner, &sheet).await {
         Ok(outcome) => outcome,
         Err(e) => {
             return Err((
@@ -352,16 +369,27 @@ pub async fn handle_share_sheet(
         ));
     }
 
-    let session = state
+    let session = match state
         .sessions
         .get_or_load(&state, &user_id, &resolved_id)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+    {
+        Ok(session) => session,
+        // The catalogue named a workbook that no longer loads (a stale
+        // sidecar, or the `current` placeholder pointing at a file another
+        // owner removed). That is recoverable: ask for a save/retry instead
+        // of the generic 404 "content not found" that hid the cause (#4130).
+        Err(error) if crate::handlers::sheet_is_missing(&error) => {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({
+                    "error": "The workbook could not be found for sharing. Save it again and retry.",
+                    "code": "sheet_not_saved",
+                })),
+            ));
+        }
+        Err(error) => return Err(crate::handlers::sheet_load_error(error)),
+    };
 
     let mut sheet = session.sheet.write().await;
     if sheet.owner_id != user_id {

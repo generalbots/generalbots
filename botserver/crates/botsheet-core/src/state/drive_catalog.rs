@@ -118,7 +118,7 @@ fn workbook_ids(keys: &[String], prefix: &str) -> Vec<(String, bool)> {
 /// prefix (a note, an export) must not become a workbook row, and every real
 /// workbook carries both fields (`Spreadsheet` cannot be parsed without them).
 #[derive(serde::Deserialize)]
-struct WorkbookProbe {
+pub(super) struct WorkbookProbe {
     #[serde(default)]
     id: String,
     #[serde(default)]
@@ -133,7 +133,7 @@ struct WorkbookProbe {
     acl: HashMap<String, String>,
 }
 
-fn probe_metadata(probe: WorkbookProbe, fallback_id: &str) -> SpreadsheetMetadata {
+pub(super) fn probe_metadata(probe: WorkbookProbe, fallback_id: &str) -> SpreadsheetMetadata {
     let id = if probe.id.trim().is_empty() {
         fallback_id.to_string()
     } else {
@@ -233,8 +233,34 @@ fn metadata_shell(meta: &SpreadsheetMetadata) -> Spreadsheet {
     }
 }
 
-/// Lists the caller's workbooks, fastest source first and always bounded.
+/// Lists every workbook the caller can open: their own namespace first, then
+/// the workbooks explicitly shared with them (#4130). The one-argument form is
+/// kept for background callers that have no display identity; the HTTP list
+/// passes the name so an address-keyed grant is found.
 pub async fn list_sheets_from_drive(
+    state: &SheetState,
+    user_id: &str,
+) -> Result<Vec<SpreadsheetMetadata>, String> {
+    list_sheets_for(state, user_id, "").await
+}
+
+/// Lists own and shared workbooks, resolving the caller by id and display name.
+pub async fn list_sheets_for(
+    state: &SheetState,
+    user_id: &str,
+    user_name: &str,
+) -> Result<Vec<SpreadsheetMetadata>, String> {
+    let mut sheets = list_own_sheets_from_drive(state, user_id).await?;
+    super::append_shared_sheets(state, user_id, user_name, &mut sheets).await;
+    Ok(sheets)
+}
+
+/// Only the caller's own `users/{id}/sheets/` namespace.
+///
+/// `resolve_sheet_id("current")` uses this list: a placeholder must never
+/// resolve to a workbook someone else owns, or sharing would target a file the
+/// caller cannot administer.
+pub async fn list_own_sheets_from_drive(
     state: &SheetState,
     user_id: &str,
 ) -> Result<Vec<SpreadsheetMetadata>, String> {

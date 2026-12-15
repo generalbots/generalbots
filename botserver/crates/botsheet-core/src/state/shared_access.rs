@@ -12,7 +12,7 @@
 //! widen access. The collab REST API already refuses callers with no explicit
 //! grant, and this module keeps that rule for the Drive load path.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use diesel::prelude::*;
 use diesel::sql_types::Text;
@@ -75,9 +75,37 @@ pub struct SharedSheetAccess {
     pub acl: HashMap<String, String>,
 }
 
+/// One workbook another user shared with the caller, as the list needs it.
+/// The role is already projected onto the workbook ACL vocabulary (`view` or
+/// `edit`), so listing and loading agree on what the caller may do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedSheetTarget {
+    pub owner_id: String,
+    pub sheet_id: String,
+    pub role: String,
+}
+
 fn matches_caller(row: &PermissionRow, user_id: &str) -> bool {
     row.grantee_id.eq_ignore_ascii_case(user_id)
         || (!row.principal_id.is_empty() && row.principal_id.eq_ignore_ascii_case(user_id))
+}
+
+/// Storage namespace behind an owner grant: the directory user id when the
+/// e-mail resolved, otherwise the grantee itself when it is already a UUID.
+/// An unresolved e-mail is never a storage key — inventing one would probe a
+/// folder no save ever wrote.
+fn storage_owner(principal_id: &str, grantee_id: &str) -> Option<String> {
+    let principal = principal_id.trim();
+    if !principal.is_empty() {
+        return Some(principal.to_string());
+    }
+    let grantee = grantee_id.trim();
+    if grantee.is_empty() {
+        return None;
+    }
+    uuid::Uuid::parse_str(grantee)
+        .ok()
+        .map(|id| id.to_string())
 }
 
 fn owner_from_rows(rows: &[PermissionRow]) -> Option<String> {
@@ -87,15 +115,7 @@ fn owner_from_rows(rows: &[PermissionRow]) -> Option<String> {
         {
             return None;
         }
-        if !row.principal_id.is_empty() {
-            return Some(row.principal_id.clone());
-        }
-        // A grantee already stored as a UUID names the folder itself. An email
-        // that could not be resolved to a directory user is not a storage key.
-        if uuid::Uuid::parse_str(&row.grantee_id).is_ok() {
-            return Some(row.grantee_id.clone());
-        }
-        None
+        storage_owner(&row.principal_id, &row.grantee_id)
     })
 }
 
@@ -160,77 +180,146 @@ pub fn resolve_shared_sheet_access(sheet_id: &str, user_id: &str) -> Option<Shar
     project_access(&rows, user_id)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn row(kind: &str, grantee: &str, role: &str, principal: &str) -> PermissionRow {
-        PermissionRow {
-            grantee_type: kind.to_string(),
-            grantee_id: grantee.to_string(),
-            role: role.to_string(),
-            principal_id: principal.to_string(),
-        }
-    }
-
-    const OWNER_ID: &str = "11111111-1111-1111-1111-111111111111";
-    const CALLER_ID: &str = "22222222-2222-2222-2222-222222222222";
-
-    #[test]
-    fn an_explicit_commenter_grant_resolves_the_owner_namespace() {
-        let rows = [
-            row("user", "owner@example.com", "owner", OWNER_ID),
-            row("user", "caller@example.com", "commenter", CALLER_ID),
-        ];
-        let access = project_access(&rows, CALLER_ID).expect("commenter resolves");
-        assert_eq!(access.owner_id, OWNER_ID);
-        assert_eq!(access.acl.get(CALLER_ID).map(String::as_str), Some("view"));
-    }
-
-    #[test]
-    fn an_editor_grant_is_writable_and_a_viewer_is_not() {
-        let base = row("user", "owner@example.com", "owner", OWNER_ID);
-        let editor = [base.clone(), row("user", CALLER_ID, "editor", "")];
-        let access = project_access(&editor, CALLER_ID).expect("editor resolves");
-        assert_eq!(access.acl.get(CALLER_ID).map(String::as_str), Some("edit"));
-
-        let viewer = [base, row("user", CALLER_ID, "viewer", "")];
-        let access = project_access(&viewer, CALLER_ID).expect("viewer resolves");
-        assert_eq!(access.acl.get(CALLER_ID).map(String::as_str), Some("view"));
-    }
-
-    #[test]
-    fn a_missing_or_unresolved_grant_fails_closed() {
-        let owner = [row("user", "owner@example.com", "owner", OWNER_ID)];
-        assert!(project_access(&owner, CALLER_ID).is_none());
-        assert!(project_access(&[], CALLER_ID).is_none());
-        assert!(project_access(&[], "").is_none());
-
-        let unknown = [
-            row("user", "owner@example.com", "owner", OWNER_ID),
-            row("user", CALLER_ID, "reader", ""),
-        ];
-        assert!(project_access(&unknown, CALLER_ID).is_none());
-    }
-
-    #[test]
-    fn an_unresolved_owner_fails_closed() {
-        let rows = [
-            row("user", "owner@example.com", "owner", ""),
-            row("user", CALLER_ID, "editor", ""),
-        ];
-        assert!(project_access(&rows, CALLER_ID).is_none());
-    }
-
-    #[test]
-    fn a_group_grant_never_names_a_storage_owner() {
-        let rows = [
-            row("group", "team-a", "editor", ""),
-            row("user", "owner@example.com", "owner", OWNER_ID),
-        ];
-        assert!(project_access(&rows, "team-a").is_none());
-    }
+/// One caller grant joined with the owner grant of the same resource, so the
+/// library can name the storage namespace to read the sidecar from.
+#[derive(Clone, QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct SharedTargetRow {
+    #[diesel(sql_type = Text)]
+    sheet_id: String,
+    #[diesel(sql_type = Text)]
+    role: String,
+    #[diesel(sql_type = Text)]
+    owner_grantee: String,
+    #[diesel(sql_type = Text)]
+    owner_principal: String,
 }
+
+/// Pure projection for the shared library: readable roles only, one entry per
+/// workbook, never a workbook the caller owns (that one is already in the
+/// own-namespace list).
+fn project_shared_targets(rows: &[SharedTargetRow], caller_id: &str) -> Vec<SharedSheetTarget> {
+    let caller = caller_id.trim();
+    if caller.is_empty() {
+        return Vec::new();
+    }
+    let mut seen = HashSet::new();
+    let mut targets = Vec::new();
+    for row in rows {
+        let sheet_id = row.sheet_id.trim();
+        if sheet_id.is_empty()
+            || sheet_id == "current"
+            || sheet_id.contains('/')
+            || sheet_id.contains("..")
+        {
+            continue;
+        }
+        let Some(role) = SharedRole::from_stored(&row.role) else {
+            continue;
+        };
+        if role == SharedRole::Owner {
+            continue;
+        }
+        let Some(owner_id) = storage_owner(&row.owner_principal, &row.owner_grantee) else {
+            continue;
+        };
+        if owner_id.eq_ignore_ascii_case(caller) || !seen.insert(sheet_id.to_string()) {
+            continue;
+        }
+        targets.push(SharedSheetTarget {
+            owner_id,
+            sheet_id: sheet_id.to_string(),
+            role: role.acl_value().to_string(),
+        });
+    }
+    targets
+}
+
+/// Every workbook explicitly shared with `user_id`, paired with the storage
+/// namespace that holds it. The caller is matched by user id, display name and
+/// resolved e-mail, because the collab dialog stores the address it was given.
+///
+/// Any store failure yields an empty list: the caller still sees their own
+/// workbooks, and an unavailable ACL lookup can never widen the library.
+pub fn shared_sheet_targets(user_id: &str, user_name: &str) -> Vec<SharedSheetTarget> {
+    let pool = match botcore::shared::utils::pool() {
+        Ok(pool) => pool,
+        Err(_) => {
+            log::warn!("sheet shared list: permission store unavailable");
+            return Vec::new();
+        }
+    };
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(_) => {
+            log::warn!("sheet shared list: permission connection unavailable");
+            return Vec::new();
+        }
+    };
+    let rows = diesel::sql_query(
+        "SELECT m.resource_id AS sheet_id, m.role AS role, \
+         o.grantee_id AS owner_grantee, \
+         COALESCE(ou.id::text, '') AS owner_principal \
+         FROM resource_permissions m \
+         JOIN resource_permissions o \
+           ON o.resource_type = m.resource_type \
+          AND o.resource_id = m.resource_id \
+          AND lower(btrim(o.grantee_type)) = 'user' \
+          AND lower(btrim(o.role)) = 'owner' \
+         LEFT JOIN users ou \
+           ON lower(btrim(ou.email)) = lower(btrim(o.grantee_id)) \
+          AND ou.is_active = true \
+         WHERE m.resource_type = $1 \
+           AND lower(btrim(m.grantee_type)) = 'user' \
+           AND lower(btrim(m.role)) IN \
+               ('view', 'viewer', 'comment', 'commenter', 'edit', 'editor', 'write') \
+           AND (lower(btrim(m.grantee_id)) = lower(btrim($2)) \
+                OR lower(btrim(m.grantee_id)) = lower(btrim($3)) \
+                OR (lower(btrim($4)) <> '' \
+                    AND lower(btrim(m.grantee_id)) = lower(btrim($4)))) \
+         ORDER BY m.resource_id LIMIT 200",
+    )
+    .bind::<Text, _>(SHEET_RESOURCE)
+    .bind::<Text, _>(user_id)
+    .bind::<Text, _>(user_name)
+    .bind::<Text, _>(caller_email(&mut conn, user_id).unwrap_or_default())
+    .load::<SharedTargetRow>(&mut conn);
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(_) => {
+            log::warn!("sheet shared list: permission lookup failed");
+            return Vec::new();
+        }
+    };
+    project_shared_targets(&rows, user_id)
+}
+
+/// Directory e-mail behind a platform user id, so a grant stored by address is
+/// still found when the sheet identity is the UUID.
+fn caller_email(
+    conn: &mut diesel::PgConnection,
+    user_id: &str,
+) -> Option<String> {
+    #[derive(QueryableByName)]
+    struct EmailRow {
+        #[diesel(sql_type = Text)]
+        email: String,
+    }
+    diesel::sql_query(
+        "SELECT COALESCE(email, '') AS email FROM users \
+         WHERE id::text = $1 AND is_active = true LIMIT 1",
+    )
+    .bind::<Text, _>(user_id)
+    .load::<EmailRow>(conn)
+    .ok()
+    .and_then(|mut rows| rows.pop())
+    .map(|row| row.email)
+    .filter(|email| !email.trim().is_empty())
+}
+
+#[cfg(test)]
+#[path = "shared_access_tests.rs"]
+mod tests;
 
 /// Async wrapper for [`resolve_shared_sheet_access`].
 ///

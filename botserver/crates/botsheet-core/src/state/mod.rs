@@ -197,7 +197,12 @@ pub fn ensure_write_allowed(
 }
 
 mod drive_catalog;
-pub use drive_catalog::{drive_error_is_not_found, list_sheets_from_drive, SHEET_NOT_FOUND};
+mod drive_catalog_shared;
+use drive_catalog_shared::append_shared_sheets;
+pub use drive_catalog::{
+    drive_error_is_not_found, list_own_sheets_from_drive, list_sheets_for,
+    list_sheets_from_drive, SHEET_NOT_FOUND,
+};
 
 mod drive_delete;
 pub use drive_delete::delete_sheet_from_drive;
@@ -211,8 +216,12 @@ pub use persistence::{
 mod shared_access;
 pub use shared_access::{
     persist_share_grant, resolve_shared_sheet_access, resolve_shared_sheet_access_async,
-    SharedSheetAccess,
+    shared_sheet_targets, SharedSheetAccess, SharedSheetTarget,
 };
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "shared_catalog_tests.rs"]
+mod shared_catalog_tests;

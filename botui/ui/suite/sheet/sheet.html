@@ -144,7 +144,7 @@
             </div>
             <div class="toolbar-right">
                 <div class="collaborators" id="collaborators" data-max-avatars="6"></div>
-                <button class="btn-icon" id="shareBtn" data-gb-command="sheet.share" data-i18n-aria-label="command-share" hx-post="/suite/sheet/modals/share" hx-vals='{"id":"current","name":"Spreadsheet"}' hx-target="#sheet-modal-container" hx-swap="innerHTML" data-i18n-title="command-share">
+                <button class="btn-icon" id="shareBtn" data-gb-command="sheet.share" data-i18n-aria-label="command-share" hx-post="/suite/sheet/modals/share" hx-vals='js:window.gbSheetShareValues()' hx-target="#sheet-modal-container" hx-swap="innerHTML" data-i18n-title="command-share">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                 </button>
             </div>
@@ -276,6 +276,7 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/sheet/sheet-inline/01_sidebar_a.js"></script>
+<script src="/suite/sheet/sheet-inline/01e_share_target.js"></script>
 <script src="/suite/sheet/sheet-inline/01_sidebar_panel.js"></script>
 <script src="/suite/sheet/sheet-inline/01_sidebar_b.js"></script>
 <script src="/suite/sheet/sheet-inline/01c_ai_request.js"></script>

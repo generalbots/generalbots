@@ -1,5 +1,11 @@
 async function saveSheet(arg) {
     var ctx = _sheetCtx(arg);
+    // #4133 — a Ctrl+S or close hook fired from another app's window must not
+    // save (and re-list) this workbook there.
+    if (ctx.foreign) return false;
+    // #4137 — the receipt belongs to the window that started the save, even if
+    // the user switched windows (or this one closed) before the reply landed.
+    var originRoot = ctx.body || null;
     if (ctx.inst && ctx.inst.loadError) {
         sheetNotify('Not saved: this window has no document — the file failed to load.', true);
         return;
@@ -44,7 +50,7 @@ async function saveSheet(arg) {
         // #3270 — the save response names the file written and the fidelity
         // achieved. Show that instead of a bare "✓ Sheet saved" toast.
         if (window.GBOfficeSaveNotice) {
-          window.GBOfficeSaveNotice.show(j || {}, { app: "sheet", dedupe: true });
+          window.GBOfficeSaveNotice.show(j || {}, { app: "sheet", dedupe: true, root: originRoot });
         }
 
         if (j.fidelity === "not_written") return false;
@@ -86,7 +92,7 @@ async function saveSheet(arg) {
         if (window.GBOfficeSaveNotice) {
           window.GBOfficeSaveNotice.show(
             { success: false, message: (err && err.message) ? err.message : null },
-            { app: "sheet" }
+            { app: "sheet", root: originRoot }
           );
         }
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
@@ -216,10 +222,13 @@ function deleteCurrentSheet(arg) {
 document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         var t = e.target;
-        if (t && t.closest && t.closest('[id^="window-body-"]')) {
-            e.preventDefault();
-            saveSheet(t);
-        }
+        var body = t && t.closest ? t.closest('[id^="window-body-"]') : null;
+        // #4133 — Ctrl+S while Slides is foreground belongs to Slides; the
+        // sheet handler used to rename the open workbook and paint My Sheets
+        // into the Slides Files panel.
+        if (!body || !_sheetOwnsBody(body)) return;
+        e.preventDefault();
+        saveSheet(t);
     }
 });
 if (typeof htmx === 'undefined') {

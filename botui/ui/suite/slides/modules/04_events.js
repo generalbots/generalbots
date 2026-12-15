@@ -276,33 +276,12 @@ window.refreshSlideView = function (slideIndex) {
   }
 };
 
-document.addEventListener("click", function (e) {
-  var tab = e.target.closest("[data-sidebar-tab]");
-  if (tab) {
-    var which = tab.dataset.sidebarTab;
-    $$(".sidebar-tab").forEach(function (b) {
-      b.classList.toggle("active", b === tab);
-      b.style.background = b === tab ? "var(--id-surface-alt)" : "var(--id-surface-solid)";
-      b.style.color = b === tab ? "var(--id-text)" : "var(--id-muted)";
-    });
-    $$(".sidebar-content").forEach(function (c) {
-      c.style.display = c.dataset.sidebarContent === which ? "flex" : "none";
-    });
-    try { sessionStorage.setItem(SIDEBAR_TAB_KEY, which); } catch (_) { window.gbLogError ? gbLogError(_, "refreshSlideView") : console.error("refreshSlideView", _); }
-  }
-});
+// #4133 — the sidebar tabs and the Files catalogue are scoped to this Slides
+// window in 04c_sidebar_files.js; the document-wide handler here used to
+// toggle other apps' panels and open the wrong window's tab.
 
 // #3799 — presentation deletion lives in 04a_delete_presentation.js and opens
 // the named Office task dialog instead of a generic confirm.
-
-function initSidebar() {
-  var saved = null;
-  try { saved = sessionStorage.getItem(SIDEBAR_TAB_KEY); } catch (_) { window.gbLogError ? gbLogError(_, "initSidebar") : console.error("initSidebar", _); }
-  if (saved) {
-    var btn = document.querySelector('[data-sidebar-tab="' + saved + '"]');
-    if (btn) btn.click();
-  }
-}
 
 function injectCanvasStyles() {
   if (document.getElementById("slides-canvas-styles")) return;

@@ -6,6 +6,13 @@ function _t(key, fallback, params) {
     }
     return text;
 }
+function _sheetOwnsBody(body) {
+    if (!body) return false;
+    if (body.querySelector && (body.querySelector('#sheet-content') || body.querySelector('#sheet-sidebar'))) return true;
+    var id = (body.dataset && body.dataset.windowId) || String(body.id || '').replace('window-body-', '');
+    var D = window.SheetDefaults || {};
+    return !!(id && D.getSheetInstance && D.getSheetInstance(id));
+}
 function _sheetCtx(arg) {
     var D = window.SheetDefaults || {};
     var ev = (typeof event !== 'undefined') ? event : null;
@@ -18,8 +25,16 @@ function _sheetCtx(arg) {
         : null;
     if (!body && arg && arg.windowBody) body = arg.windowBody;
     if (!body && arg && arg.body) body = arg.body;
+    // #4133 — Slides, Docs and Chat live in the same desktop document and also
+    // expose a Files panel. An event or async reply that originated in another
+    // app's window must never resolve to this window's workbook.
+    if (body && !_sheetOwnsBody(body)) return { body: null, inst: null, winId: null, foreign: true };
     var winId = body ? (body.dataset.windowId || body.id.replace('window-body-', '')) : null;
-    var inst = winId && D.getSheetInstance ? D.getSheetInstance(winId) : (D.getActiveSheetInstance ? D.getActiveSheetInstance() : null);
+    var inst = winId && D.getSheetInstance ? D.getSheetInstance(winId) : null;
+    if (!inst && D.getActiveSheetInstance) {
+        var activeInst = D.getActiveSheetInstance();
+        if (!winId || (activeInst && activeInst.body === body)) inst = activeInst;
+    }
     if (!body && inst) body = inst.body;
     if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
     return { body: body, inst: inst, winId: winId || (inst && inst.windowId) || null };
@@ -198,7 +213,7 @@ function _sheetWorkbookCardHtml(m) {
     return '<div class="ss-metadata-card" role="button" tabindex="0" data-sheet-id="' + id + '" data-updated-at="' + escHtml(m.updated_at || '') + '" onclick="loadSheet(\'' + id + '\')" style="padding:12px;border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);background:var(--sheet-bg-elevated, var(--id-ink));cursor:pointer;"><div class="ss-card-name" style="font-weight:600;color:var(--sheet-fg, var(--id-gray-100));overflow-wrap:anywhere;">' + escHtml(m.name || m.id) + '</div><div style="font-size: var(--id-text-xs);color:var(--sheet-muted, var(--id-gray-400));margin-top:4px;">' + _t('sheet-sheets-count', '{0} sheet(s)', { count: m.worksheet_count || 0 }) + '</div></div>';
 }
 function _sheetRenderSidebar(ctx, state) {
-    var el = _q(ctx, '#sidebar-files') || document.getElementById('sidebar-files');
+    var el = _q(ctx, '#sidebar-files');
     if (!el) return;
     var oldBody = el.querySelector('.ss-sidebar-body');
     var scrollTop = oldBody ? oldBody.scrollTop : 0;
@@ -280,7 +295,7 @@ function _sheetRemoveWorkbookCard(ctx, id) {
 }
 function loadSidebar(arg) {
     var ctx = _sheetCtx(arg);
-    var el = _q(ctx, '#sidebar-files') || document.getElementById('sidebar-files');
+    var el = _q(ctx, '#sidebar-files');
     if (!el) return;
     var state = _sheetCatalogState(ctx.body);
     if (!state) return;
@@ -487,6 +502,8 @@ function getLiveSheetId(arg) {
 document.addEventListener("htmx:configRequest", function (event) {
     var parameters = (event.detail && event.detail.parameters) || {};
     var ctx = _sheetCtx(event.detail && event.detail.elt);
+    // #4133 — do not stamp sheet ids/worksheet indexes on another app's request.
+    if (ctx.foreign) return;
     var live = getLiveSheetId(ctx);
     if (live && live !== "current") {
         ["id", "sheet_id"].forEach(function (key) {
@@ -996,6 +1013,7 @@ document.addEventListener("htmx:afterRequest", function (event) {
     // the workbook (and drop unsaved cells) when the assistant answers.
     if (path === "/api/sheet/ai") return;
     var ctx = _sheetCtx(detail.elt);
+    if (ctx.foreign || !ctx.inst) return;
     var live = getLiveSheetId(ctx);
     if (live && typeof loadSheet === "function") {
         if (ctx.inst && window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
