@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — ru — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = A/B-тест с контрольной группой
+campaigns-experiment-hint = Принадлежность к группам определяется замороженным списком допущенных контактов и версионированным порядком; обновление того же списка сохраняет каждого контакта в его группе.
+campaigns-experiment-enable = Запланировать контролируемый A/B-тест
+campaigns-experiment-allocation = Распределение (%)
+campaigns-experiment-weight-a = Вариант A
+campaigns-experiment-weight-b = Вариант B
+campaigns-experiment-weight-holdout = Без контакта (контроль)
+campaigns-experiment-variant-b-subject = Тема варианта B
+campaigns-experiment-variant-b-body = Текст варианта B
+campaigns-experiment-metric = Событие конверсии
+campaigns-experiment-window = Окно конверсии (часы)
+campaigns-experiment-refresh = Обновить предпросмотр
+campaigns-experiment-version = План {version} · распределение {a}/{b}/{holdout}
+campaigns-experiment-metric-definition = Конверсия: {event} в течение {hours} ч после первой отправки.
+campaigns-experiment-status-off = Включите распределение, чтобы спланировать группы. Эта панель ничего не отправляет.
+campaigns-experiment-status-idle = Выберите сохранённый список, чтобы заморозить набор допущенных контактов.
+campaigns-experiment-status-loading = Заморозка набора допущенных контактов…
+campaigns-experiment-status-weights = Сумма процентов должна быть 100, а все три группы — больше нуля.
+campaigns-experiment-status-variant = Добавьте содержимое варианта B перед сохранением эксперимента.
+campaigns-experiment-status-refresh = Обновите A/B-предпросмотр перед сохранением.
+campaigns-experiment-status-stale = Вариант, вес или метрика изменились. Обновите предпросмотр для перераспределения.
+campaigns-experiment-status-drift = В замороженном списке {frozen} допущенных контактов, а в живом предпросмотре — {preview}. Обновите список перед распределением.
+campaigns-experiment-status-denied = Нет прав на чтение этого списка. Распределение заблокировано.
+campaigns-experiment-status-unavailable = Членство в списке недоступно. Распределение заблокировано.
+campaigns-experiment-status-ready = {eligible} допущенных контактов разделены на A, B и контроль; {excluded} исключены по согласию.
+campaigns-experiment-group-a = Группа A
+campaigns-experiment-group-b = Группа B
+campaigns-experiment-group-holdout = Без контакта
+campaigns-experiment-table-caption = Плановое распределение замороженного набора допущенных контактов
+campaigns-experiment-col-group = Группа
+campaigns-experiment-col-assigned = Назначено
+campaigns-experiment-col-share = Доля
+campaigns-experiment-col-sent = Отправлено
+campaigns-experiment-col-conversions = Конверсии
+campaigns-experiment-col-rate = Конверсия
+campaigns-experiment-col-interval = 95%-интервал
+campaigns-experiment-col-opens = Открытия
+campaigns-experiment-outcomes-title = Результаты
+campaigns-experiment-outcomes-empty = Результатов пока нет. Сравнение появится после закрытия окна наблюдения.
+campaigns-experiment-outcomes-caption = Конверсии по группам, знаменатель — назначенные контакты
+campaigns-experiment-not-measurable = Неизмеримо без отправки
+campaigns-experiment-verdict-no-outcomes = Результаты не загружены; победителя объявить нельзя.
+campaigns-experiment-verdict-window = Окно наблюдения не завершено: {observed} из {required} ч. Победителя пока нет.
+campaigns-experiment-verdict-insufficient = Недостаточная выборка: нужно ещё {deficit} контактов на группу. Победителя пока нет.
+campaigns-experiment-verdict-b-wins = Вариант B опережает на {diff} п.п. (95%-интервал от {low} до {high}).
+campaigns-experiment-verdict-a-wins = Вариант A опережает на {diff} п.п. (95%-интервал от {low} до {high}).
+campaigns-experiment-verdict-no-difference = Разница в пределах шума (95%-интервал от {low} до {high}). Победителя нет.
+campaigns-experiment-verdict-lift = Контрольная группа подтверждает {diff} п.п. прироста (95%-интервал от {low} до {high}).
+campaigns-experiment-verdict-no-lift = Прироста относительно контрольной группы нет (95%-интервал от {low} до {high}).
+campaigns-experiment-verdict-no-incremental = Прироста относительно контрольной группы нет, поэтому ни один вариант нельзя объявить победителем (95%-интервал от {low} до {high}).
+campaigns-experiment-stale = План изменился с проверенной версии {version}. Обновите и проверьте его снова перед публикацией.
+campaigns-experiment-roster-drift = Набор допущенных контактов изменился с проверенного плана. Запущенный план сохраняет замороженный состав; проверьте новую версию.
+campaigns-experiment-blocked-publish = План A/B неактуален. Обновите предпросмотр и сохраните кампанию перед публикацией.

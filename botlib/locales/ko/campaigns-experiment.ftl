@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — ko — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = 홀드아웃이 있는 A/B 분할
+campaigns-experiment-hint = 그룹 소속은 동결된 대상 목록과 버전이 지정된 순서에서 결정되므로 같은 목록을 새로 고쳐도 각 연락처가 같은 그룹에 남습니다.
+campaigns-experiment-enable = 통제된 A/B 분할 계획
+campaigns-experiment-allocation = 배분 (%)
+campaigns-experiment-weight-a = 변형 A
+campaigns-experiment-weight-b = 변형 B
+campaigns-experiment-weight-holdout = 연락 안 함(홀드아웃)
+campaigns-experiment-variant-b-subject = 변형 B 제목
+campaigns-experiment-variant-b-body = 변형 B 본문
+campaigns-experiment-metric = 전환 이벤트
+campaigns-experiment-window = 전환 기간(시간)
+campaigns-experiment-refresh = 미리보기 새로 고침
+campaigns-experiment-version = 계획 {version} · {a}/{b}/{holdout} 분할
+campaigns-experiment-metric-definition = 전환: 첫 발송 후 {hours}시간 이내의 {event}.
+campaigns-experiment-status-off = 분할을 켜면 그룹을 계획할 수 있습니다. 이 패널은 아무것도 보내지 않습니다.
+campaigns-experiment-status-idle = 저장된 목록을 선택해 대상 집합을 동결하세요.
+campaigns-experiment-status-loading = 대상 집합을 동결하는 중…
+campaigns-experiment-status-weights = 비율의 합이 100이어야 하며 세 그룹 모두 0보다 커야 합니다.
+campaigns-experiment-status-variant = 실험을 저장하기 전에 변형 B 내용을 추가하세요.
+campaigns-experiment-status-refresh = 저장하기 전에 A/B 미리보기를 새로 고치세요.
+campaigns-experiment-status-stale = 변형, 비율 또는 지표가 변경되었습니다. 미리보기를 새로 고쳐 다시 배분하세요.
+campaigns-experiment-status-drift = 동결된 목록에는 대상 {frozen}명이 있지만 실시간 미리보기에는 {preview}명이 있습니다. 배분 전에 목록을 새로 고치세요.
+campaigns-experiment-status-denied = 이 목록을 읽을 권한이 없습니다. 분할이 차단된 상태로 유지됩니다.
+campaigns-experiment-status-unavailable = 목록 구성원 정보를 사용할 수 없습니다. 분할이 차단된 상태로 유지됩니다.
+campaigns-experiment-status-ready = 대상 {eligible}명을 A, B, 홀드아웃으로 분할했습니다. 동의로 {excluded}명 제외.
+campaigns-experiment-group-a = 그룹 A
+campaigns-experiment-group-b = 그룹 B
+campaigns-experiment-group-holdout = 연락 안 함
+campaigns-experiment-table-caption = 동결된 대상 집합의 계획된 분할
+campaigns-experiment-col-group = 그룹
+campaigns-experiment-col-assigned = 배정
+campaigns-experiment-col-share = 비율
+campaigns-experiment-col-sent = 발송
+campaigns-experiment-col-conversions = 전환
+campaigns-experiment-col-rate = 전환율
+campaigns-experiment-col-interval = 95% 구간
+campaigns-experiment-col-opens = 열람
+campaigns-experiment-outcomes-title = 결과
+campaigns-experiment-outcomes-empty = 아직 결과가 없습니다. 관찰 기간이 끝나면 비교가 표시됩니다.
+campaigns-experiment-outcomes-caption = 그룹별 전환, 분모는 배정된 연락처
+campaigns-experiment-not-measurable = 발송 없이는 측정 불가
+campaigns-experiment-verdict-no-outcomes = 결과가 로드되지 않아 우승자를 선언할 수 없습니다.
+campaigns-experiment-verdict-window = 관찰 기간 미완료: {required}시간 중 {observed}시간. 아직 우승자 없음.
+campaigns-experiment-verdict-insufficient = 표본 부족: 각 군에 {deficit}명이 더 필요합니다. 아직 우승자 없음.
+campaigns-experiment-verdict-b-wins = 변형 B가 {diff}포인트 앞서 있습니다(95% 구간 {low}~{high}).
+campaigns-experiment-verdict-a-wins = 변형 A가 {diff}포인트 앞서 있습니다(95% 구간 {low}~{high}).
+campaigns-experiment-verdict-no-difference = 차이가 잡음 범위입니다(95% 구간 {low}~{high}). 우승자 없음.
+campaigns-experiment-verdict-lift = 홀드아웃이 {diff}포인트의 증분 효과를 확인했습니다(95% 구간 {low}~{high}).
+campaigns-experiment-verdict-no-lift = 홀드아웃 대비 증분 효과가 없습니다(95% 구간 {low}~{high}).
+campaigns-experiment-verdict-no-incremental = 홀드아웃 대비 증분 효과가 없으므로 어느 변형도 우승자로 선언할 수 없습니다(95% 구간 {low}~{high}).
+campaigns-experiment-stale = 이 계획은 검토된 버전 {version} 이후 변경되었습니다. 게시 전에 새로 고치고 다시 검토하세요.
+campaigns-experiment-roster-drift = 검토된 계획 이후 대상 집합이 변경되었습니다. 시작된 계획은 동결된 소속을 유지합니다. 이 새 버전을 검토하세요.
+campaigns-experiment-blocked-publish = A/B 계획이 최신이 아닙니다. 게시 전에 미리보기를 새로 고치고 캠페인을 저장하세요.

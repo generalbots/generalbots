@@ -24,6 +24,7 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 | Resume | Continue paused campaign |
 | Cancel | Stop and archive campaign |
 | Duplicate | Clone an existing campaign |
+| A/B split | Plan variant A, variant B and a no-contact holdout with a versioned, reproducible allocation |
 
 ### Channels
 
@@ -118,6 +119,33 @@ aggregate audience counts (never recipient addresses). Each publish carries a
 client-generated `idempotency_key`: a retry after a lost response returns the
 first result instead of sending again, while a new publish intent gets a new key
 and does fan out again.
+
+### A/B split with a holdout
+
+The campaign workspace can plan a controlled experiment before a send. The
+panel (`botui/ui/suite/js/campaigns/10_experiment.js`,
+`11_experiment_ui.js`, `12_experiment_panel.js`, styles in
+`campaigns/campaigns-experiment.css`) splits the frozen list membership into
+variant A, variant B and a no-contact holdout.
+
+| Rule | Behaviour |
+|---|---|
+| Version | The plan version hashes the variants, weights, conversion metric and list id (`v` + 8 hex digits), so editing a variant invalidates the preview |
+| Order | Contact ids are deduplicated and ordered by an FNV-1a hash of the plan version and contact id; shuffling the source never moves a contact |
+| Quotas | Declared weights use the largest-remainder method (ties in A, B, no-contact order); 45/45/10 over 1,000 contacts is exactly 450/450/100 |
+| Denominators | The panel reads `GET /api/xrm/lists/{id}/members` and rechecks the frozen count against the live segment preview, blocking allocation while the two disagree |
+| Review | Saving records `metrics.experiment.version` as `reviewed_version` and the roster hash; a changed version or roster marks the plan stale and blocks the publish dialog |
+| Outcomes | Outcomes supplied for the three groups show assigned, sent, conversions, conversion rate and the Wilson 95% interval per group |
+
+The comparison never declares a winner before the conversion window closes,
+while either message arm is under the minimum sample (100 assigned contacts),
+or when the pooled treatment does not beat the holdout. The holdout has no
+send, so its opens and clicks stay `—` ("not measurable without a send"); only
+external conversions are comparable.
+
+The panel is a planning and review surface: it never sends, publishes or calls
+a model. Copy lives in `botlib/locales/<locale>/campaigns-experiment.ftl` for
+all ten shipped catalogs.
 
 ### Analytics
 
@@ -245,6 +273,7 @@ published record never inherits a send from the mere fact that it exists.
 | `/api/xrm/templates/:id/impact` | GET | Scheduled campaigns still using the template, with pinned snapshot/version |
 | `/api/xrm/lists` | GET | List contact lists |
 | `/api/xrm/lists` | POST | Create contact list |
+| `/api/xrm/lists/:id/members` | GET | Frozen list membership used to allocate an A/B split |
 
 ### Create Campaign Request
 

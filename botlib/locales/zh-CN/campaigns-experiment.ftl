@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — zh-CN — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = 含对照组的 A/B 分流
+campaigns-experiment-hint = 分组归属来自冻结的合格名单和带版本的排序，因此刷新同一名单时每位联系人都会留在原组。
+campaigns-experiment-enable = 规划受控的 A/B 分流
+campaigns-experiment-allocation = 分配 (%)
+campaigns-experiment-weight-a = 变体 A
+campaigns-experiment-weight-b = 变体 B
+campaigns-experiment-weight-holdout = 不联系（对照组）
+campaigns-experiment-variant-b-subject = 变体 B 主题
+campaigns-experiment-variant-b-body = 变体 B 正文
+campaigns-experiment-metric = 转化事件
+campaigns-experiment-window = 转化窗口（小时）
+campaigns-experiment-refresh = 刷新预览
+campaigns-experiment-version = 方案 {version} · {a}/{b}/{holdout} 分流
+campaigns-experiment-metric-definition = 转化：首次发送后 {hours} 小时内的 {event}。
+campaigns-experiment-status-off = 开启分流以规划分组。此面板不会发送任何内容。
+campaigns-experiment-status-idle = 选择一个已保存的名单以冻结合格集合。
+campaigns-experiment-status-loading = 正在冻结合格集合…
+campaigns-experiment-status-weights = 百分比之和必须为 100，且三个组都必须大于零。
+campaigns-experiment-status-variant = 保存实验前请添加变体 B 的内容。
+campaigns-experiment-status-refresh = 保存前请刷新 A/B 预览。
+campaigns-experiment-status-stale = 变体、权重或指标已更改。请刷新预览以重新分配。
+campaigns-experiment-status-drift = 冻结名单有 {frozen} 位合格联系人，而实时预览有 {preview} 位。分配前请刷新名单。
+campaigns-experiment-status-denied = 无权读取此名单。分流保持阻止状态。
+campaigns-experiment-status-unavailable = 名单成员信息不可用。分流保持阻止状态。
+campaigns-experiment-status-ready = {eligible} 位合格联系人已分为 A、B 和对照组；{excluded} 位因同意原因被排除。
+campaigns-experiment-group-a = A 组
+campaigns-experiment-group-b = B 组
+campaigns-experiment-group-holdout = 不联系
+campaigns-experiment-table-caption = 冻结合格集合的计划分流
+campaigns-experiment-col-group = 组
+campaigns-experiment-col-assigned = 已分配
+campaigns-experiment-col-share = 占比
+campaigns-experiment-col-sent = 已发送
+campaigns-experiment-col-conversions = 转化
+campaigns-experiment-col-rate = 转化率
+campaigns-experiment-col-interval = 95% 区间
+campaigns-experiment-col-opens = 打开
+campaigns-experiment-outcomes-title = 结果
+campaigns-experiment-outcomes-empty = 尚无结果。观察窗口结束后会显示比较。
+campaigns-experiment-outcomes-caption = 按组统计转化，分母为已分配联系人
+campaigns-experiment-not-measurable = 未发送无法衡量
+campaigns-experiment-verdict-no-outcomes = 未载入结果，无法宣布胜出者。
+campaigns-experiment-verdict-window = 观察窗口未完成：{required} 小时中已过 {observed} 小时。暂无胜出者。
+campaigns-experiment-verdict-insufficient = 样本不足：每组还需 {deficit} 位联系人。暂无胜出者。
+campaigns-experiment-verdict-b-wins = 变体 B 领先 {diff} 个百分点（95% 区间 {low} 至 {high}）。
+campaigns-experiment-verdict-a-wins = 变体 A 领先 {diff} 个百分点（95% 区间 {low} 至 {high}）。
+campaigns-experiment-verdict-no-difference = 差异在噪声范围内（95% 区间 {low} 至 {high}）。无胜出者。
+campaigns-experiment-verdict-lift = 对照组确认 {diff} 个百分点的增量提升（95% 区间 {low} 至 {high}）。
+campaigns-experiment-verdict-no-lift = 相对对照组没有增量提升（95% 区间 {low} 至 {high}）。
+campaigns-experiment-verdict-no-incremental = 相对对照组没有增量提升，因此任一变体都无法宣布为胜出者（95% 区间 {low} 至 {high}）。
+campaigns-experiment-stale = 此方案自评审版本 {version} 以来已更改。发布前请刷新并重新评审。
+campaigns-experiment-roster-drift = 自评审方案以来合格集合已变化。已启动的方案会保持冻结的归属；请评审此新版本。
+campaigns-experiment-blocked-publish = A/B 方案不是最新。发布前请刷新预览并保存活动。

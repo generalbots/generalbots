@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — pt-BR — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = Divisão A/B com grupo de controle
+campaigns-experiment-hint = A participação nos grupos vem da lista elegível congelada e de uma ordem versionada; atualizar a mesma lista mantém cada contato no mesmo grupo.
+campaigns-experiment-enable = Planejar uma divisão A/B controlada
+campaigns-experiment-allocation = Alocação (%)
+campaigns-experiment-weight-a = Variante A
+campaigns-experiment-weight-b = Variante B
+campaigns-experiment-weight-holdout = Sem contato (controle)
+campaigns-experiment-variant-b-subject = Assunto da variante B
+campaigns-experiment-variant-b-body = Corpo da mensagem da variante B
+campaigns-experiment-metric = Evento de conversão
+campaigns-experiment-window = Janela de conversão (horas)
+campaigns-experiment-refresh = Atualizar prévia
+campaigns-experiment-version = Plano {version} · divisão {a}/{b}/{holdout}
+campaigns-experiment-metric-definition = Conversão: {event} em até {hours} h após o primeiro envio.
+campaigns-experiment-status-off = Ative a divisão para planejar os grupos. Nada é enviado por este painel.
+campaigns-experiment-status-idle = Escolha uma lista salva para congelar o conjunto elegível.
+campaigns-experiment-status-loading = Congelando o conjunto elegível…
+campaigns-experiment-status-weights = As porcentagens precisam somar 100 com os três grupos acima de zero.
+campaigns-experiment-status-variant = Adicione o conteúdo da variante B antes de salvar o experimento.
+campaigns-experiment-status-refresh = Atualize a prévia A/B antes de salvar.
+campaigns-experiment-status-stale = Uma variante, porcentagem ou métrica mudou. Atualize a prévia para realocar.
+campaigns-experiment-status-drift = A lista congelada tem {frozen} contatos elegíveis, mas a prévia ao vivo tem {preview}. Atualize a lista antes de alocar.
+campaigns-experiment-status-denied = Sem autorização para ler esta lista. A divisão fica bloqueada.
+campaigns-experiment-status-unavailable = A participação na lista não está disponível. A divisão fica bloqueada.
+campaigns-experiment-status-ready = {eligible} contatos elegíveis divididos entre A, B e o controle; {excluded} excluídos por consentimento.
+campaigns-experiment-group-a = Grupo A
+campaigns-experiment-group-b = Grupo B
+campaigns-experiment-group-holdout = Sem contato
+campaigns-experiment-table-caption = Divisão planejada do conjunto elegível congelado
+campaigns-experiment-col-group = Grupo
+campaigns-experiment-col-assigned = Alocados
+campaigns-experiment-col-share = Participação
+campaigns-experiment-col-sent = Enviados
+campaigns-experiment-col-conversions = Conversões
+campaigns-experiment-col-rate = Taxa de conversão
+campaigns-experiment-col-interval = Intervalo de 95%
+campaigns-experiment-col-opens = Aberturas
+campaigns-experiment-outcomes-title = Resultados
+campaigns-experiment-outcomes-empty = Ainda sem resultados. A comparação aparece após o fim da janela de observação.
+campaigns-experiment-outcomes-caption = Conversões por grupo, com os contatos alocados como denominador
+campaigns-experiment-not-measurable = Não mensurável sem envio
+campaigns-experiment-verdict-no-outcomes = Nenhum resultado carregado; não é possível declarar um vencedor.
+campaigns-experiment-verdict-window = Janela de observação incompleta: {observed} de {required} h. Ainda sem vencedor.
+campaigns-experiment-verdict-insufficient = Amostra insuficiente: faltam {deficit} contatos por braço. Ainda sem vencedor.
+campaigns-experiment-verdict-b-wins = A variante B está {diff} pontos percentuais à frente (intervalo de 95% de {low} a {high}).
+campaigns-experiment-verdict-a-wins = A variante A está {diff} pontos percentuais à frente (intervalo de 95% de {low} a {high}).
+campaigns-experiment-verdict-no-difference = A diferença está dentro do ruído (intervalo de 95% de {low} a {high}). Sem vencedor.
+campaigns-experiment-verdict-lift = O grupo de controle confirma {diff} pontos percentuais de ganho incremental (intervalo de 95% de {low} a {high}).
+campaigns-experiment-verdict-no-lift = Nenhum ganho incremental sobre o grupo de controle (intervalo de 95% de {low} a {high}).
+campaigns-experiment-verdict-no-incremental = Não há ganho incremental sobre o grupo de controle, então nenhuma variante pode ser declarada vencedora (intervalo de 95% de {low} a {high}).
+campaigns-experiment-stale = Este plano mudou desde a versão revisada {version}. Atualize e revise novamente antes de publicar.
+campaigns-experiment-roster-drift = O conjunto elegível mudou desde o plano revisado. Um plano lançado mantém a participação congelada; revise esta nova versão.
+campaigns-experiment-blocked-publish = O plano A/B não está atualizado. Atualize a prévia e salve a campanha antes de publicar.

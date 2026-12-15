@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — fr — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = Répartition A/B avec groupe témoin
+campaigns-experiment-hint = L’appartenance aux groupes découle de la liste éligible figée et d’un ordre versionné ; actualiser la même liste garde chaque contact dans son groupe.
+campaigns-experiment-enable = Planifier une répartition A/B contrôlée
+campaigns-experiment-allocation = Répartition (%)
+campaigns-experiment-weight-a = Variante A
+campaigns-experiment-weight-b = Variante B
+campaigns-experiment-weight-holdout = Aucun contact (témoin)
+campaigns-experiment-variant-b-subject = Objet de la variante B
+campaigns-experiment-variant-b-body = Corps du message de la variante B
+campaigns-experiment-metric = Événement de conversion
+campaigns-experiment-window = Fenêtre de conversion (heures)
+campaigns-experiment-refresh = Actualiser l’aperçu
+campaigns-experiment-version = Plan {version} · répartition {a}/{b}/{holdout}
+campaigns-experiment-metric-definition = Conversion : {event} dans les {hours} h suivant le premier envoi.
+campaigns-experiment-status-off = Activez la répartition pour planifier les groupes. Ce panneau n’envoie rien.
+campaigns-experiment-status-idle = Choisissez une liste enregistrée pour figer l’ensemble éligible.
+campaigns-experiment-status-loading = Gel de l’ensemble éligible…
+campaigns-experiment-status-weights = Les pourcentages doivent totaliser 100 avec les trois groupes au-dessus de zéro.
+campaigns-experiment-status-variant = Ajoutez le contenu de la variante B avant d’enregistrer l’expérience.
+campaigns-experiment-status-refresh = Actualisez l’aperçu A/B avant d’enregistrer.
+campaigns-experiment-status-stale = Une variante, une pondération ou une métrique a changé. Actualisez l’aperçu pour réaffecter.
+campaigns-experiment-status-drift = La liste figée compte {frozen} contacts éligibles mais l’aperçu en direct en compte {preview}. Actualisez la liste avant l’affectation.
+campaigns-experiment-status-denied = Aucune autorisation de lire cette liste. La répartition reste bloquée.
+campaigns-experiment-status-unavailable = L’appartenance à la liste est indisponible. La répartition reste bloquée.
+campaigns-experiment-status-ready = {eligible} contacts éligibles répartis entre A, B et le témoin ; {excluded} exclus par consentement.
+campaigns-experiment-group-a = Groupe A
+campaigns-experiment-group-b = Groupe B
+campaigns-experiment-group-holdout = Aucun contact
+campaigns-experiment-table-caption = Répartition prévue de l’ensemble éligible figé
+campaigns-experiment-col-group = Groupe
+campaigns-experiment-col-assigned = Affectés
+campaigns-experiment-col-share = Part
+campaigns-experiment-col-sent = Envoyés
+campaigns-experiment-col-conversions = Conversions
+campaigns-experiment-col-rate = Taux de conversion
+campaigns-experiment-col-interval = Intervalle à 95 %
+campaigns-experiment-col-opens = Ouvertures
+campaigns-experiment-outcomes-title = Résultats
+campaigns-experiment-outcomes-empty = Pas encore de résultats. La comparaison apparaît à la fin de la fenêtre d’observation.
+campaigns-experiment-outcomes-caption = Conversions par groupe, contacts affectés comme dénominateur
+campaigns-experiment-not-measurable = Non mesurable sans envoi
+campaigns-experiment-verdict-no-outcomes = Aucun résultat chargé ; aucun gagnant ne peut être déclaré.
+campaigns-experiment-verdict-window = Fenêtre d’observation incomplète : {observed} sur {required} h. Pas encore de gagnant.
+campaigns-experiment-verdict-insufficient = Échantillon insuffisant : {deficit} contacts de plus par bras. Pas encore de gagnant.
+campaigns-experiment-verdict-b-wins = La variante B devance de {diff} points (intervalle à 95 % de {low} à {high}).
+campaigns-experiment-verdict-a-wins = La variante A devance de {diff} points (intervalle à 95 % de {low} à {high}).
+campaigns-experiment-verdict-no-difference = L’écart est dans le bruit (intervalle à 95 % de {low} à {high}). Aucun gagnant.
+campaigns-experiment-verdict-lift = Le groupe témoin confirme {diff} points de gain incrémental (intervalle à 95 % de {low} à {high}).
+campaigns-experiment-verdict-no-lift = Aucun gain incrémental par rapport au témoin (intervalle à 95 % de {low} à {high}).
+campaigns-experiment-verdict-no-incremental = Aucun gain incrémental par rapport au témoin, donc aucune variante ne peut être déclarée gagnante (intervalle à 95 % de {low} à {high}).
+campaigns-experiment-stale = Ce plan a changé depuis la version révisée {version}. Actualisez-le et révisez-le avant de publier.
+campaigns-experiment-roster-drift = L’ensemble éligible a changé depuis le plan révisé. Un plan lancé conserve son appartenance figée ; révisez cette nouvelle version.
+campaigns-experiment-blocked-publish = Le plan A/B n’est pas à jour. Actualisez l’aperçu et enregistrez la campagne avant de publier.
