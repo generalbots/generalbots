@@ -22,6 +22,7 @@ docs-bm-none = Aún no hay marcadores
 docs-nav-reordered = Encabezados reordenados
 docs-find-schema-error = El reemplazo dañaría el documento
 docs-find-enter-term = Escribe el texto a buscar
+docs-find-readonly = Documento de solo lectura — solo buscar
 docs-find-invalid-regex = Expresión regular no válida
 docs-find-replaced = {$n} coincidencias reemplazadas
 docs-find-nothing-to-undo = Nada que deshacer

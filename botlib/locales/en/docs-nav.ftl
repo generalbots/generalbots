@@ -22,6 +22,7 @@ docs-bm-none = No bookmarks yet
 docs-nav-reordered = Headings reordered
 docs-find-schema-error = Replacement would corrupt the document
 docs-find-enter-term = Enter text to find
+docs-find-readonly = Read-only document — search only
 docs-find-invalid-regex = Invalid regular expression
 docs-find-replaced = Replaced {$n} occurrences
 docs-find-nothing-to-undo = Nothing to undo

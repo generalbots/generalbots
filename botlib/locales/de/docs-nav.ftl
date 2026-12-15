@@ -22,6 +22,7 @@ docs-bm-none = Noch keine Lesezeichen
 docs-nav-reordered = Überschriften neu geordnet
 docs-find-schema-error = Die Ersetzung würde das Dokument beschädigen
 docs-find-enter-term = Suchbegriff eingeben
+docs-find-readonly = Schreibgeschütztes Dokument — nur Suchen
 docs-find-invalid-regex = Ungültiger regulärer Ausdruck
 docs-find-replaced = {$n} Vorkommen ersetzt
 docs-find-nothing-to-undo = Nichts zum Rückgängigmachen

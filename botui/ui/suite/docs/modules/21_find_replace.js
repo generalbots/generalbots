@@ -5,6 +5,23 @@
   if (!NS) return;
   var tr = NS.tr;
   var undoStack = [];
+
+  // #3800 — a shared/read-only document still allows Find: searching is a
+  // read-only operation. Replace, Replace all and Undo edit the document, so
+  // they are refused here before a single text node is written.
+  function readOnlyDocument() {
+    return typeof docsIsReadOnly === "function" && docsIsReadOnly();
+  }
+  function readOnlyStatus() {
+    NS.status(tr("docs-find-readonly", "Read-only document — search only"));
+  }
+  function cancelSearch() {
+    searchSession = {
+      article: null, query: "", options: null, matches: [], index: -1, dialog: null
+    };
+    NS.status("");
+  }
+  NS.cancelSearch = cancelSearch;
   var staleReason = "";
   var FALLBACK_SEQ = 0;
   var lastFocus = null;
@@ -466,6 +483,10 @@
   function replaceCurrent(dialog, requested, articleArg) {
     var article = articleArg || NS.getArticle();
     if (!article) return 0;
+    if (readOnlyDocument()) {
+      readOnlyStatus();
+      return 0;
+    }
     var query = fieldValue(dialog, "#fr-find");
     if (!query) {
       NS.status(tr("docs-find-enter-term", "Enter text to find"));
@@ -573,6 +594,10 @@
   function replaceAll(dialog, articleArg) {
     var article = articleArg || NS.getArticle();
     if (!article) return 0;
+    if (readOnlyDocument()) {
+      readOnlyStatus();
+      return 0;
+    }
     var query = fieldValue(dialog, "#fr-find");
     if (!query) {
       NS.status(tr("docs-find-enter-term", "Enter text to find"));
@@ -661,6 +686,10 @@
   }
 
   NS.undoReplace = function () {
+    if (readOnlyDocument()) {
+      readOnlyStatus();
+      return false;
+    }
     // Capture the pending transaction before asking for the identity: detecting
     // a document change may already have invalidated the history.
     var pending = undoStack.length ? undoStack[undoStack.length - 1] : null;
@@ -860,6 +889,7 @@
   }
 
   function close() {
+    cancelSearch();
     var host = document.getElementById("docs-modal-container");
     if (host) host.innerHTML = "";
     if (keyHandler) {
@@ -936,6 +966,16 @@
     html.push("</div></div>");
     host.innerHTML = html.join("");
     var dialog = host.querySelector(".gb-fr-dialog");
+    // #3800 — in a read-only document the dialog stays usable for Find and
+    // Preview; the three controls that would edit are disabled.
+    var readOnly = readOnlyDocument();
+    if (readOnly) {
+      ["#fr-replace", "#fr-replace-current", "#fr-replace-all", "#fr-undo"].forEach(function (selector) {
+        var control = dialog.querySelector(selector);
+        if (control) control.disabled = true;
+      });
+      NS.status(tr("docs-find-readonly", "Read-only document — search only"));
+    }
     dialog.querySelector("#fr-close").addEventListener("click", close);
     dialog.querySelector("#fr-preview-btn").addEventListener("click", function () { preview(dialog); });
     // #3739 — the preview shows before → after; keep the after text current when

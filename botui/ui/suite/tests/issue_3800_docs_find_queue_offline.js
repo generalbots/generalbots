@@ -89,6 +89,7 @@ function boot(html) {
   doc.body.appendChild(host);
 
   var queue = [];
+  var readOnly = false;
   var sandbox = {
     console: console,
     document: doc,
@@ -96,6 +97,7 @@ function boot(html) {
     setTimeout: function () { return 0; },
     clearTimeout: function () {},
     getActiveArticle: function () { return article; },
+    docsIsReadOnly: function () { return readOnly; },
     scheduleSave: function (id, content) {
       queue.push({ docId: String(id == null ? "" : id), html: String(content == null ? "" : content) });
     },
@@ -162,6 +164,7 @@ function boot(html) {
     queue: queue,
     dialog: dialog,
     viewerForm: viewerForm,
+    setReadOnly: function (value) { readOnly = !!value; },
   };
 }
 
@@ -314,6 +317,64 @@ test("#3800: an empty replacement needs confirmation and a cancel saves nothing"
   assert.strictEqual(world.article.innerHTML, "<p>  <b></b></p>",
     "an approved empty replacement removes exactly the three hits");
   assert.strictEqual(world.queue.length, 1, "an approved replacement queues one save");
+});
+
+test("#3800: Esc cancels a viewer Find and queues no save", function () {
+  var world = boot(FIXTURE);
+  var viewer = world.viewerForm("North", "South");
+  var before = world.article.innerHTML;
+  submit(world, viewer);
+  assert.ok(viewer.output.innerHTML.indexOf("3") >= 0, "the viewer first reports three hits");
+
+  var escape = {
+    key: "Escape",
+    target: viewer.form,
+    preventDefault: function () { this.prevented = true; },
+  };
+  assert.strictEqual(world.sandbox.GBDocsFindCancel(escape), false, "Esc is handled by the viewer");
+  assert.strictEqual(escape.prevented, true, "Esc is consumed, not left to the browser");
+  assert.strictEqual(world.article.innerHTML, before, "Esc must not remove or rewrite a hit");
+  assert.strictEqual(world.queue.length, 0, "Esc must never queue a save");
+  assert.strictEqual(viewer.output.innerHTML, "", "Esc clears the viewer results");
+  assert.strictEqual(world.NS.currentMatch(), null, "Esc drops the pending match");
+});
+
+test("#3800: read-only mode finds but refuses every replace path", function () {
+  var world = boot(FIXTURE);
+  var before = world.article.innerHTML;
+  world.setReadOnly(true);
+
+  var matches = world.NS.search(world.dialog("North", "South"));
+  assert.strictEqual(matches.length, 3, "Find still works on a read-only document");
+  assert.strictEqual(world.article.innerHTML, before, "a read-only Find edits nothing");
+
+  assert.strictEqual(world.NS.replaceCurrent(world.dialog("North", "South"), world.NS.currentMatch()), 0,
+    "Replace is refused");
+  assert.strictEqual(world.NS.replaceAll(world.dialog("North", "South")), 0, "Replace all is refused");
+  assert.strictEqual(world.NS.undoReplace(), false, "Undo is refused");
+  assert.strictEqual(world.article.innerHTML, before, "no read-only replace path touches the document");
+  assert.strictEqual(world.queue.length, 0, "no read-only replace path queues a save");
+});
+
+test("#3800: the read-only viewer hides Replace and saves nothing", function () {
+  var world = boot(FIXTURE);
+  var before = world.article.innerHTML;
+  world.setReadOnly(true);
+  var viewer = world.viewerForm("North", "South");
+
+  submit(world, viewer);
+  assert.strictEqual(world.article.innerHTML, before, "the read-only viewer Find leaves the document intact");
+  assert.strictEqual(world.queue.length, 0, "the read-only viewer Find queues no save");
+  assert.ok(viewer.output.innerHTML.indexOf("3") >= 0, "the read-only viewer reports the hits");
+  assert.strictEqual(viewer.output.innerHTML.indexOf("GBDocsReplaceCurrent"), -1,
+    "no Replace button is rendered in read-only mode: " + viewer.output.innerHTML);
+
+  assert.strictEqual(world.sandbox.GBDocsReplaceCurrent({ preventDefault: function () {}, target: viewer.button }), false,
+    "the viewer Replace handler refuses a read-only document");
+  assert.strictEqual(world.sandbox.GBDocsReplaceAll({ preventDefault: function () {}, target: viewer.button }), false,
+    "the viewer Replace-all handler refuses a read-only document");
+  assert.strictEqual(world.article.innerHTML, before, "no viewer replace path edits a read-only document");
+  assert.strictEqual(world.queue.length, 0, "no viewer replace path queues a save");
 });
 
 console.log("\n#3800 regression complete: " + (process.exitCode ? "FAILED" : "OK"));

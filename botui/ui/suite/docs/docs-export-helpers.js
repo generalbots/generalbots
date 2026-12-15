@@ -313,6 +313,39 @@ function gbDocsFindMessage(key, fallback, params) {
     });
 }
 
+// #3800 — a read-only document keeps Find and its match count, but the viewer
+// never offers an edit action and never writes a text node or a save.
+function gbDocsFindReadOnly() {
+    return typeof window.docsIsReadOnly === "function" && window.docsIsReadOnly();
+}
+
+function gbDocsFindNotice(form, message) {
+    var output = form && form.querySelector("#find-replace-results");
+    if (!output) return;
+    output.innerHTML = '<div class="gb-docs-find-status" role="status" aria-live="polite">' +
+        gbDocsEscape(message) + "</div>";
+}
+
+// #3800 — Escape cancels the viewer Find: the preview and any pending match
+// are dropped, the document keeps every byte and nothing enters the save queue.
+function GBDocsFindCancel(event) {
+    if (!event || event.key !== "Escape") return true;
+    if (typeof event.preventDefault === "function") event.preventDefault();
+    var form = event.target && event.target.closest ? event.target.closest("form") : null;
+    if (!form && event.target && typeof event.target.querySelector === "function" &&
+        event.target.querySelector('[name="find"]')) {
+        form = event.target;
+    }
+    var output = form ? form.querySelector("#find-replace-results") : null;
+    if (output) output.innerHTML = "";
+    var NS = window.DocsNav;
+    if (NS && typeof NS.cancelSearch === "function") NS.cancelSearch();
+    var container = document.getElementById("docs-modal-container");
+    if (container) container.innerHTML = "";
+    return false;
+}
+window.GBDocsFindCancel = GBDocsFindCancel;
+
 function gbDocsFindRender(form, article, needle, matches) {
     var output = form.querySelector("#find-replace-results");
     if (!output) return;
@@ -324,13 +357,18 @@ function gbDocsFindRender(form, article, needle, matches) {
     var html = '<div class="gb-docs-find-status" role="status" aria-live="polite">' +
         gbDocsEscape(gbDocsFindMessage("docs-find-matches", "{$n} matches", { n: count })) +
         "</div>";
-    // Search never mutates. Replacement is a separate, explicit action.
-    if (count > 0) {
+    // Search never mutates. Replacement is a separate, explicit action, and a
+    // read-only document does not get that action at all (#3800).
+    if (count > 0 && !gbDocsFindReadOnly()) {
         html += '<div class="gb-docs-find-actions">' +
             '<button type="button" class="gb-fr-btn" onclick="return GBDocsReplaceCurrent(event)">' +
             gbDocsEscape(gbDocsFindMessage("docs-replace", "Replace")) + "</button>" +
             '<button type="button" class="gb-fr-btn" onclick="return GBDocsReplaceAll(event)">' +
             gbDocsEscape(gbDocsFindMessage("docs-find-replace-all", "Replace all")) + "</button>" +
+            "</div>";
+    } else if (count > 0) {
+        html += '<div class="gb-docs-find-status gb-docs-find-readonly" role="status" aria-live="polite">' +
+            gbDocsEscape(gbDocsFindMessage("docs-find-readonly", "Read-only document — search only")) +
             "</div>";
     }
     output.innerHTML = html;
@@ -381,6 +419,10 @@ function GBDocsReplaceCurrent(event) {
     event.preventDefault();
     var button = event.target && event.target.closest ? event.target.closest("button") : null;
     var form = button && button.form ? button.form : (button && button.closest ? button.closest("form") : null);
+    if (form && gbDocsFindReadOnly()) {
+        gbDocsFindNotice(form, gbDocsFindMessage("docs-find-readonly", "Read-only document — search only"));
+        return false;
+    }
     if (!form || !gbDocsConfirmRemoval(form)) return false;
     var context = gbDocsFindContext(form);
     var NS = window.DocsNav;
@@ -395,6 +437,10 @@ function GBDocsReplaceAll(event) {
     event.preventDefault();
     var button = event.target && event.target.closest ? event.target.closest("button") : null;
     var form = button && button.form ? button.form : (button && button.closest ? button.closest("form") : null);
+    if (form && gbDocsFindReadOnly()) {
+        gbDocsFindNotice(form, gbDocsFindMessage("docs-find-readonly", "Read-only document — search only"));
+        return false;
+    }
     if (!form || !gbDocsConfirmRemoval(form)) return false;
     var context = gbDocsFindContext(form);
     var NS = window.DocsNav;

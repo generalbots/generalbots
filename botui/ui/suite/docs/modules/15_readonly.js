@@ -50,6 +50,9 @@ function docsApplyReadOnly(reason) {
       ".docs-toolbar button, .docs-toolbar select, .docs-toolbar input"
     ),
     function (control) {
+      // #3800 — Find stays available on a read-only document; only actions
+      // that would edit (Replace, Replace all, Undo) are refused.
+      if (control.id === "findReplaceBtn") return;
       control.disabled = true;
     }
   );

@@ -22,6 +22,7 @@ docs-bm-none = 책갈피가 없습니다
 docs-nav-reordered = 제목 순서를 변경했습니다
 docs-find-schema-error = 바꾸기로 문서가 손상될 수 있습니다
 docs-find-enter-term = 검색할 텍스트를 입력하세요
+docs-find-readonly = 읽기 전용 문서 — 검색만 가능
 docs-find-invalid-regex = 잘못된 정규식입니다
 docs-find-replaced = {$n}개를 바꿨습니다
 docs-find-nothing-to-undo = 되돌릴 내용이 없습니다

@@ -22,6 +22,7 @@ docs-bm-none = Nessun segnalibro ancora
 docs-nav-reordered = Intestazioni riordinate
 docs-find-schema-error = La sostituzione corrompe il documento
 docs-find-enter-term = Inserisca il testo da cercare
+docs-find-readonly = Documento di sola lettura — solo ricerca
 docs-find-invalid-regex = Espressione regolare non valida
 docs-find-replaced = Eventi sostituiti da {$n}
 docs-find-nothing-to-undo = Niente da annullare

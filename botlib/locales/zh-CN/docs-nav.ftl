@@ -22,6 +22,7 @@ docs-bm-none = 暂无书签
 docs-nav-reordered = 标题已重新排序
 docs-find-schema-error = 替换会损坏文档
 docs-find-enter-term = 输入要查找的文本
+docs-find-readonly = 只读文档 — 仅可查找
 docs-find-invalid-regex = 正则表达式无效
 docs-find-replaced = 已替换 {$n} 处
 docs-find-nothing-to-undo = 没有可撤销的操作

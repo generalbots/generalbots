@@ -57,7 +57,7 @@ pub async fn handle_ai_form(Json(payload): Json<serde_json::Value>) -> Html<Stri
 
 pub async fn handle_find_replace_form(Json(_payload): Json<serde_json::Value>) -> Html<String> {
     Html(
-        r##"<form class="dc-form" onsubmit="return GBDocsFindReplace(event)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="dc-form" onsubmit="return GBDocsFindReplace(event)" onkeydown="return GBDocsFindCancel(event)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <label style="color:#f8fafc;font-size:13px;">Localizar
 <input type="text" name="find" required style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;" />
 </label>

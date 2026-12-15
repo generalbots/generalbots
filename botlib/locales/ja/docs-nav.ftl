@@ -22,6 +22,7 @@ docs-bm-none = しおりはまだありません
 docs-nav-reordered = 見出しを並べ替えました
 docs-find-schema-error = 置換すると文書が破損します
 docs-find-enter-term = 検索するテキストを入力
+docs-find-readonly = 読み取り専用の文書 — 検索のみ
 docs-find-invalid-regex = 正規表現が無効です
 docs-find-replaced = {$n} 件を置換しました
 docs-find-nothing-to-undo = 元に戻すものがありません

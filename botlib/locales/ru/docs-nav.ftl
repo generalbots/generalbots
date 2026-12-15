@@ -22,6 +22,7 @@ docs-bm-none = Закладок пока нет.
 docs-nav-reordered = Заголовки изменены
 docs-find-schema-error = Замена может привести к искажению документа
 docs-find-enter-term = Введите текст для поиска
+docs-find-readonly = Документ только для чтения — доступен только поиск
 docs-find-invalid-regex = Неверное регулярное выражение
 docs-find-replaced = Заменено{$n}Случаи
 docs-find-nothing-to-undo = Нечего отменять
