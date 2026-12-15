@@ -233,7 +233,7 @@
     if (this._windowAppId(id) === "chat") return "";
     return `<button type="button" class="window-chat-btn" data-app-id="${id}" ` +
       `title="${escapeText(label)}" aria-label="${escapeText(label)}" data-i18n-title="open-chat" data-i18n-aria-label="open-chat" ` +
-      `onclick="window.WindowManager && window.WindowManager.openDeepLink && window.WindowManager.openDeepLink('chat', {})">` +
+      `onclick="(window.GBEntityChat && window.GBEntityChat.activate ? window.GBEntityChat.activate('${id}') : (window.WindowManager && window.WindowManager.openDeepLink && window.WindowManager.openDeepLink('chat', {})))">` +
       `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">` +
       `<path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.7 9.7 0 0 1-4.1-.9L3 21l1.6-4.1A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/>` +
       `</svg><span class="window-chat-btn-label">Chat</span></button>`;

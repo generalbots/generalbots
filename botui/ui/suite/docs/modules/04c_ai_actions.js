@@ -114,6 +114,18 @@
     return text && text.trim() ? text : "";
   }
 
+  /* #3941/#3944 — the title-bar Chat handoff asks Docs for the current
+     selection at activation time. It never broadens the context to the whole
+     document and remains safe when nothing is selected. */
+  window.GBAppContext = window.GBAppContext || {};
+  if (typeof window.GBAppContext.forApp !== "function") {
+    window.GBAppContext.forApp = function (appId) {
+      if (String(appId || "").toLowerCase() !== "docs") return "";
+      var selected = selectedDocumentText();
+      return selected ? "Selected Docs passage: " + selected.slice(0, 240) : "Docs document with no selected passage.";
+    };
+  }
+
   function announce(form, message) {
     var status = statusField(form);
     if (status) status.textContent = message || "";

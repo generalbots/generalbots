@@ -167,6 +167,34 @@ dialog.modal::backdrop {
     color: var(--text-secondary);
 }
 
+/* #3942 — the completion is a visual overlay, never serialized into the
+   contenteditable body. */
+.gb-mail-inline-ghost,
+.gb-mail-inline-insert {
+    position: fixed;
+    z-index: var(--z-tooltip, 3000);
+    pointer-events: none;
+}
+.gb-mail-inline-ghost {
+    max-width: min(70vw, 480px);
+    color: var(--id-muted);
+    opacity: .72;
+    white-space: pre-wrap;
+    font: inherit;
+}
+.gb-mail-inline-insert {
+    pointer-events: auto;
+    min-height: 30px;
+    padding: 4px 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-accent-text);
+    font: inherit;
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
 .compose-attachments {
     padding: 0 1.25rem;
     display: flex;

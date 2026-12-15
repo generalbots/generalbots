@@ -444,7 +444,151 @@
         const app = window.APPS_REGISTRY?.find(a => a.id === button.dataset.chatApp);
         if (app) open({ type: "app", id: app.id, name: window.gbAppTitle?.(app) || app.title });
     });
+    /* #3940/#3943 — contextual suggestions are an explicit, window-local
+       affordance. The catalog is a deterministic offline fallback; an app may
+       provide a bounded provider, but no provider is called until activate()
+       is invoked by the title-bar Chat button. */
+    const contextualCatalog = {
+        docs: [
+            "Expand this selected passage",
+            "Explain this concept in simpler words",
+            "Compare this passage with its surrounding section",
+            "Give one practical example",
+            "Summarize this in one sentence",
+            "Adapt this for a beginner reader"
+        ],
+        sheet: [
+            "Explain the selected range",
+            "Summarize these visible rows",
+            "Check the formula references",
+            "Compare the selected columns",
+            "Find an outlier in this range",
+            "Suggest a safe next step"
+        ],
+        mail: [
+            "Summarize this draft",
+            "Make this clearer and more concise",
+            "Check the tone without changing the facts",
+            "List the action items in this draft",
+            "Suggest a subject line",
+            "Show what information is missing"
+        ],
+        default: [
+            "Explain what I am looking at",
+            "Summarize the visible context",
+            "Show the key details",
+            "Compare the relevant options",
+            "Give me a practical example",
+            "Suggest a safe next step"
+        ]
+    };
+    let contextualActive = null;
+    let contextualSequence = 0;
+
+    function validContextSuggestions(values) {
+        const seen = new Set();
+        return (Array.isArray(values) ? values : []).map(value => String(value || "")
+            .replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160))
+            .filter(value => value && !seen.has(value) && (seen.add(value), true)).slice(0, 6);
+    }
+
+    function appContext(appId, options) {
+        const opts = options || {};
+        let context = opts.context || "";
+        try {
+            if (!context && window.GBAppContext && typeof window.GBAppContext.forApp === "function") {
+                context = window.GBAppContext.forApp(appId) || "";
+            }
+            if (!context && appId === "sheet" && window.SheetAdvanced &&
+                typeof window.SheetAdvanced.getSelection === "function") {
+                const selection = window.SheetAdvanced.getSelection() || {};
+                context = "Selected sheet range: " + String(selection.range || selection.ref || "visible range").slice(0, 120);
+            }
+        } catch (error) { void error; }
+        return contextLine(context || "Visible context from " + appId + ".");
+    }
+
+    function activate(appId, options) {
+        const id = String(appId || "").toLowerCase();
+        if (!id || excluded.has(id)) return false;
+        if (contextualActive && contextualActive.appId === id &&
+            contextualActive.handle && contextualActive.handle.element &&
+            contextualActive.handle.element.isConnected) return contextualActive.handle;
+        contextualActive = null;
+        const app = (window.APPS_REGISTRY || []).find(item => item && item.id === id) || { id, title: id };
+        const opts = options || {};
+        const title = window.gbAppTitle?.(app) || app.title || id;
+        const context = appContext(id, opts);
+        const handle = mount({
+            title: t("entity-chat-contextual-title", "Ask about {app}", { app: title }),
+            entity: { type: "app", id, name: title },
+            context,
+            question: "",
+            noMention: true,
+            actionLabel: t("entity-chat-open-conversation", "Open Chat"),
+            label: t("entity-chat-context-label", "Context used for this question"),
+        });
+        if (!handle || !handle.element) return false;
+        const seq = ++contextualSequence;
+        contextualActive = { appId: id, handle, seq };
+        const body = handle.element.querySelector(".gb-entity-chat-panel")?.parentNode;
+        const panel = handle.element.querySelector(".gb-entity-chat-panel");
+        if (!body || !panel) return handle;
+        const menu = document.createElement("div");
+        menu.className = "gb-contextual-suggestions";
+        menu.setAttribute("role", "group");
+        menu.setAttribute("aria-label", t("entity-chat-suggestions", "Suggestions"));
+        const status = document.createElement("p");
+        status.className = "gb-contextual-suggestions-status";
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        status.textContent = t("entity-chat-suggestions-loading", "Preparing suggestions…");
+        menu.appendChild(status);
+        body.insertBefore(menu, panel);
+        const render = values => {
+            if (!contextualActive || contextualActive.seq !== seq || !menu.isConnected) return;
+            const suggestions = validContextSuggestions(values);
+            menu.textContent = "";
+            if (!suggestions.length) {
+                status.textContent = t("entity-chat-suggestions-unavailable", "Suggestions unavailable — use Open Chat or write your own question.");
+                menu.appendChild(status);
+                return;
+            }
+            const label = document.createElement("p");
+            label.className = "gb-contextual-suggestions-status";
+            label.textContent = t("entity-chat-suggestions-ready", "Suggestions");
+            menu.appendChild(label);
+            const question = panel.querySelector(".gb-entity-question");
+            suggestions.forEach(value => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "gb-contextual-suggestion";
+                button.textContent = value;
+                button.addEventListener("click", () => {
+                    if (!question) return;
+                    question.value = value;
+                    question.dispatchEvent(new Event("input", { bubbles: true }));
+                    question.focus({ preventScroll: true });
+                });
+                menu.appendChild(button);
+            });
+        };
+        let provided;
+        try {
+            provided = typeof opts.provider === "function"
+                ? opts.provider({ appId: id, context, locale: document.documentElement.lang || "en" })
+                : (typeof window.GBContextualSuggestionProvider === "function"
+                    ? window.GBContextualSuggestionProvider({ appId: id, context, locale: document.documentElement.lang || "en" })
+                    : null);
+        } catch (error) { provided = Promise.reject(error); }
+        Promise.resolve(provided || contextualCatalog[id] || contextualCatalog.default)
+            .then(values => render(values))
+            .catch(() => render([]));
+        return handle;
+    }
+
     window.GBEntityChat = {
-        open, header, ready, attach, mount, closeMount, handoff, chatAvailable
+        open, header, ready, attach, mount, closeMount, handoff, chatAvailable,
+        activate, validContextSuggestions
     };
 })();
