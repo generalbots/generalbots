@@ -235,7 +235,10 @@ function renderSearchChips(queryOrState) {
   var state = typeof queryOrState === "string"
     ? normalizeSearchState({ text: queryOrState, folder: currentSearchFolder(), account: currentSearchAccount() })
     : normalizeSearchState(queryOrState || mailSearchState);
-  while (host.firstChild) host.removeChild(host.firstChild);
+  /* This row is owned by search alone (#3746). The category chip renders into
+   * #mail-category-chips, so applying a label no longer erases the chips here.
+   * textContent clears every platform, unlike walking firstChild. */
+  host.textContent = "";
   if (!hasSearchCriteria(state)) {
     host.hidden = true;
     return;

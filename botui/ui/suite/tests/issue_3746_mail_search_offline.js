@@ -14,8 +14,10 @@
  *   3. reload restores the form, the chips and the same complete request from
  *      the stored active query;
  *   4. page 2 adds `cursor` while keeping every filter, targets
- *      `.search-results` with `beforeend`, and appends the extra rows instead
- *      of stopping at 50.
+ *      `.search-results` with `beforeend`, and appends past 50;
+ *   5. the three-chip row (sender, folder, attachment) survives a category
+ *      filter, which owns its own chip row (one host per renderer), and each
+ *      chip is removed alone without dropping the others.
  *
  * Run: node botui/ui/suite/tests/issue_3746_mail_search_offline.js
  */
@@ -70,6 +72,8 @@ function boot() {
   var account = element(doc, "mail-account-select", "select");
   var chips = element(doc, "mail-search-chips");
   chips.hidden = true;
+  var categoryChips = element(doc, "mail-category-chips");
+  categoryChips.hidden = true;
   var filters = element(doc, "search-filters");
   filters.hidden = true;
   filters.style = { display: "block" };
@@ -120,10 +124,12 @@ function boot() {
   };
 
   load("mail/modules/04_search_accounts.js", sandbox);
+  load("mail/modules/10b_mail_categories.js", sandbox);
 
   return {
     doc: doc,
     api: sandbox.context.GBMailSearch,
+    categories: sandbox.context.GBMailCategories,
     context: sandbox.context,
     calls: calls,
     search: search,
@@ -133,6 +139,7 @@ function boot() {
     date: date,
     account: account,
     chips: chips,
+    categoryChips: categoryChips,
     filters: filters,
     toggle: toggle,
     list: list,
@@ -154,6 +161,31 @@ function countItems(node) {
     return (" " + child.className + " ").indexOf(" mail-item ") >= 0;
   }).length;
 }
+
+function chipLabels(host) {
+  return host.children.map(function (child) { return child.textContent; });
+}
+
+function chipStarting(host, prefix) {
+  for (var i = 0; i < host.children.length; i += 1) {
+    if (host.children[i].textContent.indexOf(prefix) === 0) return host.children[i];
+  }
+  return null;
+}
+function appendPageOne(ui, count) {
+  for (var i = 0; i < count; i += 1) {
+    var row = ui.doc.createElement("div");
+    row.className = "mail-item mail-item-single";
+    row.textContent = "page 1 row " + i;
+    ui.results.appendChild(row);
+  }
+  var sentinel = ui.doc.createElement("div");
+  sentinel.className = "search-more-wrap";
+  ui.results.appendChild(sentinel);
+  return sentinel;
+}
+
+var THREE_CHIP_CURSOR = "2024-01-15T10:30:00.123456Z:8e9d3f37-6d9f-4f2f-9d0d-9e7b46c1a5aa";
 
 function fill(ui) {
   ui.search.value = "invoice";
@@ -279,6 +311,122 @@ test("page 2 adds a cursor, keeps every filter and appends rows", function () {
   assert(params.get("limit") === "50", "page 2 asks for the page size");
 
   assert(countItems(ui.results) === 51, "the extra row is appended after the first 50: " +
+    countItems(ui.results));
+});
+
+test("three chips stay visible and are removed one at a time", function () {
+  var ui = boot();
+  ui.from.value = "ana@example.invalid";
+  ui.attachment.checked = true;
+  ui.api.search("");
+
+  assert(ui.chips.hidden === false, "the chip row is visible");
+  var labels = chipLabels(ui.chips);
+  assert(labels.length === 4, "sender, folder, attachment and Clear render: " + labels.join(" | "));
+  assert(labels[0].indexOf("From: ana@example.invalid") === 0, "the sender chip is first");
+  assert(labels[1].indexOf("Folder: inbox") === 0, "the folder chip follows");
+  assert(labels[2].indexOf("Has attachment") === 0, "the attachment chip follows");
+
+  var first = queryOf(ui.calls[0].url);
+  assert(first.get("from") === "ana@example.invalid", "the search sends the sender");
+  assert(first.get("folder") === "inbox", "the search sends the folder");
+  assert(first.get("has_attachment") === "true", "the search sends the attachment flag");
+  assert(!first.get("q"), "an empty free text is not sent as a query");
+
+  ui.calls.length = 0;
+  chipStarting(ui.chips, "Has attachment").click();
+  var noAttachment = queryOf(ui.calls[0].url);
+  assert(noAttachment.get("from") === "ana@example.invalid", "removing attachment keeps the sender");
+  assert(noAttachment.get("folder") === "inbox", "removing attachment keeps the folder");
+  assert(!noAttachment.get("has_attachment"), "only the attachment filter was removed");
+  assert(chipLabels(ui.chips).length === 3,
+    "the other two chips remain: " + chipLabels(ui.chips).join(" | "));
+
+  ui.calls.length = 0;
+  chipStarting(ui.chips, "Folder:").click();
+  var noFolder = queryOf(ui.calls[0].url);
+  assert(noFolder.get("from") === "ana@example.invalid", "the sender stays after the folder is removed");
+  assert(noFolder.get("folder") === "inbox", "removing the folder chip falls back to Inbox");
+  assert(!noFolder.get("has_attachment"), "the attachment filter stays removed");
+  var afterFolder = chipLabels(ui.chips);
+  assert(afterFolder.length === 3, "the sender stays and the folder falls back to Inbox: " +
+    afterFolder.join(" | "));
+  assert(afterFolder[0].indexOf("From: ana@example.invalid") === 0, "the sender chip is still first");
+  assert(afterFolder[1].indexOf("Folder: inbox") === 0, "the folder chip now shows the Inbox default");
+
+  ui.calls.length = 0;
+  chipStarting(ui.chips, "From:").click();
+  assert(ui.chips.hidden === true, "the row hides when nothing is left");
+  assert(ui.calls.length === 1 && ui.calls[0].url.indexOf("/api/ui/email/unified-list") === 0,
+    "removing the last chip returns to the unified inbox");
+});
+
+test("a new search replaces the chip row instead of stacking chips", function () {
+  var ui = boot();
+  ui.from.value = "ana@example.invalid";
+  ui.attachment.checked = true;
+  ui.api.search("");
+  ui.from.value = "bob@example.invalid";
+  ui.api.search("");
+
+  var labels = chipLabels(ui.chips);
+  assert(labels.length === 4, "one chip per active filter: " + labels.join(" | "));
+  assert(labels.join(" | ").indexOf("ana@") < 0, "the previous sender chip is gone");
+  assert(labels[0].indexOf("From: bob@example.invalid") === 0, "the new sender chip is the only one");
+});
+
+test("a category chip has its own row and never erases sender, folder or attachment", function () {
+  var ui = boot();
+  ui.from.value = "ana@example.invalid";
+  ui.attachment.checked = true;
+  ui.api.search("");
+  var before = chipLabels(ui.chips).join(" | ");
+  assert(before.indexOf("From: ana@example.invalid") >= 0, "the sender chip is rendered");
+  assert(before.indexOf("Folder: inbox") >= 0, "the folder chip is rendered");
+  assert(before.indexOf("Has attachment") >= 0, "the attachment chip is rendered");
+
+  ui.calls.length = 0;
+  ui.categories.setCategories(["Projects"]);
+
+  assert(chipLabels(ui.chips).join(" | ") === before,
+    "applying a category leaves the search chips untouched: " + chipLabels(ui.chips).join(" | "));
+  assert(ui.categoryChips.hidden === false, "the category row becomes visible");
+  assert(chipLabels(ui.categoryChips).join(" | ").indexOf("Category filter: Projects") >= 0,
+    "the category chip names the filter");
+  assert(ui.calls.length === 1 && ui.calls[0].url.indexOf("label=Projects") >= 0,
+    "the category list request carries the label");
+
+  ui.calls.length = 0;
+  var clear = ui.categoryChips.children[ui.categoryChips.children.length - 1];
+  clear.click();
+  assert(ui.categoryChips.hidden === true, "clearing the category hides its row");
+  assert(chipLabels(ui.chips).join(" | ") === before,
+    "the sender, folder and attachment chips survive clearing the category");
+});
+
+test("page 2 of a three-chip search appends past 50 with the same filters", function () {
+  var ui = boot();
+  ui.from.value = "ana@example.invalid";
+  ui.attachment.checked = true;
+  ui.api.search("");
+  ui.calls.length = 0;
+
+  var sentinel = appendPageOne(ui, 50);
+  assert(ui.api.loadMore(THREE_CHIP_CURSOR, sentinel) === true, "the continuation is requested");
+  assert(sentinel.parentNode === null, "the old sentinel is removed so page 2 cannot replay");
+
+  assert(ui.calls.length === 1, "one page 2 request was sent");
+  var call = ui.calls[0];
+  assert(call.options.target === "#mail-list .search-results", "page 2 appends inside the result set");
+  assert(call.options.swap === "beforeend", "page 2 appends instead of replacing page 1");
+  var params = queryOf(call.url);
+  assert(params.get("cursor") === THREE_CHIP_CURSOR, "the cursor is carried: " + call.url);
+  assert(params.get("from") === "ana@example.invalid", "the sender survives pagination");
+  assert(params.get("folder") === "inbox", "the folder survives pagination");
+  assert(params.get("has_attachment") === "true", "the attachment filter survives pagination");
+  assert(!params.get("q"), "the empty free text stays absent");
+  assert(params.get("limit") === "50", "page 2 asks for the page size");
+  assert(countItems(ui.results) === 51, "one extra row is appended after the first 50: " +
     countItems(ui.results));
 });
 

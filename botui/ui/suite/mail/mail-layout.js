@@ -107,6 +107,9 @@
     '      </div>',
     '    </div>',
     '    <div id="mail-search-chips" class="mail-search-chips" role="status" aria-live="polite" aria-atomic="true" hidden></div>',
+    /* #3746 — the category filter owns its own row; sharing #mail-search-chips
+     * let one renderer erase the sender/folder/attachment chips. */
+    '    <div id="mail-category-chips" class="mail-search-chips mail-category-chips" role="status" aria-live="polite" aria-atomic="true" hidden></div>',
     '    <div id="bulk-actions" class="bulk-actions" role="status" aria-live="polite" aria-atomic="true" hidden>',
     '      <span class="selected-count">0 selected</span>',
     '      <button type="button" class="btn-secondary" onclick="archiveSelected()" data-i18n="mail-archive-selection" disabled>Archive</button>',
