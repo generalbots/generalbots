@@ -29,6 +29,7 @@ pub mod inventory;
 pub mod manifest;
 pub mod manifest_api;
 pub mod map;
+mod rollback_connectors;
 mod rollback_ledger;
 pub mod routes;
 

@@ -69,11 +69,21 @@ pub async fn get_cutover(
     Path(job_id): Path<Uuid>,
 ) -> Result<Json<CutoverDocument>, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|error| super::api_error_internal("xrm pool", error))?;
-    Ok(Json(cutover_doc(&mut conn, ctx.job_id)?))
+    let mut document = {
+        let mut conn = state.conn.get()
+            .map_err(|error| super::api_error_internal("xrm pool", error))?;
+        cutover_doc(&mut conn, ctx.job_id)?
+    };
+    if let Some(impact) = document.rollback_impact.as_mut() {
+        impact.coverage = "unknown".into();
+        impact.counts = None;
+        impact.observation_id = None;
+        let live = super::rollback_connectors::refresh(&ctx, impact).await;
+        if let Some(ledger) = live {
+            super::rollback_ledger::enrich(impact, ledger);
+        }
+    }
+    Ok(Json(document))
 }
 
 /// Read-modify-write of the one cutover row.

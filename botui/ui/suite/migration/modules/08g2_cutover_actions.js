@@ -159,7 +159,8 @@
           var impact = state.cutover.impactJobId === state.jobId && C.section("rollback_impact");
           return M.cutoverApi.rollback({
             reason: state.cutover.rollbackReason,
-            impact_revision: impact && impact.cutover_revision || null
+            impact_revision: impact && impact.cutover_revision || null,
+            impact_observation: impact && impact.observation_id || null
           });
         });
       },

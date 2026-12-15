@@ -84,6 +84,8 @@ pub struct RollbackImpact {
     pub assessed_at: String,
     pub cutover_revision: String,
     pub coverage: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observation_id: Option<uuid::Uuid>,
     pub surfaces: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) counts: Option<super::rollback_ledger::Counts>,
@@ -109,7 +111,7 @@ pub(super) fn check_rollback_revision(
     Ok(())
 }
 
-fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
+pub(super) fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
     let cutover_at = row.switch.get("switched_at")?.as_str()?;
     let mut surfaces: Vec<String> = row
         .switch
@@ -129,6 +131,7 @@ fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
         assessed_at: chrono::Utc::now().to_rfc3339(),
         cutover_revision: row.updated_at.to_rfc3339(),
         coverage: "unknown".into(),
+        observation_id: None,
         counts: None,
         surfaces,
     })

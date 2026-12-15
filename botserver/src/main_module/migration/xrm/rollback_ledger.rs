@@ -16,6 +16,8 @@ pub(super) const RUN_KIND: &str = "rollback-ledger";
 struct Ledger {
     cutover_revision: String,
     observed_at: DateTime<Utc>,
+    #[serde(default)]
+    observation_id: Option<uuid::Uuid>,
     surfaces: Vec<SurfaceLedger>,
 }
 
@@ -66,6 +68,7 @@ pub(super) fn enrich(impact: &mut RollbackImpact, report: serde_json::Value) {
     if ledger.cutover_revision != impact.cutover_revision
         || ledger.observed_at < cutover.with_timezone(&Utc)
         || ledger.observed_at > Utc::now()
+        || Utc::now() - ledger.observed_at > chrono::Duration::minutes(5)
         || impact.surfaces.is_empty()
     {
         return;
@@ -100,6 +103,7 @@ pub(super) fn enrich(impact: &mut RollbackImpact, report: serde_json::Value) {
     }
     if covered != expected { return; }
     impact.coverage = "complete".into();
+    impact.observation_id = ledger.observation_id;
     impact.assessed_at = ledger.observed_at.to_rfc3339();
     impact.counts = Some(counts);
 }

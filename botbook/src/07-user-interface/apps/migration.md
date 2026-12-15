@@ -79,3 +79,31 @@ The worker never automatically repeats a write with an unconfirmed outcome.
 If a process stops during a write and the journal cannot confirm the outcome,
 investigate that item before creating a replacement import. Other provider
 migrations use their own execution paths.
+
+### Read-only rollback ledgers
+
+Rollback Review can compare coordinated PostgreSQL snapshots from both sides of
+a cutover. Configure the Vault fields `rollback_source_dsn` and
+`rollback_destination_dsn` at `gbo/migration/xrm` using restricted read-only
+accounts. Use the source's ledger replica or export database. This view does
+not reopen the frozen migration source.
+
+Each connector publishes two views. Both are scoped by `job_id`, `org_id`,
+`branch_id` (UUIDs), `cutover_at` (timestamptz), `cutover_revision` (text), and a
+coordinated `observation_id` (UUID). Publish observations on both sides with
+the same ID and `observed_at`.
+
+| View | Fields in addition to the scope |
+| --- | --- |
+| `public.gb_migration_rollback_snapshots` | `surface` (text), `observed_at` (timestamptz), `expected_rows` (bigint), `complete` (boolean) |
+| `public.gb_migration_rollback_versions` | `surface`, `record_key`, `baseline_digest`, and `current_digest` (text) |
+
+Publish one complete header per surface only after the version rows are ready.
+Use a stable opaque SHA-256 key shared by both sides, plus lowercase SHA-256
+versions for each side's baseline and current content. A null digest means the
+record was absent at that point. Include deletions. Publish no names, row
+values, or credentials.
+
+Refresh reports unknown coverage if either ledger is unavailable, incomplete,
+inconsistent, or more than five minutes old. The review returns aggregate
+counts only. Refresh again if another observation arrives before confirmation.
