@@ -8,6 +8,7 @@
 (function (window) {
   if (window.GBPhotosLightbox) return;
   var state = { path: "", name: "", url: "", fit: "cover", position: "center", temp: false, trigger: null };
+  var previewRequest = 0;
 
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
@@ -40,33 +41,39 @@
     var lightbox = el("photosLightbox");
     var img = el("photosLbImg");
     if (!lightbox || !img) return;
+    var request = ++previewRequest;
+    state.url = "";
+    img.removeAttribute("src");
     state.path = context.path || "";
     state.name = context.name || state.path;
     state.trigger = context.trigger || document.activeElement;
     state.fit = "cover";
     state.position = "center";
     state.temp = false;
+    lightbox.style.display = "flex";
+    lightbox.setAttribute("aria-hidden", "false");
+    var closeBtn = el("photosLbClose");
+    if (closeBtn) closeBtn.focus();
     setStatus(t("photos-lb-preview-hint",
       "Preview only. The desktop stays unchanged until you choose Set as background."));
     try {
       var url = window.GBPhotos && window.GBPhotos.blobUrlFor
         ? await window.GBPhotos.blobUrlFor(state.path, state.name)
         : "";
+      if (request !== previewRequest || !lightbox.isConnected) return;
       if (!url) throw new Error("no-url");
       state.url = url;
       img.src = url;
       img.alt = state.name;
       applyPreview();
-      lightbox.style.display = "flex";
-      lightbox.setAttribute("aria-hidden", "false");
-      var closeBtn = el("photosLbClose");
-      if (closeBtn) closeBtn.focus();
     } catch (err) {
+      if (request !== previewRequest || !lightbox.isConnected) return;
       setStatus(t("photos-load-failed", "This image could not be loaded from Drive."), true);
     }
   }
 
   function close() {
+    previewRequest += 1;
     var lightbox = el("photosLightbox");
     var img = el("photosLbImg");
     var trigger = state.trigger;

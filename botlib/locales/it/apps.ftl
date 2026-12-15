@@ -117,6 +117,7 @@ app-recycle-desc = Ripristina o elimina definitivamente i file spazzati dall'uni
 
 # Timer modes (#2542)
 timer-mode-focus = Focus
+timer-mode-paused = { $mode } · In pausa
 timer-mode-short-break = Break breve
 timer-mode-long-break = Breccia lunga
 timer-mode-custom = Personalizzato

@@ -115,6 +115,7 @@ app-recycle-desc = Restaura o elimina definitivamente archivos de la papelera de
 
 # Timer modes (#2542)
 timer-mode-focus = Enfoque
+timer-mode-paused = { $mode } · En pausa
 timer-mode-short-break = Descanso corto
 timer-mode-long-break = Descanso largo
 timer-mode-custom = Personalizado

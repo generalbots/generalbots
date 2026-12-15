@@ -146,7 +146,10 @@
   }
   function updateChrome() {
     var labelEl = document.getElementById("timerLabel");
-    if (labelEl) labelEl.textContent = getCurrentModeLabel();
+    var paused = !running && remaining > 0 && remaining < totalSeconds;
+    if (labelEl) labelEl.textContent = paused
+      ? t("timer-mode-paused", "{mode} · Paused", { mode: getCurrentModeLabel() })
+      : getCurrentModeLabel();
     var phase = document.getElementById("timerPhase");
     if (phase) {
       phase.textContent = transition
@@ -169,7 +172,6 @@
       });
     }
     var startBtn = document.getElementById("timerStart"), pauseBtn = document.getElementById("timerPause"), resumeBtn = document.getElementById("timerResume");
-    var paused = !running && remaining > 0 && remaining < totalSeconds;
     if (startBtn) startBtn.hidden = running || paused;
     if (pauseBtn) pauseBtn.hidden = !running;
     if (resumeBtn) resumeBtn.hidden = !paused;
@@ -223,16 +225,24 @@
     var mins = parseInt(min, 10) || 25;
     if (mins === currentModeMin && currentModeType === "fixed") return true;
     // Tapping another mode keeps a running session until an explicit switch.
-    if ((running || (remaining > 0 && remaining < totalSeconds)) && mins !== currentModeMin) {
+    if (running || (remaining > 0 && remaining < totalSeconds)) {
       pendingModeMin = mins;
       var prompt = document.getElementById("timerModePrompt");
       var text = document.getElementById("timerModePromptText");
+      var keep = document.getElementById("timerModeKeep");
+      if (keep) {
+        var key = running ? "timer-mode-keep" : "action-cancel";
+        keep.dataset.i18n = key;
+        keep.textContent = t(key, running ? "Keep running" : "Cancel");
+      }
       if (text) {
-        text.textContent = t("timer-mode-switch-question",
-          "Switch to {mode}? The current {current} session will keep running until you choose Switch.", {
-            mode: getLabelForMin(mins),
-            current: getLabelForMin(currentModeMin)
-          });
+        text.textContent = running
+          ? t("timer-mode-switch-question",
+            "Switch to {mode}? The current {current} session will keep running until you choose Switch.", {
+              mode: getLabelForMin(mins), current: getCurrentModeLabel()
+            })
+          : t("timer-mode-paused", "{mode} · Paused", { mode: getCurrentModeLabel() }) +
+            " → " + getLabelForMin(mins);
       }
       if (prompt) prompt.hidden = false;
       return false;

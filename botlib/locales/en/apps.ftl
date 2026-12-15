@@ -117,6 +117,7 @@ app-recycle-desc = Restore or permanently delete trashed files from Drive.
 
 # Timer modes (#2542)
 timer-mode-focus = Focus
+timer-mode-paused = { $mode } · Paused
 timer-mode-short-break = Short Break
 timer-mode-long-break = Long Break
 timer-mode-custom = Custom

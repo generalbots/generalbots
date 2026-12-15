@@ -117,6 +117,7 @@ app-recycle-desc = Gelöschte Dateien aus Drive wiederherstellen oder endgültig
 
 # Timer modes (#2542)
 timer-mode-focus = Fokus
+timer-mode-paused = { $mode } · Pausiert
 timer-mode-short-break = Kurze Pause
 timer-mode-long-break = Lange Pause
 timer-mode-custom = Benutzerdefiniert

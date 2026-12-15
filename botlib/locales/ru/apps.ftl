@@ -117,6 +117,7 @@ app-recycle-desc = Возвращать или постоянно удалять
 
 # Timer modes (#2542)
 timer-mode-focus = Сфокусировать
+timer-mode-paused = { $mode } · Пауза
 timer-mode-short-break = Короткий перерыв
 timer-mode-long-break = Долгий перерыв
 timer-mode-custom = Свой вариант

@@ -117,6 +117,7 @@ app-recycle-desc = Drive で削除したファイルを復元または完全削�
 
 # Timer modes (#2542)
 timer-mode-focus = 集中
+timer-mode-paused = { $mode } · 一時停止中
 timer-mode-short-break = 短い休憩
 timer-mode-long-break = 長い休憩
 timer-mode-custom = カスタム

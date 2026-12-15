@@ -117,6 +117,7 @@ app-recycle-desc = Drive에서 삭제한 파일을 복원하거나 영구 삭제
 
 # Timer modes (#2542)
 timer-mode-focus = 집중
+timer-mode-paused = { $mode } · 일시정지
 timer-mode-short-break = 짧은 휴식
 timer-mode-long-break = 긴 휴식
 timer-mode-custom = 사용자 지정

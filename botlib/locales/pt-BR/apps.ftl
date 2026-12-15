@@ -115,6 +115,7 @@ app-recycle-desc = Restaure ou exclua permanentemente arquivos da lixeira do Dri
 
 # Timer modes (#2542)
 timer-mode-focus = Foco
+timer-mode-paused = { $mode } · Pausado
 timer-mode-short-break = Pausa curta
 timer-mode-long-break = Pausa longa
 timer-mode-custom = Personalizado

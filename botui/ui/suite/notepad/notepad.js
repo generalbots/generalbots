@@ -350,15 +350,17 @@ window.GBNotepad = window.GBNotepad || {};
       if (rewriter) rewriter.reset();
     }
 
+    var displayedNote = "";
     function persistCaret() {
       if (scopeGuard()) return;
-      var note = current();
+      var note = displayedNote;
       if (!note) return;
       var map = loadCarets();
       try {
         map[note] = {
           start: typeof ta.selectionStart === "number" ? ta.selectionStart : 0,
           end: typeof ta.selectionEnd === "number" ? ta.selectionEnd : 0,
+          direction: ta.selectionDirection || "none",
           scrollTop: typeof ta.scrollTop === "number" ? ta.scrollTop : 0,
         };
         saveCarets(map);
@@ -374,7 +376,7 @@ window.GBNotepad = window.GBNotepad || {};
       start = Math.max(0, Math.min(length, start));
       end = Math.max(0, Math.min(length, end));
       try {
-        if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(start, end);
+        if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(start, end, saved && saved.direction || "none");
       } catch (e) { logError(e, "notepad-caret"); }
       if (saved && typeof saved.scrollTop === "number") ta.scrollTop = saved.scrollTop;
     }
@@ -400,7 +402,8 @@ window.GBNotepad = window.GBNotepad || {};
         sel.appendChild(o);
       });
       if (keep && Object.prototype.hasOwnProperty.call(list, keep)) sel.value = keep;
-      ta.value = list[sel.value] || "";
+      displayedNote = sel.value;
+      ta.value = list[displayedNote] || "";
       restoreCaret(sel.value);
     }
 
@@ -452,10 +455,11 @@ window.GBNotepad = window.GBNotepad || {};
     ta.addEventListener("blur", persistCaret);
 
     sel.addEventListener("change", function () {
-      resetFinder();
       persistCaret();
+      resetFinder();
       delete ta.dataset.gbDelta;
-      ta.value = loadIndex()[current()] || "";
+      displayedNote = current();
+      ta.value = loadIndex()[displayedNote] || "";
       restoreCaret(current());
       try { localStorage.setItem(lastKey(), sel.value); } catch (e) { logError(e, "notepad-last"); }
       focusEditor();

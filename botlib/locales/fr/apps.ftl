@@ -117,6 +117,7 @@ app-recycle-desc = Restaurez ou supprimez définitivement les fichiers mis à la
 
 # Timer modes (#2542)
 timer-mode-focus = Concentration
+timer-mode-paused = { $mode } · En pause
 timer-mode-short-break = Pause courte
 timer-mode-long-break = Pause longue
 timer-mode-custom = Personnalisé

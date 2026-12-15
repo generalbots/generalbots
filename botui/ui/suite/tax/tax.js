@@ -185,7 +185,7 @@ function renderCteTable(data) {
       getStatusBadge(c.status)]));
 }
 
-function updateStats() {
+function updateStats(nfeAvailable, nfseAvailable, cteAvailable) {
   const nfeHoje = state.nfe.filter(n => {
     if (!n.data_emissao) return false;
     const d = new Date(n.data_emissao);
@@ -197,36 +197,57 @@ function updateStats() {
   const nfsePendentes = state.nfse.filter(n => n.status === 'pendente' || n.status === 'aguardando').length;
   const erros = [...state.nfe, ...state.nfse, ...state.cte].filter(n => n.status === 'rejeitada' || n.status === 'erro').length;
 
-  document.getElementById('statNfeHoje').textContent = nfeHoje;
-  document.getElementById('statValorTotal').textContent = formatCurrency(valorTotal);
-  document.getElementById('statNfsePendentes').textContent = nfsePendentes;
-  document.getElementById('statErros').textContent = erros;
+  const unavailable = t('status-unavailable', 'Unavailable');
+  document.getElementById('statNfeHoje').textContent = nfeAvailable ? nfeHoje : unavailable;
+  document.getElementById('statValorTotal').textContent = nfeAvailable ? formatCurrency(valorTotal) : unavailable;
+  document.getElementById('statNfsePendentes').textContent = nfseAvailable ? nfsePendentes : unavailable;
+  document.getElementById('statErros').textContent = nfeAvailable && nfseAvailable && cteAvailable ? erros : unavailable;
 }
 
-async function fetchData(endpoint, stateKey) {
+async function fetchData(endpoint) {
   try {
     const resp = await fetch(`${API_BASE}/${endpoint}`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    state[stateKey] = Array.isArray(data) ? data : (data.items || data.data || []);
-    return state[stateKey];
+    const rows = Array.isArray(data) ? data : data && (data.items || data.data);
+    return Array.isArray(rows) ? rows : null;
   } catch (err) {
     console.error(`Erro ao carregar ${endpoint}:`, err);
-    state[stateKey] = [];
-    return [];
+    return null;
   }
 }
 
+let invoiceLoad = 0;
 async function loadAll() {
+  const request = ++invoiceLoad;
   const [nfe, nfse, cte] = await Promise.all([
-    fetchData('nfe', 'nfe'),
-    fetchData('nfse', 'nfse'),
-    fetchData('cte', 'cte')
+    fetchData('nfe'),
+    fetchData('nfse'),
+    fetchData('cte')
   ]);
-  renderNfeTable(nfe);
-  renderNfseTable(nfse);
-  renderCteTable(cte);
-  updateStats();
+  if (request !== invoiceLoad) return;
+  for (const [key, rows, render] of [
+    ['nfe', nfe, renderNfeTable], ['nfse', nfse, renderNfseTable], ['cte', cte, renderCteTable]
+  ]) {
+    if (rows !== null) {
+      state[key] = rows;
+      render(rows);
+      continue;
+    }
+    const container = document.getElementById(key + 'TableContainer');
+    if (!container) continue;
+    const notice = document.createElement('p');
+    notice.setAttribute('role', 'status');
+    notice.setAttribute('aria-live', 'polite');
+    notice.textContent = t('app-service-unavailable', 'Service unavailable');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-secondary';
+    retry.textContent = t('action-retry', 'Retry');
+    retry.addEventListener('click', loadAll, { once: true });
+    container.replaceChildren(notice, retry);
+  }
+  updateStats(nfe !== null, nfse !== null, cte !== null);
 }
 
 function setSpedStatus(node, text, state) {

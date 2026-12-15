@@ -117,6 +117,7 @@ app-recycle-desc = 从 Drive 恢复或永久删除已删除的文件。
 
 # Timer modes (#2542)
 timer-mode-focus = 专注
+timer-mode-paused = { $mode } · 已暂停
 timer-mode-short-break = 短休息
 timer-mode-long-break = 长休息
 timer-mode-custom = 自定义
