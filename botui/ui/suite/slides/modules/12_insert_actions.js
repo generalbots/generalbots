@@ -66,10 +66,9 @@ SlidesInsertHub.supportedVideo = function (src) {
   return /\.(mp4|m4v|webm|mov|ogv)(?:[?#].*)?$/i.test(String(src || "").trim());
 };
 
-// Insert stays disabled until the *current* choice resolves: a typed Drive
-// path only counts once it produced a link, and a video link only once its
-// extension is playable. This keeps a slow/failed A from being submitted
-// while B is being chosen.
+// Insert stays disabled until the *current* choice has a value; a Drive path
+// is resolved at commit, a video link only once its extension is playable.
+// This keeps a slow/failed A from being submitted while B is being chosen.
 SlidesInsertHub.isSelectionReady = function (item) {
   if (!item) return false;
   var source = this.activeSource(item);
@@ -79,7 +78,9 @@ SlidesInsertHub.isSelectionReady = function (item) {
     if (!src) return false;
     return item.kind === "video" ? this.supportedVideo(src) : true;
   }
-  if (source === "drive") return this.stagedSrc(item) !== "";
+  if (source === "drive") {
+    return this.optionValue("drivePath").trim() !== "" || this.stagedSrc(item) !== "";
+  }
   if (source === "file") return this.stagedSrc(item) !== "";
   return true;
 };
@@ -95,77 +96,8 @@ SlidesInsertHub.resetMedia = function () {
   this.optionCache = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
-  this.cancelDriveResolve();
   if (this.preview) this.preview.textContent = "";
   if (this.insertBtn) this.insertBtn.disabled = true;
-};
-
-SlidesInsertHub.cancelDriveResolve = function () {
-  if (this._driveTimer && typeof window.clearTimeout === "function") {
-    window.clearTimeout(this._driveTimer);
-  }
-  this._driveTimer = null;
-};
-
-// A source switch starts from nothing: the previous picture, preview and
-// resolved link are all dropped before the new choice is resolved.
-SlidesInsertHub.beginDrivePick = function (item, path) {
-  this.mediaSourceChoice = "drive";
-  this.mediaGeneration += 1;
-  this.optionCache = null;
-  this.clearOtherSources("drive");
-  if (this.preview) this.preview.textContent = "";
-  if (this.insertBtn) this.insertBtn.disabled = true;
-  this.renderPreview(item);
-  this.syncInsertState(item);
-  return this.scheduleDriveResolve(item, path);
-};
-
-SlidesInsertHub.scheduleDriveResolve = function (item, path) {
-  var self = this;
-  var generation = this.mediaGeneration;
-  var wanted = String(path || "").trim();
-  this.cancelDriveResolve();
-  if (!wanted) {
-    this.setStatus(siT("slides-insert-drive-required", "Choose a file from Drive."));
-    return Promise.resolve("");
-  }
-  var run = function () {
-    self._driveTimer = null;
-    if (generation !== self.mediaGeneration || !self.dialog) return Promise.resolve("");
-    return self.pickDriveItem(item, wanted, generation);
-  };
-  if (typeof window.setTimeout !== "function") return Promise.resolve(run());
-  return new Promise(function (resolve) {
-    self._driveTimer = window.setTimeout(function () {
-      Promise.resolve(run()).then(resolve, resolve);
-    }, 300);
-  });
-};
-
-// Resolves the Drive item the person chose and stages that item only. A failed
-// or late resolution never leaves a previous picture staged.
-SlidesInsertHub.pickDriveItem = function (item, path, generation) {
-  var self = this;
-  var wanted = String(path || "").trim();
-  return SlidesInsertPlace.resolveDrive(wanted).then(function (url) {
-    if (generation !== self.mediaGeneration || !self.dialog || self.selectedId !== item.id) return "";
-    if (!url) throw new Error(siT("slides-insert-drive-link-failed", "Could not create a Drive link for this file."));
-    self.optionCache = { source: "drive", src: url };
-    var field = self.options.querySelector('[data-si-name="drivePath"]');
-    if (field) field.value = wanted;
-    self.renderPreview(item);
-    self.syncInsertState(item);
-    self.setStatus(siT("slides-insert-drive-attached", "Drive file attached."));
-    return wanted;
-  }).catch(function () {
-    if (generation !== self.mediaGeneration || !self.dialog) return "";
-    self.optionCache = null;
-    self.renderPreview(item);
-    self.syncInsertState(item);
-    self.setStatus(siT("slides-insert-drive-link-failed", "Could not create a Drive link for this file."));
-    return "";
-  });
 };
 
 SlidesInsertHub.select = function (id) {

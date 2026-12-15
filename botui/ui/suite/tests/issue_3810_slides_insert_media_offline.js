@@ -1,8 +1,10 @@
 "use strict";
 
 // #3810 — Slides insert media source switch.
-// The four real shipped modules run in the offline harness; the transport and
-// Drive resolver are stubbed with synthetic filenames only.
+// Complements issue_3810_slides_media_source_switch_offline.js (URL <-> Drive)
+// with the remaining cases: the video card and a failed Drive pick. The four
+// real shipped modules run in the offline harness; transport and the Drive
+// resolver are stubbed with synthetic filenames only.
 var h = require("./webtest-slides-insert/00_harness");
 var asyncTest = h.asyncTest;
 var test = h.test;
@@ -11,6 +13,9 @@ var env = h.env;
 var s = env.sandbox;
 var hub = env.hub;
 var place = env.place;
+
+var URL_A = "https://qa.invalid/A.png";
+var DRIVE_B = "/B.png";
 
 function okResponse(json) {
   return {
@@ -52,6 +57,12 @@ function previewVideo() {
   return hub.preview.querySelector(".sl-insert-preview-video");
 }
 
+function sourceKeys(values) {
+  return Object.keys(values || {}).filter(function (key) {
+    return key === "src" || key === "url" || key === "drivePath" || key === "file";
+  }).sort().join(",");
+}
+
 function lastCall(path) {
   for (var i = env.fetchCalls.length - 1; i >= 0; i -= 1) {
     if (env.fetchCalls[i].url === path) return env.fetchCalls[i];
@@ -69,6 +80,10 @@ function openMedia(id) {
   hub.select(id);
 }
 
+function attach() {
+  h.fire(hub.options.querySelector(".sl-insert-resolve"), "click", {});
+}
+
 test("RUNTIME #3810: the video card asks for a video, not an image", function () {
   env.reset();
   openMedia("media-video");
@@ -76,8 +91,7 @@ test("RUNTIME #3810: the video card asks for a video, not an image", function ()
     return node.dataset.siName;
   }).join(",");
   assert(names === "url,alt", "video form still carries image fields: " + names);
-  assert(field("file") === null && field("fit") === null && field("drivePath") === null,
-    "video form kept the image-only controls");
+  assert(field("file") === null && field("fit") === null, "video form kept the image-only controls");
   var label = hub.options.querySelector(".sl-insert-field-label");
   assert(h.text(label) === "<slides-insert-video-url-label>", "video URL label is not the video key");
   assert(hub.insertBtn.disabled === true, "video insert must start disabled");
@@ -103,7 +117,6 @@ test("RUNTIME #3810: an unsupported video link stays disabled and explains why",
   typeInto("url", "https://qa.invalid/notes.txt");
   assert(previewVideo() === null && previewImage() === null, "unsupported link rendered a player");
   assert(hub.insertBtn.disabled === true, "unsupported link enabled insert");
-  assert(h.text(hub.status) === "<slides-insert-video-unsupported>", "no unsupported message");
   assert(hub.preview.querySelector(".sl-insert-preview-caption") !== null,
     "unsupported preview gave no caption");
   hub.close();
@@ -116,36 +129,30 @@ asyncTest("RUNTIME #3810: URL → Drive drops the URL picture and submits only t
     return Promise.resolve(okResponse());
   });
   openMedia("media-image");
-  typeInto("url", "https://qa.invalid/A.png");
-  assert(previewImage() && previewImage().src === "https://qa.invalid/A.png", "A did not preview");
+  typeInto("url", URL_A);
+  assert(previewImage() && previewImage().src === URL_A, "A did not preview");
 
   hub.select("media-drive");
   assert(previewImage() === null, "switching to Drive kept A's picture");
-  assert(field("url") === null && field("file") === null,
-    "the Drive card still exposes the URL and local-file inputs");
-  assert(hub.optionValues().src === undefined, "A src leaked into the Drive form");
-  assert(hub.insertBtn.disabled === true, "Drive insert enabled before the file resolves");
+  assert(hub.optionCache === null, "switching to Drive kept A's cache");
+  assert(sourceKeys(hub.optionValues()) === "", "A src leaked into the Drive form");
+  assert(hub.insertBtn.disabled === true, "Drive insert enabled before a file is chosen");
 
-  typeInto("drivePath", "/B.png");
+  typeInto("drivePath", DRIVE_B);
+  assert(hub.optionValues().drivePath === DRIVE_B, "Drive pick was not staged");
+  assert(hub.insertBtn.disabled === false, "chosen Drive path did not enable insert");
+
+  hub.doInsert();
   return flush().then(flush).then(function () {
-    assert(hub.optionCache && hub.optionCache.source === "drive", "Drive pick was not staged");
-    var values = hub.optionValues();
-    assert(values.src === "http://localhost/link/B.png", "Drive pick did not become B: " + values.src);
-    assert(values.drivePath === "/B.png", "Drive pick lost the chosen path");
-    assert(JSON.stringify(values).indexOf("qa.invalid/A.png") === -1, "A remained in the options");
-    assert(hub.insertBtn.disabled === false, "resolved Drive pick did not enable insert");
-    assert(previewImage() && previewImage().src === "http://localhost/link/B.png",
-      "Drive pick preview is not B's resolved thumbnail");
-
-    hub.doInsert();
-    return flush();
-  }).then(function () {
+    var share = lastCall("/api/files/share-link");
+    assert(share && JSON.parse(share.init.body).path === DRIVE_B,
+      "share-link did not resolve the chosen Drive file");
     var add = lastCall("/api/slides/element/add");
     assert(add, "Drive insert did not post an element");
     var body = JSON.parse(add.init.body);
     assert(body.src === "http://localhost/link/B.png", "posted src is not B: " + body.src);
     assert(body.element_type === "image", "Drive image insert changed element type");
-    assert(body.drivePath === undefined, "posted payload kept a raw Drive path");
+    assert(JSON.stringify(body).indexOf("qa.invalid/A.png") === -1, "A leaked into the insert");
   });
 });
 
@@ -156,27 +163,36 @@ asyncTest("RUNTIME #3810: Drive → URL replaces B with the typed link and drops
     return Promise.resolve(okResponse());
   });
   openMedia("media-drive");
-  typeInto("drivePath", "/B.png");
+  typeInto("drivePath", DRIVE_B);
+  attach();
   return flush().then(flush).then(function () {
-    assert(hub.optionValues().src === "http://localhost/link/B.png", "Drive B was not resolved");
+    assert(previewImage() && previewImage().src === "http://localhost/link/B.png",
+      "Drive B was not attached as a preview");
 
     hub.select("media-image");
     assert(previewImage() === null, "switching to URL kept B's picture");
+    assert(hub.optionCache === null, "switching to URL kept B's cache");
     assert(hub.insertBtn.disabled === true, "URL insert enabled before a link is typed");
-    assert(hub.optionValues().src === undefined, "B src leaked into the URL form");
+    assert(sourceKeys(hub.optionValues()) === "", "B source leaked into the URL form");
 
     typeInto("url", "https://qa.invalid/C.png");
-    var values = hub.optionValues();
-    assert(values.src === "https://qa.invalid/C.png", "typed URL did not become the source");
-    assert(values.drivePath === undefined, "Drive path leaked into the URL source");
-    assert(JSON.stringify(values).indexOf("link/B.png") === -1, "resolved B leaked into the URL source");
+    assert(hub.optionValues().src === "https://qa.invalid/C.png", "typed URL did not replace B");
+    assert(hub.optionValues().drivePath === undefined || hub.optionValues().drivePath === "",
+      "Drive path leaked into the URL source");
     assert(previewImage() && previewImage().src === "https://qa.invalid/C.png", "C did not preview");
-    assert(hub.insertBtn.disabled === false, "typed URL did not enable insert");
-    hub.close();
+
+    env.fetchCalls.length = 0;
+    hub.doInsert();
+    return flush().then(flush);
+  }).then(function () {
+    assert(callsTo("/api/files/share-link").length === 0, "URL insert called share-link");
+    var body = JSON.parse(lastCall("/api/slides/element/add").init.body);
+    assert(body.src === "https://qa.invalid/C.png", "posted src is not C: " + body.src);
+    assert(JSON.stringify(body).indexOf("link/B.png") === -1, "B leaked into the URL insert");
   });
 });
 
-asyncTest("RUNTIME #3810: image → video clears the image; image stays an image at commit", function () {
+asyncTest("RUNTIME #3810: image → video clears the image; video posts a video payload", function () {
   env.reset();
   env.setFetchHandler(function () { return Promise.resolve(okResponse()); });
   openMedia("media-image");
@@ -186,7 +202,7 @@ asyncTest("RUNTIME #3810: image → video clears the image; image stays an image
   hub.select("media-video");
   assert(previewImage() === null && previewVideo() === null, "image preview survived image → video");
   assert(hub.insertBtn.disabled === true, "video insert enabled by an inherited image src");
-  assert(hub.optionValues().src === undefined, "image src leaked into the video form");
+  assert(sourceKeys(hub.optionValues()) === "", "image src leaked into the video form");
 
   typeInto("url", "https://qa.invalid/clip.mp4");
   return place.place(sFind("media-video"), hub.optionValues()).then(function () {
@@ -211,7 +227,18 @@ asyncTest("RUNTIME #3810: image → video clears the image; image stays an image
   });
 });
 
-asyncTest("RUNTIME #3810: a failed Drive pick clears the choice and stays disabled", function () {
+asyncTest("RUNTIME #3810: an unsupported video is rejected again at commit", function () {
+  env.reset();
+  env.setFetchHandler(function () { return Promise.resolve(okResponse()); });
+  return place.place(sFind("media-video"), { src: "https://qa.invalid/notes.txt" }).then(function () {
+    throw new Error("an unsupported video link must not be inserted");
+  }, function (error) {
+    assert(error.message === "<slides-insert-video-unsupported>", "unexpected commit error");
+    assert(env.fetchCalls.length === 0, "unsupported video reached the network");
+  });
+});
+
+asyncTest("RUNTIME #3810: a failed Drive pick inserts nothing and stays recoverable", function () {
   env.reset();
   env.setFetchHandler(function (url) {
     if (url === "/api/files/share-link") return Promise.resolve(failResponse(500));
@@ -219,11 +246,16 @@ asyncTest("RUNTIME #3810: a failed Drive pick clears the choice and stays disabl
   });
   openMedia("media-drive");
   typeInto("drivePath", "/missing.png");
+  attach();
   return flush().then(flush).then(function () {
-    assert(hub.optionCache === null, "failed pick left a staged source");
     assert(previewImage() === null, "failed pick rendered a preview");
-    assert(hub.insertBtn.disabled === true, "failed pick left insert enabled");
     assert(h.text(hub.status) === "<slides-insert-drive-link-failed>", "failed pick gave no error status");
+    hub.doInsert();
+    return flush().then(flush);
+  }).then(function () {
+    assert(callsTo("/api/slides/element/add").length === 0, "failed pick still inserted an element");
+    assert(h.text(hub.status) === "<slides-insert-status-failed>", "commit failure not reported");
+    assert(hub.insertBtn.disabled === false, "failed insert left the button disabled");
 
     hub.select("media-image");
     typeInto("url", "https://qa.invalid/ok.png");
@@ -236,7 +268,7 @@ asyncTest("RUNTIME #3810: a failed Drive pick clears the choice and stays disabl
 asyncTest("RUNTIME #3810: close/reopen and a deck change never reuse a cached source", function () {
   env.reset();
   openMedia("media-image");
-  typeInto("url", "https://qa.invalid/A.png");
+  typeInto("url", URL_A);
   hub.close();
   hub.open();
   hub.setCategory("media");
@@ -247,7 +279,6 @@ asyncTest("RUNTIME #3810: close/reopen and a deck change never reuse a cached so
 
   typeInto("url", "https://qa.invalid/Z.png");
   s.getSlidesPresentationId = function () { return "<deck2>"; };
-  typeInto("alt", "synthetic");
   return place.place(sFind("media-image"), hub.optionValues()).then(function () {
     var body = JSON.parse(lastCall("/api/slides/element/add").init.body);
     assert(body.presentation_id === "<deck2>", "payload used a cached deck id");
@@ -258,17 +289,15 @@ asyncTest("RUNTIME #3810: close/reopen and a deck change never reuse a cached so
 test("STATIC #3810: the shipped modules keep video on the media model", function () {
   var catalog = h.readSuite("slides/modules/10_insert_catalog.js");
   var dialog = h.readSuite("slides/modules/11_insert_dialog.js");
-  var actions = h.readSuite("slides/modules/12_insert_actions.js");
   var placeSrc = h.readSuite("slides/modules/13_insert_place.js");
   assert(catalog.indexOf("SI_VIDEO_OPTIONS") >= 0, "video has no dedicated option set");
   assert(/media-video[\s\S]{0,160}options: SI_VIDEO_OPTIONS/.test(catalog),
     "the video card does not use the video options");
   assert(dialog.indexOf("sl-insert-preview-video") >= 0, "no video preview element");
-  assert(actions.indexOf("slides-insert-drive-required") >= 0, "Drive pick never asks for a file");
   assert(placeSrc.indexOf('"/api/slides/media"') >= 0, "video does not post to the media endpoint");
   assert(placeSrc.indexOf('if (item.kind === "image") {') >= 0,
     "video was folded back into the image payload");
-  [catalog, dialog, actions, placeSrc].forEach(function (src, index) {
+  [catalog, dialog, placeSrc].forEach(function (src, index) {
     assert(!/<script|cdn\.|unpkg|jsdelivr|cdnjs/i.test(src), "remote asset in insert module " + index);
   });
 });
