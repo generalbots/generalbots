@@ -114,8 +114,14 @@ python3 scripts/uat/assistant_visual/compare.py \
 
 The comparison exits nonzero for a missing capture or baseline, a failed
 assertion, any changed pixel, or a missing negative control. Publish the entire
-report directory on both success and failure in the CI job that supplies the
-synthetic deployment. It contains a per-case and per-app JSON report and
+report directory on both success and failure. The **Assistant visual comparison**
+workflow accepts two run IDs from this repository. The reference run must
+contain the independently approved `assistant-visual-reviewed` artifact with
+the case directories and optional reviewed `exceptions.json`. The capture run
+must contain `assistant-visual-captures` with the synthetic case directories
+and `inventory.json`. Dispatching this workflow compares those artifacts and
+publishes `assistant-visual-report`, including captured errors if comparison
+fails. It contains a per-case and per-app JSON report and
 expected, actual and amplified pixel-difference images for failed regions when
 both inputs exist. Retain the tested revision and runner identity with the
 artifact. Review Assistant and matching app roles at equal available content
