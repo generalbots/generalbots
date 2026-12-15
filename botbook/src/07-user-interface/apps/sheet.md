@@ -164,6 +164,8 @@ The toolbar's **Advanced charts** button opens a local-only type picker with a l
 
 > **An AI answer belongs to the workbook and range that asked for it.** Opening the AI assistant captures the workbook id, worksheet id/index and the selected A1 range; submitting refreshes the cells from the live grid (including unsaved edits) and sends `sheet_id`, `selection` and `active_cell`. If another workbook was opened under the dialog, the request is refused with a close-and-reopen message instead of asking the model about the wrong sheet (`botui/ui/suite/sheet/sheet-inline/01c_ai_request.js`).
 
+> **An AI proposal is previewed, never applied on arrival.** When the answer carries an allowlisted typed action (`sheet.cell.set`, `sheet.formula.set`, `sheet.range.set` or `sheet.cells.set` with values), the result surface shows the bound cell or range as `old → new` with **Apply**, **Discard** and **Undo** controls and writes nothing until Apply. Apply routes each cell through the normal `SheetAPI.updateCell` path and the workbook undo stack; a cell that changed while the preview waited disables Apply and offers **Refresh proposal**. A text-only answer, malformed envelope or unsupported action never writes. The AI answer is excluded from the generic sheet-mutation reload, so receiving it neither reloads the workbook nor discards unsaved cells (`botui/ui/suite/sheet/sheet-inline/01_sidebar_a.js`).
+
 ---
 
 ## Keyboard Shortcuts
