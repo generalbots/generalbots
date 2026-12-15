@@ -55,8 +55,36 @@ GNodeProto.removeEventListener = function (type, handler) {
   var at = list.indexOf(handler);
   if (at >= 0) list.splice(at, 1);
 };
+/* `.message-actions` is `visibility: hidden` unless the message is hovered,
+   focus-within or explicitly revealed. A hidden button cannot take focus, so
+   model that refusal instead of accepting every `focus()` call. */
+function actionOwner(el) {
+  var node = el;
+  while (node && !(node.classList && node.classList.contains("message"))) node = node.parentNode;
+  if (!node) return null;
+  var bar = node.querySelector(".message-actions");
+  return bar && (bar === el || bar.contains(el)) ? node : null;
+}
 GNodeProto.focus = function () {
-  if (this.ownerDocument) this.ownerDocument.activeElement = this;
+  var doc = this.ownerDocument;
+  if (!doc) return;
+  var message = actionOwner(this);
+  if (message) {
+    var active = doc.activeElement;
+    var revealed = message.classList.contains("gb-actions-open") ||
+      (active && active !== doc.body && message.contains(active));
+    if (!revealed) return; // visibility:hidden refuses focus
+  }
+  doc.activeElement = this;
+};
+GNodeProto.blur = function () {
+  var doc = this.ownerDocument;
+  if (!doc || doc.activeElement !== this) return;
+  doc.activeElement = doc.body;
+  var handler = this;
+  ((this._listeners && this._listeners.blur) || []).slice().forEach(function (fn) {
+    fn({ type: "blur", target: handler });
+  });
 };
 GNodeProto.click = function () {
   var event = {
@@ -244,6 +272,12 @@ function actionButtons(view, message) {
 function copyButton(message) {
   return message.querySelector(".message-action-copy");
 }
+/* Keyboard users leave the message bubble before reaching its action bar, so
+   focusing the bubble first is what makes the hidden bar visible. */
+function focusAction(message, button) {
+  message.focus();
+  button.focus();
+}
 
 (async function () {
   await test("each streaming chunk keeps the same action bar and Copy button", function () {
@@ -254,7 +288,7 @@ function copyButton(message) {
     var copy = copyButton(message);
     assert(bar && copy, "action bar and Copy button are mounted");
     assert(actionButtons(view, message).length === 6, "six actions available");
-    copy.focus();
+    focusAction(message, copy);
     assert(view.document.activeElement === copy, "Copy button starts focused");
 
     view.update("Resumo.\n\nPrazo: 12 dias.");
@@ -277,7 +311,7 @@ function copyButton(message) {
     var view = buildView();
     var message = view.startStreaming("Resumo.");
     var copy = copyButton(message);
-    copy.focus();
+    focusAction(message, copy);
     var full = "Resumo.\n\nPrazo: 12 dias.";
     view.update(full);
     assert(view.sandbox.ChatState.currentStreamingContent === full, "stream is accumulated");
@@ -305,7 +339,7 @@ function copyButton(message) {
     var view = buildView();
     var message = view.startStreaming("Resumo.");
     var copy = copyButton(message);
-    copy.focus();
+    focusAction(message, copy);
     view.update("Resumo.\n\nPrazo: 12 dias.");
     assert(view.document.activeElement === copy, "Copy is focused before completion");
 
@@ -318,13 +352,21 @@ function copyButton(message) {
     assert(view.document.activeElement === finalCopy, "focus follows the Copy action, not body");
     assert(view.document.activeElement.tagName === "BUTTON", "focus is still on a button");
     assert(finalCopy.isConnected, "settled Copy button is focusable");
+    var settledMessage = finalCopy.parentNode;
+    while (settledMessage && !(settledMessage.classList && settledMessage.classList.contains("message"))) {
+      settledMessage = settledMessage.parentNode;
+    }
+    assert(settledMessage && settledMessage.classList.contains("message"), "Copy lives in a settled message bubble");
+    finalCopy.blur();
+    assert(!settledMessage.classList.contains("gb-actions-open"),
+      "action bar returns to hidden-by-default after focus leaves");
   });
 
   await test("completion keeps a different focused action instead of resetting to Copy", function () {
     var view = buildView();
     var message = view.startStreaming("Resumo.");
     var edit = message.querySelector(".message-action-edit");
-    edit.focus();
+    focusAction(message, edit);
     view.update("Resumo.\n\nPrazo: 12 dias.");
 
     view.sandbox.processMessage({ content: "", is_complete: true });
@@ -332,6 +374,22 @@ function copyButton(message) {
     assert(settledEdit.length === 1, "settled message has one Edit action");
     assert(view.document.activeElement === settledEdit[0],
       "focus follows the Edit action the user chose");
+    assert(view.document.activeElement !== view.document.querySelector(".message-action-copy"),
+      "focus does not fall back to Copy");
+  });
+
+  await test("completion preserves Regenerate when that was the focused action", function () {
+    var view = buildView();
+    var message = view.startStreaming("Resumo.");
+    var regenerate = message.querySelector(".message-action-regenerate");
+    assert(regenerate, "streaming message has a Regenerate action");
+    focusAction(message, regenerate);
+    view.update("Resumo.\n\nPrazo: 12 dias.");
+
+    view.sandbox.processMessage({ content: "", is_complete: true });
+    var settled = view.document.querySelectorAll(".message-action-regenerate");
+    assert(settled.length === 1, "settled message has one Regenerate action");
+    assert(view.document.activeElement === settled[0], "focus follows Regenerate");
   });
 
   await test("completion does not steal focus from outside the streaming message", function () {

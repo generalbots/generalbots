@@ -198,18 +198,54 @@ function gbChatFocusedAction() {
   return { action: action };
 }
 
+function gbChatActionOwner(button) {
+  var host = button && button.parentNode;
+  while (host && !(host.classList && host.classList.contains("message"))) host = host.parentNode;
+  return host || null;
+}
+
+/* The action bar is hidden by default (`visibility: hidden`) until the message
+   is hovered or focus-within. A hidden button cannot take focus, so reveal the
+   bar for the duration of the focus move and let `:focus-within` keep it
+   visible afterwards. Returns true only when focus really landed on the
+   button — never assume `focus()` worked. */
+function gbChatFocusAction(button) {
+  var host = gbChatActionOwner(button);
+  if (!host) return false;
+  if (host.classList) host.classList.add("gb-actions-open");
+  try {
+    button.focus({ preventScroll: true });
+  } catch (e) {
+    try { button.focus(); } catch (inner) { /* focus is best effort */ }
+  }
+  if (document.activeElement !== button && typeof host.focus === "function") {
+    try { host.focus({ preventScroll: true }); } catch (e) { /* focus is best effort */ }
+    // Focusing the bubble makes it :focus-within, which also reveals the bar.
+    try { button.focus({ preventScroll: true }); } catch (e) { /* focus is best effort */ }
+  }
+  if (document.activeElement !== button) {
+    if (host.classList) host.classList.remove("gb-actions-open");
+    return false;
+  }
+  if (host.classList && typeof button.addEventListener === "function") {
+    var clearReveal = function () {
+      if (typeof button.removeEventListener === "function") {
+        button.removeEventListener("blur", clearReveal);
+      }
+      host.classList.remove("gb-actions-open");
+    };
+    button.addEventListener("blur", clearReveal);
+  }
+  return true;
+}
+
 function gbChatRestoreActionFocus(token) {
   if (!token || !token.action) return false;
   var buttons = document.querySelectorAll(".message-action-" + token.action);
   for (var i = buttons.length - 1; i >= 0; i--) {
     var button = buttons[i];
     if (!button || button.disabled || typeof button.focus !== "function") continue;
-    try {
-      button.focus({ preventScroll: true });
-    } catch (e) {
-      button.focus();
-    }
-    return true;
+    if (gbChatFocusAction(button)) return true;
   }
   return false;
 }

@@ -257,6 +257,7 @@
 }
 .message:hover .message-actions,
 .message:focus-within .message-actions,
+.message.gb-actions-open .message-actions,
 .message .message-actions:focus-within {
   opacity: 1;
   visibility: visible;
