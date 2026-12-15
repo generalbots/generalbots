@@ -311,7 +311,6 @@ docs-sign-in = Iniciar sesión
 docs-load-failed = No se pudieron cargar tus documentos.
 docs-retry = Reintentar
 docs-open-failed = No se pudo abrir el documento.
-docs-table-header-numbered = Encabezado { $number }
 docs-reference-numbered = Referencia { $number }
 docs-no-references-yet = Aún no hay referencias — añade una abajo y luego inserta una cita.
 docs-presenting = Presentando
@@ -1011,6 +1010,7 @@ slides-deck-prompt-refused = El refinamiento fue rechazado. Prueba otra instrucc
 slides-deck-read-retry = No se pudo leer la presentación. Tu presentación actual no cambió; inténtalo de nuevo.
 slides-deck-open-from-drive-retry = No se pudo abrir el archivo desde Drive. Tu presentación actual no cambió; inténtalo de nuevo.
 slides-deck-rename-retry = No se pudo cambiar el nombre de la presentación. Tus cambios se conservaron; inténtalo de nuevo.
+slides-save-not-persisted = No guardado — esta presentación aún no tiene copia en el servidor. Tus cambios se conservan; inténtalo de nuevo.
 
 # #3362 — audit fixes
 project-load-failed = No se pudo cargar el proyecto seleccionado.
@@ -1271,3 +1271,9 @@ project-analysis-late-finish = Fin tardío
 project-analysis-total-float = Holgura total
 project-analysis-free-float = Holgura libre
 project-analysis-elapsed-span = Duración total
+open-chat = Abrir el chat
+preview-recent-title = Vistas previas recientes
+entity-chat-suggestions-loading = Preparando sugerencias…
+entity-chat-suggestions-unavailable = Sugerencias no disponibles: usa Abrir el chat o escribe tu propia pregunta.
+entity-chat-suggestions-ready = Sugerencias
+mail-inline-completion = Sugerir siguientes palabras

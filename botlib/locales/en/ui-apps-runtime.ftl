@@ -311,7 +311,6 @@ docs-sign-in = Sign in
 docs-load-failed = We couldn't load your documents.
 docs-retry = Try again
 docs-open-failed = Could not open the document.
-docs-table-header-numbered = Header { $number }
 docs-reference-numbered = Reference { $number }
 docs-no-references-yet = No references yet — add one below, then insert a citation.
 docs-presenting = Presenting
@@ -1018,6 +1017,7 @@ slides-deck-prompt-refused = The refinement was refused. Try a different instruc
 slides-deck-read-retry = Could not read the presentation. Your current deck was not changed — try again.
 slides-deck-open-from-drive-retry = Could not open the file from Drive. Your current deck was not changed — try again.
 slides-deck-rename-retry = Could not rename the presentation. Your edits were kept — try again.
+slides-save-not-persisted = Not saved — this presentation has no server copy yet. Your edits are kept; try again.
 
 # #3362 — audit fixes
 project-load-failed = Could not load the selected project.
@@ -1278,3 +1278,9 @@ project-analysis-late-finish = Late finish
 project-analysis-total-float = Total float
 project-analysis-free-float = Free float
 project-analysis-elapsed-span = Elapsed span
+open-chat = Open Chat
+preview-recent-title = Recent previews
+entity-chat-suggestions-loading = Preparing suggestions…
+entity-chat-suggestions-unavailable = Suggestions unavailable — use Open Chat or write your own question.
+entity-chat-suggestions-ready = Suggestions
+mail-inline-completion = Suggest next words

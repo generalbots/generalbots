@@ -60,7 +60,6 @@ docs-load-failed = Ihre Dokumente konnten nicht geladen werden.
 docs-retry = Erneut versuchen
 docs-open-failed = Das Dokument konnte nicht geöffnet werden.
 docs-references = Referenzen
-docs-table-header-numbered = Kopfzeile { $number }
 docs-reference-numbered = Referenz { $number }
 docs-no-references-yet = Noch keine Referenzen — füge unten eine hinzu und füge dann ein Zitat ein.
 docs-presenting = Präsentation
@@ -802,6 +801,7 @@ slides-deck-prompt-refused = Die Verfeinerung wurde abgelehnt. Versuche eine and
 slides-deck-read-retry = Die Präsentation konnte nicht gelesen werden. Dein aktuelles Deck wurde nicht geändert — versuche es erneut.
 slides-deck-open-from-drive-retry = Die Datei konnte nicht aus Drive geöffnet werden. Dein aktuelles Deck wurde nicht geändert — versuche es erneut.
 slides-deck-rename-retry = Die Präsentation konnte nicht umbenannt werden. Deine Änderungen wurden behalten — versuche es erneut.
+slides-save-not-persisted = Nicht gespeichert — diese Präsentation hat noch keine Kopie auf dem Server. Ihre Änderungen bleiben erhalten; versuchen Sie es erneut.
 
 # #3362 — audit fixes
 project-load-failed = Das ausgewählte Projekt konnte nicht geladen werden.
@@ -1082,3 +1082,9 @@ project-analysis-late-finish = Spätestes Ende
 project-analysis-total-float = Gesamtpuffer
 project-analysis-free-float = Freier Puffer
 project-analysis-elapsed-span = Gesamtdauer
+open-chat = Chat öffnen
+preview-recent-title = Letzte Vorschauen
+entity-chat-suggestions-loading = Vorschläge werden vorbereitet…
+entity-chat-suggestions-unavailable = Vorschläge nicht verfügbar – Chat öffnen verwenden oder eigene Frage schreiben.
+entity-chat-suggestions-ready = Vorschläge
+mail-inline-completion = Nächste Wörter vorschlagen

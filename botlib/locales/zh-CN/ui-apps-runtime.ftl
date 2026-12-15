@@ -60,7 +60,6 @@ docs-load-failed = 无法加载您的文档。
 docs-retry = 重试
 docs-open-failed = 无法打开文档。
 docs-references = 参考文献
-docs-table-header-numbered = 表头 { $number }
 docs-reference-numbered = 参考文献 { $number }
 docs-no-references-yet = 尚无参考文献 — 请在下方添加一条，然后插入引文。
 docs-presenting = 演示中
@@ -802,6 +801,7 @@ slides-deck-prompt-refused = 细化被拒绝，请换一条指令。
 slides-deck-read-retry = 无法读取演示文稿。当前幻灯片未被更改，请重试。
 slides-deck-open-from-drive-retry = 无法从 Drive 打开文件。当前幻灯片未被更改，请重试。
 slides-deck-rename-retry = 无法重命名演示文稿。你的编辑已保留，请重试。
+slides-save-not-persisted = 未保存 — 此演示文稿尚无服务器副本。您的编辑已保留，请重试。
 
 # #3362 — audit fixes
 project-load-failed = 无法加载所选项目。
@@ -1082,3 +1082,9 @@ project-analysis-late-finish = 最晚完成
 project-analysis-total-float = 总浮动时间
 project-analysis-free-float = 自由浮动时间
 project-analysis-elapsed-span = 总工期
+open-chat = 打开聊天
+preview-recent-title = 最近的预览
+entity-chat-suggestions-loading = 正在准备建议…
+entity-chat-suggestions-unavailable = 建议不可用——请打开聊天或输入你的问题。
+entity-chat-suggestions-ready = 建议
+mail-inline-completion = 建议接下来的词

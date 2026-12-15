@@ -311,7 +311,6 @@ docs-sign-in = Accedi
 docs-load-failed = Non è stato possibile caricare i tuoi documenti.
 docs-retry = Riprova
 docs-open-failed = Impossibile aprire il documento.
-docs-table-header-numbered = Intestazione { $number }
 docs-reference-numbered = Riferimento { $number }
 docs-no-references-yet = Non ci sono ancora riferimenti — aggiungine uno qui sotto e poi inserisci una citazione.
 docs-presenting = Presentazione
@@ -1018,6 +1017,7 @@ slides-deck-prompt-refused = La rifinitura è stata rifiutata. Prova un'istruzio
 slides-deck-read-retry = Impossibile leggere la presentazione. La presentazione corrente non è stata modificata — riprova.
 slides-deck-open-from-drive-retry = Impossibile aprire il file da Drive. La presentazione corrente non è stata modificata — riprova.
 slides-deck-rename-retry = Impossibile rinominare la presentazione. Le modifiche sono state conservate — riprova.
+slides-save-not-persisted = Non salvato — questa presentazione non ha ancora una copia sul server. Le tue modifiche sono state mantenute; riprova.
 
 # #3362 — audit fixes
 project-load-failed = Impossibile caricare il progetto selezionato.
@@ -1278,3 +1278,9 @@ project-analysis-late-finish = Fine ritardata
 project-analysis-total-float = Margine totale
 project-analysis-free-float = Margine libero
 project-analysis-elapsed-span = Durata complessiva
+open-chat = Apri la chat
+preview-recent-title = Anteprime recenti
+entity-chat-suggestions-loading = Preparazione dei suggerimenti…
+entity-chat-suggestions-unavailable = Suggerimenti non disponibili — usa Apri la chat o scrivi la tua domanda.
+entity-chat-suggestions-ready = Suggerimenti
+mail-inline-completion = Suggerisci le prossime parole

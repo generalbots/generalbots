@@ -60,7 +60,6 @@ docs-load-failed = ドキュメントを読み込めませんでした。
 docs-retry = 再試行
 docs-open-failed = ドキュメントを開けませんでした。
 docs-references = 参照
-docs-table-header-numbered = ヘッダー { $number }
 docs-reference-numbered = 参照 { $number }
 docs-no-references-yet = 参照はまだありません。下に追加してから引用を挿入してください。
 docs-presenting = プレゼンテーション
@@ -802,6 +801,7 @@ slides-deck-prompt-refused = 調整は拒否されました。別の指示を試
 slides-deck-read-retry = プレゼンテーションを読み取れませんでした。現在のデッキは変更されていません。もう一度お試しください。
 slides-deck-open-from-drive-retry = Drive からファイルを開けませんでした。現在のデッキは変更されていません。もう一度お試しください。
 slides-deck-rename-retry = プレゼンテーションの名前を変更できませんでした。編集内容は保持されています。もう一度お試しください。
+slides-save-not-persisted = 保存されていません — このプレゼンテーションにはまだサーバー上のコピーがありません。編集内容は保持されています。もう一度お試しください。
 
 # #3362 — audit fixes
 project-load-failed = 選択したプロジェクトを読み込めませんでした。
@@ -1082,3 +1082,9 @@ project-analysis-late-finish = 最遅終了
 project-analysis-total-float = 総浮動時間
 project-analysis-free-float = 自由浮動時間
 project-analysis-elapsed-span = 総期間
+open-chat = チャットを開く
+preview-recent-title = 最近のプレビュー
+entity-chat-suggestions-loading = 候補を準備中…
+entity-chat-suggestions-unavailable = 候補を利用できません。チャットを開くか、質問を入力してください。
+entity-chat-suggestions-ready = 候補
+mail-inline-completion = 次の単語を提案

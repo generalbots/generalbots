@@ -59,7 +59,6 @@ docs-sign-in = 로그인
 docs-load-failed = 문서를 불러오지 못했습니다.
 docs-retry = 다시 시도
 docs-open-failed = 문서를 열지 못했습니다.
-docs-table-header-numbered = 헤더 { $number }
 docs-reference-numbered = 참고 문헌 { $number }
 docs-no-references-yet = 아직 참고 문헌이 없습니다. 아래에 추가한 다음 인용을 삽입하세요.
 docs-presenting = 발표 중
@@ -995,6 +994,7 @@ slides-deck-prompt-refused = 다듬기가 거부되었습니다. 다른 지시�
 slides-deck-read-retry = 프레젠테이션을 읽을 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
 slides-deck-open-from-drive-retry = Drive에서 파일을 열 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
 slides-deck-rename-retry = 프레젠테이션 이름을 바꿀 수 없습니다. 편집 내용은 유지되었습니다. 다시 시도하세요.
+slides-save-not-persisted = 저장되지 않음 — 이 프레젠테이션에는 아직 서버 사본이 없습니다. 편집 내용은 유지됩니다. 다시 시도하세요.
 
 # #3362 — audit fixes
 project-load-failed = 선택한 프로젝트를 불러오지 못했습니다.
@@ -1255,3 +1255,9 @@ project-analysis-late-finish = 최지연 종료
 project-analysis-total-float = 총 여유
 project-analysis-free-float = 자유 여유
 project-analysis-elapsed-span = 총 기간
+open-chat = 채팅 열기
+preview-recent-title = 최근 미리보기
+entity-chat-suggestions-loading = 추천 준비 중…
+entity-chat-suggestions-unavailable = 추천을 사용할 수 없습니다. 채팅 열기를 사용하거나 직접 질문을 입력하세요.
+entity-chat-suggestions-ready = 추천
+mail-inline-completion = 다음 단어 제안

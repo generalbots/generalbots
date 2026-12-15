@@ -311,7 +311,6 @@ docs-sign-in = Войти
 docs-load-failed = Не удалось загрузить ваши документы.
 docs-retry = Повторить
 docs-open-failed = Не удалось открыть документ.
-docs-table-header-numbered = Заголовок { $number }
 docs-reference-numbered = Ссылка { $number }
 docs-no-references-yet = Пока нет ссылок — добавьте одну ниже, затем вставьте цитату.
 docs-presenting = Презентация
@@ -1018,6 +1017,7 @@ slides-deck-prompt-refused = Уточнение отклонено. Попроб
 slides-deck-read-retry = Не удалось прочитать презентацию. Текущая презентация не изменена — повторите попытку.
 slides-deck-open-from-drive-retry = Не удалось открыть файл из Drive. Текущая презентация не изменена — повторите попытку.
 slides-deck-rename-retry = Не удалось переименовать презентацию. Ваши правки сохранены — повторите попытку.
+slides-save-not-persisted = Не сохранено — у этой презентации ещё нет копии на сервере. Ваши изменения сохранены; повторите попытку.
 
 # #3362 — audit fixes
 project-load-failed = Не удалось загрузить выбранный проект.
@@ -1278,3 +1278,9 @@ project-analysis-late-finish = Позднее окончание
 project-analysis-total-float = Общий резерв
 project-analysis-free-float = Свободный резерв
 project-analysis-elapsed-span = Общая длительность
+open-chat = Открыть чат
+preview-recent-title = Недавние просмотры
+entity-chat-suggestions-loading = Подготовка предложений…
+entity-chat-suggestions-unavailable = Предложения недоступны — откройте чат или напишите свой вопрос.
+entity-chat-suggestions-ready = Предложения
+mail-inline-completion = Предложить следующие слова
