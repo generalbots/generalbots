@@ -4,352 +4,34 @@
 /*
  * #3818 — a phone tap on a Mail address suggestion hit the composer beneath.
  *
- * A modal <dialog> lives in the browser top layer, so a suggestion panel on
- * <body> can never paint above it or receive its tap. This regression runs the
- * shipped module in a tiny DOM at both phone sizes named by the issue
- * (320x568 and 390x844), using the reported geometry (the option starts at
- * x=26, y=250 and the centre hit used to be #compose-recipient-status). The
- * point where the list overlaps the composer must resolve to the row, select
- * one address, leave the composer unfocused and then close the list.
+ * A modal <dialog> lives in the browser top layer, so a suggestion panel owned
+ * by <body> can never paint above it or receive its tap. This regression runs
+ * the shipped module in the phone world of issue_3818_mail_suggest_world.js and
+ * covers every acceptance case: To at 320x568 and 390x844, the Cc field, one /
+ * ten / no results, a late response, and a rotation or keyboard resize while
+ * the list is open. A centre tap on a row must select exactly one address,
+ * clear the query, and never reach the control underneath.
  *
  * Run: node botui/ui/suite/tests/issue_3818_mail_suggestion_hit_offline.js
  */
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const vm = require("vm");
+const {
+    DATA, ROW, makeWorld, layout, measure, type, answer, tick, flushTimers,
+    centre, hitTest, panelDisplay, fire, tap,
+} = require("./issue_3818_mail_suggest_world.js");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const MODULE = "botui/ui/suite/mail/modules/06_recipient_suggest.js";
 const CSS = "botui/ui/suite/mail/mail/09_recipients.css";
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
-function El(tag, doc) {
-    this.tagName = String(tag || "div").toUpperCase();
-    this.nodeType = 1;
-    this.ownerDocument = doc;
-    this.id = "";
-    this.className = "";
-    this.name = "";
-    this.value = "";
-    this.dataset = {};
-    this.attributes = {};
-    this.children = [];
-    this.parentNode = null;
-    this._listeners = {};
-    this._html = "";
-    this._text = "";
-    this.style = {};
-    this._rect = { left: 0, top: 0, right: 0, bottom: 0 };
-    this.classList = {
-        toggle: (name, force) => {
-            const has = this.className.split(/\s+/).indexOf(name) >= 0;
-            if (force === undefined ? !has : force) this.className += " " + name;
-            else this.className = this.className.split(/\s+/).filter((part) => part !== name).join(" ");
-        },
-    };
-}
-Object.defineProperty(El.prototype, "textContent", {
-    get() { return this._text; },
-    set(value) { this._text = String(value); this.children = []; },
-});
-Object.defineProperty(El.prototype, "innerHTML", {
-    get() { return this._html; },
-    set(value) {
-        this._html = String(value);
-        this.children = [];
-        // Only the option rows matter to the module after innerHTML.
-        this._html.split('<div class="recipient-suggestion"').slice(1).forEach((chunk) => {
-            const index = /data-index="(\d+)"/.exec(chunk);
-            const email = /data-email="([^"]*)"/.exec(chunk);
-            const name = /data-name="([^"]*)"/.exec(chunk);
-            const row = new El("div", this.ownerDocument);
-            row.className = "recipient-suggestion";
-            row.dataset.index = index ? index[1] : "0";
-            row.setAttribute("data-email", email ? email[1] : "");
-            row.setAttribute("data-name", name ? name[1] : "");
-            row.parentNode = this;
-            this.children.push(row);
-        });
-    },
-});
-El.prototype.setAttribute = function (key, value) {
-    this.attributes[key] = String(value);
-    if (key === "id") this.id = String(value);
-    if (key === "class") this.className = String(value);
-};
-El.prototype.getAttribute = function (key) {
-    return Object.prototype.hasOwnProperty.call(this.attributes, key) ? this.attributes[key] : null;
-};
-El.prototype.removeAttribute = function (key) { delete this.attributes[key]; };
-El.prototype.appendChild = function (child) {
-    if (child.parentNode) child.parentNode.removeChild(child);
-    child.parentNode = this;
-    this.children.push(child);
-    if (child.id && this.ownerDocument) this.ownerDocument._ids[child.id] = child;
-    return child;
-};
-El.prototype.removeChild = function (child) {
-    const index = this.children.indexOf(child);
-    if (index >= 0) this.children.splice(index, 1);
-    child.parentNode = null;
-};
-El.prototype.replaceChildren = function () {
-    this.children.forEach((child) => { child.parentNode = null; });
-    this.children = [];
-};
-El.prototype.contains = function (node) {
-    if (node === this) return true;
-    return this.children.some((child) => child.contains && child.contains(node));
-};
-El.prototype.addEventListener = function (type, handler, capture) {
-    this._listeners[type] = this._listeners[type] || [];
-    this._listeners[type].push({ handler, capture: !!capture });
-};
-El.prototype.removeEventListener = function (type, handler, capture) {
-    this._listeners[type] = (this._listeners[type] || []).filter(
-        (entry) => entry.handler !== handler || entry.capture !== !!capture
-    );
-};
-El.prototype.getBoundingClientRect = function () { return this._rect; };
-El.prototype.focus = function () {
-    if (this.ownerDocument) this.ownerDocument.activeElement = this;
-    this.focusCount = (this.focusCount || 0) + 1;
-};
-El.prototype.scrollIntoView = function () {};
-El.prototype.querySelectorAll = function (selector) {
-    if (selector !== ".recipient-suggestion") return [];
-    const found = [];
-    const walk = (node) => node.children.forEach((child) => {
-        if (child.className === "recipient-suggestion") found.push(child);
-        walk(child);
-    });
-    walk(this);
-    return found;
-};
-
-function makeDocument(width, height) {
-    const doc = {
-        _ids: {},
-        _listeners: {},
-        activeElement: null,
-        readyState: "complete",
-        documentElement: { clientWidth: width, clientHeight: height },
-        body: null,
-    };
-    doc.createElement = (tag) => new El(tag, doc);
-    doc.createTextNode = (text) => ({ nodeType: 3, textContent: String(text), parentNode: null, children: [] });
-    doc.getElementById = (id) => doc._ids[id] || null;
-    doc.addEventListener = (type, handler, capture) => {
-        doc._listeners[type] = doc._listeners[type] || [];
-        doc._listeners[type].push({ handler, capture: !!capture });
-    };
-    doc.removeEventListener = (type, handler, capture) => {
-        doc._listeners[type] = (doc._listeners[type] || []).filter(
-            (entry) => entry.handler !== handler || entry.capture !== !!capture
-        );
-    };
-    doc.body = new El("body", doc);
-    return doc;
-}
-
-function visible(node) {
-    for (let current = node; current; current = current.parentNode) {
-        if (current.style && current.style.display === "none") return false;
-        if (current.hidden) return false;
-    }
-    return true;
-}
-function effectiveZ(node) {
-    let z = 0;
-    for (let current = node; current; current = current.parentNode) {
-        const value = parseInt(current.style && current.style.zIndex, 10);
-        if (!isNaN(value)) z = Math.max(z, value);
-    }
-    return z;
-}
-function depthOf(node) {
-    let depth = 0;
-    for (let current = node; current; current = current.parentNode) depth += 1;
-    return depth;
-}
-function collect(node, out) {
-    out.push(node);
-    node.children.forEach((child) => collect(child, out));
-}
-function hitTest(doc, x, y) {
-    const nodes = [];
-    collect(doc.body, nodes);
-    let best = null;
-    let bestZ = -Infinity;
-    let bestDepth = -1;
-    nodes.forEach((node) => {
-        if (!node.getBoundingClientRect || !visible(node)) return;
-        const rect = node.getBoundingClientRect();
-        if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
-        const z = effectiveZ(node);
-        const depth = depthOf(node);
-        // Later paint (higher z, then deeper in the same stacking context)
-        // owns the hit point, as the browser resolves it.
-        if (z > bestZ || (z === bestZ && depth > bestDepth)) {
-            best = node;
-            bestZ = z;
-            bestDepth = depth;
-        }
-    });
-    return best;
-}
-
-function makeWorld(width, height) {
-    const doc = makeDocument(width, height);
-    const sandbox = {
-        console, Promise, Date, Math, JSON, String, Object, Array, RegExp,
-        document: doc, innerWidth: width, innerHeight: height,
-        scrollX: 0, scrollY: 0, _timers: new Map(), _timerSeq: 0,
-    };
-    sandbox.setTimeout = (fn) => {
-        sandbox._timerSeq += 1;
-        sandbox._timers.set(sandbox._timerSeq, fn);
-        return sandbox._timerSeq;
-    };
-    sandbox.clearTimeout = (id) => { sandbox._timers.delete(id); };
-    sandbox.window = sandbox;
-    sandbox.addEventListener = () => {};
-    sandbox.gbT = (key, fallback) => (fallback == null ? key : fallback);
-    sandbox.MailAccounts = [];
-    sandbox.getSelectedMailAccountId = () => "";
-    const selected = [];
-    sandbox.GBRecipientChips = {
-        addToken(input, email) {
-            selected.push(email);
-            input.value = input.value.replace(/[^,]*$/, "") + email + ", ";
-        },
-    };
-    sandbox.mailFetch = () => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve([
-            { email: "ana@x.com", name: "Ana Lima", source: "recent" },
-            { email: "bia@y.com", name: "Bia Souza", source: "directory" },
-        ]),
-    });
-
-    const dialog = new El("dialog", doc);
-    dialog.id = "compose-modal";
-    dialog._rect = { left: 8, top: 8, right: width - 8, bottom: height - 8 };
-    doc.body.appendChild(dialog);
-    doc._ids["compose-modal"] = dialog;
-
-    const field = new El("div", doc);
-    field.className = "recipient-field";
-    field._rect = { left: 16, top: 186, right: width - 16, bottom: 246 };
-    dialog.appendChild(field);
-
-    const input = new El("input", doc);
-    input.id = "compose-to";
-    input.name = "to";
-    input._rect = { left: 26, top: 194, right: 26 + (width - 47), bottom: 242 };
-    field.appendChild(input);
-    doc._ids["compose-to"] = input;
-
-    // The control the reported centre hit test resolved to before the fix.
-    const status = new El("div", doc);
-    status.id = "compose-recipient-status";
-    status.className = "recipient-status";
-    status._rect = { left: 8, top: 250, right: width - 8, bottom: 298 };
-    status.addEventListener("mousedown", () => status.focus());
-    status.addEventListener("click", () => status.focus());
-    dialog.appendChild(status);
-    doc._ids["compose-recipient-status"] = status;
-
-    const composeBody = new El("div", doc);
-    composeBody.id = "compose-body";
-    composeBody.setAttribute("contenteditable", "true");
-    composeBody._rect = { left: 8, top: 150, right: width - 8, bottom: height - 8 };
-    composeBody.addEventListener("mousedown", () => composeBody.focus());
-    composeBody.addEventListener("click", () => composeBody.focus());
-    dialog.appendChild(composeBody);
-    doc._ids["compose-body"] = composeBody;
-
-    input.focus();
-    const context = vm.createContext(sandbox);
-    vm.runInContext(read(MODULE), context, { filename: MODULE });
-    return { doc, sandbox, dialog, field, input, status, composeBody, selected, context, width, height };
-}
-
-function fire(doc, target, type, extra) {
-    const event = Object.assign({
-        type, target, defaultPrevented: false, _stop: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this._stop = true; },
-        stopImmediatePropagation() { this._stop = true; this._immediate = true; },
-    }, extra || {});
-    const invoke = (node, capture) => {
-        (node._listeners[type] || []).forEach((entry) => {
-            if (entry.capture !== capture || event._immediate) return;
-            entry.handler(event);
-        });
-    };
-    invoke(doc, true);
-    if (!event._stop) {
-        for (let node = target; node && !event._stop; node = node.parentNode) invoke(node, false);
-    }
-    return event;
-}
-function tap(doc, x, y) {
-    const seen = [];
-    ["pointerdown", "mousedown", "pointerup", "mouseup", "click"].forEach((type) => {
-        const target = hitTest(doc, x, y);
-        seen.push({ type, target });
-        fire(doc, target, type, { clientX: x, clientY: y });
-    });
-    return seen;
-}
-async function tick(rounds) {
-    let promise = Promise.resolve();
-    for (let i = 0; i < (rounds || 5); i += 1) promise = promise.then(() => {});
-    await promise;
-}
-function flushTimers(sandbox) {
-    for (let round = 0; round < 10; round += 1) {
-        const pending = Array.from(sandbox._timers.values());
-        sandbox._timers.clear();
-        if (!pending.length) return;
-        pending.forEach((fn) => fn());
-    }
-}
-
-function suggestionRows(world) {
-    const panel = world.doc.getElementById("compose-recipient-suggestions");
-    const rows = panel.querySelectorAll(".recipient-suggestion");
-    const left = parseFloat(panel.style.left);
-    const top = parseFloat(panel.style.top);
-    const width = parseFloat(panel.style.minWidth);
-    panel._rect = { left, top, right: left + width, bottom: top + rows.length * 44 + 8 };
-    rows.forEach((row, index) => {
-        row._rect = {
-            left: left + 4,
-            top: top + 4 + index * 44,
-            right: left + width - 4,
-            bottom: top + 4 + (index + 1) * 44,
-        };
-    });
-    return { panel, rows };
-}
-async function openSuggestions(world) {
-    world.input.focus();
-    world.input.value = "an";
-    fire(world.doc, world.input, "input");
-    flushTimers(world.sandbox);
-    await tick(8);
-    return suggestionRows(world);
-}
-function panelDisplay(world) {
-    return world.doc.getElementById("compose-recipient-suggestions").style.display;
-}
-
-async function runViewport(width, height) {
+async function caseTo(width, height) {
     const world = makeWorld(width, height);
-    const opened = await openSuggestions(world);
+    type(world, world.to, "an");
+    const opened = await answer(world, DATA.to);
+    assert(opened.url.indexOf("field=to") > 0, `${width}px: To asks with field=to`);
     assert.strictEqual(opened.rows.length, 2, `${width}px: two suggestions render`);
     assert.strictEqual(opened.panel.parentNode, world.dialog,
         `${width}px: the list belongs to the composer dialog`);
@@ -364,14 +46,11 @@ async function runViewport(width, height) {
         `${width}px: the list is clamped inside the composer frame`);
     assert(opened.rows[0]._rect.top >= 250 && opened.rows[0]._rect.left >= 26,
         `${width}px: the row keeps the reported phone geometry`);
-    assert.strictEqual(world.input.getAttribute("aria-expanded"), "true",
+    assert.strictEqual(world.to.getAttribute("aria-expanded"), "true",
         `${width}px: the combobox is expanded`);
 
     const row = opened.rows[0];
-    const point = {
-        x: (row._rect.left + row._rect.right) / 2,
-        y: (row._rect.top + row._rect.bottom) / 2,
-    };
+    const point = centre(row._rect);
     assert(point.x >= world.status._rect.left && point.x <= world.status._rect.right &&
         point.y >= world.status._rect.top && point.y <= world.status._rect.bottom,
         `${width}px: the tap point overlaps the composer status control`);
@@ -380,7 +59,7 @@ async function runViewport(width, height) {
     assert.notStrictEqual(hitTest(world.doc, point.x, point.y), world.status,
         `${width}px: the hit is not #compose-recipient-status`);
 
-    const bodyFocus = world.composeBody.focusCount || 0;
+    const bodyFocus = world.body.focusCount || 0;
     const statusFocus = world.status.focusCount || 0;
     const events = tap(world.doc, point.x, point.y);
     events.forEach((entry) => {
@@ -388,19 +67,258 @@ async function runViewport(width, height) {
             `${width}px: the ${entry.type} of the tap stayed on the list`);
     });
     assert.strictEqual(world.selected.length, 1, `${width}px: one address is selected`);
-    assert.strictEqual(world.selected[0], "ana@x.com", `${width}px: the tapped address wins`);
-    assert.strictEqual(world.composeBody.focusCount || 0, bodyFocus,
+    assert.strictEqual(world.selected[0].email, "ana@x.com", `${width}px: the tapped address wins`);
+    assert.strictEqual(world.to.value, "", `${width}px: the query is cleared after the pick`);
+    assert(/1 recipients selected/.test(world.status.textContent),
+        `${width}px: the polite status region announces the selection`);
+    assert.strictEqual(world.body.focusCount || 0, bodyFocus,
         `${width}px: the composer body beneath is never focused`);
     assert.strictEqual(world.status.focusCount || 0, statusFocus,
         `${width}px: the status control beneath is never focused`);
-    assert.strictEqual(world.doc.activeElement, world.input,
+    assert.strictEqual(world.doc.activeElement, world.to,
         `${width}px: focus returns to the recipient field`);
 
     flushTimers(world.sandbox);
     assert.strictEqual(panelDisplay(world), "none", `${width}px: the list closes after selection`);
-    assert.strictEqual(world.input.getAttribute("aria-expanded"), "false",
+    assert.strictEqual(world.to.getAttribute("aria-expanded"), "false",
         `${width}px: the combobox collapses after selection`);
     return world;
+}
+
+async function caseCc() {
+    const world = makeWorld(390, 844);
+    type(world, world.cc, "car");
+    const opened = await answer(world, DATA.cc);
+    assert(opened.url.indexOf("field=cc") > 0, "Cc asks with field=cc");
+    assert.strictEqual(opened.rows.length, 1, "the Cc answer renders one row");
+    assert.strictEqual(opened.panel.parentNode, world.dialog, "the Cc list belongs to the dialog");
+    assert(opened.rows[0]._rect.top >= world.cc._rect.bottom,
+        "the Cc list opens below its own field, not the To field");
+    assert.strictEqual(world.cc.getAttribute("aria-expanded"), "true",
+        "the Cc field is the expanded combobox");
+
+    const row = opened.rows[0];
+    const point = centre(row._rect);
+    assert(point.y >= world.subject._rect.top && point.y <= world.subject._rect.bottom,
+        "the Cc tap point overlaps the subject input underneath");
+    assert.strictEqual(hitTest(world.doc, point.x, point.y), row,
+        "the Cc row wins the overlapping hit test");
+    const subjectFocus = world.subject.focusCount || 0;
+    tap(world.doc, point.x, point.y);
+    assert.deepStrictEqual(world.selected, [{ field: "cc", email: "carla@z.com" }],
+        "the Cc tap selects one Cc address only");
+    assert.strictEqual(world.subject.focusCount || 0, subjectFocus,
+        "the subject input underneath is never focused");
+    assert.strictEqual(world.to.value, "", "the To field is untouched by a Cc pick");
+    assert.strictEqual(world.doc.activeElement, world.cc, "focus stays in the Cc field");
+    flushTimers(world.sandbox);
+    assert.strictEqual(panelDisplay(world), "none", "the Cc list closes after selection");
+    assert.strictEqual(world.cc.getAttribute("aria-expanded"), "false",
+        "the Cc combobox collapses after selection");
+    return world;
+}
+
+async function caseOneResult() {
+    const world = makeWorld(390, 844);
+    type(world, world.to, "an");
+    const opened = await answer(world, [DATA.to[0]]);
+    assert.strictEqual(opened.rows.length, 1, "one result renders one row");
+    assert(opened.panel._rect.bottom <= world.dialog._rect.bottom - 8,
+        "a one-row list stays inside the composer frame");
+    assert(opened.panel._rect.top >= world.to._rect.bottom,
+        "the one-row list never covers its own field");
+    const point = centre(opened.rows[0]._rect);
+    assert.strictEqual(hitTest(world.doc, point.x, point.y), opened.rows[0],
+        "the single row owns its centre");
+    tap(world.doc, point.x, point.y);
+    assert.strictEqual(world.selected.length, 1, "one result adds exactly one chip");
+    assert.strictEqual(world.selected[0].email, "ana@x.com", "the only address is picked");
+    flushTimers(world.sandbox);
+    assert.strictEqual(panelDisplay(world), "none", "the one-row list closes after the pick");
+    return world;
+}
+
+async function caseTenResults() {
+    const world = makeWorld(390, 844);
+    type(world, world.to, "pe");
+    const opened = await answer(world, DATA.ten);
+    assert.strictEqual(opened.rows.length, 10, "ten results render ten rows");
+    assert(opened.maxHeight <= 280, "the list is capped at 280px");
+    assert(opened.panel._rect.bottom <= world.dialog._rect.bottom - 8,
+        "a ten-row list never runs past the composer frame");
+    assert(opened.panel._rect.bottom <= world.height - 8,
+        "a ten-row list never runs past the viewport");
+    const visibleRows = opened.rows.filter((row) => row._rect.bottom <= opened.panel._rect.bottom);
+    assert(visibleRows.length >= 4, "the capped list still shows several rows");
+    assert(opened.rows[9]._rect.bottom > opened.panel._rect.bottom,
+        "the last row is scrolled out of the capped box, not painted below it");
+    const clippedPoint = centre(opened.rows[9]._rect);
+    assert.notStrictEqual(hitTest(world.doc, clippedPoint.x, clippedPoint.y), opened.rows[9],
+        "a clipped row cannot receive a tap outside the list");
+    const target = visibleRows[visibleRows.length - 1];
+    const point = centre(target._rect);
+    assert.strictEqual(hitTest(world.doc, point.x, point.y), target,
+        "the last visible row owns its centre");
+    tap(world.doc, point.x, point.y);
+    assert.strictEqual(world.selected.length, 1, "a visible row still adds one chip");
+    assert.strictEqual(world.selected[0].email, target.getAttribute("data-email"),
+        "the tapped visible row is the one selected");
+    return world;
+}
+
+async function caseZeroResults() {
+    const world = makeWorld(390, 844);
+    type(world, world.to, "zz");
+    await answer(world, []);
+    assert.strictEqual(panelDisplay(world), "none", "no results closes the list");
+    assert.strictEqual(world.to.getAttribute("aria-expanded"), "false",
+        "no results collapses the combobox");
+    const panel = world.doc.getElementById("compose-recipient-suggestions");
+    assert.strictEqual(panel.querySelectorAll(".recipient-suggestion").length, 0,
+        "no results leaves no stale rows behind");
+    const stale = { x: world.to._rect.left + 20, y: world.to._rect.bottom + 4 + ROW / 2 };
+    const underneath = hitTest(world.doc, stale.x, stale.y);
+    assert.notStrictEqual(underneath, panel, "the hidden panel is not hit-testable");
+    assert.strictEqual(underneath && underneath.id, "compose-recipient-status",
+        "the tap reaches the control that really sits under the closed list");
+    tap(world.doc, stale.x, stale.y);
+    assert.strictEqual(world.selected.length, 0, "a tap under the closed list selects nothing");
+    return world;
+}
+
+async function caseLateResponse() {
+    const world = makeWorld(390, 844);
+    type(world, world.to, "an");
+    assert.strictEqual(world.requests.length, 1, "the first query is in flight");
+    const first = world.requests.shift();
+    type(world, world.to, "ana");
+    assert.strictEqual(world.requests.length, 1, "the second query is in flight too");
+    const second = world.requests.shift();
+
+    second.resolve(DATA.to.slice(0, 1));
+    await tick(6);
+    const opened = measure(world);
+    assert.strictEqual(opened.rows.length, 1, "the newer answer renders");
+    assert.strictEqual(opened.rows[0].getAttribute("data-email"), "ana@x.com",
+        "the newer answer owns the list");
+
+    // The slow answer for the abandoned query arrives last and must be dropped.
+    first.resolve(DATA.ten);
+    await tick(6);
+    const after = measure(world);
+    assert.strictEqual(after.rows.length, 1, "a late answer never replaces the live list");
+    assert.strictEqual(after.rows[0].getAttribute("data-email"), "ana@x.com",
+        "the late answer is discarded");
+    assert.strictEqual(panelDisplay(world), "block", "the late response did not close the list");
+
+    // A response that lands after the list was dismissed must not resurrect it.
+    fire(world.doc, world.to, "keydown", { key: "Escape" });
+    assert.strictEqual(panelDisplay(world), "none", "Escape closed the list");
+    type(world, world.to, "an");
+    const pending = world.requests.shift();
+    tap(world.doc, world.width / 2, world.body._rect.bottom - 20);
+    assert.strictEqual(panelDisplay(world), "none", "an outside tap dismissed the list");
+    pending.resolve(DATA.to);
+    await tick(6);
+    assert.strictEqual(panelDisplay(world), "none", "a late answer cannot reopen a dismissed list");
+    assert.strictEqual(world.to.getAttribute("aria-expanded"), "false",
+        "a late answer leaves the combobox collapsed");
+    assert.strictEqual(world.selected.length, 0, "a late answer selects nothing");
+    return world;
+}
+
+async function caseRotation() {
+    const world = makeWorld(390, 844);
+    type(world, world.to, "an");
+    await answer(world, DATA.to);
+    const portrait = measure(world);
+    assert(portrait.panel._rect.right <= world.dialog._rect.right,
+        "portrait: the list is inside the frame");
+    assert.strictEqual(panelDisplay(world), "block", "portrait: the list is open");
+
+    world.width = 844;
+    world.height = 390;
+    world.sandbox.innerWidth = 844;
+    world.sandbox.innerHeight = 390;
+    world.doc.documentElement.clientWidth = 844;
+    world.doc.documentElement.clientHeight = 390;
+    world.visualViewport.width = 844;
+    world.visualViewport.height = 390;
+    layout(world);
+    world.sandbox.fireWindow("resize");
+
+    const landscape = measure(world);
+    assert.strictEqual(panelDisplay(world), "block", "rotation keeps the list open");
+    assert(landscape.panel._rect.right <= world.dialog._rect.right,
+        "landscape: the list is re-clamped inside the widened frame");
+    assert(landscape.panel._rect.bottom <= world.dialog._rect.bottom - 8,
+        "landscape: the list is re-clamped inside the shorter frame");
+    assert(landscape.panel._rect.top >= world.to._rect.bottom - 4,
+        "landscape: the list still hangs off its field after the rotation");
+    const point = centre(landscape.rows[0]._rect);
+    assert.strictEqual(hitTest(world.doc, point.x, point.y), landscape.rows[0],
+        "landscape: the row still owns its centre after rotating");
+    tap(world.doc, point.x, point.y);
+    assert.strictEqual(world.selected.length, 1, "landscape: the tap still selects one address");
+    assert.strictEqual(world.selected[0].email, "ana@x.com",
+        "landscape: the tappable row is the one picked");
+    return world;
+}
+
+async function caseKeyboard() {
+    const world = makeWorld(390, 844);
+    type(world, world.to, "pe");
+    await answer(world, DATA.ten);
+    const before = measure(world);
+    assert(before.panel._rect.bottom > 492,
+        "with the keyboard closed the list may use the full height");
+
+    // iOS Safari shrinks only the visual viewport when the keyboard opens.
+    world.visualViewport.height = 500;
+    world.visualViewport.fire("resize");
+    const after = measure(world);
+    assert(after.panel._rect.bottom <= 500 - 8,
+        "the list is re-clamped above the on-screen keyboard");
+    assert(after.maxHeight <= 500 - 8 - world.to._rect.bottom - 4,
+        "the capped height fits the space the keyboard left");
+    const visibleRows = after.rows.filter((row) => row._rect.bottom <= after.panel._rect.bottom);
+    assert(visibleRows.length >= 3, "rows stay reachable above the keyboard");
+    const point = centre(visibleRows[0]._rect);
+    assert.strictEqual(hitTest(world.doc, point.x, point.y), visibleRows[0],
+        "a row above the keyboard owns its centre");
+    tap(world.doc, point.x, point.y);
+    assert.strictEqual(world.selected.length, 1, "the keyboard-open tap selects one address");
+    assert.strictEqual(world.selected[0].email, visibleRows[0].getAttribute("data-email"),
+        "the keyboard-open tap picks the row under the finger");
+    return world;
+}
+
+async function caseDismiss(world) {
+    const picked = world.selected.length;
+    type(world, world.to, "an");
+    await answer(world, DATA.to);
+    const reopened = measure(world);
+    const outsideY = reopened.panel._rect.bottom + 40;
+    assert(outsideY < world.height, "the outside point is inside the viewport");
+    tap(world.doc, world.width / 2, outsideY);
+    assert.strictEqual(panelDisplay(world), "none", "an outside tap dismisses the list");
+    assert.strictEqual(world.selected.length, picked, "an outside tap selects nothing");
+
+    type(world, world.to, "an");
+    await answer(world, DATA.to);
+    assert.strictEqual(measure(world).rows.length, 2, "the list reopens for the Escape case");
+    fire(world.doc, world.to, "keydown", { key: "Escape" });
+    assert.strictEqual(panelDisplay(world), "none", "Escape closes the list");
+    assert.strictEqual(world.to.getAttribute("aria-expanded"), "false",
+        "Escape collapses the combobox");
+}
+
+function caseBcc() {
+    const world = makeWorld(390, 844);
+    type(world, world.bcc, "an");
+    assert.strictEqual(world.bcc.getAttribute("aria-expanded"), null, "Bcc is never a combobox");
+    assert.strictEqual(world.requests.length, 0, "Bcc never asks for suggestions");
+    assert.strictEqual(panelDisplay(world), "none", "Bcc never opens the list");
 }
 
 async function main() {
@@ -410,27 +328,33 @@ async function main() {
     const moduleSource = read(MODULE);
     assert(moduleSource.includes("ownerDialog(input)"),
         "the panel host is resolved from the field's own dialog, not <body>");
+    assert(/visualViewport/.test(moduleSource),
+        "the position is clamped to the visual viewport, so the keyboard cannot hide rows");
 
-    await runViewport(320, 568);
-    console.log("[PASS] 320x568: row wins the overlapping hit test, selects once, closes");
-    await runViewport(390, 844);
-    console.log("[PASS] 390x844: row wins the overlapping hit test, selects once, closes");
-    await runViewport(360, 640);
-    console.log("[PASS] 360x640: same contract between the two phone sizes");
-
-    const world = await runViewport(390, 844);
-    const reopened = await openSuggestions(world);
-    const outsideY = reopened.panel._rect.bottom + 40;
-    assert(outsideY < world.height, "the outside point is inside the viewport");
-    tap(world.doc, world.width / 2, outsideY);
-    assert.strictEqual(panelDisplay(world), "none", "an outside tap dismisses the list");
-    assert.strictEqual(world.selected.length, 1, "an outside tap selects nothing");
-
-    const escape = await openSuggestions(world);
-    assert.strictEqual(escape.rows.length, 2, "the list reopens for the Escape case");
-    fire(world.doc, world.input, "keydown", { key: "Escape" });
-    assert.strictEqual(panelDisplay(world), "none", "Escape closes the list");
+    await caseTo(320, 568);
+    console.log("[PASS] To 320x568: row wins the overlapping hit test, selects once, closes");
+    await caseTo(390, 844);
+    console.log("[PASS] To 390x844: row wins the overlapping hit test, selects once, closes");
+    await caseTo(360, 640);
+    console.log("[PASS] To 360x640: same contract between the two phone sizes");
+    await caseCc();
+    console.log("[PASS] Cc: the list hangs off the Cc field and the row beats the subject input");
+    await caseOneResult();
+    console.log("[PASS] one result: a single row is tappable and closes the list");
+    await caseTenResults();
+    console.log("[PASS] ten results: the capped list clips instead of covering the composer");
+    await caseZeroResults();
+    console.log("[PASS] no results: the list closes and cannot swallow the next tap");
+    await caseLateResponse();
+    console.log("[PASS] late response: discarded, never replaces or reopens the live list");
+    await caseRotation();
+    console.log("[PASS] rotation: the open list is re-clamped and stays tappable");
+    await caseKeyboard();
+    console.log("[PASS] keyboard: the open list is clamped above the visual viewport");
+    await caseDismiss(await caseTo(390, 844));
     console.log("[PASS] outside tap dismisses; Escape closes first");
+    caseBcc();
+    console.log("[PASS] Bcc: no suggestions, no list, no request");
 
     console.log("issue #3818 offline: PASS (suggestion tap stays above the composer)");
 }

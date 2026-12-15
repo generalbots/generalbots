@@ -24,16 +24,14 @@
     }
 
     function escapeText(value) {
-        return String(value == null ? "" : value)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
     function fieldOf(input) {
-        if (!input) return "";
-        if (input.name === "cc") return "cc";
-        if (input.name === "bcc") return "bcc";
-        return "to";
+        var name = input && input.name;
+        if (name === "cc" || name === "bcc") return name;
+        return input ? "to" : "";
     }
 
     function accountId() {
@@ -54,9 +52,8 @@
     }
 
     function token(input) {
-        if (window.GBRecipientChips && typeof window.GBRecipientChips.pendingToken === "function") {
-            return window.GBRecipientChips.pendingToken(input);
-        }
+        var chips = window.GBRecipientChips;
+        if (chips && typeof chips.pendingToken === "function") return chips.pendingToken(input);
         var parts = String(input && input.value || "").split(",");
         return (parts[parts.length - 1] || "").trim();
     }
@@ -69,8 +66,8 @@
     }
 
     function ensurePanel(input) {
-        // #3818 — the list belongs to the dialog that owns the field; a panel
-        // on <body> can never paint above a modal dialog in the top layer.
+        // #3818 — the list belongs to the field's dialog; on <body> it can never
+        // paint above a modal dialog in the top layer.
         var host = ownerDialog(input) || document.body;
         if (!panel) {
             panel = document.createElement("div");
@@ -86,8 +83,7 @@
         panel.style.boxSizing = "border-box";
         panel.style.zIndex = "2147483000"; panel.style.isolation = "isolate";
         panel.style.pointerEvents = "auto"; panel.style.touchAction = "manipulation";
-        panel.style.overscrollBehavior = "contain";
-        panel.style.webkitOverflowScrolling = "touch";
+        panel.style.overscrollBehavior = "contain"; panel.style.webkitOverflowScrolling = "touch";
         return panel;
     }
 
@@ -140,6 +136,10 @@
         var rect = input.getBoundingClientRect();
         var vw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 320;
         var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 640;
+        var vv = window.visualViewport;
+        // An on-screen keyboard shrinks only the visual viewport on iOS; a row
+        // below that line cannot be tapped (#3818).
+        if (vv && vv.height > 0) vh = Math.min(vh, (vv.offsetTop || 0) + vv.height);
         // Clamp to the composer frame, not only the viewport: at 320px the
         // inset dialog edge would otherwise be overhung.
         var dialog = ownerDialog(input);
@@ -191,8 +191,7 @@
     }
 
     function render(snapshot, data) {
-        // A swap can replace the form under a live panel; re-home it before
-        // the rows are measured.
+        // A swap can replace the form under a live panel; re-home it first.
         ensurePanel(snapshot.input);
         var scope = accountLabel();
         var header = '';
@@ -211,24 +210,19 @@
         data.forEach(function (item, index) {
             var node = nodes[index];
             if (!node) return;
-            var primary = document.createElement("div");
-            primary.className = "recipient-suggestion-label";
+            var primary = document.createElement("div"); primary.className = "recipient-suggestion-label";
             appendHighlighted(primary, item.name || item.email, snapshot.query);
-            var secondary = document.createElement("div");
-            secondary.className = "recipient-suggestion-address";
+            var secondary = document.createElement("div"); secondary.className = "recipient-suggestion-address";
             secondary.textContent = String(item.email || "");
-            if (item.company && item.company !== "Recent") {
-                secondary.textContent += " · " + item.company;
-            }
+            if (item.company && item.company !== "Recent") secondary.textContent += " · " + item.company;
             var badge = document.createElement("span");
             badge.className = "recipient-suggestion-source";
             badge.textContent = sourceLabel(item.source);
             secondary.appendChild(badge);
             node.appendChild(primary);
             node.appendChild(secondary);
-            // #3818 — 44px row + pointer behaviour come from 09_recipients.css,
-            // so the touch target is real before JS runs. Pointer Events with
-            // a mousedown fallback; the guard in pressRow stops a double pick.
+            // #3818 — 44px row + pointer behaviour come from 09_recipients.css;
+            // pointer events with a mousedown fallback, guarded against a double pick.
             ["pointerdown", "mousedown"].forEach(function (type) {
                 node.addEventListener(type, function (event) { pressRow(event, index); });
             });
@@ -438,6 +432,12 @@
             viewBound = true;
             window.addEventListener("scroll", reposition, true);
             window.addEventListener("resize", reposition);
+            var visual = window.visualViewport;
+            if (visual && visual.addEventListener) {
+                // The keyboard resizes the visual viewport only (#3818).
+                visual.addEventListener("resize", reposition);
+                visual.addEventListener("scroll", reposition);
+            }
         }
     }
 
