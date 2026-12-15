@@ -1,5 +1,4 @@
 "use strict";
-
 function sanitizeTranslatedHtml(html) {
   if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
   return String(html === null || html === undefined ? "" : html)
@@ -9,16 +8,13 @@ function sanitizeTranslatedHtml(html) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
-
 function activeDocIdTranslate() {
   var article = document.querySelector("article[data-doc-id]");
   return (article && article.dataset && article.dataset.docId) || "current";
 }
-
 function docsTranslateT(key, fallback) {
   return window.gbT ? window.gbT(key, fallback) : fallback;
 }
-
 function docsTranslateEscape(value) {
   if (typeof docsEscapeHtml === "function") return docsEscapeHtml(value);
   return String(value === null || value === undefined ? "" : value)
@@ -27,7 +23,6 @@ function docsTranslateEscape(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
-
 function docsTranslatePlain(html) {
   if (document.createElement) {
     try {
@@ -43,13 +38,11 @@ function docsTranslatePlain(html) {
     .replace(/\s+/g, " ")
     .trim();
 }
-
 function docsTranslateStatus(message, isError) {
   var status = document.getElementById("translate-status");
   if (status) status.textContent = message;
   if (typeof setSaveStatus === "function") setSaveStatus(message, !!isError);
 }
-
 // #3855 — a translation replaces the whole document between a known pre-image
 // and a known result, so it is one complete replace transaction. The editor's
 // input handler normally emits it; this fallback keeps the transaction intact
@@ -72,14 +65,12 @@ function emitCompleteDocsReplace(replacement) {
     return false;
   }
 }
-
 // #3850 — one request owns the editor instance, document, revision and
 // selection it started from. A cancel, a newer request, a document swap or a
 // user edit makes the result stale: it may never mutate the article, emit a
 // collaboration event or autosave translated content.
 var DOCS_TRANSLATE_SEQ = 0;
 var docsTranslateCurrent = null;
-
 function docsTranslateSnapshot(article) {
   var selection = null;
   if (typeof getSelectionCharacterOffsets === "function") {
@@ -92,13 +83,12 @@ function docsTranslateSnapshot(article) {
   }
   return {
     article: article,
-    docId: (article.dataset && article.dataset.docId) || activeDocIdTranslate(),
+    docId: activeDocIdTranslate(),
     html: article.innerHTML,
     revision: typeof article.__gbEditorRevision === "number" ? article.__gbEditorRevision : null,
     selection: selection
   };
 }
-
 function docsTranslateDiscard(op) {
   if (!op || op.applied) return false;
   if (!op.cancelled) {
@@ -112,7 +102,6 @@ function docsTranslateDiscard(op) {
   op.proposal = null;
   return true;
 }
-
 function docsTranslateBegin(lang, modal) {
   var article = getActiveArticle();
   if (!article) return null;
@@ -131,16 +120,15 @@ function docsTranslateBegin(lang, modal) {
     controller: typeof AbortController === "function" ? new AbortController() : null,
     cancelled: false,
     applied: false,
+    started: true,
     proposal: null
   };
   docsTranslateCurrent = op;
   return op;
 }
-
 function docsTranslateIsCurrent(op) {
   return !!op && docsTranslateCurrent === op && !op.cancelled && !op.applied;
 }
-
 function docsTranslateIsFresh(op) {
   if (!docsTranslateIsCurrent(op)) return false;
   var article = getActiveArticle();
@@ -152,7 +140,6 @@ function docsTranslateIsFresh(op) {
       article.__gbEditorRevision !== op.revision) return false;
   return true;
 }
-
 function docsTranslateRestoreSelection(op) {
   if (!op.selection || typeof op.selection.end !== "number") return;
   if (typeof setCaretPosition !== "function" || !op.article) return;
@@ -161,13 +148,11 @@ function docsTranslateRestoreSelection(op) {
     window.gbLogError ? gbLogError(e, "docsTranslateRestoreSelection") : console.error("docsTranslateRestoreSelection", e);
   }
 }
-
 function docsTranslateRenderedHtml(translated) {
   if (/<[a-z][\s\S]*>/i.test(translated)) return sanitizeTranslatedHtml(translated);
   if (typeof docsRenderBlocks === "function") return sanitizeTranslatedHtml(docsRenderBlocks(translated));
   return sanitizeTranslatedHtml(translated);
 }
-
 async function docsTranslateRequest(op) {
   try {
     await fetch("/api/docs/autosave", {
@@ -180,7 +165,6 @@ async function docsTranslateRequest(op) {
     window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e);
   }
   if (!docsTranslateIsCurrent(op)) return { ok: false, cancelled: true };
-
   try {
     var init = {
       method: "POST",
@@ -213,7 +197,6 @@ async function docsTranslateRequest(op) {
     return { ok: false, cancelled: !!op.cancelled, error: e && e.message ? e.message : "translation unavailable" };
   }
 }
-
 function docsTranslateApplyPendingReplace(article) {
   try {
     article.dispatchEvent(new Event("input", { bubbles: true }));
@@ -226,7 +209,6 @@ function docsTranslateApplyPendingReplace(article) {
     emitCompleteDocsReplace(replacement);
   }
 }
-
 async function docsTranslateCommit(op) {
   if (!docsTranslateIsFresh(op) || !op.proposal) return false;
   op.applied = true;
@@ -269,7 +251,6 @@ async function docsTranslateCommit(op) {
   }
   return true;
 }
-
 async function translateDocument(lang) {
   var op = docsTranslateBegin(lang || "English", false);
   if (!op) return false;
@@ -292,63 +273,34 @@ async function translateDocument(lang) {
   if (docsTranslateCurrent === op) docsTranslateCurrent = null;
   return applied;
 }
-
 function docsTranslateModalHost() {
   return document.getElementById("docs-modal-container");
 }
-
 function docsTranslateShell(title, body, buttons, status, op) {
-  var statusHtml = status
-    ? '<p id="translate-status" role="status" aria-live="polite" style="margin:0;font-size:var(--id-text-xs);color:var(--id-muted);">' +
-      docsTranslateEscape(status) + "</p>"
-    : '<p id="translate-status" role="status" aria-live="polite" style="margin:0;font-size:var(--id-text-xs);color:var(--id-muted);"></p>';
+  var statusHtml = '<p id="translate-status" role="status" aria-live="polite" style="margin:0;font-size:var(--id-text-xs);color:var(--id-muted);">' + docsTranslateEscape(status || "") + "</p>";
   return [
-    '<div class="docs-modal" id="translate-modal" data-translate-op="' + op.id +
-      '" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
+    '<div class="docs-modal" id="translate-modal" data-translate-op="' + op.id + '" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
     '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:420px;max-width:92vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:12px;">',
-    '<h3 style="margin:0;font-size: var(--id-text-base);">' + docsTranslateEscape(title) + "</h3>",
-    body,
-    '<div style="display:flex;gap:8px;justify-content:flex-end;">' + buttons + "</div>",
-    statusHtml,
-    "</div></div>"
+    '<h3 style="margin:0;font-size: var(--id-text-base);">' + docsTranslateEscape(title) + "</h3>", body,
+    '<div style="display:flex;gap:8px;justify-content:flex-end;">' + buttons + "</div>", statusHtml, "</div></div>"
   ].join("");
 }
-
 function docsTranslateLanguageOptions(selected) {
-  var languages = [
-    ["English", "docs-lang-lang-en", "English"],
-    ["Portuguese", "docs-lang-lang-pt", "Portuguese"],
-    ["Spanish", "docs-lang-lang-es", "Spanish"],
-    ["French", "docs-lang-lang-fr", "French"],
-    ["German", "docs-lang-lang-de", "German"],
-    ["Italian", "docs-lang-lang-it", "Italian"]
-  ];
-  return languages.map(function (row) {
-    return '<option value="' + row[0] + '"' + (selected === row[0] ? " selected" : "") + ">" +
-      docsTranslateEscape(docsTranslateT(row[1], row[2])) + "</option>";
+  return [["English", "docs-lang-lang-en", "English"], ["Portuguese", "docs-lang-lang-pt", "Portuguese"], ["Spanish", "docs-lang-lang-es", "Spanish"], ["French", "docs-lang-lang-fr", "French"], ["German", "docs-lang-lang-de", "German"], ["Italian", "docs-lang-lang-it", "Italian"]].map(function (row) {
+    return '<option value="' + row[0] + '"' + (selected === row[0] ? " selected" : "") + ">" + docsTranslateEscape(docsTranslateT(row[1], row[2])) + "</option>";
   }).join("");
 }
-
 function docsTranslateFormBody(selected) {
-  return [
-    '<label style="font-size: var(--id-text-xs);color:var(--id-muted);">',
-    docsTranslateEscape(docsTranslateT("docs-translate-target-language", "Target language")),
-    '<select id="translate-lang" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;">',
-    docsTranslateLanguageOptions(selected),
-    "</select></label>"
-  ].join("");
+  return '<label style="font-size: var(--id-text-xs);color:var(--id-muted);">' + docsTranslateEscape(docsTranslateT("docs-translate-target-language", "Target language")) +
+    '<select id="translate-lang" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;">' +
+    docsTranslateLanguageOptions(selected) + "</select></label>";
 }
-
 function docsTranslateCancelButton() {
-  return '<button type="button" id="translate-cancel" onclick="closeTranslateModal()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' +
-    docsTranslateEscape(docsTranslateT("action-cancel", "Cancel")) + "</button>";
+  return '<button type="button" id="translate-cancel" onclick="closeTranslateModal()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' + docsTranslateEscape(docsTranslateT("action-cancel", "Cancel")) + "</button>";
 }
-
-function docsTranslateStartButton(label) {
-  return '<button type="button" id="translate-start" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
-    docsTranslateEscape(label || docsTranslateT("docs-translate-action", "Translate")) + "</button>";
+function docsTranslateStartButton() {
+  return '<button type="button" id="translate-start" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' + docsTranslateEscape(docsTranslateT("docs-translate-action", "Translate")) + "</button>";
 }
-
 function docsTranslateWireStart(op) {
   var button = document.getElementById("translate-start");
   if (!button) return;
@@ -360,75 +312,49 @@ function docsTranslateWireStart(op) {
     await translateStart(lang);
   };
 }
-
+function docsTranslateWireCancel() {
+  var cancel = document.getElementById("translate-cancel");
+  if (cancel) cancel.onclick = closeTranslateModal;
+}
 function docsTranslateRenderForm(op, message, isError) {
   var host = docsTranslateModalHost();
   if (!host) return;
-  host.innerHTML = docsTranslateShell(
-    docsTranslateT("docs-translate-title", "Translate document"),
-    docsTranslateFormBody(op.lang),
-    docsTranslateCancelButton() + docsTranslateStartButton(),
-    message,
-    op
-  );
+  host.innerHTML = docsTranslateShell(docsTranslateT("docs-translate-title", "Translate document"), docsTranslateFormBody(op.lang), docsTranslateCancelButton() + docsTranslateStartButton(), message, op);
   if (message) docsTranslateStatus(message, isError);
   docsTranslateWireStart(op);
+  docsTranslateWireCancel();
 }
-
 function docsTranslateRenderPending(op) {
   var host = docsTranslateModalHost();
   if (!host) return;
-  host.innerHTML = docsTranslateShell(
-    docsTranslateT("docs-translate-title", "Translate document"),
-    '<p style="margin:0;font-size:var(--id-text-sm);">' +
-      docsTranslateEscape(docsTranslateT("docs-translating", "Translating...")) + "</p>",
-    docsTranslateCancelButton() +
-      '<button type="button" id="translate-start" disabled style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:wait;font-weight:600;">' +
-      docsTranslateEscape(docsTranslateT("docs-translating", "Translating...")) + "</button>",
-    docsTranslateT("docs-translating", "Translating..."),
-    op
-  );
-  docsTranslateStatus(docsTranslateT("docs-translating", "Translating..."), false);
+  var busy = docsTranslateT("docs-translating", "Translating...");
+  host.innerHTML = docsTranslateShell(docsTranslateT("docs-translate-title", "Translate document"), '<p style="margin:0;font-size:var(--id-text-sm);">' + docsTranslateEscape(busy) + "</p>",
+    docsTranslateCancelButton() + '<button type="button" id="translate-start" disabled style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:wait;font-weight:600;">' + docsTranslateEscape(busy) + "</button>", busy, op);
+  docsTranslateWireCancel();
+  docsTranslateStatus(busy, false);
 }
-
 function docsTranslatePreview(label, id, html) {
-  return [
-    '<div class="docs-translate-preview-block" style="min-width:0;">',
-    '<div style="font-size:var(--id-text-xs);font-weight:600;color:var(--id-muted);">' +
-      docsTranslateEscape(label) + "</div>",
-    '<div id="' + id + '" style="margin-top:4px;max-height:140px;overflow:auto;white-space:pre-wrap;font-size:var(--id-text-xs);background:var(--id-paper);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:8px;">' +
-      docsTranslateEscape(docsTranslatePlain(html)) + "</div></div>"
-  ].join("");
+  return '<div class="docs-translate-preview-block" style="min-width:0;"><div style="font-size:var(--id-text-xs);font-weight:600;color:var(--id-muted);">' + docsTranslateEscape(label) + "</div>" +
+    '<div id="' + id + '" style="margin-top:4px;max-height:140px;overflow:auto;white-space:pre-wrap;font-size:var(--id-text-xs);background:var(--id-paper);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:8px;">' + docsTranslateEscape(docsTranslatePlain(html)) + "</div></div>";
 }
-
 function docsTranslateRenderReview(op) {
   var host = docsTranslateModalHost();
   if (!host) return;
-  host.innerHTML = docsTranslateShell(
-    docsTranslateT("docs-translate-review-title", "Review translation"),
-    '<div id="translate-review" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-      docsTranslatePreview(docsTranslateT("docs-translate-original", "Original"), "translate-original", op.html) +
-      docsTranslatePreview(docsTranslateT("docs-translate-proposal", "Proposal"), "translate-proposal", op.proposal.html) +
-      "</div>",
-    '<button type="button" id="translate-discard" onclick="translateDiscard()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' +
-      docsTranslateEscape(docsTranslateT("docs-translate-discard", "Discard")) + "</button>" +
-      '<button type="button" id="translate-apply" onclick="translateApply()" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
-      docsTranslateEscape(docsTranslateT("docs-translate-apply", "Apply translation")) + "</button>",
-    docsTranslateT("docs-translate-ready", "Translation ready for review."),
-    op
-  );
+  host.innerHTML = docsTranslateShell(docsTranslateT("docs-translate-review-title", "Review translation"),
+    '<div id="translate-review" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + docsTranslatePreview(docsTranslateT("docs-translate-original", "Original"), "translate-original", op.html) + docsTranslatePreview(docsTranslateT("docs-translate-proposal", "Proposal"), "translate-proposal", op.proposal.html) + "</div>",
+    '<button type="button" id="translate-discard" onclick="translateDiscard()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' + docsTranslateEscape(docsTranslateT("docs-translate-discard", "Discard")) + "</button>" +
+      '<button type="button" id="translate-apply" onclick="translateApply()" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' + docsTranslateEscape(docsTranslateT("docs-translate-apply", "Apply translation")) + "</button>",
+    docsTranslateT("docs-translate-ready", "Translation ready for review."), op);
+  var apply = document.getElementById("translate-apply");
+  if (apply) apply.onclick = translateApply;
+  var discard = document.getElementById("translate-discard");
+  if (discard) discard.onclick = translateDiscard;
   docsTranslateStatus(docsTranslateT("docs-translate-ready", "Translation ready for review."), false);
 }
-
 function docsTranslateRenderStale(op) {
   op.proposal = null;
-  docsTranslateRenderForm(
-    op,
-    docsTranslateT("docs-translate-stale", "The document changed. Generate a new translation."),
-    true
-  );
+  docsTranslateRenderForm(op, docsTranslateT("docs-translate-stale", "The document changed. Generate a new translation."), true);
 }
-
 async function translateStart(lang) {
   var op = docsTranslateBegin(lang || "English", true);
   if (!op) return null;
@@ -447,7 +373,6 @@ async function translateStart(lang) {
   docsTranslateRenderReview(op);
   return op.proposal;
 }
-
 async function translateApply() {
   var op = docsTranslateCurrent;
   if (!op || !op.proposal || op.applied) return false;
@@ -464,24 +389,21 @@ async function translateApply() {
   }
   return applied;
 }
-
 function translateDiscard() {
   return translateCancel();
 }
-
 function translateCancel() {
   var op = docsTranslateCurrent;
-  var had = !!op;
+  var started = !!(op && op.started);
   if (op) docsTranslateDiscard(op);
   docsTranslateCurrent = null;
   var host = docsTranslateModalHost();
   if (host) host.innerHTML = "";
-  if (had) {
+  if (started) {
     docsTranslateStatus(docsTranslateT("docs-translate-cancelled", "Translation cancelled. Your text was kept."), false);
   }
-  return had;
+  return !!op;
 }
-
 function openTranslateModal() {
   var host = docsTranslateModalHost();
   if (!host) return;
@@ -494,12 +416,12 @@ function openTranslateModal() {
     modal: true,
     proposal: null,
     cancelled: false,
-    applied: false
+    applied: false,
+    started: false
   };
   docsTranslateCurrent = op;
   docsTranslateRenderForm(op, "", false);
 }
-
 function closeTranslateModal() {
   var op = docsTranslateCurrent;
   if (op && op.modal && !op.applied) {
@@ -509,7 +431,6 @@ function closeTranslateModal() {
   var host = docsTranslateModalHost();
   if (host) host.innerHTML = "";
 }
-
 window.openTranslateModal = openTranslateModal;
 window.closeTranslateModal = closeTranslateModal;
 window.translateStart = translateStart;

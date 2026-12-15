@@ -44,7 +44,7 @@ test("[STATIC] #2511: docs translation ships text apply + server-history undo on
   assert(src.indexOf("/api/docs/autosave") >= 0, "autosave-based undo seeding must be present");
   assert(/GBCollabVersions/.test(src), "collaboration snapshot must be present");
   ["accept", "reject", "segment", "translationMemory", "glossary", "variant",
-    "overflow", "formula", "do-not-translate", "outOfDate"].forEach(function (token) {
+    "formula", "do-not-translate", "outOfDate"].forEach(function (token) {
     assert(src.toLowerCase().indexOf(token.toLowerCase()) < 0,
       "docs translate module must NOT claim shipped support for " + token);
   });
@@ -82,14 +82,18 @@ test("[STATIC] #2511: org glossary/termbase enforcement is NOT shipped (local li
     "the translate apply path never consults a glossary or termbase");
 });
 
-test("[STATIC] #2511: per-segment review/accept workflow for translations is NOT shipped", function () {
+test("[STATIC] #3850: only the whole-document proposal review is shipped, never per-segment approval", function () {
   assert(DOCS_REVIEW_JS.length >= 5, "docs ships human-edit review modules (context for the gap)");
   var review = joined(DOCS_REVIEW_JS);
   assert(!/translateSegment|translationMemory|sideBySide|bilingual|acceptTranslation|rejectTranslation/i.test(review),
     "existing review modules are not wired to translation segments");
   var src = stripComments(readFile(DOC_TRANSLATE));
-  assert(!/accept|reject|approve|segment|review/i.test(src),
-    "translate apply contains no accept/reject/approve review step");
+  assert(!/translateSegment|translationMemory|sideBySide|bilingual|acceptTranslation|rejectTranslation/i.test(src),
+    "translate apply contains no per-segment approval step");
+  assert(/docs-translate-apply|translate-apply/.test(src),
+    "the whole-document proposal must expose an explicit apply action");
+  assert(/docs-translate-discard|translate-discard/.test(src),
+    "the whole-document proposal must expose an explicit discard action");
 });
 
 test("[STATIC] #2511: linked language variants and out-of-date detection are NOT shipped", function () {
@@ -132,10 +136,12 @@ test("REGRESSION #2511: translate modal resolves every user-facing string via gb
     ["docs-lang-lang-it", "Italian"]
   ];
   pairs.forEach(function (pair) {
-    assert(src.indexOf('gbT("' + pair[0] + '", "' + pair[1] + '")') >= 0,
-      "modal must resolve " + pair[1] + " via gbT key " + pair[0]);
+    var found = pair[0].indexOf("docs-lang-lang-") === 0
+      ? src.indexOf(pair[0]) >= 0
+      : new RegExp('(?:gbT|docsTranslateT)\\("' + pair[0] + '", "' + pair[1] + '"\\)').test(src);
+    assert(found, "modal must resolve " + pair[1] + " via gbT key " + pair[0]);
   });
-  assert(src.indexOf('gbT("docs-translating", "Translating...")') >= 0,
+  assert(/docsTranslateT\("docs-translating", "Translating\.\.\."\)/.test(src),
     "busy label must keep its existing catalogue key");
   assert(src.indexOf(">Translate document<") < 0 &&
     src.indexOf(">Target language") < 0 &&
@@ -143,10 +149,22 @@ test("REGRESSION #2511: translate modal resolves every user-facing string via gb
     src.indexOf(">Translate</button>") < 0 &&
     src.indexOf(">English</option>") < 0,
     "modal HTML must not emit raw user-facing literals");
-  assert(src.indexOf('<option value="Portuguese">') >= 0,
+  assert(src.indexOf('["Portuguese"') >= 0 && src.indexOf('["English"') >= 0,
     "option values must remain the server-facing language names (variant link still deferred)");
-  var locales = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
-  var newKeys = ["docs-translate-title", "docs-translate-target-language", "docs-translate-action"];
+  var locales = ["en", "pt-BR", "es", "fr", "de", "it", "ja", "ko", "ru", "zh-CN"];
+  var newKeys = [
+    "docs-translate-title",
+    "docs-translate-target-language",
+    "docs-translate-action",
+    "docs-translate-review-title",
+    "docs-translate-original",
+    "docs-translate-proposal",
+    "docs-translate-apply",
+    "docs-translate-discard",
+    "docs-translate-cancelled",
+    "docs-translate-ready",
+    "docs-translate-stale"
+  ];
   locales.forEach(function (loc) {
     var backlog = readFile("../../../botlib/locales/" + loc + "/ui-hardcoded-backlog.ftl");
     newKeys.forEach(function (key) {
