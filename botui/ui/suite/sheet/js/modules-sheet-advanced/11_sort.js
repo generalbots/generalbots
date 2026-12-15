@@ -90,10 +90,8 @@
   // Deterministic total order shared with the server sort (#3767): typed
   // numbers come first ascending, then numeric-looking text ordered by its
   // numeric value, then non-numeric text in code-point order, then empty cells.
-  // Equal values tie-break on the display text and finally on the row's current
-  // position. Descending is the exact reverse of this comparator, so ascending
-  // and descending produce inverse orders and the displayed order always
-  // matches the server sort.
+  // Equal keys tie-break on the row's original position, in BOTH directions, so
+  // a descending sort is the inverse key order with stable ties.
   function cellSortText(cell) {
     return cell && cell.value != null ? String(cell.value) : "";
   }
@@ -153,8 +151,11 @@
   function sortRows(rows, sortIndex, ascending) {
     const decorated = rows.map(function (row, index) { return { row: row, index: index }; });
     decorated.sort(function (a, b) {
-      const cmp = compareCells(a.row[sortIndex], b.row[sortIndex]) || (a.index - b.index);
-      return ascending ? cmp : -cmp;
+      // Reverse only the key comparison for descending; equal keys keep their
+      // original row order in both directions (#3767).
+      const key = compareCells(a.row[sortIndex], b.row[sortIndex]);
+      if (key !== 0) return ascending ? key : -key;
+      return a.index - b.index;
     });
     return decorated.map(function (entry) { return entry.row; });
   }

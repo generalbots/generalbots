@@ -305,7 +305,7 @@ function runIssueSample() {
   assertEqual(ascending, ["ABC", "ABC", "ABC", "ABC", "ABC", "ABC"],
     "#3767 all six input permutations give one ascending order: numbers 2, 10, then numeric text 15");
   const desc = issueOrder(sample, false);
-  assertEqual(desc, ["C", "B", "A"], "#3767 descending is the exact inverse of the mixed-type order");
+  assertEqual(desc, ["C", "B", "A"], "#3767 descending inverts the mixed-type key order");
   assertEqual(issueOrder(sample, true), ["A", "B", "C"],
     "#3767 ascending keeps every ID attached to its amount");
 }
@@ -355,7 +355,10 @@ function runMixedSort() {
       assertEqual(mixedLabels(againCells), asc, "repeated ascending sort is stable and idempotent");
       return mixedOrder(false).then(function (descCells) {
         const desc = mixedLabels(descCells);
-        assertEqual(desc, asc.slice().reverse(), "descending is the exact inverse of ascending");
+        const expectedDesc = ["", "banana", "apple", "t10", "t010", "t007", "t2b", "t2a",
+          "n10", "n10b", "n2", "n2b", "ca"];
+        assertEqual(desc, expectedDesc,
+          "descending inverts the key order and keeps tied rows in their original order");
       });
     });
   });
