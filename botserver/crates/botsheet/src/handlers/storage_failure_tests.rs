@@ -227,6 +227,8 @@ async fn failed_read_on_cell_edit_keeps_the_existing_workbook() {
             row: 0,
             col: 1,
             value: "typed after failure".to_string(),
+            formula: None,
+            text: None,
             since: None,
         }),
     )
@@ -354,6 +356,8 @@ async fn absent_workbook_is_still_created_for_a_new_id() {
             row: 0,
             col: 0,
             value: "first edit".to_string(),
+            formula: None,
+            text: None,
             since: None,
         }),
     )

@@ -54,6 +54,38 @@ pub(crate) fn cell_edit_blocked(
     protection.locked_cells.iter().any(|cell| cell == &key)
 }
 
+/// #4139 — one interpretation of the raw input for every write path: an
+/// explicit formula field wins over `value`, a leading apostrophe forces
+/// literal text (and is not stored), otherwise the `=` prefix is a formula.
+/// The returned tuple is `(raw input for the register, formula, force text)`.
+fn normalize_cell_input(req: &CellUpdateRequest) -> (String, Option<String>, bool) {
+    if req.text == Some(true) {
+        return (req.value.clone(), None, true);
+    }
+    if let Some(raw) = req
+        .formula
+        .as_deref()
+        .map(str::trim)
+        .filter(|formula| !formula.is_empty())
+    {
+        let formula = if raw.starts_with('=') {
+            raw.to_string()
+        } else {
+            format!("={raw}")
+        };
+        return (formula.clone(), Some(formula), false);
+    }
+    if let Some(literal) = req.value.strip_prefix('\'') {
+        return (literal.to_string(), None, true);
+    }
+    let formula = if req.value.starts_with('=') {
+        Some(req.value.clone())
+    } else {
+        None
+    };
+    (req.value.clone(), formula, false)
+}
+
 pub async fn handle_update_cell(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
@@ -194,6 +226,7 @@ pub async fn handle_update_cell(
         )?;
     }
 
+    let (input, formula_text, force_text) = normalize_cell_input(&req);
     // #3208 — decide the write against the authoritative version before the
     // cell is touched. A stale cursor returns the version the client missed and
     // leaves the sheet (and the register) as they were.
@@ -203,7 +236,7 @@ pub async fn handle_update_cell(
         &req.sheet_id,
         &user_id,
         CellKey::new(req.worksheet_index, req.row, req.col),
-        Some(req.value.clone()),
+        Some(input.clone()),
         req.since,
         crate::collaboration::CommitSource::UserEdit,
     )
@@ -214,20 +247,19 @@ pub async fn handle_update_cell(
     };
 
     let key = format!("{},{}", req.row, req.col);
-    let (value, formula, typed) = if req.value.starts_with('=') {
+    let (value, formula, typed) = if let Some(formula_text) = formula_text {
         let result = botsheet_core::engine::evaluate_typed_in(
-            &req.value,
+            &formula_text,
             &sheet.worksheets,
             req.worksheet_index,
         );
-        (
-            Some(result.display()),
-            Some(req.value.clone()),
-            Some(result),
-        )
+        (Some(result.display()), Some(formula_text), Some(result))
+    } else if force_text {
+        let typed = botsheet_core::engine::CellValue::Text(input.clone());
+        (Some(input.clone()), None, Some(typed))
     } else {
-        let typed = botsheet_core::engine::CellValue::parse(&req.value);
-        (Some(req.value.clone()), None, Some(typed))
+        let typed = botsheet_core::engine::CellValue::parse(&input);
+        (Some(input.clone()), None, Some(typed))
     };
 
     let worksheet = &mut sheet.worksheets[req.worksheet_index];
@@ -276,7 +308,7 @@ pub async fn handle_update_cell(
         &resolve_user_name(user.as_deref())?,
         req.row,
         req.col,
-        &req.value,
+        &input,
         req.worksheet_index,
         stamp.seq,
     )

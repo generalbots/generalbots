@@ -51,6 +51,20 @@
     return window.GBSession && window.GBSession.fetch
       ? window.GBSession.fetch(url, options) : fetch(url, options);
   }
+  // #4139 — keep the input kind on the wire instead of making the server
+  // guess from a display string. An unescaped '=' is a formula; a leading
+  // apostrophe is Excel's "store this as text" escape and is not persisted.
+  function cellInput(value) {
+    const text = value == null ? "" : String(value);
+    if (text.charAt(0) === "'") {
+      return { value: text.slice(1), text: true, formula: null };
+    }
+    if (text.charAt(0) === "=") {
+      return { value: text, text: false, formula: text };
+    }
+    return { value: text, text: false, formula: null };
+  }
+
   const SheetAPI = {
     flush: async function (id) {
       while (writes.has(id)) {
@@ -72,6 +86,7 @@
       if (!p) return Promise.resolve(null);
       const key = p.row + "," + p.col;
       const sheetId = sheetIdFor(ctx);
+      const input = cellInput(value);
       // #3208 — send the version this browser last applied. The server rejects
       // a write based on an older version instead of overwriting silently.
       const body = {
@@ -79,8 +94,12 @@
         worksheet_index: wsIndexFor(ctx),
         row: p.row,
         col: p.col,
-        value: value
+        value: input.value
       };
+      // #4139 — mark the input kind explicitly. `formula` carries the raw
+      // formula; `text` forces literal text for a quote-prefixed entry.
+      if (input.formula) body.formula = input.formula;
+      if (input.text) body.text = true;
       if (window.SheetVersion && window.SheetVersion.hasCursor(sheetId)) {
         body.since = window.SheetVersion.cursor(sheetId);
       }

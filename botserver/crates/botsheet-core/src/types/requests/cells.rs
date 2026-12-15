@@ -12,6 +12,14 @@ pub struct CellUpdateRequest {
     pub row: u32,
     pub col: u32,
     pub value: String,
+    /// Raw formula text when the input starts with `=` (#4139). An older client
+    /// omits this field; the handler still recognizes the `=` prefix in `value`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    /// Quote-prefixed input (`'=A1+B1`): `value` is the literal text without
+    /// the apostrophe and must never be evaluated as a formula (#4139).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<bool>,
     /// Version cursor: the last op `seq` this client applied (#3208). A write
     /// based on a version older than the cell's committed one is rejected as
     /// stale instead of overwriting silently.
