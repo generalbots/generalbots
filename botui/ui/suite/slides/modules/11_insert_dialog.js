@@ -28,8 +28,8 @@ SlidesInsertHub.open = function (opener) {
   this.optionCache = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
-  this.dialog = this.build();
   var host = document.getElementById("slides-modal-container") || document.body;
+  this.dialog = this.build();
   host.appendChild(this.dialog);
   this.renderCategories();
   this.renderGrid();
