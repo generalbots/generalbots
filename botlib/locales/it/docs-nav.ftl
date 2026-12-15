@@ -100,6 +100,7 @@ docs-improve-context = Document {id} · revision {rev} · {chars} characters: {e
 docs-improve-question = Improve the selected passage. Keep its meaning and preserve the surrounding formatting.
 docs-improve-placeholder = Describe how the paragraph should improve
 docs-improve-select = Select a passage you want to improve first.
+docs-improve-single-paragraph = Select text inside one paragraph to improve it, then try again.
 docs-improve-stale = The selected paragraph changed, so the draft was not created. Select it again.
 docs-style-preview-label = Preview: {style}. Enter applies, Escape reverts.
 docs-style-select = Place the caret in a paragraph before previewing a style.

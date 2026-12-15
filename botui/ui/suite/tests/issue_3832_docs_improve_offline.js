@@ -64,14 +64,18 @@ class FakeEvent {
   stopPropagation() { this._stopped = true; }
 }
 
-/* A selection view over the article. It spans from the text inside the
- * <strong> to the end of the paragraph so toString() crosses inline
- * formatting, exactly like a real Range over formatted text. */
-function makeRange(paragraph, startContainer, text) {
+/* A selection view over the article. Its default span starts inside the
+ * <strong> so toString() crosses inline formatting, exactly like a real Range
+ * over formatted text. A cross-paragraph case passes both containers and the
+ * article as the common ancestor; a collapsed caret passes one container and
+ * an empty string. */
+function makeRange(common, startContainer, endContainer, text, collapsed) {
   return {
-    commonAncestorContainer: paragraph,
+    commonAncestorContainer: common,
     startContainer,
-    cloneRange() { return makeRange(paragraph, startContainer, text); },
+    endContainer,
+    collapsed: collapsed === true,
+    cloneRange() { return makeRange(common, startContainer, endContainer, text, collapsed); },
     toString() { return text; }
   };
 }
@@ -102,6 +106,11 @@ function boot(options) {
   paragraph.appendChild(strong);
   article.appendChild(paragraph);
 
+  const paragraph2 = document.createElement("p");
+  const second = document.createTextNode("Beta 7");
+  paragraph2.appendChild(second);
+  article.appendChild(paragraph2);
+
   const button = document.createElement("button");
   button.id = "docsImproveBtn";
   button.type = "button";
@@ -116,9 +125,16 @@ function boot(options) {
   chatBody.appendChild(input);
   document.body.appendChild(chatBody);
 
+  const range = makeRange(
+    options.crossParagraph ? article : paragraph,
+    emphasis,
+    options.crossParagraph ? second : emphasis,
+    options.selectionText || "",
+    options.collapsed
+  );
   const selection = {
     rangeCount: options.empty ? 0 : 1,
-    getRangeAt() { return makeRange(paragraph, emphasis, options.selectionText || ""); },
+    getRangeAt() { return range; },
     removeAllRanges() { this.rangeCount = 0; },
     addRange() { this.rangeCount = 1; }
   };
@@ -171,7 +187,8 @@ function boot(options) {
 
   button.click();
 
-  return { document, article, input, button, paragraph, focusCalls, openCalls, openResults, dispatched };
+  return { document, article, input, button, paragraph, paragraph2, second, emphasis,
+    focusCalls, openCalls, openResults, dispatched };
 }
 
 function previewLabel(document) {
@@ -231,6 +248,25 @@ test("a whitespace-only selection is treated as no selection", () => {
   check(run.focusCalls.length === 0, "Chat must not take focus for whitespace");
   check(previewLabel(run.document) === "Select a passage you want to improve first.",
     "the same explicit message must appear for whitespace");
+  check(run.input.value === "", "the composer must stay untouched");
+});
+
+test("a selection spanning two paragraphs is rejected before Chat opens", () => {
+  const run = boot({ selectionText: "Alfa 42Beta 7", crossParagraph: true });
+  check(run.openCalls.length === 0, "two paragraphs must not become one draft");
+  check(run.focusCalls.length === 0, "Chat must not take focus for a cross-paragraph range");
+  check(previewLabel(run.document) ===
+    "Select text inside one paragraph to improve it, then try again.",
+    "the inline status must explain the single-paragraph rule: " + previewLabel(run.document));
+  check(run.input.value === "", "the composer must stay untouched");
+});
+
+test("a collapsed caret is rejected even when it sits inside a paragraph", () => {
+  const run = boot({ selectionText: "", collapsed: true });
+  check(run.openCalls.length === 0, "a caret is not a selection");
+  check(run.focusCalls.length === 0, "Chat must not take focus for a caret");
+  check(previewLabel(run.document) === "Select a passage you want to improve first.",
+    "the inline status must ask for a selection: " + previewLabel(run.document));
   check(run.input.value === "", "the composer must stay untouched");
 });
 

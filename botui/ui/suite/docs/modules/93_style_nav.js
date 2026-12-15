@@ -364,8 +364,18 @@
     }
     var range = selectionRange();
     var text = range ? String(range.toString() || "").trim() : "";
-    if (!range || !text) {
+    if (!range || range.collapsed === true || !text) {
       guidance("docs-improve-select", "Select a passage you want to improve first.");
+      return;
+    }
+    // Chat reviews one passage: a range that starts in one block and ends in
+    // another would silently join two paragraphs into a single draft. Reject
+    // it here, before any window opens, with a reason the person can act on.
+    var startBlock = blockFor(range.startContainer);
+    var endBlock = blockFor(range.endContainer);
+    if (!startBlock || !endBlock || startBlock !== endBlock) {
+      guidance("docs-improve-single-paragraph",
+        "Select text inside one paragraph to improve it, then try again.");
       return;
     }
     var root = article();
