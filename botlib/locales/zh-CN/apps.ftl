@@ -224,6 +224,12 @@ weather-current-location = 当前位置
 goals-loading-objectives = 正在加载目标...
 
 # semantic i18n key (#2542)
+plan-default-title = 未命名计划
+plan-new-task = 新建任务
+plan-empty-title = 此计划尚无任务。
+plan-add-samples = 添加示例任务
+plan-read-error = 无法读取已保存的计划。请重试，或下载已保存的文件以便恢复。
+plan-download-recovery = 下载已保存的文件
 plan-status-all-saved = 全部已保存
 
 # semantic i18n key (#2542)

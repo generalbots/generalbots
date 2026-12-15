@@ -57,6 +57,7 @@ function boot(frozenTime) {
 }
 
 const { app, calls, cache, document, freeze } = boot(new Date(2026, 11, 15, 16).getTime());
+app.Store.load();
 app.Store.data.id = "12345678-1234-1234-1234-123456789012";
 app.promptNewTask("todo");
 assert.equal(document.getElementById("f-start").getAttribute("value"), "2026-12-15");
@@ -79,7 +80,8 @@ assert.equal(cachedPlan, Array.from(cache.values()).pop());
 assert.equal(app.timelineBounds([existing]).totalDays, 34);
 
 freeze(new Date(2026, 2, 14, 16).getTime());
-app.Store.seed();
+app.Store.data.tasks = [];
+assert.equal(app.Store.seed(), true);
 const [first, second] = app.Store.data.tasks;
 assert.equal(civil(first.start), "2026-02-28");
 assert.equal(civil(first.end), "2026-03-07");

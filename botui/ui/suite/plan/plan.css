@@ -3,6 +3,9 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  max-block-size: 100%;
+  min-inline-size: 0;
+  container: plan-app / inline-size;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--id-font-sans);
@@ -10,6 +13,7 @@
 .plan-toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   padding: 8px 16px;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
@@ -245,6 +249,80 @@
 .plan-row-del:hover { color: var(--danger); }
 
 .plan-empty { text-align: center; color: var(--text-secondary); padding: 60px; font-size: var(--id-text-sm); }
+
+.plan-start-state {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--id-space-3);
+  padding: var(--id-space-6) var(--id-space-3);
+  max-block-size: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  color: var(--id-ink);
+  overflow-wrap: anywhere;
+}
+
+.plan-start-state p {
+  margin: 0;
+}
+
+.plan-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--id-space-2);
+  min-inline-size: 0;
+}
+
+.plan-start-actions .plan-btn {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.plan-start-actions .plan-btn:focus-visible,
+.plan-toolbar .plan-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+@container plan-app (max-width: 800px) {
+  .plan-toolbar {
+    gap: var(--id-space-2);
+    padding-inline: var(--id-space-3);
+  }
+
+  .plan-toolbar-left,
+  .plan-toolbar-center,
+  .plan-toolbar-right,
+  .plan-view-tabs {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+  }
+
+  .plan-toolbar-left,
+  .plan-toolbar-center {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .plan-title-input {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+  }
+
+  .plan-toolbar .plan-btn,
+  .plan-view-tab {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
 
 /* Modal editor */
 .plan-modal-backdrop {

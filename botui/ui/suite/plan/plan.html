@@ -6,7 +6,7 @@
 <div class="gb-app plan-app" id="plan-app" data-touch-target="self" data-gb-app="plan">
     <div class="plan-toolbar">
         <div class="plan-toolbar-left">
-            <input type="text" class="plan-title-input" id="planTitle" value="Meu Plano de Projeto" spellcheck="false" />
+            <input type="text" class="plan-title-input" id="planTitle" spellcheck="false" data-i18n-placeholder="plan-default-title" />
             <span class="plan-save-status" id="saveStatus" role="status" aria-live="polite" style="color:var(--id-muted);font-size: var(--id-text-xs);margin-left:8px;" data-i18n="plan-status-all-saved">All saved</span>
         </div>
         <div class="plan-toolbar-center">
@@ -16,7 +16,7 @@
                 <button class="plan-view-tab" data-view="list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="4" y2="11"/><line x1="10" y1="20" x2="10" y2="4"/><line x1="16" y1="20" x2="16" y2="8"/><line x1="22" y1="20" x2="22" y2="14"/></svg> Lista</button>
             </div>
             <span class="plan-toolbar-divider"></span>
-            <button class="plan-btn plan-btn-primary" id="newTaskBtn">+ Nova Tarefa</button>
+            <button type="button" class="plan-btn plan-btn-primary" id="newTaskBtn" data-i18n="plan-new-task">New task</button>
             <button class="plan-btn plan-btn-secondary" id="aiAssistBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><line x1="12" y1="3" x2="12" y2="8"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><line x1="9" y1="16.5" x2="15" y2="16.5"/></svg> IA Assist</button>
             <button class="plan-btn plan-btn-secondary" id="exportBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exportar</button>
             <button class="plan-btn plan-btn-secondary" id="importBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar</button>
@@ -29,6 +29,7 @@
     </div>
 
     <div class="plan-content" id="plan-content">
+        <p class="plan-empty" role="status" aria-live="polite" data-i18n="status-loading">Loading…</p>
     </div>
 
     <div class="modal-host" id="plan-modal-container"></div>

@@ -7,10 +7,8 @@
     render,
     initViewTabs,
     initAuth,
-    initCollab,
-    ensureServerPlan,
     wireToolbar,
-    bindPlanCommentsBadge,
+    connectCurrentPlan,
   } = app;
 
   window.addEventListener("DOMContentLoaded", function () {
@@ -22,9 +20,6 @@
     render();
     window.PlanStore = Store;
     window.PlanView = View;
-    ensureServerPlan().then(function (id) {
-      bindPlanCommentsBadge();
-      if (id) initCollab();
-    });
+    connectCurrentPlan();
   });
 })(window.__gbPlan);

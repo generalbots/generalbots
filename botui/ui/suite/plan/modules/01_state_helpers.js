@@ -108,20 +108,40 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   function fmtDate(ts) { if (!ts) return "—"; const d = new Date(ts); return gbFormatDate(d, { locale: "pt-BR", day: "2-digit", month: "short" }); }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
+  function blankPlan() {
+    return { id: DEFAULT_PLAN_ID, title: "", tasks: [], members: [], createdAt: Date.now() };
+  }
+
   const Store = {
-    data: { id: DEFAULT_PLAN_ID, title: "Meu Plano", tasks: [], members: [], createdAt: Date.now() },
+    data: blankPlan(),
+    loadState: "loading",
+    unreadableJson: null,
     listeners: [],
     load: function () {
+      this.unreadableJson = null;
       try {
         const raw = localStorage.getItem(storageKey());
-        if (raw) this.data = JSON.parse(raw);
-      } catch (_) { window.gbLogError ? gbLogError(_, "load") : console.error("load", _); }
-      if (!this.data.tasks || !this.data.tasks.length) this.seed();
+        if (raw === null) {
+          this.data = blankPlan();
+        } else {
+          this.unreadableJson = raw;
+          const data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.tasks)) throw new Error("Invalid saved plan");
+          this.data = data;
+        }
+        this.unreadableJson = null;
+        this.loadState = "ready";
+      } catch (error) {
+        this.loadState = "unreadable";
+        if (window.gbLogError) window.gbLogError(error, "plan.load");
+      }
     },
     save: function () {
+      if (this.loadState === "unreadable") return;
       try { localStorage.setItem(storageKey(), JSON.stringify(this.data)); } catch (_) { window.gbLogError ? gbLogError(_, "save") : console.error("save", _); }
     },
     seed: function () {
+      if (this.loadState !== "ready" || this.data.tasks.length) return false;
       const now = today();
       const date = (offset) => addDays(now, offset);
       this.data.tasks = [
@@ -133,7 +153,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
         { id: uid(), title: "Testes E2E", status: "todo", priority: "medium", start: date(10), end: date(18), progress: 0, assignee: "Bruno", tags: ["qa"], depends: [] },
         { id: uid(), title: "Deploy produção", status: "review", priority: "urgent", start: date(16), end: date(20), progress: 80, assignee: "Carla", tags: ["deploy"], depends: [] }
       ];
-      this.save();
+      this.notify();
+      return true;
     },
     subscribe: function (fn) { this.listeners.push(fn); return function () { this.listeners = this.listeners.filter(function (l) { return l !== fn; }); }.bind(this); },
     notify: function () { this.listeners.forEach(function (l) { l(this.data); }.bind(this)); this.save(); },

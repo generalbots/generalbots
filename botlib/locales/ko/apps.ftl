@@ -224,6 +224,12 @@ weather-current-location = 현재 위치
 goals-loading-objectives = 목표 불러오는 중...
 
 # semantic i18n key (#2542)
+plan-default-title = 제목 없는 계획
+plan-new-task = 새 작업
+plan-empty-title = 이 계획에는 작업이 없습니다.
+plan-add-samples = 예제 작업 추가
+plan-read-error = 저장된 계획을 읽을 수 없습니다. 다시 시도하거나 복구를 위해 저장 파일을 다운로드하세요.
+plan-download-recovery = 저장 파일 다운로드
 plan-status-all-saved = 모두 저장됨
 
 # semantic i18n key (#2542)

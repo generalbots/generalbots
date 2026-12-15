@@ -222,6 +222,12 @@ weather-current-location = Localização atual
 goals-loading-objectives = Carregando objetivos...
 
 # semantic i18n key (#2542)
+plan-default-title = Plano sem título
+plan-new-task = Nova tarefa
+plan-empty-title = Este plano ainda não tem tarefas.
+plan-add-samples = Adicionar tarefas de exemplo
+plan-read-error = Não foi possível ler o plano salvo. Tente novamente ou baixe o arquivo salvo para recuperação.
+plan-download-recovery = Baixar arquivo salvo
 plan-status-all-saved = Tudo salvo
 
 # semantic i18n key (#2542)

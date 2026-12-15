@@ -224,6 +224,12 @@ weather-current-location = 現在地
 goals-loading-objectives = 目標を読み込み中...
 
 # semantic i18n key (#2542)
+plan-default-title = 無題のプラン
+plan-new-task = 新しいタスク
+plan-empty-title = このプランにはタスクがありません。
+plan-add-samples = サンプルタスクを追加
+plan-read-error = 保存したプランを読み込めませんでした。再試行するか、復旧のために保存ファイルをダウンロードしてください。
+plan-download-recovery = 保存ファイルをダウンロード
 plan-status-all-saved = すべて保存済み
 
 # semantic i18n key (#2542)
