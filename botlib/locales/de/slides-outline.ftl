@@ -144,6 +144,7 @@ slides-outline-status-empty = Bereit
 slides-outline-text-placeholder = Gliederungstext
 slides-outline-title = Gliederung
 slides-outline-title-label = Folientitel
+slides-outline-titled = Folie {n} — {title}
 slides-outline-undo-failed = Rückgängig fehlgeschlagen
 slides-outline-undone = Rückgängig gemacht
 slides-outline-untitled = Folie {n}

@@ -143,6 +143,7 @@ slides-outline-status-empty = Готов
 slides-outline-text-placeholder = Наброски текста
 slides-outline-title = Наброски
 slides-outline-title-label = Название
+slides-outline-titled = Слайд {n} — {title}
 slides-outline-undo-failed = Отменить
 slides-outline-undone = Неотдан
 slides-outline-untitled = Слайд{n}

@@ -143,6 +143,7 @@ slides-outline-status-empty = Pronto
 slides-outline-text-placeholder = Testo di copertina
 slides-outline-title = Descrizione
 slides-outline-title-label = Titolo diapositiva
+slides-outline-titled = Diapositiva {n} — {title}
 slides-outline-undo-failed = Annullamento non riuscito
 slides-outline-undone = Scomprato
 slides-outline-untitled = Diapositiva {n}

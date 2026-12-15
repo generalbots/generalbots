@@ -144,6 +144,7 @@ slides-outline-status-empty = 準備完了
 slides-outline-text-placeholder = アウトラインのテキスト
 slides-outline-title = アウトライン
 slides-outline-title-label = スライドのタイトル
+slides-outline-titled = スライド {n} — {title}
 slides-outline-undo-failed = 元に戻す操作に失敗しました
 slides-outline-undone = 元に戻しました
 slides-outline-untitled = スライド {n}

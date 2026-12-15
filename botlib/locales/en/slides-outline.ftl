@@ -143,6 +143,7 @@ slides-outline-status-empty = Ready
 slides-outline-text-placeholder = Outline text
 slides-outline-title = Outline
 slides-outline-title-label = Slide title
+slides-outline-titled = Slide {n} — {title}
 slides-outline-undo-failed = Undo failed
 slides-outline-undone = Undone
 slides-outline-untitled = Slide {n}

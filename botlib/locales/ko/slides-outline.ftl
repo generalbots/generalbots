@@ -144,6 +144,7 @@ slides-outline-status-empty = 준비됨
 slides-outline-text-placeholder = 개요 텍스트
 slides-outline-title = 개요
 slides-outline-title-label = 슬라이드 제목
+slides-outline-titled = 슬라이드 {n} — {title}
 slides-outline-undo-failed = 실행 취소하지 못했습니다
 slides-outline-undone = 실행 취소했습니다
 slides-outline-untitled = 슬라이드 {n}

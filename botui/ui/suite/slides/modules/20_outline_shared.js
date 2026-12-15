@@ -6,8 +6,26 @@ var soUndoStack = [];
 var soRedoStack = [];
 var SO_UNDO_LIMIT = 100;
 
+// #3883 — the fallback is the only text every provider guarantees. With no
+// translation provider loaded (the issue's repro: slides.html opened without
+// one) soT returned it verbatim, and the cloud tOr returns it untouched when
+// the catalog has no entry (botui/ui/cloud/js/i18n-lite.js:126), so every
+// label shipped a literal "{n}". Fill the placeholders here too; an
+// already-translated value has no tokens left and passes through unchanged.
+function soInterpolate(text, params) {
+  var value = text == null ? "" : String(text);
+  if (!params || typeof params !== "object") return value;
+  Object.keys(params).forEach(function (name) {
+    value = value.split("{" + name + "}").join(String(params[name]));
+    // gbT entries may use the Fluent-style {$name} form (i18n-lite.js:120).
+    value = value.split("{$" + name + "}").join(String(params[name]));
+  });
+  return value;
+}
 function soT(key, fallback, params) {
-  return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  if (text == null) text = fallback == null ? key : fallback;
+  return soInterpolate(text, params);
 }
 
 function soScope() {

@@ -144,6 +144,7 @@ slides-outline-status-empty = Prêt
 slides-outline-text-placeholder = Texte du plan
 slides-outline-title = Plan
 slides-outline-title-label = Titre de la diapositive
+slides-outline-titled = Diapositive {n} — {title}
 slides-outline-undo-failed = Échec de l'annulation
 slides-outline-undone = Annulé
 slides-outline-untitled = Diapositive {n}

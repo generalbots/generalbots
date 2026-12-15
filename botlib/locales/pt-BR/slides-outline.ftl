@@ -144,6 +144,7 @@ slides-outline-status-empty = Pronto
 slides-outline-text-placeholder = Texto do esquema
 slides-outline-title = Esquema
 slides-outline-title-label = Título do slide
+slides-outline-titled = Slide {n} — {title}
 slides-outline-undo-failed = Falha ao desfazer
 slides-outline-undone = Desfeito
 slides-outline-untitled = Slide {n}

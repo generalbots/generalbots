@@ -144,6 +144,7 @@ slides-outline-status-empty = 就绪
 slides-outline-text-placeholder = 大纲文本
 slides-outline-title = 大纲
 slides-outline-title-label = 幻灯片标题
+slides-outline-titled = 幻灯片 {n} — {title}
 slides-outline-undo-failed = 撤销失败
 slides-outline-undone = 已撤销
 slides-outline-untitled = 幻灯片 {n}
