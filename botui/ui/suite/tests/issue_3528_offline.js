@@ -144,6 +144,7 @@ function bootPos(options) {
     sandbox.gbT = t;
     const context = vm.createContext(sandbox);
     vm.runInContext(src("pos/pos.js"), context, { filename: "pos/pos.js" });
+    vm.runInContext(src("pos/pos-quantity.js"), context, { filename: "pos/pos-quantity.js" });
     vm.runInContext(src("pos/pos-recovery.js"), context, { filename: "pos/pos-recovery.js" });
     return { app: sandbox.PosApp, document, store, calls };
 }
