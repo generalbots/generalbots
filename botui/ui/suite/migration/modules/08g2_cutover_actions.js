@@ -40,6 +40,7 @@
       return true;
     }).catch(function (error) {
       if (loadId !== latestLoad || jobId !== state.jobId) return false;
+      state.cutover.impactJobId = null;
       C.fail(error);
       refresh();
       M.status(M.cutoverApi.describe(error), "error");
@@ -80,8 +81,19 @@
       return true;
     }).catch(function (error) {
       C.busy("");
+      if (jobId !== state.jobId) return false;
+      var code = error && error.code;
+      if (code === "xrm_cutover_revision_changed") {
+        state.cutover.impactJobId = null;
+        M.status(M.t("migration-exec-review-stale",
+          "The job or plan changed. Refresh the review."), "error");
+      } else if (code === "xrm_cutover_recovery_expired") {
+        M.status(M.t("migration-rollback-impact-expired",
+          "The recorded recovery deadline has passed."), "error");
+      } else {
+        M.status(M.cutoverApi.describe(error), "error");
+      }
       refresh();
-      M.status(M.cutoverApi.describe(error), "error");
       return false;
     });
   }
