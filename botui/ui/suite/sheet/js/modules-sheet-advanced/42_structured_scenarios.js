@@ -126,27 +126,30 @@
   }
 
   function applyScenario(entry, dialog, trigger) {
-    const entries = entry.values.map(function (item) {
-      return { ref: item.ref, value: item.value };
-    });
-    return Promise.resolve(S.writeValues(entries, "sheet-structured-scenarios", "Scenarios"))
+    const stored = trigger && trigger.__gbPending;
+    const entries = stored && stored.length ? stored
+      : entry.values.map(function (item) { return { ref: item.ref, value: item.value }; });
+    return Promise.resolve(S.writeValues(entries, "sheet-structured-scenarios", "Scenarios", { reconcile: true }))
       .then(function (result) {
         if (!result || result.ok !== true) {
-          if (trigger) trigger.disabled = false;
-          const error = result && result.error ? result.error : t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
-          const message = result && result.partial
-            ? t("sheet-structured-partial-applied", "Applied {changed} of {total} changes; {error}. Review the remaining cells.", {
-              changed: String(result.changed), total: String(result.total), error: error,
-            })
-            : t("sheet-structured-apply-failed", "Not applied: {error}. The preview is still available.", { error: error });
+          if (trigger) {
+            trigger.disabled = false;
+            trigger.__gbPending = result && result.pending && result.pending.length ? result.pending : entries;
+          }
+          const message = S.failureMessage(result);
           if (dialog) dialog.setStatus(message, true);
           S.notify(message, true);
           return false;
         }
-        const message = S.appliedMessage(result,
-          "sheet-structured-scenario-applied", "Scenario {name} applied.",
-          "sheet-structured-scenario-applied-local", "Scenario {name} applied in this browser only; the workbook was not changed.",
-          { name: entry.name });
+        if (trigger) { trigger.disabled = false; trigger.__gbPending = null; }
+        const message = result.reconciled > 0 && result.written === 0
+          ? t("sheet-structured-save-reconciled", "The workbook had already accepted the earlier edit; {count} cell(s) now match it.", {
+            count: String(result.reconciled),
+          })
+          : S.appliedMessage(result,
+            "sheet-structured-scenario-applied", "Scenario {name} applied.",
+            "sheet-structured-scenario-applied-local", "Scenario {name} applied in this browser only; the workbook was not changed.",
+            { name: entry.name });
         if (dialog) dialog.setStatus(message, false);
         S.notify(message, false);
         render();
@@ -217,6 +220,8 @@
           recall.addEventListener("click", function () {
             if (recall.disabled) return;
             recall.disabled = true;
+            const pending = recall.__gbPending;
+            S.updateScope(dialog.scopeNode, pending && pending.length ? pending.length : entry.values.length);
             applyScenario(entry, dialog, recall);
           });
           row.appendChild(recall);
@@ -240,6 +245,9 @@
     const dialog = S.createDialog("sheet-structured-scenarios", "Scenarios");
     activeDialog = dialog;
     dialog.body.appendChild(S.previewNote());
+    const scope = S.scopeLine(0);
+    dialog.body.appendChild(scope);
+    dialog.scopeNode = scope;
 
     const form = element("div", "ss-structured-form");
     const nameInput = textInput();
@@ -313,6 +321,7 @@
         cellsHost.appendChild(chip);
       });
       count.textContent = t("sheet-structured-scenario-cells-count", "{count} cells", { count: String(refs.length) });
+      S.updateScope(scope, refs.length);
     }
 
     function addCells() {

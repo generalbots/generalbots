@@ -92,6 +92,8 @@
     const dialog = S.createDialog("sheet-structured-goalseek", "Goal Seek");
     activeDialog = dialog;
     dialog.body.appendChild(S.previewNote());
+    const scope = S.scopeLine(1);
+    dialog.body.appendChild(scope);
 
     const form = document.createElement("div");
     form.className = "ss-structured-form";
@@ -132,6 +134,10 @@
     let lastSolution = null;
     let reviewedPreview = null;
     let stalePreview = false;
+    // A timed-out attempt may still have been accepted by the workbook. The
+    // next click reconciles the cell before resending, so the same write is
+    // never sent twice (#3809).
+    let uncertainRetry = false;
 
     function resetApplyLabel() {
       apply.textContent = t("sheet-structured-apply", "Apply");
@@ -157,7 +163,11 @@
       const changingPos = S.parseRef(preview.changing);
       if (!targetPos || !changingPos) return false;
       if (formulaOf(targetPos.row, targetPos.col) !== preview.targetFormula) return false;
-      if (cellText(changingPos.row, changingPos.col) !== preview.changingStart) return false;
+      const changingText = cellText(changingPos.row, changingPos.col);
+      // After a timeout the workbook may already hold the proposed value: the
+      // reconcile retry stays valid, but any other edit still invalidates it.
+      if (uncertainRetry && changingText === fmt(preview.proposed)) return true;
+      if (changingText !== preview.changingStart) return false;
       return true;
     }
 
@@ -167,6 +177,7 @@
     function clearPreview(announceStale) {
       lastSolution = null;
       reviewedPreview = null;
+      uncertainRetry = false;
       apply.disabled = true;
       result.textContent = "";
       iterations.innerHTML = "";
@@ -234,17 +245,17 @@
       }
       apply.disabled = true;
       const changing = reviewed.changing;
-      Promise.resolve(S.writeValue(changing, fmt(reviewed.proposed), "sheet-structured-goalseek", "Goal Seek"))
+      const proposed = fmt(reviewed.proposed);
+      Promise.resolve(S.writeValue(changing, proposed, "sheet-structured-goalseek", "Goal Seek", {
+        reconcile: uncertainRetry,
+        uncertain: uncertainRetry,
+      }))
         .then(function (result) {
           if (!result || result.ok !== true) {
+            uncertainRetry = Boolean(result && result.uncertain);
             if (previewStillValid()) apply.disabled = false;
             else clearPreview(true);
-            const error = result && result.error ? result.error : t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
-            const message = result && result.partial
-              ? t("sheet-structured-partial-applied", "Applied {changed} of {total} changes; {error}. Review the remaining cells.", {
-                changed: String(result.changed), total: String(result.total), error: error,
-              })
-              : t("sheet-structured-apply-failed", "Not applied: {error}. The preview is still available.", { error: error });
+            const message = S.failureMessage(result);
             dialog.setStatus(message, true);
             S.notify(message, true);
             return;
@@ -252,10 +263,15 @@
           reviewedPreview = null;
           lastSolution = null;
           stalePreview = false;
-          const message = S.appliedMessage(result,
-            "sheet-structured-goalseek-applied", "Wrote {value} to {cell}; undo is available.",
-            "sheet-structured-goalseek-applied-local", "Applied {value} to {cell} in this browser only; the workbook was not changed.",
-            { value: fmt(reviewed.proposed), cell: changing });
+          uncertainRetry = false;
+          const message = result.reconciled > 0 && result.written === 0
+            ? t("sheet-structured-save-reconciled", "The workbook had already accepted the earlier edit; {count} cell(s) now match it.", {
+              count: String(result.reconciled),
+            })
+            : S.appliedMessage(result,
+              "sheet-structured-goalseek-applied", "Wrote {value} to {cell}; undo is available.",
+              "sheet-structured-goalseek-applied-local", "Applied {value} to {cell} in this browser only; the workbook was not changed.",
+              { value: proposed, cell: changing });
           dialog.setStatus(message, false);
           S.notify(message, false);
         });

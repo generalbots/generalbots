@@ -32,6 +32,7 @@ const CSS_REL = "botui/ui/suite/sheet/css/11_structured.css";
 const MODULES = [
   "botui/ui/suite/sheet/js/modules-sheet-advanced/37a_structured_geometry.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/38_structured_core.js",
+  "botui/ui/suite/sheet/js/modules-sheet-advanced/38a_structured_commit.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/39_structured_sparklines.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/40_structured_slicer.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js",

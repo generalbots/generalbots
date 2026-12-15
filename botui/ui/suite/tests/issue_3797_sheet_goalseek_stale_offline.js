@@ -29,6 +29,7 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const MODULES = [
   "botui/ui/suite/sheet/js/modules-sheet-advanced/37a_structured_geometry.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/38_structured_core.js",
+  "botui/ui/suite/sheet/js/modules-sheet-advanced/38a_structured_commit.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/41_structured_goalseek.js",
 ];

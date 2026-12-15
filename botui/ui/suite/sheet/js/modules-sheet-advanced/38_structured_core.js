@@ -147,125 +147,45 @@
     return Number.isFinite(n) ? n : null;
   }
 
-  function prepareEntries(entries) {
-    const prepared = [];
-    (entries || []).forEach(function (entry) {
-      if (!entry) return;
-      const pos = parseRef(entry.ref);
-      if (!pos) return;
-      prepared.push({
-        entry: entry,
-        key: pos.row + "," + pos.col,
-        value: String(entry.value == null ? "" : entry.value),
-      });
-    });
-    return prepared;
-  }
-
-  function applyGridWrites(grid, prepared, labelKey, labelFallback, bulkStarted) {
-    if (!prepared.length) return;
-    const undo = window.SheetUndo;
-    const previous = window.__gbSuspendUndo;
-    window.__gbSuspendUndo = true;
+  function worksheetIndex() {
     try {
-      if (!bulkStarted && undo && undo.beforeBulk) {
-        undo.beforeBulk(t(labelKey, labelFallback), prepared.map(function (item) { return item.key; }));
-      }
-      prepared.forEach(function (item) {
-        const text = String(item.value), isFormula = text.charAt(0) === "=";
-        grid.cells.set(item.key, Object.assign({}, grid.cells.get(item.key) || {}, {
-          value: isFormula ? "" : text,
-          formula: isFormula ? text : undefined,
-        }));
-      });
-      if (undo && undo.recordBulk) undo.recordBulk();
-    } finally {
-      window.__gbSuspendUndo = previous;
+      const parsed = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
+      return !isNaN(parsed) && parsed >= 0 ? parsed : 0;
+    } catch (_) {
+      return 0;
     }
-    grid.lastRenderedRange = null;
-    if (grid.requestRange) grid.requestRange();
   }
 
-  function acceptedWrite(result) {
-    if (!result) return false;
-    if (result.success === true) return true;
-    return result.ok === true && result.success !== false;
+  // Name the exact place a commit lands. The dialog must show the workbook,
+  // the worksheet and how many cells the explicit Apply will change (#3809).
+  function scopeInfo() {
+    const sheet = window.__LOADED_SHEET || null;
+    const index = worksheetIndex();
+    const ws = sheet && sheet.worksheets && sheet.worksheets[index];
+    const workbook = sheet && (sheet.name || sheet.title || sheet.id)
+      ? String(sheet.name || sheet.title || sheet.id)
+      : sheetId();
+    const worksheet = ws && ws.name
+      ? String(ws.name)
+      : t("sheet-structured-sheet-number", "Sheet {number}", { number: String(index + 1) });
+    return { workbook: workbook, worksheet: worksheet, index: index };
   }
 
-  function writeFailure(result) {
-    if (!result) return t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
-    if (result.error) return String(result.error);
-    if (result.stale) return t("sheet-structured-save-stale", "the workbook changed since this preview was built");
-    if (result.queued) return t("sheet-structured-save-offline", "the workbook is offline and did not accept the edit");
-    return t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
+  function updateScope(node, count) {
+    if (!node) return;
+    const info = scopeInfo();
+    const total = Math.max(0, Number(count) || 0);
+    node.textContent = t("sheet-structured-scope",
+      "Write scope: workbook {workbook} · sheet {worksheet} · {count} cell(s) will change",
+      { workbook: info.workbook, worksheet: info.worksheet, count: String(total) });
   }
 
-  // Commit through the normal cell-write path. Nothing is mutated locally until
-  // the workbook acknowledges the write, so a preview or a refused/offline save
-  // can never leave a cell looking saved (#3809).
-  function writeValues(entries, labelKey, labelFallback) {
-    const grid = activeGrid();
-    const prepared = prepareEntries(entries);
-    if (!prepared.length || !grid || !grid.cells) {
-      return { ok: false, changed: 0, error: t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save") };
-    }
-    const writer = window.SheetAPI;
-    if (!writer || typeof writer.updateCell !== "function") {
-      // No workbook writer mounted (offline preview shell): keep the edit
-      // browser-local, the only place this path can still be truthful.
-      applyGridWrites(grid, prepared, labelKey, labelFallback);
-      return { ok: true, changed: prepared.length, local: true };
-    }
-    const undo = window.SheetUndo;
-    const bulkStarted = Boolean(undo && undo.beforeBulk);
-    if (bulkStarted) {
-      // Snapshot the values the user is replacing before the request leaves,
-      // so a collaboration echo cannot turn the undo entry into a no-op.
-      undo.beforeBulk(t(labelKey, labelFallback), prepared.map(function (item) { return item.key; }));
-    }
-    const requests = prepared.map(function (item) {
-      const previous = window.__gbSuspendUndo;
-      window.__gbSuspendUndo = true;
-      let request;
-      try {
-        request = writer.updateCell(item.entry.ref, item.value);
-      } catch (error) {
-        return Promise.resolve({ ok: false, success: false, error: error && error.message ? error.message : String(error) });
-      } finally {
-        window.__gbSuspendUndo = previous;
-      }
-      return Promise.resolve(request).then(function (result) {
-        return result || { ok: false, success: false };
-      }, function (error) {
-        return { ok: false, success: false, error: error && error.message ? error.message : String(error) };
-      });
-    });
-    return Promise.all(requests).then(function (results) {
-      const accepted = [];
-      const rejected = [];
-      results.forEach(function (result, index) {
-        if (acceptedWrite(result)) accepted.push(prepared[index]);
-        else rejected.push({ item: prepared[index], result: result });
-      });
-      if (accepted.length) applyGridWrites(grid, accepted, labelKey, labelFallback, bulkStarted);
-      else if (bulkStarted && undo.cancelBulk) undo.cancelBulk();
-      if (rejected.length) {
-        return {
-          ok: false,
-          success: false,
-          changed: accepted.length,
-          total: prepared.length,
-          partial: accepted.length > 0,
-          failed: rejected.map(function (entry) { return entry.item.entry.ref; }),
-          error: writeFailure(rejected[0].result),
-        };
-      }
-      return { ok: true, success: true, changed: accepted.length, total: prepared.length };
-    });
-  }
-
-  function writeValue(ref, value, labelKey, labelFallback) {
-    return writeValues([{ ref: ref, value: value }], labelKey, labelFallback);
+  function scopeLine(count) {
+    const node = document.createElement("p");
+    node.className = "ss-structured-scope";
+    node.setAttribute("role", "note");
+    updateScope(node, count);
+    return node;
   }
 
   function escapeHtml(value) {
@@ -417,6 +337,23 @@
     return result && result.local ? t(localKey, localFallback, params) : t(savedKey, savedFallback, params);
   }
 
+  // One honest sentence for every failed commit: partial batches name how
+  // many cells changed, a timeout stays "not confirmed", a refusal names why.
+  function failureMessage(result) {
+    const error = result && result.error
+      ? result.error
+      : t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
+    if (result && result.partial) {
+      return t("sheet-structured-partial-applied", "Applied {changed} of {total} changes; {error}. Review the remaining cells.", {
+        changed: String(result.changed), total: String(result.total), error: error,
+      });
+    }
+    if (result && result.uncertain) {
+      return t("sheet-structured-apply-uncertain", "Not confirmed: {error}. Nothing changed in this browser; check the cell before retrying.", { error: error });
+    }
+    return t("sheet-structured-apply-failed", "Not applied: {error}. The preview is still available.", { error: error });
+  }
+
   function notify(message, isError) {
     if (window.sheetNotify) window.sheetNotify(message, Boolean(isError));
   }
@@ -434,8 +371,9 @@
     cellValue: cellValue,
     numeric: numeric,
     activeGrid: activeGrid,
-    writeValue: writeValue,
-    writeValues: writeValues,
+    scopeInfo: scopeInfo,
+    scopeLine: scopeLine,
+    updateScope: updateScope,
     escapeHtml: escapeHtml,
     createDialog: createDialog,
     setStatus: setStatus,
@@ -443,6 +381,7 @@
     previewNote: previewNote,
     hasWorkbookWriter: hasWorkbookWriter,
     appliedMessage: appliedMessage,
+    failureMessage: failureMessage,
     notify: notify,
   };
   window.SheetStructured = api;
