@@ -288,6 +288,46 @@
   font-size: var(--text-2xs);
 }
 
+/* #3808 — scenario save: the cell set is picked on the sheet and shown as
+   removable chips, with each validation message beside the field it belongs
+   to instead of a generic status line. */
+.scenario-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scenario-cell-chip {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.ss-structured-field-error {
+  margin: 0;
+  color: var(--id-danger-text);
+  font-size: var(--text-2xs);
+  overflow-wrap: anywhere;
+}
+
+.ss-structured-scenario-add-line {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ss-structured-scenario-add-line .ss-structured-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.ss-structured-scenario-count {
+  margin: 0;
+  color: var(--sheet-muted, var(--id-muted));
+  font-size: var(--text-2xs);
+}
+
 .ss-structured-subtitle {
   margin: 4px 0 0;
   font-size: var(--id-text-xs);

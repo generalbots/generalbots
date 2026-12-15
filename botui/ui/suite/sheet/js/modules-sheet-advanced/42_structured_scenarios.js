@@ -3,6 +3,7 @@
 (function () {
   const S = window.SheetStructured;
   const t = S.t;
+  const MAX_CELLS = 500;
   let activeDialog = null;
 
   function closeActive() {
@@ -12,10 +13,15 @@
     }
   }
 
+  function element(tag, className) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    return node;
+  }
+
   function fieldRow(labelKey, fallback, control) {
-    const row = document.createElement("label");
-    row.className = "ss-structured-field";
-    const caption = document.createElement("span");
+    const row = element("label", "ss-structured-field");
+    const caption = element("span");
     caption.textContent = t(labelKey, fallback);
     caption.setAttribute("data-i18n", labelKey);
     control.style.width = "100%";
@@ -24,25 +30,94 @@
     return row;
   }
 
+  function errorLine(className) {
+    const node = element("p", "ss-structured-field-error " + className);
+    node.setAttribute("role", "alert");
+    node.hidden = true;
+    return node;
+  }
+
+  function showError(node, message) {
+    if (!node) return;
+    node.textContent = message || "";
+    node.hidden = !message;
+  }
+
+  function textInput(className) {
+    const node = element("input", "ss-structured-input" + (className ? " " + className : ""));
+    node.type = "text";
+    return node;
+  }
+
   function button(labelKey, fallback, className) {
-    const node = document.createElement("button");
+    const node = element("button", className || "ss-structured-btn");
     node.type = "button";
-    node.className = className || "ss-structured-btn";
     node.textContent = t(labelKey, fallback);
     node.setAttribute("data-i18n", labelKey);
     return node;
   }
 
-  function splitRefs(text) {
-    return String(text || "").split(",").map(function (part) { return part.trim().toUpperCase(); })
-      .filter(function (ref) { return Boolean(S.parseRef(ref)); });
+  function cellValueString(row, col) {
+    const value = S.cellValue(row, col);
+    return value == null ? "" : String(value);
   }
 
-  function capture(refs) {
-    return refs.map(function (ref) {
-      const pos = S.parseRef(ref);
-      return { ref: ref, value: String(S.cellValue(pos.row, pos.col) || "") };
+  // A ref list is either fully readable or rejected: no silent filtering.
+  function parseCellList(raw) {
+    const tokens = String(raw || "").split(/[\s,;]+/).filter(function (token) { return Boolean(token); });
+    const refs = [];
+    const invalid = [];
+    tokens.forEach(function (token) {
+      const pos = S.parseRef(token);
+      if (!pos) invalid.push(token);
+      else refs.push(S.refOf(pos.row, pos.col));
     });
+    return { refs: refs, invalid: invalid };
+  }
+
+  function selectionRefs() {
+    const adapter = window.SheetAdvanced;
+    if (!adapter || typeof adapter.getSelection !== "function") return { refs: [], tooMany: false };
+    let selection = null;
+    try {
+      selection = adapter.getSelection();
+    } catch (_) {
+      selection = null;
+    }
+    if (!selection) return { refs: [], tooMany: false };
+    const rows = [Number(selection.startRow), Number(selection.endRow)];
+    const cols = [Number(selection.startCol), Number(selection.endCol)];
+    if (rows.concat(cols).some(function (value) { return !Number.isFinite(value); })) {
+      return { refs: [], tooMany: false };
+    }
+    const startRow = Math.max(0, Math.min(rows[0], rows[1]));
+    const endRow = Math.max(rows[0], rows[1]);
+    const startCol = Math.max(0, Math.min(cols[0], cols[1]));
+    const endCol = Math.max(cols[0], cols[1]);
+    if ((endRow - startRow + 1) * (endCol - startCol + 1) > MAX_CELLS) return { refs: [], tooMany: true };
+    const refs = [];
+    for (let row = startRow; row <= endRow; row += 1) {
+      for (let col = startCol; col <= endCol; col += 1) refs.push(S.refOf(row, col));
+    }
+    return { refs: refs, tooMany: false };
+  }
+
+  // Capture keeps every representable value: 0, false, negatives, decimals and
+  // blanks round-trip instead of falling back to an empty string by truthiness.
+  function capture(refs) {
+    return (refs || []).map(function (ref) {
+      const pos = S.parseRef(ref);
+      if (!pos) {
+        const error = new Error("invalid reference: " + ref);
+        error.ref = String(ref);
+        throw error;
+      }
+      return { ref: S.refOf(pos.row, pos.col), value: cellValueString(pos.row, pos.col) };
+    });
+  }
+
+  function refMessage(key, fallback, ref) {
+    return t(key, fallback, { ref: ref });
   }
 
   function valueOf(scenario, ref) {
@@ -78,22 +153,14 @@
 
   function renderComparison(host, scenarios) {
     host.innerHTML = "";
-    if (!scenarios.length) {
-      const empty = document.createElement("p");
-      empty.className = "ss-structured-empty";
-      empty.textContent = t("sheet-structured-scenario-empty", "No scenarios saved yet.");
-      empty.setAttribute("data-i18n", "sheet-structured-scenario-empty");
-      host.appendChild(empty);
-      return;
-    }
+    if (!scenarios.length) return;
     const refs = [];
     scenarios.forEach(function (scenario) {
       scenario.values.forEach(function (item) {
         if (refs.indexOf(item.ref) < 0) refs.push(item.ref);
       });
     });
-    const caption = document.createElement("h3");
-    caption.className = "ss-structured-subtitle";
+    const caption = element("h3", "ss-structured-subtitle");
     caption.textContent = t("sheet-structured-scenario-compare", "Comparison");
     caption.setAttribute("data-i18n", "sheet-structured-scenario-compare");
     host.appendChild(caption);
@@ -110,11 +177,18 @@
       scenarios.forEach(function (scenario) {
         html.push("<td>" + S.escapeHtml(valueOf(scenario, ref)) + "</td>");
       });
-      html.push("<td>" + S.escapeHtml(pos ? String(S.cellValue(pos.row, pos.col) || "") : "") + "</td>");
+      html.push("<td>" + S.escapeHtml(pos ? cellValueString(pos.row, pos.col) : "") + "</td>");
       html.push("</tr>");
     });
     html.push("</tbody></table>");
     host.innerHTML = html.join("");
+  }
+
+  function scenarioLabel(entry) {
+    const count = entry.values.length;
+    return entry.description
+      ? entry.name + " — " + entry.description + " (" + count + ")"
+      : entry.name + " (" + count + ")";
   }
 
   function render() {
@@ -126,17 +200,15 @@
     if (list) {
       list.innerHTML = "";
       if (!scenarios.length) {
-        const empty = document.createElement("p");
-        empty.className = "ss-structured-empty";
+        const empty = element("p", "ss-structured-empty");
         empty.textContent = t("sheet-structured-scenario-empty", "No scenarios saved yet.");
         empty.setAttribute("data-i18n", "sheet-structured-scenario-empty");
         list.appendChild(empty);
       } else {
         scenarios.forEach(function (entry) {
-          const row = document.createElement("div");
-          row.className = "ss-structured-list-row";
-          const label = document.createElement("span");
-          label.textContent = entry.name + " (" + entry.values.length + ")";
+          const row = element("div", "ss-structured-list-row");
+          const label = element("span");
+          label.textContent = scenarioLabel(entry);
           row.appendChild(label);
           const recall = button("sheet-structured-scenario-recall", "Apply", "ss-structured-btn");
           recall.addEventListener("click", function () {
@@ -169,45 +241,195 @@
       "Preview stays in this browser. Apply changes the workbook.",
     ));
 
-    const form = document.createElement("div");
-    form.className = "ss-structured-form";
-    const nameInput = document.createElement("input");
-    nameInput.type = "text";
-    nameInput.className = "ss-structured-input";
-    const cellsInput = document.createElement("input");
-    cellsInput.type = "text";
-    cellsInput.className = "ss-structured-input";
+    const form = element("div", "ss-structured-form");
+    const nameInput = textInput();
+    nameInput.setAttribute("maxlength", "120");
     form.appendChild(fieldRow("sheet-structured-scenario-name", "Scenario name", nameInput));
-    form.appendChild(fieldRow("sheet-structured-scenario-cells", "Changing cells (comma-separated)", cellsInput));
+    const nameError = errorLine("ss-structured-scenario-name-error");
+    form.appendChild(nameError);
+
+    const descriptionInput = textInput();
+    descriptionInput.setAttribute("maxlength", "280");
+    form.appendChild(fieldRow("sheet-structured-scenario-description", "Description", descriptionInput));
+
+    const valuesField = element("div", "ss-structured-field");
+    const valuesCaption = element("span");
+    valuesCaption.textContent = t("sheet-structured-scenario-cells", "Values to save");
+    valuesCaption.setAttribute("data-i18n", "sheet-structured-scenario-cells");
+    valuesField.appendChild(valuesCaption);
+    const cellsHost = element("div", "scenario-cells ss-structured-scenario-cells");
+    valuesField.appendChild(cellsHost);
+    const count = element("p", "ss-structured-scenario-count");
+    valuesField.appendChild(count);
+    const addField = element("label", "ss-structured-field ss-structured-scenario-add-field");
+    const addCaption = element("span");
+    addCaption.textContent = t("sheet-structured-scenario-add-cells", "Add cells (comma-separated)");
+    addCaption.setAttribute("data-i18n", "sheet-structured-scenario-add-cells");
+    addField.appendChild(addCaption);
+    const addLine = element("div", "ss-structured-scenario-add-line");
+    const addInput = textInput();
+    addInput.setAttribute("placeholder", t("sheet-structured-scenario-add-cells", "Add cells (comma-separated)"));
+    addInput.setAttribute("data-i18n-placeholder", "sheet-structured-scenario-add-cells");
+    addInput.setAttribute("aria-label", t("sheet-structured-scenario-add-cells", "Add cells (comma-separated)"));
+    addInput.setAttribute("data-i18n-aria-label", "sheet-structured-scenario-add-cells");
+    const addButton = button("sheet-structured-scenario-add", "Add", "ss-structured-btn");
+    addLine.appendChild(addInput);
+    addLine.appendChild(addButton);
+    addField.appendChild(addLine);
+    valuesField.appendChild(addField);
+    const cellsError = errorLine("ss-structured-scenario-cells-error");
+    valuesField.appendChild(cellsError);
+    form.appendChild(valuesField);
     dialog.body.appendChild(form);
 
-    const list = document.createElement("div");
-    list.className = "ss-structured-list ss-structured-scenario-list";
+    const list = element("div", "ss-structured-list ss-structured-scenario-list");
     dialog.body.appendChild(list);
-    const comparison = document.createElement("div");
-    comparison.className = "ss-structured-scenario-compare-host";
+    const comparison = element("div", "ss-structured-scenario-compare-host");
     dialog.body.appendChild(comparison);
+
+    let refs = [];
+    const initial = selectionRefs();
+    if (initial.tooMany) {
+      showError(cellsError, t("sheet-structured-scenario-too-many", "Select at most {count} cells.", { count: String(MAX_CELLS) }));
+    } else {
+      refs = initial.refs;
+    }
+
+    function renderCells() {
+      cellsHost.innerHTML = "";
+      refs.forEach(function (ref) {
+        const pos = S.parseRef(ref);
+        const value = pos ? cellValueString(pos.row, pos.col) : "";
+        const shown = value === "" ? t("sheet-structured-scenario-empty-value", "empty") : value;
+        const chip = element("button", "scenario-cell-chip ss-structured-btn");
+        chip.type = "button";
+        chip.textContent = ref + " · " + shown + " ×";
+        chip.setAttribute("aria-label", refMessage("sheet-structured-scenario-remove", "Remove {ref}", ref));
+        chip.addEventListener("click", function () {
+          refs = refs.filter(function (item) { return item !== ref; });
+          showError(cellsError, "");
+          renderCells();
+        });
+        cellsHost.appendChild(chip);
+      });
+      count.textContent = t("sheet-structured-scenario-cells-count", "{count} cells", { count: String(refs.length) });
+    }
+
+    function addCells() {
+      const parsed = parseCellList(addInput.value);
+      if (!parsed.refs.length && !parsed.invalid.length) {
+        showError(cellsError, t("sheet-structured-scenario-enter-cells", "Enter at least one cell reference."));
+        addInput.focus();
+        return;
+      }
+      if (parsed.invalid.length) {
+        showError(cellsError, parsed.invalid.map(function (ref) {
+          return refMessage("sheet-structured-scenario-invalid-ref", "Cell “{ref}” was not found. Check the reference.", ref);
+        }).join(" "));
+        addInput.focus();
+        return;
+      }
+      const next = refs.slice();
+      const duplicates = [];
+      parsed.refs.forEach(function (ref) {
+        if (next.indexOf(ref) >= 0) duplicates.push(ref);
+        else next.push(ref);
+      });
+      if (duplicates.length) {
+        showError(cellsError, duplicates.map(function (ref) {
+          return refMessage("sheet-structured-scenario-duplicate-ref", "Cell “{ref}” is already in the list.", ref);
+        }).join(" "));
+        addInput.focus();
+        return;
+      }
+      if (next.length > MAX_CELLS) {
+        showError(cellsError, t("sheet-structured-scenario-too-many", "Select at most {count} cells.", { count: String(MAX_CELLS) }));
+        addInput.focus();
+        return;
+      }
+      refs = next;
+      addInput.value = "";
+      showError(cellsError, "");
+      renderCells();
+      addInput.focus();
+    }
+
+    function resetFields() {
+      nameInput.value = "";
+      descriptionInput.value = "";
+      addInput.value = "";
+      refs = [];
+      showError(nameError, "");
+      showError(cellsError, "");
+      renderCells();
+    }
 
     const save = button("sheet-structured-scenario-save", "Save scenario", "ss-structured-btn ss-structured-primary");
     save.addEventListener("click", function () {
-      const refs = splitRefs(cellsInput.value);
+      showError(nameError, "");
+      showError(cellsError, "");
       const name = nameInput.value.trim();
-      if (!name || !refs.length) {
-        dialog.setStatus(t("sheet-structured-goalseek-invalid", "Enter numeric values for the target and changing cells."), true);
+      const duplicate = name
+        ? S.state().scenarios.some(function (entry) {
+          return String(entry.name || "").trim().toLowerCase() === name.toLowerCase();
+        })
+        : false;
+      let nameInvalid = false;
+      let cellsInvalid = false;
+      if (!name) {
+        showError(nameError, t("sheet-structured-scenario-name-required", "Give the scenario a name."));
+        nameInvalid = true;
+      } else if (duplicate) {
+        showError(nameError, t("sheet-structured-scenario-name-duplicate", "A scenario named “{name}” already exists.", { name: name }));
+        nameInvalid = true;
+      }
+      if (!refs.length) {
+        showError(cellsError, t("sheet-structured-scenario-no-cells", "Choose at least one cell to save."));
+        cellsInvalid = true;
+      }
+      if (nameInvalid) {
         nameInput.focus();
+        return;
+      }
+      if (cellsInvalid) {
+        addInput.focus();
+        return;
+      }
+      let values;
+      try {
+        values = capture(refs);
+      } catch (error) {
+        showError(cellsError, refMessage("sheet-structured-scenario-invalid-ref", "Cell “{ref}” was not found. Check the reference.", error.ref));
+        addInput.focus();
         return;
       }
       const entry = {
         id: "scenario-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
         name: name,
-        values: capture(refs),
+        description: descriptionInput.value.trim(),
+        values: values,
       };
-      S.mutate(function (state) { state.scenarios.push(entry); });
-      nameInput.value = "";
+      const next = S.state();
+      next.scenarios.push(entry);
+      if (S.save(next) !== true) {
+        const message = t("sheet-structured-scenario-store-failed", "Could not save the scenario in this browser. Try again.");
+        dialog.setStatus(message, true);
+        S.notify(message, true);
+        nameInput.focus();
+        return;
+      }
+      resetFields();
       dialog.setStatus(t("sheet-structured-scenario-saved", "Scenario {name} saved.", { name: name }), false);
       render();
     });
     dialog.footer.appendChild(save);
+    addButton.addEventListener("click", addCells);
+    addInput.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      addCells();
+    });
+    renderCells();
     render();
     nameInput.focus();
   }
