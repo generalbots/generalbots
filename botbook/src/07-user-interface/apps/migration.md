@@ -125,8 +125,14 @@ values, or credentials.
 `scripts/publish_rollback_ledgers.py` reads the approved capture from each
 ledger database using distinct PostgreSQL service entries. It deliberately uses
 the source export database and never needs the frozen source's credentials.
-Expose the migration-approved exports as these two read-only views on each
-ledger database.
+Run `ops/migration-rollback-bind-exports.sql` in each ledger database to bind
+the migration-approved export projections in their dedicated schema. Set the
+psql variables `export_schema`, `export_headers`, `export_records`,
+`ledger_side` and `publisher_role`. Set `ledger_side` to `source` on the
+approved source export database and `destination` on the destination ledger
+database. The binder creates the two read-only views and a side marker the
+publisher verifies before it writes. The approved projections are regular
+or materialized PostgreSQL views maintained by each deployment.
 
 | Export view | Required fields |
 | --- | --- |

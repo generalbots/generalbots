@@ -37,6 +37,7 @@ WITH headers AS (
     LIMIT 200001
 )
 SELECT json_build_object(
+    'side', (SELECT side FROM public.gb_migration_rollback_export_binding),
     'headers', COALESCE((SELECT json_agg(headers) FROM headers), '[]'::json),
     'records', COALESCE((SELECT json_agg(records) FROM records), '[]'::json)
 );
@@ -230,7 +231,10 @@ def prepare_versions(job, exported):
 def read_side(service, side, job):
     names = ("job_id", "org_id", "branch_id", "baseline_id", "observation_id")
     variables = [(name, job[name]) for name in names] + [("side", side)]
-    return prepare_versions(job, json.loads(psql(service, EXPORT_SQL, variables)))
+    exported = json.loads(psql(service, EXPORT_SQL, variables))
+    if exported.get("side") != side:
+        raise PublicationError("PostgreSQL service is bound to the wrong ledger side")
+    return prepare_versions(job, exported)
 
 
 def publish_side(service, payload):
