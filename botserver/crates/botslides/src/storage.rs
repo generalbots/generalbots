@@ -40,6 +40,10 @@ const CACHE_TTL_SECS: i64 = 3600;
 pub const PRESENTATION_NOT_FOUND: &str = "Presentation not found";
 
 pub trait DriveOps: Clone + Send + Sync + 'static {
+    /// Shared object stores require cross-replica coordination of deck writes.
+    /// In-memory adapters keep their isolated in-process lock.
+    fn uses_shared_deck_storage(&self) -> bool { false }
+
     fn put_object(
         &self,
         bucket: &str,

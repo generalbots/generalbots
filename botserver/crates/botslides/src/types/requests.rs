@@ -96,6 +96,9 @@ pub struct AddSlideRequest {
     /// Stable identifier supplied by a generated insert when a reply may be lost.
     #[serde(default)]
     pub operation_id: Option<String>,
+    /// The previous committed generated insert in this sequence.
+    #[serde(default)]
+    pub after_operation_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

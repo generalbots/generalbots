@@ -116,6 +116,7 @@ pub async fn handle_save_presentation<D: DriveOps>(
     // import source identity (needed for save-back to the .pptx) and the
     // creation timestamp even when the client posts a full slides+theme
     // payload (#1710).
+    let _deck_write = crate::deck_write::acquire(&state, &storage_owner, &presentation_id).await?;
     let mut presentation = match load_stored_for_save(drive, &storage_owner, &presentation_id).await {
         Ok(Some(presentation)) => presentation,
         Ok(None) => {

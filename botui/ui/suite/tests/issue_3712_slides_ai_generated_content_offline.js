@@ -144,7 +144,7 @@ asyncTest("[RUNTIME] #3712 a deck switch mid-generation keeps the target deck an
   });
 });
 
-asyncTest("[RUNTIME] #3712 a failed item 37 blocks success and retry writes only that slide", function () {
+asyncTest("[RUNTIME] #3712 a failed item 37 pauses the batch and resumes it in sequence", function () {
   env.reset();
   env.win.__SLIDES_PRESENTATION_ID = "deck-A";
   var generated = [];
@@ -169,7 +169,7 @@ asyncTest("[RUNTIME] #3712 a failed item 37 blocks success and retry writes only
   });
   return applied.then(flush).then(function () {
     var bodies = slideCalls().map(bodyOf);
-    assert(bodies.length === 100, "the adapter did not attempt every generated slide");
+    assert(bodies.length === 37, "no later slide may be inserted before slide 37 is recovered");
     bodies.forEach(function (body, index) {
       assert(body.presentation_id === "deck-A", "a failed run changed the target deck");
       assert(body.title === "Heading " + (index + 1), "a generated heading was dropped at " + (index + 1));
@@ -187,12 +187,20 @@ asyncTest("[RUNTIME] #3712 a failed item 37 blocks success and retry writes only
     return flush();
   }).then(function () {
     var bodies = slideCalls().map(bodyOf);
-    assert(bodies.length === 101, "retry must write only the uncommitted slide once");
-    assert(bodies[100].title === "Heading 37", "retry wrote a different slide than the failed one");
-    assert(bodies[100].body === "Body 37", "retry lost the failed slide body");
-    assert(bodies[100].operation_id === bodies[36].operation_id,
+    assert(bodies.length === 101, "retry must write the failed slide and only the remaining ones");
+    assert(bodies[37].title === "Heading 37", "retry wrote a different slide than the failed one");
+    assert(bodies[37].body === "Body 37", "retry lost the failed slide body");
+    assert(bodies[37].operation_id === bodies[36].operation_id,
       "retry must reuse the operation identifier in case the first insert committed");
-    assert(bodies[100].presentation_id === "deck-A", "retry lost the target deck");
+    assert(bodies[37].presentation_id === "deck-A", "retry lost the target deck");
+    var committed = bodies.slice(0, 36).concat(bodies.slice(37));
+    committed.forEach(function (body, index) {
+      assert(body.title === "Heading " + (index + 1), "recovery changed the generated order");
+      if (index > 0) {
+        assert(body.after_operation_id === committed[index - 1].operation_id,
+          "the server insert must anchor to the preceding committed slide");
+      }
+    });
     assert(env.refreshCalls.length === 2, "the recovered slide did not repaint the open deck once");
     assert(toasts("success").length === 1, "the recovered batch did not report success");
     assert(toasts("success")[0].kind === "success", "the recovery report is not a success");
