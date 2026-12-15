@@ -326,8 +326,23 @@ if (!window.__gbDocsAiHook) {
     } catch (error) {
       textResp = detail.xhr.responseText;
     }
-    var target = document.getElementById("ai-result-panel") ||
-      document.getElementById("ai-result-modal");
-    if (target) target.textContent = textResp;
+    // #3848 — the decoded response belongs to the surface that issued the
+    // request. Resolve that surface's own target; never fall back to a global
+    // result id, which is the sidebar's panel when both surfaces are open.
+    var origin = detail.elt;
+    if (origin && document.contains && !document.contains(origin)) return;
+    var target = detail.target;
+    if (!target || !target.id || target.id.indexOf("ai-result-") !== 0) {
+      var holder = origin && origin.closest ? origin.closest("[hx-target]") : null;
+      var selector = holder ? holder.getAttribute("hx-target") : "";
+      target = selector ? document.querySelector(selector) : null;
+    }
+    if (!target || !target.id || target.id.indexOf("ai-result-") !== 0) return;
+    if (document.contains && !document.contains(target)) return;
+    var surface = origin && origin.closest
+      ? origin.closest(".dc-modal, .dc-panel")
+      : null;
+    if (surface && !surface.contains(target)) return;
+    target.textContent = textResp;
   });
 }
