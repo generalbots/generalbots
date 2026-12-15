@@ -28,6 +28,7 @@ use uuid::Uuid;
 use crate::security::auth_api::types::AuthenticatedUser;
 
 const MAX_POLICY_BYTES: u64 = 64 * 1024;
+const POLICY_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(250);
 const MAX_ACCOUNTS: usize = 20;
 const MAX_POLICY_LIFETIME_SECONDS: i64 = 60;
 
@@ -100,7 +101,7 @@ pub(super) struct Gate {
     revision: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Policy {
     version: u32,
@@ -116,7 +117,7 @@ struct Policy {
     routes: Vec<AllowedRoute>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct AllowedRoute {
     method: String,
@@ -155,9 +156,7 @@ impl Gate {
         else {
             return denied(&request, StatusCode::FORBIDDEN, "error-permission-denied");
         };
-        let Some(policy) = tokio::time::timeout(
-            std::time::Duration::from_millis(250), self.read_policy(path),
-        ).await.ok().flatten() else {
+        let Some(policy) = self.load_policy(path).await else {
             return denied(&request, StatusCode::SERVICE_UNAVAILABLE, "error-http-503");
         };
         if !policy.accounts.contains(&user_id) {
@@ -188,7 +187,9 @@ impl Gate {
                 return denied(&request, StatusCode::SERVICE_UNAVAILABLE, "error-http-503");
             }
         };
-        if Utc::now() >= policy.expires_at {
+        // The database claim may finish after an operator pauses admission or
+        // lowers the cap. Recheck the exact policy before dispatching any work.
+        if self.load_policy(path).await.as_ref() != Some(&policy) {
             return denied(&request, StatusCode::SERVICE_UNAVAILABLE, "error-http-503");
         }
         ADMITTED.fetch_add(1, Ordering::Relaxed);
@@ -200,6 +201,10 @@ impl Gate {
             body,
             permits: Some((permit, deployment_permit)),
         }))
+    }
+
+    async fn load_policy(&self, path: &std::path::Path) -> Option<Policy> {
+        tokio::time::timeout(POLICY_READ_TIMEOUT, self.read_policy(path)).await.ok().flatten()
     }
 
     async fn read_policy(&self, path: &std::path::Path) -> Option<Policy> {
@@ -228,6 +233,7 @@ impl Gate {
             || !(1..=MAX_ACCOUNTS).contains(&policy.max_accounts)
             || !(1..=MAX_HANDLER_CONCURRENCY).contains(&policy.max_inflight_handlers_per_replica)
             || !(1..=128).contains(&policy.max_inflight_handlers_deployment)
+            || policy.max_inflight_handlers_per_replica > policy.max_inflight_handlers_deployment as usize
             || policy.accounts.is_empty()
             || policy.accounts.len() > policy.max_accounts
         {

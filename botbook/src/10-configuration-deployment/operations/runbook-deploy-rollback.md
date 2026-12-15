@@ -101,7 +101,9 @@ Replicas use transaction-scoped PostgreSQL locks to enforce the deployment HTTP
 handler cap. Point all pilot replicas at the same PostgreSQL database and give
 them the same approved cap. Each admitted handler reserves a connection for its
 lock. The replica cap is also limited to one quarter of its pool capacity. At the cap,
-new handlers receive HTTP 429 while admitted handlers finish. Inspect
+new handlers receive HTTP 429 while admitted handlers finish. If the installed
+policy changes while a request waits for a slot, the request receives HTTP 503
+before its handler runs. Inspect
 `gb_pilot_handlers_in_flight`, `gb_pilot_handlers_admitted_total` and
 `gb_pilot_handlers_saturated_total` on the Prometheus scrape endpoint by replica.
 Streaming responses retain their slot until the body ends, errors or is dropped
