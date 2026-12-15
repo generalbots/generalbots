@@ -13,10 +13,11 @@
  * `botsheet-core/src/sessions.rs`.
  *
  * Asserts: cold open materializes one shared saved session, scratch stays
- * private, accepted revisions converge, a stale write is explicitly resolved,
+ * private, a sixth read-only observer converges but cannot write, accepted
+ * revisions are unique and ordered, a stale write is explicitly resolved,
  * per-author undo never reverts a peer, a different-tab edit does not paint
  * the active tab, offline intent survives reconnect, a durable checkpoint
- * survives restart, and the saved workbook keeps its identity.
+ * survives restart, and the saved workbook keeps its identity/comments/style.
  *
  * Not covered here (live server only): real browser contexts/CDP, the
  * authenticated `/ws/sheet/:id` handshake, Drive object storage and the xlsx
@@ -86,6 +87,9 @@ function serverValue(server, id, ws, row, col) {
 
 async function main() {
   const seed = fixture();
+  // The sixth identity is a read-only observer: it sees accepted frames but
+  // the shared workbook ACL must refuse every write it attempts.
+  seed.acl["observer-3705"] = "viewer";
   const fixtureHash = normalizedHash(seed);
   const env = createEnvironment(seed);
   const savedId = seed.id;
@@ -95,12 +99,14 @@ async function main() {
     { id: "carol-3705", name: "Carol" },
     { id: "dave-3705", name: "Dave" },
     { id: "erin-3705", name: "Erin" },
+    { id: "observer-3705", name: "Olga" },
   ];
   const clients = ids.map((identity) => createClient(env, identity));
-  const [A, B, C, D, E] = clients;
+  const [A, B, C, D, E, O] = clients;
   const engine = (client) => client.sandbox.GBUndoEngine;
 
-  // 1. Five cold opens against one saved workbook, plus private scratch.
+  // 1. Five cold opens against one saved workbook, a sixth read-only
+  //    observer, plus private scratch.
   const opens = clients.map(async (client) => {
     const response = env.http(client.id, "/api/sheet/load?id=" + encodeURIComponent(savedId), {});
     const workbook = await response.json();
@@ -117,11 +123,11 @@ async function main() {
   check(env.server.sessions.size === 1,
     "the session store holds one live session for the saved id",
     "sessions=" + Array.from(env.server.sessions.keys()).join(","));
-  check(env.server.metrics.loads === 5, "each editor loaded the workbook once", "loads=" + env.server.metrics.loads);
+  check(env.server.metrics.loads === 6, "each editor loaded the workbook once", "loads=" + env.server.metrics.loads);
   check(clients.every((client) => client.docId === savedId), "all editors bind the same saved workbook id");
-  check(clients.every((client) => client.sandbox.GBCollab.isConnected()), "all five collaboration sockets are open");
+  check(clients.every((client) => client.sandbox.GBCollab.isConnected()), "all six collaboration sockets are open");
   await settle(20);
-  check(A.presence.length === 4, "Alice sees the other four editors", "presence=" + A.presence.length);
+  check(A.presence.length === 5, "Alice sees the other five identities", "presence=" + A.presence.length);
 
   // #3705 — the SSO flow leaves only an HttpOnly `gb-access-token` cookie, so
   // page JavaScript has no token to put in the URL. The client must connect
@@ -149,6 +155,13 @@ async function main() {
   check(env.server.metrics.scratch_sessions === 2,
     "scratch sessions never share the saved session", "scratch=" + env.server.metrics.scratch_sessions);
   check(env.store.workbook.id === savedId, "scratch does not replace the saved workbook identity");
+  const denied = await O.write(0, 2, "observer-write");
+  await settle(20);
+  check(denied.ok === false && denied.error === "forbidden",
+    "a viewer cannot write the shared workbook", JSON.stringify(denied));
+  check(serverValue(env.server, savedId, 0, 2, 0) === "seed-a",
+    "the refused observer write leaves the cell untouched");
+  check(gridValue(O, 2, 0) === "seed-a", "the observer keeps the authoritative value");
 
   // 2. A edits inputs, B changes formulas that depend on them.
   const a1 = await A.write(0, 0, "10");
@@ -162,6 +175,11 @@ async function main() {
   const b1 = await B.write(0, 1, "=A1*2");
   const b2 = await B.write(1, 1, "=A1+A2");
   await settle(20);
+  const acceptedSeqs = [a1.seq, a2.seq, b1.seq, b2.seq];
+  check(new Set(acceptedSeqs).size === acceptedSeqs.length &&
+    acceptedSeqs.every((seq, index) => index === 0 || seq > acceptedSeqs[index - 1]),
+    "accepted edits carry unique, strictly increasing operation ids",
+    "seqs=" + acceptedSeqs.join(","));
   check(b1.ok && b2.ok, "B's dependent formula writes are accepted");
   const formulaCell = env.server.dump("checker", savedId).worksheets[0].data["0,1"];
   const formulaCell2 = env.server.dump("checker", savedId).worksheets[0].data["1,1"];
@@ -324,7 +342,7 @@ async function main() {
   await Promise.all(clients.map((client) => client.advance(6000)));
   await settle(120);
   check(clients.every((client) => client.sandbox.GBCollab.isConnected()),
-    "all five editors reconnect after the service restart");
+    "all six clients reconnect after the service restart");
   check(env.server.metrics.materializations === 1,
     "the restarted service materializes the saved workbook once",
     "materializations=" + env.server.metrics.materializations);
@@ -335,6 +353,12 @@ async function main() {
     "restart does not rewrite or lose the durable workbook");
   check(normalizedHash(env.server.dump("independent-reader", savedId)) === durableBeforeRestart,
     "an independent reader sees the same normalized workbook identity");
+  const readerWorkbook = env.server.dump("independent-reader", savedId);
+  check(readerWorkbook.comments.length === 1 && readerWorkbook.comments[0].text === "seed comment",
+    "the durable workbook keeps its comment thread", JSON.stringify(readerWorkbook.comments));
+  const styledCell = readerWorkbook.worksheets[0].data["0,0"] || {};
+  check(styledCell.style && styledCell.style.bold === true,
+    "the durable workbook keeps cell formatting", JSON.stringify(styledCell));
 
   for (const client of clients) {
     const workbook = await client.reload();
