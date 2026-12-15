@@ -70,3 +70,4 @@ docs-layout-apply = Appliquer
 docs-layout-invalid-size = Choisissez un papier A4 ou Lettre.
 docs-layout-invalid-orientation = Choisissez une orientation portrait ou paysage.
 docs-layout-invalid-margin = Les marges doivent être un nombre entier de pixels entre 0 et 500.
+docs-layout-margin-too-wide = Les marges doivent laisser de la place au texte : au maximum { $max } px sur cette page.

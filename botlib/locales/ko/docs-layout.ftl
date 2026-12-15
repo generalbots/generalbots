@@ -70,3 +70,4 @@ docs-layout-apply = 적용
 docs-layout-invalid-size = A4 또는 레터 용지를 선택하세요.
 docs-layout-invalid-orientation = 세로 또는 가로 방향을 선택하세요.
 docs-layout-invalid-margin = 여백은 0에서 500 사이의 정수 픽셀이어야 합니다.
+docs-layout-margin-too-wide = 여백은 본문을 위한 공간을 남겨야 합니다. 이 페이지에서는 최대 { $max } px입니다.

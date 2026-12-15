@@ -9,6 +9,8 @@
 var DOCS_PAGE_SIZES = { a4: { w: 794, h: 1123 }, letter: { w: 816, h: 1056 } };
 var DOCS_PAGE_DEFAULT = { size: "a4", orientation: "portrait", marginPx: 96 };
 var DOCS_PAGE_MARGIN_MIN = 0;
+// Stored/file-format ceiling. The page-aware ceiling is docsPageMarginLimit():
+// a margin twice as wide as the shorter side leaves no room for the text.
 var DOCS_PAGE_MARGIN_MAX = 500;
 var DOCS_PAGE_SETUP_CLASS = "docs-page-setup";
 
@@ -99,6 +101,13 @@ function docsPageFrame(settings) {
   }
   return { width: width, height: height };
 }
+// #3898 — the widest margin that still leaves a text area. Twice the margin
+// must stay below the shorter side, so 2*m == min(w,h) is already refused.
+function docsPageMarginLimit(settings) {
+  var frame = docsPageFrame(settings);
+  return Math.min(DOCS_PAGE_MARGIN_MAX, Math.floor((Math.min(frame.width, frame.height) - 1) / 2));
+}
+window.docsPageMarginLimit = docsPageMarginLimit;
 // Applies a validated setup to the article only: no save, no dialog. The
 // settings are kept in the dataset so a reopened dialog reads them back, and
 // the hidden marker stays in the body so every save path carries it.

@@ -272,9 +272,11 @@ function testValidation() {
   env.sandbox.applyPageLayout();
   equal(env.saves.length, 1, "the lower bound 0 px is accepted");
   dialog(env);
-  setFields(env, "a4", "portrait", "500");
+  // #3898 — the upper bound is the page-aware limit (A4 portrait: 396), not
+  // the stored 0..500 format ceiling.
+  setFields(env, "a4", "portrait", "396");
   env.sandbox.applyPageLayout();
-  equal(env.saves.length, 2, "the upper bound 500 px is accepted");
+  equal(env.saves.length, 2, "the page-aware upper bound 396 px is accepted");
 }
 
 /* 5. Close cancels pending fields; Apply never writes into another document. */

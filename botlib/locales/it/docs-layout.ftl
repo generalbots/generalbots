@@ -70,3 +70,4 @@ docs-layout-apply = Applica
 docs-layout-invalid-size = Scegli carta A4 o Lettera.
 docs-layout-invalid-orientation = Scegli l'orientamento verticale o orizzontale.
 docs-layout-invalid-margin = I margini devono essere un numero intero di pixel tra 0 e 500.
+docs-layout-margin-too-wide = I margini devono lasciare spazio al testo: al massimo { $max } px su questa pagina.

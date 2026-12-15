@@ -78,6 +78,10 @@ function injectEditorStyles() {
     ".toolbar-overflow-menu[hidden]{display:none;}",
     ".toolbar-overflow-menu .tb-overflow-item{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit;}",
     ".toolbar-overflow-menu .tb-overflow-item:hover,.toolbar-overflow-menu .tb-overflow-item:focus{background:var(--id-fill);outline:none;}",
+    // #3898 — the margin field keeps a touch target and the alert wraps instead
+    // of stretching the dialog when the page-aware reason mentions a number.
+    "#pl-margins{min-block-size:44px;max-inline-size:100%;}",
+    ".page-layout-error{overflow-wrap:anywhere;max-inline-size:100%;}",
     "@media screen{body{background:var(--id-paper);}}"
   ].join("");
   document.head.appendChild(style);
@@ -103,6 +107,11 @@ function openPageLayoutModal() {
   var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
   if (!article) return;
   var settings = readPageSettings(article);
+  // #3898 — the field ceiling follows the paper: a margin that would consume
+  // the shorter side is not offered, and Apply explains the real limit.
+  var marginLimit = typeof docsPageMarginLimit === "function"
+    ? docsPageMarginLimit(settings)
+    : DOCS_PAGE_MARGIN_MAX;
   // The dialog belongs to this editor: Apply must not write into a document
   // that replaced it while the dialog was open.
   window.docsPageLayoutState = {
@@ -116,17 +125,17 @@ function openPageLayoutModal() {
     "<div class=\"docs-modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"pl-title\" style=\"position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);padding:8px;box-sizing:border-box;\">",
     "<div style=\"background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:420px;max-width:90vw;max-height:90vh;overflow:auto;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;box-sizing:border-box;\">",
     "<h3 id=\"pl-title\" style=\"margin:0;font-size: var(--id-text-base);\">" + docsT("docs-layout-dialog-title", "Page layout") + "</h3>",
-    "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-paper", "Paper size") + "<select id=\"pl-size\" style=\"" + controlStyle + "\">" +
+    "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-paper", "Paper size") + "<select id=\"pl-size\" style=\"" + controlStyle + "\" aria-describedby=\"pl-error\">" +
       docsPageLayoutOption("a4", docsT("docs-layout-paper-a4", "A4"), settings.size === "a4") +
       docsPageLayoutOption("letter", docsT("docs-layout-paper-letter", "Letter"), settings.size === "letter") +
       "</select></label>",
-    "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-orientation", "Orientation") + "<select id=\"pl-orient\" style=\"" + controlStyle + "\">" +
+    "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-orientation", "Orientation") + "<select id=\"pl-orient\" style=\"" + controlStyle + "\" aria-describedby=\"pl-error\">" +
       docsPageLayoutOption("portrait", docsT("docs-layout-orientation-portrait", "Portrait"), settings.orientation === "portrait") +
       docsPageLayoutOption("landscape", docsT("docs-layout-orientation-landscape", "Landscape"), settings.orientation === "landscape") +
       "</select></label>",
     "<label style=\"" + fieldStyle + "\">" + docsT("docs-layout-margins", "Margins") +
-      "<span style=\"display:flex;align-items:center;gap:6px;\"><input id=\"pl-margins\" type=\"number\" min=\"" + DOCS_PAGE_MARGIN_MIN + "\" max=\"" + DOCS_PAGE_MARGIN_MAX + "\" step=\"1\" inputmode=\"numeric\" value=\"" + settings.marginPx + "\" style=\"" + controlStyle + "\"><span aria-hidden=\"true\">px</span></span></label>",
-    "<div id=\"pl-error\" role=\"alert\" aria-live=\"assertive\" hidden style=\"font-size: var(--id-text-xs);color: var(--id-danger-text);\"></div>",
+      "<span style=\"display:flex;align-items:center;gap:6px;\"><input id=\"pl-margins\" type=\"number\" min=\"" + DOCS_PAGE_MARGIN_MIN + "\" max=\"" + marginLimit + "\" step=\"1\" inputmode=\"numeric\" value=\"" + settings.marginPx + "\" aria-describedby=\"pl-error\" style=\"" + controlStyle + "\"><span aria-hidden=\"true\">px</span></span></label>",
+    "<div id=\"pl-error\" class=\"page-layout-error\" role=\"alert\" aria-live=\"assertive\" hidden style=\"font-size: var(--id-text-xs);color: var(--id-danger-text);\"></div>",
     "<div style=\"display:flex;gap:8px;justify-content:flex-end;\"><button type=\"button\" onclick=\"window.closePageLayoutDialog();\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--id-line);background:var(--id-paper);color:var(--id-ink);cursor:pointer;\">" + docsT("docs-layout-close", "Close") + "</button><button type=\"button\" onclick=\"window.DocsEditor.applyPageLayout();\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:none;background:var(--id-accent);color:var(--id-on-accent);cursor:pointer;\">" + docsT("docs-layout-apply", "Apply") + "</button></div>",
     "</div></div>"
   ].join("");
@@ -280,11 +289,20 @@ function docsPageLayoutFields() {
     marginPx: docsNormalizePageMargin(margins ? margins.value : "")
   };
 }
-function docsShowPageLayoutError(text) {
+function docsShowPageLayoutError(text, fieldId) {
   var el = document.getElementById("pl-error");
-  if (!el) return;
-  el.textContent = text;
-  el.hidden = false;
+  if (el) {
+    el.textContent = text;
+    el.hidden = false;
+  }
+  // #3898 — the message is linked to the field that caused it, so the reason
+  // is announced with the control instead of only at the end of the dialog.
+  ["pl-size", "pl-orient", "pl-margins"].forEach(function (id) {
+    var field = document.getElementById(id);
+    if (field && typeof field.setAttribute === "function") {
+      field.setAttribute("aria-invalid", id === fieldId ? "true" : "false");
+    }
+  });
 }
 function docsSamePageSettings(a, b) {
   return !!a && !!b &&
@@ -298,18 +316,29 @@ function applyPageLayout() {
   var article = state ? state.article : null;
   var fields = docsPageLayoutFields();
   if (!fields.size) {
-    docsShowPageLayoutError(docsT("docs-layout-invalid-size", "Choose A4 or Letter paper."));
+    docsShowPageLayoutError(docsT("docs-layout-invalid-size", "Choose A4 or Letter paper."), "pl-size");
     return;
   }
   if (!fields.orientation) {
-    docsShowPageLayoutError(docsT("docs-layout-invalid-orientation", "Choose portrait or landscape orientation."));
+    docsShowPageLayoutError(docsT("docs-layout-invalid-orientation", "Choose portrait or landscape orientation."), "pl-orient");
     return;
   }
   if (fields.marginPx === null) {
     docsShowPageLayoutError(docsT(
       "docs-layout-invalid-margin",
       "Margins must be a whole number of pixels between 0 and 500.",
-    ));
+    ), "pl-margins");
+    return;
+  }
+  // #3898 — zero stays zero (it is a value, not a missing one), but a margin
+  // that reaches half of the shorter side is refused before any style changes.
+  var marginLimit = docsPageMarginLimit(fields);
+  if (fields.marginPx > marginLimit) {
+    docsShowPageLayoutError(docsT(
+      "docs-layout-margin-too-wide",
+      "Margins must leave room for the text: at most " + marginLimit + " px on this page.",
+      { max: String(marginLimit) },
+    ), "pl-margins");
     return;
   }
   // A document switch or a remount while the dialog was open must not write

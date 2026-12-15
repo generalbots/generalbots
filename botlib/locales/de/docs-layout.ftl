@@ -70,3 +70,4 @@ docs-layout-apply = Übernehmen
 docs-layout-invalid-size = Wählen Sie Papierformat A4 oder Brief.
 docs-layout-invalid-orientation = Wählen Sie Hoch- oder Querformat.
 docs-layout-invalid-margin = Ränder müssen eine ganze Zahl von Pixeln zwischen 0 und 500 sein.
+docs-layout-margin-too-wide = Ränder müssen Platz für den Text lassen: höchstens { $max } px auf dieser Seite.

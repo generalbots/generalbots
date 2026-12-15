@@ -70,3 +70,4 @@ docs-layout-apply = Применить
 docs-layout-invalid-size = Выберите бумагу A4 или Письмо.
 docs-layout-invalid-orientation = Выберите книжную или альбомную ориентацию.
 docs-layout-invalid-margin = Поля должны быть целым числом пикселей от 0 до 500.
+docs-layout-margin-too-wide = Поля должны оставлять место для текста: не более { $max } px на этой странице.
