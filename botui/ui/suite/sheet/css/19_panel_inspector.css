@@ -1,0 +1,155 @@
+/* #3803 — the sidebar tool inspector is a sibling of the grid, never a
+   replacement for it. Wide windows dock it beside the grid; phones turn it
+   into a dismissible bottom sheet. */
+.sheet-main > .sheet-inspector {
+    flex: 0 0 min(380px, 42vw);
+    min-inline-size: 0;
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    container-type: inline-size;
+    background: var(--sheet-bg, var(--id-paper));
+    color: var(--sheet-fg, var(--id-ink));
+    border-inline-start: 1px solid var(--sheet-border, var(--id-line));
+}
+
+.sheet-inspector[hidden] {
+    display: none;
+}
+
+.sheet-inspector-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--sheet-bg, var(--id-paper));
+    border-block-end: 1px solid var(--sheet-border, var(--id-line));
+}
+
+.sheet-inspector-title {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--sheet-fg, var(--id-ink));
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.sheet-inspector-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 6px 10px;
+    background: var(--sheet-bg-elevated, var(--id-surface));
+    color: var(--sheet-fg, var(--id-ink));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+
+.sheet-inspector-close:focus-visible,
+.sheet-inspector-back:focus-visible,
+.sheet-inspector-retry:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.sheet-inspector-body {
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+/* The inspector header already names the selected tool; keep the fragment's
+   action row but drop the duplicate title. */
+.sheet-inspector-body .ss-panel > h3,
+.sheet-inspector-body .ss-panel > .ss-panel-header h3 {
+    display: none;
+}
+
+.sheet-inspector-body[aria-busy="true"] {
+    cursor: progress;
+}
+
+.sheet-inspector-state {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px 16px;
+    color: var(--sheet-muted, var(--id-muted));
+    font-size: var(--id-text-sm);
+    text-align: center;
+}
+
+.sheet-inspector-state[role="alert"] .sheet-inspector-message {
+    color: var(--id-danger-icon);
+}
+
+.sheet-inspector-message {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.sheet-inspector-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.sheet-inspector-retry,
+.sheet-inspector-back {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 8px 14px;
+    background: var(--sheet-bg-elevated, var(--id-surface));
+    color: var(--sheet-fg, var(--id-ink));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+
+.sheet-inspector-retry {
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border-color: var(--id-accent);
+}
+
+@media (max-width: 760px) {
+    .sheet-main {
+        position: relative;
+    }
+
+    .sheet-main > .sheet-inspector {
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 0;
+        z-index: var(--z-fixed);
+        inline-size: 100%;
+        max-block-size: 70dvh;
+        padding-block-end: env(safe-area-inset-bottom, 0);
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--sheet-border, var(--id-line));
+        border-start-start-radius: var(--id-radius-panel, var(--id-radius-sm));
+        border-start-end-radius: var(--id-radius-panel, var(--id-radius-sm));
+        box-shadow: var(--id-shadow-float);
+    }
+
+    .sheet-inspector-body {
+        -webkit-overflow-scrolling: touch;
+    }
+}

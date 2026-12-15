@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/suite/sheet/css/16_functions.css" />
 <link rel="stylesheet" href="/suite/sheet/css/17_conflict.css" />
 <link rel="stylesheet" href="/suite/sheet/css/18_recalc_warning.css" />
+<link rel="stylesheet" href="/suite/sheet/css/19_panel_inspector.css" />
 <link rel="stylesheet" href="/suite/css/collab.css" />
 <link rel="stylesheet" href="/suite/css/collab-undo-preview.css" />
 <link rel="stylesheet" href="/suite/sheet/css/99_theme.css" />
@@ -249,6 +250,19 @@
 
         <div class="sheet-content" id="sheet-content" style="flex:1;display:flex;flex-direction:column;background:var(--sheet-bg);">
         </div>
+
+        <aside class="sheet-inspector" id="sheet-panel-drawer" role="region" hidden aria-hidden="true"
+               aria-labelledby="sheet-panel-drawer-title" data-i18n-aria-label="sheet-panels">
+            <header class="sheet-inspector-header">
+                <h2 class="sheet-inspector-title" id="sheet-panel-drawer-title"></h2>
+                <button type="button" class="sheet-inspector-close" id="sheet-panel-drawer-close"
+                        data-sheet-panel-close="1" aria-label="Back to sheet" data-i18n-aria-label="sheet-panel-back">
+                    <span data-i18n="sheet-panel-back">Back to sheet</span>
+                </button>
+            </header>
+            <div class="sheet-inspector-body" id="sheet-panel-drawer-body" role="region"
+                 aria-live="polite" aria-atomic="true"></div>
+        </aside>
     </div>
 
     <div class="gb-office-save" id="officeSaveStatus" role="status" aria-live="polite" aria-atomic="true" hidden></div>
@@ -260,6 +274,7 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/sheet/sheet-inline/01_sidebar_a.js"></script>
+<script src="/suite/sheet/sheet-inline/01_sidebar_panel.js"></script>
 <script src="/suite/sheet/sheet-inline/01_sidebar_b.js"></script>
 <script src="/suite/sheet/sheet-inline/01c_ai_request.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
@@ -322,6 +337,9 @@
 <script src="/suite/sheet/js/constants/04_grid_editing.js"></script>
 <script src="/suite/sheet/js/constants/04b_collab_version.js"></script>
 <script src="/suite/sheet/js/constants/04a_grid_keyboard.js"></script>
+<script src="/suite/js/office-task-dialog-style.js?v=1"></script>
+<script src="/suite/js/office-task-dialog-fields.js?v=1"></script>
+<script src="/suite/js/office-task-dialog.js?v=1"></script>
 <script src="/suite/sheet/js/constants/05_sheet_api.js"></script>
 <script src="/suite/sheet/js/constants/05a_recalc_warning.js"></script>
 <script src="/suite/sheet/js/constants/06a_offline_replay.js"></script>
