@@ -70,6 +70,35 @@ A migration is **not** rolled back by the binary rollback. If the release
 included a migration, follow [restore PostgreSQL/OtterIO](./runbook-restore-backup.md)
 before assuming the old binary will boot.
 
+## Dedicated pilot admission
+
+On the pilot deployment, set `GB_PILOT_POLICY` to an absolute, operator-owned
+policy file. Set `GB_DEPLOYED_IMAGE_DIGEST` and `GB_DEPLOYED_CONFIG_REVISION` from
+the deployed artifact and configuration. Use a binary with a full commit stamp.
+The gate checks the existing authenticated user against the enrolled UUIDs and
+the exact router method and path template against approved feature routes.
+Health and the existing authentication lifecycle remain available. Use the
+normal UI proxy for static assets.
+
+Generate the policy with `scripts/pilot_cohort.py runtime-policy --state <file>`
+and the approved decision. The private state contains `sha`, `image_digest`,
+`config_revision`, `observed_at`, `within_limits`, `unresolved_integrity_incident`,
+`concurrent_sessions`, `concurrent_editors`, `ai_turns`, `accounts` (nominated
+account IDs mapped to enrolled user UUIDs) and `routes` (reviewed objects with
+`feature`, `method` and `path`). Publish successful output by atomically replacing
+the policy file. Refresh from authoritative measurements before each sample's
+60-second expiry. Missing, stale or invalid policy prevents new work.
+
+To pause, remove the policy file on each pilot replica immediately and stop its
+publisher. To pause one feature, disable it in the decision and publish the
+updated policy to every pilot replica. Drain in-flight requests, reconcile
+acknowledged writes against the recorded cutoff, and confirm the rollback
+version is compatible with the stored data. If the rollback binary predates the
+gate, keep pilot ingress closed until an equivalent admission control is active.
+WebSocket upgrades are refused in pilot mode. Session, editor and AI activity
+limits use the publisher's observed signals, so the pilot still needs the
+separate workload admission controls and rehearsal specified in the decision.
+
 ## Verification
 
 ```bash

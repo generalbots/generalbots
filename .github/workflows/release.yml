@@ -247,7 +247,7 @@ jobs:
           python3 scripts/release_version.py --root . check
           {
             echo "BOTSERVER_BUILD_VERSION=${VERSION#v}"
-            echo "BOTSERVER_COMMIT=$(git rev-parse --short HEAD)"
+            echo "BOTSERVER_COMMIT=$(git rev-parse HEAD)"
             echo "BOTSERVER_BUILD_DATE=$(date -u +%Y-%m-%d)"
           } >> "$GITHUB_ENV"
 
@@ -779,7 +779,7 @@ jobs:
           python scripts/release_version.py --root . sync $version
           python scripts/release_version.py --root . check
           Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_BUILD_VERSION=$version"
-          Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_COMMIT=$(git rev-parse --short HEAD)"
+          Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_COMMIT=$(git rev-parse HEAD)"
           $built = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
           Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_BUILD_DATE=$built"
 

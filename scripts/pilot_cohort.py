@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from slo_common import ROOT, parse_simple_yaml
 
@@ -796,6 +797,105 @@ def _load_state(path: str | None) -> dict[str, Any]:
     return data
 
 
+RUNTIME_POLICY_TTL = timedelta(seconds=60)
+RUNTIME_METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"}
+
+
+def runtime_policy(
+    config: dict[str, Any], state: dict[str, Any], now: datetime,
+) -> dict[str, Any]:
+    """Project an approved decision and measured deployment state for botserver.
+
+    The operator supplies private account-to-UUID bindings for the admitted
+    cohort and the reviewed route matrix. Use the router's exact path template,
+    such as /api/docs/:id, rather than a prefix or guessed route alias.
+    """
+    problems = validate(config, now)
+    if problems:
+        raise PilotConfigError(problems)
+    if config["status"] not in ("approved", "active") or not config["cohort.admissions_open"]:
+        raise PilotConfigError(["pilot admissions are closed"])
+    approved_at = moment(config["approved_at"])
+    expires_at = moment(config["expires_at"])
+    rehearsed_at = moment(config["rollback.rehearsed_at"])
+    if approved_at is None or expires_at is None or rehearsed_at is None:
+        raise PilotConfigError(["missing approval or rehearsal time"])
+    approval_end = approved_at + timedelta(hours=config["approval_interval_hours"])
+    rehearsal_end = rehearsed_at + timedelta(days=config["rollback.rehearsal_window_days"])
+    if now < approved_at or now < rehearsed_at or now >= min(approval_end, rehearsal_end):
+        raise PilotConfigError(["approval or rehearsal is not current"])
+    for lane in MANDATORY_PROOFS:
+        verified = moment(_proof(config, lane, "verified_at"))
+        if verified is None or verified > now:
+            raise PilotConfigError([f"proof {lane} has not been verified"])
+
+    for field in ("sha", "image_digest", "config_revision"):
+        if state.get(field) != config[f"build.{field}"]:
+            raise PilotConfigError([f"deployment {field} does not match the decision"])
+    observed = moment(state.get("observed_at"))
+    if observed is None or observed > now or now >= observed + RUNTIME_POLICY_TTL:
+        raise PilotConfigError(["deployment signal sample is stale or invalid"])
+    if state.get("within_limits") is not True or state.get("unresolved_integrity_incident") is not False:
+        raise PilotConfigError(["deployment signals do not permit pilot admissions"])
+    for key, ceiling in (
+        ("concurrent_sessions", "max_concurrent_sessions"),
+        ("concurrent_editors", "max_concurrent_editors"),
+        ("ai_turns", "max_ai_turns"),
+    ):
+        count = state.get(key)
+        if not integer(count) or count >= config[f"cohort.{ceiling}"]:
+            raise PilotConfigError([f"{key} is missing or reached its ceiling"])
+
+    accounts = state.get("accounts")
+    if not isinstance(accounts, dict) or not accounts:
+        raise PilotConfigError(["an enrolled pilot roster is required"])
+    if len(accounts) != config["cohort.admitted"] or not accounts.keys() <= set(config["cohort.accounts"]):
+        raise PilotConfigError(["enrolled accounts must match the approved count and nominations"])
+    try:
+        enrolled = {UUID(value) for value in accounts.values() if isinstance(value, str)}
+    except ValueError as error:
+        raise PilotConfigError(["invalid enrolled user UUID"]) from error
+    if len(enrolled) != len(accounts) or any(user.int == 0 for user in enrolled):
+        raise PilotConfigError(["each enrolled account requires a distinct non-nil user UUID"])
+
+    routes = state.get("routes")
+    if not isinstance(routes, list):
+        raise PilotConfigError(["a reviewed feature route matrix is required"])
+    allowed = []
+    seen = set()
+    for entry in routes:
+        if not isinstance(entry, dict) or set(entry) != {"feature", "method", "path"}:
+            raise PilotConfigError(["each feature route needs a feature, method and path"])
+        feature, method, path = entry["feature"], entry["method"], entry["path"]
+        if not all(isinstance(item, str) for item in (feature, method, path)):
+            raise PilotConfigError(["route matrix fields must be strings"])
+        if (feature not in FEATURES or method not in RUNTIME_METHODS
+                or not path.startswith("/") or any(char in path for char in "?#*")
+                or any(char.isspace() for char in path)):
+            raise PilotConfigError(["invalid feature route or wildcard path"])
+        if (method, path) in seen:
+            raise PilotConfigError(["duplicate route in feature matrix"])
+        seen.add((method, path))
+        if config[f"feature.{feature}.enabled"] is True:
+            if config[f"feature.{feature}.requested"] is not True:
+                raise PilotConfigError([f"enabled feature {feature} was not requested"])
+            allowed.append({"method": method, "path": path})
+
+    return {
+        "version": 1,
+        "build": config["build.sha"],
+        "image_digest": config["build.image_digest"],
+        "config_revision": config["build.config_revision"],
+        "issued_at": now.isoformat(),
+        "expires_at": min(
+            expires_at, approval_end, rehearsal_end, observed + RUNTIME_POLICY_TTL,
+        ).isoformat(),
+        "max_accounts": config["cohort.max_accounts"],
+        "accounts": sorted(str(user) for user in enrolled),
+        "routes": allowed,
+    }
+
+
 def _render_plan(plan: dict[str, Any]) -> None:
     print(
         f"rollback dry-run: cutoff sequence {plan['cutoff_sequence']}, "
@@ -829,6 +929,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command")
 
     sub.add_parser("validate", help="validate the decision record")
+    runtime_parser = sub.add_parser("runtime-policy", help="emit an expiring botserver policy")
+    runtime_parser.add_argument("--state", required=True, help="trusted deployment sample and roster JSON")
 
     admit_parser = sub.add_parser("admit", help="evaluate the cohort admission gate")
     admit_parser.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
@@ -888,6 +990,19 @@ def main(argv: list[str] | None = None) -> int:
             f"{len(enabled_features(config))} feature gate(s) enabled, "
             f"rollback rehearsed at {config.get('rollback.rehearsed_at')}"
         )
+        return 0
+
+    if command == "runtime-policy":
+        if args.now:
+            print("--now is not supported for runtime policies", file=sys.stderr)
+            return 2
+        try:
+            policy = runtime_policy(config, _load_state(args.state), datetime.now(timezone.utc))
+        except PilotConfigError as error:
+            for problem in error.problems:
+                print(problem, file=sys.stderr)
+            return 1
+        print(json.dumps(policy))
         return 0
 
     if command == "admit":

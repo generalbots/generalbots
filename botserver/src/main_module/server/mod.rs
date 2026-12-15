@@ -18,6 +18,7 @@ pub(crate) use std::sync::Arc;
 pub(crate) use tower_http::services::ServeDir;
 pub(crate) use tower_http::trace::TraceLayer;
 
+mod pilot_admission;
 mod run_axum_server;
 mod server_layers;
 

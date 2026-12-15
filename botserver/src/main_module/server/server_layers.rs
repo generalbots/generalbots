@@ -103,6 +103,13 @@ pub(super) fn apply_middleware(
                 }
             },
         ))
+        .layer(axum::middleware::from_fn({
+            let gate = Arc::new(super::pilot_admission::Gate::from_env());
+            move |request, next| {
+                let gate = Arc::clone(&gate);
+                async move { gate.apply(request, next).await }
+            }
+        }))
         // Resolves DB-backed roles (rbac_user_groups) for cloud-JWT/Zitadel
         // authenticated users, upgrading admins BEFORE the RBAC check runs.
         // Runs after auth (outer) and before rbac (inner) by layer order.
