@@ -31,6 +31,7 @@
         highlighted: savedGenre,
         stationActive: false,
         engineReady: false,
+        engineState: "checking",
         queue: [],
         current: null,
         pending: null,
@@ -93,7 +94,7 @@
 
     function setControls() {
         var playing = !audio.paused && !audio.ended;
-        playButton.disabled = false;
+        playButton.disabled = !state.engineReady && !state.current;
         stopButton.disabled = !state.stationActive && !state.current;
         retryButton.hidden = !state.retryGenre;
         root.classList.toggle("is-playing", playing);
@@ -207,18 +208,37 @@
     async function checkEngine() {
         var badge = document.getElementById("jukeboxEngine");
         var label = document.getElementById("jukeboxEngineLabel");
+        state.engineState = "checking";
+        badge.dataset.state = "checking";
+        label.textContent = t("jukebox-status-check", "CHECK");
         try {
             var result = await apiFetch("/api/jukebox/health");
-            state.engineReady = Boolean(result.healthy);
+            state.engineReady = Boolean(result && (result.ready || result.healthy));
+            state.engineState = state.engineReady ? "ready" : "unavailable";
             badge.dataset.state = state.engineReady ? "online" : "offline";
             label.textContent = state.engineReady
                 ? t("jukebox-status-online", "ACE READY")
                 : t("jukebox-status-offline", "OFFLINE");
+            if (!state.engineReady) {
+                state.retryGenre = state.genre;
+                setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
+                    t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+                showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
+            } else if (!state.current && !state.stationActive) {
+                setStatus(t("jukebox-select-genre", "SELECT A GENRE"), t("jukebox-press-play-hint", "PRESS PLAY TO START THE STATION"));
+                showMessage("");
+            }
+            setControls();
         } catch (error) {
-            void error;
+            state.engineState = "unavailable";
             state.engineReady = false;
+            state.retryGenre = state.genre;
             badge.dataset.state = "offline";
             label.textContent = t("jukebox-status-offline", "OFFLINE");
+            setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
+                t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+            showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
+            setControls();
         }
     }
 
@@ -303,7 +323,8 @@
         showMessage: showMessage,
         updateGenreDisplay: updateGenreDisplay,
         saveGenre: saveGenre,
-        closeGenreMenu: closeGenreMenu
+        closeGenreMenu: closeGenreMenu,
+        checkEngine: checkEngine
     }) : null;
 
     if (window.GBJukeboxStation) {

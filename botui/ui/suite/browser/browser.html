@@ -60,6 +60,17 @@
                 </svg>
                 <span class="browser-tool-text" data-i18n="browser-action-bookmark">Bookmark</span>
             </button>
+            <button class="browser-nav-btn" id="btn-find" title="Find in page"
+                    aria-label="Find in page" data-i18n-aria-label="browser-find-in-page"
+                    aria-keyshortcuts="Control+F">
+                <span class="browser-tool-icon" aria-hidden="true">⌕</span>
+                <span class="browser-tool-text" data-i18n="browser-find-in-page">Find</span>
+            </button>
+            <button class="browser-nav-btn" id="btn-collections" title="Collections"
+                    aria-label="Collections" data-i18n-aria-label="browser-collections">
+                <span class="browser-tool-icon" aria-hidden="true">▤</span>
+                <span class="browser-tool-text" data-i18n="browser-collections">Collections</span>
+            </button>
             <button class="browser-nav-btn" id="btn-agentic"
                     title="Agentic panel (memory, cited answers, browser driver)"
                     aria-label="Agentic panel" data-i18n-aria-label="browser-action-agentic">
@@ -80,6 +91,32 @@
                 <span class="browser-tool-text" data-i18n="browser-assist-open">Ask</span>
             </button>
         </div>
+    </div>
+
+    <div class="browser-findbar" id="browser-findbar" hidden role="search" aria-label="Find in page">
+        <label for="browser-find-input" data-i18n="browser-find-in-page">Find in page</label>
+        <input id="browser-find-input" type="search" autocomplete="off" spellcheck="false"
+               data-i18n-placeholder="browser-find-placeholder" placeholder="Find in this page">
+        <span id="browser-find-count" role="status" aria-live="polite"></span>
+        <button type="button" id="browser-find-prev" data-i18n="browser-find-previous">Previous</button>
+        <button type="button" id="browser-find-next" data-i18n="browser-find-next">Next</button>
+        <button type="button" id="browser-find-close" data-i18n="action-close">Close</button>
+    </div>
+
+    <div class="browser-collections-panel" id="browser-collections-panel" hidden aria-label="Browser collections">
+        <div class="browser-collections-head">
+            <strong data-i18n="browser-collections">Collections</strong>
+            <button type="button" id="browser-collections-close" data-i18n="action-close">Close</button>
+        </div>
+        <div id="browser-collection-tab-list" class="browser-collection-tab-list"></div>
+        <div class="browser-collection-create">
+            <input id="browser-collection-name" type="text" maxlength="120"
+                   data-i18n-placeholder="browser-collection-name-placeholder" placeholder="Collection name">
+            <input id="browser-collection-note" type="text" maxlength="240"
+                   data-i18n-placeholder="browser-collection-note-placeholder" placeholder="Note (optional)">
+            <button type="button" id="browser-collection-save" data-i18n="browser-collection-save">Save selected tabs</button>
+        </div>
+        <div id="browser-collections-list" class="browser-collections-list" aria-live="polite"></div>
     </div>
 
     <div class="browser-vm-tabs" id="browser-vm-tabs" style="display:none">
@@ -162,6 +199,10 @@
         <span id="browser-page-info" aria-live="off"></span>
         <span style="flex:1"></span>
         <span id="browser-security-info"></span>
+        <span id="browser-bookmark-recovery" class="browser-bookmark-recovery" hidden>
+            <button type="button" id="browser-bookmark-retry" data-i18n="action-retry">Retry</button>
+            <button type="button" id="browser-bookmark-copy" data-i18n="browser-copy-address">Copy address</button>
+        </span>
     </div>
 </div>
 

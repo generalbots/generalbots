@@ -119,3 +119,60 @@ button.browser-quick-link {
         width: 22px;
     }
 }
+.browser-findbar,
+.browser-collections-panel {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
+    border-bottom: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+}
+.browser-findbar[hidden],
+.browser-collections-panel[hidden] { display: none; }
+.browser-findbar input,
+.browser-collection-create input {
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--gb-field);
+    color: var(--id-text);
+}
+.browser-findbar input { flex: 1 1 16rem; }
+.browser-findbar button,
+.browser-collections-panel button,
+.browser-bookmark-recovery button {
+    min-height: 36px;
+    min-width: 44px;
+    padding: 0 var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    cursor: pointer;
+}
+.browser-findbar button:hover,
+.browser-collections-panel button:hover,
+.browser-bookmark-recovery button:hover { border-color: var(--id-accent); }
+.browser-collections-panel { display: block; }
+.browser-collections-head,
+.browser-collection-create,
+.browser-collection-item,
+.browser-collection-entry { display: flex; align-items: center; gap: var(--id-space-2); }
+.browser-collections-head { justify-content: space-between; margin-bottom: var(--id-space-2); }
+.browser-collection-create { flex-wrap: wrap; }
+.browser-collection-create input { flex: 1 1 12rem; }
+.browser-collections-list { display: grid; gap: var(--id-space-1); }
+.browser-collection-item { justify-content: space-between; padding: var(--id-space-2) 0; border-top: 1px solid var(--id-line-soft); }
+.browser-collection-entry { flex-wrap: wrap; font-size: var(--id-text-xs); }
+.browser-collection-entry a { color: var(--id-accent-text); }
+.browser-bookmark-recovery { display: inline-flex; gap: var(--id-space-1); align-items: center; }
+@media (max-width: 600px) {
+    .browser-findbar { flex-wrap: wrap; }
+    .browser-findbar label { flex-basis: 100%; }
+    .browser-findbar input { flex-basis: 100%; }
+    .browser-collection-entry { align-items: flex-start; flex-direction: column; }
+}

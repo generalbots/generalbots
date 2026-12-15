@@ -51,6 +51,10 @@ function plStopPlayback() {
     const video = plElement("video-element");
     const audio = plElement("audio-element");
     plSaveCurrentPosition();
+    if (PL.loadAbort) {
+        try { PL.loadAbort.abort(); } catch (e) { /* already complete */ }
+        PL.loadAbort = null;
+    }
     [video, audio].forEach((media) => {
         if (!media) return;
         media.onerror = null;
@@ -71,6 +75,8 @@ function plStopPlayback() {
     });
     const frame = plElement("document-frame");
     if (frame) frame.setAttribute("src", "about:blank");
+    const text = plElement("document-text");
+    if (text) { text.textContent = ""; text.hidden = true; }
     const image = plElement("image-element");
     if (image) image.removeAttribute("src");
     plRevokeBlob();
@@ -98,6 +104,7 @@ function plResetProgress() {
 }
 
 function plBindMedia(media) {
+    media.playbackRate = PL.playbackRate || 1;
     media.onloadedmetadata = () => {
         const total = plElement("total-time");
         const duration = plElement("file-duration");
@@ -143,6 +150,13 @@ function plBindMedia(media) {
         const icon = plElement("volume-icon");
         if (icon) icon.innerHTML = plVolumeIcon(media.muted || media.volume === 0);
     };
+    media.onratechange = () => {
+        if (PL.player !== media) return;
+        const actual = Number(media.playbackRate);
+        if (isFinite(actual) && actual > 0) PL.playbackRate = actual;
+        const speed = plElement("speed-select");
+        if (speed) speed.value = String(PL.playbackRate || 1);
+    };
 }
 
 function plShowVideo(url) {
@@ -150,7 +164,6 @@ function plShowVideo(url) {
     const video = plElement("video-element");
     if (!player || !video) return;
     video.src = url;
-    video.playbackRate = PL.playbackRate || 1;
     plBindMedia(video);
     player.classList.remove("hidden");
     const controls = plElement("playback-controls");
@@ -171,7 +184,6 @@ function plShowAudio(url) {
     const audio = plElement("audio-element");
     if (!player || !audio) return;
     audio.src = url;
-    audio.playbackRate = PL.playbackRate || 1;
     plBindMedia(audio);
     player.classList.remove("hidden");
     const controls = plElement("playback-controls");
@@ -205,17 +217,35 @@ function plShowDocument(url, name) {
     const viewer = plElement("document-viewer");
     const frame = plElement("document-frame");
     if (!viewer || !frame) return;
+    const text = plElement("document-text");
+    if (text) { text.textContent = ""; text.hidden = true; }
     frame.setAttribute("title", name || "Document preview");
     const ext = plExtension(name || "");
     if (ext === "html" || ext === "htm") frame.setAttribute("sandbox", "");
     else frame.removeAttribute("sandbox");
     frame.setAttribute("src", url);
+    frame.hidden = false;
+    viewer.classList.remove("hidden");
+    plSyncControls();
+}
+
+function plShowTextDocument(value, name) {
+    const viewer = plElement("document-viewer");
+    const frame = plElement("document-frame");
+    const text = plElement("document-text");
+    if (!viewer || !frame || !text) return;
+    frame.hidden = true;
+    frame.setAttribute("src", "about:blank");
+    text.hidden = false;
+    text.setAttribute("aria-label", name || plTr("player-document-preview", "Document preview"));
+    text.textContent = String(value || "");
     viewer.classList.remove("hidden");
     plSyncControls();
 }
 
 async function plPlayEntry(entry) {
     if (!entry || !entry.path) return;
+    const requestId = ++PL.mediaRequest;
     plStopPlayback();
     PL.current = entry;
     const queued = PL.queue.findIndex((item) => (item.path || item.media_path) === entry.path);
@@ -251,11 +281,14 @@ async function plPlayEntry(entry) {
 
     try {
         if (plOffline()) throw new Error(plTr("player-offline", "You are offline. Reconnect to browse your media."));
+        PL.loadAbort = typeof AbortController === "function" ? new AbortController() : null;
         const response = await plFetch("/api/files/download-binary", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ path: entry.path, scope: PL_SCOPE }),
+            signal: PL.loadAbort ? PL.loadAbort.signal : undefined,
         });
+        if (requestId !== PL.mediaRequest) return;
         if (!response.ok) {
             let body = null;
             try {
@@ -268,6 +301,7 @@ async function plPlayEntry(entry) {
             throw error;
         }
         const blob = await response.blob();
+        if (requestId !== PL.mediaRequest) return;
         if (!blob || blob.size === 0) {
             throw new Error(plTr("player-empty-file", "This file is empty."));
         }
@@ -288,11 +322,19 @@ async function plPlayEntry(entry) {
                 );
                 plAnnounce(plTr("player-unsupported", "This file type cannot be played here. Download it to open it."));
             } else {
-                plShowDocument(PL.blobUrl, entry.name);
+                if ((ext === "txt" || ext === "md") && blob.size > 2 * 1024 * 1024) {
+                    throw new Error(plTr("player-document-too-large", "This text document is too large to preview. Download it instead."));
+                }
+                if (ext === "txt" || ext === "md") {
+                    plShowTextDocument(await blob.text(), entry.name);
+                } else {
+                    plShowDocument(PL.blobUrl, entry.name);
+                }
                 plAnnounce(plTr("player-document-ready", "Showing {name}.", { name: entry.name }));
             }
         }
     } catch (error) {
+        if (error && error.name === "AbortError") return;
         if (error && error.status === 404) {
             plClearPosition(entry.path);
             plHandleMissingItem(entry);
@@ -406,7 +448,11 @@ function plSetSpeed(value) {
     const rate = parseFloat(value);
     if (!isFinite(rate) || rate <= 0) return;
     PL.playbackRate = rate;
-    if (PL.player) PL.player.playbackRate = rate;
+    if (PL.player) {
+        try { PL.player.playbackRate = rate; } catch (error) { void error; }
+        const speed = plElement("speed-select");
+        if (speed) speed.value = String(Number(PL.player.playbackRate) || rate);
+    }
 }
 
 function plToggleFullscreen() {

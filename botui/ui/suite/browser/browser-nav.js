@@ -70,6 +70,7 @@
             core.clearNotice(host);
             cancelPage(page);
             var token = page.loadToken;
+            page.find = { query: "", count: 0 };
             page.url = url;
             page.title = core.titleFromUrl(url);
             page.info = t("browser-loading", "Loading…");

@@ -270,3 +270,17 @@
 .player-app.queue-open .player-drawer-backdrop {
     display: block;
 }
+.document-text {
+    width: 100%;
+    min-height: 12rem;
+    max-height: 100%;
+    margin: 0;
+    padding: var(--id-space-4);
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--id-ink);
+    background: var(--id-paper);
+    text-align: left;
+    font: 400 var(--id-text-sm)/1.55 var(--id-font-sans);
+}

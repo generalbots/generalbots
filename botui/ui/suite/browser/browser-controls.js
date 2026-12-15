@@ -28,6 +28,8 @@
         control("btn-go", t("browser-go", "Go"), t("browser-help-go", "Open the address in this window")),
         control("btn-screenshot", t("browser-action-screenshot", "Screenshot"), t("browser-help-screenshot", "Take a screenshot of this window")),
         control("btn-bookmark", t("browser-action-bookmark", "Bookmark"), t("browser-help-bookmark", "Bookmark this address")),
+        control("btn-find", t("browser-find-in-page", "Find in page"), t("browser-help-find", "Find text without leaving this page")),
+        control("btn-collections", t("browser-collections", "Collections"), t("browser-help-collections", "Save and reopen selected tabs")),
         control("btn-agentic", t("browser-action-agentic", "Agent"), t("browser-help-agentic", "Open browsing memory and the browser driver")),
         control("btn-assist", t("browser-assist-open", "Ask about the Browser"), t("browser-help-assist", "Ask for help with the selected control or error"))
     ];
@@ -57,6 +59,10 @@
     if (screenshot) screenshot.addEventListener("click", function () { api.screenshot(); });
     var bookmark = q("btn-bookmark");
     if (bookmark) bookmark.addEventListener("click", function () { api.bookmark(); });
+    var find = q("btn-find");
+    if (find) find.addEventListener("click", function () { api.openFind(); });
+    var collections = q("btn-collections");
+    if (collections) collections.addEventListener("click", function () { api.openCollections(); });
 
     var urlInput = q("browser-url");
     if (urlInput) {
@@ -95,6 +101,7 @@
         if (alt && key === "Home") { event.preventDefault(); api.home(); return; }
         if (command && lower === "r") { event.preventDefault(); api.reload(); return; }
         if (command && lower === "l") { event.preventDefault(); api.focusAddress(); return; }
+        if (command && lower === "f") { event.preventDefault(); api.openFind(); return; }
         if (command && lower === "t") { event.preventDefault(); api.addTab(); return; }
         if (command && lower === "w") {
             if (api.tabCount() > 1) { event.preventDefault(); api.closeTab(api.activeTab()); }
@@ -125,6 +132,14 @@
         if (key === "Escape" && api.isLoading && api.isLoading()) {
             event.preventDefault();
             api.stop();
+            return;
+        }
+        if (key === "Escape") {
+            var findbar = q("browser-findbar");
+            if (findbar && !findbar.hidden) {
+                event.preventDefault();
+                api.closeFind();
+            }
         }
     }
 

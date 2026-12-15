@@ -146,7 +146,9 @@ function plRenderNowPlaying() {
         return;
     }
     node.hidden = false;
-    node.textContent = plTr("player-queue-now-playing", "Now playing: {name}", { name: PL.current.name });
+    const key = PL.current.kind === "document" ? "player-queue-viewing" : "player-queue-now-playing";
+    const fallback = PL.current.kind === "document" ? "Viewing: {name}" : "Now playing: {name}";
+    node.textContent = plTr(key, fallback, { name: PL.current.name });
 }
 
 function plQueueSnapshot() {

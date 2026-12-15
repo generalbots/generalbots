@@ -159,6 +159,14 @@
     }
 
     async function startStation() {
+      if (!state.engineReady && !state.current) {
+        state.retryGenre = state.genre;
+        setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
+          t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+        showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
+        setControls();
+        return;
+      }
       showMessage("");
       state.stationActive = true;
       if (state.current && audio.src && !audio.ended) {
@@ -211,6 +219,11 @@
     }
 
     async function retryStation() {
+      if (typeof deps.checkEngine === "function") await deps.checkEngine();
+      if (!state.engineReady && !state.current) {
+        setControls();
+        return;
+      }
       var genre = state.retryGenre || state.highlighted || state.genre;
       if (!GENRES[genre]) genre = state.genre;
       state.retryGenre = null;

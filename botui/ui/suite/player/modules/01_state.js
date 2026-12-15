@@ -66,6 +66,8 @@ const PL = {
     loadingLibrary: false,
     libraryRequest: 0,
     observer: null,
+    mediaRequest: 0,
+    loadAbort: null,
 };
 
 function plTr(key, fallback, params) {
