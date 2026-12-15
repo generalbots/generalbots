@@ -1,10 +1,28 @@
+/* #4150 — Vibe has no credential resolver. A legacy credential in the URL is
+ * rejected, never read: the value is not decoded, stored or forwarded, only
+ * the parameter name is matched so the URL is replaced before the value can
+ * reach history, a referrer, a screenshot or telemetry. */
+var VIBE_OBSOLETE_URL_PARAMS = [
+    "token",
+    "access_token",
+    "id_token",
+    "management_token",
+    "gb_token",
+    "gb-access-token",
+    "gb-ws-token",
+];
+
+function vibeIsObsoleteTokenParam(name) {
+    return VIBE_OBSOLETE_URL_PARAMS.indexOf(String(name || "").toLowerCase()) !== -1;
+}
+
 function vibeScrubCredentialUrl() {
     try {
         var url = new URL(window.location.href);
         var changed = false;
         function removeTokenParam(params) {
             Array.from(params.keys()).forEach(function (key) {
-                if (key.toLowerCase() === "token") {
+                if (vibeIsObsoleteTokenParam(key)) {
                     params.delete(key);
                     changed = true;
                 }
