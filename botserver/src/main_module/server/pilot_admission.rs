@@ -3,7 +3,11 @@
 //! Each request reads the installed policy once, so replacing it atomically
 //! stops new admissions while letting work already admitted finish.
 
-use std::{collections::HashSet, path::PathBuf};
+use std::{
+    collections::HashSet,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, AtomicUsize, Ordering},
+};
 
 use axum::{
     extract::{MatchedPath, Request},
@@ -23,6 +27,38 @@ const MAX_POLICY_BYTES: u64 = 64 * 1024;
 const MAX_ACCOUNTS: usize = 20;
 const MAX_POLICY_LIFETIME_SECONDS: i64 = 60;
 
+const MAX_HANDLER_CONCURRENCY: usize = 128;
+static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
+static ADMITTED: AtomicU64 = AtomicU64::new(0);
+static SATURATED: AtomicU64 = AtomicU64::new(0);
+
+struct HandlerPermit;
+
+impl HandlerPermit {
+    fn try_acquire(limit: usize) -> Option<Self> {
+        IN_FLIGHT
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+                (count < limit).then_some(count + 1)
+            })
+            .ok()
+            .map(|_| Self)
+    }
+}
+
+impl Drop for HandlerPermit {
+    fn drop(&mut self) {
+        IN_FLIGHT.fetch_sub(1, Ordering::Release);
+    }
+}
+
+pub(in crate::main_module) fn handler_metrics() -> [(&'static str, f64); 3] {
+    [
+        ("gb_pilot_handlers_in_flight", IN_FLIGHT.load(Ordering::Relaxed) as f64),
+        ("gb_pilot_handlers_admitted_total", ADMITTED.load(Ordering::Relaxed) as f64),
+        ("gb_pilot_handlers_saturated_total", SATURATED.load(Ordering::Relaxed) as f64),
+    ]
+}
+
 pub(super) struct Gate {
     path: Option<PathBuf>,
     build: String,
@@ -40,6 +76,7 @@ struct Policy {
     issued_at: DateTime<Utc>,
     expires_at: DateTime<Utc>,
     max_accounts: usize,
+    max_inflight_handlers_per_replica: usize,
     accounts: Vec<Uuid>,
     routes: Vec<AllowedRoute>,
 }
@@ -95,6 +132,11 @@ impl Gate {
         ) {
             return denied(&request, StatusCode::FORBIDDEN, "error-permission-denied");
         }
+        let Some(_permit) = HandlerPermit::try_acquire(policy.max_inflight_handlers_per_replica) else {
+            SATURATED.fetch_add(1, Ordering::Relaxed);
+            return denied(&request, StatusCode::TOO_MANY_REQUESTS, "error-http-429");
+        };
+        ADMITTED.fetch_add(1, Ordering::Relaxed);
         next.run(request).await
     }
 
@@ -122,6 +164,7 @@ impl Gate {
             || policy.expires_at <= now
             || (policy.expires_at - policy.issued_at).num_seconds() > MAX_POLICY_LIFETIME_SECONDS
             || !(1..=MAX_ACCOUNTS).contains(&policy.max_accounts)
+            || !(1..=MAX_HANDLER_CONCURRENCY).contains(&policy.max_inflight_handlers_per_replica)
             || policy.accounts.is_empty()
             || policy.accounts.len() > policy.max_accounts
         {

@@ -83,7 +83,8 @@ normal UI proxy for static assets.
 Generate the policy with `scripts/pilot_cohort.py runtime-policy --state <file>`
 and the approved decision. The private state contains `sha`, `image_digest`,
 `config_revision`, `observed_at`, `within_limits`, `unresolved_integrity_incident`,
-`concurrent_sessions`, `concurrent_editors`, `ai_turns`, `accounts` (nominated
+`concurrent_sessions`, `concurrent_editors`, `ai_turns`,
+`max_inflight_handlers_per_replica` (1–128), `accounts` (nominated
 account IDs mapped to enrolled user UUIDs) and `routes` (reviewed objects with
 `feature`, `method` and `path`). Publish successful output by atomically replacing
 the policy file. Refresh from authoritative measurements before each sample's
@@ -95,6 +96,12 @@ updated policy to every pilot replica. Drain in-flight requests, reconcile
 acknowledged writes against the recorded cutoff, and confirm the rollback
 version is compatible with the stored data. If the rollback binary predates the
 gate, keep pilot ingress closed until an equivalent admission control is active.
+The handler cap applies to concurrent HTTP handlers per replica. At the cap,
+new handlers receive HTTP 429 while admitted handlers finish. Inspect
+`gb_pilot_handlers_in_flight`, `gb_pilot_handlers_admitted_total` and
+`gb_pilot_handlers_saturated_total` on the Prometheus scrape endpoint by replica.
+This cap does not count response streams, sessions, editors or AI turns.
+
 WebSocket upgrades are refused in pilot mode. Session, editor and AI activity
 limits use the publisher's observed signals, so the pilot still needs the
 separate workload admission controls and rehearsal specified in the decision.
