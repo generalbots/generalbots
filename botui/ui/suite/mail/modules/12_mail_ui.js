@@ -67,19 +67,31 @@
     return !!(window.matchMedia && window.matchMedia("(max-width: 720px)").matches);
   }
 
+  /* #3814 — two owners for one drawer: the in-rail toggle on wide screens and
+   * the toolbar toggle that stays visible while the rail is off-canvas. */
+  function railToggles() {
+    return ["mail-rail-toggle", "mail-drawer-toggle"].map(function (id) {
+      return document.getElementById(id);
+    }).filter(Boolean);
+  }
+
+  function markRailExpanded(expanded) {
+    railToggles().forEach(function (toggle) {
+      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      toggle.setAttribute("data-i18n-title", expanded ? "mail-rail-collapse" : "mail-rail-expand");
+      toggle.title = expanded
+        ? t("mail-rail-collapse", "Collapse mailboxes")
+        : t("mail-rail-expand", "Expand mailboxes");
+    });
+  }
+
   function applyRail(collapsed) {
     var root = layout();
     if (!root) return;
     var phone = mobile();
     root.classList.toggle("is-rail-collapsed", phone ? false : !!collapsed);
     root.classList.toggle("is-rail-open", phone ? !collapsed : false);
-    var toggle = document.getElementById("mail-rail-toggle");
-    if (!toggle) return;
-    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    toggle.setAttribute("data-i18n-title", collapsed ? "mail-rail-expand" : "mail-rail-collapse");
-    toggle.title = collapsed
-      ? t("mail-rail-expand", "Expand mailboxes")
-      : t("mail-rail-collapse", "Collapse mailboxes");
+    markRailExpanded(!collapsed);
   }
 
   function applyDensity(mode) {
@@ -234,23 +246,24 @@
     });
   }
 
-  function bind() {
-    var rail = document.getElementById("mail-rail-toggle");
-    if (rail && !rail.dataset.mailBound) {
-      rail.dataset.mailBound = "1";
-      rail.addEventListener("click", function () {
-        var root = layout();
-        if (!root) return;
-        if (mobile()) {
-          var open = root.classList.toggle("is-rail-open");
-          rail.setAttribute("aria-expanded", open ? "true" : "false");
-          return;
-        }
-        var next = !root.classList.contains("is-rail-collapsed");
-        writePrefs({ rail: !next });
-        applyRail(next);
-      });
+  function flipRail() {
+    var root = layout();
+    if (!root) return;
+    if (mobile()) {
+      markRailExpanded(root.classList.toggle("is-rail-open"));
+      return;
     }
+    var next = !root.classList.contains("is-rail-collapsed");
+    writePrefs({ rail: !next });
+    applyRail(next);
+  }
+
+  function bind() {
+    railToggles().forEach(function (toggle) {
+      if (toggle.dataset.mailBound) return;
+      toggle.dataset.mailBound = "1";
+      toggle.addEventListener("click", flipRail);
+    });
     var density = document.getElementById("mail-density-toggle");
     if (density && !density.dataset.mailBound) {
       density.dataset.mailBound = "1";

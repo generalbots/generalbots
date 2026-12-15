@@ -71,6 +71,8 @@
     '      <button class="nav-item" type="button" onclick="openAutoResponder()"><span data-i18n="mail-dialog-automatic-replies-title">Automatic Replies</span></button>',
     '    </div>',
     '  </aside>',
+    /* #3814 — at phone widths the <aside> is translated off-canvas, so the
+     * mailbox toggle lives in the visible toolbar instead of inside it. */
     '  <section class="mail-main">',
     '    <div class="mail-toolbar" role="toolbar" aria-label="Mail" data-i18n-aria-label="mail-folders-aria">',
     '      <div class="mail-current">',
@@ -87,6 +89,11 @@
     '        <button type="button" id="mail-reader-toggle" class="icon-btn" data-i18n-title="mail-reading-pane-hide" data-i18n-aria-label="mail-reading-pane-hide" title="Hide reading pane" aria-expanded="true">&#9681;</button>',
     '        <button type="button" class="icon-btn" onclick="refreshMailList()" data-i18n-title="mail-refresh" data-i18n-aria-label="mail-refresh" title="Refresh">&#8635;</button>',
     '        <button type="button" class="icon-btn" onclick="document.getElementById(\'mail-shortcuts-modal\').showModal()" data-i18n-title="mail-shortcuts-title" data-i18n-aria-label="mail-shortcuts-title" title="Keyboard shortcuts">?</button>',
+    '      </div>',
+    '      <div class="mail-mobile-actions">',
+    '        <button type="button" id="mail-drawer-toggle" class="icon-btn mail-drawer-toggle" aria-controls="mail-sidebar" aria-expanded="false" data-i18n-title="mail-rail-toggle" data-i18n-aria-label="mail-rail-toggle" title="Show or hide the mailboxes">',
+    '          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+    '        </button>',
     '      </div>',
     '    </div>',
     '    <div id="search-filters" class="search-filters" hidden>',

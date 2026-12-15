@@ -1545,6 +1545,12 @@ jobs:
           node botui/ui/suite/mail/tests/3468_3469_tracking_test.js
           node botui/ui/suite/mail/tests/3485_tone_review_test.js
           node botui/ui/suite/mail/tests/3486_thread_context_test.js
+          # #3820 — a short compose window top-aligns one scrolling form: the
+          # account and To rows stay reachable and Send is reachable by scroll.
+          node botui/ui/suite/tests/issue_3820_mail_short_compose_offline.js
+          # #3814 — at 360/390 the mailbox drawer toggle lives in the visible
+          # toolbar (44px), outside the off-canvas rail.
+          node botui/ui/suite/mail/tests/3814_mail_drawer_toggle_test.js
           # #3746 — sender/folder/attachment/date/unread chips are independent
           # request parameters, survive reload and continue past 50 rows.
           node botui/ui/suite/tests/issue_3746_mail_search_offline.js
@@ -1610,6 +1616,28 @@ jobs:
           set -euo pipefail
           python3 scripts/check_production_change_trace_audit.py
           python3 scripts/check_record_retention_audit.py
+
+      # #3773 — the pilot sign-off is pinned to the exact candidate build and
+      # config. Evidence from another build, a missing lane, a failed lane, an
+      # expired approval or a missing approver keeps that lane and the pilot
+      # decision blocked. Only build id, lane statuses, decision, owner and an
+      # opaque reference leave the restricted bundle. The committed fixture is
+      # synthetic; no organization, document, trace or credential is used.
+      - name: "Guard: pilot sign-off evidence (#3773)"
+        run: |
+          set -euo pipefail
+          python3 scripts/pilot_signoff_evidence.py --self-test
+          python3 -m unittest scripts.tests.test_pilot_signoff_evidence
+
+      # #3772 — signup and the operator capacity view read one off-request
+      # snapshot. Missing, stale, pressure and sample-failure states fail
+      # closed, the two consumers agree on decision and age, and the slot
+      # numbers stay labelled as a provisioning estimate.
+      - name: "Guard: shared pilot capacity snapshot (#3772)"
+        run: |
+          set -euo pipefail
+          python3 scripts/pilot_capacity_snapshot.py --self-test
+          python3 -m unittest scripts.tests.test_pilot_capacity_snapshot
 
       # #2119 — flake policy. The committed registry must be complete and
       # inside its 14-day SLA on every PR. The history scan needs CI logs, so it
