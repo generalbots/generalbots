@@ -1,7 +1,21 @@
 /* =============================================================================
  * 04 CONTEXT MENUS — Context menu, base modals, share modal, chart modal
  * Split from sheet.css on 2026-06-06 (Plan A cleanup, AGENTS.md <450 line rule)
- * =============================================================================
+ * ============================================================================= */
+
+/* #3743 — sort header and sort menu. The header keeps desktop density but is a
+   real 44px-wide button; touch pointers get the full 44x44 target. */
+.ss-sort-head { position:absolute; width:44px; height:24px; padding:0; border:0; background:transparent; color:var(--id-muted); font:inherit; line-height:24px; text-align:center; cursor:pointer; touch-action:manipulation; z-index:6; }
+.ss-sort-head:hover { color:var(--id-ink); background:var(--id-surface-solid); }
+.ss-sort-head:focus-visible { box-shadow:var(--id-focus); outline:none; }
+.ss-sort-menu { position:absolute; z-index:60; background:var(--sheet-bg-elevated,var(--id-paper)); border:1px solid var(--sheet-border,var(--id-line)); border-radius:var(--id-radius-sm); box-shadow:0 8px 24px color-mix(in srgb,var(--id-ink) 40%,transparent); min-width:200px; max-inline-size:100%; max-block-size:min(70dvh,24rem); overflow:auto; }
+.ss-sort-scope, .ss-sort-warning { padding:8px 14px; font-size:var(--id-text-xs); color:var(--id-muted); }
+.ss-sort-warning { color:var(--id-danger-text,var(--id-ink)); border-top:1px solid var(--id-line); }
+.ss-sort-item { display:block; width:100%; padding:8px 14px; background:none; border:none; color:var(--sheet-fg,var(--id-ink)); text-align:left; font:inherit; font-size:var(--id-text-xs); cursor:pointer; }
+.ss-sort-item:hover, .ss-sort-item:focus-visible { background:var(--id-surface-solid); }
+.ss-sort-item:focus-visible { box-shadow:var(--id-focus); outline:none; }
+@media (pointer:coarse) { .ss-sort-head { min-inline-size:44px; min-block-size:44px; } }
+
 /* =============================================================================
    CONTEXT MENU
    ============================================================================= */

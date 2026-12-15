@@ -42,6 +42,51 @@
     return ranges && ranges.rangeLabel ? ranges.rangeLabel(range) : "";
   }
 
+  function t(key, fallback, params) {
+    if (typeof window.gbT !== "function") {
+      return String(fallback).replace(/\{\s*\$?([^{}]+?)\s*\}/g, function (token, name) {
+        return params && Object.prototype.hasOwnProperty.call(params, name)
+          ? String(params[name])
+          : token;
+      });
+    }
+    const text = window.gbT(key, fallback, params || {});
+    return text == null ? fallback : String(text);
+  }
+
+  function colName(idx) {
+    let n = idx + 1;
+    let s = "";
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  function sameRange(a, b) {
+    return !!a && !!b && a.start_row === b.start_row && a.start_col === b.start_col &&
+      a.end_row === b.end_row && a.end_col === b.end_col;
+  }
+
+  // #3743 — the rendered range may be larger than the selection (e.g. the
+  // amount column B2:B4 expands to the records A2:C4). Offer the selection-only
+  // sort explicitly, with a warning, instead of silently moving the whole
+  // record. A single cell or a selection outside the resolved range is not a
+  // partial record and gets no choice.
+  function partialSelection(scope, col) {
+    const sel = scope && scope.selection;
+    const range = scope && scope.range;
+    if (!sel || !range || !scope.expanded) return null;
+    if (sameRange(sel, range)) return null;
+    if (col < sel.start_col || col > sel.end_col) return null;
+    if (sel.start_row < range.start_row || sel.end_row > range.end_row) return null;
+    if (sel.start_col < range.start_col || sel.end_col > range.end_col) return null;
+    if (sel.start_row === sel.end_row && sel.start_col === sel.end_col) return null;
+    return sel;
+  }
+
   // Deterministic total order shared with the server sort (#3767): typed
   // numbers come first ascending, then numeric-looking text ordered by its
   // numeric value, then non-numeric text in code-point order, then empty cells.
@@ -170,38 +215,75 @@
   function openMenu(col, anchor) {
     closeMenu();
     const g = grid();
-    if (!g) return;
+    if (!g || !g.bodyInner) return;
     const scope = resolveSortRange(col);
-    const suffix = scope ? " · " + rangeLabel(scope.range) : "";
+    const label = scope ? " · " + rangeLabel(scope.range) : "";
     menu = document.createElement("div");
     menu.className = "ss-sort-menu";
-    menu.style.cssText =
-      "position:absolute;z-index:60;background:var(--sheet-bg-elevated, var(--id-ink));border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);" +
-      "box-shadow:0 8px 24px color-mix(in srgb, var(--id-ink) 40%, transparent);min-width:180px;overflow:hidden;";
-    const item = function (label, fn) {
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", t("sheet-sort-menu-label", "Sort options"));
+
+    const resolved = document.createElement("div");
+    resolved.className = "ss-sort-scope";
+    resolved.setAttribute("role", "status");
+    resolved.setAttribute("aria-live", "polite");
+    resolved.textContent = scope
+      ? t("sheet-sort-resolved-range", "Sort range: {range}", { range: rangeLabel(scope.range) })
+      : t("sheet-sort-no-range", "Select a cell in the records to sort.");
+    menu.appendChild(resolved);
+
+    const item = function (text, fn, extraClass) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = label;
-      b.style.cssText =
-        "display:block;width:100%;padding:8px 14px;background:none;border:none;color:var(--sheet-fg, var(--id-gray-100));" +
-        "text-align:left;font-size: var(--id-text-xs);cursor:pointer;";
-      b.addEventListener("mouseover", function () { b.style.background = "var(--sheet-border, #334155)"; });
-      b.addEventListener("mouseout", function () { b.style.background = "none"; });
-      b.addEventListener("click", function () { closeMenu(); fn(); });
+      b.className = "ss-sort-item" + (extraClass ? " " + extraClass : "");
+      b.setAttribute("role", "menuitem");
+      b.textContent = text;
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeMenu();
+        fn();
+      });
       return b;
     };
-    menu.appendChild(item("Sort A → Z" + suffix, function () { sortRange(col, true); }));
-    menu.appendChild(item("Sort Z → A" + suffix, function () { sortRange(col, false); }));
-    menu.appendChild(item("Clear filters", function () { clearFilters(); }));
+
+    menu.appendChild(item(t("sheet-sort-ascending", "Sort A → Z") + label, function () {
+      sortRange(col, true);
+    }));
+    menu.appendChild(item(t("sheet-sort-descending", "Sort Z → A") + label, function () {
+      sortRange(col, false);
+    }));
+
+    const partial = partialSelection(scope, col);
+    if (partial) {
+      const warning = document.createElement("div");
+      warning.className = "ss-sort-warning";
+      warning.textContent = t("sheet-sort-partial-warning",
+        "Only the selected rows will move; other rows keep their position.");
+      menu.appendChild(warning);
+      menu.appendChild(item(t("sheet-sort-partial-ascending",
+        "Sort selected rows only, A → Z ({range})", { range: rangeLabel(partial) }), function () {
+        sortRange(col, true, { scope: "selection", allowPartial: true });
+      }, "ss-sort-partial"));
+      menu.appendChild(item(t("sheet-sort-partial-descending",
+        "Sort selected rows only, Z → A ({range})", { range: rangeLabel(partial) }), function () {
+        sortRange(col, false, { scope: "selection", allowPartial: true });
+      }, "ss-sort-partial"));
+    }
+
+    menu.appendChild(item(t("sheet-sort-clear-filters", "Clear filters"), clearFilters));
+    menu.appendChild(item(t("action-cancel", "Cancel"), function () {}));
+
     g.bodyInner.appendChild(menu);
     const rect = g.bodyInner.getBoundingClientRect();
     const anchorRect = anchor.getBoundingClientRect();
     let left = anchorRect.left - rect.left;
     let top = anchorRect.bottom - rect.top + 2;
-    if (left + 190 > rect.width) left = Math.max(0, rect.width - 190);
-    if (top + 120 > rect.height) top = Math.max(0, anchorRect.top - rect.top - 124);
+    if (left + 210 > rect.width) left = Math.max(0, rect.width - 210);
+    if (top + 160 > rect.height) top = Math.max(0, anchorRect.top - rect.top - 164);
     menu.style.left = left + "px";
     menu.style.top = top + "px";
+    const first = menu.querySelector("button");
+    if (first && typeof first.focus === "function") first.focus();
   }
 
   function clearFilters() {
@@ -223,29 +305,64 @@
     }
   }
 
+  function handleFor(e) {
+    return e.target && typeof e.target.closest === "function"
+      ? e.target.closest(".ss-sort-head")
+      : null;
+  }
+
+  function openForHandle(h) {
+    const col = parseInt(h.dataset.col, 10);
+    if (isNaN(col)) return false;
+    openMenu(col, h);
+    return true;
+  }
+
   function onHeaderClick(e) {
-    const h = e.target.closest(".ss-sort-head");
+    const h = handleFor(e);
+    if (h) {
+      e.preventDefault();
+      e.stopPropagation();
+      openForHandle(h);
+      return;
+    }
+    if (menu && !menu.contains(e.target)) closeMenu();
+  }
+
+  function onHeaderKey(e) {
+    if (e.key === "Escape" && menu) {
+      e.preventDefault();
+      closeMenu();
+      return;
+    }
+    if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+    const h = handleFor(e);
     if (!h) return;
     e.preventDefault();
     e.stopPropagation();
-    const col = parseInt(h.dataset.col, 10);
-    if (isNaN(col)) return;
-    openMenu(col, h);
+    openForHandle(h);
+  }
+
+  let delegated = false;
+
+  // #3743 — one document-level delegation survives every grid rehydrate. The
+  // old handler lived on a single headerRow, so a sheet load replaced that row
+  // and left the new sort header inert.
+  function bindDelegation() {
+    if (delegated) return;
+    delegated = true;
+    document.addEventListener("click", onHeaderClick, true);
+    document.addEventListener("keydown", onHeaderKey, true);
   }
 
   function wire() {
+    bindDelegation();
     const g = grid();
     if (!g || !g.headerRow) {
       setTimeout(wire, 100);
       return;
     }
-    if (g.headerRow.__sortBound) return;
-    g.headerRow.__sortBound = true;
-    g.headerRow.addEventListener("pointerdown", onHeaderClick, true);
-    document.addEventListener("pointerdown", function (e) {
-      if (menu && !menu.contains(e.target)) closeMenu();
-    }, true);
-    setTimeout(addSortHandles, 200);
+    addSortHandles();
   }
 
   function addSortHandles() {
@@ -262,15 +379,18 @@
       const baseX = window.SheetCore && window.SheetCore.colX ? window.SheetCore.colX(c) : 0;
       const w = window.SheetCore && window.SheetCore.colWidth ? window.SheetCore.colWidth(c) : 96;
       if (w < 56) continue;
-      const head = document.createElement("div");
+      const head = document.createElement("button");
+      head.type = "button";
       head.className = "ss-sort-head";
-      head.dataset.col = c;
-      head.style.cssText =
-        "position:absolute;left:" + (baseX + w - 36) +
-        "px;top:2px;width:16px;height:16px;color:var(--id-muted);" +
-        "cursor:pointer;z-index:6;font-size: var(--id-text-xs);line-height:16px;text-align:center;";
-      head.textContent = "⤨";
-      head.title = "Sort";
+      head.dataset.col = String(c);
+      head.setAttribute("role", "button");
+      head.setAttribute("tabindex", "0");
+      const label = t("sheet-sort-column", "Sort column {column}", { column: colName(c) });
+      head.setAttribute("aria-label", label);
+      head.title = label;
+      head.textContent = "⇅";
+      head.style.left = (baseX + w - 52) + "px";
+      head.style.top = "0";
       g.headerRow.appendChild(head);
     }
   }
