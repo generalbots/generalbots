@@ -390,3 +390,6 @@ player-help-context = {name}（{time}）
 player-help-context-empty = {time} の再生
 player-help-question = この位置で何が起きているか説明してください。
 player-help-denied = このメディアはライブラリにありません。
+player-queue-now-viewing = 表示中: {name}
+player-text-too-large = このテキストファイルはプレビューするには大きすぎます。ダウンロードして開いてください。
+player-text-invalid-utf8 = このテキストファイルは有効な UTF-8 ではありません。ダウンロードして開いてください。

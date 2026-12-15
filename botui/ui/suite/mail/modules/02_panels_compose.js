@@ -57,19 +57,13 @@
 
   function saveAutoResponder() {
     var form = document.getElementById("autoresponder-form");
-    // #3889 — show the field reason and keep the dialog open instead of
-    // posting an enabled reply the server cannot validate.
-    var validator = window.GBMailAutoResponder;
-    if (form && validator && typeof validator.validate === "function" && !validator.validate(form)) {
-      return;
-    }
-    if (form && typeof htmx !== "undefined") {
-      htmx.trigger(form, "submit");
-    }
-    closeAutoResponder();
-    if (typeof window.showNotification === "function") {
-      window.showNotification("Auto-reply settings saved", "success");
-    }
+    if (!form) return;
+    // #3888 — the dialog closes and announces "saved" only inside the save
+    // flow, after the server acknowledged a persisted reply. A missing module
+    // fails closed instead of reporting a save that never happened.
+    var responder = window.GBMailAutoResponder;
+    if (!responder || typeof responder.save !== "function") return;
+    return responder.save(form);
   }
 
   function openLabelManager() {

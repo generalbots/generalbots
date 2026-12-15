@@ -73,3 +73,44 @@ SlidesInsertHub.resetMedia = function () {
   if (this.preview) this.preview.textContent = "";
   if (this.insertBtn) this.insertBtn.disabled = true;
 };
+
+// #3881 — the grid and the selection are one state. A category switch or a
+// search that no longer lists the chosen item must take its preview, fields,
+// highlight and armed Insert with it; otherwise the next commit inserts the
+// hidden item the user cannot see any more.
+SlidesInsertHub.listedItem = function (items, id) {
+  if (!id) return null;
+  for (var i = 0; i < items.length; i += 1) {
+    if (items[i].id === id) return items[i];
+  }
+  return null;
+};
+
+SlidesInsertHub.visibleItem = function (items) {
+  return this.listedItem(items, this.selectedId);
+};
+
+SlidesInsertHub.clearSelection = function () {
+  this.resetMedia();
+  this.selectedId = null;
+  this.markSelected(null);
+  if (this.options) this.options.textContent = "";
+  if (this.shell) this.shell.classList.remove("sl-insert-has-fields");
+};
+
+SlidesInsertHub.reconcileSelection = function (items) {
+  // A card dragged from a list that no longer exists must not survive as the
+  // canvas drop fallback either.
+  var drag = this._dragPayload;
+  if (drag && drag.kind === "insert" && !this.listedItem(items, drag.id)) this.clearDrag();
+  if (this.selectedId) {
+    if (this.visibleItem(items)) {
+      this.markSelected(this.selectedId);
+      return;
+    }
+    this.clearSelection();
+  }
+  this.setStatus(items.length
+    ? siT("slides-insert-status-ready", "Choose an item to preview")
+    : siT("slides-insert-empty", "No matches. Try a different search."));
+};

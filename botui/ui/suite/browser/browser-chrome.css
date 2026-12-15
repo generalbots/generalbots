@@ -64,6 +64,20 @@
     cursor: pointer;
 }
 
+.browser-find[hidden] { display: none; }
+.browser-find {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2);
+    background: var(--id-paper);
+    color: var(--id-ink);
+}
+.browser-find input { flex: 1 1 12rem; min-width: 0; }
+.browser-find button { min-width: 44px; min-height: 44px; }
+.browser-find :focus-visible { outline: var(--id-focus); }
+
 .browser-tabs-scroll:hover {
     background: color-mix(in srgb, var(--b-dim) 8%, transparent);
     color: var(--b-text);

@@ -82,6 +82,13 @@ async function main() {
   breadcrumb.className = "breadcrumb";
   document.body.appendChild(breadcrumb);
 
+  const selectionBar = document.createElement("div");
+  selectionBar.id = "selection-bar";
+  document.body.appendChild(selectionBar);
+  const selectedCount = document.createElement("span");
+  selectedCount.id = "selected-count";
+  selectionBar.appendChild(selectedCount);
+
   const topTabs = document.createElement("div");
   topTabs.className = "drive-top-tabs";
   [["root", "Root"], ["myfiles", "My Files"]].forEach(function (entry) {
@@ -108,6 +115,7 @@ async function main() {
     Number: Number,
     Math: Math,
     Date: Date,
+    CSS: { escape: function (value) { return value; } },
     Promise: Promise,
     Set: Set,
     Map: Map,
@@ -289,6 +297,25 @@ async function main() {
     "a stale empty search does not paint an empty state");
   check(notifications.length === 1,
     "a stale empty search does not announce a result");
+
+  /* A selected parent folder must not remain actionable inside its child. */
+  const parentPath = MY_FILES_PATH;
+  const childPath = parentPath + "/qa-folder";
+  const parentLoad = sandbox.loadFiles(parentPath, "acme.gborg");
+  await flush();
+  lastRequest(pending).resolve([{ ...row("qa-folder", parentPath), is_dir: true }]);
+  await parentLoad;
+  sandbox.toggleSelection(childPath);
+  check(selectedCount.textContent === "1", "parent folder is selected");
+
+  const childLoad = sandbox.loadFiles(childPath, "acme.gborg");
+  await flush();
+  check(selectedCount.textContent === "0", "navigation clears the parent selection count");
+  check(selectionBar.style.display === "none", "navigation hides parent actions");
+  lastRequest(pending).resolve([]);
+  await childLoad;
+  check(vm.runInContext("selectedFiles.size", sandbox) === 0,
+    "the child listing has no stale selected path");
 
   console.log("issue_3766_drive_search_race_offline: " + passed + " checks passed");
 }

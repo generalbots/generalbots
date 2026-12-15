@@ -390,3 +390,6 @@ player-help-context = {name} à {time}
 player-help-context-empty = Lecture à {time}
 player-help-question = Expliquez ce qui se passe à ce point.
 player-help-denied = Ce média n’est plus dans votre bibliothèque.
+player-queue-now-viewing = Affichage : {name}
+player-text-too-large = Ce fichier texte est trop volumineux pour l’aperçu. Téléchargez-le pour l’ouvrir.
+player-text-invalid-utf8 = Ce fichier texte n’est pas en UTF-8 valide. Téléchargez-le pour l’ouvrir.

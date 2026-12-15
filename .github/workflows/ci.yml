@@ -1650,6 +1650,10 @@ jobs:
           # #3902 — flipping a saved rule writes that rule's enabled flag once,
           # shows the acknowledged value and rolls back with a reason on failure.
           node botui/ui/suite/tests/issue_3902_mail_rule_toggle_offline.js
+          # #3888 — Automatic Replies keeps its values and announces "saved"
+          # only after the server acknowledges the persisted reply; a rejected
+          # or unconfirmed write shows a localized error instead of closing.
+          node botui/ui/suite/tests/issue_3888_mail_autoreply_save_offline.js
           # #3892 — an empty Rules lookup paints the real empty state with no
           # switches and a failed lookup offers a localized retry; the sample
           # "Auto-archive newsletters" and "Label work emails" rows never render.
