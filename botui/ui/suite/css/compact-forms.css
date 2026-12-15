@@ -374,18 +374,39 @@
     display: none;
   }
 
-  .gb-approvals > .gb-appr-header h1 {
-    font-size: var(--id-text-md);
+  /* Only the heading block gives way: it stays one line and clips the longest
+     localized title ("Aprovações e assinatura eletrônica") with an ellipsis, so
+     the header height never depends on the title length. */
+  .gb-approvals > .gb-appr-header > div:not(.gb-appr-actions) {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
   }
 
+  .gb-approvals > .gb-appr-header h1 {
+    font-size: var(--id-text-md);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Refresh and the SLA sweep keep one fixed 44px action row. */
   .gb-approvals > .gb-appr-header .gb-appr-actions {
+    box-sizing: border-box;
+    flex: 0 0 auto;
     flex-wrap: nowrap;
+    align-items: center;
+    height: var(--gb-compact-action-min);
     gap: var(--id-space-1);
   }
 
   .gb-approvals > .gb-appr-header .gb-appr-actions .gb-appr-btn {
+    box-sizing: border-box;
+    min-width: 0;
     padding-inline: var(--id-space-2);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* The footer owns its block space inside the scrolling layout: its negative

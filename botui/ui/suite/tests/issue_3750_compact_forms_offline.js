@@ -61,6 +61,16 @@ const compact = read("css/compact-forms.css");
 const tokens = read("css/identity-tokens.css");
 const approvals = read("approvals/approvals.html");
 const translation = read("translation/translation.html");
+const ptApprovals = fs.readFileSync(
+  path.resolve(__dirname, "../../../../botlib/locales/pt-BR/ui-approvals.ftl"),
+  "utf8"
+);
+
+function catalogValue(source, key) {
+  const match = new RegExp(`^${key}\\s*=\\s*(.+)$`, "m").exec(source);
+  assert(match, `missing locale key ${key}`);
+  return match[1].trim();
+}
 
 const phone = blockAt(compact, "@media (max-width: 640px)");
 const narrowApp = blockAt(compact, ".gb-window-narrow :is(.gb-approvals, .gb-translation) {");
@@ -438,6 +448,10 @@ const composeChrome = space2 * 2 + headSize + statusStrip + space1 * 2;
  * inside the body, and #apprCreate hit-testable as a 44px target. */
 const shortApprHeader = blockAt(short, ".gb-approvals > .gb-appr-header {");
 const shortApprSubtitle = blockAt(short, ".gb-approvals > .gb-appr-header p {");
+const shortApprHeading = blockAt(
+  short,
+  ".gb-approvals > .gb-appr-header > div:not(.gb-appr-actions) {"
+);
 const shortApprTitle = blockAt(short, ".gb-approvals > .gb-appr-header h1 {");
 const shortApprActions = blockAt(short, ".gb-approvals > .gb-appr-header .gb-appr-actions {");
 const shortApprFooter = blockAt(short, ".gb-approvals .gb-appr-form-footer {");
@@ -450,23 +464,81 @@ assert(/padding-bottom:\s*var\(--id-space-1\)/.test(shortApprHeader),
   "empty approvals: the header keeps only the 4px compact bottom padding");
 assert(/display:\s*none/.test(shortApprSubtitle),
   "empty approvals: the subtitle no longer adds a second header line");
+
+/* The heading block is the only flexible part: it hands its width to the
+ * fixed action row and clips the title instead of wrapping it. */
+assert(/flex:\s*1 1 auto/.test(shortApprHeading),
+  "empty approvals: the heading block absorbs the leftover width");
+assert(/min-width:\s*0/.test(shortApprHeading),
+  "empty approvals: the heading block can shrink below its text width");
+assert(/overflow:\s*hidden/.test(shortApprHeading),
+  "empty approvals: the heading block clips the overflowing title");
 assert(/font-size:\s*var\(--id-text-md\)/.test(shortApprTitle),
   "empty approvals: the title uses the compact size");
+assert(/white-space:\s*nowrap/.test(shortApprTitle),
+  "empty approvals: the longest localized title stays on one line");
+assert(/overflow:\s*hidden/.test(shortApprTitle),
+  "empty approvals: a clipped title never paints past the header row");
+assert(/text-overflow:\s*ellipsis/.test(shortApprTitle),
+  "empty approvals: the squeezed title ends with an ellipsis");
+
+/* Refresh and the SLA sweep keep one fixed 44px action row. */
+assert(/box-sizing:\s*border-box/.test(shortApprActions),
+  "empty approvals: the action row counts padding inside its 44px height");
+assert(/flex:\s*0 0 auto/.test(shortApprActions),
+  "empty approvals: the action row keeps its natural width");
 assert(/flex-wrap:\s*nowrap/.test(shortApprActions),
   "empty approvals: Refresh and SLA sweep stay on one 44px row");
+assert(/height:\s*var\(--gb-compact-action-min\)/.test(shortApprActions),
+  "empty approvals: the action row is fixed at the 44px target height");
+const shortApprButtons = blockAt(
+  short,
+  ".gb-approvals > .gb-appr-header .gb-appr-actions .gb-appr-btn {"
+);
+assert(/box-sizing:\s*border-box/.test(shortApprButtons),
+  "empty approvals: the action buttons keep a 44px border-box target");
+assert(/min-width:\s*0/.test(shortApprButtons),
+  "empty approvals: the action labels can give way instead of overflowing");
+assert(/text-overflow:\s*ellipsis/.test(shortApprButtons),
+  "empty approvals: a squeezed action label ends with an ellipsis");
 assert(/margin-block-end:\s*0/.test(shortApprFooter) &&
   /padding-block-end:\s*var\(--id-space-2\)/.test(shortApprFooter),
   "empty approvals: the footer owns its block space inside the layout");
 
+/* The real worst case is the long pt-BR title from the catalog, not a short
+ * placeholder: at 342px it used to wrap to four lines and grow the header to
+ * 93.4px, pushing the sticky footer below the 204px body. */
+const longApprovalTitle = catalogValue(ptApprovals, "approvals-title");
+assert.strictEqual(longApprovalTitle, "Aprovações e assinatura eletrônica",
+  "empty approvals fixture: the pinned title is the long pt-BR one");
+assert(longApprovalTitle.length > 20,
+  "empty approvals fixture: the title is long enough to wrap without the fix");
+
 const emptyWidth = 342;
 const emptyHeight = 204;
+const emptyTitleLines = 4;
 const emptyHeader = compactAction + space1 + 1;
 const emptyStatus = statusStrip;
 const emptyFooter = space2 + compactAction + space2 + 1;
 const emptyLayout = emptyHeight - space2 * 2 - emptyHeader - emptyStatus - space1 * 2;
+/* What the unwrapped title used to cost: four wrapped lines at the compact
+ * size plus the header padding and border, i.e. the live UAT 93.4px header. */
+const emptyWrappedHeader = emptyTitleLines * 22 + space1 + 1;
 
-assert(emptyLayout > 60,
-  "empty approvals 342x204: .gb-appr-layout keeps a real scrollport");
+assert(emptyHeader <= 52,
+  "empty approvals 342x204: the header stays one 44px action row (<=52px)");
+assert(emptyWrappedHeader > emptyHeader,
+  "empty approvals 342x204: wrapping the long title would cost header height");
+assert(emptyLayout > 100,
+  "empty approvals 342x204: .gb-appr-layout keeps a real scrollport above 100px");
+assert(
+  emptyHeight - space2 * 2 - emptyWrappedHeader - emptyStatus - space1 * 2 <= 100,
+  "empty approvals 342x204: the wrapped title would starve the layout, so the fix is required"
+);
+
+const emptySubtitle = catalogValue(ptApprovals, "approvals-subtitle");
+const emptyRefresh = catalogValue(ptApprovals, "approvals-refresh");
+const emptySlaSweep = catalogValue(ptApprovals, "approvals-sla-sweep");
 
 function emptyApprovalsDocument() {
   const document = createDocument();
@@ -486,6 +558,12 @@ function emptyApprovalsDocument() {
     '<h2 id="apprCreateHeading">Create</h2>' +
     approvals.slice(formStart, formEnd) +
     "</section></div></div>";
+  /* The fragments ship empty i18n hosts: fill them with the real pt-BR copy so
+   * the fixture measures the longest localized title, not an empty h1. */
+  document.getElementById("apprTitle").textContent = longApprovalTitle;
+  document.getElementById("apprSubtitle").textContent = emptySubtitle;
+  document.getElementById("apprRefresh").textContent = emptyRefresh;
+  document.getElementById("apprSlaSweep").textContent = emptySlaSweep;
   return document;
 }
 
@@ -547,14 +625,26 @@ const emptyHit = emptyDoc.elementFromPoint(
   emptyCreateBox.top + emptyCreateBox.height / 2
 );
 
-assert(emptyLayoutNode.clientHeight > 60,
-  "empty approvals 342x204: layout clientHeight stays above 60px");
+const emptyTitleNode = emptyDoc.getElementById("apprTitle");
+assert.strictEqual(emptyTitleNode.textContent, longApprovalTitle,
+  "empty approvals fixture: the header carries the long pt-BR title");
+assert(emptyApp.textContent.includes(emptySlaSweep),
+  "empty approvals fixture: both header actions carry their localized labels");
+
+assert(emptyLayoutNode.clientHeight > 100,
+  "empty approvals 342x204: layout clientHeight stays above 100px");
 assert(emptyLayoutNode.scrollHeight > emptyLayoutNode.clientHeight,
   "empty approvals 342x204: the layout is the one vertical scroll owner");
+assert(emptyHeaderNode._rect.height <= 52,
+  "empty approvals 342x204: the header box stays at one 44px action row (<=52px)");
+assert(emptyHeaderNode._rect.bottom <= emptyLayoutNode._rect.top,
+  "empty approvals 342x204: the header does not overlap the layout");
 assert(emptyFormFooter._rect.bottom <= emptyHeight,
   "empty approvals 342x204: the footer bottom stays inside the body");
 assert(emptyFormFooter._rect.top >= emptyLayoutNode._rect.top,
   "empty approvals 342x204: the footer stays inside the layout");
+assert(emptyCreateBox.bottom <= emptyHeight,
+  "empty approvals 342x204: #apprCreate stays inside the body");
 assert(emptyHit === emptyCreate || emptyCreate.contains(emptyHit),
   "empty approvals 342x204: #apprCreate is hit-testable");
 assert(emptyCreateBox.height === compactAction,
@@ -572,7 +662,8 @@ console.log(`  390x844: action top ${phone390.actionTop}px, footer bottom ${phon
   );
 });
 console.log(
-  `  empty approvals 342x204: header ${emptyHeader}px, layout ${emptyLayout}px, ` +
-  `footer ${emptyFooter}px, #apprCreate y=${emptyCreateBox.top}..${emptyCreateBox.bottom}`
+  `  empty approvals 342x204: title "${longApprovalTitle}" (${longApprovalTitle.length} chars), ` +
+  `header ${emptyHeader}px, layout ${emptyLayout}px, footer ${emptyFooter}px, ` +
+  `#apprCreate y=${emptyCreateBox.top}..${emptyCreateBox.bottom}`
 );
 
