@@ -195,11 +195,9 @@
     var form = aiForm(button);
     if (!form) return;
     if (event.preventDefault) event.preventDefault();
-    // A later selection made while the assistant is open is the one new
-    // source this dialog accepts; it replaces the old draft with that passage.
-    if (state.liveSelection && state.liveSelection !== state.sourceSelection) {
-      resetSource(form, state.liveSelection);
-    }
+    // #3861 — an action switch is never allowed to replace the source. A
+    // document selection made while the assistant is open is recorded for the
+    // destination notice, but only reopening the assistant seeds a new passage.
     configure(form, button.getAttribute("data-docs-ai-action"));
     if (button.focus) button.focus({ preventScroll: true });
   }

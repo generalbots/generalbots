@@ -66,6 +66,20 @@ check((modalSource.match(/data-docs-ai-action="/g) || []).length === 4,
   String((modalSource.match(/data-docs-ai-action="/g) || []).length));
 check(modalSource.includes('id="docs-ai-form-host"'),
   "the form load is scoped to its own host");
+const actionButtons = modalSource.match(/<button[^>]*data-docs-ai-action="[^"]+"[^>]*>/g) || [];
+check(actionButtons.length === 4,
+  "the modal source carries exactly four action controls", String(actionButtons.length));
+for (const tag of actionButtons) {
+  const name = (tag.match(/data-docs-ai-action="([^"]+)"/) || [])[1] || "?";
+  check(!/\bhx-(post|get|put|patch|delete|vals|target|swap|trigger)\b/.test(tag),
+    "the " + name + " action control never carries an HTMX request of its own", tag);
+}
+check(formSource.includes('hx-target="#ai-result-modal"'),
+  "the form targets only its own result region");
+check(!formSource.includes('hx-target=".dc-modal-body"'),
+  "the form never replaces the modal body that hosts the action controls");
+check(!/data-docs-ai-action="/.test(formSource),
+  "the action controls are not inside the fetched form");
 check(formSource.includes("data-docs-ai-form") && formSource.includes("data-docs-ai-source"),
   "the form exposes stable action and source hooks");
 check(!/hx-vals=.*selected_text|hx-vals=.*"text"/.test(formSource),
@@ -202,6 +216,8 @@ function submit(form) {
 
 function main() {
   const env = makeEnvironment("Original selection");
+  let requests = 0;
+  env.document.addEventListener("htmx:configRequest", function () { requests += 1; });
   const modal = env.document.createElement("div");
   modal.innerHTML = markup();
   env.document.body.appendChild(modal);
@@ -218,9 +234,13 @@ function main() {
   const beforeEnd = sourceField.selectionEnd;
   const beforeTop = sourceField.scrollTop;
 
+  const mountedForm = form;
   for (const action of ACTIONS) {
+    requests = 0;
     clickAction(modal, action);
     clickAction(modal, action);
+    check(form === mountedForm && sourceField === form.querySelector("[data-docs-ai-source]"),
+      "the form and source stay mounted after " + action);
     check(sourceField.value === beforeValue,
       "the edited passage survives " + action, sourceField.value);
     check(sourceField.selectionStart === beforeStart && sourceField.selectionEnd === beforeEnd,
@@ -230,6 +250,14 @@ function main() {
       "the scroll position survives " + action, String(sourceField.scrollTop));
     check(modal.querySelectorAll("[data-docs-ai-action]").length === 4,
       "all four action controls stay mounted after " + action);
+    check(requests === 0,
+      "selecting " + action + " issues no request", String(requests));
+    const parameters = submit(form);
+    check(parameters.action === action,
+      "the " + action + " request carries the chosen action", parameters.action);
+    check(parameters.selected_text === edited,
+      "the " + action + " request carries the same edited passage",
+      JSON.stringify(parameters.selected_text));
   }
 
   const formAction = form.getAttribute("data-docs-ai-selected");
@@ -259,16 +287,48 @@ function main() {
     "submit reads the live edited passage, not a seed", JSON.stringify(parameters.selected_text));
   check(parameters.selected_text !== "", "the edited passage is not cleared before generation");
 
-  // A new document selection is the only reset while the assistant is open.
+  // An empty passage must also stay empty and keep the four controls.
+  setSource(sourceField, "", 0, 0, 0);
+  for (const action of ACTIONS) {
+    requests = 0;
+    clickAction(modal, action);
+    check(sourceField.value === "",
+      "an empty passage stays empty after " + action, sourceField.value);
+    check(modal.querySelectorAll("[data-docs-ai-action]").length === 4,
+      "all four action controls stay mounted with an empty passage after " + action);
+    check(requests === 0,
+      "selecting " + action + " with an empty passage issues no request", String(requests));
+    const parameters = submit(form);
+    check(parameters.action === action,
+      "an empty " + action + " request still carries its action", parameters.action);
+    check(parameters.selected_text === "",
+      "an empty " + action + " request stays empty", JSON.stringify(parameters.selected_text));
+  }
+
+  // A later document selection while the assistant is open is recorded for the
+  // destination notice, but it must not replace the edited passage on a switch.
   env.selection.text = "Later selection";
   env.document.dispatchEvent({ type: "selectionchange", target: env.document });
-  clickAction(modal, "summarize");
-  check(sourceField.value === "Later selection",
-    "a new selection resets the passage on the next action", sourceField.value);
   setSource(sourceField, "Edited again", 2, 4, 9);
-  clickAction(modal, "expand");
-  check(sourceField.value === "Edited again",
-    "after the reset the new edits are preserved again", sourceField.value);
+  for (const action of ACTIONS) {
+    requests = 0;
+    clickAction(modal, action);
+    check(sourceField.value === "Edited again",
+      "a later document selection never replaces the passage on " + action,
+      sourceField.value);
+    check(modal.querySelectorAll("[data-docs-ai-action]").length === 4,
+      "all four action controls stay mounted after a later document selection and " + action);
+    check(requests === 0,
+      "selecting " + action + " after a later document selection issues no request",
+      String(requests));
+    const parameters = submit(form);
+    check(parameters.action === action,
+      "the request still carries the chosen action after a later document selection",
+      parameters.action);
+    check(parameters.selected_text === "Edited again",
+      "the request still carries the edited passage after a later document selection",
+      JSON.stringify(parameters.selected_text));
+  }
 
   // Reopening the assistant with a different selection resets the source.
   env.selection.text = "Fresh passage";
