@@ -20,6 +20,8 @@ use std::sync::LazyLock;
 use tokio::sync::Mutex;
 use tokio::sync::Semaphore;
 
+const SELECTION_POLICY_VERSION: &str = "sheet-visible-selection-v1";
+const MAX_SELECTION_CELLS: usize = 500;
 const MAX_BATCH_SIZE: usize = 100;
 const MAX_CONCURRENT_LLM: usize = 10;
 
@@ -122,21 +124,63 @@ fn llm_available() -> bool {
     }
 }
 
+fn cell_address(address: &str) -> bool {
+    let bytes = address.as_bytes();
+    let letters = bytes
+        .iter()
+        .take_while(|byte| byte.is_ascii_uppercase())
+        .count();
+    (1..=3).contains(&letters)
+        && (1..=7).contains(&(bytes.len() - letters))
+        && bytes[letters..].iter().all(u8::is_ascii_digit)
+        && bytes[letters] != b'0'
+}
+
+fn selection_for_model(req: &SheetAiRequest) -> serde_json::Value {
+    let Some(selection) = req.selection.as_ref() else {
+        return serde_json::Value::Null;
+    };
+    let range = selection["range"]
+        .as_str()
+        .filter(|value| value.splitn(2, ':').all(cell_address));
+    let cells: Vec<_> = selection["cells"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(MAX_SELECTION_CELLS)
+        .filter_map(|cell| {
+            let address = cell["address"]
+                .as_str()
+                .filter(|value| cell_address(value))?;
+            let value = cell["value"].as_str()?;
+            let mut fields = serde_json::json!({ "address": address, "value": value });
+            if let Some(formula) = cell["formula"].as_str() {
+                fields["formula"] = serde_json::json!(formula);
+            }
+            Some(fields)
+        })
+        .collect();
+    let active = req
+        .active_cell
+        .as_ref()
+        .and_then(|cell| cell["address"].as_str())
+        .filter(|address| cells.iter().any(|cell| cell["address"].as_str() == Some(*address)));
+    serde_json::json!({
+        "range": range, "cells": cells, "active_cell": active,
+        "truncated": selection["truncated"].as_bool().unwrap_or(false),
+    })
+}
+
 fn build_prompt(req: &SheetAiRequest) -> String {
-    let selection = serde_json::to_string(&req.selection).unwrap_or_else(|_| "null".to_string());
-    let active_cell =
-        serde_json::to_string(&req.active_cell).unwrap_or_else(|_| "null".to_string());
     format!(
         "You are an assistant embedded in a spreadsheet editor. Return ONLY a JSON object \
          with a string key \"response\" describing what you did or found. If the user asks for \
          a workbook change, also set \"action\" to exactly one of these typed verbs: {}. Put the \
          verb's arguments in the object \"data\". Never claim an edit you did not request.\n\
-         Command: {}\nSheet id: {}\nSelection: {}\nActive cell: {}",
+         Command: {}\nSelection: {}",
         ALLOWED_ACTIONS.join(", "),
         req.command,
-        req.sheet_id.as_deref().unwrap_or(""),
-        selection,
-        active_cell
+        selection_for_model(req),
     )
 }
 
@@ -194,23 +238,24 @@ fn unavailable_response(reason: Unavailable) -> Response {
 }
 
 pub async fn handle_sheet_ai(
-    State(state): State<Arc<SheetState>>,
+    State(_state): State<Arc<SheetState>>,
     Json(req): Json<SheetAiRequest>,
 ) -> Response {
-    log::trace!(
-        "Sheet AI request (drive configured: {})",
-        state.drive.is_some()
-    );
-    if !llm_available() {
-        return unavailable_response(Unavailable::NotConfigured);
-    }
-    let prompt = build_prompt(&req);
-    match call_llm(&prompt).await {
+    let result = if llm_available() {
+        call_llm(&build_prompt(&req))
+            .await
+            .map_err(|_| Unavailable::Provider)
+    } else {
+        Err(Unavailable::NotConfigured)
+    };
+    let outcome = match &result {
+        Ok(_) => "completed",
+        Err(reason) => reason.reason(),
+    };
+    log::info!("office_ai app=sheet policy={SELECTION_POLICY_VERSION} outcome={outcome}");
+    match result {
         Ok(content) => Json(parse_llm_answer(&content, &req)).into_response(),
-        Err(e) => {
-            log::error!("Sheet AI: LLM request failed: {e}");
-            unavailable_response(Unavailable::Provider)
-        }
+        Err(reason) => unavailable_response(reason),
     }
 }
 
@@ -342,8 +387,11 @@ async fn perform_llm_request(prompt: &str) -> Result<String, String> {
     };
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(60))
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
         .build()
-        .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
+        .map_err(|_| "Could not initialize the model connection".to_string())?;
     let body = serde_json::json!({
         "model": std::env::var("BOT_AI_PROMPT_MODEL").unwrap_or_else(|_| "default".to_string()),
         "messages": [{"role": "user", "content": prompt}]
@@ -354,11 +402,14 @@ async fn perform_llm_request(prompt: &str) -> Result<String, String> {
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+        .map_err(|_| "Model request failed".to_string())?;
+    if !resp.status().is_success() {
+        return Err("Model request failed".to_string());
+    }
     let text = resp
         .text()
         .await
-        .map_err(|e| format!("Failed to read response: {}", e))?;
+        .map_err(|_| "Could not read the model response".to_string())?;
     Ok(text)
 }
 
