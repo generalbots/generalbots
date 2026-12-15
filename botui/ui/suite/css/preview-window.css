@@ -216,3 +216,116 @@
   #gbPreviewOpenApp { margin-inline-start: 0; }
   .gb-preview-position { min-width: 52px; }
 }
+
+/* #4016 — Recent previews list: scoped references, explicit return/remove/clear. */
+.gb-preview-recent {
+  display: grid;
+  gap: var(--id-space-2);
+  min-inline-size: 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-surface-solid);
+  max-height: 45%;
+  overflow-y: auto;
+}
+.gb-preview-recent[hidden] { display: none; }
+.gb-preview-recent-head {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.gb-preview-recent-title {
+  margin: 0 auto 0 0;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+}
+.gb-preview-recent-head .gb-preview-btn,
+.gb-preview-recent-remove,
+.gb-preview-recent-open { min-block-size: 44px; }
+.gb-preview-recent-list {
+  display: grid;
+  gap: var(--id-space-2);
+  min-inline-size: 0;
+}
+.gb-preview-recent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--id-space-2);
+  align-items: center;
+  min-inline-size: 0;
+}
+.gb-preview-recent-open,
+.gb-preview-recent-remove {
+  min-inline-size: 0;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-ink);
+  font-family: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.gb-preview-recent-open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--id-space-1) var(--id-space-2);
+}
+.gb-preview-recent-open:hover,
+.gb-preview-recent-remove:hover {
+  border-color: var(--id-accent);
+  background: var(--id-fill);
+  color: var(--id-accent-text);
+}
+.gb-preview-recent-open.is-current {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+.gb-preview-recent-open:focus-visible,
+.gb-preview-recent-remove:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+.gb-preview-recent-remove { padding: 0 var(--id-space-2); }
+.gb-preview-recent-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.gb-preview-recent-meta {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--id-muted);
+}
+.gb-preview-recent-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: var(--id-radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.gb-preview-recent-badge.is-updated {
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+}
+.gb-preview-recent-badge.is-missing {
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+.gb-preview-recent-empty,
+.gb-preview-recent-status {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .gb-preview-recent { padding: var(--id-space-2); max-height: 50%; }
+  .gb-preview-recent-row { grid-template-columns: minmax(0, 1fr); }
+  .gb-preview-recent-remove { justify-self: start; }
+}

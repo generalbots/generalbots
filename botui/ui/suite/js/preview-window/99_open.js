@@ -244,7 +244,9 @@
       : "");
   }
 
-  function open(conversation, path, files) {
+  function open(conversation, path, files, options) {
+    var opts = N.recents ? N.recents.prepareOpen(options) : (options || {});
+    if (N.recents) N.recents.captureView(state, byId("gbPreviewBody"));
     var supplied = files ? siblingPaths(files) : [];
     var list = supplied.length ? supplied : discoverSiblings(path, conversation);
     if (path && list.indexOf(path) === -1) list.unshift(path);
@@ -258,11 +260,12 @@
     state.stable = 0;
     state.closed = false;
     state.generation += 1;
-    state.zoom = 1;
-    state.fit = true;
+    state.zoom = opts.zoom || 1;
+    state.fit = opts.fit === undefined ? true : opts.fit !== false;
+    state.restoreScroll = opts.scrollTop || 0;
     stop();
     setName();
-    setZoom(1, true);
+    setZoom(state.zoom, state.fit);
     refreshAssist();
     focusPreview(byId("gbPreview"));
     var body = byId("gbPreviewBody");
@@ -281,13 +284,24 @@
         if (generation !== state.generation) return;
         state.signature = signatureOf(bytes);
         render(bytes, mimeOf(state.path));
+        if (N.recents) {
+          N.recents.restoreView(state, body);
+          N.recents.record(state, state.signature, body);
+        }
         status(t("preview-updated-watching", "Updated · watching for changes"), "busy");
       })
       .catch(function (err) {
         if (generation !== state.generation) return;
-        status(t("preview-failed", "Preview failed: {error}", { error: err.message }), "error");
+        var missingRecent = !!(N.recents && N.recents.markMissing(state, err));
+        var failKey = missingRecent ? "preview-recent-unavailable" : "preview-failed";
+        var failText = missingRecent
+          ? t("preview-recent-unavailable", "This recent file is no longer available. Remove it from Recent previews or choose another item.")
+          : t("preview-failed", "Preview failed: {error}", { error: err.message });
+        status(failText, "error");
         if (body) body.innerHTML = '<div class="gb-preview-empty" role="alert">' +
-          t("preview-load-failed", "Could not load this file. Nothing from the previous file is shown.") + "</div>";
+          t(missingRecent ? "preview-recent-unavailable" : "preview-load-failed",
+            missingRecent ? "This recent file is no longer available. Remove it from Recent previews or choose another item."
+              : "Could not load this file. Nothing from the previous file is shown.") + "</div>";
       });
     state.timer = setInterval(function () { poll(generation); }, POLL_MS);
   }
@@ -366,6 +380,7 @@
       if (event.key === "Escape") {
         if (!owned) return;
         event.preventDefault();
+        if (N.recents && N.recents.isPanelOpen()) { N.recents.closePanel(true); return; }
         closePreview();
       } else if (event.altKey && event.key === "ArrowLeft") {
         if (!owned) return;
