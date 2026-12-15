@@ -36,7 +36,7 @@ function injectEditorStyles() {
     ".docs-toolbar .btn-icon{padding:4px;}",
     ".docs-toolbar .btn-icon svg{width:14px;height:14px;}",
     ".docs-toolbar .toolbar-left .docs-title-input{max-width:220px;}",
-    "#docs-app .docs-content{overflow:auto;}",
+    "#docs-app .docs-content{overflow:auto;min-height:0;}",
     "#docs-app article.docs-doc-view{margin:24px auto;}",
     ".docs-toolbar .toolbar-group{display:flex;align-items:center;gap:2px;}",
     ".docs-toolbar .toolbar-divider{width:1px;height:18px;background:var(--id-fill);margin:0 4px;flex:0 0 auto;}",
@@ -56,8 +56,14 @@ function injectEditorStyles() {
     ".docs-toolbar .docs-color .gb-cp-swatch{width:12px;height:12px;}",
     ".docs-title-input{background:transparent;border:1px solid transparent;color:var(--id-ink);font-size: var(--id-text-sm);font-weight:600;padding:4px 8px;border-radius: var(--id-radius-sm);min-width:120px;max-width:280px;}",
     ".docs-title-input:focus{border-color:var(--id-accent);outline:none;background:var(--id-paper);}",
-    ".save-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:320px;}",
-    ".docs-status-bar{background:var(--id-surface-solid);border-top:1px solid var(--id-line);color:var(--id-muted);}",
+    ".save-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:320px;min-width:0;}",
+    // #4127 — a conflict is one sentence the user must be able to read whole:
+    // it wraps instead of ellipsizing, takes the full status-bar width and the
+    // bar (and the receipt above it) keep their height so nothing is clipped.
+    ".save-status[data-conflict]{white-space:normal;overflow:visible;text-overflow:clip;flex:1 1 auto;max-width:100%;overflow-wrap:anywhere;word-break:break-word;line-height:1.35;}",
+    ".docs-status-bar{background:var(--id-surface-solid);border-top:1px solid var(--id-line);color:var(--id-muted);flex:0 0 auto;flex-wrap:wrap;row-gap:4px;align-items:flex-start;}",
+    ".docs-status-bar>span{flex-wrap:wrap;row-gap:4px;min-width:0;max-width:100%;}",
+    "#docs-app .gb-office-save{flex:0 0 auto;}",
     ".docs-pages{display:flex;flex-direction:column;align-items:center;padding:24px 0;}",
     ".dc-file-row:hover{background:var(--id-fill);}",
     "#docs-app{--sentient-bg-secondary:var(--id-surface-solid);--sentient-bg-primary:var(--id-paper);--sentient-bg:var(--id-paper);--sentient-bg-elevated:var(--id-surface-solid);--sentient-text-primary:var(--id-ink);--sentient-text-secondary:var(--id-muted);--sentient-border:var(--id-line);background:var(--id-paper);color:var(--id-ink);}",
@@ -124,6 +130,15 @@ function openPageLayoutModal() {
     "<div style=\"display:flex;gap:8px;justify-content:flex-end;\"><button type=\"button\" onclick=\"window.closePageLayoutDialog();\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--id-line);background:var(--id-paper);color:var(--id-ink);cursor:pointer;\">" + docsT("docs-layout-close", "Close") + "</button><button type=\"button\" onclick=\"window.DocsEditor.applyPageLayout();\" style=\"padding:6px 12px;border-radius: var(--id-radius-sm);border:none;background:var(--id-accent);color:var(--id-on-accent);cursor:pointer;\">" + docsT("docs-layout-apply", "Apply") + "</button></div>",
     "</div></div>"
   ].join("");
+  // The markup already marks the selected option; assigning the values too
+  // keeps the controls authoritative for apply and for harnesses that do not
+  // derive a select's value from its selected option.
+  var sizeField = document.getElementById("pl-size");
+  if (sizeField) sizeField.value = settings.size;
+  var orientField = document.getElementById("pl-orient");
+  if (orientField) orientField.value = settings.orientation;
+  var marginField = document.getElementById("pl-margins");
+  if (marginField) marginField.value = String(settings.marginPx);
 }
 function renderPageGuides(article, measuredHeight) {
   if (!article) return;
