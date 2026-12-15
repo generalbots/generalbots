@@ -40,7 +40,9 @@ Verified from the app's own toolbar and module layout (`botui/ui/suite/slides/`)
 | Delivery tools | A local delivery workspace adds a presenter console (current/next slide previews, elapsed timer, speaker notes and a "no audience window connected" indicator), named custom shows with an explicit play order and return-to-deck, sections with jump navigation, a captions on/off toggle with a style preview, rehearsal mode with per-slide targets and an over/under summary, 1/2/4/6-per-page handout previews, and a local recording indicator with a live clock that resumes on reload. All data is deck-scoped browser storage and explicitly local-only: no real media capture, audience or second-display sync, speech recognition, PDF/PPTX export or server persistence is implemented |
 
 Generated slide inserts pause at the first failed save. Retrying resumes with
-that slide and then submits the remaining slides in order. The server uses the
+that slide and then submits the remaining slides in order. The progress bar
+reports saved slides and lets the user stop the remaining inserts. A failure
+notification offers Retry. The server uses the
 stored predecessor to place each continuation, so another batch can write to
 the same deck without splitting the generated sequence. Slides replicas
 coordinate deck updates through their shared PostgreSQL database.

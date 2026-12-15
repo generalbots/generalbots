@@ -19,6 +19,10 @@
 <link rel="stylesheet" href="/suite/slides/slides-ai.css" />
 
 <div class="gb-app slides-app" id="slides-app" data-touch-target="self" data-gb-app="slides" hx-ext="json-enc">
+    <div class="sl-generation-progress" id="slides-generation-progress" hidden>
+        <span data-slides-generation-count role="status" aria-live="polite"></span>
+        <button type="button" class="btn-secondary" data-i18n="action-cancel">Cancel</button>
+    </div>
     <div class="slides-toolbar" role="toolbar" aria-label="Presentation toolbar">
         <div class="slides-toolbar-row slides-toolbar-row-main">
             <div class="toolbar-left">

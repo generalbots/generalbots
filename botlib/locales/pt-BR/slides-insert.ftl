@@ -130,3 +130,6 @@ slides-insert-field-footer = Rodapé
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = Espaço para logo
 slides-insert-field-logo-value = Logo placeholder
+
+slides-insert-generation-progress = { $saved } de { $total } slides gerados foram salvos.
+slides-insert-generation-stopped = Geração interrompida. { $saved } slides foram salvos.

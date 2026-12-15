@@ -130,3 +130,6 @@ slides-insert-field-footer = 页脚
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = 徽标占位符
 slides-insert-field-logo-value = Logo placeholder
+
+slides-insert-generation-progress = 已保存 { $total } 张生成的幻灯片中的 { $saved } 张。
+slides-insert-generation-stopped = 已停止生成。已保存 { $saved } 张幻灯片。

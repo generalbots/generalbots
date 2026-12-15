@@ -130,3 +130,6 @@ slides-insert-field-footer = フッター
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = ロゴ プレースホルダー
 slides-insert-field-logo-value = Logo placeholder
+
+slides-insert-generation-progress = 生成した { $total } 枚のうち { $saved } 枚を保存しました。
+slides-insert-generation-stopped = 生成を停止しました。{ $saved } 枚のスライドを保存しました。
