@@ -42,13 +42,13 @@
     return window.GBMailTriage ? window.GBMailTriage.currentFolder() : "inbox";
   }
 
+  /* The reference describes only the expanded message; #3864 keeps that
+   * selection in sync with the timeline in 05b_mail_reply.js. */
   function reference(view) {
     var heading = view.querySelector(".thread-heading h2");
     var subject = heading ? heading.textContent.trim() : "";
     var messages = view.querySelectorAll(".thread-message");
-    var selected = view.querySelector(".thread-message.is-active-message");
-    var newest = messages.length ? messages[messages.length - 1] : null;
-    var source = selected || newest;
+    var source = replyTarget(view);
     var senderEl = source ? source.querySelector(".thread-from") : null;
     var sender = senderEl ? senderEl.textContent.replace(/[<>]/g, "").trim() : "";
     return {
@@ -57,6 +57,15 @@
       sender: sender,
       count: messages.length,
     };
+  }
+
+  /* The selected message is the one expanded in the timeline. When every
+   * message is collapsed there is no target, so a reply is never prepared for
+   * a sender the reader cannot see (#3864). */
+  function replyTarget(view) {
+    if (!view) return null;
+    if (window.GBMailThreadSelection) return window.GBMailThreadSelection.target(view);
+    return view.querySelector(".thread-message.is-active-message");
   }
 
   /* Re-reads the conversation before the reference is used. A revoked or
@@ -150,20 +159,22 @@
     if (typeof body.focus === "function") body.focus();
     return true;
   }
-  function openReply(ref) {
-    if (typeof window.openCompose !== "function") return false;
-    var view = activeView();
-    var selected = view ? view.querySelector(".thread-message.is-active-message") : null;
+  /* Opens Compose for the expanded message only. Its reply action carries that
+   * turn's sender, subject and Message-ID, so a stale selection can never
+   * retarget the draft to another person (#3864). */
+  function openReply(view) {
+    var selected = replyTarget(view);
     var reply = selected
       ? selected.querySelector(".thread-msg-action[data-reply-from]")
-      : (view ? view.querySelector(".thread-reply-primary") : null);
+      : null;
+    if (!reply || typeof window.openCompose !== "function") return false;
     window.openCompose();
     var to = document.getElementById("compose-to");
     var subject = document.getElementById("compose-subject");
-    if (to && reply) to.value = reply.getAttribute("data-reply-from") || "";
-    if (subject && reply) subject.value = reply.getAttribute("data-reply-subject") || "";
+    if (to) to.value = reply.getAttribute("data-reply-from") || "";
+    if (subject) subject.value = reply.getAttribute("data-reply-subject") || "";
     var thread = document.getElementById("compose-in-reply-to");
-    if (thread && reply) thread.value = reply.getAttribute("data-in-reply-to") || "";
+    if (thread) thread.value = reply.getAttribute("data-in-reply-to") || "";
     return true;
   }
 
@@ -352,55 +363,24 @@
       announce(t("mail-thread-empty", "No messages in this conversation"), "warning");
       return;
     }
+    if (!replyTarget(view)) {
+      announce(t("mail-reply-target-required", "Choose a message to reply to."), "warning");
+      return;
+    }
     var ref = reference(view);
-    if (!openReply(ref)) return;
+    if (!openReply(view)) return;
     buildChip(ref);
     if (window.GBMailTriage) window.GBMailTriage.focusRow(null);
   }
 
-  /* Timeline controls: compact by default, newest message open. The reader
-   * can collapse everything or expand every message without losing the
-   * scroll position or the unsent reply. */
-  function timelineControls(view) {
-    var header = view.querySelector(".thread-header");
-    if (!header || view.querySelector(".thread-reader-tools")) return;
-    var host = document.createElement("div");
-    host.className = "thread-reader-tools";
-    host.innerHTML =
-      '<span class="thread-timeline-label">' + esc(t("mail-conversation-timeline", "Conversation timeline")) + "</span>" +
-      '<button type="button" class="btn-link" data-mail-collapse>' + esc(t("mail-collapse-all", "Collapse all")) + "</button>" +
-      '<button type="button" class="btn-link" data-mail-expand>' + esc(t("mail-expand-all", "Expand all")) + "</button>" +
-      '<button type="button" class="btn-secondary" data-mail-draft-chat>' + esc(t("mail-draft-reply-chat", "Draft a reply to this message")) + "</button>";
-    header.parentNode.insertBefore(host, header.nextSibling);
-    host.querySelector("[data-mail-collapse]").addEventListener("click", function () {
-      Array.prototype.slice.call(view.querySelectorAll(".thread-message")).forEach(function (message, index) {
-        message.open = index === view.querySelectorAll(".thread-message").length - 1;
-      });
-    });
-    host.querySelector("[data-mail-expand]").addEventListener("click", function () {
-      Array.prototype.slice.call(view.querySelectorAll(".thread-message")).forEach(function (message) {
-        message.open = true;
-      });
-    });
-    host.querySelector("[data-mail-draft-chat]").addEventListener("click", draftReplyWithChat);
-  }
-
-  function markActiveMessage(event) {
-    var summary = event.target.closest ? event.target.closest(".thread-msg-header") : null;
-    if (!summary) return;
-    var message = summary.parentNode;
-    Array.prototype.slice.call(document.querySelectorAll(".thread-message")).forEach(function (other) {
-      other.classList.toggle("is-active-message", other === message);
-    });
-  }
-
+  /* #3864 — the timeline lives in 05b_mail_reply.js: it keeps the
+   * reply target equal to the expanded message, so Collapse all cannot leave
+   * an older sender selected. */
   function enhanceReader() {
     var view = activeView();
-    if (!view) return;
-    timelineControls(view);
-    var messages = view.querySelectorAll(".thread-message");
-    var newest = messages.length ? messages[messages.length - 1] : null;
-    if (newest && !view.querySelector(".is-active-message")) newest.classList.add("is-active-message");
+    if (!view || !window.GBMailThreadSelection) return;
+    window.GBMailThreadSelection.install(view);
+    window.GBMailThreadSelection.reconcile(view);
   }
 
   function clearChipOnCompose() {
@@ -418,7 +398,6 @@
     }, true);
   }
 
-  document.addEventListener("click", markActiveMessage, true);
   document.addEventListener("htmx:afterSwap", function (event) {
     var target = event.detail && event.detail.target;
     if (target && target.id === "mail-content") enhanceReader();

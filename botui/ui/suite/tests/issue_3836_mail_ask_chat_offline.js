@@ -205,13 +205,13 @@ function translate(fallback, params) {
 function makeView(state) {
   const sender = { textContent: "Ana" };
   const message = {
-    querySelector(selector) { return selector === ".thread-from" ? sender : null; },
+    querySelector(selector) { return selector === ".thread-from" ? sender : selector === ".thread-msg-action[data-reply-from]" ? { getAttribute() { return null; } } : null; },
   };
   const view = {
     id: "t1",
     querySelector(selector) {
-      if (selector === ".thread-heading h2") return { textContent: "Beta" };
-      return null;
+      return selector === ".thread-heading h2" ? { textContent: "Beta" }
+        : selector === ".thread-message.is-active-message" ? message : null;
     },
     querySelectorAll(selector) {
       return selector === ".thread-message" ? [message] : [];

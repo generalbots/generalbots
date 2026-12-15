@@ -229,3 +229,149 @@
     currentAccountId: currentAccountId,
   };
 })();
+
+/*
+ * #3864 — the message a reply is prepared for is the message the reader can
+ * see open. Expanding a message makes it the target; closing it hands the
+ * target to the newest message still open, and leaves no target when every
+ * message is closed. The timeline controls, the "Draft a reply" action and the
+ * keyboard reply all read the same `is-active-message` class, so the chip,
+ * recipient, subject and thread reference can never disagree with the body
+ * that is actually expanded.
+ */
+(function (window, document) {
+  if (window.GBMailThreadSelection) return;
+
+  function t(key, fallback, params) {
+    if (window.GBMailTriage) return window.GBMailTriage.t(key, fallback, params);
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (!params) return text;
+    return Object.keys(params).reduce(function (out, name) {
+      return out.split("{" + name + "}").join(String(params[name]));
+    }, text);
+  }
+
+  function esc(value) {
+    var node = document.createElement("div");
+    node.textContent = value == null ? "" : String(value);
+    return node.innerHTML;
+  }
+
+  function messages(view) {
+    return Array.prototype.slice.call(view.querySelectorAll(".thread-message"));
+  }
+
+  function selected(view) {
+    return view.querySelector(".thread-message.is-active-message");
+  }
+
+  function newestOpen(view, skip) {
+    var open = messages(view).filter(function (message) {
+      return message.open === true && message !== skip;
+    });
+    return open.length ? open[open.length - 1] : null;
+  }
+
+  /* Sets the class without consulting `open`: a click handler runs before the
+   * browser flips the <details> state, and the intent is what matters there. */
+  function remember(view, message) {
+    messages(view).forEach(function (other) {
+      other.classList.toggle("is-active-message", other === message);
+    });
+    return message;
+  }
+
+  function setTarget(view, message) {
+    return remember(view, message && message.open === true ? message : null);
+  }
+
+  function target(view) {
+    return selected(view);
+  }
+
+  /* Keeps a still-open target, otherwise falls back to the newest open one. */
+  function reconcile(view) {
+    var current = selected(view);
+    if (current && current.open === true) return current;
+    return setTarget(view, newestOpen(view));
+  }
+
+  function withClass(node, name) {
+    var current = node || null;
+    while (current) {
+      if (current.classList && current.classList.contains(name)) return current;
+      current = current.parentNode || null;
+    }
+    return null;
+  }
+
+  function onToggle(event) {
+    var message = event.target;
+    if (!message || !message.classList || !message.classList.contains("thread-message")) return;
+    var view = withClass(message, "thread-view");
+    if (!view) return;
+    if (message.open === true) {
+      setTarget(view, message);
+      return;
+    }
+    if (message === selected(view)) setTarget(view, newestOpen(view, message));
+  }
+
+  function onHeaderClick(event) {
+    var node = event.target;
+    if (!node || !node.closest) return;
+    if (node.closest("button, a, input, textarea, select, .thread-more")) return;
+    var summary = node.closest(".thread-msg-header");
+    var message = summary ? withClass(summary, "thread-message") : null;
+    var view = message ? withClass(message, "thread-view") : null;
+    if (!message || !view) return;
+    if (message.open === true) {
+      if (message === selected(view)) remember(view, newestOpen(view, message));
+      return;
+    }
+    remember(view, message);
+  }
+
+  function timeline(view) {
+    var header = view.querySelector(".thread-header");
+    if (!header || view.querySelector(".thread-reader-tools")) return;
+    var host = document.createElement("div");
+    host.className = "thread-reader-tools";
+    host.innerHTML =
+      '<span class="thread-timeline-label">' + esc(t("mail-conversation-timeline", "Conversation timeline")) + "</span>" +
+      '<button type="button" class="btn-link" data-mail-collapse>' + esc(t("mail-collapse-all", "Collapse all")) + "</button>" +
+      '<button type="button" class="btn-link" data-mail-expand>' + esc(t("mail-expand-all", "Expand all")) + "</button>" +
+      '<button type="button" class="btn-secondary" data-mail-draft-chat>' + esc(t("mail-draft-reply-chat", "Draft a reply to this message")) + "</button>";
+    header.parentNode.insertBefore(host, header.nextSibling);
+    host.querySelector("[data-mail-collapse]").addEventListener("click", function () {
+      var all = messages(view);
+      var newest = all.length ? all[all.length - 1] : null;
+      all.forEach(function (message) { message.open = message === newest; });
+      setTarget(view, newest);
+    });
+    host.querySelector("[data-mail-expand]").addEventListener("click", function () {
+      var before = selected(view);
+      messages(view).forEach(function (message) { message.open = true; });
+      setTarget(view, before || newestOpen(view));
+    });
+    host.querySelector("[data-mail-draft-chat]").addEventListener("click", function () {
+      if (typeof window.mailDraftReplyWithChat === "function") window.mailDraftReplyWithChat();
+    });
+  }
+
+  function install(view) {
+    if (!view) return;
+    timeline(view);
+    if (view.getAttribute("data-mail-thread-bound") === "1") return;
+    view.setAttribute("data-mail-thread-bound", "1");
+    view.addEventListener("toggle", onToggle, true);
+    view.addEventListener("click", onHeaderClick);
+  }
+
+  window.GBMailThreadSelection = {
+    install: install,
+    reconcile: reconcile,
+    target: target,
+    setTarget: setTarget,
+  };
+})(window, document);
