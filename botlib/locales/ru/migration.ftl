@@ -636,3 +636,5 @@ migration-exec-mode-preview = Демо-данные — не реальный з
 migration-exec-mode-dry-run = Пробный запуск — без записи
 migration-exec-mode-verified = Проверенное выполнение
 migration-exec-mode-run = Выполнение — проверка ожидается
+
+migration-exec-review-dry-run-stale = Сохранённое сопоставление или инвентаризация изменились после последнего пробного запуска.

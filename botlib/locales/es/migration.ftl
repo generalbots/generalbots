@@ -636,3 +636,5 @@ migration-exec-mode-preview = Fixture de vista previa — no es una ejecución r
 migration-exec-mode-dry-run = Prueba en seco — sin escrituras
 migration-exec-mode-verified = Ejecución verificada
 migration-exec-mode-run = Ejecución — verificación pendiente
+
+migration-exec-review-dry-run-stale = La asignación o el inventario guardado cambió desde la última simulación.

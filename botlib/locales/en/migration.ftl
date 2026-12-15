@@ -636,3 +636,5 @@ migration-exec-mode-preview = Preview fixture — not a real run
 migration-exec-mode-dry-run = Dry run — no writes
 migration-exec-mode-verified = Verified execution
 migration-exec-mode-run = Execution — verification pending
+
+migration-exec-review-dry-run-stale = The saved mapping or inventory has changed since the last dry run.

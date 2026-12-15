@@ -636,3 +636,5 @@ migration-exec-mode-preview = Données d'aperçu — pas une exécution réelle
 migration-exec-mode-dry-run = Essai à blanc — aucune écriture
 migration-exec-mode-verified = Exécution vérifiée
 migration-exec-mode-run = Exécution — vérification en attente
+
+migration-exec-review-dry-run-stale = Le mappage ou l’inventaire enregistré a changé depuis la dernière simulation.

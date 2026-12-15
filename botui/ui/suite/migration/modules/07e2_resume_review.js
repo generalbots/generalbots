@@ -74,6 +74,11 @@
         throw new Error("invalid resume preview");
       }
       paintRows(summary, projection);
+      if (projection.dry_run_stale === true) {
+        status.textContent = M.t("migration-exec-review-dry-run-stale",
+          "The saved mapping or inventory has changed since the last dry run.");
+        return;
+      }
       if (M.execUtil.jobState() === "paused" && projection.can_continue === true &&
           projection.revision && projection.plan_revision) {
         reviewed = { scope: requestedScope, checkpoint_revision: projection.revision, plan_revision: projection.plan_revision };

@@ -636,3 +636,5 @@ migration-exec-mode-preview = プレビューフィクスチャ — 実際の実
 migration-exec-mode-dry-run = ドライラン — 書き込みなし
 migration-exec-mode-verified = 検証済み実行
 migration-exec-mode-run = 実行 — 検証待ち
+
+migration-exec-review-dry-run-stale = 前回のドライラン以降に、保存済みのマッピングまたはインベントリが変更されました。

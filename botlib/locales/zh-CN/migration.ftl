@@ -636,3 +636,5 @@ migration-exec-mode-preview = 预览夹具——不是真实运行
 migration-exec-mode-dry-run = 试运行——无写入
 migration-exec-mode-verified = 已验证执行
 migration-exec-mode-run = 执行——等待验证
+
+migration-exec-review-dry-run-stale = 保存的映射或清单在上次试运行后已更改。

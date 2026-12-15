@@ -636,3 +636,5 @@ migration-exec-mode-preview = Fixture de pré-visualização — não é uma exe
 migration-exec-mode-dry-run = Simulação — sem gravações
 migration-exec-mode-verified = Execução verificada
 migration-exec-mode-run = Execução — verificação pendente
+
+migration-exec-review-dry-run-stale = O mapeamento ou inventário salvo mudou desde a última simulação.
