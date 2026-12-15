@@ -55,7 +55,7 @@ pub async fn handle_ai_form(Json(payload): Json<serde_json::Value>) -> Html<Stri
 <label style="color:#f8fafc;font-size:13px;">O que você quer que a IA crie?
 <textarea name="prompt" rows="4" placeholder="Ex: Crie 3 slides sobre os benefícios de IA em empresas" required style="width:100%;padding:8px;background:#0f172a;border:1px solid #4338ca;border-radius:4px;color:#f8fafc;margin-top:4px;font-family:inherit;resize:vertical;">{prompt}</textarea>
 </label>
-<button type="submit" style="background:#6366f1;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">✨ Gerar Slides</button>
+<button type="submit" style="background:#6366f1;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;min-height:44px;">✨ Gerar Slides</button>
 </form>"##,
         prompt = html_escape(prompt)
     ))

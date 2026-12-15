@@ -11,6 +11,7 @@
   var MODAL_ID = "ai-modal";
   var HOST_ID = "slides-modal-container";
   var MODAL_PATH = "/suite/slides/modals/ai";
+  var FORM_PATH = "/suite/slides/forms/ai";
   var FOCUSABLE = "button, input, textarea, select, a[href], [tabindex]";
 
   var scope = null;
@@ -76,6 +77,65 @@
     if (target && typeof target.focus === "function") target.focus();
   }
 
+  /* Focus moves inside as soon as the dialog opens (the close control is the
+     only focusable until the form loads). The prompt takes focus when it
+     arrives unless the user already moved to another control inside. */
+  function focusReady(modal) {
+    var field = promptField(modal);
+    if (!field) return;
+    var active = document.activeElement;
+    var close = modal.querySelector("[data-slides-ai-close]");
+    var settled = !active || active === modal || active === close;
+    if (!settled) return;
+    if (typeof field.focus === "function") field.focus();
+    promptFocused = document.activeElement === field;
+  }
+
+  function attr(body, name) {
+    return body && body.getAttribute ? body.getAttribute(name) || "" : "";
+  }
+
+  function requestForm(modal) {
+    var body = modal && modal.querySelector ? modal.querySelector("#ai-modal-body") : null;
+    var htmx = window.htmx;
+    if (!body || !attached(body) || !htmx || typeof htmx.ajax !== "function") return false;
+    var url = attr(body, "data-ai-form-url") || FORM_PATH;
+    var values = { presentation_id: attr(body, "data-ai-presentation-id") };
+    var index = attr(body, "data-ai-slide-index");
+    if (index) values.slide_index = index;
+    htmx.ajax("POST", url, { target: body, swap: "innerHTML", values: values });
+    return true;
+  }
+
+  function showFailure(modal) {
+    var body = modal && modal.querySelector ? modal.querySelector("#ai-modal-body") : null;
+    if (!body || !attached(body) || !document.createElement) return false;
+    /* The fragment owns the user-facing copy (pt-BR like the rest of this
+       server-rendered dialog); the module only renders it. */
+    var message = attr(body, "data-ai-error");
+    var label = attr(body, "data-ai-retry");
+    if (!message || !label) return false;
+    var alert = document.createElement("p");
+    alert.setAttribute("role", "alert");
+    alert.style.margin = "0 0 12px";
+    alert.textContent = message;
+    var retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = label;
+    retry.style.cssText = "background:#6366f1;color:#fff;border:none;padding:10px 16px;border-radius:4px;cursor:pointer;font-weight:600;min-height:44px;";
+    retry.addEventListener("click", function () {
+      if (!scope || scope !== modal) return;
+      body.textContent = "";
+      requestForm(modal);
+      focusReady(modal);
+    });
+    body.textContent = "";
+    body.appendChild(alert);
+    body.appendChild(retry);
+    if (typeof retry.focus === "function") retry.focus();
+    return true;
+  }
+
   /*
    * Close/shell shortcuts claimed while the dialog owns the keyboard:
    *   Escape       the shell closes the active window (09x window shortcuts);
@@ -110,6 +170,9 @@
         : (event.isComposing === true || event.keyCode === 229)) {
       return;
     }
+    /* A dialog opened on top of this one owns the key first. */
+    var top = kb && typeof kb.topDialog === "function" ? kb.topDialog() : null;
+    if (top && top !== scope) return;
     stop(event);
     if (kind === "escape") close();
   }
@@ -240,11 +303,15 @@
     }
     /* The form body arrives in a second swap: move focus into the prompt
        once, without stealing it back after the user started navigating. */
-    if (!promptFocused && promptField(modal)) {
-      focusPrompt(modal);
-      promptFocused = document.activeElement === promptField(modal);
-    }
+    if (!promptFocused) focusReady(modal);
     return true;
+  }
+
+  function onRequestError(event) {
+    var detail = event && event.detail || {};
+    if (pathOf(detail) !== FORM_PATH) return;
+    if (!scope || !attached(scope)) return;
+    showFailure(scope);
   }
 
   document.addEventListener("htmx:afterSwap", function (event) {
@@ -254,7 +321,14 @@
     var inHost = target && target.id === HOST_ID;
     var inModal = target && target.closest && target.closest("#" + MODAL_ID);
     if (path !== MODAL_PATH && !inHost && !inModal) return;
+    /* A late swap belonging to a dialog that was already dismissed never
+       touches the dialog that is open now. */
+    var owner = target && target.closest ? target.closest("#" + MODAL_ID) : null;
+    if (owner && owner !== scope) return;
     sync();
+  });
+  ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(function (name) {
+    document.addEventListener(name, onRequestError);
   });
 
   function boot() {

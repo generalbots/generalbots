@@ -37,18 +37,25 @@ pub async fn handle_ai_modal(Json(payload): Json<serde_json::Value>) -> Html<Str
     // request expects `slide_index`; the shell's `current_slide` alias is
     // rewritten by the editor bridge but is not part of the endpoint.
     let mut values = serde_json::json!({ "presentation_id": id });
-    if let Some(index) = super::slide_index(&payload) {
+    let slide_index = super::slide_index(&payload);
+    if let Some(index) = slide_index {
         values["slide_index"] = serde_json::json!(index);
     }
     let values = html_escape(&values.to_string());
+    let deck_attr = html_escape(id);
+    let slide_attr = slide_index.map_or_else(String::new, |i| i.to_string());
+    // #3862 — the body keeps the request values and the user-facing retry
+    // strings so `04b_ai_dialog.js` can repeat the load after a transport
+    // failure without rebuilding the form. The loading label lives inside the
+    // swap target, so htmx replaces it with the form on success.
     Html(format!(
         r##"<div class="sl-modal" id="ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title" tabindex="-1" data-gb-keyboard-overlay="ai" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;">
 <div class="sl-modal-content" style="background:#1e293b;border:1px solid #4338ca;border-radius:8px;max-width:560px;width:90%;">
 <div class="sl-modal-header" style="padding:16px;border-bottom:1px solid #4338ca;display:flex;justify-content:space-between;align-items:center;">
 <h3 id="ai-modal-title" style="margin:0;color:#c7d2fe;">✨ Criar com IA</h3>
-<button type="button" data-slides-ai-close="1" onclick="this.closest('.sl-modal').remove()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:20px;">×</button>
+<button type="button" data-slides-ai-close="1" aria-label="Fechar assistente" title="Fechar assistente" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:20px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:4px;">×</button>
 </div>
-<div class="sl-modal-body" hx-post="/suite/slides/forms/ai" hx-vals='{values}' hx-trigger="load" hx-swap="innerHTML"></div>
+<div class="sl-modal-body" id="ai-modal-body" hx-post="/suite/slides/forms/ai" hx-vals='{values}' hx-trigger="load" hx-swap="innerHTML" data-ai-form-url="/suite/slides/forms/ai" data-ai-presentation-id="{deck_attr}" data-ai-slide-index="{slide_attr}" data-ai-error="Não foi possível abrir o assistente" data-ai-retry="Tentar novamente"><p id="ai-modal-loading" role="status" aria-live="polite" style="margin:0;padding:16px;color:#cbd5e1;font-size:13px;">Carregando formulário…</p></div>
 <div id="ai-result" role="status" aria-live="polite" style="margin:0 16px 16px;padding:8px;background:#0f172a;border-radius:4px;min-height:80px;color:#cbd5e1;font-size:13px;"></div>
 </div>
 </div>"##

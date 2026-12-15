@@ -12,7 +12,8 @@
  *   - GBKeyboard sees the dialog (overlay registered, aria-modal markup);
  *   - Escape closes the dialog, never the shell window;
  *   - the shell close-all chord is trapped by the dialog;
- *   - closing unregisters the overlay, so the shell shortcut works again.
+ *   - closing unregisters the overlay, so the shell shortcut works again;
+ *   - a failed form load offers a retry, a late reply is ignored.
  *
  * Run: node botui/ui/suite/tests/issue_3862_slides_ai_keyboard_offline.js
  */
@@ -21,15 +22,22 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
+const fixture = require("./lib/slides_ai_fixture");
+
+const El = fixture.El;
+const key = fixture.key;
+
 const SUITE = path.resolve(__dirname, "..");
 const KEYBOARD = path.join(SUITE, "js", "gb-keyboard.js");
 const AI_DIALOG = path.join(SUITE, "slides", "modules", "04b_ai_dialog.js");
 const SLIDES_HTML = path.join(SUITE, "slides", "slides.html");
 const AI_MODAL_RS = path.resolve(SUITE, "..", "..", "..", "botserver", "crates",
   "botslides", "src", "ui_fragments", "modals.rs");
+const FORM_PATH = "/suite/slides/forms/ai";
 
 let passed = 0;
 let failed = 0;
+let activeEnv = null;
 
 function check(condition, label, detail) {
   if (condition) {
@@ -44,212 +52,15 @@ function silent() {
   return { log: function () {}, warn: function () {}, error: function () {} };
 }
 
-/* ---- tiny DOM with a real capture/bubble event path ---------------------- */
-
-const COMPOUND = /([#.]?[\w-]+)|(\[[^\]]+\])/g;
-
-function matches(node, compound) {
-  const tokens = compound.match(COMPOUND) || [];
-  return tokens.every(function (token) {
-    if (token[0] === "#") return node.getAttribute("id") === token.slice(1);
-    if (token[0] === ".") {
-      return String(node.className || "").split(/\s+/).indexOf(token.slice(1)) >= 0;
-    }
-    if (token[0] === "[") {
-      const body = token.slice(1, -1);
-      const eq = body.indexOf("=");
-      const name = eq < 0 ? body : body.slice(0, eq);
-      const raw = eq < 0 ? null : body.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
-      const value = node.getAttribute(name);
-      return value !== null && (eq < 0 || value === raw);
-    }
-    return String(node.tagName || "").toUpperCase() === token.toUpperCase();
-  });
-}
-
-function splitSelector(selector) {
-  return String(selector).split(",").map(function (part) { return part.trim(); });
-}
-
-function descendants(node, out) {
-  (node.children || []).forEach(function (child) {
-    out.push(child);
-    descendants(child, out);
-  });
-  return out;
-}
-
-function queryAll(root, selector) {
-  const wanted = splitSelector(selector);
-  return descendants(root, []).filter(function (node) {
-    return wanted.some(function (compound) { return matches(node, compound); });
-  });
-}
-
-let activeDoc = null;
-
-function El(tag) {
-  const node = {
-    nodeType: 1,
-    tagName: String(tag || "").toUpperCase(),
-    attrs: {},
-    children: [],
-    parentNode: null,
-    className: "",
-    style: {},
-    hidden: false,
-    disabled: false,
-    textContent: "",
-    value: "",
-    _listeners: { capture: {}, bubble: {} },
-    getAttribute: function (name) {
-      return Object.prototype.hasOwnProperty.call(node.attrs, name) ? node.attrs[name] : null;
-    },
-    setAttribute: function (name, value) { node.attrs[name] = String(value); },
-    removeAttribute: function (name) { delete node.attrs[name]; },
-    hasAttribute: function (name) { return node.getAttribute(name) !== null; },
-    appendChild: function (child) {
-      if (child.parentNode) child.parentNode.removeChild(child);
-      node.children.push(child);
-      child.parentNode = node;
-      return child;
-    },
-    removeChild: function (child) {
-      const at = node.children.indexOf(child);
-      if (at >= 0) node.children.splice(at, 1);
-      if (child.parentNode === node) child.parentNode = null;
-      return child;
-    },
-    remove: function () { if (node.parentNode) node.parentNode.removeChild(node); },
-    contains: function (other) {
-      let current = other;
-      while (current) {
-        if (current === node) return true;
-        current = current.parentNode;
-      }
-      return false;
-    },
-    closest: function (selector) {
-      const compounds = splitSelector(selector);
-      let current = node;
-      while (current && current.nodeType === 1) {
-        if (compounds.some(function (compound) { return matches(current, compound); })) {
-          return current;
-        }
-        current = current.parentNode;
-      }
-      return null;
-    },
-    querySelectorAll: function (selector) { return queryAll(node, selector); },
-    querySelector: function (selector) { return queryAll(node, selector)[0] || null; },
-    focus: function () { if (activeDoc) activeDoc.activeElement = node; },
-    addEventListener: function (type, fn, capture) {
-      const bucket = capture ? node._listeners.capture : node._listeners.bubble;
-      (bucket[type] = bucket[type] || []).push(fn);
-    },
-    removeEventListener: function (type, fn, capture) {
-      const bucket = capture ? node._listeners.capture : node._listeners.bubble;
-      const list = bucket[type] || [];
-      const at = list.indexOf(fn);
-      if (at >= 0) list.splice(at, 1);
-    },
-  };
-  Object.defineProperty(node, "id", {
-    get: function () { return node.getAttribute("id") || ""; },
-    set: function (value) { node.setAttribute("id", value); },
-  });
-  return node;
-}
-
-function makeDocument() {
-  const body = El("body");
-  const doc = {
-    nodeType: 9,
-    readyState: "complete",
-    activeElement: null,
-    body: body,
-    documentElement: body,
-    _listeners: { capture: {}, bubble: {} },
-    createElement: function (tag) { return El(tag); },
-    getElementById: function (id) { return queryAll(body, "#" + id)[0] || null; },
-    querySelectorAll: function (selector) { return queryAll(body, selector); },
-    querySelector: function (selector) { return queryAll(body, selector)[0] || null; },
-    addEventListener: function (type, fn, capture) {
-      const bucket = capture ? doc._listeners.capture : doc._listeners.bubble;
-      (bucket[type] = bucket[type] || []).push(fn);
-    },
-    removeEventListener: function (type, fn, capture) {
-      const bucket = capture ? doc._listeners.capture : doc._listeners.bubble;
-      const list = bucket[type] || [];
-      const at = list.indexOf(fn);
-      if (at >= 0) list.splice(at, 1);
-    },
-  };
-  body.parentNode = doc;
-  activeDoc = doc;
-  return doc;
-}
-
-function makeWindow() {
-  const win = {
-    _listeners: { capture: {}, bubble: {} },
-    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
-    clearTimeout: function (id) { clearTimeout(id); },
-    addEventListener: function (type, fn, capture) {
-      const bucket = capture ? win._listeners.capture : win._listeners.bubble;
-      (bucket[type] = bucket[type] || []).push(fn);
-    },
-    removeEventListener: function (type, fn, capture) {
-      const bucket = capture ? win._listeners.capture : win._listeners.bubble;
-      const list = bucket[type] || [];
-      const at = list.indexOf(fn);
-      if (at >= 0) list.splice(at, 1);
-    },
-  };
-  return win;
-}
-
-function runListeners(nodes, type, capture, event) {
-  nodes.forEach(function (node) {
-    if (!node || !node._listeners) return;
-    const bucket = node._listeners[capture ? "capture" : "bubble"];
-    const list = (bucket[type] || []).slice();
-    list.forEach(function (fn) {
-      if (event.__immediate) return;
-      fn(event);
-    });
-  });
-}
-
 function fire(node, type, init) {
-  const event = Object.assign({ type: type, target: node, defaultPrevented: false }, init || {});
-  event.preventDefault = function () { event.defaultPrevented = true; };
-  event.stopPropagation = function () { event.__stopped = true; };
-  event.stopImmediatePropagation = function () {
-    event.__stopped = true;
-    event.__immediate = true;
-  };
-  const path = [];
-  for (let current = node; current; current = current.parentNode) path.push(current);
-  const win = activeEnv.win;
-  const captureChain = [win].concat(path.slice().reverse());
-  runListeners(captureChain, type, true, event);
-  if (!event.__immediate) runListeners(path, type, false, event);
-  if (!event.__immediate) runListeners([win], type, false, event);
-  return event;
-}
-
-function key(key, extra) {
-  return Object.assign({ key: key, keyCode: 0, which: 0, isComposing: false }, extra || {});
+  return fixture.fire(activeEnv, node, type, init);
 }
 
 /* ---- environment -------------------------------------------------------- */
 
-let activeEnv = null;
-
 function load() {
-  const doc = makeDocument();
-  const win = makeWindow();
+  const doc = fixture.makeDocument();
+  const win = fixture.makeWindow();
   const sandbox = {
     window: win,
     document: doc,
@@ -287,7 +98,13 @@ function load() {
   return activeEnv;
 }
 
-function openAiModal(env) {
+/*
+ * Mirrors ui_fragments/modals.rs::handle_ai_modal: dialog semantics, the
+ * labelled close control, the loading label inside the swap target and the
+ * data attributes the module needs to retry a failed load.
+ */
+function openAiModal(env, opts) {
+  const options = opts || {};
   const modal = El("div");
   modal.className = "sl-modal";
   modal.id = "ai-modal";
@@ -297,8 +114,19 @@ function openAiModal(env) {
   const closeBtn = El("button");
   closeBtn.setAttribute("data-slides-ai-close", "1");
   closeBtn.setAttribute("type", "button");
+  closeBtn.setAttribute("aria-label", "Fechar assistente");
   const body = El("div");
   body.className = "sl-modal-body";
+  body.id = "ai-modal-body";
+  body.setAttribute("data-ai-form-url", FORM_PATH);
+  body.setAttribute("data-ai-presentation-id", "deck-1");
+  body.setAttribute("data-ai-slide-index", "2");
+  body.setAttribute("data-ai-error", "Não foi possível abrir o assistente");
+  body.setAttribute("data-ai-retry", "Tentar novamente");
+  const loading = El("p");
+  loading.id = "ai-modal-loading";
+  loading.textContent = "Carregando formulário…";
+  body.appendChild(loading);
   header.appendChild(closeBtn);
   modal.appendChild(header);
   modal.appendChild(body);
@@ -307,7 +135,13 @@ function openAiModal(env) {
     detail: { target: env.host, pathInfo: { requestPath: "/suite/slides/modals/ai" } },
   });
 
-  /* The form body arrives in a second swap (hx-trigger="load"). */
+  const view = { modal: modal, body: body, closeBtn: closeBtn, loading: loading };
+  if (!options.pending) fillForm(view);
+  return view;
+}
+
+/* The form body arrives in a second swap (hx-trigger="load"). */
+function fillForm(view) {
   const form = El("form");
   const prompt = El("textarea");
   prompt.setAttribute("name", "prompt");
@@ -315,12 +149,14 @@ function openAiModal(env) {
   submit.setAttribute("type", "submit");
   form.appendChild(prompt);
   form.appendChild(submit);
-  body.appendChild(form);
-  fire(env.doc, "htmx:afterSwap", {
-    detail: { target: body, pathInfo: { requestPath: "/suite/slides/forms/ai" } },
+  view.body.appendChild(form);
+  view.form = form;
+  view.prompt = prompt;
+  view.submit = submit;
+  fire(view.body, "htmx:afterSwap", {
+    detail: { target: view.body, pathInfo: { requestPath: FORM_PATH } },
   });
-
-  return { modal: modal, body: body, prompt: prompt, closeBtn: closeBtn, submit: submit };
+  return view;
 }
 
 function modalIn(env) {
@@ -330,7 +166,6 @@ function modalIn(env) {
 /* ---- run ---------------------------------------------------------------- */
 
 function main() {
-  /* Markup ships dialog semantics and loads the module. */
   const modalSource = fs.readFileSync(AI_MODAL_RS, "utf8");
   check(/id="ai-modal"[^>]*role="dialog"/.test(modalSource),
     "the AI fragment declares role=dialog");
@@ -338,6 +173,14 @@ function main() {
     "the AI fragment declares aria-modal=true");
   check(/data-slides-ai-close/.test(modalSource),
     "the fragment close button is wired to the dialog module");
+  check(/aria-label="Fechar assistente"/.test(modalSource),
+    "the close control is named Fechar assistente");
+  check(/Criar com IA/.test(modalSource),
+    "the dialog is named Criar com IA");
+  check(/Carregando formulário…/.test(modalSource),
+    "the fragment shows the loading label while the form loads");
+  check(/id="ai-modal-body"[^>]*data-ai-form-url=/.test(modalSource),
+    "the fragment exposes the retry contract on the swap target");
   check(/04b_ai_dialog\.js/.test(fs.readFileSync(SLIDES_HTML, "utf8")),
     "slides.html loads 04b_ai_dialog.js");
 
@@ -413,6 +256,82 @@ function main() {
   fire(env.doc.body, "keydown", key("Escape"));
   check(env.shell.escaped === 2, "a later Escape reaches the shell exactly once",
     { escaped: env.shell.escaped });
+
+  /* Escape works before the form loads, and the shell never sees it. */
+  const base = env.shell.escaped;
+  view = openAiModal(env, { pending: true });
+  check(env.doc.activeElement === view.closeBtn,
+    "focus moves inside as soon as the dialog opens");
+  check(view.loading.textContent === "Carregando formulário…",
+    "the loading label is shown before the form arrives");
+  fire(view.closeBtn, "keydown", key("Escape"));
+  check(!modalIn(env), "Escape cancels the prompt before the form loads");
+  check(env.shell.escaped === base, "the pre-load Escape never closed the shell window");
+
+  /* Focus stays on a control the user reached before the prompt arrived. */
+  view = openAiModal(env, { pending: true });
+  const moved = El("button");
+  moved.setAttribute("type", "button");
+  view.modal.appendChild(moved);
+  moved.focus();
+  fillForm(view);
+  check(env.doc.activeElement === moved,
+    "the arriving prompt does not steal focus from a control the user reached",
+    { active: env.doc.activeElement && env.doc.activeElement.tagName });
+  fire(view.closeBtn, "click", {});
+
+  /* A failed load offers a named alert and a retry that reissues the request. */
+  view = openAiModal(env);
+  let attempt = null;
+  env.win.htmx = {
+    ajax: function (verb, url, options) { attempt = { verb: verb, url: url, options: options }; },
+  };
+  fire(view.body, "htmx:responseError", {
+    detail: { target: view.body, pathInfo: { requestPath: FORM_PATH } },
+  });
+  const alert = view.body.querySelector("[role='alert']");
+  const retry = view.body.querySelector("button");
+  check(alert && alert.textContent === "Não foi possível abrir o assistente",
+    "a failed load explains that the assistant did not open");
+  check(retry && retry.textContent === "Tentar novamente",
+    "a failed load offers Tentar novamente");
+  fire(retry, "click", {});
+  check(attempt && attempt.verb === "POST" && attempt.url === FORM_PATH &&
+    attempt.options.values.presentation_id === "deck-1" &&
+    attempt.options.values.slide_index === "2",
+    "retry reissues the form request for the bound deck and slide", attempt);
+  fire(view.closeBtn, "click", {});
+
+  /* A late form reply after dismissal never reopens the dialog. */
+  view = openAiModal(env, { pending: true });
+  fire(view.closeBtn, "keydown", key("Escape"));
+  const closed = view;
+  fillForm(closed);
+  check(!modalIn(env), "a late form reply after dismissal does not reopen the dialog");
+  check(env.win.GBSlidesAiDialog.isOpen() === false,
+    "the dismissed dialog does not become a keyboard scope again");
+  fire(closed.body, "htmx:responseError", {
+    detail: { target: closed.body, pathInfo: { requestPath: FORM_PATH } },
+  });
+  check(!modalIn(env), "a late failure after dismissal is ignored");
+
+  /* A dialog stacked above the assistant owns Escape first. */
+  view = openAiModal(env);
+  const nested = El("div");
+  nested.setAttribute("role", "dialog");
+  nested.setAttribute("aria-modal", "true");
+  env.host.appendChild(nested);
+  kb.registerOverlay(nested);
+  fire(view.prompt, "keydown", key("Escape"));
+  check(modalIn(env) === view.modal, "a nested dialog keeps Escape from the assistant");
+  check(env.shell.escaped === base, "the nested Escape never closed the shell window");
+  kb.unregisterOverlay(nested);
+  fire(view.prompt, "keydown", key("Escape"));
+  check(!modalIn(env), "Escape closes the assistant once the nested dialog is gone");
+
+  /* Normal shell shortcuts come back after dismissal. */
+  fire(env.doc.body, "keydown", key("w", { altKey: true, shiftKey: true }));
+  check(env.shell.closedAll === 1, "the shell close-all works again after dismissal");
 
   console.log("issue_3862_slides_ai_keyboard_offline: " + passed + " passed, " + failed + " failed");
   process.exit(failed === 0 ? 0 : 1);
