@@ -15,6 +15,16 @@ and the searchable historical/unlinked tabs.
 
 Minutes transforms meeting recordings into structured, actionable notes using AI transcription. Track upcoming meetings, review transcripts, generate minutes automatically, and collect digital signatures for approval — all from a single interface.
 
+### Header and narrow windows
+
+The header keeps its six meeting tasks — schedule meeting, new action, record
+attendance, create minutes, signature and refresh — inside the app pane. A
+550 px window on a wide desktop and a 390 px phone wrap the tasks under the
+title instead of scrolling sideways; every task stays reachable by keyboard and
+touch with a 44 px target, and the meeting content keeps its own vertical
+scroll. The labels come from the locale catalogues, so the layout follows the
+translated text.
+
 ---
 
 ## Features
