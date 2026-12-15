@@ -24,6 +24,7 @@
   const textBases = {};
   const textTimers = {};
   let addInFlight = false;
+  let syncInFlight = false;
   let visibilityBound = false;
 
   function recordUndo(entry) {
@@ -80,18 +81,16 @@
     return note && note.id ? String(note.id) : String(note.ts);
   }
 
-  function announceAdd(kind, count) {
-    const status = window.GBNotesStatus;
-    if (!status) return;
-    if (kind === "adding" && status.adding) status.adding();
-    else if (kind === "added" && status.added) status.added(count);
-    else if (kind === "failed" && status.addFailed) status.addFailed();
+  function announceAdd(kind) {
+    const fn = window.GBNotesStatus && window.GBNotesStatus[kind === "failed" ? "addFailed" : kind];
+    if (fn) fn();
   }
 
   // Notes created before the server list arrived stay marked `pending` in local
   // storage (modules/17_pending.js): a successful sync shows them immediately
   // and posts them once, so a quick Add is never dropped (#4134).
   function syncFromServer() {
+    syncInFlight = true;
     return api("/api/notes")
       .then(function (data) {
         const incoming = Array.isArray(data.notes) ? data.notes : [];
@@ -104,8 +103,10 @@
         serverMode = true;
         render();
         updateStatus();
+        syncInFlight = false;
+        if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();
         if (window.GBNotesPending) {
-          window.GBNotesPending.flush(api, function (created, note) {
+          window.GBNotesPending.flush(api, function (created, note, slot) {
             const temp = indexOfKey(serverNotes, "pending-" + note.ts);
             if (temp !== -1) serverNotes.splice(temp, 1);
             serverNotes.unshift({
@@ -115,8 +116,8 @@
               color: note.color,
               role: "owner",
               mine: true,
-              x: note.x,
-              y: note.y,
+              x: slot ? slot.x : created.x,
+              y: slot ? slot.y : created.y,
             });
             render();
           }, function (err) {
@@ -126,8 +127,10 @@
       })
       .catch(function (err) {
         serverMode = false;
+        syncInFlight = false;
         window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: server sync failed: " + err) : null;
         render();
+        if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();
       });
   }
 
@@ -176,7 +179,7 @@
         });
         focusWhenRendered(created.id);
         render();
-        announceAdd("added", list().length);
+        announceAdd("added");
       }).catch(function (err) {
         addInFlight = false;
         announceAdd("failed");
@@ -192,11 +195,16 @@
       note.x = slot.x;
       note.y = slot.y;
     }
+    announceAdd("adding");
     local.unshift(note);
     writeLocal(local);
     focusWhenRendered(ts);
     render();
-    announceAdd("added", local.length);
+    if (syncInFlight) {
+      if (window.GBNotesStatus && window.GBNotesStatus.deferCount) window.GBNotesStatus.deferCount();
+    } else {
+      announceAdd("added");
+    }
     return ts;
   }
 

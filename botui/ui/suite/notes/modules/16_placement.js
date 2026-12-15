@@ -81,12 +81,16 @@
   }
 
   // A slot for one note about to be created; measured from the cards on screen.
-  function freeSlot(board) {
+  // skipKey ignores the note's own provisional card (a pending local note) so
+  // its real slot is searched against every seeded card, placed or not.
+  function freeSlot(board, skipKey) {
     if (window.GBNotesView && window.GBNotesView.isList()) return null;
     if (!board) return { x: PAD, y: PAD };
     var bounds = boardBounds(board);
     var size = { w: CARD_W, h: CARD_H };
-    var occupied = cardRects(board);
+    var occupied = cardRects(board).filter(function (rect) {
+      return skipKey === undefined || skipKey === null || rect.key !== String(skipKey);
+    });
     return findSlot(bounds, occupied, size);
   }
 

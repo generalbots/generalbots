@@ -165,6 +165,10 @@ function makeBoard() {
 
 function buildDesktop(options) {
   const holdNotes = !!(options && options.holdNotes);
+  const seed = (options && options.seed) || [
+    { id: "n2", ts: 1700000002000, text: "second", color: "#bfdbfe", role: "owner", mine: true, x: 16, y: 168 },
+    { id: "n1", ts: 1700000001000, text: "first", color: "#fef3c7", role: "owner", mine: true, x: 16, y: 16 },
+  ];
   let releaseNotes = null;
   const notesGate = holdNotes
     ? new Promise((resolve) => { releaseNotes = resolve; })
@@ -248,10 +252,7 @@ function buildDesktop(options) {
         return response({ id: "new-" + posts, ts: 1700000010000 + posts, text: body.text, x: null, y: null });
       }
       if (String(url) === "/api/notes") {
-        const fixture = { notes: [
-          { id: "n2", ts: 1700000002000, text: "second", color: "#bfdbfe", role: "owner", mine: true, x: 16, y: 168 },
-          { id: "n1", ts: 1700000001000, text: "first", color: "#fef3c7", role: "owner", mine: true, x: 16, y: 16 },
-        ] };
+        const fixture = { notes: seed };
         return notesGate ? notesGate.then(() => response(fixture)) : response(fixture);
       }
       return response([]);
