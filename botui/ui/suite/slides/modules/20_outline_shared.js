@@ -290,28 +290,40 @@ function soConfirm(options) {
   });
 }
 
+// #3806 — a history record moves between stacks only after its restoration
+// succeeded. Popping first lost the only entry able to retry a failed restore
+// (the detached pair then stayed deleted with no way back).
+function soPeekHistory(stack) {
+  return stack.length ? stack[stack.length - 1] : null;
+}
 function soUndo() {
-  var action = soUndoStack.pop();
+  var action = soPeekHistory(soUndoStack);
   if (!action) { soStatus(soT("slides-outline-nothing-to-undo", "Nothing to undo")); return; }
   try {
     action.undo();
-    soRedoStack.push(action);
-    soStatus(soT("slides-outline-undone", "Undone: {action}", { action: action.label }));
   } catch (error) {
     soStatus(soT("slides-outline-undo-failed", "Undo failed"));
+    soUpdateUndoUI();
+    return;
   }
+  soUndoStack.pop();
+  soRedoStack.push(action);
+  soStatus(soT("slides-outline-undone", "Undone: {action}", { action: action.label }));
   soUpdateUndoUI();
 }
 function soRedo() {
-  var action = soRedoStack.pop();
+  var action = soPeekHistory(soRedoStack);
   if (!action) { soStatus(soT("slides-outline-nothing-to-redo", "Nothing to redo")); return; }
   try {
     action.redo();
-    soUndoStack.push(action);
-    soStatus(soT("slides-outline-redone", "Redone: {action}", { action: action.label }));
   } catch (error) {
     soStatus(soT("slides-outline-redo-failed", "Redo failed"));
+    soUpdateUndoUI();
+    return;
   }
+  soRedoStack.pop();
+  soUndoStack.push(action);
+  soStatus(soT("slides-outline-redone", "Redone: {action}", { action: action.label }));
   soUpdateUndoUI();
 }
 function soPushUndo(action) {

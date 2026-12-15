@@ -16,6 +16,9 @@
  *   - move B+C up    -> B C A D, undo -> A B C D
  *   - a block at the bottom edge does not move and adds no undo entry
  *   - delete B+C then undo restores the pair in place
+ *   - first/last, non-adjacent and all-selected blocks, plus cancellation
+ *   - three undo/redo cycles keep slide identity, titles and the selection
+ *   - a failed restore keeps the history entry so a retry still restores it
  *
  * Run: node botui/ui/suite/tests/issue_3806_slides_reorder_multi_offline.js
  */
@@ -107,6 +110,15 @@ function deck(world, titles) {
     label.className = "sl-thumb-num";
     label.textContent = String(index + 1);
     thumb.appendChild(label);
+    // A real title element is what slideTitle() reads; the panel row then
+    // carries "Slide n — A" so identity and label travel with the node.
+    var element = new El("div");
+    element.className = "sl-element";
+    element.setAttribute("data-type", "title");
+    var text = new El("p");
+    text.textContent = title;
+    element.appendChild(text);
+    thumb.appendChild(element);
     rail.appendChild(thumb);
   });
   return rail;
@@ -139,6 +151,43 @@ function runAction(key) {
   button.click();
 }
 
+function cancelDialog() {
+  var cancel = DOC.querySelector('.slides-tools-dialog-foot [data-i18n="slides-outline-cancel"]');
+  assert(cancel, "cancel button");
+  cancel.click();
+}
+
+function statusText() {
+  var region = DOC.getElementById("slides-tools-status");
+  return region ? region.textContent : "";
+}
+
+function thumbsInOrder(world) {
+  return world.O.slides().map(function (slide) { return slide.thumb; });
+}
+
+function assertNodes(actual, expected, message) {
+  assert.strictEqual(actual.length, expected.length, message + " (count)");
+  expected.forEach(function (node, index) {
+    assert.strictEqual(actual[index], node, message + " (node " + index + ")");
+  });
+}
+
+function panelLabels() {
+  return panel().querySelectorAll(".slides-bulk-row").map(function (row) {
+    var span = row.querySelector("span");
+    return span ? span.textContent : "";
+  });
+}
+
+function checkedKeys() {
+  return panel().querySelectorAll("input[data-bulk-key]").filter(function (box) {
+    return !!box.checked;
+  }).map(function (box) {
+    return box.getAttribute("data-bulk-key");
+  });
+}
+
 function undoButton() {
   return panel().querySelector(".slides-tools-undo");
 }
@@ -159,6 +208,7 @@ test("[#3806] move B+C down produces A D B C and one undo restores A B C D", fun
   select(world, [1, 2]);
   runAction("slides-outline-bulk-move-down");
   assert.strictEqual(order(world), "ADBC", "adjacent pair moved down together");
+  assert.strictEqual(statusText(), "Moved to positions 3, 4", "success names the resulting positions");
   assert.strictEqual(undoButton().disabled, false, "one undo entry recorded");
   world.O.undo();
   assert.strictEqual(order(world), "ABCD", "undo restores the exact previous order");
@@ -172,6 +222,7 @@ test("[#3806] move B+C up produces B C A D and undo restores A B C D", function 
   select(world, [1, 2]);
   runAction("slides-outline-bulk-move-up");
   assert.strictEqual(order(world), "BCAD", "ascending order for an upward move");
+  assert.strictEqual(statusText(), "Moved to positions 1, 2", "the upward outcome names its positions");
   world.O.undo();
   assert.strictEqual(order(world), "ABCD", "undo restores the upward move");
 });
@@ -207,6 +258,116 @@ test("[#3806] delete B+C then undo restores the pair in place", async function (
   world.O.undo();
   assert.strictEqual(order(world), "ABCD", "undo reinserts the removed pair");
   assert.strictEqual(panel().querySelectorAll(".slides-bulk-row").length, 4, "panel list restored");
+});
+
+test("[#3806] delete, redo, undo keeps exactly one pair in one history step", async function () {
+  var world = freshDeck();
+  select(world, [1, 2]);
+  runAction("slides-outline-bulk-delete");
+  DOC.querySelector(".slides-tools-dialog-foot [data-i18n=\"slides-outline-bulk-delete\"]").click();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.strictEqual(order(world), "AD", "pair removed before the cycles");
+  world.O.undo();
+  assert.strictEqual(order(world), "ABCD", "first undo restores both slides");
+  world.O.redo();
+  assert.strictEqual(order(world), "AD", "redo removes the same pair again");
+  world.O.undo();
+  assert.strictEqual(order(world), "ABCD", "second undo restores both slides again");
+  assert.strictEqual(panel().querySelectorAll(".slides-bulk-row").length, 4, "panel list follows the pair");
+  world.O.redo();
+  assert.strictEqual(panel().querySelectorAll(".slides-bulk-row").length, 2, "redo rebuilds two rows");
+});
+
+test("[#3806] cancelling delete leaves the deck and the history untouched", async function () {
+  var world = freshDeck();
+  select(world, [1, 2]);
+  runAction("slides-outline-bulk-delete");
+  cancelDialog();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.strictEqual(order(world), "ABCD", "a cancelled delete keeps every slide");
+  assert.strictEqual(undoButton().disabled, true, "a cancelled delete records no history");
+  assert.strictEqual(panel().querySelectorAll(".slides-bulk-row").length, 4, "panel list unchanged");
+  assert.deepStrictEqual(checkedKeys(), ["1", "2"], "the selection survives cancellation");
+});
+
+test("[#3806] the first and last slides cannot leave the deck", function () {
+  var world = freshDeck();
+  select(world, [0]);
+  runAction("slides-outline-bulk-move-up");
+  assert.strictEqual(order(world), "ABCD", "the first slide stays first");
+  assert.strictEqual(statusText(), "Nothing changed", "first-edge no-op is reported");
+  select(world, [3]);
+  runAction("slides-outline-bulk-move-down");
+  assert.strictEqual(order(world), "ABCD", "the last slide stays last");
+  assert.strictEqual(undoButton().disabled, true, "edge no-ops record no history");
+});
+
+test("[#3806] a non-adjacent selection moves each slide one place as a block", function () {
+  var world = freshDeck();
+  select(world, [0, 2]);
+  runAction("slides-outline-bulk-move-down");
+  assert.strictEqual(order(world), "BADC", "A and C each pass their unselected neighbour");
+  assert.strictEqual(statusText(), "Moved to positions 2, 4", "non-adjacent positions are named");
+  assert.deepStrictEqual(checkedKeys(), ["0", "2"], "the same two slides stay selected");
+  world.O.undo();
+  assert.strictEqual(order(world), "ABCD", "one undo restores the non-adjacent pair");
+});
+
+test("[#3806] selecting every slide is an unchanged edge block", function () {
+  var world = freshDeck();
+  select(world, [0, 1, 2, 3]);
+  runAction("slides-outline-bulk-move-down");
+  assert.strictEqual(order(world), "ABCD", "a full selection cannot move down");
+  runAction("slides-outline-bulk-move-up");
+  assert.strictEqual(order(world), "ABCD", "a full selection cannot move up");
+  assert.strictEqual(undoButton().disabled, true, "no history entry for either edge");
+});
+
+test("[#3806] three undo/redo cycles keep identities, titles and selection", function () {
+  var world = freshDeck();
+  var before = thumbsInOrder(world);
+  select(world, [1, 2]);
+  runAction("slides-outline-bulk-move-down");
+  var moved = thumbsInOrder(world);
+  assertNodes(moved, [before[0], before[3], before[1], before[2]],
+    "the same thumb nodes move, in the computed order");
+  assert.deepStrictEqual(panelLabels(), ["Slide 1 — A", "Slide 4 — D", "Slide 2 — B", "Slide 3 — C"],
+    "panel rows show the real titles in the new order");
+  for (var cycle = 0; cycle < 3; cycle += 1) {
+    world.O.undo();
+    assertNodes(thumbsInOrder(world), before, "cycle " + (cycle + 1) + " undo restores identity");
+    assert.deepStrictEqual(panelLabels(), ["Slide 1 — A", "Slide 2 — B", "Slide 3 — C", "Slide 4 — D"],
+      "cycle " + (cycle + 1) + " undo restores the titles");
+    assert.deepStrictEqual(checkedKeys(), ["1", "2"], "cycle " + (cycle + 1) + " keeps B+C selected");
+    world.O.redo();
+    assertNodes(thumbsInOrder(world), moved, "cycle " + (cycle + 1) + " redo replays identity");
+    assert.deepStrictEqual(panelLabels(), ["Slide 1 — A", "Slide 4 — D", "Slide 2 — B", "Slide 3 — C"],
+      "cycle " + (cycle + 1) + " redo replays the titles");
+    assert.deepStrictEqual(checkedKeys(), ["1", "2"], "cycle " + (cycle + 1) + " keeps B+C selected");
+  }
+});
+
+test("[#3806] a failed restore keeps the entry so the next undo still restores it", function () {
+  var world = freshDeck();
+  var app = DOC.getElementById("slides-app");
+  var sidebar = DOC.getElementById("sidebar-thumbs");
+  select(world, [1, 2]);
+  runAction("slides-outline-bulk-move-down");
+  assert.strictEqual(order(world), "ADBC", "pair moved before the failure");
+  app.removeChild(sidebar);
+  world.O.undo();
+  assert.strictEqual(statusText(), "Undo failed", "the failure is reported");
+  assert.strictEqual(undoButton().disabled, false, "the history entry survives the failure");
+  world.O.redo();
+  assert.strictEqual(statusText(), "Nothing to redo", "nothing moved to the redo stack");
+  app.appendChild(sidebar);
+  world.O.undo();
+  assert.strictEqual(order(world), "ABCD", "a retried undo restores the pair");
+  assert.strictEqual(undoButton().disabled, true, "the entry left the undo stack on success");
+  world.O.redo();
+  assert.strictEqual(order(world), "ADBC", "the entry reached the redo stack only after success");
 });
 
 (async function () {

@@ -280,6 +280,53 @@ test("[#3806] an edge block reports no change and records nothing", function () 
   assert.strictEqual(statusText(), "Nothing changed", "the no-op is reported, not silent");
 });
 
+test("[#3806] a rejected windowed restore keeps the entry for a retry", function () {
+  var setup = freshDeck();
+  var world = setup.world;
+  var fixture = setup.fixture;
+  var model = fixture.thumbs.slice();
+  var reject = false;
+  world.win.GBSlidesThumbWindow = {
+    active: function (host) { return host === fixture.sidebar; },
+    nodes: function (host) { return host === fixture.sidebar ? model.slice() : []; },
+    setOrder: function (host, ordered) {
+      if (host !== fixture.sidebar || reject) return false;
+      var rest = model.filter(function (record) { return ordered.indexOf(record) < 0; });
+      if (rest.length) return false;
+      model = ordered.slice();
+      return true;
+    },
+    modelOrder: function () {
+      return model.map(function (record) { return record.getAttribute("data-thumb-key"); });
+    }
+  };
+  world.bulk.open();
+  var pushes = trackPushes(world);
+  select(world, [1, 2]);
+  reject = true;
+  runAction("slides-outline-bulk-move-down");
+  assert.strictEqual(pushes(), 0, "a rejected apply records no history");
+  assert.strictEqual(statusText(), "Could not change the slide order", "the rejected move is reported");
+  assert.strictEqual(order(world), "ABCD", "the rejected apply leaves the model whole");
+  reject = false;
+  runAction("slides-outline-bulk-move-down");
+  assert.strictEqual(world.win.GBSlidesThumbWindow.modelOrder().join(","), "a,d,b,c", "the pair moved");
+  assert.strictEqual(pushes(), 1, "exactly one undo entry");
+  reject = true;
+  world.O.undo();
+  assert.strictEqual(statusText(), "Undo failed", "a rejected windowed restore is reported");
+  assert.strictEqual(DOC.querySelector(".slides-bulk-panel .slides-tools-undo").disabled, false,
+    "the history entry survives the rejected restore");
+  assert.strictEqual(world.win.GBSlidesThumbWindow.modelOrder().join(","), "a,d,b,c",
+    "a rejected restore does not append DOM nodes behind the model");
+  reject = false;
+  world.O.undo();
+  assert.strictEqual(world.win.GBSlidesThumbWindow.modelOrder().join(","), "a,b,c,d",
+    "the retried undo restores the windowed model");
+  assert.strictEqual(order(world), "ABCD", "rail and panel agree after the retry");
+  assert.strictEqual(panel().querySelectorAll(".slides-bulk-row").length, 4, "panel list rebuilt");
+});
+
 (async function () {
   for (var i = 0; i < tests.length; i += 1) {
     try {

@@ -126,7 +126,11 @@
     // snapshot is restored; a windowed rail keeps its order in the model, so
     // ask it to reorder (DOM appends alone would be overwritten on remount).
     var api = windowApi(host);
-    if (api && typeof api.setOrder === "function" && api.setOrder(host, ordered)) {
+    if (api && typeof api.setOrder === "function") {
+      // #3806 — when the rail is windowed only its model can restore the
+      // order; a rejected setOrder is a real failure, never a DOM append that
+      // the next mount would discard.
+      if (!api.setOrder(host, ordered)) return false;
       persistOrder(ordered);
       return true;
     }
@@ -134,6 +138,21 @@
     ordered.forEach(function (thumb) { rail.appendChild(thumb); });
     persistOrder(ordered);
     return true;
+  }
+  // #3806 — a restore that cannot reach the deck must fail the history entry
+  // instead of being reported as an applied undo/redo.
+  // #3806 — the success message names where the block actually landed, not
+  // just that "something moved"; positions are 1-based and in deck order.
+  function movedPositions(nodes, moving) {
+    var positions = [];
+    nodes.forEach(function (node, index) {
+      if (moving.indexOf(node) >= 0) positions.push(index + 1);
+    });
+    return positions.join(", ");
+  }
+  function restoreOrderOrThrow(thumbs) {
+    if (restoreOrder(thumbs)) return;
+    throw new Error("slides-outline-order-restore-failed");
   }
   function sameOrder(first, second) {
     if (first.length !== second.length) return false;
@@ -221,17 +240,21 @@
       O.status(O.t("slides-outline-fr-no-changes", "Nothing changed"));
       return;
     }
-    restoreOrder(after);
+    if (!restoreOrder(after)) {
+      O.status(O.t("slides-outline-bulk-order-failed", "Could not change the slide order"));
+      return;
+    }
     renderRows(host);
     reselect(host, entries);
     O.pushUndo({
       label: O.t("slides-outline-action-bulk-move", "move slides"),
       // One entry restores the exact previous model order (including local
       // duplicates), and the panel list follows the rail on both directions.
-      undo: function () { restoreOrder(before); renderRows(host); reselect(host, entries); },
-      redo: function () { restoreOrder(after); renderRows(host); reselect(host, entries); }
+      undo: function () { restoreOrderOrThrow(before); renderRows(host); reselect(host, entries); },
+      redo: function () { restoreOrderOrThrow(after); renderRows(host); reselect(host, entries); }
     });
-    O.status(O.t("slides-outline-bulk-moved", "Slides moved locally"));
+    O.status(O.t("slides-outline-bulk-moved-positions", "Moved to positions {positions}",
+      { positions: movedPositions(after, moving) }));
   }
 
   function duplicate(host) {
@@ -252,8 +275,8 @@
         restoreOrder(snapshot());
         O.pushUndo({
           label: O.t("slides-outline-action-bulk-dup", "duplicate slides"),
-          undo: function () { created.forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); }); restoreOrder(before); },
-          redo: function () { created.forEach(function (node, i) { var source = thumbFor(entries[i]); if (source && source.parentNode) source.parentNode.insertBefore(node, source.nextSibling); }); restoreOrder(snapshot()); }
+          undo: function () { created.forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); }); restoreOrderOrThrow(before); },
+          redo: function () { created.forEach(function (node, i) { var source = thumbFor(entries[i]); if (source && source.parentNode) source.parentNode.insertBefore(node, source.nextSibling); }); restoreOrderOrThrow(snapshot()); }
         });
         O.status(O.t("slides-outline-bulk-duplicated", "Slides duplicated locally"));
       });
@@ -279,7 +302,7 @@
           // node before a sibling that was removed with it; the detached pair
           // then comes back in its original order.
           undo: function () {
-            restoreOrder(before);
+            restoreOrderOrThrow(before);
             O.save(STORE.removed, O.load(STORE.removed, []).filter(function (i) { return removed.map(function (r) { return r.index; }).indexOf(i) === -1; }));
             renderRows(host);
             reselect(host, entries);
