@@ -51,6 +51,23 @@ docs-find-preview = Vorschau
 docs-find-replace-all = Alle ersetzen
 docs-find-undo = Ersetzung rückgängig
 docs-find-close = Schließen
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = Seite {$n}
+docs-find-location-heading = Überschrift {$n}
+docs-find-location-paragraph = Absatz {$n}
+docs-find-location-list-item = Listeneintrag {$n}
+docs-find-location-quote = Zitat {$n}
+docs-find-location-code = Codeblock {$n}
+docs-find-location-caption = Beschriftung {$n}
+docs-find-location-definition = Definition {$n}
+docs-find-location-table = Tabelle {$table}
+docs-find-location-row = Zeile {$row}
+docs-find-location-cell = Zelle {$cell}
+docs-find-location-block = Block {$n}
+docs-find-location-occurrence = {$location} · Treffer {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (entfernt)
 docs-bm-created = Lesezeichen erstellt
 docs-bm-deleted = Lesezeichen gelöscht
 docs-bm-missing = Lesezeichen in diesem Dokument nicht gefunden

@@ -51,6 +51,23 @@ docs-find-preview = Просмотр
 docs-find-replace-all = Заменить все
 docs-find-undo = Отменить
 docs-find-close = Закрыть
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = Страница {$n}
+docs-find-location-heading = Заголовок {$n}
+docs-find-location-paragraph = Абзац {$n}
+docs-find-location-list-item = Элемент списка {$n}
+docs-find-location-quote = Цитата {$n}
+docs-find-location-code = Блок кода {$n}
+docs-find-location-caption = Подпись {$n}
+docs-find-location-definition = Определение {$n}
+docs-find-location-table = Таблица {$table}
+docs-find-location-row = Строка {$row}
+docs-find-location-cell = Ячейка {$cell}
+docs-find-location-block = Блок {$n}
+docs-find-location-occurrence = {$location} · совпадение {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (удалено)
 docs-bm-created = Создается закладка
 docs-bm-deleted = Закладка удалена
 docs-bm-missing = Закладка, не найденная в этом документе

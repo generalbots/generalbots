@@ -51,6 +51,23 @@ docs-find-preview = 미리 보기
 docs-find-replace-all = 모두 바꾸기
 docs-find-undo = 바꾸기 되돌리기
 docs-find-close = 닫기
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = 페이지 {$n}
+docs-find-location-heading = 제목 {$n}
+docs-find-location-paragraph = 단락 {$n}
+docs-find-location-list-item = 목록 항목 {$n}
+docs-find-location-quote = 인용 {$n}
+docs-find-location-code = 코드 블록 {$n}
+docs-find-location-caption = 캡션 {$n}
+docs-find-location-definition = 정의 {$n}
+docs-find-location-table = 표 {$table}
+docs-find-location-row = 행 {$row}
+docs-find-location-cell = 셀 {$cell}
+docs-find-location-block = 블록 {$n}
+docs-find-location-occurrence = {$location} · 일치 {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (삭제됨)
 docs-bm-created = 책갈피를 만들었습니다
 docs-bm-deleted = 책갈피를 삭제했습니다
 docs-bm-missing = 이 문서에서 책갈피를 찾을 수 없습니다

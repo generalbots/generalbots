@@ -51,6 +51,23 @@ docs-find-preview = Preview
 docs-find-replace-all = Replace all
 docs-find-undo = Undo replace
 docs-find-close = Close
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = Page {$n}
+docs-find-location-heading = Heading {$n}
+docs-find-location-paragraph = Paragraph {$n}
+docs-find-location-list-item = List item {$n}
+docs-find-location-quote = Quote {$n}
+docs-find-location-code = Code block {$n}
+docs-find-location-caption = Caption {$n}
+docs-find-location-definition = Definition {$n}
+docs-find-location-table = Table {$table}
+docs-find-location-row = Row {$row}
+docs-find-location-cell = Cell {$cell}
+docs-find-location-block = Block {$n}
+docs-find-location-occurrence = {$location} · match {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (removed)
 docs-bm-created = Bookmark created
 docs-bm-deleted = Bookmark deleted
 docs-bm-missing = Bookmark not found in this document

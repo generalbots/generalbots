@@ -51,6 +51,23 @@ docs-find-preview = Aperçu
 docs-find-replace-all = Tout remplacer
 docs-find-undo = Annuler le remplacement
 docs-find-close = Fermer
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = Page {$n}
+docs-find-location-heading = Titre {$n}
+docs-find-location-paragraph = Paragraphe {$n}
+docs-find-location-list-item = Élément de liste {$n}
+docs-find-location-quote = Citation {$n}
+docs-find-location-code = Bloc de code {$n}
+docs-find-location-caption = Légende {$n}
+docs-find-location-definition = Définition {$n}
+docs-find-location-table = Tableau {$table}
+docs-find-location-row = Ligne {$row}
+docs-find-location-cell = Cellule {$cell}
+docs-find-location-block = Bloc {$n}
+docs-find-location-occurrence = {$location} · correspondance {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (supprimé)
 docs-bm-created = Signet créé
 docs-bm-deleted = Signet supprimé
 docs-bm-missing = Signet introuvable dans ce document

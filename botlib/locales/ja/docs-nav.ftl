@@ -51,6 +51,23 @@ docs-find-preview = プレビュー
 docs-find-replace-all = すべて置換
 docs-find-undo = 置換を元に戻す
 docs-find-close = 閉じる
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = ページ {$n}
+docs-find-location-heading = 見出し {$n}
+docs-find-location-paragraph = 段落 {$n}
+docs-find-location-list-item = リスト項目 {$n}
+docs-find-location-quote = 引用 {$n}
+docs-find-location-code = コードブロック {$n}
+docs-find-location-caption = キャプション {$n}
+docs-find-location-definition = 定義 {$n}
+docs-find-location-table = 表 {$table}
+docs-find-location-row = 行 {$row}
+docs-find-location-cell = セル {$cell}
+docs-find-location-block = ブロック {$n}
+docs-find-location-occurrence = {$location} · 一致 {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (削除済み)
 docs-bm-created = しおりを作成しました
 docs-bm-deleted = しおりを削除しました
 docs-bm-missing = この文書にしおりがありません

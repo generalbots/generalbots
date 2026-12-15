@@ -128,6 +128,25 @@ function boot(html) {
       },
       previewRows: function () {
         return (String(fields["#fr-result"].innerHTML).match(/gb-fr-preview-row/g) || []).length;
+      },
+      previewDetails: function () {
+        var html = String(fields["#fr-result"].innerHTML);
+        var details = [];
+        var rowRe = /<div class="gb-fr-preview-row" data-fr-location="([^"]*)">([\s\S]*?)<\/div>/g;
+        var row;
+        while ((row = rowRe.exec(html)) !== null) {
+          var body = row[2];
+          function spanText(name) {
+            var hit = body.match(new RegExp('<span class="' + name + '">([\\s\\S]*?)</span>'));
+            return hit ? hit[1] : "";
+          }
+          details.push({
+            location: row[1],
+            snippet: spanText("gb-fr-snippet"),
+            change: spanText("gb-fr-change")
+          });
+        }
+        return details;
       }
     };
   }
@@ -191,6 +210,24 @@ test("#3739: the fixture previews exactly two distinct ranges", function () {
   var dialog = fx.dialog("cat", "");
   assert.strictEqual(fx.NS.search(dialog, fx.article).length, 2, "search returns two matches");
   assert.strictEqual(dialog.previewRows(), 2, "the dialog renders two preview rows");
+});
+
+test("#3739: matches in different blocks render distinguishable preview rows", function () {
+  var fx = boot(FIXTURE);
+  var dialog = fx.dialog("cat", "tiger");
+  var matches = fx.NS.search(dialog, fx.article);
+  var rows = dialog.previewDetails();
+  assert.strictEqual(matches.length, 2, "two matched spans");
+  assert.strictEqual(rows.length, matches.length, "one preview row per matched span");
+  assert.notStrictEqual(rows[0].location, rows[1].location,
+    "the two rows must name different logical locations, both were <" + rows[0].location + ">");
+  assert.ok(rows.some(function (row) { return row.location.indexOf("Table 1") >= 0; }),
+    "the table match names its table/row/cell path");
+  assert.ok(rows.some(function (row) { return row.location.indexOf("Paragraph") >= 0; }),
+    "the body match names its paragraph");
+  rows.forEach(function (row) {
+    assert.strictEqual(row.change, "cat → tiger", "each row shows before → after text");
+  });
 });
 
 test("#3739: Replace All writes 'tiger' once per logical paragraph", function () {

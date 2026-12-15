@@ -51,6 +51,23 @@ docs-find-preview = Anteprima
 docs-find-replace-all = Sostituisci tutti
 docs-find-undo = Annulla sostituzione
 docs-find-close = Chiudi
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = Pagina {$n}
+docs-find-location-heading = Titolo {$n}
+docs-find-location-paragraph = Paragrafo {$n}
+docs-find-location-list-item = Voce di elenco {$n}
+docs-find-location-quote = Citazione {$n}
+docs-find-location-code = Blocco di codice {$n}
+docs-find-location-caption = Didascalia {$n}
+docs-find-location-definition = Definizione {$n}
+docs-find-location-table = Tabella {$table}
+docs-find-location-row = Riga {$row}
+docs-find-location-cell = Cella {$cell}
+docs-find-location-block = Blocco {$n}
+docs-find-location-occurrence = {$location} · corrispondenza {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (rimosso)
 docs-bm-created = Segnalibro creato
 docs-bm-deleted = Segnalibro eliminato
 docs-bm-missing = Segnalibro non trovato in questo documento

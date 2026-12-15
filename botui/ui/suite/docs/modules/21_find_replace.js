@@ -689,6 +689,134 @@
     return true;
   };
 
+  // #3739 — two matches in two different blocks must not render the same row.
+  // Each row now names its logical location (block kind + ordinal, with the
+  // table/row/cell path when the block sits in a table) and shows the
+  // before → after text. The location is derived from the match's own block;
+  // matching and replacement are untouched.
+  var PREVIEW_BLOCKS = {
+    P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, LI: 1, BLOCKQUOTE: 1,
+    PRE: 1, FIGCAPTION: 1, DT: 1, DD: 1, TD: 1, TH: 1
+  };
+  var PREVIEW_CELLS = { TD: 1, TH: 1 };
+
+  function asList(value) {
+    return Array.prototype.slice.call(value || []);
+  }
+
+  function previewElement(node) {
+    return node && node.nodeType === 3 ? (node.parentElement || node.parentNode) : node;
+  }
+
+  function previewRoot(node) {
+    var current = previewElement(node);
+    var last = null;
+    while (current) {
+      if (current.nodeType === 1) {
+        last = current;
+        var editable = current.getAttribute ? current.getAttribute("contenteditable") : null;
+        if (String(current.tagName || "").toUpperCase() === "ARTICLE" ||
+            String(editable || "").toLowerCase() === "true") return current;
+      }
+      current = current.parentNode;
+    }
+    return last;
+  }
+
+  function ancestorIn(node, tags) {
+    var current = previewElement(node);
+    while (current && current.nodeType === 1) {
+      if (tags[String(current.tagName || "").toUpperCase()]) return current;
+      current = current.parentNode;
+    }
+    return null;
+  }
+
+  function elementOrdinal(node) {
+    if (!node || !node.parentNode) return 0;
+    var siblings = asList(node.parentNode.children).filter(function (child) {
+      return child.nodeType === 1;
+    });
+    return siblings.indexOf(node) + 1;
+  }
+
+  function selectorOrdinal(root, selector, node) {
+    if (!root || !node) return 0;
+    var list = [];
+    try { list = asList(root.querySelectorAll(selector)); } catch (error) { list = []; }
+    var index = list.indexOf(node);
+    return index < 0 ? 0 : index + 1;
+  }
+
+  function blockLocation(block, root) {
+    var tag = String(block.tagName || "").toUpperCase();
+    var n = selectorOrdinal(root, tag.toLowerCase(), block) || 1;
+    if (tag === "P") return tr("docs-find-location-paragraph", "Paragraph {$n}", { n: n });
+    if (/^H[1-6]$/.test(tag)) return tr("docs-find-location-heading", "Heading {$n}", { n: n });
+    if (tag === "LI") return tr("docs-find-location-list-item", "List item {$n}", { n: n });
+    if (tag === "BLOCKQUOTE") return tr("docs-find-location-quote", "Quote {$n}", { n: n });
+    if (tag === "PRE") return tr("docs-find-location-code", "Code block {$n}", { n: n });
+    if (tag === "FIGCAPTION") return tr("docs-find-location-caption", "Caption {$n}", { n: n });
+    if (tag === "DT" || tag === "DD") return tr("docs-find-location-definition", "Definition {$n}", { n: n });
+    return tr("docs-find-location-block", "Block {$n}", { n: n });
+  }
+
+  function tableLocation(block, root) {
+    var cell = PREVIEW_CELLS[String(block.tagName || "").toUpperCase()]
+      ? block : ancestorIn(block, PREVIEW_CELLS);
+    if (!cell) return [];
+    var row = ancestorIn(cell, { TR: 1 });
+    var table = ancestorIn(cell, { TABLE: 1 });
+    var parts = [];
+    if (table) {
+      parts.push(tr("docs-find-location-table", "Table {$table}",
+        { table: selectorOrdinal(root, "table", table) || 1 }));
+    }
+    if (row && table) {
+      parts.push(tr("docs-find-location-row", "Row {$row}", { row: selectorOrdinal(table, "tr", row) || 1 }));
+    }
+    parts.push(tr("docs-find-location-cell", "Cell {$cell}", { cell: elementOrdinal(cell) }));
+    return parts;
+  }
+
+  function locationFor(match) {
+    if (!match) return "";
+    if (match.virtual) {
+      var parts = [];
+      if (typeof match.page === "number") {
+        parts.push(tr("docs-find-location-page", "Page {$n}", { n: match.page + 1 }));
+      }
+      if (typeof match.blockIndex === "number") {
+        parts.push(tr("docs-find-location-block", "Block {$n}", { n: match.blockIndex + 1 }));
+      }
+      return parts.join(" · ") || String(match.scope || "");
+    }
+    var segment = match.segments && match.segments[0];
+    var node = segment ? segment.node : (match.node || match.block);
+    var block = ancestorIn(node, PREVIEW_BLOCKS);
+    if (!block) {
+      var scopeNode = previewElement(match.block);
+      block = ancestorIn(scopeNode, PREVIEW_BLOCKS);
+    }
+    if (!block) return String(match.scope || "");
+    var root = previewRoot(block) || previewRoot(match.block);
+    var parts = tableLocation(block, root);
+    if (!PREVIEW_CELLS[String(block.tagName || "").toUpperCase()]) {
+      parts.push(blockLocation(block, root));
+    }
+    return parts.join(" · ");
+  }
+
+  function snippetFor(match) {
+    var segment = match && match.segments && match.segments[0];
+    var node = segment ? segment.node : (match && (match.node || match.block));
+    var block = match && match.virtual ? match.block : ancestorIn(node, PREVIEW_BLOCKS);
+    var text = block ? String(block.textContent || "") : String((match && match.text) || "");
+    text = text.replace(/\s+/g, " ").trim();
+    if (text.length > 120) text = text.slice(0, 117) + "…";
+    return text || String((match && match.text) || "");
+  }
+
   function renderPreview(dialog, matches) {
     var host = dialog.querySelector("#fr-result");
     if (!host) return;
@@ -696,10 +824,33 @@
       host.innerHTML = '<div class="gb-nav-empty">' + NS.escapeHtml(tr("docs-find-no-preview", "No matches to preview")) + "</div>";
       return;
     }
-    var html = [];
-    matches.slice(0, 30).forEach(function (match) {
-      html.push('<div class="gb-fr-preview-row"><span class="gb-fr-scope">' + NS.escapeHtml(match.scope) +
-        "</span> " + NS.escapeHtml(match.block.textContent.slice(0, 120)) + "</div>");
+    var replaceField = dialog.querySelector("#fr-replace");
+    var replacement = replaceField ? String(replaceField.value || "") : "";
+    var seen = Object.create(null);
+    var rows = matches.slice(0, 30).map(function (match) {
+      var location = locationFor(match) || String(match.scope || "");
+      seen[location] = (seen[location] || 0) + 1;
+      var after = replacement || tr("docs-find-preview-removed", "(removed)");
+      return {
+        scope: String(match.scope || ""),
+        location: location,
+        occurrence: seen[location],
+        snippet: snippetFor(match),
+        change: tr("docs-find-preview-change", "{$before} → {$after}",
+          { before: match.text || "", after: after })
+      };
+    });
+    var html = rows.map(function (row) {
+      var label = row.location;
+      if (seen[row.location] > 1) {
+        label = tr("docs-find-location-occurrence", "{$location} · match {$n}",
+          { location: label, n: row.occurrence });
+      }
+      return '<div class="gb-fr-preview-row" data-fr-location="' + NS.escapeHtml(label) + '">' +
+        '<span class="gb-fr-scope">' + NS.escapeHtml(row.scope) + "</span>" +
+        '<span class="gb-fr-location">' + NS.escapeHtml(label) + "</span>" +
+        '<span class="gb-fr-snippet">' + NS.escapeHtml(row.snippet) + "</span>" +
+        '<span class="gb-fr-change">' + NS.escapeHtml(row.change) + "</span></div>";
     });
     host.innerHTML = html.join("");
   }
@@ -787,6 +938,13 @@
     var dialog = host.querySelector(".gb-fr-dialog");
     dialog.querySelector("#fr-close").addEventListener("click", close);
     dialog.querySelector("#fr-preview-btn").addEventListener("click", function () { preview(dialog); });
+    // #3739 — the preview shows before → after; keep the after text current when
+    // the replacement is typed after the last search.
+    dialog.querySelector("#fr-replace").addEventListener("input", function () {
+      if (searchSession.dialog === dialog && searchSession.matches.length) {
+        renderPreview(dialog, searchSession.matches);
+      }
+    });
     dialog.querySelector("#fr-replace-current").addEventListener("click", function () {
       replaceCurrent(dialog, NS.currentMatch());
     });

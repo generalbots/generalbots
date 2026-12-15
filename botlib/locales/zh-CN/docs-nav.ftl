@@ -51,6 +51,23 @@ docs-find-preview = 预览
 docs-find-replace-all = 全部替换
 docs-find-undo = 撤销替换
 docs-find-close = 关闭
+
+# #3739 — preview rows name the logical location of each match
+docs-find-location-page = 第 {$n} 页
+docs-find-location-heading = 标题 {$n}
+docs-find-location-paragraph = 段落 {$n}
+docs-find-location-list-item = 列表项 {$n}
+docs-find-location-quote = 引用 {$n}
+docs-find-location-code = 代码块 {$n}
+docs-find-location-caption = 题注 {$n}
+docs-find-location-definition = 定义 {$n}
+docs-find-location-table = 表格 {$table}
+docs-find-location-row = 行 {$row}
+docs-find-location-cell = 单元格 {$cell}
+docs-find-location-block = 块 {$n}
+docs-find-location-occurrence = {$location} · 匹配 {$n}
+docs-find-preview-change = {$before} → {$after}
+docs-find-preview-removed = (已删除)
 docs-bm-created = 书签已创建
 docs-bm-deleted = 书签已删除
 docs-bm-missing = 此文档中找不到书签
