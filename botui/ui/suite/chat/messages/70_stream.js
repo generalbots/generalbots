@@ -81,7 +81,7 @@ function updateStreaming(content) {
   parsed = GBSanitize.html(parsed);
   parsed = convertNumberedLists(parsed);
   parsed = renderInlineMarkdown(parsed);
-  parsed = parsed.replace(/<br\s*\/?>/gi, '');
+  parsed = typeof normalizeHardBreaks === "function" ? normalizeHardBreaks(parsed) : parsed;
   parsed = renderMentionInMessage(parsed);
   if (typeof renderDeepLinks === "function") parsed = renderDeepLinks(parsed);
   if (typeof renderVmFileLinks === "function") parsed = renderVmFileLinks(parsed);
@@ -91,6 +91,7 @@ function updateStreaming(content) {
   if (el) {
     el.setAttribute("aria-hidden", "true");
     el.setAttribute("aria-busy", "true");
+    if (el.dataset) el.dataset.originalContent = content;
   }
   var log = document.getElementById("messages");
   if (log) log.setAttribute("aria-busy", "true");
@@ -163,6 +164,7 @@ function processMessage(data) {
   }
   if (data.is_complete) {
     if (window.GBTurn && GBTurn.stale(data)) return;
+    var actionFocus = typeof gbChatFocusedAction === "function" ? gbChatFocusedAction() : null;
     var finalContent =
       (data.content && data.content.trim() !== "")
         ? data.content
@@ -188,6 +190,9 @@ function processMessage(data) {
       Date.now() - previous.at < 60000;
     if (duplicateCompletion) {
       gbFinishTurn(data, completed);
+      if (actionFocus && typeof gbChatRestoreActionFocus === "function") {
+        gbChatRestoreActionFocus(actionFocus);
+      }
       return;
     }
     var retryable = !!(data.error || data.is_error || data.failed || data.retryable ||
@@ -205,6 +210,9 @@ function processMessage(data) {
     } else if (completed.reasoning && completed.reasoning.trim() !== "") {
       addMessage("bot", "", null, completed.reasoning, null, messageMeta);
       if (TTSState.autoSpeak) speakText(completed.reasoning);
+    }
+    if (actionFocus && typeof gbChatRestoreActionFocus === "function") {
+      gbChatRestoreActionFocus(actionFocus);
     }
     ChatState.lastCompletedTurn = {
       content: completed.content,

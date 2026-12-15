@@ -209,6 +209,22 @@ function transformOutsideCode(html, transform) {
   });
 }
 
+/* #3854 — Marked turns a Markdown hard break (two trailing spaces or a
+   trailing backslash) into a `<br>`. Removing every `<br>` after parsing
+   merged the two lines into a single word, both while streaming and after
+   completion. Keep a break that joins inline content; only drop the redundant
+   breaks that sit against a block boundary, where paragraph, list and code
+   layout already provides the separation. Code subtrees stay untouched. */
+function normalizeHardBreaks(html) {
+  return transformOutsideCode(html, function (prose) {
+    var blocks = "p|h[1-6]|li|ul|ol|blockquote|table|thead|tbody|tfoot|tr|td|th|div|pre|hr|section|details|summary|figure|figcaption|dl|dt|dd";
+    return String(prose == null ? "" : prose)
+      .replace(new RegExp("(<\\/(?:" + blocks + ")>)\\s*<br\\s*\\/?>", "gi"), "$1")
+      .replace(new RegExp("<br\\s*\\/?>\\s*(?=<\\/?(?:" + blocks + ")\\b)", "gi"), "")
+      .replace(new RegExp("(<(?:p|h[1-6]|li|ul|ol|blockquote|table|thead|tbody|tfoot|tr|td|th|div|pre|hr|section|details|summary|figure|figcaption|dl|dt|dd)\\b[^>]*>)\\s*<br\\s*\\/?>", "gi"), "$1");
+  });
+}
+
 function renderInlineMarkdown(html) {
   if (!html) return html;
   return transformOutsideCode(html, function (prose) {
