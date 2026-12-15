@@ -65,17 +65,64 @@ function officeCatalog() {
   ];
 }
 
+/*
+ * Every decorated control of the shipped Docs toolbar and Mail compose toolbar
+ * (23 + 10 = 33), with the accessible label each one carries in the English
+ * catalogue. This is the issue's inventory: each search must name its own
+ * control, never an unrelated Sheet verb.
+ */
 const DOCS_CONTROLS = [
+  { id: "docs.toggle-sidebar", label: "Toggle sidebar" },
   { id: "docs.undo", label: "Undo", shortcut: "Control+Z" },
-  { id: "docs.bold", label: "Bold", shortcut: "Control+B" },
-  { id: "docs.insert-table", label: "Insert table" },
+  { id: "docs.redo", label: "Redo", shortcut: "Control+Y Control+Shift+Z" },
+  { id: "docs.page-break", label: "Insert Page Break", shortcut: "Control+Enter" },
+  { id: "docs.activity", label: "Activity log" },
   { id: "docs.versions", label: "Version history" },
+  { id: "docs.bold", label: "Bold", shortcut: "Control+B" },
+  { id: "docs.italic", label: "Italic", shortcut: "Control+I" },
+  { id: "docs.underline", label: "Underline", shortcut: "Control+U" },
   { id: "docs.strikethrough", label: "Strikethrough", disabled: true },
+  { id: "docs.font-colour", label: "Font colour" },
+  { id: "docs.highlight", label: "Highlight colour" },
+  { id: "docs.align-left", label: "Align left" },
+  { id: "docs.align-center", label: "Align centre" },
+  { id: "docs.align-right", label: "Align right" },
+  { id: "docs.align-justify", label: "Justify" },
+  { id: "docs.bulleted-list", label: "Bulleted list" },
+  { id: "docs.numbered-list", label: "Numbered list" },
+  { id: "docs.insert-table", label: "Insert table" },
+  { id: "docs.insert-image", label: "Insert image" },
+  { id: "docs.insert-link", label: "Insert link" },
+  { id: "docs.ai-assistant", label: "AI assistant" },
+  { id: "docs.comments", label: "Comments" },
 ];
 
 const MAIL_CONTROLS = [
+  { id: "mail.bold", label: "Bold", shortcut: "Control+B" },
+  { id: "mail.italic", label: "Italic", shortcut: "Control+I" },
+  { id: "mail.underline", label: "Underline", shortcut: "Control+U" },
+  { id: "mail.bulleted-list", label: "Bullet list" },
+  { id: "mail.numbered-list", label: "Numbered list" },
   { id: "mail.attach", label: "Attach file" },
+  { id: "mail.insert-link", label: "Insert link" },
+  { id: "mail.insert-image", label: "Insert image" },
+  { id: "mail.insert-template", label: "Insert template" },
   { id: "mail.insert-signature", label: "Insert signature" },
+];
+
+/* pt-BR Mail labels from botlib/locales/pt-BR/email.ftl. Docs keys are still
+ * English in that catalogue, so only Mail exercises a translated toolbar. */
+const MAIL_CONTROLS_PT = [
+  { id: "mail.bold", label: "Negrito", shortcut: "Control+B" },
+  { id: "mail.italic", label: "Itálico", shortcut: "Control+I" },
+  { id: "mail.underline", label: "Sublinhado", shortcut: "Control+U" },
+  { id: "mail.bulleted-list", label: "Lista com marcadores" },
+  { id: "mail.numbered-list", label: "Lista numerada" },
+  { id: "mail.attach", label: "Anexar arquivo" },
+  { id: "mail.insert-link", label: "Inserir link" },
+  { id: "mail.insert-image", label: "Inserir imagem" },
+  { id: "mail.insert-template", label: "Inserir modelo" },
+  { id: "mail.insert-signature", label: "Inserir assinatura" },
 ];
 
 function addWindow(f, appId, controls, clicks) {
@@ -103,6 +150,14 @@ function createOffice(withToolbar) {
     f.docsRoot = addWindow(f, "docs", DOCS_CONTROLS, clicks);
     addWindow(f, "mail", MAIL_CONTROLS, clicks);
   }
+  return f;
+}
+
+function createLocaleOffice(mailControls) {
+  const f = fx.create({ catalog: officeCatalog() });
+  const clicks = [];
+  f.toolbarClicks = clicks;
+  addWindow(f, "mail", mailControls, clicks);
   return f;
 }
 
@@ -166,6 +221,43 @@ function enter(f) {
       item.query + " never suggests an unrelated Sheet command", [aria, firstHtml(f)]);
   });
 
+  // Inventory: every decorated control in both toolbars must resolve to its own
+  // command by its accessible label. A shortcut, when present, stays on the row.
+  [
+    { app: "docs", controls: DOCS_CONTROLS },
+    { app: "mail", controls: MAIL_CONTROLS },
+  ].forEach(function (group) {
+    f.win.WindowManager.activeWindowId = group.app;
+    group.controls.forEach(function (control) {
+      f.typeQuery(control.label);
+      check(firstLocalId(f) === control.id,
+        "inventory: " + group.app + ' "' + control.label + '" names ' + control.id,
+        firstLocalId(f));
+      if (control.shortcut) {
+        check(firstHtml(f).indexOf(control.shortcut) >= 0,
+          "inventory: " + control.id + " keeps its shortcut " + control.shortcut,
+          firstHtml(f));
+      }
+    });
+  });
+
+  // pt-BR Mail: the label comes from aria-label, so a translated toolbar is
+  // discoverable without any English fallback query.
+  const pt = createLocaleOffice(MAIL_CONTROLS_PT);
+  pt.ctrlK();
+  pt.win.WindowManager.activeWindowId = "mail";
+  MAIL_CONTROLS_PT.forEach(function (control) {
+    pt.typeQuery(control.label);
+    check(firstLocalId(pt) === control.id,
+      'pt-BR inventory: "' + control.label + '" names ' + control.id,
+      firstLocalId(pt));
+    const aria = pt.items()[0] ? (pt.items()[0].getAttribute("aria-label") || "") : "";
+    check(aria.indexOf(control.label) === 0,
+      'pt-BR row starts with "' + control.label + '"', aria);
+    check(aria.indexOf("Mail") >= 0,
+      "pt-BR row names the Mail destination", aria);
+  });
+
   // Enter runs the captured toolbar control once; no Chat draft, no deep link.
   const beforeRun = f.toolbarClicks.length;
   f.win.WindowManager.activeWindowId = "docs";
@@ -206,6 +298,22 @@ function enter(f) {
     "a disabled local command runs nothing", f.toolbarClicks);
   check(f.chatInput.value === "", "a disabled local command never falls back to Chat",
     f.chatInput.value);
+
+  // The toolbar can disable a control while the palette stays open (for example
+  // after the selection collapses). Activation reads the live state, not the
+  // snapshot taken when the row was collected.
+  f.ctrlK();
+  f.win.WindowManager.activeWindowId = "docs";
+  f.typeQuery("Bold");
+  const liveBold = f.docsRoot.querySelector('[data-gb-command="docs.bold"]');
+  liveBold.setAttribute("aria-disabled", "true");
+  const beforeLive = f.toolbarClicks.length;
+  enter(f);
+  check(f.toolbarClicks.length === beforeLive,
+    "a control disabled after collection runs nothing", f.toolbarClicks);
+  check(f.chatInput.value === "", "a live-disabled local command never falls back to Chat",
+    f.chatInput.value);
+  liveBold.setAttribute("aria-disabled", "false");
 
   // Closing the source window while the palette is open also prevents a stale
   // click, even though the row was collected a moment earlier.

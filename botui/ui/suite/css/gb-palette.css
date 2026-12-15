@@ -137,6 +137,20 @@
   white-space: nowrap;
 }
 
+/* #3787 — a local editor row carries the toolbar command id and, when the
+   control has one, its keyboard shortcut. Keep the shortcut at the row end. */
+.gb-palette-keys {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding: 0 var(--id-space-1);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  color: var(--id-muted);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+  white-space: nowrap;
+}
+
 .gb-palette-needs {
   flex: 0 0 auto;
   padding: 0 var(--id-space-1);

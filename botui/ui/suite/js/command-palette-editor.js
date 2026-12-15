@@ -160,6 +160,9 @@
     if (!row || row.disabled) return false;
     if (!stillCurrent(row)) return false;
     var element = row.element;
+    // The palette may stay open while the editor changes its own state; read
+    // the control's current enabled state instead of trusting the snapshot.
+    if (isDisabled(element)) return false;
     if (typeof element.click === "function") {
       element.click();
       return true;
