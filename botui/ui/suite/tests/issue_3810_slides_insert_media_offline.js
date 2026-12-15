@@ -278,12 +278,108 @@ asyncTest("RUNTIME #3810: close/reopen and a deck change never reuse a cached so
   assert(previewImage() === null, "reopened hub kept the old picture");
 
   typeInto("url", "https://qa.invalid/Z.png");
+  var originalDeck = s.getSlidesPresentationId;
   s.getSlidesPresentationId = function () { return "<deck2>"; };
   return place.place(sFind("media-image"), hub.optionValues()).then(function () {
     var body = JSON.parse(lastCall("/api/slides/element/add").init.body);
     assert(body.presentation_id === "<deck2>", "payload used a cached deck id");
     hub.close();
+  }).finally(function () {
+    // The next case must not insert into this deck.
+    s.getSlidesPresentationId = originalDeck;
   });
+});
+
+asyncTest("RUNTIME #3810: Insert on a video posts the media model and closes the hub", function () {
+  env.reset();
+  env.setFetchHandler(function () { return Promise.resolve(okResponse()); });
+  openMedia("media-video");
+  typeInto("url", "https://qa.invalid/clip.mp4");
+  assert(hub.insertBtn.disabled === false, "a playable link did not arm video Insert");
+  hub.doInsert();
+  return flush().then(flush).then(function () {
+    var media = lastCall("/api/slides/media");
+    assert(media, "video Insert did not post the media endpoint");
+    var body = JSON.parse(media.init.body);
+    assert(body.presentation_id === "<deck>" && body.slide_index === 0,
+      "video Insert used the wrong deck or slide");
+    assert(body.element_type === undefined && body.src === undefined,
+      "video Insert leaked the image element payload");
+    assert(callsTo("/api/slides/element/add").length === 0, "video fell through to element/add");
+    var saved = body.media;
+    assert(saved.media_type === "video" && saved.src === "https://qa.invalid/clip.mp4",
+      "the posted media is not the stored video model");
+    assert(saved.width === 480 && saved.height === 270, "video geometry changed");
+    assert(saved.controls === true && saved.poster === null, "video playback defaults changed");
+    assert(hub.dialog === null, "video Insert left the hub open");
+    assert(env.toasts.length === 1 && env.toasts[0].kind === "success",
+      "video Insert reported no success");
+    assert(s.siRecentIds()[0] === "media-video", "video Insert was not remembered");
+  });
+});
+
+asyncTest("RUNTIME #3810: every playable container posts a video media payload", function () {
+  var cases = [["webm", "video/webm"], ["mov", "video/quicktime"],
+    ["m4v", "video/x-m4v"], ["ogv", "video/ogg"]];
+  return cases.reduce(function (chain, pair) {
+    return chain.then(function () {
+      env.reset();
+      env.setFetchHandler(function () { return Promise.resolve(okResponse()); });
+      var src = "https://qa.invalid/clip." + pair[0] + "?v=1";
+      return place.place(sFind("media-video"), { src: src }).then(function () {
+        var body = JSON.parse(lastCall("/api/slides/media").init.body);
+        assert(body.media.media_type === "video", pair[0] + " was not a video payload");
+        assert(body.media.src === src, pair[0] + " src changed");
+        assert(body.media.mime === pair[1], pair[0] + " mime is " + body.media.mime);
+        assert(body.element_type === undefined, pair[0] + " leaked an element payload");
+      });
+    });
+  }, Promise.resolve());
+});
+
+asyncTest("RUNTIME #3810: a video link that stops being playable cannot be committed", function () {
+  env.reset();
+  env.setFetchHandler(function () { return Promise.resolve(okResponse()); });
+  openMedia("media-video");
+  typeInto("url", "https://qa.invalid/clip.mp4");
+  assert(hub.insertBtn.disabled === false, "mp4 did not arm Insert");
+  typeInto("url", "https://qa.invalid/notes.txt");
+  assert(hub.insertBtn.disabled === true, "an unsupported link stayed insertable");
+  assert(hub.preview.querySelector(".sl-insert-preview-caption") !== null,
+    "the unsupported link gave no reason");
+  hub.doInsert();
+  return flush().then(flush).then(function () {
+    assert(callsTo("/api/slides/media").length === 0,
+      "an unsupported video reached the media endpoint");
+    assert(callsTo("/api/slides/element/add").length === 0,
+      "an unsupported video became an element");
+    typeInto("url", "https://qa.invalid/clip.webm");
+    hub.doInsert();
+    return flush().then(flush);
+  }).then(function () {
+    var body = JSON.parse(lastCall("/api/slides/media").init.body);
+    assert(body.media.src === "https://qa.invalid/clip.webm", "the fixed link did not insert");
+    hub.close();
+  });
+});
+
+test("RUNTIME #3810: image → video → image never reuses either picture", function () {
+  env.reset();
+  openMedia("media-image");
+  typeInto("url", URL_A);
+  assert(previewImage() && previewImage().src === URL_A, "image A did not preview");
+  hub.select("media-video");
+  typeInto("url", "https://qa.invalid/clip.mp4");
+  assert(previewVideo() !== null && previewImage() === null, "video mixed with the image preview");
+  hub.select("media-image");
+  assert(previewImage() === null && previewVideo() === null, "the image card kept a video frame");
+  assert(hub.insertBtn.disabled === true, "the image card was armed by an inherited video link");
+  assert(sourceKeys(hub.optionValues()) === "", "the video link leaked into the image form");
+  typeInto("url", "https://qa.invalid/C.png");
+  assert(previewImage() && previewImage().src === "https://qa.invalid/C.png",
+    "the new image C did not preview");
+  assert(sourceKeys(hub.optionValues()) === "src", "the image form staged more than one source");
+  hub.close();
 });
 
 test("STATIC #3810: the shipped modules keep video on the media model", function () {

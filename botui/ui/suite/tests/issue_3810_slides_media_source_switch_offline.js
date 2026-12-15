@@ -26,6 +26,7 @@ var assert = h.assert;
 var env = h.env;
 var hub = env.hub;
 var place = env.place;
+var s = env.sandbox;
 
 var URL_A = "https://qa.invalid/A.png";
 var DRIVE_B = "/B.png";
@@ -88,6 +89,24 @@ function elementBody() {
   }).pop();
   assert(call, "no element/add request was posted");
   return JSON.parse(call.init.body);
+}
+
+function openMedia(id) {
+  hub.open();
+  hub.setCategory("media");
+  hub.select(id);
+}
+
+// A FileReader the test resolves by hand, so a slow read can land after the
+// user has already chosen another source (11/11b media generation guard).
+function fakeReader() {
+  function Reader() {
+    this.result = "";
+    Reader.pending.push(this);
+  }
+  Reader.pending = [];
+  Reader.prototype.readAsDataURL = function () {};
+  return Reader;
 }
 
 test("[RUNTIME] #3810 an empty media selection cannot be inserted", function () {
@@ -231,6 +250,67 @@ asyncTest("[RUNTIME] #3810 a late Drive resolution cannot overwrite a newer URL"
     assert(body.src === URL_A, "late Drive resolution changed the posted src");
     assert(JSON.stringify(body).indexOf("B.png") < 0, "late Drive resolution leaked into the insert");
   });
+});
+
+asyncTest("[RUNTIME] #3810 a late file read cannot overwrite a newer Drive pick", function () {
+  env.reset();
+  env.setFetchHandler(function () { return Promise.resolve(okResponse()); });
+  var Reader = fakeReader();
+  s.FileReader = Reader;
+  openMedia("media-upload");
+  var fileInput = field("file");
+  fileInput.files = [{ size: 1200, name: "A.png" }];
+  h.fire(fileInput, "change", {});
+  var pending = Reader.pending[0];
+  assert(pending, "the local pick did not start a read");
+
+  hub.select("media-drive");
+  typeValue("drivePath", DRIVE_B);
+  pending.result = "data:image/png;base64,QUFB";
+  pending.onload();
+  return tick().then(function () {
+    assert(previewSrc() === "", "late file A replaced the Drive preview");
+    assert(!hub.optionCache || hub.optionCache.source !== "file",
+      "late file A kept the stale cache");
+    assert(hub.optionValues().drivePath === DRIVE_B, "the newer Drive pick was lost");
+    assert(sourceKeys(hub.optionValues()) === "drivePath", "late file leaked into the source");
+    hub.close();
+  });
+});
+
+test("[RUNTIME] #3810 cancelling the file pick clears the staged image", function () {
+  env.reset();
+  var Reader = fakeReader();
+  s.FileReader = Reader;
+  openMedia("media-upload");
+  var fileInput = field("file");
+  fileInput.files = [{ size: 900, name: "A.png" }];
+  h.fire(fileInput, "change", {});
+  Reader.pending[0].result = "data:image/png;base64,QUFB";
+  Reader.pending[0].onload();
+  assert(previewSrc() === "data:image/png;base64,QUFB", "a chosen local file did not preview");
+  assert(hub.insertBtn.disabled === false, "a chosen local file did not arm Insert");
+
+  fileInput.files = [];
+  h.fire(fileInput, "change", {});
+  assert(previewSrc() === "", "a cancelled pick kept the picture");
+  assert(hub.insertBtn.disabled === true, "a cancelled pick kept Insert armed");
+  assert(sourceKeys(hub.optionValues()) === "", "a cancelled pick kept a source");
+  hub.close();
+});
+
+test("[RUNTIME] #3810 an oversized local image is rejected, not staged", function () {
+  env.reset();
+  s.FileReader = fakeReader();
+  openMedia("media-upload");
+  var fileInput = field("file");
+  fileInput.files = [{ size: 1024 * 1024 + 1, name: "big.png" }];
+  h.fire(fileInput, "change", {});
+  assert(previewSrc() === "" && hub.insertBtn.disabled === true,
+    "an oversized image was staged");
+  assert(h.text(hub.status) === "<slides-insert-file-too-large>", "oversize gave no reason");
+  assert(!fileInput.value, "the oversized pick stayed in the field");
+  hub.close();
 });
 
 h.finish();
