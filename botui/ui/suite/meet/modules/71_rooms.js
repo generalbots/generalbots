@@ -83,6 +83,7 @@
             '<span aria-hidden="true">&#128206;</span></button>' +
             '<button type="submit" class="mm-btn mm-send" id="mm-send" data-i18n="meet-msg-send">Send</button>' +
             "</div>" +
+            '<p class="mm-send-status" id="mm-attachment-status" role="status" aria-live="polite" aria-atomic="true"></p>' +
             sendFeedback("mm-") +
             '<div class="mm-mention-menu" id="mm-mention-menu" hidden></div>' +
             "</form>" +

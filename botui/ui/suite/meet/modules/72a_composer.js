@@ -42,7 +42,10 @@
         var address = scope(threadRoot);
         if (!address) return null;
         if (boxes.has(address.key)) return boxes.get(address.key);
-        var box = { scope: address, text: "", revision: "", attachments: [], retry: null, inFlight: false, status: "" };
+        var box = {
+            scope: address, text: "", revision: "", attachments: [], retry: null,
+            inFlight: false, status: "", attachmentStatus: ""
+        };
         try {
             var saved = JSON.parse(window.localStorage.getItem(address.key) || "null");
             if (saved) {
@@ -66,6 +69,7 @@
         return {
             input: document.getElementById(prefix + "input"),
             status: document.getElementById(prefix + "send-status"),
+            attachmentStatus: !isThread && document.getElementById("mm-attachment-status"),
             retry: document.getElementById(prefix + "retry-send"),
             discard: document.getElementById(prefix + "discard-send")
         };
@@ -84,6 +88,11 @@
             ? MM.t("meet-msg-send-unconfirmed", "The last send was not confirmed. Retry it or dismiss it to continue.")
             : "");
         if (view.status && view.status.textContent !== message) view.status.textContent = message;
+        var attachmentStatus = box.attachmentStatus || (box.attachments.length
+            ? box.attachments.length + " " + MM.t("meet-msg-attachments-ready", "attachment(s) ready") : "");
+        if (view.attachmentStatus && view.attachmentStatus.textContent !== attachmentStatus) {
+            view.attachmentStatus.textContent = attachmentStatus;
+        }
         if (view.retry) view.retry.hidden = !canRetry;
         if (view.discard) view.discard.hidden = !canRetry;
     }
@@ -107,8 +116,8 @@
     };
 
     function refresh(box) {
-        if (typeof MM.loadMentionCount === "function") MM.loadMentionCount();
         if (!active(box)) return;
+        if (typeof MM.loadMentionCount === "function") MM.loadMentionCount();
         var reload = box.scope.thread ? MM.refreshThread().then(function () {
             if (active(box)) return MM.loadMessages();
         }) : MM.loadMessages();
@@ -209,7 +218,8 @@
     MM.uploadFiles = function (files) {
         var box = currentBox(null);
         if (!files || !files.length || !box) return Promise.resolve();
-        MM.setStatus(MM.t("meet-msg-attachment-uploading", "Uploading…"));
+        box.attachmentStatus = MM.t("meet-msg-attachment-uploading", "Uploading…");
+        paint(box);
         var bot = window.__INITIAL_BOT_NAME__ || window.__BOT_NAME__ || "default";
         var bucket = bot + ".gbai";
         var jobs = Array.prototype.map.call(files, async function (file) {
@@ -227,10 +237,9 @@
             persist(box);
         });
         return Promise.allSettled(jobs).then(function (outcomes) {
-            if (!active(box)) return;
-            MM.setStatus(outcomes.some(function (outcome) { return outcome.status === "rejected"; })
-                ? MM.t("meet-msg-attachment-failed", "Upload failed")
-                : box.attachments.length + " " + MM.t("meet-msg-attachments-ready", "attachment(s) ready"));
+            box.attachmentStatus = outcomes.some(function (outcome) { return outcome.status === "rejected"; })
+                ? MM.t("meet-msg-attachment-failed", "Upload failed") : "";
+            paint(box);
         });
     };
 })();
