@@ -13,6 +13,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     lastData: null,
     failureMessage: "",
     clientDigest: "",
+    imageDataUrl: "",
     reviewId: null,
     reviewItems: [],
     historyQuery: "",
@@ -91,6 +92,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var body = document.getElementById("resultsBody");
     if (!body) return;
     var settings = options || {};
+    var extract = document.getElementById("btnExtractTable");
+    var backToAnalysis = document.getElementById("btnBackToAnalysis");
+    if (extract) extract.hidden = !state.file || Boolean(settings.fromReview);
+    if (backToAnalysis) backToAnalysis.hidden = true;
     if (!settings.fromReview) setStatus(evidenceModule() ? evidenceModule().statusKey(data && data.status) : "unknown");
     body.innerHTML = evidenceModule()
       ? evidenceModule().renderAnalysis(data, settings)
@@ -173,6 +178,96 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         });
       });
     });
+  }
+
+  function sourceFocus(table, row, column) {
+    var focus = document.getElementById("visionSourceFocus");
+    if (!focus) return;
+    var cell = table && table.cells ? table.cells.filter(function (item) {
+      return !item.hidden && item.row === row && item.column === column;
+    })[0] : null;
+    if (!cell || !cell.bbox) { focus.hidden = true; return; }
+    var box = cell.bbox;
+    focus.style.left = (Number(box.x) * 100) + "%";
+    focus.style.top = (Number(box.y) * 100) + "%";
+    focus.style.width = (Number(box.width) * 100) + "%";
+    focus.style.height = (Number(box.height) * 100) + "%";
+    focus.hidden = false;
+  }
+
+  function tableView(view) {
+    var area = document.getElementById("resultsArea");
+    if (!area) return;
+    area.classList.toggle("vision-mobile-source", view === "source");
+    area.classList.toggle("vision-mobile-grid", view !== "source");
+  }
+
+  function showTableReview() {
+    var body = document.getElementById("resultsBody");
+    var title = document.getElementById("resultsTitle");
+    var extract = document.getElementById("btnExtractTable");
+    var backToAnalysis = document.getElementById("btnBackToAnalysis");
+    if (!body || !window.GBVisionTableReview || !window.GBVisionTableReview.hasReview()) return;
+    if (title) title.textContent = t("vision-table-review-title", "Reviewed table");
+    if (extract) extract.hidden = true;
+    if (backToAnalysis) backToAnalysis.hidden = false;
+    window.GBVisionTableReview.mount(body, {
+      status: function (message) { showToast(message, "success"); },
+      focus: sourceFocus,
+      view: tableView
+    });
+    tableView("grid");
+  }
+
+  function layoutRequest() {
+    return {
+      file_name: state.file ? state.file.name : "vision-image",
+      mime_type: state.file ? state.file.type : "image/*",
+      data_base64: String(state.imageDataUrl || "").split(",")[1] || "",
+      document_id: state.clientDigest || null,
+      options: { ocr: true, tables: true, formulas: false, max_pages: 20 }
+    };
+  }
+
+  async function extractTable() {
+    var body = document.getElementById("resultsBody");
+    var title = document.getElementById("resultsTitle");
+    var extract = document.getElementById("btnExtractTable");
+    if (!body || !state.file || !state.imageDataUrl || !window.GBVisionTableReview) return;
+    if (window.GBVisionTableReview.open(state.lastData, {
+      digest: state.clientDigest || state.file.name,
+      sourceName: state.file.name,
+      originalText: window.GBVisionTableReview.originalText(state.lastData)
+    })) { showTableReview(); return; }
+    if (extract) extract.disabled = true;
+    if (title) title.textContent = t("vision-table-extracting", "Extracting table…");
+    body.innerHTML = '<div class="loading" role="status" aria-live="polite">' +
+      escapeHtml(t("vision-table-extracting", "Extracting table…")) + "</div>";
+    try {
+      var response = await fetch(API_BASE + "/layout/parse", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(layoutRequest())
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var layout = await response.json();
+      var opened = window.GBVisionTableReview.open(layout, {
+        digest: state.clientDigest || state.file.name,
+        sourceName: state.file.name,
+        originalText: window.GBVisionTableReview.originalText(layout)
+      });
+      if (!opened) {
+        window.GBVisionTableReview.renderFallback(body, layout);
+        if (title) title.textContent = t("vision-table-review-title", "Reviewed table");
+        return;
+      }
+      showTableReview();
+    } catch (error) {
+      window.GBVisionTableReview.renderFallback(body, state.lastData || {});
+      if (title) title.textContent = t("vision-table-review-title", "Reviewed table");
+      showToast(t("vision-table-unavailable", "Table extraction is unavailable."), "error");
+    } finally {
+      if (extract) { extract.disabled = false; extract.hidden = false; }
+    }
   }
 
   function renderFailure(message) {
@@ -342,6 +437,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     try {
       imageUrl = await readAsDataUrl(file);
       if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
+      state.imageDataUrl = imageUrl;
       state.clientDigest = await digestOf(file);
       if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
       updatePreviewMeta();
@@ -652,6 +748,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   var backToUpload = document.getElementById("btnBackToUpload");
   if (backToUpload) backToUpload.addEventListener("click", restoreCurrent);
 
+  var extractTableButton = document.getElementById("btnExtractTable");
+  if (extractTableButton) extractTableButton.addEventListener("click", extractTable);
+  var backToAnalysis = document.getElementById("btnBackToAnalysis");
+  if (backToAnalysis) backToAnalysis.addEventListener("click", function () {
+    if (state.lastData) renderResults(state.lastData, resultOptions());
+    tableView("grid");
+  });
+
   var clear = document.getElementById("btnClearResults");
   if (clear) clear.addEventListener("click", function () {
     state.token += 1;
@@ -664,6 +768,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.lastData = null;
     state.failureMessage = "";
     state.clientDigest = "";
+    state.imageDataUrl = "";
     state.reviewId = null;
     renderHistory();
     var resultsBody = document.getElementById("resultsBody");
@@ -677,6 +782,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (preview) preview.hidden = true;
     var back = document.getElementById("btnBackToUpload");
     if (back) back.hidden = true;
+    if (window.GBVisionTableReview) window.GBVisionTableReview.close();
+    var tableBack = document.getElementById("btnBackToAnalysis");
+    if (tableBack) tableBack.hidden = true;
+    var tableExtract = document.getElementById("btnExtractTable");
+    if (tableExtract) { tableExtract.hidden = true; tableExtract.disabled = false; }
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = null;
     if (fileInput) fileInput.value = "";

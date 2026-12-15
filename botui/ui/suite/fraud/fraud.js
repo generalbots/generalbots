@@ -3,6 +3,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("fraud");
 'use strict';
 const API_BASE = '/api/fraud';
 const state = { transactions: [], rules: [], blocklist: [], reports: [], events: [] };
+const pendingBlocklistRemovals = new Set();
 
 // #3673 — several app windows share one document. Resolve the window that
 // owns an element so tab and modal work never reaches into a sibling window.
@@ -162,7 +163,7 @@ function renderRules(data) {
 function renderBlocklist(data) {
   const container = document.getElementById('blocklistTableContainer');
   if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span>' + escapeHtml(t('fraud-empty-blocklist', 'Blocklist is empty')) + '</span></div>';
+    container.innerHTML = '<div class="empty-state" tabindex="-1"><span>' + escapeHtml(t('fraud-empty-blocklist', 'Blocklist is empty')) + '</span></div>';
     return;
   }
   container.innerHTML = `
@@ -177,17 +178,21 @@ function renderBlocklist(data) {
         </tr>
       </thead>
       <tbody>
-        ${data.map(b => `
-          <tr>
+        ${data.map(b => {
+          const blockId = String(b.id);
+          const pending = pendingBlocklistRemovals.has(blockId);
+          return `
+          <tr data-blocklist-row="${escapeHtml(blockId)}">
             <td>${b.type || b.tipo || '-'}</td>
             <td>${b.value || b.valor || '-'}</td>
             <td>${b.reason || b.motivo || '-'}</td>
             <td>${formatDateTime(b.created_at || b.timestamp)}</td>
             <td>
-              <button class="btn btn-danger btn-sm" data-delete-block="${b.id}">${escapeHtml(t('fraud-remove','Remove'))}</button>
+              <button class="btn btn-danger btn-sm" data-delete-block="${escapeHtml(blockId)}"${pending ? ' disabled aria-busy="true"' : ''}>${escapeHtml(t('fraud-remove','Remove'))}</button>
             </td>
           </tr>
-        `).join('')}
+        `;
+        }).join('')}
       </tbody>
     </table>
   `;
@@ -195,15 +200,35 @@ function renderBlocklist(data) {
   container.querySelectorAll('[data-delete-block]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const blockId = btn.dataset.deleteBlock;
+      if (pendingBlocklistRemovals.has(blockId)) return;
+      const originalIndex = state.blocklist.findIndex(item => String(item.id) === blockId);
+      pendingBlocklistRemovals.add(blockId);
+      renderBlocklist(state.blocklist);
       try {
-        await fetch(`${API_BASE}/blocklist/${blockId}`, { method: 'DELETE' });
+        const response = await fetch(API_BASE + '/blocklist/' + blockId, { method: 'DELETE' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        state.blocklist = state.blocklist.filter(item => String(item.id) !== blockId);
         showToast(t('fraud-item-removed', 'Item removed from list'));
-        loadBlocklist();
+        await loadBlocklist({ focusIndex: originalIndex, notifyRefreshFailure: true });
       } catch (err) {
         showToast(t('fraud-error-remove-item', 'Error removing item'), 'error');
+        renderBlocklist(state.blocklist);
+        focusBlocklistAction(blockId, originalIndex);
+      } finally {
+        pendingBlocklistRemovals.delete(blockId);
       }
     });
   });
+}
+
+function focusBlocklistAction(blockId, index) {
+  const container = document.getElementById('blocklistTableContainer');
+  if (!container) return;
+  const buttons = Array.from(container.querySelectorAll('[data-delete-block]'));
+  const target = buttons.find(button => button.dataset.deleteBlock === String(blockId)) ||
+    (Number.isInteger(index) ? buttons[index] : null) ||
+    container.querySelector('.empty-state');
+  if (target) target.focus();
 }
 
 function renderReports(data) {
@@ -344,9 +369,21 @@ async function loadRules() {
   renderRules(state.rules);
 }
 
-async function loadBlocklist() {
-  await fetchData('blocklist', 'blocklist');
+async function loadBlocklist({ focusIndex, notifyRefreshFailure = false } = {}) {
+  const previous = state.blocklist;
+  try {
+    state.blocklist = await requestData('blocklist');
+  } catch (err) {
+    state.blocklist = previous;
+    renderBlocklist(state.blocklist);
+    if (notifyRefreshFailure) {
+      showToast(t('fraud-error-refresh-blocklist', 'Item removed, but the blocklist could not be refreshed'), 'error');
+    }
+    return false;
+  }
   renderBlocklist(state.blocklist);
+  focusBlocklistAction(null, focusIndex);
+  return true;
 }
 
 async function saveRule() {
