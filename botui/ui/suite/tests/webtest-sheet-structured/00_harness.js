@@ -11,6 +11,7 @@ var MODULE_RELS = [
   CORE_REL,
   "sheet/js/modules-sheet-advanced/39_structured_sparklines.js",
   "sheet/js/modules-sheet-advanced/40_structured_slicer.js",
+  "sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js",
   "sheet/js/modules-sheet-advanced/41_structured_goalseek.js",
   "sheet/js/modules-sheet-advanced/42_structured_scenarios.js",
 ];
