@@ -222,6 +222,10 @@ mail-signatures-empty-action = Criar uma assinatura
 mail-rules-empty-title = Ainda não há regras
 mail-rules-empty-desc = Uma regra arquiva, marca ou exclui e-mails recebidos automaticamente, por exemplo tudo de um remetente.
 mail-rules-empty-action = Criar uma regra
+mail-rule-updating = Atualizando…
+mail-rule-enabled = Regra ativada
+mail-rule-disabled = Regra desativada
+mail-rule-update-failed = Não foi possível atualizar a regra. Tente novamente.
 
 mail-recipient-suggestions = Recipient suggestions
 

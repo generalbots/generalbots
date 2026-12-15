@@ -371,6 +371,27 @@ dialog.modal::backdrop {
     cursor: pointer;
 }
 
+/* #3902 — the saved-rule switch is a real control: keep a 44px hit area even
+   when the visible track is 44x24, and give a rejected write a readable line. */
+.rule-item .toggle-label {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: flex-end;
+}
+
+.rule-item .rule-status {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+}
+
+.rule-item .rule-status-error {
+    color: var(--error);
+}
+
+.rule-item .rule-status[hidden] {
+    display: none;
+}
+
 .toggle-switch {
     position: relative;
     width: 44px;

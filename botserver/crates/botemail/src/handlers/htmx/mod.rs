@@ -43,6 +43,14 @@ pub struct RuleRow {
     pub is_active: bool,
 }
 
+/// #3902 — the state the database acknowledged after a rule toggle. The client
+/// renders this value instead of trusting the click.
+#[derive(Debug, QueryableByName)]
+pub struct RuleActiveRow {
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    pub is_active: bool,
+}
+
 use axum::http::StatusCode;
 
 mod folder_nav;

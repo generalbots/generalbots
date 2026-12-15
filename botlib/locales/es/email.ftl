@@ -222,6 +222,10 @@ mail-signatures-empty-action = Crear una firma
 mail-rules-empty-title = Todavía no hay reglas
 mail-rules-empty-desc = Una regla archiva, marca o elimina correos entrantes automáticamente, por ejemplo todo lo de un remitente.
 mail-rules-empty-action = Crear una regla
+mail-rule-updating = Actualizando…
+mail-rule-enabled = Regla activada
+mail-rule-disabled = Regla desactivada
+mail-rule-update-failed = No se pudo actualizar la regla. Inténtalo de nuevo.
 
 mail-recipient-suggestions = Recipient suggestions
 

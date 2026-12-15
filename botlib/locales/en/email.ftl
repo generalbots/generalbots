@@ -222,6 +222,10 @@ mail-signatures-empty-action = Create a signature
 mail-rules-empty-title = No rules yet
 mail-rules-empty-desc = A rule files, stars or deletes incoming mail automatically, for example everything from a given sender.
 mail-rules-empty-action = Create a rule
+mail-rule-updating = Updating…
+mail-rule-enabled = Rule enabled
+mail-rule-disabled = Rule disabled
+mail-rule-update-failed = Could not update the rule. Try again.
 
 mail-recipient-suggestions = Recipient suggestions
 

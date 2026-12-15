@@ -147,14 +147,121 @@ pub async fn list_rules_htmx(
     let mut html = String::new();
     use std::fmt::Write;
     for rule in rules {
-        let checked = if rule.is_active { "checked" } else { "" };
-        if let Err(e) = write!(html, r##"<div class="rule-item"><div class="rule-header"><span class="rule-name">{}</span><label class="toggle-label"><input type="checkbox" {}><span class="toggle-switch"></span></label></div><p class="text-sm text-gray">If: {} → Action: {}</p></div>"##, rule.name, checked, rule.conditions_json, rule.actions_json) {
+        let checked = if rule.is_active { " checked" } else { "" };
+        let active = if rule.is_active { "true" } else { "false" };
+        let name = escape_html(&rule.name);
+        // #3902 — the switch carries the rule's stable id and the state the
+        // list query just read, so a flip can name one rule and roll back to
+        // the last acknowledged value.
+        if let Err(e) = write!(
+            html,
+            r##"<div class="rule-item" data-rule-id="{id}"><div class="rule-header"><span class="rule-name">{name}</span><label class="toggle-label"><input type="checkbox" class="rule-toggle" role="switch" data-rule-id="{id}" data-rule-active="{active}" aria-label="{name}"{checked}><span class="toggle-switch" aria-hidden="true"></span></label></div><p class="text-sm text-gray">If: {conditions} → Action: {actions}</p><p class="rule-status" data-rule-status role="status" aria-live="polite" hidden></p></div>"##,
+            id = rule.id,
+            name = name,
+            active = active,
+            checked = checked,
+            conditions = escape_html(&rule.conditions_json),
+            actions = escape_html(&rule.actions_json),
+        ) {
             log::warn!("Failed to render mail rule row: {e}");
         }
     }
 
     axum::response::Html(html)
 }
+
+/// #3902 — persist one rule's enabled flag for the signed-in user. The reply
+/// echoes the stored value so the list can show the acknowledged state.
+pub async fn update_rule_status(
+    State(state): State<Arc<AppState>>,
+    Path(rule_id): Path<String>,
+    headers: axum::http::HeaderMap,
+    axum::Json(payload): axum::Json<serde_json::Value>,
+) -> impl IntoResponse {
+    let user_id = match extract_user_from_session(&headers) {
+        Ok(id) => id,
+        Err(_) => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                axum::Json(serde_json::json!({ "success": false, "error": "Unauthorized" })),
+            )
+                .into_response();
+        }
+    };
+    let rule_id = match Uuid::parse_str(rule_id.trim()) {
+        Ok(id) => id,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                axum::Json(serde_json::json!({ "success": false, "error": "Invalid rule id" })),
+            )
+                .into_response();
+        }
+    };
+    let Some(is_active) = payload.get("is_active").and_then(|value| value.as_bool()) else {
+        return (
+            StatusCode::BAD_REQUEST,
+            axum::Json(serde_json::json!({ "success": false, "error": "is_active must be a boolean" })),
+        )
+            .into_response();
+    };
+
+    let pool = state.pool.clone();
+    let update_result = tokio::task::spawn_blocking(move || -> Result<Option<RuleActiveRow>, String> {
+        let mut db_conn = pool
+            .get()
+            .map_err(|e| format!("DB connection error: {e}"))?;
+        // The user_id predicate is the ownership check: a rule id from another
+        // account updates nothing and is reported as not found.
+        match diesel::sql_query(
+            "UPDATE email_rules SET is_active = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3 RETURNING is_active",
+        )
+        .bind::<diesel::sql_types::Bool, _>(is_active)
+        .bind::<diesel::sql_types::Uuid, _>(rule_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result::<RuleActiveRow>(&mut db_conn)
+        {
+            Ok(row) => Ok(Some(row)),
+            Err(diesel::result::Error::NotFound) => Ok(None),
+            Err(e) => Err(format!("Failed to update rule: {e}")),
+        }
+    })
+    .await;
+
+    match update_result {
+        Ok(Ok(Some(row))) => (
+            StatusCode::OK,
+            axum::Json(serde_json::json!({
+                "success": true,
+                "id": rule_id,
+                "is_active": row.is_active,
+            })),
+        )
+            .into_response(),
+        Ok(Ok(None)) => (
+            StatusCode::NOT_FOUND,
+            axum::Json(serde_json::json!({ "success": false, "error": "Rule not found" })),
+        )
+            .into_response(),
+        Ok(Err(e)) => {
+            log::warn!("Failed to update mail rule {rule_id}: {e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::Json(serde_json::json!({ "success": false, "error": "Database error" })),
+            )
+                .into_response()
+        }
+        Err(e) => {
+            log::warn!("Failed to update mail rule task {rule_id}: {e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::Json(serde_json::json!({ "success": false, "error": "Database error" })),
+            )
+                .into_response()
+        }
+    }
+}
+
 pub async fn create_rule(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,

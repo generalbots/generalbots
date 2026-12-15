@@ -222,6 +222,10 @@ mail-signatures-empty-action = 署名を作成
 mail-rules-empty-title = まだルールがありません
 mail-rules-empty-desc = ルールは受信メールを自動で整理・スター付け・削除します。たとえば特定の差出人すべてです。
 mail-rules-empty-action = ルールを作成
+mail-rule-updating = 更新中…
+mail-rule-enabled = ルールを有効にしました
+mail-rule-disabled = ルールを無効にしました
+mail-rule-update-failed = ルールを更新できませんでした。もう一度お試しください。
 
 mail-recipient-suggestions = Recipient suggestions
 
