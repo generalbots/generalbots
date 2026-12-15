@@ -1,11 +1,13 @@
 "use strict";
 
-// #4076 — exercise the actual search and draft transitions with deferred, local responses.
+// #4076 — a late 30-minute availability result must never replace a 60-minute
+// search or shorten the draft, and a draft is re-checked before it is saved.
+// Offline: deferred, local responses drive the real modules.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { createDocument } = require("../../../../tests/lib/mini_dom.js");
+const { createDocument } = require("../../../tests/lib/mini_dom.js");
 
 const document = createDocument();
 document.body.innerHTML = `
@@ -56,7 +58,7 @@ const sandbox = vm.createContext({
   }
 });
 for (const file of ["09_free_slots.js", "calendar-invite-prompt.js"]) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "modules", file), "utf8"), sandbox, { filename: file });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "calendar", "modules", file), "utf8"), sandbox, { filename: file });
 }
 window.CalendarDirect.openQuickCreate = window.CalendarPrompt.openQuickCreate;
 const dialog = window.CalendarFreeSlots;
