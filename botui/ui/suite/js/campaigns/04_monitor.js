@@ -2,48 +2,93 @@
 
 window.CampStudio = window.CampStudio || {};
 
-const monitorFields = ["sent", "delivered", "opened", "clicked", "replied", "failed"];
+// #4098 — delivery counters are measurements, not lifecycle guesses. Only a
+// non-negative integer is a measured count; an absent, null or malformed value
+// stays unknown, so a post that merely exists never contributes an implicit
+// send. The same normalization feeds the table and the aggregate strip.
+var TABLE_METRICS = ["sent", "delivered", "opened", "clicked", "replied"];
+var TOTAL_METRICS = TABLE_METRICS.concat(["failed"]);
+var METRIC_LABELS = {
+  sent: ["billing-quote-sent", "Sent"],
+  delivered: ["campaigns-table-delivered", "Delivered"],
+  opened: ["campaigns-table-opened", "Opened"],
+  clicked: ["campaigns-table-clicked", "Clicked"],
+  replied: ["campaigns-table-replied", "Replied"],
+  failed: ["status-failed", "Failed"],
+};
 
-function label(key, fallback, params = {}) {
-  return typeof window.gbT === "function" ? window.gbT(key, fallback, params)
-    : fallback.replace(/\{(\w+)\}/g, (_, name) => params[name]);
+function label(key, fallback, params) {
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  Object.keys(params || {}).forEach(function (name) {
+    text = text.split("{" + name + "}").join(String(params[name]));
+  });
+  return text;
 }
 
-function measuredMetrics(metrics) {
-  return Object.fromEntries(monitorFields.map(function (field) {
-    const count = metrics?.[field];
-    return [field, Number.isSafeInteger(count) && count >= 0 ? count : null];
-  }));
+function measuredCount(value) {
+  return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function metricCell(field, value) {
+  var unknown = value === null;
+  var title = "";
+  if (unknown) {
+    var text = escapeHtml(label("campaigns-metric-not-measured", "Not measured"));
+    title = ' title="' + text + '" aria-label="' + text + '"';
+  }
+  return '<td class="studio-m-metric studio-m-' + field + (unknown ? " is-unmeasured" : "") + '"' +
+    ' data-measured="' + (unknown ? "false" : "true") + '"' + title + ">" +
+    (unknown ? "—" : String(value)) + "</td>";
+}
+
+function totalValue(count, measuredRows) {
+  return measuredRows > 0 ? String(count) : "—";
 }
 
 window.CampStudio.monitor = {
+
   async load() {
-    const st = window.CampStudio.state;
-    const sequence = (st.monitorLoadSequence || 0) + 1;
-    st.monitorLoadSequence = sequence;
-    const api = window.CampStudio.api;
-    const [primary, instagram] = await Promise.allSettled([api.list(), api.listInstagram()]);
-    if (st.monitorLoadSequence !== sequence || st !== window.CampStudio.state) return;
-    const campaigns = primary.status === "fulfilled" && Array.isArray(primary.value) ? primary.value : null;
-    const posts = instagram.status === "fulfilled" && Array.isArray(instagram.value?.campaigns)
-      ? instagram.value.campaigns : null;
-    st.campaigns = campaigns || [];
-    st.igCampaigns = posts || [];
-    st.monitorUnavailable = { primary: campaigns === null, instagram: posts === null };
+    var st = window.CampStudio.state;
+    try {
+      st.campaigns = await window.CampStudio.api.list();
+    } catch (e) {
+      st.campaigns = [];
+      console.error("Monitor: failed to list campaigns", e);
+    }
+    var ig = await window.CampStudio.api.listInstagram();
+    st.igCampaigns = Array.isArray(ig.campaigns) ? ig.campaigns : [];
     this.render();
   },
 
-  totals(rows) {
-    const result = Object.fromEntries(monitorFields.map(field => [field, { total: 0, measured: 0 }]));
-    for (const row of rows) {
-      for (const field of monitorFields) {
-        const count = row.metrics[field];
-        if (count !== null) {
-          result[field].total += count;
-          result[field].measured++;
-        }
-      }
-    }
+  normalizeMetrics: function (raw) {
+    var source = raw && typeof raw === "object" ? raw : {};
+    var out = {};
+    TOTAL_METRICS.forEach(function (field) {
+      out[field] = measuredCount(source[field]);
+    });
+    return out;
+  },
+
+  totals: function (rows) {
+    var result = { counts: {}, measured: {}, unmeasured: 0 };
+    TOTAL_METRICS.forEach(function (field) {
+      result.counts[field] = 0;
+      result.measured[field] = 0;
+    });
+    rows.forEach(function (row) {
+      var metrics = row.metrics || {};
+      var known = 0;
+      TOTAL_METRICS.forEach(function (field) {
+        var value = measuredCount(metrics[field]);
+        if (value === null) return;
+        result.counts[field] += value;
+        result.measured[field] += 1;
+        known += 1;
+      });
+      // A campaign with no measured counter at all is the one the strip warns
+      // about; a partially measured row still shows "—" per missing column.
+      if (known === 0) result.unmeasured += 1;
+    });
     return result;
   },
 
@@ -53,35 +98,40 @@ window.CampStudio.monitor = {
     var totalsEl = document.getElementById("studio-monitor-totals");
     if (!tbody) return;
 
+    var monitor = window.CampStudio.monitor;
+    var normalize = monitor.normalizeMetrics;
     var rows = st.campaigns.map(function (c) {
       return {
         id: c.id,
         name: c.name,
         channel: c.campaign_type || c.channel || "email",
         status: c.status || "draft",
-        metrics: measuredMetrics(c.metrics),
+        metrics: normalize(c.metrics),
         approval: (c.metrics && c.metrics.approval && c.metrics.approval.state) || "none",
         created_at: c.created_at
       };
     });
     st.igCampaigns.forEach(function (c) {
-      rows.push({ id: c.id, name: c.title || c.name || "Instagram post", channel: "instagram", status: c.status || "draft", metrics: measuredMetrics(c.metrics), approval: "none", created_at: c.created_at });
+      rows.push({
+        id: c.id,
+        name: c.title || c.name || "Instagram post",
+        channel: "instagram",
+        status: c.status || "draft",
+        metrics: normalize(c.metrics),
+        approval: (c.metrics && c.metrics.approval && c.metrics.approval.state) || "none",
+        created_at: c.created_at
+      });
     });
     rows.sort(function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); });
 
-    var filter = st.monitorFilter || "all";
-    var unavailable = st.monitorUnavailable &&
-      (st.monitorUnavailable.primary || (st.monitorUnavailable.instagram && ["all", "instagram"].includes(filter)));
-    var sourceMessage = unavailable ? label("campaigns-monitor-source-error", "Some campaign data is unavailable. Refresh to try again.") : "";
+    var filter = st.monitorFilter;
     var visible = filter === "all" ? rows : rows.filter(function (r) { return r.channel === filter; });
 
     if (visible.length === 0) {
-      const empty = sourceMessage || label("campaigns-monitor-empty", "No campaigns match this filter.");
-      tbody.innerHTML = '<tr><td colspan="11" class="studio-monitor-empty">' + escapeHtml(empty) + '</td></tr>';
-      if (totalsEl) totalsEl.textContent = sourceMessage;
+      tbody.innerHTML = '<tr><td colspan="11" style="padding:40px;text-align:center;color:var(--text-secondary,#888);">No campaigns yet — click <strong>New Campaign</strong> to create your first one.</td></tr>';
+      if (totalsEl) totalsEl.textContent = "";
       return;
     }
-    const unknown = label("campaigns-monitor-unmeasured", "Unavailable");
 
     tbody.innerHTML = visible.map(function (r) {
       var m = r.metrics;
@@ -89,11 +139,7 @@ window.CampStudio.monitor = {
         '<td class="studio-m-name">' + escapeHtml(r.name || "Untitled") + "</td>" +
         '<td><span class="campaign-channel-tag">' + escapeHtml(r.channel) + "</span></td>" +
         '<td><span class="campaign-status ' + escapeHtml(String(r.status).toLowerCase()) + '">' + escapeHtml(r.status) + "</span></td>" +
-        '<td>' + escapeHtml(m.sent === null ? unknown : String(m.sent)) + "</td>" +
-        '<td>' + escapeHtml(m.delivered === null ? unknown : String(m.delivered)) + "</td>" +
-        '<td>' + escapeHtml(m.opened === null ? unknown : String(m.opened)) + "</td>" +
-        '<td>' + escapeHtml(m.clicked === null ? unknown : String(m.clicked)) + "</td>" +
-        '<td>' + escapeHtml(m.replied === null ? unknown : String(m.replied)) + "</td>" +
+        TABLE_METRICS.map(function (field) { return metricCell(field, m[field]); }).join("") +
         '<td><span class="campaign-approval ' + escapeHtml(r.approval) + '">' + escapeHtml(label("campaigns-approval-" + r.approval, r.approval)) + "</span></td>" +
         '<td class="studio-m-recipients" data-campaign-id="' + encodeURIComponent(r.id) + '">…</td>' +
         '<td class="studio-m-actions">' +
@@ -115,21 +161,17 @@ window.CampStudio.monitor = {
       }).catch(function () { cell.textContent = "—"; });
     });
 
+    var t = monitor.totals(visible);
     if (totalsEl) {
-      const totals = this.totals(visible);
-      const values = { campaigns: visible.length };
-      let partial = false;
-      for (const field of monitorFields) {
-        values[field] = totals[field].measured ? totals[field].total : unknown;
-        if (totals[field].measured < visible.length) partial = true;
+      var parts = [label("campaigns-totals-summary", "{count} campaigns", { count: visible.length })];
+      TOTAL_METRICS.forEach(function (field) {
+        var pair = METRIC_LABELS[field];
+        parts.push(totalValue(t.counts[field], t.measured[field]) + " " + label(pair[0], pair[1]));
+      });
+      if (t.unmeasured > 0) {
+        parts.push(label("campaigns-totals-unmeasured", "{count} unmeasured — totals are partial", { count: t.unmeasured }));
       }
-      const summary = label("campaigns-monitor-summary",
-        "Campaigns {campaigns} · Sent {sent} · Delivered {delivered} · Opened {opened} · Clicked {clicked} · Failed {failed}", values);
-      totalsEl.textContent = [
-        summary,
-        partial || unavailable ? label("campaigns-monitor-partial", "Totals include measured activity only.") : "",
-        sourceMessage,
-      ].filter(Boolean).join(" ");
+      totalsEl.textContent = parts.join(" · ");
     }
   },
 

@@ -130,6 +130,12 @@ and does fan out again.
 | Unsubscribe | Opt-out rate |
 | Revenue | Attributed sales |
 
+The Monitor table and its aggregate strip report **measured activity only**. A
+campaign or Instagram post whose platform supplies no counters shows
+`Not measured` in each missing column, and the strip adds an "unmeasured —
+totals are partial" note. A reported zero stays a zero: a draft, scheduled or
+published record never inherits a send from the mere fact that it exists.
+
 ---
 
 ## Keyboard Shortcuts
