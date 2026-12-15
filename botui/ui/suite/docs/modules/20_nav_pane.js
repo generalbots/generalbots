@@ -29,11 +29,16 @@
   }
 
   NS.openPane = function () {
-    var sidebar = document.getElementById("sidebar-panels");
-    var tab = document.querySelector('[data-sidebar-tab="panels"]');
+    var sidebar = typeof docsSidebarPanel === "function"
+      ? docsSidebarPanel("panels")
+      : document.getElementById("sidebar-panels");
+    var scope = typeof docsSidebarScope === "function" ? docsSidebarScope() : document;
+    var tab = scope.querySelector ? scope.querySelector('[data-sidebar-tab="panels"]') : null;
     if (tab && typeof tab.click === "function") tab.click();
     if (sidebar) sidebar.style.display = "flex";
-    var files = document.getElementById("sidebar-files");
+    var files = typeof docsSidebarPanel === "function"
+      ? docsSidebarPanel("files")
+      : document.getElementById("sidebar-files");
     if (files) files.style.display = "none";
     NS.refreshPane();
   };

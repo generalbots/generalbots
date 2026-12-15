@@ -135,9 +135,14 @@
       });
   }
 
+  function sidebarHost() {
+    return typeof docsSidebarPanel === "function" ? docsSidebarPanel("files") : document.getElementById("sidebar-files");
+  }
+
   function renderSidebar(items) {
-    var host = document.getElementById("sidebar-files");
+    var host = sidebarHost();
     if (!host) return Promise.resolve();
+    items = Array.isArray(items) ? items : [];
     if (!items.length) {
       var emptyMsg = (typeof docsT === "function")
         ? docsT("docs-no-documents-yet", "No documents yet. Click + New.")
@@ -157,17 +162,42 @@
         if (!response.ok) throw docsRequestFailure(response.status);
         return response.text();
       })
-      .catch(function () {
-        host.innerHTML = localSidebarHtml(items);
-        bindLocalSidebar(host);
-        return null;
-      })
       .then(function (html) {
-        if (html !== null && html !== undefined) {
+        // #4157 — a successful but empty fragment must not erase the panel.
+        if (html !== null && html !== undefined && String(html).trim()) {
           host.innerHTML = html;
           processHtmx(host);
+          return;
         }
+        renderLocalSidebar(host, items);
+      })
+      .catch(function () {
+        renderLocalSidebar(host, items);
       });
+  }
+
+  /* #4157 — the files panel always ends in a list, an empty message or a
+   * recovery action; the local renderer needs no second request. */
+  function renderLocalSidebar(host, items) {
+    if (!host) return;
+    var html = localSidebarHtml(items);
+    if (!html || !String(html).trim()) html = minimalSidebarHtml(items);
+    host.innerHTML = html;
+    bindLocalSidebar(host);
+    processHtmx(host);
+  }
+
+  function minimalSidebarHtml(items) {
+    return (items || []).map(function (item) {
+      var title = (item && item.title) || docsT("docs-untitled", "Untitled Document");
+      return (
+        '<button type="button" class="dc-file-row" data-doc-id="' +
+        escapeHtml(item && item.id) +
+        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:var(--id-ink);font-size: var(--id-text-xs);cursor:pointer;">' +
+        escapeHtml(title) +
+        "</button>"
+      );
+    }).join("");
   }
 
   function escapeHtml(value) {
@@ -293,7 +323,7 @@
   // way back, the save status keeps describing saving only. Categories keep
   // the URL and the status code out of the copy and the log.
   function docsLoadFailure(error, wanted) {
-    var kind = docsShowLoadFailure(document.getElementById("sidebar-files"), error, {
+    var kind = docsShowLoadFailure(sidebarHost(), error, {
       signInUrl: docsSignInReturnUrl(wanted),
       onRetry: function () { loadDocs(wanted); }
     });
@@ -305,7 +335,7 @@
 
   function loadDocs(wanted) {
     var run = ++docsLoadRun;
-    var host = document.getElementById("sidebar-files");
+    var host = sidebarHost();
     if (host) docsRenderFileState(host, "loading");
     return json("/api/docs/list")
       .then(function (items) {

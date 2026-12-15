@@ -59,6 +59,28 @@ function docsStateT(key, fallback) {
   return typeof docsT === "function" ? docsT(key, fallback) : fallback;
 }
 
+/* #4157 — Docs and Sheets both ship a Files panel. Sheets keeps the generic
+ * `#sidebar-files` id; Docs must never paint that sibling window's panel. Every
+ * lookup starts at the Docs app, and a fixture without the app root (older
+ * regressions mount the bare host) still resolves its own panel. */
+function docsSidebarScope() {
+  var app = document.getElementById("docs-app");
+  return app && typeof app.querySelector === "function" ? app : document;
+}
+
+function docsSidebarPanel(which) {
+  var name = String(which || "files");
+  var scope = docsSidebarScope();
+  var selector = '[data-sidebar-content="' + name + '"]';
+  var panel = scope && typeof scope.querySelector === "function"
+    ? scope.querySelector(selector)
+    : null;
+  if (panel) return panel;
+  if (name !== "files") return null;
+  if (scope !== document) return scope.querySelector("#sidebar-files");
+  return document.getElementById("sidebar-files");
+}
+
 /* One control: a sign-in link or a retry button. Both are native focusable
  * elements (Enter/Space work), and the 36px height keeps touch targets usable
  * in the narrow drawer layout. */

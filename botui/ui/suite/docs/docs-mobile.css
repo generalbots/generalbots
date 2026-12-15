@@ -31,12 +31,19 @@
         left: 0;
         width: min(86vw, 320px) !important;
         max-width: 86vw !important;
+        min-block-size: 0;
         z-index: var(--z-fixed);
         transform: translateX(-102%);
         transition: transform 0.2s ease;
         box-shadow: var(--id-shadow-float);
     }
     .docs-main.sidebar-open .docs-sidebar { transform: translateX(0); }
+
+    /* #4157 — the file list is the drawer's flex remainder and scrolls inside
+       it. Without a zero min-size the column refuses to shrink and the list
+       can be pushed out of the drawer, leaving the panel blank. */
+    .docs-sidebar .sidebar-content { min-block-size: 0; }
+    .docs-sidebar .docs-files-body { min-block-size: 0; overflow-y: auto; }
 
     .docs-backdrop {
         display: none;
@@ -149,11 +156,15 @@
         left: 0;
         width: min(86vw, 320px) !important;
         max-width: 86vw !important;
+        min-block-size: 0;
         z-index: var(--z-fixed);
         transform: translateX(-102%);
         box-shadow: var(--id-shadow-float);
     }
     .docs-main.sidebar-open .docs-sidebar { transform: translateX(0); }
+    /* #4157 — same bounded file list inside a short split pane. */
+    .docs-sidebar .sidebar-content { min-block-size: 0; }
+    .docs-sidebar .docs-files-body { min-block-size: 0; overflow-y: auto; }
     .gb-mobile-sidebar-toggle { display: inline-flex; }
 
     /* The toolbar stops growing vertically: identity plus undo on the first
