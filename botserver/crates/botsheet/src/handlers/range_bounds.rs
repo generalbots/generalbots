@@ -32,10 +32,11 @@ struct CachedBounds {
 /// leave the store through a path that does not evict their cache entry.
 const MAX_ENTRIES: usize = 512;
 
-static CACHE: LazyLock<Mutex<HashMap<(usize, usize), CachedBounds>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+type CacheEntry = Arc<Mutex<Option<CachedBounds>>>;
+type Cache = HashMap<(u64, usize), CacheEntry>;
+static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn lock_cache() -> MutexGuard<'static, HashMap<(usize, usize), CachedBounds>> {
+fn lock_cache() -> MutexGuard<'static, Cache> {
     match CACHE.lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
@@ -45,12 +46,12 @@ fn lock_cache() -> MutexGuard<'static, HashMap<(usize, usize), CachedBounds>> {
 /// Used bounds for one worksheet, cached until the session revision or the
 /// cell count changes.
 pub fn used_bounds(
-    session: &Arc<SheetSession>,
+    session: &SheetSession,
     worksheet_index: usize,
     worksheet: &Worksheet,
 ) -> UsedBounds {
     cached_used_bounds(
-        Arc::as_ptr(session) as usize,
+        session.cache_id(),
         session.latest_seq(),
         worksheet_index,
         &worksheet.data,
@@ -58,7 +59,7 @@ pub fn used_bounds(
 }
 
 fn cached_used_bounds(
-    session_id: usize,
+    session_id: u64,
     revision: u64,
     worksheet_index: usize,
     data: &HashMap<String, CellData>,
@@ -69,7 +70,7 @@ fn cached_used_bounds(
 /// Cache lookup with an injectable scanner, so tests can count how many times
 /// a viewport request actually walks the worksheet.
 fn cached_used_bounds_with<F>(
-    session_id: usize,
+    session_id: u64,
     revision: u64,
     worksheet_index: usize,
     data: &HashMap<String, CellData>,
@@ -80,22 +81,23 @@ where
 {
     let key = (session_id, worksheet_index);
     let cells = data.len();
-    {
-        let cache = lock_cache();
-        if let Some(entry) = cache.get(&key) {
-            if entry.revision == revision && entry.cells == cells {
-                return entry.bounds;
-            }
+    let entry = {
+        let mut cache = lock_cache();
+        if cache.len() >= MAX_ENTRIES && !cache.contains_key(&key) {
+            cache.clear();
+        }
+        Arc::clone(cache.entry(key).or_default())
+    };
+    // Share a cold scan among readers of this worksheet without holding the
+    // global cache lock during a scan.
+    let mut value = entry.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(entry) = *value {
+        if entry.revision == revision && entry.cells == cells {
+            return entry.bounds;
         }
     }
-
     let bounds = scan(data);
-
-    let mut cache = lock_cache();
-    if cache.len() >= MAX_ENTRIES && !cache.contains_key(&key) {
-        cache.clear();
-    }
-    cache.insert(key, CachedBounds { revision, cells, bounds });
+    *value = Some(CachedBounds { revision, cells, bounds });
     bounds
 }
 
@@ -289,6 +291,29 @@ mod tests {
         let third = cached_used_bounds_with(9_005, 2, 0, &sheet.data, counting_scan(&scans));
         assert_eq!(third, second);
         assert_eq!(scans.get(), 2, "a new revision pays exactly one more scan");
+    }
+
+    #[test]
+    fn simultaneous_cold_viewports_share_one_scan() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Barrier;
+
+        let sheet = worksheet(&["1,1", "10,3"]);
+        let scans = AtomicUsize::new(0);
+        let start = Barrier::new(5);
+        std::thread::scope(|scope| {
+            for _ in 0..5 {
+                scope.spawn(|| {
+                    start.wait();
+                    let bounds = cached_used_bounds_with(9_006, 1, 0, &sheet.data, |data| {
+                        scans.fetch_add(1, Ordering::Relaxed);
+                        scan_used_bounds(data)
+                    });
+                    assert_eq!(bounds.total_rows, 10);
+                });
+            }
+        });
+        assert_eq!(scans.load(Ordering::Relaxed), 1);
     }
 
     #[test]

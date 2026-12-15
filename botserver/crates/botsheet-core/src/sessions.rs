@@ -12,11 +12,14 @@ use crate::types::{Spreadsheet, Worksheet};
 
 mod persist;
 
+static NEXT_SESSION_CACHE_ID: AtomicU64 = AtomicU64::new(1);
+
 /// A live, in-memory document session (#789). Multiple clients mutate the same
 /// `Arc<SheetSession>`; the version counter and oplog give clients a cheap
 /// change feed, and a debounced background task persists to Drive so every
 /// keystroke does not hit object storage.
 pub struct SheetSession {
+    cache_id: u64,
     pub sheet: tokio::sync::RwLock<Spreadsheet>,
     /// Cached dependency graphs, one per worksheet, maintained incrementally
     /// on edit so recalculation never rebuilds the full topology (#784).
@@ -55,6 +58,7 @@ impl SheetSession {
             None
         };
         Arc::new(Self {
+            cache_id: NEXT_SESSION_CACHE_ID.fetch_add(1, Ordering::Relaxed),
             sheet: tokio::sync::RwLock::new(sheet),
             dep_graphs: std::sync::Mutex::new(graphs),
             workbook_graph: std::sync::Mutex::new(workbook_graph),
@@ -68,6 +72,11 @@ impl SheetSession {
             deleted: AtomicBool::new(false),
             save_handle: Mutex::new(None),
         })
+    }
+
+    /// Process-local identity for caches whose entries can outlive the session.
+    pub fn cache_id(&self) -> u64 {
+        self.cache_id
     }
 
     pub fn touch(&self) {
