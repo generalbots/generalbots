@@ -14,7 +14,6 @@
     if (!scope) return;
     const state = scope.state;
     const apiFetch = scope.apiFetch;
-    const toSnakeBody = scope.toSnakeBody;
     const escapeHtml = scope.escapeHtml;
 
     function t(key, fallback, params) {
@@ -160,73 +159,27 @@
         }
     }
 
-    function confirmAction(message) {
-        if (window.GBModal && typeof window.GBModal.confirm === "function") {
-            return new Promise((resolve) => {
-                try {
-                    window.GBModal.confirm(message, t("admin-confirm", "Confirm"),
-                        () => resolve(true), () => resolve(false));
-                } catch (error) {
-                    resolve(false);
-                }
-            });
-        }
-        return Promise.resolve(false);
-    }
-
-    async function mergeRecords(keep, duplicate) {
-        if (!keep || !duplicate || keep.id === duplicate.id) return;
-        const key = identityKey(keep);
-        if (!key || identityKey(duplicate) !== key) return;
-        const confirmed = await confirmAction(t("people-merge-confirm",
-            "Merge {name} into {keep}? The duplicate record will be deleted.", {
-                name: label(duplicate),
-                keep: label(keep),
-            }));
-        if (!confirmed) return;
-        keep = findContact(keep.id);
-        duplicate = findContact(duplicate.id);
-        if (!keep || !duplicate || identityKey(keep) !== key || identityKey(duplicate) !== key) return;
-        const merged = {};
-        ["firstName", "lastName", "email", "phone", "company", "title", "notes"].forEach((field) => {
-            merged[field] = keep[field] || duplicate[field] || "";
-        });
-        const tags = (keep.tags || []).concat(duplicate.tags || []);
-        merged.tags = tags.filter((tag, index) => tag && tags.indexOf(tag) === index);
-        try {
-            await apiFetch(`/${keep.id}`, {
-                method: "PUT",
-                body: JSON.stringify(toSnakeBody(merged)),
-            });
-            await apiFetch(`/${duplicate.id}`, { method: "DELETE" });
-            await scope.loadContacts();
-            const refreshed = (state.contacts || []).find((contact) => contact.id === keep.id);
-            if (refreshed) {
-                state.currentContact = refreshed;
-                if (typeof scope.showContact === "function") scope.showContact(refreshed.id);
-            } else if (typeof scope.closeContactPanel === "function") {
-                scope.closeContactPanel();
-            }
-            setPanelStatus(t("people-merge-done", "Duplicate merged."));
-        } catch (error) {
-            const message = t("people-merge-failed", "Could not merge the duplicate ({reason}).",
-                { reason: error.message });
-            setPanelStatus(message);
-            if (window.GBToasts && typeof window.GBToasts.show === "function") {
-                window.GBToasts.show("People", message, "error");
-            }
-        }
-    }
-
-    async function mergeDuplicate() {
+    // #4083 — the merge is a reviewed comparison sheet, not a yes/no prompt.
+    // Both originals stay in place until the user has chosen a value for every
+    // conflicting field; the write itself lives in 07_merge_preview.js.
+    function mergeDuplicate() {
         const contact = state.currentContact;
         const duplicates = duplicateRecords(contact);
         if (!contact || !duplicates.length) return;
-        await mergeRecords(contact, duplicates[0]);
+        if (typeof scope.openMergePreview === "function") {
+            scope.openMergePreview(contact, duplicates);
+        }
     }
 
-    async function mergeContacts(id1, id2) {
-        await mergeRecords(findContact(id1), findContact(id2));
+    function mergeContacts(id1, id2) {
+        const keep = findContact(id1);
+        const duplicate = findContact(id2);
+        if (!keep || !duplicate || keep.id === duplicate.id) return;
+        const key = identityKey(keep);
+        if (!key || identityKey(duplicate) !== key) return;
+        if (typeof scope.openMergePreview === "function") {
+            scope.openMergePreview(keep, [duplicate]);
+        }
     }
 
     function fillVacancies(items) {
@@ -402,5 +355,10 @@
         addOnce("link", { selector: 'link[data-people-entity-panel]', rel: "stylesheet", href: "/suite/js/entity-chat.css", "data-people-entity-panel": "1" });
         addOnce("script", { selector: 'script[data-people-entity-chat]', src: "/suite/js/entity-chat.js?v=1", "data-people-entity-chat": "1" });
         addOnce("script", { selector: 'script[data-people-handoff]', src: "/suite/people/modules/people-state/05_profile_handoff.js?v=1", "data-people-handoff": "1" });
+        // #4083 — the comparison sheet is its own module and stylesheet so this
+        // file and people.html stay inside the size budget.
+        addOnce("link", { selector: 'link[data-people-merge]', rel: "stylesheet", href: "/suite/people/people-merge-preview.css?v=1", "data-people-merge": "1" });
+        addOnce("script", { selector: 'script[data-people-merge-model]', src: "/suite/people/modules/people-state/07_merge_preview.js?v=1", "data-people-merge-model": "1" });
+        addOnce("script", { selector: 'script[data-people-merge]', src: "/suite/people/modules/people-state/07b_merge_preview_dialog.js?v=1", "data-people-merge": "1" });
     })();
 })();

@@ -4,6 +4,7 @@
         const apiFetch = scope.apiFetch;
         const normalizeContact = scope.normalizeContact;
         const escapeHtml = scope.escapeHtml;
+        const escapeAttr = scope.escapeAttr;
         const getInitials = scope.getInitials;
         const getAvatarColor = scope.getAvatarColor;
         const toSnakeBody = scope.toSnakeBody;
@@ -67,6 +68,7 @@
                         ${updatedAt ? `<div class="field"><label>${escapeHtml(peopleT("label-updated", "Updated"))}</label><p>${escapeHtml(updatedAt)}</p></div>` : ""}
                     </div>
                 </div>` : ""}
+                <div class="people-history" data-relationship-history hidden></div>
                 <div class="detail-duplicates" data-duplicates hidden></div>
                 <div class="contact-quick-actions">
                     <button type="button" class="action-btn" data-action="refer-hr">${escapeHtml(peopleT("people-refer-hr", "Refer to HR"))}</button>
@@ -80,6 +82,7 @@
             `;
             panel.classList.add("open");
             panel.setAttribute("aria-hidden", "false");
+            if (typeof scope.renderRelationshipHistory === "function") scope.renderRelationshipHistory(contact);
             if (typeof scope.decorateProfile === "function") scope.decorateProfile(contact);
         }
 
