@@ -109,6 +109,42 @@
   outline: none;
 }
 
+/* #3943 — one shared control row: dismiss, retry, undo, turn off. */
+.gb-contextual-suggestions-controls {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.gb-contextual-suggestion-control {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--border, var(--id-line));
+  border-radius: var(--id-radius-pill);
+  background: transparent;
+  color: var(--id-muted);
+  font: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+
+.gb-contextual-suggestion-control[hidden] { display: none; }
+
+.gb-contextual-suggestion-control:hover,
+.gb-contextual-suggestion-control:focus-visible {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  outline: none;
+}
+
+.gb-contextual-suggestion-control:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 @media (max-width: 520px) {
   .gb-entity-chat-panel { align-items: stretch; }
   .gb-entity-question { flex-basis: 100%; }

@@ -335,11 +335,17 @@ person actually edited loses its draft. Text typed while the destination is
 still loading is kept, and the composer keeps focus and announces the
 conversation it now belongs to.
 
-Cross-app handoffs arrive through the shared `js/entity-chat.js` draft. A
-speaker-notes handoff from Slides keeps the notes as a separate, removable
-composer block bound to the deck and slide that produced them; notes from a
-different slide are never shown as the active one, and an empty retrieval
-creates no draft.
+Cross-app handoffs arrive through the shared `js/entity-chat.js` draft. People's
+**Message contact**, app assistant panels and record panels pass a scoped draft
+to that handoff instead of typing into the composer themselves. A saved draft
+is restored only into an empty composer, unrelated text is preserved, and a
+selection that changes while Chat is loading never lands afterwards. The
+reference is checked again before the draft is written. If Chat cannot open,
+the reviewed question is kept and the notification offers **Retry**. Nothing is
+sent automatically. A speaker-notes handoff from Slides keeps the notes as a
+separate, removable composer block bound to the deck and slide that produced
+them; notes from a different slide are never shown as the active one, and an
+empty retrieval creates no draft.
 
 ### Inline suggestions across app surfaces
 
