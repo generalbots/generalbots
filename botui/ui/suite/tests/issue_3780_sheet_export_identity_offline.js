@@ -17,10 +17,9 @@
  *   4. a rename during the request follows the click-time naming rule;
  *   5. A and B resolved in reverse order each keep their own filename/bytes;
  *   6. a stale failure and an empty package create no download and leave B's
- *      save notice untouched;
- *   7. the response is bound to the binding generation: reopening another
- *      workbook invalidates it even when it lands back on the same id.
- *
+ *      save notice untouched — including an A failure after B's own notice;
+ *   7. a reply is bound to the binding generation (A -> B -> A) and to its
+ *      window, so a second window never receives the first one's reply.
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3780_sheet_export_identity_offline.js
  */
@@ -207,6 +206,26 @@ function boot() {
       D.bindSheet(inst, SHEET_B.id, SHEET_B);
       assert(String(ctx.__LOADED_SHEET.id) === SHEET_B.id, "B is the live workbook");
     },
+    windowFor: function (winId, sheet) {
+      var otherBody = doc.createElement("div");
+      otherBody.id = "window-body-" + winId;
+      otherBody.dataset.windowId = winId;
+      otherBody.isConnected = true;
+      doc.body.appendChild(otherBody);
+      var otherName = doc.createElement("input");
+      otherName.id = "sheetName";
+      otherName.value = sheet.name;
+      otherBody.appendChild(otherName);
+      otherBody._map["#sheetName"] = otherName;
+      var other = { windowId: winId, body: otherBody, sheetId: sheet.id, loadedSheet: sheet, worksheetIndex: 0, grid: null };
+      ctx.__SHEET_INSTANCES__[winId] = other;
+      D.bindSheet(other, sheet.id, sheet);
+      return other;
+    },
+    activate: function (winId) {
+      D.setActiveSheetInstance(winId);
+      assert(ctx.__SHEET_ACTIVE_WINDOW_ID__ === winId, winId + " is the active window");
+    },
   };
 }
 
@@ -390,6 +409,40 @@ test("reopening another workbook changes the generation and discards the stale r
   return job.promise.then(function () {
     assert(app.downloads()[0] === "Budget_A.xlsx", "the bytes still download under A's name");
     assert(app.notices.length === 0, "a reply from an older generation does not land in the new one");
+  });
+});
+
+test("a second window opened mid-flight is never the target of A's reply", function () {
+  var app = boot();
+  var job = app.start("xlsx");
+  var other = app.windowFor("sheet-2", SHEET_B);
+  app.activate("sheet-2");
+  app.resolve(okResponse("marker-A"));
+  return job.promise.then(function () {
+    assert(app.downloads().length === 1 && app.downloads()[0] === "Budget_A.xlsx", "A saves under A's name; got " + JSON.stringify(app.downloads()));
+    assert(app.markers()[0] === "marker-A", "A's bytes stay with A's name");
+    assert(app.notices.length === 0 && app.shown.length === 0, "B's window keeps its own save state");
+    assert(app.inst.loadedSheet.id === SHEET_A.id, "A's window is unchanged");
+    assert(other.loadedSheet.id === SHEET_B.id, "B's window is unchanged");
+  });
+});
+
+test("B's save notice survives A's late failure", function () {
+  var app = boot();
+  var jobA = app.start("xlsx");
+  app.switchToB();
+  var jobB = app.start("csv");
+  app.resolve(okResponse("marker-B"), SHEET_B.id);
+  return jobB.promise.then(function () {
+    assert(app.notices.length === 1 && app.notices[0].filename === "Budget_B.csv", "B's notice is recorded; got " + JSON.stringify(app.notices));
+    var liveToast = app.toast();
+    app.resolve(failureResponse(), SHEET_A.id);
+    return jobA.promise.then(function () {
+      assert(app.downloads().length === 1, "A's failure adds no download");
+      assert(app.notices.length === 1 && app.notices[0].filename === "Budget_B.csv", "A's failure does not enter B's save state");
+      assert(app.shown.length === 0, "no failure notice is published over B");
+      assert(app.toast() === liveToast, "B's visible state is untouched; got " + app.toast());
+    });
   });
 });
 
