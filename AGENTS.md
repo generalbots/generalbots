@@ -83,6 +83,7 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 | **Compilation** | ❌ NEVER run `cargo` while another build is running — check `ps aux \| grep -E "[c]argo\|[r]ustc"` first; otherwise validate with `rustfmt --emit stdout <file> >/dev/null` and `node --check` |
 | **Server** | ❌ Agents never restart, rebuild or kill `botserver` — only the driver does, after a build completes |
 | **Browser** | Chrome or Firefox driven by Python over CDP. At most **4 tabs** open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the browser only on explicit request |
+| **Shared worktree** | A colleague commits to the same `dev2` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `/tmp/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
 
