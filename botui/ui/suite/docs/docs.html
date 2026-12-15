@@ -93,9 +93,17 @@
                     <button class="btn-icon btn-fmt" id="fmtItalic" data-cmd="italic" data-gb-command="docs.italic" aria-keyshortcuts="Control+I" title="Italic (Ctrl+I)" aria-label="Italic" data-i18n-title="docs-command-italic" data-i18n-aria-label="docs-command-italic" aria-pressed="false"><span style="font-style:italic;font-family:Georgia,serif;">I</span></button>
                     <button class="btn-icon btn-fmt" id="fmtUnderline" data-cmd="underline" data-gb-command="docs.underline" aria-keyshortcuts="Control+U" title="Underline (Ctrl+U)" aria-label="Underline" data-i18n-title="docs-command-underline" data-i18n-aria-label="docs-command-underline" aria-pressed="false"><span style="text-decoration:underline;">U</span></button>
                     <button class="btn-icon btn-fmt" id="fmtStrike" data-cmd="strikeThrough" data-gb-command="docs.strikethrough" title="Strikethrough" aria-label="Strikethrough" data-i18n-title="docs-command-strikethrough" data-i18n-aria-label="docs-command-strikethrough" aria-pressed="false"><span style="text-decoration:line-through;">S</span></button>
-                    <button class="btn-icon btn-fmt" id="fmtSuperscript" data-cmd="superscript" title="Superscript" aria-label="Superscript" aria-pressed="false"><span>x<sup>2</sup></span></button>
-                    <button class="btn-icon btn-fmt" id="fmtSubscript" data-cmd="subscript" title="Subscript" aria-label="Subscript" aria-pressed="false"><span>x<sub>2</sub></span></button>
                 </div>
+                <button type="button" class="btn-icon gb-command-sheet-toggle" id="docsFormatToggle" popovertarget="docsFormatSheet" title="More commands" aria-label="More commands" data-i18n-title="docs-overflow-more" data-i18n-aria-label="docs-overflow-more">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline><polyline points="4 6 10 12 4 18"></polyline></svg>
+                </button>
+                <div class="gb-command-sheet" id="docsFormatSheet" popover role="dialog" aria-label="More commands" data-i18n-aria-label="docs-overflow-more">
+                    <div class="gb-command-sheet-body" role="group" aria-label="More commands" data-i18n-aria-label="docs-overflow-more">
+                        <p class="gb-command-sheet-title" data-i18n="docs-overflow-more">More commands</p>
+                        <div class="toolbar-group" role="group" aria-label="Text style">
+                            <button class="btn-icon btn-fmt" id="fmtSuperscript" data-cmd="superscript" title="Superscript" aria-label="Superscript" aria-pressed="false"><span>x<sup>2</sup></span></button>
+                            <button class="btn-icon btn-fmt" id="fmtSubscript" data-cmd="subscript" title="Subscript" aria-label="Subscript" aria-pressed="false"><span>x<sub>2</sub></span></button>
+                        </div>
                 <span class="toolbar-divider"></span>
                 <div class="toolbar-group" role="group" aria-label="Colour">
                     <span class="docs-color gb-cp-wrap" title="Font colour">
@@ -236,6 +244,8 @@
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
                     </button>
                     <button class="btn-icon" id="clearFormatBtn" title="Clear formatting" aria-label="Clear formatting" data-cmd="removeFormat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h12v2"/><line x1="10" y1="5" x2="10" y2="19"/><line x1="7" y1="19" x2="13" y2="19"/><line x1="16" y1="15" x2="22" y2="21"/><line x1="22" y1="15" x2="16" y2="21"/></svg></button>
+                </div>
+                    </div>
                 </div>
             </div>
         </div>
