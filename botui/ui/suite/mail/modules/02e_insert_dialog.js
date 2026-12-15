@@ -42,6 +42,16 @@
     }
   }
 
+  /* #3830 — the composer is a modal <dialog> in the browser top layer. The
+   * form must live in the dialog that owns the editor, exactly like the
+   * recipient suggestion panel (#3818); a layer on <body> is inert beneath it. */
+  function ownerDialog(node) {
+    for (var current = node; current && current.nodeType === 1; current = current.parentNode) {
+      if (String(current.tagName || "").toLowerCase() === "dialog") return current;
+    }
+    return document.getElementById("compose-modal");
+  }
+
   function isInside(host, node) {
     if (!host || !node) return false;
     if (node === host) return true;
@@ -297,7 +307,7 @@
     if (!saved) return false;
     var factory = window.GBMailInsertDialogForm;
     if (!factory || typeof factory.create !== "function") return false;
-    var modal = document.getElementById("compose-modal");
+    var modal = ownerDialog(hostEditor);
     var host = modal || document.body;
     if (!host) return false;
 
