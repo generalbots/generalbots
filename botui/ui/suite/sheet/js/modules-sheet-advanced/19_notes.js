@@ -132,6 +132,51 @@
       wsIndex() === target.index;
   }
 
+  function openNoteTask(target, existing) {
+    if (!window.GBOfficeTaskDialog || typeof window.GBOfficeTaskDialog.open !== "function") return null;
+    return window.GBOfficeTaskDialog.open({
+      id: "sheet-note-" + target.row + "-" + target.col,
+      title: t("sheet-note-dialog-title", "Note on {ref}", { ref: target.ref }),
+      description: t(
+        "sheet-note-description",
+        "The note is attached to {ref} and is visible to everyone who can open this spreadsheet.",
+        { ref: target.ref },
+      ),
+      fields: [{
+        name: "note",
+        label: t("sheet-note-field", "Note"),
+        type: "textarea",
+        value: existing,
+        hint: t("sheet-note-hint", "Keep it short. Use Clear note from the cell menu to remove it."),
+      }],
+      confirmLabel: t("sheet-note-save", "Save note"),
+      cancelLabel: t("modal-cancel", "Cancel"),
+      validate: function (values) {
+        if (String(values.note == null ? "" : values.note).trim()) return null;
+        return { note: t("sheet-note-required", "Enter a note, or use Clear note to remove it.") };
+      },
+      onConfirm: function (values, notice) {
+        const next = String(values.note == null ? "" : values.note).trim();
+        if (!isCurrentTarget(target)) return true;
+        return saveNote(target, next).then(function (result) {
+          if (!result || result.ok !== true) {
+            notice.setError(
+              result && result.offline
+                ? t("sheet-note-offline", "You are offline. The note was not saved.")
+                : t("sheet-note-error", "The note could not be saved. Try again."),
+            );
+            return false;
+          }
+          applyLocalNote(target, next);
+          return true;
+        }, function () {
+          notice.setError(t("sheet-note-error", "The note could not be saved. Try again."));
+          return false;
+        });
+      },
+    });
+  }
+
   function applyLocalNote(target, note) {
     const stored = note ? note : "";
     const g = grid();
@@ -166,6 +211,11 @@
       const g = grid();
       const cell = g && g.cells ? g.cells.get(row + "," + col) : null;
       const existing = cell && cell.note ? String(cell.note) : "";
+      const task = openNoteTask(target, existing);
+      if (task) {
+        await task;
+        return;
+      }
       const raw = await askNote(
         t("sheet-note-prompt", "Add or edit the note for {ref}.", { ref: target.ref }),
         existing,
@@ -179,7 +229,7 @@
       const next = String(raw).trim();
       if (!next) {
         showMessage(
-          t("sheet-note-empty", "Enter a note, or use Clear note to remove it."),
+          t("sheet-note-required", "Enter a note, or use Clear note to remove it."),
           t("sheet-note-dialog-title", "Note on {ref}", { ref: target.ref }),
         );
         return;
