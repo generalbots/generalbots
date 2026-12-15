@@ -338,11 +338,17 @@
         self.failedRange = null;
         if (typeof self.hideRangeFailure === "function") self.hideRangeFailure();
         if (data && data.cells) {
-          for (var k in data.cells) {
-            if (self.cells && typeof self.cells.applyServer === "function") {
-              self.cells.applyServer(k, data.cells[k]);
-            } else if (self.cells && typeof self.cells.set === "function") {
-              self.cells.set(k, data.cells[k]);
+          if (self.cells && typeof self.cells.applyServerBatch === "function") {
+            // Insert the whole reply first: evicting cell by cell would drop
+            // the start of a viewport larger than the cache budget.
+            self.cells.applyServerBatch(data.cells);
+          } else {
+            for (var k in data.cells) {
+              if (self.cells && typeof self.cells.applyServer === "function") {
+                self.cells.applyServer(k, data.cells[k]);
+              } else if (self.cells && typeof self.cells.set === "function") {
+                self.cells.set(k, data.cells[k]);
+              }
             }
           }
         }

@@ -16,7 +16,10 @@
  *   5. a genuinely empty successful tile is a success, not a failure;
  *   6. switching worksheet drops the previous scope, and invalidating a cell
  *      forces the next request instead of a dedup;
- *   7. an older overlapping response cannot restore stale values.
+ *   7. an older overlapping response cannot restore stale values;
+ *   8. a 4K/zoomed-out viewport tile (3,900+ cells) that is larger than both
+ *      budgets is kept whole — a clean tile is never blanked by its own
+ *      insertion — and the next normal tile evicts it back to the budget.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js
@@ -58,6 +61,24 @@ function settle(rounds) {
   return chain;
 }
 
+function makeLargeWorkbook() {
+  // 2,000 x 100 = 200,000 populated cells, the size class a bounded cache is
+  // meant to survive. Values are shared short strings; the wide-tile case pads
+  // them to force byte-budget pressure too.
+  const rows = 2000;
+  const cols = 100;
+  const book = Object.create(null);
+  let textBytes = 0;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const value = "w" + r + "-" + c;
+      book[r + "," + c] = { value: value };
+      textBytes += value.length;
+    }
+  }
+  return { book: book, cells: rows * cols, textBytes: textBytes };
+}
+
 function makeFixture() {
   const document = createDocument();
   const store = Object.create(null);
@@ -76,6 +97,8 @@ function makeFixture() {
     deferNext: false,
     deferred: null,
     bodies: [],
+    book: null,
+    valuePad: 0,
   };
 
   function responseFor(body) {
@@ -83,7 +106,10 @@ function makeFixture() {
     if (!state.emptyNext) {
       for (let r = body.start_row; r <= body.end_row; r += 1) {
         for (let c = body.start_col; c <= body.end_col; c += 1) {
-          cells[r + "," + c] = { value: "r" + r + "c" + c };
+          const key = r + "," + c;
+          const known = state.book ? state.book[key] : null;
+          const text = known ? known.value : "r" + r + "c" + c;
+          cells[key] = { value: state.valuePad ? text + "x".repeat(state.valuePad) : text };
         }
       }
     }
@@ -326,6 +352,50 @@ async function main() {
   await settle();
   check(!overlap.cells.has("0,0"), "an older overlapping response is discarded");
   check(overlap.cells.get("1,1") && overlap.cells.get("1,1").value === "new", "the newest response is kept");
+
+  // 8. A live tile larger than both budgets survives its own insertion.
+  const workbook = makeLargeWorkbook();
+  check(workbook.cells === 200000, "the synthetic workbook has 200,000 cells", String(workbook.cells));
+  fixture.state.book = workbook.book;
+  fixture.state.valuePad = 160; // forces the wide tile past the 1 MiB byte budget
+  const wide = makeGrid(fixture, "s-wide", 0);
+  wide.requestRange();
+  await settle();
+  const warmCells = wide.cells.size;
+  check(warmCells > 0 && warmCells <= D.CELL_CACHE_MAX_ENTRIES, "the wide grid starts from one bounded viewport", String(warmCells));
+  wide.viewportHeight = 2160; // 4K / zoomed-out CSS viewport
+  wide.viewportWidth = 3840;
+  const wideRows = wide.visibleRowRange();
+  const wideCols = wide.visibleColRange();
+  const wideTile = (wideRows.end - wideRows.start) * (wideCols.end - wideCols.start);
+  check(wideTile > D.CELL_CACHE_MAX_ENTRIES,
+    "the wide viewport tile exceeds the count budget", wideTile + " cells");
+  wide.requestRange();
+  await settle();
+  check(wide.cells.size === wideTile,
+    "the live tile replaces the older viewport and is kept whole",
+    wide.cells.size + " of " + wideTile);
+  check(wide.cells.bytes > D.CELL_CACHE_MAX_BYTES,
+    "the wide tile also exceeds the byte budget", wide.cells.bytes + " bytes");
+  const wideFirst = wideRows.start + "," + wideCols.start;
+  const wideLast = (wideRows.end - 1) + "," + (wideCols.end - 1);
+  check(wide.cells.has(wideFirst) && wide.cells.has(wideLast),
+    "first and last visible cells of the wide tile are readable by render");
+  check(wide.cells.get(wideFirst).value === workbook.book[wideFirst].value + "x".repeat(160),
+    "the wide tile carries the synthetic workbook value");
+  fixture.state.valuePad = 0;
+  fixture.state.book = null;
+
+  wide.viewportHeight = 240;
+  wide.viewportWidth = 528;
+  wide.scrollTop = 24 * 50 * 100;
+  wide.requestRange();
+  await settle();
+  check(wide.cells.size <= D.CELL_CACHE_MAX_ENTRIES,
+    "the next normal tile evicts the oversized one back to the budget",
+    String(wide.cells.size));
+  console.log("METRIC wideTile=" + wideTile + " plateau=" + D.CELL_CACHE_MAX_ENTRIES +
+    " workbookCells=" + workbook.cells);
 
   console.log("");
   console.log("TOTAL: " + (passed + failed) + " | PASS: " + passed + " | FAIL: " + failed);

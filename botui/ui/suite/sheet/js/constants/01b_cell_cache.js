@@ -76,6 +76,22 @@
       return this;
     }
 
+    // One viewport reply is the live tile: its cells are inserted together and
+    // protected while the surplus is evicted. A tile that is itself larger than
+    // the budget (4K/zoomed-out viewport) is kept whole — the visible range is
+    // the floor, so a clean tile is never blanked by its own insertion.
+    applyServerBatch(entries) {
+      if (!entries || typeof entries !== "object") return this;
+      var keys = Object.keys(entries);
+      var live = new Set(keys);
+      for (var i = 0; i < keys.length; i++) {
+        this._store(keys[i], entries[keys[i]]);
+        this._pins.delete(keys[i]);
+      }
+      this._evict(live);
+      return this;
+    }
+
     loadClean(entries) {
       this.clear();
       if (entries && typeof entries === "object") {
@@ -107,12 +123,16 @@
       return true;
     }
 
-    _evict() {
+    _evict(protectedKeys) {
       while (this.size > this.maxEntries || this.bytes > this.maxBytes) {
         var victim = null;
         var keys = super.keys();
         for (var step = keys.next(); !step.done; step = keys.next()) {
-          if (!this._pins.has(step.value)) { victim = step.value; break; }
+          var key = step.value;
+          if (this._pins.has(key)) continue;
+          if (protectedKeys && protectedKeys.has(key)) continue;
+          victim = key;
+          break;
         }
         if (victim === null) break;
         this._remove(victim);
