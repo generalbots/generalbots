@@ -13,9 +13,14 @@
     return span;
   }
 
+  function ganttText(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  }
+
   function renderKanban() {
     const root = $("#plan-content");
     if (!root) return;
+    clearGanttFailure();
     root.innerHTML = "";
     const wrap = el("div", { class: "plan-kanban" });
     STATUSES.forEach(function (s) {
@@ -87,21 +92,80 @@
     return card;
   }
 
-  function renderGantt() {
-    const root = $("#plan-content");
-    if (!root) return;
-    root.innerHTML = "";
+  // #3992 — the day header used to pass `getDate()` (a number) to appendChild,
+  // which throws and left the panel blank because the root was cleared first.
+  // The timeline is built offscreen and swapped in only when it is complete;
+  // a failed build keeps the last working view and offers a retry.
+  function replaceContent(root, node) {
+    while (root.firstChild) root.removeChild(root.firstChild);
+    root.appendChild(node);
+  }
+
+  function weekdayLetter(day) {
+    if (typeof window.gbFormatDate === "function") {
+      try { return window.gbFormatDate(day, { weekday: "narrow" }); }
+      catch (e) { console.error("plan gantt weekday", e); }
+    }
+    return ["D", "S", "T", "Q", "Q", "S", "S"][day.getDay()];
+  }
+
+  function dayTitle(day) {
+    if (typeof window.gbFormatDate === "function") {
+      try { return window.gbFormatDate(day, { weekday: "long", day: "numeric", month: "long" }); }
+      catch (e) { console.error("plan gantt day label", e); }
+    }
+    return day.toDateString();
+  }
+
+  function clearGanttFailure() {
+    const status = document.getElementById("plan-gantt-status");
+    if (status && status.parentNode) status.parentNode.removeChild(status);
+  }
+
+  function showGanttFailure(root) {
+    if (!root.parentNode) return;
+    let status = document.getElementById("plan-gantt-status");
+    if (!status) {
+      status = el("section", {
+        class: "plan-gantt-status",
+        id: "plan-gantt-status",
+        role: "status",
+        "aria-live": "polite"
+      });
+      status.appendChild(el("span", { class: "plan-gantt-status-message" }));
+      status.appendChild(el("button", {
+        type: "button",
+        class: "plan-btn plan-btn-secondary",
+        onclick: function () { renderGantt(); }
+      }, ganttText("plan-gantt-retry", "Retry")));
+      root.parentNode.insertBefore(status, root);
+    }
+    const message = status.querySelector(".plan-gantt-status-message");
+    if (message) {
+      message.textContent = ganttText("plan-gantt-render-failed",
+        "The timeline could not be drawn. The previous view is still shown.");
+    }
+    const retry = status.querySelector("button");
+    if (retry) retry.textContent = ganttText("plan-gantt-retry", "Retry");
+  }
+
+  function buildGantt() {
     const tasks = Store.data.tasks.slice().sort(function (a, b) { return (a.start || 0) - (b.start || 0); });
-    if (!tasks.length) { root.appendChild(el("p", { class: "plan-empty" }, "Sem tarefas.")); return; }
+    if (!tasks.length) return el("p", { class: "plan-empty" }, "Sem tarefas.");
     const t0 = today();
     const { start: minS, totalDays } = timelineBounds(tasks, t0);
     const todayOffset = daysBetween(minS, t0);
     const dayW = 28;
     const headerH = 32;
-    const rowH = 36;
+    const rowH = 44;
     const leftW = 220;
 
-    const scroll = el("div", { class: "plan-gantt-scroll" });
+    const scroll = el("div", {
+      class: "plan-gantt-scroll",
+      role: "region",
+      tabindex: "0",
+      "aria-label": ganttText("plan-gantt-timeline", "Timeline")
+    });
     const totalW = leftW + totalDays * dayW;
     const wrap = el("div", { class: "plan-gantt-wrap", style: { width: totalW + "px" } });
 
@@ -111,12 +175,15 @@
       const d = new Date(addDays(minS, i));
       const isWeekend = d.getDay() === 0 || d.getDay() === 6;
       const isToday = i === todayOffset;
+      const label = dayTitle(d);
       header.appendChild(el("div", {
         class: "plan-gantt-day" + (isWeekend ? " weekend" : "") + (isToday ? " today" : ""),
-        style: { width: dayW + "px" }
+        style: { width: dayW + "px" },
+        title: label,
+        "aria-label": label
       }, [
-        el("span", { class: "plan-gantt-day-num" }, d.getDate()),
-        el("span", { class: "plan-gantt-day-name" }, ["D", "S", "T", "Q", "Q", "S", "S"][d.getDay()])
+        el("span", { class: "plan-gantt-day-num", "aria-hidden": "true" }, String(d.getDate())),
+        el("span", { class: "plan-gantt-day-name", "aria-hidden": "true" }, weekdayLetter(d))
       ]));
     }
     wrap.appendChild(header);
@@ -135,12 +202,23 @@
       row.appendChild(el("div", { class: "plan-gantt-label", style: { width: leftW + "px" } }, [
         el("div", { class: "plan-gantt-label-title" }, t.title),
         el("div", { class: "plan-gantt-label-meta" }, [
+          el("span", { class: "plan-gantt-label-dates" }, fmtDate(t.start) + " – " + fmtDate(t.end)),
           t.assignee ? el("span", null, t.assignee) : null,
           t.progress != null ? el("span", null, (t.progress || 0) + "%") : null
         ].filter(Boolean))
       ]));
+      const barLabel = ganttText("plan-gantt-bar-label",
+        "{task} · {start} to {end} · {status}", {
+          task: t.title,
+          start: fmtDate(t.start),
+          end: fmtDate(t.end),
+          status: st.label
+        });
       const bar = el("div", {
         class: "plan-gantt-bar",
+        role: "button",
+        tabindex: "0",
+        "aria-label": barLabel,
         style: {
           left: (leftW + sOff * dayW + 2) + "px",
           width: (len * dayW - 4) + "px",
@@ -153,18 +231,46 @@
         el("div", { class: "plan-gantt-bar-progress", style: { width: (t.progress || 0) + "%" } }),
         el("span", { class: "plan-gantt-bar-title" }, t.title)
       ]);
-      bar.addEventListener("click", function () { openTaskEditor(t); });
+      bar.addEventListener("click", function (e) { e.stopPropagation(); openTaskEditor(t); });
+      bar.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openTaskEditor(t);
+        }
+      });
+      // The whole 44 px row is the touch target; the bar keeps its own handler.
+      row.addEventListener("click", function (e) {
+        if (e.target && e.target.closest && e.target.closest(".plan-gantt-bar")) return;
+        openTaskEditor(t);
+      });
       row.appendChild(bar);
       wrap.appendChild(row);
     });
 
     scroll.appendChild(wrap);
-    root.appendChild(scroll);
+    return scroll;
+  }
+
+  function renderGantt() {
+    const root = $("#plan-content");
+    if (!root) return;
+    let view;
+    try {
+      view = buildGantt();
+    } catch (e) {
+      if (window.gbLogError) gbLogError(e, "renderGantt");
+      else console.error("renderGantt", e);
+      showGanttFailure(root);
+      return;
+    }
+    clearGanttFailure();
+    replaceContent(root, view);
   }
 
   function renderList() {
     const root = $("#plan-content");
     if (!root) return;
+    clearGanttFailure();
     root.innerHTML = "";
     const table = el("table", { class: "plan-list-table" }, [
       el("thead", null, el("tr", null, [

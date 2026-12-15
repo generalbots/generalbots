@@ -2113,3 +2113,14 @@ notes-groups-moved = Notiz nach {name} verschoben.
 notes-groups-failed = Die Gruppe konnte in diesem Browser nicht gespeichert werden.
 notes-groups-retry = Erneut versuchen
 notes-groups-move-note = Notiz in Gruppe verschieben: {title}
+
+# plan empty state (#3995)
+plan-empty-title = Noch keine Aufgaben
+plan-empty-body = Fügen Sie Ihre erste Aufgabe oder Beispielaufgaben hinzu, um das Board zu erkunden.
+plan-empty-new-task = Neue Aufgabe
+plan-empty-sample = Beispielaufgaben hinzufügen
+plan-empty-unreadable-title = Dieser Plan konnte nicht gelesen werden
+plan-empty-unreadable-body = Der auf diesem Gerät gespeicherte Plan konnte nicht gelesen werden. Es wurde nichts überschrieben.
+plan-empty-retry = Erneut versuchen
+plan-empty-reset = Neuen Plan starten
+plan-empty-reset-confirm = Neuen Plan starten? Der auf diesem Gerät gespeicherte Plan wird ersetzt.

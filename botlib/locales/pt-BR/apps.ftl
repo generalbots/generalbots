@@ -2114,3 +2114,14 @@ notes-groups-moved = Nota movida para {name}.
 notes-groups-failed = Não foi possível salvar o grupo neste navegador.
 notes-groups-retry = Tentar novamente
 notes-groups-move-note = Mover nota para o grupo: {title}
+
+# plan empty state (#3995)
+plan-empty-title = Ainda não há tarefas
+plan-empty-body = Adicione sua primeira tarefa ou tarefas de exemplo para explorar o quadro.
+plan-empty-new-task = Nova tarefa
+plan-empty-sample = Adicionar tarefas de exemplo
+plan-empty-unreadable-title = Não foi possível ler este plano
+plan-empty-unreadable-body = Não foi possível ler o plano salvo neste dispositivo. Nada foi substituído.
+plan-empty-retry = Tentar novamente
+plan-empty-reset = Começar um novo plano
+plan-empty-reset-confirm = Começar um novo plano? O plano salvo neste dispositivo será substituído.

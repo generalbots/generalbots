@@ -2116,3 +2116,14 @@ notes-groups-moved = Note moved to {name}.
 notes-groups-failed = Could not save the group in this browser.
 notes-groups-retry = Retry
 notes-groups-move-note = Move note to group: {title}
+
+# plan empty state (#3995)
+plan-empty-title = No tasks yet
+plan-empty-body = Add your first task, or add sample work to explore the board.
+plan-empty-new-task = New task
+plan-empty-sample = Add sample tasks
+plan-empty-unreadable-title = Couldn't read this plan
+plan-empty-unreadable-body = The saved plan on this device couldn't be read. Nothing was overwritten.
+plan-empty-retry = Try again
+plan-empty-reset = Start a new plan
+plan-empty-reset-confirm = Start a new plan? The saved plan on this device will be replaced.

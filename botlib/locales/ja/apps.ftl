@@ -2113,3 +2113,14 @@ notes-groups-moved = メモを {name} に移動しました。
 notes-groups-failed = このブラウザにグループを保存できませんでした。
 notes-groups-retry = 再試行
 notes-groups-move-note = メモをグループへ移動: {title}
+
+# plan empty state (#3995)
+plan-empty-title = タスクはまだありません
+plan-empty-body = 最初のタスクを追加するか、サンプルタスクでボードを試してください。
+plan-empty-new-task = 新しいタスク
+plan-empty-sample = サンプルタスクを追加
+plan-empty-unreadable-title = このプランを読み込めませんでした
+plan-empty-unreadable-body = このデバイスに保存されたプランを読み込めませんでした。上書きは行われていません。
+plan-empty-retry = 再試行
+plan-empty-reset = 新しいプランを開始
+plan-empty-reset-confirm = 新しいプランを開始しますか？このデバイスに保存されたプランは置き換えられます。

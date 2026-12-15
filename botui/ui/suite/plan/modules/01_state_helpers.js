@@ -63,9 +63,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
       else if (k.startsWith("on") && typeof attrs[k] === "function") n.addEventListener(k.slice(2), attrs[k]);
       else n.setAttribute(k, attrs[k]);
     }
-    if (children) {
+    if (children != null) {
       const list = Array.isArray(children) ? children : [children];
-      list.forEach(function (c) { if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+      // #3992 — a calendar number (and 0 in particular) is not a Node; text
+      // children become text nodes and real Nodes are appended untouched.
+      list.forEach(function (c) {
+        if (c == null) return;
+        const isNode = typeof c === "object" && typeof c.nodeType === "number";
+        n.appendChild(isNode ? c : document.createTextNode(String(c)));
+      });
     }
     return n;
   }
@@ -78,14 +84,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
 
   function today() { return startOfDay(Date.now()); }
 
+  // Day offsets are calendar days, never 86 400 000 ms: a local day lasts 23
+  // or 25 hours across a daylight-saving transition, so adding milliseconds
+  // can leave a due date on the start day.
   function addDays(timestamp, count) {
     const date = new Date(timestamp);
     date.setDate(date.getDate() + count);
     return date.getTime();
   }
 
-  // Convert local civil dates to UTC day numbers before subtraction. Local
-  // days can last 23 or 25 hours, and saved timestamps may be at noon.
+  // Compare local civil dates as UTC day numbers before subtracting. Saved
+  // timestamps may sit at noon, and local days are not always 24 hours long.
   function dayNumber(timestamp) {
     const date = new Date(timestamp);
     const civil = new Date(0);
@@ -109,39 +118,55 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
   function blankPlan() {
-    return { id: DEFAULT_PLAN_ID, title: "", tasks: [], members: [], createdAt: Date.now() };
+    return { id: DEFAULT_PLAN_ID, title: "Meu Plano", tasks: [], members: [], createdAt: Date.now() };
   }
 
   const Store = {
     data: blankPlan(),
     loadState: "loading",
-    unreadableJson: null,
+    firstUse: false,
     listeners: [],
     load: function () {
-      this.unreadableJson = null;
+      this.loadState = "loading";
+      this.firstUse = false;
+      this.data = blankPlan();
+      let raw = null;
       try {
-        const raw = localStorage.getItem(storageKey());
-        if (raw === null) {
-          this.data = blankPlan();
-        } else {
-          this.unreadableJson = raw;
-          const data = JSON.parse(raw);
-          if (!data || !Array.isArray(data.tasks)) throw new Error("Invalid saved plan");
-          this.data = data;
-        }
-        this.unreadableJson = null;
-        this.loadState = "ready";
+        raw = localStorage.getItem(storageKey());
       } catch (error) {
-        this.loadState = "unreadable";
-        if (window.gbLogError) window.gbLogError(error, "plan.load");
+        this.markUnreadable(error);
+        return;
       }
+      if (raw === null || raw === undefined) {
+        this.loadState = "ready";
+        this.firstUse = true;
+        return;
+      }
+      let saved = null;
+      try {
+        saved = JSON.parse(raw);
+      } catch (error) {
+        this.markUnreadable(error);
+        return;
+      }
+      if (!saved || typeof saved !== "object" || !Array.isArray(saved.tasks)) {
+        this.markUnreadable(new Error("Invalid saved plan"));
+        return;
+      }
+      this.data = saved;
+      this.loadState = "ready";
+    },
+    markUnreadable: function (error) {
+      this.loadState = "unreadable";
+      if (window.gbLogError) window.gbLogError(error, "plan.load");
+      else console.error("plan.load", error);
     },
     save: function () {
       if (this.loadState === "unreadable") return;
       try { localStorage.setItem(storageKey(), JSON.stringify(this.data)); } catch (_) { window.gbLogError ? gbLogError(_, "save") : console.error("save", _); }
     },
     seed: function () {
-      if (this.loadState !== "ready" || this.data.tasks.length) return false;
+      if (this.loadState !== "ready" || !Array.isArray(this.data.tasks) || this.data.tasks.length) return false;
       const now = today();
       const date = (offset) => addDays(now, offset);
       this.data.tasks = [
@@ -153,8 +178,21 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
         { id: uid(), title: "Testes E2E", status: "todo", priority: "medium", start: date(10), end: date(18), progress: 0, assignee: "Bruno", tags: ["qa"], depends: [] },
         { id: uid(), title: "Deploy produção", status: "review", priority: "urgent", start: date(16), end: date(20), progress: 80, assignee: "Carla", tags: ["deploy"], depends: [] }
       ];
+      this.firstUse = false;
       this.notify();
       return true;
+    },
+    applySample: function () {
+      if (this.loadState !== "ready") return false;
+      if (!Array.isArray(this.data.tasks) || this.data.tasks.length) return false;
+      this.seed();
+      return true;
+    },
+    reset: function () {
+      this.data = blankPlan();
+      this.loadState = "ready";
+      this.firstUse = true;
+      this.notify();
     },
     subscribe: function (fn) { this.listeners.push(fn); return function () { this.listeners = this.listeners.filter(function (l) { return l !== fn; }); }.bind(this); },
     notify: function () { this.listeners.forEach(function (l) { l(this.data); }.bind(this)); this.save(); },

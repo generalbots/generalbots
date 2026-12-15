@@ -2116,3 +2116,14 @@ notes-groups-moved = 메모를 {name}(으)로 옮겼습니다.
 notes-groups-failed = 이 브라우저에 그룹을 저장하지 못했습니다.
 notes-groups-retry = 다시 시도
 notes-groups-move-note = 메모를 그룹으로 이동: {title}
+
+# plan empty state (#3995)
+plan-empty-title = 아직 작업이 없습니다
+plan-empty-body = 첫 작업을 추가하거나 샘플 작업으로 보드를 살펴보세요.
+plan-empty-new-task = 새 작업
+plan-empty-sample = 샘플 작업 추가
+plan-empty-unreadable-title = 이 계획을 읽을 수 없습니다
+plan-empty-unreadable-body = 이 기기에 저장된 계획을 읽을 수 없습니다. 아무것도 덮어쓰지 않았습니다.
+plan-empty-retry = 다시 시도
+plan-empty-reset = 새 계획 시작
+plan-empty-reset-confirm = 새 계획을 시작하시겠습니까? 이 기기에 저장된 계획이 대체됩니다.

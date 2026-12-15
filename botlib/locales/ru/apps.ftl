@@ -2116,3 +2116,14 @@ notes-groups-moved = Заметка перемещена в {name}.
 notes-groups-failed = Не удалось сохранить группу в этом браузере.
 notes-groups-retry = Повторить
 notes-groups-move-note = Переместить заметку в группу: {title}
+
+# plan empty state (#3995)
+plan-empty-title = Задач пока нет
+plan-empty-body = Добавьте первую задачу или примеры задач, чтобы изучить доску.
+plan-empty-new-task = Новая задача
+plan-empty-sample = Добавить примеры задач
+plan-empty-unreadable-title = Не удалось прочитать этот план
+plan-empty-unreadable-body = Не удалось прочитать сохранённый на этом устройстве план. Ничего не было заменено.
+plan-empty-retry = Повторить
+plan-empty-reset = Начать новый план
+plan-empty-reset-confirm = Начать новый план? Сохранённый на этом устройстве план будет заменён.

@@ -2113,3 +2113,14 @@ notes-groups-moved = Note déplacée vers {name}.
 notes-groups-failed = Impossible d'enregistrer le groupe dans ce navigateur.
 notes-groups-retry = Réessayer
 notes-groups-move-note = Déplacer la note vers le groupe : {title}
+
+# plan empty state (#3995)
+plan-empty-title = Aucune tâche pour le moment
+plan-empty-body = Ajoutez votre première tâche ou des tâches d'exemple pour explorer le tableau.
+plan-empty-new-task = Nouvelle tâche
+plan-empty-sample = Ajouter des tâches d'exemple
+plan-empty-unreadable-title = Impossible de lire ce plan
+plan-empty-unreadable-body = Le plan enregistré sur cet appareil n'a pas pu être lu. Rien n'a été remplacé.
+plan-empty-retry = Réessayer
+plan-empty-reset = Commencer un nouveau plan
+plan-empty-reset-confirm = Commencer un nouveau plan ? Le plan enregistré sur cet appareil sera remplacé.
