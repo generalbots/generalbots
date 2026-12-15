@@ -635,6 +635,7 @@ ann-day-label = 日
 ann-month-label = 月
 ann-max-runtime = 最长运行时间
 ann-next-runs = 接下来 3 次运行
+ann-next-runs-tz = 时区：{ $tz }
 ann-runtime-5 = 5 分钟
 ann-runtime-15 = 15 分钟
 ann-runtime-30 = 30 分钟

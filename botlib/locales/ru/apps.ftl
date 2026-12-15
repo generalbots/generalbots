@@ -635,6 +635,7 @@ ann-day-label = День
 ann-month-label = Месяц
 ann-max-runtime = Максимальное время
 ann-next-runs = Следующие 3 запуска
+ann-next-runs-tz = Часовой пояс: { $tz }
 ann-runtime-5 = 5 минут
 ann-runtime-15 = 15 минут
 ann-runtime-30 = 30 минут

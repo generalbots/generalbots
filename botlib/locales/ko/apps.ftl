@@ -635,6 +635,7 @@ ann-day-label = 일
 ann-month-label = 월
 ann-max-runtime = 최대 실행 시간
 ann-next-runs = 다음 3회 실행
+ann-next-runs-tz = 시간대: { $tz }
 ann-runtime-5 = 5분
 ann-runtime-15 = 15분
 ann-runtime-30 = 30분

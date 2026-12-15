@@ -633,6 +633,7 @@ ann-day-label = Día
 ann-month-label = Mes
 ann-max-runtime = Duración máxima
 ann-next-runs = Próximas 3 ejecuciones
+ann-next-runs-tz = Zona horaria: { $tz }
 ann-runtime-5 = 5 minutos
 ann-runtime-15 = 15 minutos
 ann-runtime-30 = 30 minutos

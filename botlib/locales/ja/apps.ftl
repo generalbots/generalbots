@@ -635,6 +635,7 @@ ann-day-label = 日
 ann-month-label = 月
 ann-max-runtime = 最大実行時間
 ann-next-runs = 次回3回の実行
+ann-next-runs-tz = タイムゾーン: { $tz }
 ann-runtime-5 = 5分
 ann-runtime-15 = 15分
 ann-runtime-30 = 30分

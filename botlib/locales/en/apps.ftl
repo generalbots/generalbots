@@ -635,6 +635,7 @@ ann-day-label = Day
 ann-month-label = Month
 ann-max-runtime = Max runtime
 ann-next-runs = Next 3 runs
+ann-next-runs-tz = Timezone: { $tz }
 ann-runtime-5 = 5 minutes
 ann-runtime-15 = 15 minutes
 ann-runtime-30 = 30 minutes

@@ -310,34 +310,54 @@ function autoSyncCron() {
 let autoPreviewTimer = null;
 let autoPreviewSeq = 0;
 
+function invalidateCronPreview() {
+    if (autoPreviewTimer !== null) clearTimeout(autoPreviewTimer);
+    autoPreviewTimer = null;
+    autoPreviewSeq += 1;
+    return autoPreviewSeq;
+}
+
+function autoTimezoneLabel(timezone) {
+    return autoT("ann-next-runs-tz", "Timezone: {tz}", { tz: timezone || "UTC" });
+}
+
 function updateCronPreview() {
     const preset = document.getElementById("auto-f-preset").value;
     const cron = autoBuildCron();
     const preview = document.getElementById("auto-cron-preview");
     const error = document.getElementById("auto-cron-error");
     const next = document.getElementById("auto-next-runs");
+    const tzLabel = document.getElementById("auto-next-runs-tz");
+    const tzSelect = document.getElementById("auto-f-tz");
+    const timezone = (tzSelect && tzSelect.value) || "UTC";
+    const draftKey = AutoState.editingId || "new";
     const message = autoValidationMessage(preset, cron);
+    const seq = invalidateCronPreview();
     const save = document.getElementById("auto-save");
     if (save) save.disabled = Boolean(message) || !document.getElementById("auto-f-title").value.trim() || !document.getElementById("auto-f-goal").value.trim();
     if (message) {
         preview.textContent = "";
         error.textContent = message;
         if (next) next.innerHTML = "";
+        if (tzLabel) tzLabel.textContent = "";
         return;
     }
     error.textContent = "";
     preview.textContent = autoDescribeCron(cron);
-    clearTimeout(autoPreviewTimer);
-    const seq = ++autoPreviewSeq;
+    if (tzLabel) tzLabel.textContent = autoTimezoneLabel(timezone);
     autoPreviewTimer = setTimeout(function () {
-        const timezone = document.getElementById("auto-f-tz").value || "UTC";
+        autoPreviewTimer = null;
+        if (seq !== autoPreviewSeq || (AutoState.editingId || "new") !== draftKey) return;
+        if (autoBuildCron() !== cron) return;
         autoApi("/api/automations/preview", {
             method: "POST",
             body: JSON.stringify({ cron_expr: cron, count: 3 }),
         }).then(function (data) {
-            if (seq !== autoPreviewSeq || !next) return;
+            if (seq !== autoPreviewSeq || (AutoState.editingId || "new") !== draftKey || !next) return;
             next.innerHTML = "";
-            (data.next_runs || []).forEach(function (iso) {
+            if (tzLabel) tzLabel.textContent = autoTimezoneLabel(timezone);
+            const runs = data && Array.isArray(data.next_runs) ? data.next_runs : [];
+            runs.forEach(function (iso) {
                 const item = document.createElement("li");
                 try {
                     item.textContent = new Intl.DateTimeFormat(undefined, {
@@ -349,7 +369,7 @@ function updateCronPreview() {
                 next.appendChild(item);
             });
         }).catch(function (err) {
-            if (seq !== autoPreviewSeq || !error) return;
+            if (seq !== autoPreviewSeq || (AutoState.editingId || "new") !== draftKey || !error) return;
             error.textContent = err.message || autoT("ann-preview-failed", "Could not preview the schedule.");
         });
     }, 250);
@@ -373,10 +393,13 @@ function openScheduleModal(scheduleId) {
     const modal = document.getElementById("auto-modal");
     const form = document.getElementById("auto-form");
     if (!modal || !form) return;
+    invalidateCronPreview();
     form.reset();
     document.getElementById("auto-cron-preview").textContent = "";
     document.getElementById("auto-cron-error").textContent = "";
     document.getElementById("auto-next-runs").innerHTML = "";
+    const nextRunsTz = document.getElementById("auto-next-runs-tz");
+    if (nextRunsTz) nextRunsTz.textContent = "";
     const schedule = scheduleId ? AutoState.schedules.find(s => s.id === scheduleId) : null;
     const presetSelect = document.getElementById("auto-f-preset");
     if (schedule) {
@@ -423,6 +446,15 @@ function openScheduleModal(scheduleId) {
 }
 
 function closeScheduleModal() {
+    invalidateCronPreview();
+    const preview = document.getElementById("auto-cron-preview");
+    if (preview) preview.textContent = "";
+    const error = document.getElementById("auto-cron-error");
+    if (error) error.textContent = "";
+    const next = document.getElementById("auto-next-runs");
+    if (next) next.innerHTML = "";
+    const nextRunsTz = document.getElementById("auto-next-runs-tz");
+    if (nextRunsTz) nextRunsTz.textContent = "";
     const modal = document.getElementById("auto-modal");
     if (modal) modal.classList.remove("open");
     AutoState.editingId = null;

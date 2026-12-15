@@ -635,6 +635,7 @@ ann-day-label = Jour
 ann-month-label = Mois
 ann-max-runtime = Durée maximale
 ann-next-runs = 3 prochaines exécutions
+ann-next-runs-tz = Fuseau horaire : { $tz }
 ann-runtime-5 = 5 minutes
 ann-runtime-15 = 15 minutes
 ann-runtime-30 = 30 minutes
