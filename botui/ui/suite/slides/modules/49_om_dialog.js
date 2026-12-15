@@ -63,10 +63,20 @@
     var foot = el("div", "sl-om-dialog-foot");
     box.appendChild(body); box.appendChild(foot);
     overlay.appendChild(box);
-    (document.body || document.documentElement).appendChild(overlay);
+    var layer = window.GBSlidesDialogLayer;
+    var closed = false;
+    var entry = null;
+    var pendingResult = false;
+    var config = { onClose: null };
 
     function onKey(event) {
-      if (event.key === "Escape") { event.preventDefault(); dismiss(false); return; }
+      if (closed) return;
+      if (event.key === "Escape") {
+        /* #3884 — the dialog layer closes only the topmost dialog and traps
+           the key before the shell exits fullscreen. */
+        if (entry) return;
+        event.preventDefault(); dismiss(false); return;
+      }
       if (event.key !== "Tab") return;
       var list = focusables(box);
       if (!list.length) return;
@@ -75,12 +85,32 @@
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
     function dismiss(result) {
+      if (closed) return false;
+      pendingResult = result;
+      if (entry) {
+        entry.close("dismiss");
+        return true;
+      }
+      closed = true;
       document.removeEventListener("keydown", onKey, true);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
       if (previous && typeof previous.focus === "function") previous.focus();
       if (typeof config.onClose === "function") config.onClose(result);
+      return true;
     }
-    var config = { onClose: null };
+    if (layer && typeof layer.open === "function") {
+      entry = layer.open({
+        overlay: overlay,
+        dialog: box,
+        onClose: function () {
+          closed = true;
+          document.removeEventListener("keydown", onKey, true);
+          if (typeof config.onClose === "function") config.onClose(pendingResult);
+        }
+      });
+    } else {
+      (document.body || document.documentElement).appendChild(overlay);
+    }
     document.addEventListener("keydown", onKey, true);
     var first = focusables(box)[0];
     if (first && typeof first.focus === "function") first.focus();

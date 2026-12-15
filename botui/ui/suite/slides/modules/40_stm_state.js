@@ -159,6 +159,7 @@
     dialog.appendChild(footer);
 
     var closed = false;
+    var entry = null;
     var api = {
       root: dialog,
       body: body,
@@ -181,6 +182,10 @@
       },
       close: function () {
         if (closed) return;
+        if (entry) {
+          entry.close("dismiss");
+          return;
+        }
         closed = true;
         document.removeEventListener("keydown", onKeyDown, true);
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -191,6 +196,9 @@
     function onKeyDown(event) {
       if (closed) return;
       if (event.key === "Escape") {
+        /* #3884 — the dialog layer closes the topmost dialog, never a lower
+           one, and traps the key before the shell exits fullscreen. */
+        if (entry) return;
         event.preventDefault();
         event.stopPropagation();
         api.close();
@@ -208,7 +216,19 @@
     }
 
     overlay.appendChild(dialog);
-    document.body.appendChild(overlay);
+    var layer = window.GBSlidesDialogLayer;
+    if (layer && typeof layer.open === "function") {
+      entry = layer.open({
+        overlay: overlay,
+        dialog: dialog,
+        onClose: function () {
+          closed = true;
+          document.removeEventListener("keydown", onKeyDown, true);
+        }
+      });
+    } else {
+      document.body.appendChild(overlay);
+    }
     document.addEventListener("keydown", onKeyDown, true);
     if (options.onBuild) options.onBuild(api);
     var initial = focusables(dialog);
