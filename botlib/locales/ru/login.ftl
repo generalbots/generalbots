@@ -19,6 +19,7 @@ login-auth-progress = Подписываюсь, пожалуйста, подож
 login-error-failed = Проверьте свои документы.
 login-error-no-token = Логину удалось, но не было возвращено сессионного символа.
 login-error-network = Ошибка сети:{error}
+login-error-timeout = Время запроса на вход истекло. Повторите попытку.
 signup-document-title = Создать счет — общее облако ботов
 signup-title = Создать счет
 signup-subtitle = Начинайте управлять своим "Главным Облаком"

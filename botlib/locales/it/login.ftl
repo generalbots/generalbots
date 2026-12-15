@@ -19,6 +19,7 @@ login-auth-progress = Firmare, per favore aspetta...
 login-error-failed = Accesso non riuscito. Controllare le credenziali.
 login-error-no-token = Il login è riuscito ma non è stato restituito alcun token di sessione.
 login-error-network = Errore di rete: {error}
+login-error-timeout = La richiesta di accesso è scaduta. Riprova.
 signup-document-title = Crea account — General Bots Cloud
 signup-title = Crea account
 signup-subtitle = Inizia a gestire il tuo General Bots Cloud
