@@ -2,7 +2,7 @@
     "use strict";
     var M = D.__code = D.__code || {};
     var D = window.VibeDialogs;
-    M.state = { files: [], current: null, savedContent: null, dirty: false, expandedFolders: {} };
+    M.state = { files: [], current: null, loadedPath: null, loading: false, savedContent: null, dirty: false, expandedFolders: {} };
     M.monacoInstance = null;
     M.monacoLang = "plaintext";
     M.textarea = null;

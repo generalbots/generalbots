@@ -343,6 +343,13 @@
             if (C.updateSelectionToolbar) C.updateSelectionToolbar();
             if (C.renderLayers) C.renderLayers();
         },
+        replaceCanvasElements: function (arr) {
+            C.elements = Array.isArray(arr) ? arr : [];
+            if (C.ensureElementLayers) C.ensureElementLayers();
+            C.redraw();
+            if (C.updateSelectionToolbar) C.updateSelectionToolbar();
+            if (C.renderLayers) C.renderLayers();
+        },
         appendCanvasElements: function (arr) {
             if (Array.isArray(arr)) arr.forEach(function (el) { C.elements.push(el); });
             if (C.ensureElementLayers) C.ensureElementLayers();

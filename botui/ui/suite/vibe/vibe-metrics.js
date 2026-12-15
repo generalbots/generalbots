@@ -2,6 +2,7 @@
 
 window.VibeMetrics = window.VibeMetrics || {
     pollTimer: null,
+    instance: 0,
 
     init: function () {
         const close = document.getElementById("vibeMetricsClose");
@@ -13,12 +14,16 @@ window.VibeMetrics = window.VibeMetrics || {
         if (!panel) return;
         if (window.VibeGraph) VibeGraph.togglePanel(false);
         panel.style.display = "flex";
+        const instance = ++this.instance;
         this.refresh();
         if (this.pollTimer) clearInterval(this.pollTimer);
-        this.pollTimer = setInterval(() => this.refresh(), 15000);
+        this.pollTimer = setInterval(() => {
+            if (instance === this.instance) this.refresh();
+        }, 15000);
     },
 
     close: function () {
+        this.instance += 1;
         const panel = document.getElementById("vibeMetricsPanel");
         if (panel) panel.style.display = "none";
         if (this.pollTimer) {
@@ -28,11 +33,13 @@ window.VibeMetrics = window.VibeMetrics || {
     },
 
     refresh: function () {
+        const instance = this.instance;
         const body = document.getElementById("vibeMetricsBody");
         if (!body) return;
         vibeAuthFetch("/api/vibe/metrics")
             .then((r) => r.json())
             .then((data) => {
+                if (instance !== this.instance) return;
                 const m = data && data.metrics ? data.metrics : null;
                 if (!m) {
                     body.innerHTML =
@@ -42,6 +49,7 @@ window.VibeMetrics = window.VibeMetrics || {
                 body.innerHTML = this.render(m);
             })
             .catch((e) => {
+                if (instance !== this.instance) return;
                 body.innerHTML =
                     '<div class="vibe-empty" style="padding: 20px;">Failed to load metrics: ' +
                     this.esc(e.message || e) +

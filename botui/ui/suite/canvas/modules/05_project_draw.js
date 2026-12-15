@@ -69,17 +69,20 @@
                 if (app) app.connectors = Array.isArray(parsed.connectors) ? parsed.connectors : [];
 
                 var items = Array.isArray(parsed.elements) ? parsed.elements : [];
-                if (!items.length) return;
-                if (app && typeof app.appendCanvasElements === "function") {
-                    app.appendCanvasElements(items.map(toProjectElement).filter(Boolean));
+                if (app && typeof app.replaceCanvasElements === "function") {
+                    app.replaceCanvasElements(items.map(toProjectElement).filter(Boolean));
+                } else if (app && typeof app.setCanvasElements === "function") {
+                    app.setCanvasElements(items.map(toProjectElement).filter(Boolean));
                 }
             })
             .catch(function () {   });
     }
 
-    document.addEventListener('gb:vibe-app-refresh', function () {
-        var app = window._canvasApp;
-        if (app && typeof app.clearCanvas === 'function') app.clearCanvas();
+    document.addEventListener('gb:vibe-app-refresh', function (event) {
+        var detail = event && event.detail ? event.detail : {};
+        var pid = currentProjectId();
+        var refreshProject = detail.project || detail.project_id || detail.projectId || "";
+        if (refreshProject && String(refreshProject) !== String(pid)) return;
         loadProjectDraw();
     });
 

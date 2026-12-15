@@ -3,7 +3,7 @@
     var M = D.__code;
     var D = window.VibeDialogs;
     document.addEventListener("gb:vibe-project", function () {
-        M.state = { files: [], current: null, savedContent: null, dirty: false, expandedFolders: {} };
+        M.state = { files: [], current: null, loadedPath: null, loading: false, savedContent: null, dirty: false, expandedFolders: {} };
         M.loadFiles();
     });
 
@@ -34,7 +34,7 @@
             if (M.isDirty()) {
                 M.confirmDiscard(function () { });
             }
-            M.state = { files: [], current: null, savedContent: null, dirty: false, expandedFolders: {} };
+        M.state = { files: [], current: null, loadedPath: null, loading: false, savedContent: null, dirty: false, expandedFolders: {} };
             if (M.monacoInstance) {
                 try { M.monacoInstance.dispose(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "teardown") : console.error("teardown", ignore); }
                 M.monacoInstance = null;
