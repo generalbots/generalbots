@@ -143,11 +143,25 @@
             return params;
         }
 
+        function includesText(value, query) {
+            return String(value || "").toLowerCase().includes(String(query || "").trim().toLowerCase());
+        }
+
         function applyFilters(list) {
             const f = state.filters;
             return list.filter((c) => {
-                if (f.company && !(c.company || "").toLowerCase().includes(f.company.toLowerCase())) return false;
-                if (f.title && !(c.title || "").toLowerCase().includes(f.title.toLowerCase())) return false;
+                // #4082 — the type-ahead filters the loaded directory locally,
+                // so two people who share a mailbox can be found by surname
+                // without another request.
+                if (f.name) {
+                    const haystack = [c.firstName, c.lastName, c.email, c.company, c.title, c.jobTitle]
+                        .map((value) => String(value || ""))
+                        .join(" ");
+                    if (!includesText(haystack, f.name)) return false;
+                }
+                if (f.email && !includesText(c.email, f.email)) return false;
+                if (f.company && !includesText(c.company, f.company)) return false;
+                if (f.title && !includesText(c.title, f.title)) return false;
                 if (f.source && c.source !== f.source) return false;
                 if (f.tags) {
                     const wanted = f.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
