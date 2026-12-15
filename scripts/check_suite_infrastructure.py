@@ -11,7 +11,7 @@ from check_app_transport import ROOT, REGISTRY, load
 
 SUITE = ROOT / "botui/ui/suite"
 SERVER = ROOT / "botserver/src/apps/registry"
-REFERENCE_APPS = ("docs", "xrm", "vibe", "slides", "calendar")
+REFERENCE_APPS = ("docs", "xrm", "vibe", "slides", "calendar", "sheet", "mail")
 AUTH_STORAGE = re.compile(
     r"""(?:localStorage|sessionStorage)\s*\.\s*getItem\s*\(\s*['"]"""
     r"""(?:gb-access-token|gb-ws-token|management_token|token|id_token|gb_token)['"]"""

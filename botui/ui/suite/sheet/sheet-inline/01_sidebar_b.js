@@ -100,9 +100,11 @@ async function saveSheet(arg) {
 }
 function GBSheetRefreshNamedRanges(sheetId) {
     var ctx = _sheetCtx();
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+        headers = security.buildAuthHeaders(headers);
+    }
     fetch("/suite/sheet/fragments/named-ranges", {
         method: "POST",
         headers: headers,
@@ -143,9 +145,11 @@ function GBSheetApplyNamedRange(ctx, sheetId, name) {
         return;
     }
     var inst = ctx.inst || (window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance ? window.SheetDefaults.getActiveSheetInstance() : null);
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+        headers = security.buildAuthHeaders(headers);
+    }
     fetch("/api/sheet/named-range", {
         method: "POST",
         headers: headers,

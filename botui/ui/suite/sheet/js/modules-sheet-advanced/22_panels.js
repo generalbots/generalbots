@@ -3,25 +3,11 @@
 (function () {
   var CELL_LIMIT = 200;
 
-  function accessToken() {
-    try {
-      if (typeof window.getGBAccessToken === "function") {
-        var token = window.getGBAccessToken();
-        if (token) return token;
-      }
-    } catch (_) { window.gbLogError ? gbLogError(_, "accessToken") : console.error("accessToken", _); }
-    return (
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      ""
-    );
-  }
-
   function authHeaders(extra) {
-    var headers = extra || {};
-    var token = accessToken();
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    var headers = Object.assign({}, extra || {});
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function liveSheetId() {

@@ -222,14 +222,9 @@
 
   function requestHeaders() {
     var headers = { "Content-Type": "application/json" };
-    try {
-      var token = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
-      if (!token) token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-      if (token) headers.Authorization = "Bearer " + token;
-    } catch (_) {
-      if (window.gbLogError) window.gbLogError(_, "sheet panel token");
-    }
-    return headers;
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function openPanel(panel, arg) {
