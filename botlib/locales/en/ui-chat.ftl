@@ -177,6 +177,7 @@ projector-code-info = code.rs
 chat-projector-rotate = Rotate
 
 # Chat header / app chrome (#2542)
+chat-conversation-active = Active conversation: { $title }
 chat-conversation-clear = Clear context
 chat-conversation-cleared = Conversation context cleared
 chat-conversation-copy-link = Copy link

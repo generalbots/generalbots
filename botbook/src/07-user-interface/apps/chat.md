@@ -329,13 +329,33 @@ message in the same conversation, and **Remove quote** removes the chip without
 clearing what the person typed. Nothing is sent automatically
 (`chat/chat-ask-about.js`, `chat/chat-ask-drafts.js`). Drafts and the visible
 scroll anchor are stored per conversation, so switching threads and returning
-restores both.
+restores both. Switching while the 200 ms save debounce is still pending saves
+the departing text first and cancels that timer, so only a conversation the
+person actually edited loses its draft. Text typed while the destination is
+still loading is kept, and the composer keeps focus and announces the
+conversation it now belongs to.
 
 Cross-app handoffs arrive through the shared `js/entity-chat.js` draft. A
 speaker-notes handoff from Slides keeps the notes as a separate, removable
 composer block bound to the deck and slide that produced them; notes from a
 different slide are never shown as the active one, and an empty retrieval
 creates no draft.
+
+### Inline suggestions across app surfaces
+
+The title-bar Chat menu in any suite app offers a short suggestion chip, an
+uncommitted continuation and a structured preview through one shared
+controller (`js/inline-suggestions.js`). It asks at most one question per
+focused surface: activating another app, retrying or closing cancels the
+previous work. Input is capped at 240 characters, output at 180, and a single
+per-user budget with error backoff stops runaway requests. Nothing starts on
+launch, selection changes, hover or focus, and a hidden tab starts no request.
+Choosing a phrase only fills the editable question; **Dismiss**, **Retry**,
+**Turn off suggestions** and **Undo** are always next to the suggestions.
+Turning suggestions off is one preference for every app, and a missing model
+or provider falls back to the local catalog with Open Chat and manual entry
+still available. Model text is treated as plain text, never markup or an
+executable action.
 
 ### Markdown Support
 

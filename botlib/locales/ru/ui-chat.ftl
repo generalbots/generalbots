@@ -177,6 +177,7 @@ projector-code-info = коды
 chat-projector-rotate = Повернуть
 
 # Chat header / app chrome (#2542)
+chat-conversation-active = Активный разговор: { $title }
 chat-conversation-clear = Четкий контекст
 chat-conversation-cleared = Разминирование контекста обсуждения
 chat-conversation-copy-link = Копировать ссылку
