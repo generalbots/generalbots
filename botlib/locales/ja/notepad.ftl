@@ -8,6 +8,22 @@ notepad-placeholder = ローカル保存のシンプルなメモ…
 notepad-title = メモ帳
 notepad-retry = 再試行
 notepad-new = 新規
+notepad-recovery-title = 最近削除した項目
+notepad-recovery-retention = 30日間、最大50件をローカルに保存します。
+notepad-recovery-empty = 最近削除したノートはありません。
+notepad-recovery-deleted = 削除日時
+notepad-recovery-expires = 有効期限
+notepad-recovery-restore = 復元
+notepad-recovery-delete-forever = 完全に削除
+notepad-recovery-delete-confirm = このノートを完全に削除しますか？
+notepad-recovery-undo = 削除を元に戻す
+notepad-recovery-restored = ノートを復元しました。
+notepad-recovery-restored-copy = 元の名前が使用中のため、コピーとして復元しました。
+notepad-recovery-restored-suffix =  (復元)
+notepad-recovery-purged = ノートを完全に削除しました。
+notepad-recovery-missing = この復元項目は期限切れです。
+notepad-recovery-save-failed = ノートを復元できませんでした。もう一度お試しください。
+notepad-recovery-full = 最近削除した項目が満杯です。別のノートを削除する前に項目を完全に削除してください。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

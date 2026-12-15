@@ -8,6 +8,22 @@ notepad-placeholder = Einfache Notizen, lokal gespeichert…
 notepad-title = Notizblock
 notepad-retry = Erneut versuchen
 notepad-new = Neu
+notepad-recovery-title = Zuletzt gelöscht
+notepad-recovery-retention = 30 Tage lokal gespeichert, bis zu 50 Notizen.
+notepad-recovery-empty = Keine kürzlich gelöschten Notizen.
+notepad-recovery-deleted = Gelöscht
+notepad-recovery-expires = Läuft ab
+notepad-recovery-restore = Wiederherstellen
+notepad-recovery-delete-forever = Endgültig löschen
+notepad-recovery-delete-confirm = Diese Notiz endgültig löschen?
+notepad-recovery-undo = Löschen rückgängig
+notepad-recovery-restored = Notiz wiederhergestellt.
+notepad-recovery-restored-copy = Der ursprüngliche Name war bereits belegt; die Notiz wurde als Kopie wiederhergestellt.
+notepad-recovery-restored-suffix =  (wiederhergestellt)
+notepad-recovery-purged = Notiz endgültig gelöscht.
+notepad-recovery-missing = Dieses Wiederherstellungselement ist abgelaufen.
+notepad-recovery-save-failed = Die Notiz konnte nicht wiederhergestellt werden. Versuchen Sie es erneut.
+notepad-recovery-full = Zuletzt gelöschte Notizen sind voll. Löschen Sie ein Element endgültig, bevor Sie eine weitere Notiz löschen.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

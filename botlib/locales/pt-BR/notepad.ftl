@@ -8,6 +8,22 @@ notepad-placeholder = Notas simples, salvas localmente…
 notepad-title = Bloco de notas
 notepad-retry = Tentar novamente
 notepad-new = Novo
+notepad-recovery-title = Excluídas recentemente
+notepad-recovery-retention = Armazenadas localmente por 30 dias, até 50 notas.
+notepad-recovery-empty = Nenhuma nota excluída recentemente.
+notepad-recovery-deleted = Excluída em
+notepad-recovery-expires = Expira em
+notepad-recovery-restore = Restaurar
+notepad-recovery-delete-forever = Excluir permanentemente
+notepad-recovery-delete-confirm = Excluir esta nota permanentemente?
+notepad-recovery-undo = Desfazer exclusão
+notepad-recovery-restored = Nota restaurada.
+notepad-recovery-restored-copy = O nome original estava em uso, então a nota foi restaurada como uma cópia.
+notepad-recovery-restored-suffix =  (restaurada)
+notepad-recovery-purged = Nota excluída permanentemente.
+notepad-recovery-missing = Esse item de recuperação expirou.
+notepad-recovery-save-failed = Não foi possível restaurar a nota. Tente novamente.
+notepad-recovery-full = A área de excluídas recentemente está cheia. Exclua um item permanentemente antes de excluir outra nota.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

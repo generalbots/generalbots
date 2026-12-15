@@ -8,6 +8,22 @@ notepad-placeholder = 로컬에 저장되는 간단한 메모…
 notepad-title = 메모장
 notepad-retry = 다시 시도
 notepad-new = 새로 만들기
+notepad-recovery-title = 최근 삭제됨
+notepad-recovery-retention = 30일 동안 최대 50개의 메모를 로컬에 저장합니다.
+notepad-recovery-empty = 최근 삭제된 메모가 없습니다.
+notepad-recovery-deleted = 삭제됨
+notepad-recovery-expires = 만료
+notepad-recovery-restore = 복원
+notepad-recovery-delete-forever = 영구 삭제
+notepad-recovery-delete-confirm = 이 메모를 영구적으로 삭제할까요?
+notepad-recovery-undo = 삭제 취소
+notepad-recovery-restored = 메모를 복원했습니다.
+notepad-recovery-restored-copy = 원래 이름이 이미 사용 중이어서 메모를 복사본으로 복원했습니다.
+notepad-recovery-restored-suffix =  (복원됨)
+notepad-recovery-purged = 메모를 영구적으로 삭제했습니다.
+notepad-recovery-missing = 이 복구 항목은 만료되었습니다.
+notepad-recovery-save-failed = 메모를 복원할 수 없습니다. 다시 시도하세요.
+notepad-recovery-full = 최근 삭제 항목이 가득 찼습니다. 다른 메모를 삭제하기 전에 항목을 영구 삭제하세요.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

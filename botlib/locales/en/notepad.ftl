@@ -8,6 +8,22 @@ notepad-placeholder = Plain notes, saved locally…
 notepad-title = Notepad
 notepad-retry = Retry
 notepad-new = New
+notepad-recovery-title = Recently deleted
+notepad-recovery-retention = Stored locally for 30 days, up to 50 notes.
+notepad-recovery-empty = No recently deleted notes.
+notepad-recovery-deleted = Deleted
+notepad-recovery-expires = Expires
+notepad-recovery-restore = Restore
+notepad-recovery-delete-forever = Delete forever
+notepad-recovery-delete-confirm = Delete this note permanently?
+notepad-recovery-undo = Undo delete
+notepad-recovery-restored = Note restored.
+notepad-recovery-restored-copy = The original name was in use, so the note was restored as a copy.
+notepad-recovery-restored-suffix =  (restored)
+notepad-recovery-purged = Note permanently deleted.
+notepad-recovery-missing = That recovery item has expired.
+notepad-recovery-save-failed = The note could not be restored. Try again.
+notepad-recovery-full = Recently deleted is full. Permanently delete an item before deleting another note.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

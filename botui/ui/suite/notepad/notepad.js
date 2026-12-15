@@ -4,6 +4,11 @@ window.GBNotepad = window.GBNotepad || {};
   var IDX = "gb-notepad-index";
   var LAST = "gb-notepad-last";
   var CARET = "gb-notepad-caret";
+  var TRASH = "gb-notepad-trash";
+  var TRANSACTION = "gb-notepad-transaction";
+  var LAST_DELETED = "gb-notepad-last-deleted";
+  var RECOVERY_DAYS = 30;
+  var RECOVERY_LIMIT = 50;
   var pending = { index: null, carets: null, scope: null };
 
   // #3460 — a failed write keeps the newest index in `pending`. That buffer is
@@ -49,6 +54,7 @@ window.GBNotepad = window.GBNotepad || {};
   function indexKey() { return IDX + ":" + userScope(); }
   function lastKey() { return LAST + ":" + userScope(); }
   function caretKey() { return CARET + ":" + userScope(); }
+  function recoveryKey(prefix) { return prefix + ":" + userScope(); }
 
   function readJSON(key, fallback) {
     try {
@@ -82,6 +88,51 @@ window.GBNotepad = window.GBNotepad || {};
     if (writeJSON(caretKey(), map)) { pending.carets = null; return true; }
     pending.carets = map;
     return false;
+  }
+
+  function now() { return Date.now ? Date.now() : new Date().getTime(); }
+  function same(a, b) {
+    try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+  }
+  function loadTrash() { return readJSON(recoveryKey(TRASH), []); }
+  function saveTrash(value) { return writeJSON(recoveryKey(TRASH), value); }
+  function removeJSON(key) {
+    try { localStorage.removeItem(key); } catch (e) { logError(e, "notepad-remove"); }
+  }
+  function cleanTrash(value, timestamp) {
+    return (Array.isArray(value) ? value : [])
+      .filter(function (item) {
+        return item && item.id && item.name && typeof item.text === "string" &&
+          Number(item.expiresAt || 0) > timestamp;
+      })
+      .sort(function (a, b) { return Number(b.deletedAt || 0) - Number(a.deletedAt || 0); })
+      .filter(function (item) {
+        return Number(item.deletedAt || 0) >= timestamp - RECOVERY_DAYS * 24 * 60 * 60 * 1000;
+      })
+      .slice(0, RECOVERY_LIMIT);
+  }
+  function recoveryId() { return String(now()) + "-" + Math.random().toString(36).slice(2, 8); }
+  function lastDeletedKey() { return recoveryKey(LAST_DELETED); }
+  function commitState(nextIndex, nextTrash) {
+    var before = { index: loadIndex(), trash: cleanTrash(loadTrash(), now()) };
+    var transaction = { version: 1, before: before, after: { index: nextIndex, trash: nextTrash } };
+    if (!writeJSON(recoveryKey(TRANSACTION), transaction)) return false;
+    if (!writeJSON(indexKey(), nextIndex) || !saveTrash(nextTrash)) {
+      var rolledBack = writeJSON(indexKey(), before.index) && saveTrash(before.trash);
+      if (rolledBack) removeJSON(recoveryKey(TRANSACTION));
+      return false;
+    }
+    removeJSON(recoveryKey(TRANSACTION));
+    return true;
+  }
+  function recoverTransaction() {
+    var transaction = readJSON(recoveryKey(TRANSACTION), null);
+    if (!transaction || !transaction.before || !transaction.after ||
+        !transaction.after.index || !transaction.after.trash) return;
+    var current = loadIndex();
+    var target = same(current, transaction.after.index) ? transaction.after : transaction.before;
+    if (!writeJSON(indexKey(), target.index) || !saveTrash(target.trash)) return;
+    removeJSON(recoveryKey(TRANSACTION));
   }
 
   /* Notes used to live in one browser-global index. Move that index to the
@@ -131,6 +182,7 @@ window.GBNotepad = window.GBNotepad || {};
     root.dataset.npInit = "1";
 
     migrateLegacy(userScope());
+    recoverTransaction();
     if (pending.scope === null) pending.scope = userScope();
     if (pending.index === null) loadIndex();
     if (pending.carets === null) loadCarets();
@@ -151,6 +203,108 @@ window.GBNotepad = window.GBNotepad || {};
       if (!dirty && retryBtn) retryBtn.hidden = true;
     }
 
+    function recoveryItems() {
+      var raw = loadTrash();
+      var clean = cleanTrash(raw, now());
+      if (!same(raw, clean)) saveTrash(clean);
+      return clean;
+    }
+
+    function recoveryRecord(id) {
+      return recoveryItems().filter(function (item) { return item.id === id; })[0] || null;
+    }
+
+    function rememberDeleted(id) {
+      try { localStorage.setItem(lastDeletedKey(), id); } catch (e) { logError(e, "notepad-last-deleted"); }
+    }
+
+    function forgetDeleted() {
+      try { localStorage.removeItem(lastDeletedKey()); } catch (e) { logError(e, "notepad-last-deleted"); }
+    }
+
+    function noteCaret(note) {
+      var saved = loadCarets()[note];
+      return saved ? {
+        start: Number(saved.start) || 0,
+        end: Number(saved.end) || 0,
+        scrollTop: Number(saved.scrollTop) || 0,
+      } : { start: 0, end: 0, scrollTop: 0 };
+    }
+
+    function restoredName(name, index) {
+      var suffix = t("notepad-recovery-restored-suffix", " (restored)");
+      var candidate = name + suffix;
+      var count = 2;
+      while (Object.prototype.hasOwnProperty.call(index, candidate)) {
+        candidate = name + suffix + " " + count;
+        count += 1;
+      }
+      return candidate;
+    }
+
+    function restoreDeleted(id) {
+      var record = recoveryRecord(id);
+      if (!record) return { ok: false, message: t("notepad-recovery-missing", "That recovery item has expired.") };
+      var index = loadIndex();
+      var target = Object.prototype.hasOwnProperty.call(index, record.name)
+        ? restoredName(record.name, index) : record.name;
+      var nextIndex = Object.assign({}, index);
+      nextIndex[target] = record.text;
+      var nextTrash = recoveryItems().filter(function (item) { return item.id !== id; });
+      if (!commitState(nextIndex, nextTrash)) {
+        showFailure();
+        return { ok: false, message: t("notepad-recovery-save-failed", "The note could not be restored. Try again.") };
+      }
+      var carets = loadCarets();
+      carets[target] = record.caret || { start: 0, end: 0, scrollTop: 0 };
+      saveCarets(carets);
+      forgetDeleted();
+      try { localStorage.setItem(lastKey(), target); } catch (e) { logError(e, "notepad-last"); }
+      renderList(target);
+      mark(false);
+      setTimeout(focusEditor, 0);
+      return { ok: true, message: target === record.name
+        ? t("notepad-recovery-restored", "Note restored.")
+        : t("notepad-recovery-restored-copy", "The original name was in use, so the note was restored as a copy.") };
+    }
+
+    function purgeDeleted(id) {
+      if (!recoveryRecord(id)) return { ok: false, message: t("notepad-recovery-missing", "That recovery item has expired.") };
+      var nextTrash = recoveryItems().filter(function (item) { return item.id !== id; });
+      if (!commitState(loadIndex(), nextTrash)) {
+        showFailure();
+        return { ok: false, message: t("notepad-recovery-save-failed", "The note could not be removed. Try again.") };
+      }
+      forgetDeleted();
+      return { ok: true };
+    }
+
+    function deleteNote() {
+      var note = current();
+      if (!note) return;
+      var index = loadIndex();
+      if (!Object.prototype.hasOwnProperty.call(index, note)) return;
+      var timestamp = now();
+      var trash = recoveryItems();
+      if (trash.length >= RECOVERY_LIMIT) {
+        status.textContent = t("notepad-recovery-full", "Recently deleted is full. Permanently delete an item before deleting another note.");
+        return;
+      }
+      var record = {
+        id: recoveryId(), name: note, text: index[note], caret: noteCaret(note),
+        deletedAt: timestamp, expiresAt: timestamp + RECOVERY_DAYS * 24 * 60 * 60 * 1000,
+      };
+      var nextIndex = Object.assign({}, index);
+      delete nextIndex[note];
+      if (!commitState(nextIndex, trash.concat([record]))) { showFailure(); return; }
+      rememberDeleted(record.id);
+      renderList("");
+      try { localStorage.setItem(lastKey(), ""); } catch (e) { logError(e, "notepad-last"); }
+      mark(false);
+      if (recovery) recovery.setUndoCandidate(record.id);
+      setTimeout(focusEditor, 0);
+    }
+
     // ---- #3540 inline find / replace -----------------------------------
     var finder = window.GBNotepadFind
       ? window.GBNotepadFind.init({
@@ -168,6 +322,18 @@ window.GBNotepad = window.GBNotepad || {};
       ? window.GBNotepadExport.init({
         root: root, ta: ta, status: status, t: t, logError: logError,
         scope: userScope, note: current,
+      })
+      : null;
+    var recovery = window.GBNotepadRecovery
+      ? window.GBNotepadRecovery.init({
+        root: root,
+        t: t,
+        getItems: recoveryItems,
+        formatDate: function (value) {
+          try { return new Date(value).toLocaleString(); } catch (e) { return String(value); }
+        },
+        onRestore: restoreDeleted,
+        onPurge: purgeDeleted,
       })
       : null;
 
@@ -316,16 +482,7 @@ window.GBNotepad = window.GBNotepad || {};
         return;
       }
       var note = current();
-      window.GBModal.confirm(t("notepad-delete-confirm", "Delete this note?") + " " + note, function () {
-        var i = loadIndex();
-        delete i[note];
-        if (!saveIndex(i)) { showFailure(); return; }
-        var next = names()[0] || "";
-        renderList(next);
-        try { localStorage.setItem(lastKey(), next); } catch (e) { logError(e, "notepad-last"); }
-        mark(false);
-        setTimeout(focusEditor, 0);
-      });
+      window.GBModal.confirm(t("notepad-delete-confirm", "Delete this note?") + " " + note, deleteNote);
     });
 
     if (retryBtn) {
@@ -347,6 +504,9 @@ window.GBNotepad = window.GBNotepad || {};
     renderList(last);
     focusEditor();
     setTimeout(focusEditor, 0);
+    var lastDeleted = null;
+    try { lastDeleted = localStorage.getItem(lastDeletedKey()); } catch (e) { logError(e, "notepad-last-deleted"); }
+    if (recovery && lastDeleted && recoveryRecord(lastDeleted)) recovery.setUndoCandidate(lastDeleted);
 
     app._focus = function (id) {
       var wid = windowIdFor(root);
@@ -369,6 +529,7 @@ window.GBNotepad = window.GBNotepad || {};
             resetFinder();
             if (exporter) exporter.reset();
             renderList(null);
+            if (recovery) recovery.clearUndo();
             focusEditor();
           }
         });

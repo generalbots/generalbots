@@ -192,19 +192,34 @@
     return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
   }
 
+  function visibleTargets() {
+    var host = document.getElementById("trSegments");
+    var targets = {};
+    if (!host) return targets;
+    Array.prototype.slice.call(host.querySelectorAll("[data-segment-id]")).forEach(function (row) {
+      var box = row.querySelector(".gb-tr-seg-target");
+      if (!box) return;
+      targets[row.getAttribute("data-segment-id")] = box.value;
+    });
+    return targets;
+  }
+
   function segmentsOrEmpty() {
     var segments = (A.state.draft && A.state.draft.segments) || [];
     if (!segments.length) {
       A.setStatus(A.t("translation-export-empty"), "error");
       return null;
     }
+    var visible = visibleTargets();
     var dirty = A.state.dirtySegments || {};
     var dirtyDraft = A.state.dirtyDraftId;
     var draftId = A.state.draft && A.state.draft.id;
     var useDirty = dirtyDraft !== null && dirtyDraft !== undefined && String(dirtyDraft) === String(draftId);
     return segments.map(function (segment) {
       var copy = Object.assign({}, segment);
-      if (useDirty && Object.prototype.hasOwnProperty.call(dirty, segment.id)) {
+      if (Object.prototype.hasOwnProperty.call(visible, segment.id)) {
+        copy.target = visible[segment.id];
+      } else if (useDirty && Object.prototype.hasOwnProperty.call(dirty, segment.id)) {
         copy.target = dirty[segment.id];
       }
       return copy;

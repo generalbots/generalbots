@@ -8,6 +8,22 @@ notepad-placeholder = 本地保存的简单笔记…
 notepad-title = 记事本
 notepad-retry = 重试
 notepad-new = 新建
+notepad-recovery-title = 最近删除
+notepad-recovery-retention = 本地保存30天，最多保存50条笔记。
+notepad-recovery-empty = 没有最近删除的笔记。
+notepad-recovery-deleted = 删除时间
+notepad-recovery-expires = 过期时间
+notepad-recovery-restore = 恢复
+notepad-recovery-delete-forever = 永久删除
+notepad-recovery-delete-confirm = 要永久删除此笔记吗？
+notepad-recovery-undo = 撤销删除
+notepad-recovery-restored = 笔记已恢复。
+notepad-recovery-restored-copy = 原名称已被使用，因此笔记已作为副本恢复。
+notepad-recovery-restored-suffix =  (已恢复)
+notepad-recovery-purged = 笔记已永久删除。
+notepad-recovery-missing = 此恢复项目已过期。
+notepad-recovery-save-failed = 无法恢复笔记，请重试。
+notepad-recovery-full = 最近删除列表已满。删除其他笔记前，请先永久删除一个项目。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

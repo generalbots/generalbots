@@ -20,7 +20,7 @@
 
   function setBusy(busy) {
     A.state.busy = !!busy;
-    ["trStart", "trTranslate", "trCancel", "trApprove", "trDetect", "trGlossaryCreate"].forEach(
+    ["trStart", "trTranslate", "trApprove", "trDetect", "trGlossaryCreate"].forEach(
       function (id) {
         var node = document.getElementById(id);
         if (node) node.disabled = !!busy;

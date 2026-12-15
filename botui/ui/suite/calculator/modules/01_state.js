@@ -17,6 +17,7 @@ window.GBCalc = window.GBCalc || {};
     memory: 0,
     historyOpen: false,
     lastResult: null,
+    justEvaluated: false,
     selectedHistory: -1,
     sciMore: false,
   };

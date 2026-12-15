@@ -239,3 +239,67 @@
   .gb-notepad-export-name-row .gb-notepad-find-input { flex-basis: 100%; }
   .gb-notepad-export-actions .gb-notepad-btn { flex: 1 1 auto; }
 }
+
+/* #4014 — account-scoped local recovery for confirmed note deletions. */
+.gb-notepad-recovery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-2, var(--id-fill));
+  max-block-size: 46%;
+  overflow: auto;
+}
+.gb-notepad-recovery[hidden] { display: none !important; }
+.gb-notepad-recovery-head,
+.gb-notepad-recovery-item-head,
+.gb-notepad-recovery-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+.gb-notepad-recovery-title {
+  flex: 1;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--id-muted);
+}
+.gb-notepad-recovery-retention,
+.gb-notepad-recovery-status,
+.gb-notepad-recovery-empty {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+.gb-notepad-recovery-status:not(:empty) { color: var(--id-ink); }
+.gb-notepad-recovery-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gb-notepad-recovery-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+}
+.gb-notepad-recovery-name { min-width: 0; overflow-wrap: anywhere; color: var(--id-ink); }
+.gb-notepad-recovery-meta { color: var(--id-muted); font-size: var(--text-2xs); overflow-wrap: anywhere; }
+.gb-notepad-recovery-actions { flex: 0 0 auto; }
+.gb-notepad-recovery-actions .gb-notepad-btn,
+#gb-notepad-undo { min-block-size: 44px; }
+@media (max-width: 520px) {
+  .gb-notepad-recovery-item { align-items: stretch; flex-direction: column; }
+  .gb-notepad-recovery-actions .gb-notepad-btn { flex: 1 1 auto; }
+}

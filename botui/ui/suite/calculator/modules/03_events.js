@@ -114,11 +114,12 @@
   }
 
   function toggleSignExpression(expression) {
-    var expr = String(expression || "");
-    var wrapped = expr.match(/\(-((?:\d+(?:\.\d*)?)|(?:\.\d+))\)$/);
-    if (wrapped) return expr.slice(0, -wrapped[0].length) + wrapped[1];
+    var expr = String(expression || "").replace(/−/g, "-");
+    var numberPattern = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?";
+    var completeWrapped = expr.match(new RegExp("\\(-(" + numberPattern + ")\\)$", "i"));
+    if (completeWrapped) return expr.slice(0, -completeWrapped[0].length) + completeWrapped[1];
 
-    var number = expr.match(/((?:\d+(?:\.\d*)?)|(?:\.\d+))$/);
+    var number = expr.match(new RegExp(numberPattern + "$", "i"));
     if (!number) return expr + "(-";
 
     var start = expr.length - number[1].length;
@@ -140,8 +141,11 @@
     if (value === "C") {
       expr = "";
       app.state.lastResult = null;
+      app.state.justEvaluated = false;
     } else if (value === "⌫") {
       expr = expr.slice(0, -1);
+      app.state.lastResult = null;
+      app.state.justEvaluated = false;
     } else if (value === "=") {
       var engine = window.GBCalcEngine;
       if (!engine || !expr) return;
@@ -152,6 +156,7 @@
         app.pushHistory({ expr: expr, result: result, value: raw, mode: app.state.tab, angle: app.state.angle });
         expr = result;
         app.state.lastResult = raw;
+        app.state.justEvaluated = true;
         app.state.selectedHistory = -1;
         app.renderStatus("");
         app.renderHistory();
@@ -162,8 +167,16 @@
       }
     } else if (value === "±") {
       expr = toggleSignExpression(expr);
+      app.state.lastResult = null;
+      app.state.justEvaluated = false;
     } else {
-      expr += value;
+      var isOperator = /^[+\-*/^]$/.test(value);
+      if (isOperator && app.state.justEvaluated && typeof app.state.lastResult === "number" && isFinite(app.state.lastResult)) {
+        expr = String(app.state.lastResult) + value;
+      } else {
+        expr += value;
+      }
+      app.state.justEvaluated = false;
     }
     app.state.expr = expr;
     app.renderScreen();
@@ -263,6 +276,7 @@
   function clearEntry() {
     app.state.expr = "";
     app.state.lastResult = null;
+    app.state.justEvaluated = false;
     app.state.selectedHistory = -1;
     app.renderStatus("");
     app.renderScreen();
@@ -345,6 +359,7 @@
     if (!input) return;
     input.addEventListener("input", function () {
       app.state.expr = input.value;
+      app.state.justEvaluated = false;
       app.updatePreview();
     });
     input.addEventListener("keydown", function (e) {

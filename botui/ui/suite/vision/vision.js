@@ -252,6 +252,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     }).then(function (buffer) { return buffer ? module.sha256Hex(buffer) : ""; });
   }
 
+  function isCurrentRequest(request) {
+    return request && request.token === state.token &&
+      request.file === state.file && request.tab === state.tab &&
+      state.reviewId === null;
+  }
+
   async function analyzeImage(file) {
     var progressBar = document.getElementById("progressBar");
     var resultsArea = document.getElementById("resultsArea");
@@ -259,6 +265,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var resultsBody = document.getElementById("resultsBody");
     var back = document.getElementById("btnBackToUpload");
     var token = ++state.token;
+    var request = { token: token, file: file, tab: state.tab };
     state.file = file;
     state.lastData = null;
     state.clientDigest = "";
@@ -275,16 +282,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var imageUrl;
     try {
       imageUrl = await readAsDataUrl(file);
-      if (token !== state.token) return;
+      if (token !== state.token || !isCurrentRequest(request)) return;
       state.clientDigest = await digestOf(file);
-      if (token !== state.token) return;
+      if (token !== state.token || !isCurrentRequest(request)) return;
       updatePreviewMeta();
     } catch (error) {
-      if (token === state.token) renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
+      if (token === state.token && isCurrentRequest(request)) renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
       if (progressBar) progressBar.classList.remove("active");
       return;
     }
-    if (token !== state.token) return;
+    if (token !== state.token || !isCurrentRequest(request)) return;
 
     try {
       var response = await fetch(API_BASE + "/analyze", {
@@ -292,22 +299,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           image_url: imageUrl,
-          kind: state.tab,
-          parameters: { analysis_type: state.tab, filename: file.name }
+          kind: request.tab,
+          parameters: { analysis_type: request.tab, filename: file.name }
         })
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
       var data = await response.json();
-      if (token !== state.token) return;
+      if (token !== state.token || !isCurrentRequest(request)) return;
       state.lastData = data;
       renderResults(data, resultOptions());
       loadHistory();
     } catch (error) {
-      if (token !== state.token) return;
+      if (token !== state.token || !isCurrentRequest(request)) return;
       renderFailure(t("vision-analysis-failed", "Analysis failed") + ": " + (error.message || ""));
       showToast(t("vision-analysis-failed", "Analysis failed"), "error");
     } finally {
-      if (token === state.token && progressBar) progressBar.classList.remove("active");
+      if (token === state.token && isCurrentRequest(request) && progressBar) progressBar.classList.remove("active");
     }
   }
 
@@ -377,6 +384,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       return String(entry.id) === String(id);
     })[0];
     if (!item) return;
+    // A history selection owns the evidence pane now. Invalidate any upload
+    // response that is still reading or waiting on the server.
+    state.token += 1;
+    var progressBar = document.getElementById("progressBar");
+    if (progressBar) progressBar.classList.remove("active");
     state.reviewId = item.id;
     state.historyFocusId = item.id;
     var historyList = document.getElementById("historyList");

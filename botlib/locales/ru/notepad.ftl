@@ -8,6 +8,22 @@ notepad-placeholder = Простые ноты, сохраненные на ме�
 notepad-title = Примечание
 notepad-retry = Повторить
 notepad-new = Новый
+notepad-recovery-title = Недавно удалённые
+notepad-recovery-retention = Хранятся локально 30 дней, до 50 заметок.
+notepad-recovery-empty = Недавно удалённых заметок нет.
+notepad-recovery-deleted = Удалено
+notepad-recovery-expires = Истекает
+notepad-recovery-restore = Восстановить
+notepad-recovery-delete-forever = Удалить навсегда
+notepad-recovery-delete-confirm = Удалить эту заметку навсегда?
+notepad-recovery-undo = Отменить удаление
+notepad-recovery-restored = Заметка восстановлена.
+notepad-recovery-restored-copy = Исходное имя уже используется, поэтому заметка восстановлена как копия.
+notepad-recovery-restored-suffix =  (восстановлена)
+notepad-recovery-purged = Заметка удалена навсегда.
+notepad-recovery-missing = Срок действия этого элемента восстановления истёк.
+notepad-recovery-save-failed = Не удалось восстановить заметку. Повторите попытку.
+notepad-recovery-full = Список недавно удалённых заполнен. Удалите элемент навсегда перед удалением другой заметки.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

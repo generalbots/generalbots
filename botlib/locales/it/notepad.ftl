@@ -8,6 +8,22 @@ notepad-placeholder = Note semplici, salvate localmente...
 notepad-title = Tampone per appunti
 notepad-retry = Riprova
 notepad-new = Nuovo
+notepad-recovery-title = Eliminati di recente
+notepad-recovery-retention = Conservati localmente per 30 giorni, fino a 50 note.
+notepad-recovery-empty = Nessuna nota eliminata di recente.
+notepad-recovery-deleted = Eliminata
+notepad-recovery-expires = Scade
+notepad-recovery-restore = Ripristina
+notepad-recovery-delete-forever = Elimina definitivamente
+notepad-recovery-delete-confirm = Eliminare definitivamente questa nota?
+notepad-recovery-undo = Annulla eliminazione
+notepad-recovery-restored = Nota ripristinata.
+notepad-recovery-restored-copy = Il nome originale era già in uso, quindi la nota è stata ripristinata come copia.
+notepad-recovery-restored-suffix =  (ripristinata)
+notepad-recovery-purged = Nota eliminata definitivamente.
+notepad-recovery-missing = Questo elemento di ripristino è scaduto.
+notepad-recovery-save-failed = Impossibile ripristinare la nota. Riprova.
+notepad-recovery-full = Gli elementi eliminati di recente sono pieni. Elimina definitivamente un elemento prima di eliminare un’altra nota.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
