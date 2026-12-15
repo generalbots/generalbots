@@ -1138,3 +1138,14 @@ video-image-to-video-history-empty = 尚未生成任何片段。
 video-image-to-video-history-error = 无法加载最近的片段，请重试。
 video-image-to-video-history-failed = 此片段不可用。
 video-image-to-video-history-loading = 正在加载最近的片段…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = 重命名“{ $sheet }”中的“{ $name }”。单元格、备注和格式都会保留。
+sheet-tab-rename-field = 工作表名称
+sheet-tab-rename-hint = 最多 31 个字符。名称在此工作簿中必须唯一。
+sheet-tab-rename-too-long = 请使用 31 个字符或更少。
+sheet-tab-rename-duplicate-name = 已存在名为“{ $name }”的工作表。
+sheet-note-description = 备注附加到 { $ref }，所有能打开此工作簿的人都能看到。
+sheet-note-field = 备注
+sheet-note-hint = 保持简短。要删除，请使用单元格菜单中的“清除备注”。
+sheet-note-required = 请输入备注，或使用“清除备注”将其删除。

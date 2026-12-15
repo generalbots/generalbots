@@ -73,7 +73,11 @@
         if (record.question) prompt = String(record.question).slice(0, 240);
         const context = contextLine(record.context);
         if (context) prompt += (prompt ? "\n" : "") + t("entity-chat-context", "Context: {context}", { context });
-        return { kind: type, id, name: label, marker, prompt, noMention: record.noMention === true };
+        const anchorId = String(record.docsImproveAnchor || "");
+        return {
+            kind: type, id, name: label, marker, prompt, noMention: record.noMention === true,
+            docsImproveAnchor: /^docs-improve-\d+$/.test(anchorId) ? anchorId : ""
+        };
     }
 
     function ready(input) {
@@ -81,6 +85,9 @@
             input !== document.querySelector("#window-body-chat #messageInput")) return;
         const ref = pending.ref;
         reset();
+        if (ref.docsImproveAnchor && input.dataset) {
+            input.dataset.docsImproveAnchor = ref.docsImproveAnchor;
+        }
         const mentions = window.ChatState.selectedMentions || [];
         const previous = input.value;
         if (ref.noMention) {
@@ -333,7 +340,8 @@
             const started = open({
                 type: entity.type || "app", id: entity.id, name: entity.name,
                 question: draft, context: config.context || "",
-                noMention: config.noMention === true
+                noMention: config.noMention === true,
+                docsImproveAnchor: question.dataset && question.dataset.docsImproveAnchor
             });
             status.textContent = started === false
                 ? (config.unavailable || t("entity-chat-context-unavailable",
@@ -574,6 +582,12 @@
         const app = (window.APPS_REGISTRY || []).find(item => item && item.id === id) || { id, title: id };
         const opts = options || {};
         const title = window.gbAppTitle?.(app) || app.title || id;
+        // #3941 — capture the document range before the title-bar button or the
+        // suggestion menu takes focus, and keep it attached to the Chat draft.
+        if (id === "docs" && window.GBDocsImproveReview &&
+            typeof window.GBDocsImproveReview.capture === "function") {
+            try { window.GBDocsImproveReview.capture({ operation: "improve" }); } catch (error) { void error; }
+        }
         const context = appContext(id, opts);
         const handle = mount({
             title: t("entity-chat-contextual-title", "Ask about {app}", { app: title }),
@@ -624,6 +638,15 @@
                     if (!question) return;
                     question.value = value;
                     question.dispatchEvent(new Event("input", { bubbles: true }));
+                    // #3941 — the chosen phrase keeps the captured Docs range
+                    // with the draft; the proposal may only replace that range.
+                    if (id === "docs" && window.GBDocsImproveReview &&
+                        typeof window.GBDocsImproveReview.chooseSuggestion === "function") {
+                        try {
+                            const anchorId = window.GBDocsImproveReview.chooseSuggestion(value);
+                            if (anchorId && question.dataset) question.dataset.docsImproveAnchor = anchorId;
+                        } catch (error) { void error; }
+                    }
                     question.focus({ preventScroll: true });
                 });
                 menu.appendChild(button);

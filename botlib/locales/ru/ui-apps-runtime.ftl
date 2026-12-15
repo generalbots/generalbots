@@ -1334,3 +1334,14 @@ video-image-to-video-history-empty = Клипы ещё не созданы.
 video-image-to-video-history-error = Не удалось загрузить недавние клипы. Повторите попытку.
 video-image-to-video-history-failed = Этот клип недоступен.
 video-image-to-video-history-loading = Загрузка недавних клипов…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = Переименовать «{ $name }» в «{ $sheet }». Ячейки, заметки и форматирование сохранятся.
+sheet-tab-rename-field = Имя листа
+sheet-tab-rename-hint = До 31 символа. Имена должны быть уникальными в этой книге.
+sheet-tab-rename-too-long = Используйте не более 31 символа.
+sheet-tab-rename-duplicate-name = Лист с именем «{ $name }» уже существует.
+sheet-note-description = Заметка прикреплена к { $ref } и видна всем, кто может открыть эту книгу.
+sheet-note-field = Заметка
+sheet-note-hint = Пишите кратко. Чтобы удалить заметку, выберите «Удалить заметку» в меню ячейки.
+sheet-note-required = Введите заметку или выберите «Удалить заметку», чтобы удалить её.
