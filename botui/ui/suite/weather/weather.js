@@ -13,6 +13,7 @@
   const FORECAST_DAYS = 7;
 
   function safeNum(v) {
+    if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return null;
     const n = Number(v);
     return Number.isFinite(n) ? Math.round(n) : null;
   }

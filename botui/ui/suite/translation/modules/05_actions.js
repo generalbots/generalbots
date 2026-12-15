@@ -28,6 +28,29 @@
     );
   }
 
+  function sameId(left, right) {
+    return String(left == null ? "" : left) === String(right == null ? "" : right);
+  }
+
+  function currentDraftId() {
+    return A.state.draft && A.state.draft.id ? String(A.state.draft.id) : "";
+  }
+
+  function isCurrentLoad(request) {
+    return A.state.loadSequence === request.sequence && sameId(A.state.activeDraftId, request.draftId);
+  }
+
+  function localRevision(segmentId) {
+    return (A.state.segmentRevisions || {})[segmentId] || 0;
+  }
+
+  function isCurrentSave(request) {
+    return (A.state.latestSaveBySegment || {})[request.segmentId] === request.sequence &&
+      A.state.loadSequence === request.loadSequence &&
+      sameId(A.state.activeDraftId, request.draftId) &&
+      sameId(currentDraftId(), request.draftId);
+  }
+
   function value(id) {
     var node = document.getElementById(id);
     return node ? node.value || "" : "";
@@ -77,11 +100,14 @@
   }
 
   function openDraft(id) {
+    var request = { draftId: String(id), sequence: ++A.state.loadSequence };
+    A.state.activeDraftId = request.draftId;
     setBusy(true);
     if (A.dirty && typeof A.dirty.resetFor === "function") A.dirty.resetFor(id);
     return api
       .getDraft(id)
       .then(function (data) {
+        if (!isCurrentLoad(request)) return null;
         A.state.draft = data.draft;
         render.draftMeta(data.draft);
         render.segments(data.draft);
@@ -92,13 +118,14 @@
         return api.versions(id);
       })
       .then(function (data) {
+        if (!data || !isCurrentLoad(request)) return;
         render.versions(data ? data.versions : []);
         render.drafts(A.state.drafts);
         A.setStatus("", null);
       })
-      .catch(fail)
+      .catch(function (error) { if (isCurrentLoad(request)) fail(error); })
       .then(function () {
-        setBusy(false);
+        if (isCurrentLoad(request)) setBusy(false);
       });
   }
 
@@ -124,6 +151,7 @@
       .createDraft(body)
       .then(function (data) {
         A.state.draft = data.draft;
+        A.state.activeDraftId = String(data.draft.id);
         if (A.dirty && typeof A.dirty.resetFor === "function") A.dirty.resetFor(data.draft.id);
         render.draftMeta(data.draft);
         render.segments(data.draft);
@@ -204,16 +232,31 @@
   }
 
   function saveSegment(segmentId, target) {
+    var draftId = currentDraftId();
+    if (!draftId) return;
+    var key = String(segmentId);
+    var request = {
+      draftId: draftId,
+      segmentId: key,
+      revision: localRevision(key),
+      sequence: ++A.state.saveSequence,
+      loadSequence: A.state.loadSequence,
+    };
+    A.state.latestSaveBySegment[key] = request.sequence;
     api
       .editSegment(segmentId, target)
       .then(function (data) {
-        if (A.dirty && typeof A.dirty.clear === "function") A.dirty.clear(segmentId);
-        A.state.draft = data.draft;
-        render.draftMeta(data.draft);
-        render.segments(data.draft);
-        A.setStatus(A.t("translation-notice-saved"), "busy");
+        if (!isCurrentSave(request)) return;
+        var newerTyping = localRevision(key) !== request.revision;
+        if (!newerTyping) {
+          if (A.dirty && typeof A.dirty.clear === "function") A.dirty.clear(segmentId);
+          A.state.draft = data.draft;
+          render.draftMeta(data.draft);
+          render.segments(data.draft);
+          A.setStatus(A.t("translation-notice-saved"), "busy");
+        }
       })
-      .catch(fail);
+      .catch(function (error) { if (isCurrentSave(request)) fail(error); });
   }
 
   function approve() {

@@ -105,11 +105,16 @@
 
   function saveToDrive() {
     if (!state.conversation || !state.path) return;
+    var source = {
+      conversation: state.conversation,
+      path: state.path,
+      name: currentName(),
+      generation: state.generation,
+    };
     status(t("preview-saving", "Saving to Drive…"), "busy");
     var headers = authHeaders ? authHeaders() : {};
-    fetchPreviewFile(state.conversation, state.path)
+    fetchPreviewFile(source.conversation, source.path)
       .then(function (bytes) {
-        var name = currentName();
         var writeHeaders = authHeaders({ "Content-Type": "application/json" });
         return fetch("/api/files/buckets", { headers: headers, credentials: "same-origin" })
           .then(function (r) { return r.ok ? r.json() : []; })
@@ -119,7 +124,7 @@
             var names = items.map(function (b) { return b && (b.name || b.bucket || b); })
               .filter(function (n) { return typeof n === "string" && n; });
             var bucket = names.filter(function (n) { return /\.gbai$/.test(n); })[0] || names[0];
-            var body = { path: name, content: bytesToBase64(bytes), scope: "user" };
+            var body = { path: source.name, content: bytesToBase64(bytes), scope: "user" };
             if (bucket) body.bucket = bucket;
             return fetch("/api/files/write", {
               method: "POST", headers: writeHeaders, credentials: "same-origin",
@@ -129,7 +134,11 @@
       })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
-        status(t("preview-saved", "Saved to Drive"), "ok");
+        if (source.generation === state.generation && source.path === state.path) {
+          status(t("preview-saved", "Saved to Drive") + ": " + source.name, "ok");
+        } else if (window.GBToasts) {
+          window.GBToasts.show(t("preview-saved", "Saved to Drive"), source.name, "success");
+        }
       })
       .catch(function (err) {
         status(t("preview-save-failed", "Save failed: {error}", { error: err.message }), "error");

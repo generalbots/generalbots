@@ -10,6 +10,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     token: 0,
     status: "idle",
     lastData: null,
+    failureMessage: "",
     clientDigest: "",
     reviewId: null,
     reviewItems: [],
@@ -141,11 +142,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   }
 
   function renderFailure(message) {
+    state.failureMessage = message || t("vision-analysis-failed", "Analysis failed");
     setStatus("failed");
     var body = document.getElementById("resultsBody");
     if (!body) return;
     body.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
-      escapeHtml(message) +
+      escapeHtml(state.failureMessage) +
       ' <button type="button" class="btn btn-sm" id="visionRetry">' +
       escapeHtml(t("vision-retry", "Retry analysis")) + "</button></div>";
     var retry = document.getElementById("visionRetry");
@@ -268,6 +270,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var request = { token: token, file: file, tab: state.tab };
     state.file = file;
     state.lastData = null;
+    state.failureMessage = "";
     state.clientDigest = "";
     state.reviewId = null;
     if (back) back.hidden = true;
@@ -423,6 +426,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       restorePreview();
       return;
     }
+    if (state.status === "failed" && state.file) {
+      var failedTitle = document.getElementById("resultsTitle");
+      var failedArea = document.getElementById("resultsArea");
+      if (failedTitle) failedTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
+      if (failedArea) failedArea.style.display = "grid";
+      renderFailure(state.failureMessage || t("vision-analysis-failed", "Analysis failed"));
+      restorePreview();
+      return;
+    }
     var resultsArea = document.getElementById("resultsArea");
     var resultsBody = document.getElementById("resultsBody");
     if (resultsBody) {
@@ -533,6 +545,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.file = null;
     state.status = "idle";
     state.lastData = null;
+    state.failureMessage = "";
     state.clientDigest = "";
     state.reviewId = null;
     renderHistory();

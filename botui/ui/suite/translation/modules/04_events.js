@@ -73,7 +73,10 @@
         var row = box ? box.closest("[data-segment-id]") : null;
         if (!row) return;
         if (!A.state.dirtySegments) A.state.dirtySegments = {};
-        A.state.dirtySegments[row.getAttribute("data-segment-id")] = box.value;
+        var segmentId = row.getAttribute("data-segment-id");
+        if (!A.state.segmentRevisions) A.state.segmentRevisions = {};
+        A.state.segmentRevisions[segmentId] = (A.state.segmentRevisions[segmentId] || 0) + 1;
+        A.state.dirtySegments[segmentId] = box.value;
         if (A.state.draft && A.state.draft.id) A.state.dirtyDraftId = A.state.draft.id;
         box.dataset.dirty = "1";
       });

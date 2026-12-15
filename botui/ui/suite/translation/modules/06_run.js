@@ -7,7 +7,14 @@
 
   // A streamed frame replaces one row in place: no full re-render per frame, so
   // a reviewer can keep typing while the rest of the document arrives.
-  function patchSegment(frame) {
+  function isCurrentDraft(id, loadSequence) {
+    return String(A.state.activeDraftId || "") === String(id) &&
+      A.state.loadSequence === loadSequence &&
+      A.state.draft && String(A.state.draft.id) === String(id);
+  }
+
+  function patchSegment(frame, id, loadSequence) {
+    if (!isCurrentDraft(id, loadSequence)) return;
     var segments = (A.state.draft && A.state.draft.segments) || [];
     var dirty = (A.state.dirtySegments || {})[frame.id];
     var found = null;
@@ -79,7 +86,7 @@
 
   A.dirty = { restore: restoreDirty, resetFor: resetDirty, clear: clearDirty };
 
-  function readStream(response, id) {
+  function readStream(response, id, loadSequence) {
     var reader = response.body.getReader();
     var decoder = new TextDecoder("utf-8");
     var buffer = "";
@@ -98,8 +105,9 @@
       } catch (err) {
         return;
       }
+      if (!isCurrentDraft(id, loadSequence)) return;
       if (event === "segment") {
-        patchSegment(payload);
+        patchSegment(payload, id, loadSequence);
       } else if (event === "budget") {
         render.budget({
           cap_micro: payload.cap_micro,
@@ -111,7 +119,7 @@
         A.setStatus(A.t("translation-error-generic"), "error");
       } else if (event === "done") {
         A.setStatus(A.t("translation-notice-translated"), "busy");
-        A.actions.openDraft(id);
+        if (isCurrentDraft(id, loadSequence)) A.actions.openDraft(id);
       }
     }
 
@@ -138,6 +146,8 @@
   function translate() {
     var draft = A.state.draft;
     if (!draft) return;
+    var draftId = String(draft.id);
+    var loadSequence = A.state.loadSequence;
     A.actions.setBusy(true);
     A.setStatus(A.t("translation-notice-translating"), "busy");
     var controller = typeof AbortController === "function" ? new AbortController() : null;
@@ -145,10 +155,11 @@
     api
       .stream(draft.id, controller ? controller.signal : undefined)
       .then(function (response) {
-        if (response.ok && response.body) return readStream(response, draft.id);
+        if (response.ok && response.body) return readStream(response, draftId, loadSequence);
         // The stream refuses a job that already finished (409); the plain run
         // answers the same way, so one fallback keeps the caller's path short.
         return api.translate(draft.id, {}).then(function (data) {
+          if (!isCurrentDraft(draftId, loadSequence)) return;
           A.state.draft = data.draft;
           render.draftMeta(data.draft);
           render.segments(data.draft);
@@ -157,11 +168,11 @@
       })
       .catch(function (error) {
         if (error && error.name === "AbortError") return;
-        A.actions.fail(error);
+        if (isCurrentDraft(draftId, loadSequence)) A.actions.fail(error);
       })
       .then(function () {
-        A.state.controller = null;
-        A.actions.setBusy(false);
+        if (A.state.controller === controller) A.state.controller = null;
+        if (isCurrentDraft(draftId, loadSequence)) A.actions.setBusy(false);
       });
   }
 

@@ -192,7 +192,12 @@ window.GBTranslation = (function () {
     busy: false,
     controller: null,
     dirtySegments: {},
-    dirtyDraftId: null
+    dirtyDraftId: null,
+    segmentRevisions: {},
+    saveSequence: 0,
+    latestSaveBySegment: {},
+    loadSequence: 0,
+    activeDraftId: null
   };
 
   return {

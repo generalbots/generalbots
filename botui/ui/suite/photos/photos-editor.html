@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/photos/photos-editor.css?v=1" />
+<link rel="stylesheet" href="/suite/photos/photos-editor.css?v=2" />
 
 <!-- Photo Editor (#1306) — opens when a .png/.jpg/… in Drive is opened.
      Loads the image from Drive, lets the user adjust (rotate/flip/
@@ -13,19 +13,22 @@
         <button type="button" class="pe-btn" id="peFlipHBtn" title="Flip horizontal" data-i18n-title="photo-editor-flip-h-title" aria-label="Flip horizontal" data-i18n-aria-label="photo-editor-flip-h-title" ><span data-icon="flipH" aria-hidden="true"></span> <span data-i18n="photo-editor-flip-h">Flip H</span></button>
         <button type="button" class="pe-btn" id="peFlipVBtn" title="Flip vertical" data-i18n-title="photo-editor-flip-v-title" aria-label="Flip vertical" data-i18n-aria-label="photo-editor-flip-v-title" ><span data-icon="flipV" aria-hidden="true"></span> <span data-i18n="photo-editor-flip-v">Flip V</span></button>
         <button type="button" class="pe-btn" id="peResetBtn" title="Revert all edits" data-i18n-title="photo-editor-reset-title" aria-label="Revert all edits" data-i18n-aria-label="photo-editor-reset-title" ><span data-icon="undo" aria-hidden="true"></span> <span data-i18n="photo-editor-reset">Reset</span></button>
+        <button type="button" class="pe-btn pe-history-btn" id="peUndoBtn" title="Nothing to undo" data-i18n-title="photo-editor-undo-empty" aria-label="Nothing to undo" data-i18n-aria-label="photo-editor-undo-empty" aria-keyshortcuts="Control+Z Meta+Z" disabled><span data-icon="undo" aria-hidden="true"></span> <span data-i18n="photo-editor-undo">Undo</span></button>
+        <button type="button" class="pe-btn pe-history-btn" id="peRedoBtn" title="Nothing to redo" data-i18n-title="photo-editor-redo-empty" aria-label="Nothing to redo" data-i18n-aria-label="photo-editor-redo-empty" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Y Meta+Shift+Z" disabled><span data-icon="redo" aria-hidden="true"></span> <span data-i18n="photo-editor-redo">Redo</span></button>
+        <button type="button" class="pe-btn pe-history-btn" id="peCompareBtn" title="Hold to compare with original" data-i18n-title="photo-editor-compare-title" aria-label="Hold to compare with original" data-i18n-aria-label="photo-editor-compare-title" aria-keyshortcuts="Space" aria-pressed="false"><span data-icon="eye" aria-hidden="true"></span> <span data-i18n="photo-editor-compare">Compare</span></button>
         <span class="pe-sep"></span>
         <button type="button" class="pe-btn pe-primary" id="peSaveBtn" title="Save to Drive (same file)" data-i18n-title="photo-editor-save-title" aria-label="Save to Drive (same file)" data-i18n-aria-label="photo-editor-save-title"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> <span data-i18n="photo-editor-save">Save</span></button>
         <button type="button" class="pe-btn" id="peSaveAsBtn" title="Save as a copy in Drive" data-i18n-title="photo-editor-save-as-title" aria-label="Save as a copy in Drive" data-i18n-aria-label="photo-editor-save-as-title"><span data-i18n="photo-editor-save-as">Save As…</span></button>
     </div>
 
     <div class="pe-adjust">
-        <label>Brightness <input type="range" id="peBrightness" min="0" max="200" value="100" /> <span id="peBrightnessVal">100</span>%</label>
-        <label>Contrast <input type="range" id="peContrast" min="0" max="200" value="100" /> <span id="peContrastVal">100</span>%</label>
-        <label>Saturation <input type="range" id="peSaturation" min="0" max="200" value="100" /> <span id="peSaturationVal">100</span>%</label>
-        <label>Blur <input type="range" id="peBlur" min="0" max="10" value="0" step="0.5" /> <span id="peBlurVal">0</span>px</label>
-        <label>Grayscale <input type="checkbox" id="peGrayscale" /></label>
-        <label>Sepia <input type="checkbox" id="peSepia" /></label>
-        <label>Invert <input type="checkbox" id="peInvert" /></label>
+        <label><span data-i18n="photo-editor-brightness">Brightness</span> <input type="range" id="peBrightness" min="0" max="200" value="100" /> <span id="peBrightnessVal">100</span>%</label>
+        <label><span data-i18n="photo-editor-contrast">Contrast</span> <input type="range" id="peContrast" min="0" max="200" value="100" /> <span id="peContrastVal">100</span>%</label>
+        <label><span data-i18n="photo-editor-saturation">Saturation</span> <input type="range" id="peSaturation" min="0" max="200" value="100" /> <span id="peSaturationVal">100</span>%</label>
+        <label><span data-i18n="photo-editor-blur">Blur</span> <input type="range" id="peBlur" min="0" max="10" value="0" step="0.5" /> <span id="peBlurVal">0</span>px</label>
+        <label><span data-i18n="photo-editor-grayscale">Grayscale</span> <input type="checkbox" id="peGrayscale" /></label>
+        <label><span data-i18n="photo-editor-sepia">Sepia</span> <input type="checkbox" id="peSepia" /></label>
+        <label><span data-i18n="photo-editor-invert">Invert</span> <input type="checkbox" id="peInvert" /></label>
     </div>
 
     <div class="pe-canvas-wrap" id="peCanvasWrap">
@@ -40,4 +43,5 @@
     </div>
 </div>
 
-<script src="/suite/photos/photos-editor.js?v=1"></script>
+<script src="/suite/photos/modules/04_editor_history.js?v=1"></script>
+<script src="/suite/photos/photos-editor.js?v=2"></script>

@@ -177,6 +177,8 @@ window.GBNotepad = window.GBNotepad || {};
     var status = root.querySelector("#gb-notepad-status");
     var retryBtn = root.querySelector("#gb-notepad-retry");
     var newBtn = root.querySelector("#gb-notepad-new");
+    var renameBtn = root.querySelector("#gb-notepad-rename");
+    var duplicateBtn = root.querySelector("#gb-notepad-duplicate");
     var delBtn = root.querySelector("#gb-notepad-del");
     if (!sel || !ta || !status || !newBtn || !delBtn) return;
     root.dataset.npInit = "1";
@@ -474,6 +476,71 @@ window.GBNotepad = window.GBNotepad || {};
         }
       );
     });
+
+    function unusedName(base, index) {
+      var candidate = String(base || "").trim() || "note";
+      var original = candidate;
+      var count = 2;
+      while (Object.prototype.hasOwnProperty.call(index, candidate)) {
+        candidate = original + " (" + count + ")";
+        count += 1;
+      }
+      return candidate;
+    }
+
+    function renameNote() {
+      var source = current();
+      if (!source || !window.GBModal || typeof window.GBModal.prompt !== "function") return;
+      window.GBModal.prompt(t("notepad-rename-name", "New note name:"), source, function (value) {
+        if (current() !== source) return;
+        var target = String(value || "").trim();
+        if (!target || target === source) return;
+        var index = loadIndex();
+        if (!Object.prototype.hasOwnProperty.call(index, source)) return;
+        if (Object.prototype.hasOwnProperty.call(index, target)) {
+          status.textContent = t("notepad-name-exists", "A note with this name already exists.");
+          return;
+        }
+        var next = Object.assign({}, index);
+        next[target] = ta.value;
+        delete next[source];
+        if (!saveIndex(next)) { showFailure(); return; }
+        var carets = loadCarets();
+        if (carets[source]) { carets[target] = carets[source]; delete carets[source]; saveCarets(carets); }
+        try { localStorage.setItem(lastKey(), target); } catch (e) { logError(e, "notepad-last"); }
+        renderList(target);
+        mark(false);
+        setTimeout(focusEditor, 0);
+      });
+    }
+
+    function duplicateNote() {
+      var source = current();
+      if (!source || !window.GBModal || typeof window.GBModal.prompt !== "function") return;
+      var sourceText = ta.value;
+      window.GBModal.prompt(t("notepad-duplicate-name", "Copy name:"), unusedName(source, loadIndex()), function (value) {
+        if (current() !== source) return;
+        var index = loadIndex();
+        var target = String(value || "").trim();
+        if (!target) return;
+        if (Object.prototype.hasOwnProperty.call(index, target)) {
+          status.textContent = t("notepad-name-exists", "A note with this name already exists.");
+          return;
+        }
+        index[target] = sourceText;
+        if (!saveIndex(index)) { showFailure(); return; }
+        var carets = loadCarets();
+        if (carets[source]) carets[target] = Object.assign({}, carets[source]);
+        saveCarets(carets);
+        try { localStorage.setItem(lastKey(), target); } catch (e) { logError(e, "notepad-last"); }
+        renderList(target);
+        mark(false);
+        setTimeout(focusEditor, 0);
+      });
+    }
+
+    if (renameBtn) renameBtn.addEventListener("click", renameNote);
+    if (duplicateBtn) duplicateBtn.addEventListener("click", duplicateNote);
 
     delBtn.addEventListener("click", function () {
       if (!current()) return;
