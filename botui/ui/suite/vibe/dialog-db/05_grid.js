@@ -45,7 +45,7 @@
                 table.textContent = M.state.table.name + " — " + M.state.cols.length + " cols";
                 table.className = "vibe-status ok";
             } else {
-                table.textContent = "no table selected";
+                table.textContent = window.gbT ? window.gbT("vibe-db-no-table", "no table selected") : "no table selected";
                 table.className = "vibe-status info";
             }
         }

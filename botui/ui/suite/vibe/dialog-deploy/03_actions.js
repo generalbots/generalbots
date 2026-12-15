@@ -131,10 +131,12 @@
                 setTimeout(M.loadHistory, 8000);
                 M.waitDeployFinished(destination.runId, 0, destination);
             } else {
-                if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">Deploy start failed for ' + D.esc(projName) + ': ' + D.esc((data && data.error) || "unknown") + "</div>";
+                var startFail = window.gbT ? window.gbT("vibe-deploy-start-failed", "Deploy start failed for") : "Deploy start failed for";
+                if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">' + D.esc(startFail) + ' ' + D.esc(projName) + ': ' + D.esc((data && data.error) || "unknown") + "</div>";
             }
         }).catch(function (err) {
-            if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">Deploy error for ' + D.esc(projName) + ': ' + D.esc(err) + "</div>";
+            var deployFail = window.gbT ? window.gbT("vibe-deploy-error", "Deploy error for") : "Deploy error for";
+            if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">' + D.esc(deployFail) + ' ' + D.esc(projName) + ': ' + D.esc(err) + "</div>";
         });
     }
 
