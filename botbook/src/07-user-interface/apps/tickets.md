@@ -104,13 +104,21 @@ policy-derived resolution target. Each row carries one state:
 
 | State | Meaning |
 |-------|---------|
-| **Breached** | The deadline has passed |
-| **At risk** | The deadline is within four hours |
+| **Breached** | The deadline is strictly in the past |
+| **At risk** | The deadline is due now or within four hours |
 | **On track** | The deadline is further out |
 
+State comes from the exact deadline compared with the current instant, before
+any display rounding; only the wait label is rounded. The label reads
+**Due now**, **Less than 1 minute left** or **Less than 1 minute overdue**
+instead of a zero or negative-zero minute count. Each row also exposes the exact
+deadline as a `<time datetime>` element, localised by `gbFormatDateTime`.
+
 The filters (`All`, `Breached`, `At risk`, `On track`) hide rows locally and
-show the count per state. Opening a row selects the case in the focused pane and
-loads its detail. The queue is rendered by `sla_queue.rs` at
+show the count per state. Every row of the active scope is rendered, so the
+counts, the rows and their chronological order always agree; `tickets-queue.js`
+toggles the empty status region. Opening a row selects the case in the focused
+pane and loads its detail. The queue is rendered by `sla_queue.rs` at
 `GET /api/ui/tickets/sla/queue`; it falls back to priority defaults
 (urgent 1 h/4 h, high 4 h/24 h, medium 8 h/72 h, low 24 h/120 h) when the
 branch has no active `ticket_sla_policies` row.
@@ -139,23 +147,10 @@ server form keeps a non-JavaScript fallback at
 `POST /api/ui/tickets/:id/comments`, which accepts the checkbox as a string and
 returns the same rendered case.
 
-**Resolve** and **Close case** open the resolution checklist. Choose a published
-article or write a manual plan. The checklist shows the article revision and
-keeps the recorded steps with the attempt. Record outcomes, reasons, evidence
-URLs and any customer confirmation. **Review decision** shows the internal
-summary and unresolved steps. Confirm the action to record the attempt and
-keep the current status, resolve the case or close it.
-
-The internal summary stays in the worksheet. To prepare a customer reply,
-select text from **Customer-safe explanation** and choose **Insert selected
-text into reply draft**. This adds the selected text to the reply composer for
-review. The reply and internal-note composers retain separate drafts while
-switching between cases in the open app.
-
-**Previous attempts** preserves the reviewed worksheet when a case reopens. A
-failed save keeps the worksheet available. Retrying the same submission uses
-the same attempt ID. An unavailable or changed article can be detached while
-keeping the steps in a manual plan.
+Resolve, Close and Reopen return JSON and use `hx-swap="none"`. After a
+successful transition the pane reloads `GET /api/ui/tickets/:id`, the list
+reloads `GET /api/ui/tickets?status=…` into `#tickets-list-body`, and the SLA
+queue refreshes; focus returns to the action button that was used.
 
 ---
 
@@ -170,9 +165,6 @@ keeping the steps in a manual plan.
 | `/api/tickets/:id/resolve` | PUT | Mark case as resolved |
 | `/api/tickets/:id/close` | PUT | Close case |
 | `/api/tickets/:id/reopen` | PUT | Reopen closed case |
-| `/api/tickets/:id/resolution-articles` | GET | List published articles and their effective revisions |
-| `/api/tickets/:id/resolution-attempts` | GET | Read the case's previous resolution attempts |
-| `/api/tickets/:id/resolution-attempts` | POST | Record a reviewed attempt and apply its selected case action |
 | `/api/tickets/:id/assign` | PUT | Assign to agent |
 | `/api/tickets/:id/activities` | GET | Get case activities |
 | `/api/tickets/:id/activities` | POST | Add activity to case |
