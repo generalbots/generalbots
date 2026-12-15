@@ -216,8 +216,9 @@ pub async fn handle_paste(
         )
     };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
-    // The workbook-graph guard is not Send; release it before awaiting.
+    // The dependency-graph guards are not Send; release them before awaiting.
     drop(workbook);
+    drop(graphs);
     record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
     state.sessions.record(
