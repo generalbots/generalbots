@@ -43,6 +43,30 @@ function gbWatchToolCards() {
   };
 }
 var streamRenderTimer = null;
+var gbStreamPending = false;
+/* #3849 — every raw delta reaches the accumulator before any visibility gate.
+   A whitespace-only chunk (" ", "\n", "\n\n") is part of the answer, so the
+   buffer keeps it and the next visible chunk grows the same text. Only the
+   bubble/paint is gated by whether the accumulated text is visible yet. */
+function gbStreamDelta(data, key) {
+  return data && typeof data[key] === "string" ? data[key] : "";
+}
+function gbAccumulateStream(data) {
+  var content = gbStreamDelta(data, "content");
+  var reasoning = gbStreamDelta(data, "reasoning");
+  if (!content && !reasoning) return false;
+  if (!ChatState.isStreaming && !gbStreamPending) {
+    gbStreamPending = true;
+    ChatState.currentStreamingContent = "";
+    ChatState.currentReasoning = "";
+    ChatState.streamingBuffer = "";
+  }
+  ChatState.currentStreamingContent =
+    (ChatState.currentStreamingContent || "") + content;
+  ChatState.currentReasoning = (ChatState.currentReasoning || "") + reasoning;
+  ChatState.streamingBuffer = ChatState.currentStreamingContent;
+  return true;
+}
 function flushStreamingRender() {
   ChatState.lastRenderTime = Date.now();
   updateStreaming(ChatState.currentStreamingContent);
@@ -143,6 +167,7 @@ function finalizeStreaming() {
   ChatState.currentStreamingContent = "";
   ChatState.currentReasoning = "";
   ChatState.streamingBuffer = "";
+  gbStreamPending = false;
 }
 function gbFinishTurn(data, completed) {
   if (window.GBTurn) {
@@ -165,14 +190,22 @@ function processMessage(data) {
   if (data.is_complete) {
     if (window.GBTurn && GBTurn.stale(data)) return;
     var actionFocus = typeof gbChatFocusedAction === "function" ? gbChatFocusedAction() : null;
+    var accumulated =
+      (ChatState.isStreaming || gbStreamPending)
+        ? (ChatState.currentStreamingContent || "")
+        : "";
     var finalContent =
-      (data.content && data.content.trim() !== "")
-        ? data.content
-        : (ChatState.currentStreamingContent || "");
+      accumulated.trim() !== ""
+        ? accumulated
+        : (data.content || "");
     var finalReasoning = data.reasoning || ChatState.currentReasoning || "";
     var hasAnswer = (finalContent && finalContent.trim() !== "") ||
       (finalReasoning && finalReasoning.trim() !== "");
     if (!hasAnswer && !ChatState.isStreaming) {
+      gbStreamPending = false;
+      ChatState.currentStreamingContent = "";
+      ChatState.currentReasoning = "";
+      ChatState.streamingBuffer = "";
       if (window.GBTurn) GBTurn.touch();
       return;
     }
@@ -233,7 +266,10 @@ function processMessage(data) {
       }
     } catch (e) {   }
     ChatState.isStreaming = false;
+    ChatState.currentStreamingContent = "";
     ChatState.currentReasoning = "";
+    ChatState.streamingBuffer = "";
+    gbStreamPending = false;
     ChatState._gbStreamStartAnnounced = false;
     ChatState._gbAnnouncedTools = null;
     gbChatStatus({ state: "ready" });
@@ -250,13 +286,15 @@ function processMessage(data) {
     if (data.switchers && Array.isArray(data.switchers) && data.switchers.length > 0) {
       renderBotSwitchers(data.switchers, "tab-default");
     }
-  } else if ((data.content && data.content.trim() !== "") || (data.reasoning && data.reasoning.trim() !== "")) {
+  } else if (gbAccumulateStream(data)) {
+    var visibleContent = (ChatState.currentStreamingContent || "").trim() !== "";
+    var visibleReasoning = (ChatState.currentReasoning || "").trim() !== "";
+    if (!visibleContent && !visibleReasoning) return;
     if (window.GBTurn) GBTurn.visible();
     if (!ChatState.isStreaming) {
+      gbStreamPending = false;
       ChatState.isStreaming = true;
       ChatState.streamingMessageId = "streaming-" + Date.now();
-      ChatState.currentStreamingContent = data.content || "";
-      ChatState.currentReasoning = data.reasoning || "";
       var streamMeta = null;
       if (ChatState.pendingToolExec) {
         streamMeta = { toolExec: ChatState.pendingToolExec };
@@ -271,12 +309,6 @@ function processMessage(data) {
       ChatState.lastRenderTime = Date.now();
       gbChatStatus({ state: "running", text: gbChatStatusText("status-generating", "Generating…") });
     } else {
-      if (data.reasoning) {
-        ChatState.currentReasoning = (ChatState.currentReasoning || "") + data.reasoning;
-      }
-      if (data.content) {
-        ChatState.currentStreamingContent += data.content;
-      }
       var now = Date.now();
       var wait = ChatState.renderInterval - (now - ChatState.lastRenderTime);
       if (wait <= 0) {
