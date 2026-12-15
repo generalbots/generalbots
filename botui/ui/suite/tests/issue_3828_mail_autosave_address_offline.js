@@ -6,8 +6,8 @@
  * being typed in To/Cc/Bcc, and Minimize dropped incomplete addresses.
  *
  * Runs the shipped `mail/modules/02b_drafts.js`, `02e_drafts_recipients.js`
- * and `06b_recipient_chips.js` in the shared tiny-DOM VM with an in-memory
- * localStorage and a transport double. It proves:
+ * and `06b_recipient_chips.js` in the shared tiny-DOM VM (`mail-draft-stub-dom.js`)
+ * with an in-memory localStorage and a transport double. It proves:
  *   1. the autosaved snapshot carries the text still in To (pending), while the
  *      strict `to` field stays empty and the status only claims a save that
  *      includes it;
@@ -20,7 +20,10 @@
  *      out of the delivery projection while committed addresses still reach it;
  *   6. an invalid committed chip survives Minimize and still blocks Send after
  *      restore;
- *   7. snapshots written before this fix (no `recipients` field) stay readable.
+ *   7. snapshots written before this fix (no `recipients` field) stay readable;
+ *   8. To, Cc and Bcc pending text all survive Minimize and a fresh load;
+ *   9. an autosave whose device write fails reports the failure, never "kept";
+ *  10. Minimize does not close when the typed address has no durable copy.
  *
  * No server, browser, database or cargo.
  *
@@ -32,188 +35,15 @@ var h = require("./shared_ui_harness");
 var assert = h.assert;
 var test = h.test;
 
-var ORIGIN = "https://mail.example";
-var ACCOUNT = "account-1";
-var DRAFT_KEY = "gb-mail-draft:" + ORIGIN + ":" + ACCOUNT;
+var fixture = require("./mail-draft-stub-dom");
 
-function settle(rounds) {
-    var promise = Promise.resolve();
-    for (var i = 0; i < (rounds || 40); i += 1) {
-        promise = promise.then(function () {});
-    }
-    return promise;
-}
-
-function makeStore(seed) {
-    var data = seed || {};
-    return {
-        data: data,
-        setItem: function (key, value) { data[key] = String(value); },
-        getItem: function (key) {
-            return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
-        },
-        removeItem: function (key) { delete data[key]; }
-    };
-}
-
-function boot(options) {
-    options = options || {};
-    var doc = h.makeDocument();
-    var sandbox = h.makeSandbox(doc);
-    var ctx = sandbox.context;
-    var store = options.store || makeStore();
-    var state = { calls: [], closes: 0 };
-
-    ctx.location = { origin: ORIGIN };
-    ctx.localStorage = store;
-    // 06b renders its chips with replaceChildren(); the shared tiny DOM has no
-    // such helper, so give every element the same one before the module loads.
-    var proto = Object.getPrototypeOf(doc.createElement("div"));
-    proto.replaceChildren = function () { this.children = []; this._map = {}; };
-    proto.dispatchEvent = function (event) {
-        var node = this;
-        while (node) {
-            var handlers = node._listeners && node._listeners[event.type];
-            if (handlers) handlers.slice().forEach(function (handler) { handler(event); });
-            node = node.parentNode;
-        }
-        return true;
-    };
-
-    function append(id, tag, parent) {
-        var node = doc.createElement(tag || "div");
-        node.id = id;
-        if (parent) parent.appendChild(node);
-        else doc.body.appendChild(node);
-        return node;
-    }
-
-    var form = append("compose-form", "form");
-    var to = append("compose-to", "input");
-    var toChips = append("compose-to-chips", "div");
-    toChips.className = "recipient-chips";
-    var ccRow = append("cc-bcc-row", "div");
-    ccRow.className = "cc-bcc";
-    ccRow.style.display = "none";
-    var cc = append("compose-cc", "input", ccRow);
-    var ccChips = append("compose-cc-chips", "div", ccRow);
-    ccChips.className = "recipient-chips";
-    var bccRow = append("bcc-row", "div");
-    bccRow.className = "cc-bcc";
-    bccRow.style.display = "none";
-    var bcc = append("compose-bcc", "input", bccRow);
-    var bccChips = append("compose-bcc-chips", "div", bccRow);
-    bccChips.className = "recipient-chips";
-    var subject = append("compose-subject", "input");
-    subject.value = options.subject || "";
-    var thread = append("compose-in-reply-to", "input");
-    var body = append("compose-body", "div");
-    body.innerHTML = options.body || "";
-    var account = append("compose-account", "select");
-    account.value = ACCOUNT;
-    var draftState = append("compose-draft-state", "div");
-    append("compose-recipient-status", "div");
-    var modal = append("compose-modal", "dialog");
-    modal.close = function () {};
-    ctx.closeCompose = function () { state.closes += 1; };
-    ctx.showNotification = function () {};
-    ctx.refreshMailList = function () {};
-    ctx.__mailPendingAttachments = [];
-    ctx.mailSuiteToken = function () { return "suite-token"; };
-    ctx.mailAccessToken = function () { return "access-token"; };
-    ctx.mailAuthHeaders = function () { return { "Content-Type": "application/json" }; };
-    ctx.fetch = function (url, init) {
-        var call = {
-            url: String(url),
-            method: (init && init.method) || "GET",
-            body: init && init.body ? JSON.parse(init.body) : null
-        };
-        state.calls.push(call);
-        return Promise.resolve({
-            ok: true,
-            status: 200,
-            json: function () { return Promise.resolve({ id: "draft-3828" }); },
-            text: function () { return Promise.resolve(""); }
-        });
-    };
-    ctx.mailFetch = ctx.fetch;
-
-    h.load("mail/modules/06b_recipient_chips.js", sandbox);
-    h.load("mail/modules/02a_drafts_attachments.js", sandbox);
-    h.load("mail/modules/02e_drafts_recipients.js", sandbox);
-    h.load("mail/modules/02d_drafts_server.js", sandbox);
-    h.load("mail/modules/02b_drafts.js", sandbox);
-
-    function chipNodes(name) {
-        var host = doc.getElementById("compose-" + name + "-chips");
-        var nodes = host && host.children ? host.children : [];
-        var found = [];
-        for (var i = 0; i < nodes.length; i += 1) {
-            if (nodes[i] && nodes[i].classList && nodes[i].classList.contains("recipient-chip")) {
-                found.push(nodes[i]);
-            }
-        }
-        return found;
-    }
-
-    function type(input, text) {
-        input.value = text;
-        (input._listeners.input || []).slice().forEach(function (handler) {
-            handler({ target: input });
-        });
-        (form._listeners.input || []).slice().forEach(function (handler) {
-            handler({ target: input });
-        });
-    }
-
-    function pressEnter(input) {
-        (input._listeners.keydown || []).slice().forEach(function (handler) {
-            handler({
-                key: "Enter",
-                target: input,
-                preventDefault: function () {},
-                stopPropagation: function () {}
-            });
-        });
-        // render() dispatches gb-recipients-changed, which bubbles to the form's
-        // debounced autosave in a browser; dispatchEvent above does the same.
-    }
-
-    function record() {
-        var raw = store.getItem(DRAFT_KEY);
-        return raw ? JSON.parse(raw) : null;
-    }
-
-    return {
-        doc: doc,
-        ctx: ctx,
-        sandbox: sandbox,
-        store: store,
-        state: state,
-        form: form,
-        to: to,
-        cc: cc,
-        bcc: bcc,
-        subject: subject,
-        body: body,
-        ccRow: ccRow,
-        bccRow: bccRow,
-        draftState: draftState,
-        type: type,
-        pressEnter: pressEnter,
-        record: record,
-        chipCount: function (name) { return chipNodes(name).length; },
-        chipEmails: function (name) {
-            return chipNodes(name).map(function (node) { return node.getAttribute("data-email"); });
-        },
-        chipInvalid: function (name) {
-            return chipNodes(name).some(function (node) {
-                return node.classList.contains("is-invalid");
-            });
-        },
-        flush: function (rounds) { h.flush(sandbox, rounds || 2); }
-    };
-}
+var ORIGIN = fixture.ORIGIN;
+var ACCOUNT = fixture.ACCOUNT;
+var DRAFT_KEY = fixture.DRAFT_KEY;
+var settle = fixture.settle;
+var makeStore = fixture.makeStore;
+var makeFailingStore = fixture.makeFailingStore;
+var boot = fixture.boot;
 
 test("autosave keeps the address still being typed and the status includes it", function () {
     var app = boot();
@@ -404,6 +234,94 @@ test("legacy snapshots without editable recipient state stay readable", function
         assert(fresh.to.value === "", "the legacy value does not stay duplicated in the input");
         assert(fresh.draftState.textContent === "Draft restored",
             "a legacy snapshot is still restored");
+    });
+});
+
+test("To, Cc and Bcc partial addresses survive Minimize and a reload", function () {
+    var store = makeStore();
+    var first = boot({ store: store });
+    first.subject.value = "Mixed";
+    first.type(first.to, "ana@example.com");
+    first.pressEnter(first.to);
+    first.type(first.to, "bia@");
+    first.type(first.cc, "cc@");
+    first.type(first.bcc, "carol@");
+    return first.ctx.GBMailDrafts.minimize().then(function (result) {
+        assert(result && result.durable, "Minimize keeps a durable copy of the typed text");
+        var saved = first.record();
+        assert(saved.recipients.to.pending === "bia@",
+            "the To text is in the snapshot: " + saved.recipients.to.pending);
+        assert(saved.recipients.cc.pending === "cc@",
+            "the Cc text is in the snapshot: " + saved.recipients.cc.pending);
+        assert(saved.recipients.bcc.pending === "carol@",
+            "the Bcc text is in the snapshot: " + saved.recipients.bcc.pending);
+        assert(saved.to === "ana@example.com", "only the committed chip is a recipient");
+
+        var fresh = boot({ store: store });
+        fresh.ctx.GBMailDrafts.begin();
+        fresh.flush(3);
+        return settle().then(function () {
+            assert(fresh.to.value === "bia@", "the To text is restored exactly: " + fresh.to.value);
+            assert(fresh.cc.value === "cc@", "the Cc text is restored exactly: " + fresh.cc.value);
+            assert(fresh.bcc.value === "carol@", "the Bcc text is restored exactly: " + fresh.bcc.value);
+            assert(fresh.chipCount("to") === 1 && fresh.chipEmails("to")[0] === "ana@example.com",
+                "the committed chip comes back once, without duplicates");
+            assert(fresh.chipCount("cc") === 0 && fresh.chipCount("bcc") === 0,
+                "pending text is never promoted to a sendable chip");
+            assert(fresh.ctx.GBRecipientChips.valueFor("cc") === "" &&
+                fresh.ctx.GBRecipientChips.valueFor("bcc") === "",
+                "the delivery projection stays empty for the typed addresses");
+            assert(fresh.bccRow.style.display === "flex",
+                "the restored Bcc row is visible for correction");
+        });
+    });
+});
+
+test("an autosave that cannot write the device copy never claims success", function () {
+    var app = boot({ store: makeFailingStore() });
+    app.subject.value = "Quota";
+    app.type(app.to, "bia@example.invalid");
+    app.flush();
+    return settle().then(function () {
+        assert(app.record() === null, "nothing reached device storage");
+        assert(app.draftState.dataset.kind === "error", "the status is an error, not a save");
+        assert(app.draftState.textContent.indexOf("Draft kept on this device") < 0,
+            "a failed write is never reported as kept: " + app.draftState.textContent);
+        assert(app.draftState.textContent.indexOf("not kept") >= 0,
+            "the failure names the missing device copy: " + app.draftState.textContent);
+        assert(app.to.value === "bia@example.invalid", "the text stays editable in the window");
+        var retry = (app.draftState.children || []).filter(function (child) {
+            return child.getAttribute && child.getAttribute("data-mail-draft-retry") === "1";
+        });
+        assert(retry.length === 1, "the failure offers a retry");
+    });
+});
+
+test("Minimize does not close when the typed address has no durable copy", function () {
+    var app = boot({ store: makeFailingStore() });
+    app.subject.value = "Meeting";
+    app.type(app.to, "name@");
+    return app.ctx.GBMailDrafts.minimize().then(function (result) {
+        assert(result && result.serverSaved === true, "the committed part reached the server");
+        assert(result.durable === false,
+            "a server row without the typed address is not a durable copy of it");
+        assert(app.state.closes === 0, "the composer stays open so the text is not dropped");
+        assert(app.to.value === "name@", "the partial address is still editable");
+        assert(app.draftState.dataset.kind === "error", "the failed device copy is reported");
+    });
+});
+
+test("a composer holding only a typed address is still snapshotted", function () {
+    var app = boot();
+    app.type(app.to, "bia@");
+    app.flush();
+    return settle().then(function () {
+        var data = app.record();
+        assert(data, "a partial address alone counts as draft work");
+        assert(data.recipients.to.pending === "bia@",
+            "the typed address is in the snapshot: " + JSON.stringify(data.recipients.to));
+        assert(data.to === "", "it is still not a delivery recipient");
+        assert(app.draftState.dataset.kind === "saved", "the kept status is reported");
     });
 });
 

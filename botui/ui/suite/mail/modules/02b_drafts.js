@@ -181,12 +181,25 @@
         return !!pendingOffer;
     }
 
+    /* #3828 — the address still being typed is work too. Without it a composer
+     * holding nothing but a partial address was treated as empty, so the
+     * closing guard below could skip the snapshot that keeps that text. */
+    function pendingAddress() {
+        var model = window.GBMailDraftRecipients;
+        if (!model || typeof model.capture !== "function") return false;
+        var state = model.capture() || {};
+        return ["to", "cc", "bcc"].some(function (name) {
+            return String((state[name] || {}).pending || "").trim().length > 0;
+        });
+    }
+
     function composerHasWork() {
         var subject = field("compose-subject");
         var body = field("compose-body");
         var files = window.__mailPendingAttachments;
         return !!(
             committedTo() ||
+            pendingAddress() ||
             (subject && String(subject.value || "").trim()) ||
             (body && String(body.innerHTML || "").trim()) ||
             (Array.isArray(files) && files.length)
@@ -381,10 +394,13 @@
             }
             return saveServer(data).then(function (saved) {
                 result.serverSaved = true;
-                result.durable = true;
-                if (!localStored && window.GBMailDraftRecipients.hasPending(data)) {
-                    // The server row keeps committed recipients only; without
-                    // the device copy the address being typed has nowhere left.
+                // #3828 — the server row keeps committed recipients only, so a
+                // successful POST is not a durable copy of the address being
+                // typed. Without the device write the text lives nowhere but
+                // this window: never call that durable, or Minimize closes and
+                // drops it.
+                result.durable = !(!localStored && window.GBMailDraftRecipients.hasPending(data));
+                if (!result.durable) {
                     showLocalFailure();
                 } else if (saved.copied) {
                     status(mailT("mail-draft-saved-copy", "Draft saved as a copy."), "success");
