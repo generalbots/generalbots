@@ -21,6 +21,7 @@ SlidesInsertHub.el = function (tag, className, text) {
 
 SlidesInsertHub.open = function (opener) {
   if (this.dialog) return;
+  this.resetReuse();
   this.opener = opener || document.activeElement;
   this.category = "recent";
   this.query = "";
@@ -28,8 +29,8 @@ SlidesInsertHub.open = function (opener) {
   this.optionCache = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
-  var host = document.getElementById("slides-modal-container") || document.body;
   this.dialog = this.build();
+  var host = document.getElementById("slides-modal-container") || document.body;
   host.appendChild(this.dialog);
   this.renderCategories();
   this.renderGrid();
@@ -38,6 +39,7 @@ SlidesInsertHub.open = function (opener) {
 };
 
 SlidesInsertHub.close = function () {
+  this.resetReuse();
   if (!this.dialog) return;
   this.dialog.remove();
   this.dialog = null;
@@ -164,24 +166,17 @@ SlidesInsertHub.renderCategories = function () {
 };
 
 SlidesInsertHub.setCategory = function (id) {
-  var self = this;
+  var changed = id !== this.category;
   this.category = id;
   Array.prototype.forEach.call(this.cats.children, function (btn) {
     var active = btn.dataset.category === id;
     btn.setAttribute("aria-selected", active ? "true" : "false");
     btn.tabIndex = active ? 0 : -1;
   });
-  if (id === "reuse" && !this.reuseItems.length) {
-    this.setStatus(siT("slides-insert-reuse-loading", "Loading deck…"));
-    SlidesInsertPlace.reuseItems().then(function (items) {
-      self.reuseItems = items;
-      self.renderGrid();
-      self.setStatus(items.length
-        ? siT("slides-insert-status-ready", "Choose an item to preview")
-        : siT("slides-insert-reuse-empty", "No reusable elements found."));
-    }).catch(function (error) {
-      self.setStatus(siT("slides-insert-status-failed", "Insert failed: {error}", { error: error.message }));
-    });
+  if (changed) {
+    this.clearSelection();
+    if (id === "reuse") this.ensureReuse();
+    this.setStatus(this.categoryStatus());
   }
   this.renderGrid();
 };
@@ -200,10 +195,13 @@ SlidesInsertHub.items = function () {
 SlidesInsertHub.renderGrid = function () {
   var self = this;
   this.grid.textContent = "";
+  if (this.category === "reuse" && this.reuseStatus !== "ready") {
+    this.renderReuseState();
+    return;
+  }
   var items = this.items();
   if (!items.length) {
     this.grid.appendChild(this.el("p", "sl-insert-empty", siT("slides-insert-empty", "No matches. Try a different search.")));
-    return;
   }
   items.forEach(function (item) {
     var card = self.el("div", "sl-insert-card");
@@ -231,7 +229,9 @@ SlidesInsertHub.renderGrid = function () {
     card.addEventListener("keydown", function (event) { self.onCardKey(event, card); });
     self.grid.appendChild(card);
   });
-  if (this.selectedId) this.markSelected(this.selectedId);
+  // #3881 — the grid is the source of truth: an item that left it loses its
+  // selection, preview, fields and armed Insert in the same pass.
+  this.reconcileSelection(items);
 };
 
 SlidesInsertHub.markSelected = function (id) {

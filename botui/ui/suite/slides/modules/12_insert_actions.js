@@ -142,7 +142,9 @@ SlidesInsertHub.optionValues = function () {
 
 SlidesInsertHub.doInsert = function () {
   var self = this;
-  var item = this.findItem(this.selectedId);
+  // #3881 — a commit is only ever the item the grid shows now: a category
+  // switch or a search may have taken the armed choice away before the click.
+  var item = this.visibleItem(this.items());
   if (!item) {
     this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
     return;
