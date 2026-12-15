@@ -237,7 +237,6 @@ pub use limits::{
 mod import;
 mod import_csv;
 mod import_ms_project_mpp;
-mod mpp_plan;
 mod import_ms_project_xml;
 mod import_xml_dependencies;
 mod import_xml_fidelity;
