@@ -83,6 +83,7 @@ SOURCE_MARKERS: dict[str, tuple[str, ...]] = {
         "key_rotation_days",
         "envelope_encryption",
         "EncryptedData",
+        "key_lifecycle_tests",
     ),
     "botserver/crates/botsecurity-crypto/src/encryption/initialize.rs": (
         "rotate_keys",
@@ -94,6 +95,11 @@ SOURCE_MARKERS: dict[str, tuple[str, ...]] = {
         "generate_primary",
         "is_expired",
         "is_valid",
+    ),
+    "botserver/crates/botsecurity-crypto/src/encryption/key_lifecycle_tests.rs": (
+        "generation_creates_independent_primary_kek_and_dek",
+        "a_keyless_restart_recovers_from_escrowed_material_or_fails_closed",
+        "retiring_a_referenced_kek_fails_closed_without_rewrap",
     ),
 }
 
