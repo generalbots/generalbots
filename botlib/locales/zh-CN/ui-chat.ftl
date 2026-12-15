@@ -608,3 +608,7 @@ chat-controls-media-label = 媒体类型
 chat-controls-media-hint = 所需的输出/产物
 chat-controls-usage-section = 用量与速度
 chat-controls-tools-section = 更多工具
+
+# Chat header / app chrome (#3987)
+chat-conversation-untitled = 无标题对话
+chat-conversation-active = 当前对话：{ $title }

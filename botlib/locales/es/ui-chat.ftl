@@ -608,3 +608,7 @@ chat-controls-media-label = Tipo de contenido
 chat-controls-media-hint = Salida/artefacto deseado
 chat-controls-usage-section = Uso y velocidad
 chat-controls-tools-section = Más herramientas
+
+# Chat header / app chrome (#3987)
+chat-conversation-untitled = Conversación sin título
+chat-conversation-active = Conversación activa: { $title }

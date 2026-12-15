@@ -608,3 +608,7 @@ chat-controls-media-label = メディアの種類
 chat-controls-media-hint = 希望する出力/成果物
 chat-controls-usage-section = 使用量と速度
 chat-controls-tools-section = その他のツール
+
+# Chat header / app chrome (#3987)
+chat-conversation-untitled = タイトルなしの会話
+chat-conversation-active = アクティブな会話: { $title }

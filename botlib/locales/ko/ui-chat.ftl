@@ -483,6 +483,7 @@ chat-engine-error-choose-model = 다른 모델 선택
 chat-engine-error-back-at = %when 에 다시 사용할 수 있습니다.
 
 # ── Completed translations (issue #2970) ──
+chat-conversation-active = 활성 대화: { $title }
 chat-conversation-clear = 컨텍스트 지우기
 chat-conversation-cleared = 대화 컨텍스트가 지워졌습니다
 chat-conversation-copy-link = 링크 복사
