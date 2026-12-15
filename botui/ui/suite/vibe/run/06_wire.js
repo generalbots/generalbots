@@ -80,7 +80,7 @@
             pollRun();
             return;
         }
-        if (state.runId && (st === "running" || st === "pending")) {
+        if (state.runId && hasActiveRun()) {
             updateRibbonStatus("RUNNING", "running");
             if (window.VibeWindows) window.VibeWindows.openRunDock();
             return;

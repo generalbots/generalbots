@@ -81,13 +81,15 @@
 
     function loadSecurity() {
         if (!M.state.projectId) return;
+        var projectId = String(M.state.projectId);
         var body = document.getElementById("vibeSecurityBody");
         if (!body) return;
-        body.innerHTML = '<div class="vibe-empty">Loading domains...</div>';
-        D.api("/api/vibe/projects/" + encodeURIComponent(M.state.projectId) + "/domains").then(function (data) {
+        body.innerHTML = '<div class="vibe-empty" role="status" aria-live="polite">Carregando configurações de acesso…</div>';
+        D.api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/domains").then(function (data) {
+            if (String(M.state.projectId || "") !== projectId) return;
             var binds = (data && data.binds) || [];
             if (!binds.length) {
-                body.innerHTML = '<div class="vibe-empty">No domains bound yet. Bind one via the deploy pipeline (domain/bind).</div>';
+                body.innerHTML = '<div class="vibe-empty">Nenhum domínio configurado.</div>';
                 return;
             }
             body.innerHTML = "";
@@ -154,16 +156,19 @@
                 body.appendChild(row);
             });
         }).catch(function () {
-            body.innerHTML = '<div class="vibe-empty">Domains unavailable (needs VM/Caddy runtime).</div>';
+            if (String(M.state.projectId || "") !== projectId) return;
+            body.innerHTML = '<div class="vibe-empty" role="alert">Configurações de acesso indisponíveis. Tente novamente.</div>';
         });
     }
 
     function loadHistory() {
         if (!M.state.projectId) return;
+        var projectId = String(M.state.projectId);
         var list = document.getElementById("vibeDeployList");
         var grid = document.getElementById("vibeDeployMain");
         if (list) list.innerHTML = '<div class="vibe-empty">Loading deployments...</div>';
-        D.api("/api/vibe/projects/" + encodeURIComponent(M.state.projectId) + "/deployments").then(function (data) {
+        D.api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/deployments").then(function (data) {
+            if (String(M.state.projectId || "") !== projectId) return;
             M.state.history = (data && (data.deployments || data.history)) || [];
             if (list) {
                 if (!M.state.history.length) {
@@ -184,6 +189,7 @@
             }
             M.renderHistory();
         }).catch(function () {
+            if (String(M.state.projectId || "") !== projectId) return;
             if (list) list.innerHTML = '<div class="vibe-empty">History unavailable (needs VM env).</div>';
             if (grid) grid.innerHTML = '<div class="vibe-empty">Deployment history requires Incus runtime (prod/staging env).</div>';
         });

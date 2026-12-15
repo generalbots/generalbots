@@ -89,11 +89,15 @@
         }).join("");
     }
 
-    function loadPipeline() {
+    function loadPipeline(runId, viewRevision) {
         if (state.loadedPipeline) return;
         state.loadedPipeline = true;
         var useCase = (state.run && state.run.use_case) || state.useCase;
         api("/api/vibe/pipeline/" + useCase).then(function (data) {
+            if (runId && (state.runId !== runId || state.viewRevision !== viewRevision)) {
+                state.loadedPipeline = false;
+                return;
+            }
             if (data.success && data.pipeline && data.pipeline.stages) {
                 state.pipeline = data.pipeline;
                 renderPipelineStrip();
@@ -117,8 +121,10 @@
     }
 
 
-    function renderSources() {
-        api("/api/vibe/run/" + state.runId + "/grounding").then(function (data) {
+    function renderSources(runId, viewRevision) {
+        var requestedRunId = runId || state.runId;
+        api("/api/vibe/run/" + requestedRunId + "/grounding").then(function (data) {
+            if (runId && (state.runId !== runId || state.viewRevision !== viewRevision)) return;
             var items = [];
             if (data && data.success && Array.isArray(data.sources) && data.sources.length) {
                 items = data.sources;

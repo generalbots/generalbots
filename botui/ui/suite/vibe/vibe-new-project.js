@@ -158,11 +158,11 @@
             noticeText +
             '<div class="vibe-np-hint" id="vnpRuntimeSummary">' + esc(runtimeSummary) + "</div>" +
             '<div class="vibe-np-hint">Created in <b>development</b> — Run tests it here; the <b>Deploy</b> button publishes to production.</div>' +
-            '<div class="vibe-np-err" id="vnpErr"></div>' +
+            '<div class="vibe-np-err" id="vnpErr" tabindex="-1" role="alert" aria-live="assertive"></div>' +
             "</div>" +
             '<div class="vibe-np-foot">' +
             '<button type="button" class="vibe-np-cancel" onclick="window.VibeNewProject.close()">Cancel</button>' +
-            '<button type="button" class="vibe-np-create" id="vnpCreateBtn">Create project</button>' +
+            '<button type="button" class="vibe-np-create" id="vnpCreateBtn"' + (state.creating ? ' disabled aria-busy="true"' : '') + '>Create project</button>' +
             "</div></div></div>";
 
         var kinds = el.querySelectorAll(".vibe-np-kind");
@@ -314,9 +314,6 @@
         };
         var intent = (state.desc || "").trim()
             || "Scaffold, implement and verify the " + kind.name + " project '" + name + "'";
-        state.name = "";
-        state.desc = "";
-        close();
         npStatus("CREATING " + name.toUpperCase() + "…", "running");
         try {
             var resp = await vibeAuthFetch("/api/vibe/projects", {
@@ -331,6 +328,11 @@
                     createBtn.disabled = false;
                     createBtn.removeAttribute("aria-busy");
                 }
+                var failure = npText("vibe-np-create-failed-kept", "Não foi possível criar o projeto. Sua descrição foi mantida.");
+                if (err) {
+                    err.textContent = failure + " " + (data.error || "HTTP " + resp.status);
+                    err.focus();
+                }
                 npStatus("CREATE FAILED — " + (data.error || "HTTP " + resp.status), "error");
                 if (typeof vibeAddMsg === "function") {
                     vibeAddMsg("system", "⚠️ Project '" + name + "' creation failed: " + (data.error || "HTTP " + resp.status));
@@ -339,6 +341,11 @@
             }
             var project = data.project;
             state.creating = false;
+            state.name = "";
+            state.desc = "";
+            state.cloneUrl = "";
+            state.frameworkNotice = "";
+            close();
             npStatus("PROJECT " + name.toUpperCase() + " CREATED — SEEDING…", "running");
             if (typeof currentProject !== "undefined") currentProject = name;
             if (typeof currentProjectId !== "undefined") currentProjectId = project.id;
@@ -367,6 +374,10 @@
             if (createBtn) {
                 createBtn.disabled = false;
                 createBtn.removeAttribute("aria-busy");
+            }
+            if (err) {
+                err.textContent = npText("vibe-np-create-failed-kept", "Não foi possível criar o projeto. Sua descrição foi mantida.") + " " + e.message;
+                err.focus();
             }
             npStatus("CREATE FAILED — " + e.message, "error");
             if (typeof vibeAddMsg === "function") {

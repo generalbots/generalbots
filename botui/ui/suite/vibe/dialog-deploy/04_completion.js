@@ -40,8 +40,17 @@
                     ' belongs to another project — stopped before any promotion. Review the Run Dock.</div>');
                 return;
             }
+            if (String(M.state.projectId || "") !== String(destination.projectId) &&
+                ["completed", "failed", "cancelled", "aborted"].indexOf(String(runState)) !== -1) {
+                M.state.pendingDeployment = { runId: runId, destination: destination };
+                return;
+            }
             if (runState === "completed") {
                 M.state.lastRun = { runId: runId, destination: destination };
+                if (String(M.state.projectId || "") !== String(destination.projectId)) {
+                    M.state.pendingDeployment = { runId: runId, destination: destination };
+                    return;
+                }
                 showGrid('<div class="vibe-empty" role="status" aria-live="polite">Pipeline completed for <b>' +
                     D.esc(destination.projectName) + '</b> (run #' + D.esc(runId) + ') — promoting the reviewed release…</div>');
                 if (destination.kind === "bot") {
@@ -79,6 +88,10 @@
     function promoteBotProd(destination, runId) {
         if (!destination || !destination.projectId) {
             showGrid('<div class="vibe-empty" role="status" aria-live="polite">Promotion needs the completed run\'s project destination. Review the Run Dock.</div>');
+            return;
+        }
+        if (String(M.state.projectId || "") !== String(destination.projectId)) {
+            M.state.pendingPromotion = { runId: runId || destination.runId || "", destination: destination };
             return;
         }
         var reference = runId || destination.runId || "";
@@ -121,6 +134,10 @@
     function openAppTab(envName, destination, runId) {
         if (!destination || !destination.projectId) {
             showGrid('<div class="vibe-empty" role="status" aria-live="polite">Deploy completed, but the run has no stored project destination. Review the Run Dock.</div>');
+            return;
+        }
+        if (String(M.state.projectId || "") !== String(destination.projectId)) {
+            M.state.pendingDeployment = { runId: runId || destination.runId || "", destination: destination };
             return;
         }
         var reference = runId || destination.runId || "";

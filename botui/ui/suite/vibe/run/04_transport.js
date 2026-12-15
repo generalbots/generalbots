@@ -2,10 +2,15 @@
 
     function runFocus(runId) {
         if (!runId) return;
+        if (state.runId && String(state.runId) !== String(runId) && typeof snapshotOutput === "function") {
+            snapshotOutput(activeProjectId());
+        }
+        state.viewRevision += 1;
         state.runId = String(runId);
         state.run = null;
         state.metrics = null;
         state.events = [];
+        state.loadedPipeline = false;
         state.progress = 0;
         state.phase = "planning";
         state.stageDone = {};
