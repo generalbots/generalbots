@@ -651,3 +651,29 @@ migration-bundle-read-failed = 无法读取 ZIP 文件。
 migration-exec-state-pause-requested = 正在完成当前项目
 
 migration-bundle-retry-staged = 已将 {count} 项添加到恢复审核。
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = 只读评估。预览、刷新或关闭此面板不会更改路由或数据。
+migration-rollback-impact-scope = 范围：{surfaces} 个表面 · {records} 条记录 · 覆盖率 {coverage}。
+migration-rollback-impact-scope-unverified = 范围：{surfaces} 个表面 · 记录数未报告 · 覆盖率 {coverage}。
+migration-rollback-impact-coverage-complete = 完整
+migration-rollback-impact-coverage-partial = 部分
+migration-rollback-impact-coverage-unknown = 未知
+migration-rollback-impact-obsolete = 此评估已过期：切换修订已更改。使用前请刷新。
+migration-rollback-impact-freshness = 此报告已超过五分钟。确认恢复计划前请刷新。
+migration-rollback-impact-partial = 覆盖范围不完整。无法核实记录更改，因此并不表示零风险：迁移管理员必须先检查两个系统，再选择恢复计划。
+migration-rollback-impact-routing-pill = 通过回滚恢复
+migration-rollback-impact-routing-detail = {count} 个已路由表面：{surfaces}。
+migration-rollback-impact-routing-none = 此任务未记录任何已切换表面。
+migration-rollback-impact-unknown-group = 范围未核实
+migration-rollback-impact-not-verified = 未核实
+migration-rollback-impact-unknown-detail = 一个或两个台账缺失、不完整或不可信。任一侧的记录仍可能已更改。
+migration-rollback-impact-destination-detail = 这些编辑保留在目标端。回滚不会撤销它们；决定前请与负责人审核。
+migration-rollback-impact-conflicts-detail = 手动核对每条记录并选择保留哪个版本。不会自动合并。
+migration-rollback-impact-owner-default = 迁移管理员
+migration-rollback-impact-owner-review = 负责人：{owner} · {review}
+migration-rollback-impact-review-open = 待处理
+migration-rollback-impact-review-in-progress = 审核中
+migration-rollback-impact-review-resolved = 已审核
+migration-rollback-impact-no-reversal = 目标端编辑绝不会自动撤销。回滚仅恢复路由和 SSO；数据审核仍由负责人处理。
+migration-rollback-impact-refresh-required = 影响评估已过期。回滚前请刷新。

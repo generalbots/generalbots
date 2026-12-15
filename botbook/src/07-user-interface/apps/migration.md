@@ -161,3 +161,17 @@ unknown while the publishers disagree or either observation is unavailable,
 incomplete, inconsistent, or more than five minutes old. The review returns
 aggregate counts only. Refresh before confirmation if either side publishes
 a new observation.
+
+The rollback review renders that aggregate report in place: routing and SSO are
+listed separately from the records that stay at the destination, the conflicts
+that need a reviewer, source-only changes and unchanged records. Destination
+edits are never reversed automatically. Each unresolved group shows its owner
+and review state, with the migration administrator as the default owner when
+the engine reports none.
+
+The report names the observation time and scope, and keeps the read-only
+contract: opening, refreshing or closing the review never changes routing or
+data. A report older than five minutes asks for a refresh, and a changed cutover
+revision marks the previous assessment obsolete and blocks the rollback button
+until the review is refreshed. Only the report identity is kept in memory;
+record keys and digests never reach the browser.

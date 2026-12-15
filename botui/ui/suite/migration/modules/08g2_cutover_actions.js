@@ -34,6 +34,7 @@
     return M.cutoverApi.load().then(function (document) {
       if (loadId !== latestLoad || jobId !== state.jobId) return false;
       state.cutover.impactJobId = jobId;
+      state.cutover.impactStale = false;
       C.ingest(document);
       refresh();
       M.status(M.t("migration-cutover-loaded", "Cutover document loaded."), "ok");
@@ -41,6 +42,7 @@
     }).catch(function (error) {
       if (loadId !== latestLoad || jobId !== state.jobId) return false;
       state.cutover.impactJobId = null;
+      state.cutover.impactStale = false;
       C.fail(error);
       refresh();
       M.status(M.cutoverApi.describe(error), "error");
@@ -76,6 +78,7 @@
       if (jobId !== state.jobId) return false;
       ++latestLoad;
       state.cutover.impactJobId = jobId;
+      state.cutover.impactStale = false;
       ingestResponse(payload);
       M.status(M.t("migration-cutover-action-done", "The engine recorded the step."), "ok");
       return true;
@@ -84,9 +87,9 @@
       if (jobId !== state.jobId) return false;
       var code = error && (error.detailCode || error.code);
       if (code === "xrm_cutover_revision_changed") {
-        state.cutover.impactJobId = null;
-        M.status(M.t("migration-exec-review-stale",
-          "The job or plan changed. Refresh the review."), "error");
+        state.cutover.impactStale = true;
+        M.status(M.t("migration-rollback-impact-obsolete",
+          "This assessment is obsolete: the cutover revision changed. Refresh before using it."), "error");
       } else if (code === "xrm_cutover_recovery_expired") {
         M.status(M.t("migration-rollback-impact-expired",
           "The recorded recovery deadline has passed."), "error");
@@ -153,6 +156,11 @@
         if (value("[data-cutover-rollback-confirm]").trim() !== "ROLLBACK") {
           M.status(M.t("migration-cutover-rollback-confirm-mismatch",
             "Type ROLLBACK to confirm the rollback."), "error");
+          return Promise.resolve(false);
+        }
+        if (state.cutover.impactStale) {
+          M.status(M.t("migration-rollback-impact-refresh-required",
+            "The impact assessment is obsolete. Refresh it before rolling back."), "error");
           return Promise.resolve(false);
         }
         return run("rollback", function () {

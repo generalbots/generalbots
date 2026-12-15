@@ -651,3 +651,29 @@ migration-bundle-read-failed = The ZIP could not be read.
 migration-exec-state-pause-requested = Finishing the current item
 
 migration-bundle-retry-staged = {count} items added to the resume review.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Read-only assessment. Previewing, refreshing or closing this panel never changes routing or data.
+migration-rollback-impact-scope = Scope: {surfaces} surfaces · {records} records · coverage {coverage}.
+migration-rollback-impact-scope-unverified = Scope: {surfaces} surfaces · record count not reported · coverage {coverage}.
+migration-rollback-impact-coverage-complete = complete
+migration-rollback-impact-coverage-partial = partial
+migration-rollback-impact-coverage-unknown = unknown
+migration-rollback-impact-obsolete = This assessment is obsolete: the cutover revision changed. Refresh before using it.
+migration-rollback-impact-freshness = This report is older than five minutes. Refresh before confirming a recovery plan.
+migration-rollback-impact-partial = Coverage is incomplete. Record changes cannot be verified, so zero risk is not implied: the migration administrator must review both systems before choosing a recovery plan.
+migration-rollback-impact-routing-pill = Restored by rollback
+migration-rollback-impact-routing-detail = {count} routed surfaces: {surfaces}.
+migration-rollback-impact-routing-none = No switched surface is recorded for this job.
+migration-rollback-impact-unknown-group = Scope not verified
+migration-rollback-impact-not-verified = Not verified
+migration-rollback-impact-unknown-detail = One or both ledgers are missing, incomplete or untrusted. Records may still have changed on either side.
+migration-rollback-impact-destination-detail = These edits stay at the destination. A rollback does not revert them; review them with the owner before deciding.
+migration-rollback-impact-conflicts-detail = Reconcile each record by hand and choose which version to keep. Nothing is merged automatically.
+migration-rollback-impact-owner-default = Migration administrator
+migration-rollback-impact-owner-review = Owner: {owner} · {review}
+migration-rollback-impact-review-open = Open
+migration-rollback-impact-review-in-progress = In review
+migration-rollback-impact-review-resolved = Reviewed
+migration-rollback-impact-no-reversal = Destination edits are never reversed automatically. A rollback restores routing and SSO only; the data review stays with its owner.
+migration-rollback-impact-refresh-required = The impact assessment is obsolete. Refresh it before rolling back.

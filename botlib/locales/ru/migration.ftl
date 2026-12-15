@@ -651,3 +651,29 @@ migration-bundle-read-failed = Не удалось прочитать ZIP-фай
 migration-exec-state-pause-requested = Завершается текущий элемент
 
 migration-bundle-retry-staged = Добавлено к проверке перед возобновлением: {count}.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Оценка только для чтения. Предпросмотр, обновление или закрытие этой панели никогда не меняет маршрутизацию или данные.
+migration-rollback-impact-scope = Область: {surfaces} поверхностей · {records} записей · покрытие {coverage}.
+migration-rollback-impact-scope-unverified = Область: {surfaces} поверхностей · число записей не сообщено · покрытие {coverage}.
+migration-rollback-impact-coverage-complete = полное
+migration-rollback-impact-coverage-partial = частичное
+migration-rollback-impact-coverage-unknown = неизвестно
+migration-rollback-impact-obsolete = Эта оценка устарела: ревизия переключения изменилась. Обновите её перед использованием.
+migration-rollback-impact-freshness = Этому отчёту больше пяти минут. Обновите его перед подтверждением плана восстановления.
+migration-rollback-impact-partial = Покрытие неполное. Изменения записей нельзя проверить, поэтому нулевой риск не подразумевается: администратор миграции должен проверить обе системы, прежде чем выбрать план восстановления.
+migration-rollback-impact-routing-pill = Восстановлено откатом
+migration-rollback-impact-routing-detail = Маршрутизировано поверхностей: {count} ({surfaces}).
+migration-rollback-impact-routing-none = Для этой задачи не записано ни одной переключённой поверхности.
+migration-rollback-impact-unknown-group = Область не проверена
+migration-rollback-impact-not-verified = Не проверено
+migration-rollback-impact-unknown-detail = Один или оба журнала отсутствуют, неполны или не вызывают доверия. Записи могли измениться с обеих сторон.
+migration-rollback-impact-destination-detail = Эти изменения остаются в целевой системе. Откат их не отменяет; обсудите их с ответственным до решения.
+migration-rollback-impact-conflicts-detail = Сверьте каждую запись вручную и выберите версию, которую оставить. Автоматического слияния нет.
+migration-rollback-impact-owner-default = Администратор миграции
+migration-rollback-impact-owner-review = Ответственный: {owner} · {review}
+migration-rollback-impact-review-open = Открыта
+migration-rollback-impact-review-in-progress = На проверке
+migration-rollback-impact-review-resolved = Проверена
+migration-rollback-impact-no-reversal = Изменения в целевой системе никогда не отменяются автоматически. Откат восстанавливает только маршрутизацию и SSO; проверка данных остаётся за ответственным.
+migration-rollback-impact-refresh-required = Оценка влияния устарела. Обновите её перед откатом.

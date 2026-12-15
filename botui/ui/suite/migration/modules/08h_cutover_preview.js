@@ -72,11 +72,22 @@
     },
     rollback_impact: {
       cutover_at: "2026-12-08T18:00:00Z",
-      assessed_at: "2026-12-08T19:00:00Z",
+      assessed_at: new Date().toISOString(),
       cutover_revision: "fixture-1",
+      ledger_revision: "fixture-ledger-1",
+      observation_id: "00000000-0000-4000-8000-000000000117",
       coverage: "complete",
       surfaces: ["mail", "files"],
-      counts: { destination_only: 2, conflicts: 3, unchanged: 4 }
+      counts: { destination_only: 2, source_only: 0, conflicts: 3, unchanged: 4 },
+      review: {
+        owner: "ops@example.com",
+        state: "open",
+        groups: {
+          destination_only: { owner: "files-owner@example.com", state: "in_progress" },
+          conflicts: { owner: "data-steward@example.com", state: "open" },
+          unknown: { owner: "ops@example.com", state: "open" }
+        }
+      }
     },
     rollback: {
       window_hours: 72,

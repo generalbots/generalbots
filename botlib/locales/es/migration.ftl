@@ -651,3 +651,29 @@ migration-bundle-read-failed = No se pudo leer el ZIP.
 migration-exec-state-pause-requested = Finalizando el elemento actual
 
 migration-bundle-retry-staged = {count} elementos añadidos a la revisión de reanudación.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Evaluación de solo lectura. Previsualizar, actualizar o cerrar este panel nunca cambia el enrutamiento ni los datos.
+migration-rollback-impact-scope = Alcance: {surfaces} superficies · {records} registros · cobertura {coverage}.
+migration-rollback-impact-scope-unverified = Alcance: {surfaces} superficies · recuento de registros no informado · cobertura {coverage}.
+migration-rollback-impact-coverage-complete = completa
+migration-rollback-impact-coverage-partial = parcial
+migration-rollback-impact-coverage-unknown = desconocida
+migration-rollback-impact-obsolete = Esta evaluación está obsoleta: cambió la revisión de la transición. Actualízala antes de usarla.
+migration-rollback-impact-freshness = Este informe tiene más de cinco minutos. Actualízalo antes de confirmar un plan de recuperación.
+migration-rollback-impact-partial = La cobertura está incompleta. Los cambios de registros no se pueden verificar, así que no se implica riesgo cero: el administrador de migración debe revisar ambos sistemas antes de elegir un plan de recuperación.
+migration-rollback-impact-routing-pill = Restaurado por la reversión
+migration-rollback-impact-routing-detail = {count} superficies enrutadas: {surfaces}.
+migration-rollback-impact-routing-none = No hay ninguna superficie conmutada registrada para este trabajo.
+migration-rollback-impact-unknown-group = Alcance no verificado
+migration-rollback-impact-not-verified = No verificado
+migration-rollback-impact-unknown-detail = Falta uno o ambos libros de cambios, están incompletos o no son fiables. Los registros aún pueden haber cambiado en cualquiera de los lados.
+migration-rollback-impact-destination-detail = Estas ediciones permanecen en el destino. La reversión no las deshace; revísalas con el responsable antes de decidir.
+migration-rollback-impact-conflicts-detail = Reconcilia cada registro manualmente y elige qué versión conservar. Nada se fusiona automáticamente.
+migration-rollback-impact-owner-default = Administrador de migración
+migration-rollback-impact-owner-review = Responsable: {owner} · {review}
+migration-rollback-impact-review-open = Abierta
+migration-rollback-impact-review-in-progress = En revisión
+migration-rollback-impact-review-resolved = Revisada
+migration-rollback-impact-no-reversal = Las ediciones en el destino nunca se revierten automáticamente. La reversión solo restaura enrutamiento y SSO; la revisión de datos sigue con su responsable.
+migration-rollback-impact-refresh-required = La evaluación de impacto está obsoleta. Actualízala antes de revertir.

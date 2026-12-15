@@ -651,3 +651,29 @@ migration-bundle-read-failed = ZIP 파일을 읽을 수 없습니다.
 migration-exec-state-pause-requested = 현재 항목을 완료하는 중
 
 migration-bundle-retry-staged = 재개 검토에 항목 {count}개를 추가했습니다.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = 읽기 전용 평가입니다. 이 패널을 미리 보거나 새로 고치거나 닫아도 라우팅이나 데이터는 변경되지 않습니다.
+migration-rollback-impact-scope = 범위: 표면 {surfaces}개 · 레코드 {records}개 · 적용 범위 {coverage}.
+migration-rollback-impact-scope-unverified = 범위: 표면 {surfaces}개 · 레코드 수 보고되지 않음 · 적용 범위 {coverage}.
+migration-rollback-impact-coverage-complete = 완전
+migration-rollback-impact-coverage-partial = 부분
+migration-rollback-impact-coverage-unknown = 알 수 없음
+migration-rollback-impact-obsolete = 이 평가는 오래되었습니다. 컷오버 리비전이 변경되었습니다. 사용하기 전에 새로 고치세요.
+migration-rollback-impact-freshness = 이 보고서는 5분이 지났습니다. 복구 계획을 확인하기 전에 새로 고치세요.
+migration-rollback-impact-partial = 적용 범위가 불완전합니다. 레코드 변경을 확인할 수 없으므로 위험이 없다고 볼 수 없습니다. 마이그레이션 관리자가 복구 계획을 선택하기 전에 두 시스템을 검토해야 합니다.
+migration-rollback-impact-routing-pill = 롤백으로 복원됨
+migration-rollback-impact-routing-detail = 라우팅된 표면 {count}개: {surfaces}.
+migration-rollback-impact-routing-none = 이 작업에 기록된 전환 표면이 없습니다.
+migration-rollback-impact-unknown-group = 범위 미확인
+migration-rollback-impact-not-verified = 확인되지 않음
+migration-rollback-impact-unknown-detail = 하나 또는 두 원장이 없거나 불완전하거나 신뢰할 수 없습니다. 어느 쪽에서든 레코드가 변경되었을 수 있습니다.
+migration-rollback-impact-destination-detail = 이 편집은 대상에 남습니다. 롤백해도 되돌려지지 않으므로 결정 전에 담당자와 검토하세요.
+migration-rollback-impact-conflicts-detail = 각 레코드를 수동으로 조정하고 유지할 버전을 선택하세요. 자동 병합은 없습니다.
+migration-rollback-impact-owner-default = 마이그레이션 관리자
+migration-rollback-impact-owner-review = 담당자: {owner} · {review}
+migration-rollback-impact-review-open = 미처리
+migration-rollback-impact-review-in-progress = 검토 중
+migration-rollback-impact-review-resolved = 검토됨
+migration-rollback-impact-no-reversal = 대상 편집은 절대 자동으로 되돌려지지 않습니다. 롤백은 라우팅과 SSO만 복원하며 데이터 검토는 담당자에게 남습니다.
+migration-rollback-impact-refresh-required = 영향 평가가 오래되었습니다. 롤백 전에 새로 고치세요.

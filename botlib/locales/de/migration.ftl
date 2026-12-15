@@ -651,3 +651,29 @@ migration-bundle-read-failed = Die ZIP-Datei konnte nicht gelesen werden.
 migration-exec-state-pause-requested = Aktuelles Element wird abgeschlossen
 
 migration-bundle-retry-staged = {count} Elemente zur Prüfung vor der Fortsetzung hinzugefügt.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Bewertung nur zur Ansicht. Vorschau, Aktualisierung oder Schließen dieses Bereichs ändert weder Routing noch Daten.
+migration-rollback-impact-scope = Umfang: {surfaces} Oberflächen · {records} Datensätze · Abdeckung {coverage}.
+migration-rollback-impact-scope-unverified = Umfang: {surfaces} Oberflächen · Datensatzzahl nicht gemeldet · Abdeckung {coverage}.
+migration-rollback-impact-coverage-complete = vollständig
+migration-rollback-impact-coverage-partial = teilweise
+migration-rollback-impact-coverage-unknown = unbekannt
+migration-rollback-impact-obsolete = Diese Bewertung ist veraltet: Die Umstellungsrevision hat sich geändert. Vor der Nutzung aktualisieren.
+migration-rollback-impact-freshness = Dieser Bericht ist älter als fünf Minuten. Vor der Bestätigung eines Wiederherstellungsplans aktualisieren.
+migration-rollback-impact-partial = Die Abdeckung ist unvollständig. Datensatzänderungen können nicht geprüft werden; null Risiko ist nicht anzunehmen: Der Migrationsadministrator muss beide Systeme prüfen, bevor er einen Wiederherstellungsplan wählt.
+migration-rollback-impact-routing-pill = Durch Rollback wiederhergestellt
+migration-rollback-impact-routing-detail = {count} geroutete Oberflächen: {surfaces}.
+migration-rollback-impact-routing-none = Für diesen Auftrag ist keine umgestellte Oberfläche erfasst.
+migration-rollback-impact-unknown-group = Umfang nicht geprüft
+migration-rollback-impact-not-verified = Nicht geprüft
+migration-rollback-impact-unknown-detail = Eines oder beide Journale fehlen, sind unvollständig oder nicht vertrauenswürdig. Datensätze können sich auf beiden Seiten geändert haben.
+migration-rollback-impact-destination-detail = Diese Änderungen bleiben im Ziel. Ein Rollback macht sie nicht rückgängig; vor der Entscheidung mit dem Verantwortlichen prüfen.
+migration-rollback-impact-conflicts-detail = Jeden Datensatz manuell abgleichen und wählen, welche Version bleibt. Nichts wird automatisch zusammengeführt.
+migration-rollback-impact-owner-default = Migrationsadministrator
+migration-rollback-impact-owner-review = Verantwortlich: {owner} · {review}
+migration-rollback-impact-review-open = Offen
+migration-rollback-impact-review-in-progress = In Prüfung
+migration-rollback-impact-review-resolved = Geprüft
+migration-rollback-impact-no-reversal = Zieländerungen werden nie automatisch rückgängig gemacht. Ein Rollback stellt nur Routing und SSO wieder her; die Datenprüfung bleibt beim Verantwortlichen.
+migration-rollback-impact-refresh-required = Die Wirkungsbewertung ist veraltet. Vor dem Rollback aktualisieren.
