@@ -89,19 +89,19 @@
 
         var controls = D.el("div", "sd-caption-controls");
         var colorField = D.field("slides-delivery-captions-color", "Text colour", style().color);
-        colorField.control.type = "color";
+        colorField.controlNode.type = "color";
         var backgroundField = D.field("slides-delivery-captions-background", "Background", style().background);
-        backgroundField.control.type = "color";
+        backgroundField.controlNode.type = "color";
         var sizeField = D.field("slides-delivery-captions-size", "Size", style().size);
-        sizeField.control.type = "number";
-        sizeField.control.min = "10";
-        sizeField.control.max = "48";
+        sizeField.controlNode.type = "number";
+        sizeField.controlNode.min = "10";
+        sizeField.controlNode.max = "48";
         [colorField, backgroundField, sizeField].forEach(function (field) {
-          field.control.addEventListener("change", function () {
+          field.controlNode.addEventListener("change", function () {
             setStyle({
-              color: colorField.control.value,
-              background: backgroundField.control.value,
-              size: sizeField.control.value
+              color: colorField.controlNode.value,
+              background: backgroundField.controlNode.value,
+              size: sizeField.controlNode.value
             });
             api.setStatus("slides-delivery-captions-saved", "Caption style saved locally");
           });

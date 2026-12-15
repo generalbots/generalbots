@@ -96,13 +96,13 @@
 
         var targetField = D.field("slides-delivery-rehearsal-target", "Target (s)",
           targets()[current] === undefined ? "" : targets()[current]);
-        targetField.control.type = "number";
-        targetField.control.min = "0";
-        D.labelled(targetField.control, "data-i18n-placeholder",
+        targetField.controlNode.type = "number";
+        targetField.controlNode.min = "0";
+        D.labelled(targetField.controlNode, "data-i18n-placeholder",
           "slides-delivery-rehearsal-target-placeholder", "60");
         api.body.appendChild(targetField);
         api.addButton("slides-delivery-rehearsal-save", "Save target", function () {
-          setTarget(current, targetField.control.value);
+          setTarget(current, targetField.controlNode.value);
           api.setStatus("slides-delivery-saved", "Saved locally");
           renderRows();
         }, "primary");

@@ -29,19 +29,8 @@
           "PDF export is not available in this local preview."));
 
         var controls = D.el("div", "sd-handout-controls");
-        var label = D.field("slides-delivery-handouts-per-page", "Slides per page", perPage());
-        label.control.type = "select";
-        var select = document.createElement("select");
-        D.labelled(select, "data-i18n-aria-label", "slides-delivery-handouts-per-page", "Slides per page");
-        ALLOWED.forEach(function (value) {
-          var option = document.createElement("option");
-          option.value = String(value);
-          option.textContent = String(value);
-          select.appendChild(option);
-        });
-        select.value = String(perPage());
-        label.control.parentNode.replaceChild(select, label.control);
-        label.control = select;
+        var label = D.select("slides-delivery-handouts-per-page", "Slides per page", ALLOWED, perPage());
+        var select = label.controlNode;
         controls.appendChild(label);
         api.body.appendChild(controls);
 
