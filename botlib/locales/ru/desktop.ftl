@@ -386,14 +386,17 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = У вас нет разрешения на экспорт этого документа.
 docs-save-denied = У вас нет разрешения на редактирование этого документа.
-docs-save-failed = Не удалось сохранить
+docs-save-denied-not-saved = У вас нет разрешения на редактирование этого документа — изменения не сохранены. Сохраните копию, чтобы их сохранить.
+docs-save-failed = Не удалось сохранить — изменения не сохранены
 docs-save-draft-kept = Не удалось сохранить — черновик сохранён локально
 docs-save-merged = Объединены изменения другого редактора
 docs-save-conflict = Конфликт — сохранены обе версии; проверьте документ
 docs-save-version-warning = Другой редактор сохранил раньше — ваш черновик сохранён
-docs-save-draft-lost = Не удалось сохранить — черновик не сохранён
+docs-save-draft-lost = Не удалось сохранить — изменения не сохранены, локальную копию сохранить не удалось
 docs-save-retry = Повторить
+docs-save-copy = Сохранить копию
 docs-offline-draft-saved = Вы не в сети — изменения сохранены локально
+docs-local-copy-ready = Не удалось сохранить. Доступен локальный черновик.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = У вас есть несохранённые изменения из предыдущего сеанса

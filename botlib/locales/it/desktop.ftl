@@ -386,14 +386,17 @@ share-email-placeholder = nome@esempio.com
 
 docs-export-denied = Non hai il permesso di esportare questo documento.
 docs-save-denied = Non hai il permesso di modificare questo documento.
-docs-save-failed = Salvataggio non riuscito
+docs-save-denied-not-saved = Non hai il permesso di modificare questo documento — le modifiche non sono state salvate. Salva una copia per conservarle.
+docs-save-failed = Salvataggio non riuscito — le modifiche non sono state salvate
 docs-save-draft-kept = Salvataggio non riuscito — bozza conservata localmente
 docs-save-merged = Unite le modifiche di un altro editor
 docs-save-conflict = Conflitto — entrambe le versioni conservate; rivedi il documento
 docs-save-version-warning = Un altro editor ha salvato prima — la tua bozza è ancora conservata
-docs-save-draft-lost = Salvataggio non riuscito — bozza non conservata
+docs-save-draft-lost = Salvataggio non riuscito — le modifiche non sono state salvate e nessuna copia locale è stata conservata
 docs-save-retry = Riprova
+docs-save-copy = Salva una copia
 docs-offline-draft-saved = Sei offline — le modifiche sono salvate localmente
+docs-local-copy-ready = Salvataggio non riuscito. Una bozza locale è disponibile.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = Hai modifiche non salvate da una sessione precedente

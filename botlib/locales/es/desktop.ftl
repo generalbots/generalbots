@@ -388,14 +388,17 @@ share-email-placeholder = nombre@ejemplo.com
 
 docs-export-denied = No tiene permiso para exportar este documento.
 docs-save-denied = No tiene permiso para editar este documento.
-docs-save-failed = Error al guardar
+docs-save-denied-not-saved = No tiene permiso para editar este documento — sus cambios no se guardaron. Guarde una copia para conservarlos.
+docs-save-failed = Error al guardar — sus cambios no se guardaron
 docs-save-draft-kept = Error al guardar — borrador conservado localmente
 docs-save-merged = Cambios de otro editor combinados
 docs-save-conflict = Conflicto — se conservaron ambas versiones; revisa el documento
 docs-save-version-warning = Otro editor guardó primero — tu borrador aún se conserva
-docs-save-draft-lost = Error al guardar — el borrador no se conservó
+docs-save-draft-lost = Error al guardar — los cambios no se guardaron y no se pudo conservar ninguna copia local
 docs-save-retry = Reintentar
+docs-save-copy = Guardar una copia
 docs-offline-draft-saved = Estás sin conexión — los cambios se guardan localmente
+docs-local-copy-ready = Error al guardar. Hay un borrador local disponible.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = Tiene cambios sin guardar de una sesión anterior

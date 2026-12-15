@@ -90,3 +90,74 @@ function docsSendSave(docId, entry, localBody, url) {
       });
   });
 }
+
+// #3732 — a refused write is a real loss. The status must name the outcome and
+// offer every path that can still keep the edit: retry the server write, or
+// save the current body as a separate file the user owns. The copy path exists
+// because local storage itself can be full or blocked, so retry alone may never
+// recover.
+function docsSaveCopyName(title) {
+  var name = String(title || "").trim();
+  return name || "document";
+}
+
+function docsSaveCopyTitle(title) {
+  if (typeof title === "string" && title.trim()) return title.trim();
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  var current = article && article.dataset ? article.dataset.title : "";
+  if (!current) {
+    var input = document.getElementById("docTitle");
+    if (input && typeof input.value === "string") current = input.value;
+  }
+  return docsSaveCopyName(current);
+}
+
+function docsSaveCopyHtml(title, content) {
+  var safeTitle = String(title).replace(/[&<>"]/g, function (ch) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch];
+  });
+  return "<!doctype html><meta charset=\"utf-8\"><title>" + safeTitle +
+    "</title>" + content;
+}
+
+// The copy is exactly the body the editor holds, never a server export that may
+// already be older than the revision the write failed to save.
+function docsSaveRecoverableCopy(content, title) {
+  if (typeof content !== "string" || !content) return false;
+  if (typeof window.gbDocsSaveBlob !== "function") return false;
+  var name = docsSaveCopyTitle(title);
+  var blob = new Blob([docsSaveCopyHtml(name, content)],
+    { type: "text/html;charset=utf-8" });
+  var slug = name.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "document";
+  window.gbDocsSaveBlob(blob, slug + ".html");
+  return true;
+}
+
+function docsSaveFailureAction(el, label, handler) {
+  if (typeof handler !== "function") return;
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "save-status-retry";
+  button.textContent = label;
+  button.addEventListener("click", function () { handler(); });
+  el.appendChild(button);
+}
+
+/**
+ * options.retry — send the pending revision again.
+ * options.copy  — hand the user a file with the body storage could not keep.
+ */
+function setSaveFailureStatus(text, options) {
+  var el = document.getElementById("saveStatus");
+  if (!el) return;
+  var o = options || {};
+  el.textContent = text;
+  el.style.color = SAVE_ERR_COLOR;
+  el.removeAttribute("data-conflict");
+  docsSaveFailureAction(el, docsT("docs-save-retry", "Retry"), o.retry);
+  // A copy button without the export helper would be a dead end; the copy
+  // action only exists when docs-export-helpers.js is loaded.
+  if (typeof window.gbDocsSaveBlob === "function") {
+    docsSaveFailureAction(el, docsT("docs-save-copy", "Save a copy"), o.copy);
+  }
+}

@@ -382,14 +382,17 @@ share-email-placeholder = name@beispiel.com
 
 docs-export-denied = Sie haben keine Berechtigung, dieses Dokument zu exportieren.
 docs-save-denied = Sie haben keine Berechtigung, dieses Dokument zu bearbeiten.
-docs-save-failed = Speichern fehlgeschlagen
+docs-save-denied-not-saved = Sie haben keine Berechtigung, dieses Dokument zu bearbeiten — Ihre Änderungen wurden nicht gespeichert. Speichern Sie eine Kopie, um sie zu behalten.
+docs-save-failed = Speichern fehlgeschlagen — Ihre Änderungen wurden nicht gespeichert
 docs-save-draft-kept = Speichern fehlgeschlagen — Entwurf lokal gesichert
 docs-save-merged = Änderungen eines anderen Editors zusammengeführt
 docs-save-conflict = Konflikt — beide Versionen bleiben erhalten; prüfen Sie das Dokument
 docs-save-version-warning = Ein anderer Editor hat zuerst gespeichert — Ihr Entwurf bleibt erhalten
-docs-save-draft-lost = Speichern fehlgeschlagen — Entwurf nicht gesichert
+docs-save-draft-lost = Speichern fehlgeschlagen — Änderungen wurden nicht gespeichert und keine lokale Kopie konnte gesichert werden
 docs-save-retry = Erneut versuchen
+docs-save-copy = Kopie speichern
 docs-offline-draft-saved = Sie sind offline — Änderungen werden lokal gespeichert
+docs-local-copy-ready = Speichern fehlgeschlagen. Ein lokaler Entwurf ist verfügbar.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = Sie haben nicht gespeicherte Änderungen aus einer früheren Sitzung

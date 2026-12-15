@@ -382,14 +382,17 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = 이 문서를 내보낼 권한이 없습니다.
 docs-save-denied = 이 문서를 편집할 권한이 없습니다.
-docs-save-failed = 저장 실패
+docs-save-denied-not-saved = 이 문서를 편집할 권한이 없습니다 — 변경 사항이 저장되지 않았습니다. 보관하려면 사본을 저장하세요.
+docs-save-failed = 저장 실패 — 변경 사항이 저장되지 않았습니다
 docs-save-draft-kept = 저장 실패 — 초안이 로컬에 보관됨
 docs-save-merged = 다른 편집자의 변경 사항을 병합했습니다
 docs-save-conflict = 충돌 — 두 버전을 모두 보관했습니다. 문서를 검토하세요
 docs-save-version-warning = 다른 편집자가 먼저 저장했습니다 — 초안은 계속 보관됩니다
-docs-save-draft-lost = 저장 실패 — 초안이 보관되지 않음
+docs-save-draft-lost = 저장 실패 — 변경 사항이 저장되지 않았고 로컬 사본도 보관할 수 없었습니다
 docs-save-retry = 다시 시도
+docs-save-copy = 사본 저장
 docs-offline-draft-saved = 오프라인 상태입니다 — 변경 사항이 로컬에 저장됩니다
+docs-local-copy-ready = 저장 실패. 로컬 초안을 사용할 수 있습니다.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = 이전 세션에서 저장하지 않은 변경 사항이 있습니다

@@ -388,14 +388,17 @@ share-email-placeholder = nome@exemplo.com
 
 docs-export-denied = Você não tem permissão para exportar este documento.
 docs-save-denied = Você não tem permissão para editar este documento.
-docs-save-failed = Falha ao salvar
+docs-save-denied-not-saved = Você não tem permissão para editar este documento — suas alterações não foram salvas. Salve uma cópia para mantê-las.
+docs-save-failed = Falha ao salvar — suas alterações não foram salvas
 docs-save-draft-kept = Falha ao salvar — cópia local mantida
 docs-save-merged = Alterações de outro editor mescladas
 docs-save-conflict = Conflito — as duas versões foram mantidas; revise o documento
 docs-save-version-warning = Outro editor salvou primeiro — sua cópia local ainda foi mantida
-docs-save-draft-lost = Falha ao salvar — cópia local não foi mantida
+docs-save-draft-lost = Falha ao salvar — as alterações não foram salvas e nenhuma cópia local pôde ser mantida
 docs-save-retry = Tentar novamente
+docs-save-copy = Salvar uma cópia
 docs-offline-draft-saved = Você está offline — as alterações foram salvas localmente
+docs-local-copy-ready = Falha ao salvar. Uma cópia local está disponível.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = Você tem alterações não salvas de uma sessão anterior

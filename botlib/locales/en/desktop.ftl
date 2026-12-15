@@ -386,14 +386,17 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = You do not have permission to export this document.
 docs-save-denied = You do not have permission to edit this document.
-docs-save-failed = Save failed
+docs-save-denied-not-saved = You do not have permission to edit this document — your changes were not saved. Save a copy to keep them.
+docs-save-failed = Save failed — your changes were not saved
 docs-save-draft-kept = Save failed — draft kept locally
 docs-save-merged = Merged changes from another editor
 docs-save-conflict = Conflict — both versions kept; review the document
 docs-save-version-warning = Another editor saved first — your draft is still kept
-docs-save-draft-lost = Save failed — draft not kept
+docs-save-draft-lost = Save failed — changes were not saved and no local copy could be kept
 docs-save-retry = Retry
+docs-save-copy = Save a copy
 docs-offline-draft-saved = You're offline — changes are saved locally
+docs-local-copy-ready = Save failed. A local draft is available.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = You have unsaved changes from a previous session

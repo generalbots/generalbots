@@ -382,14 +382,17 @@ share-email-placeholder = nom@exemple.com
 
 docs-export-denied = Vous n'avez pas la permission d'exporter ce document.
 docs-save-denied = Vous n'avez pas la permission de modifier ce document.
-docs-save-failed = Échec de l'enregistrement
+docs-save-denied-not-saved = Vous n'avez pas la permission de modifier ce document — vos modifications n'ont pas été enregistrées. Enregistrez une copie pour les conserver.
+docs-save-failed = Échec de l'enregistrement — vos modifications n'ont pas été enregistrées
 docs-save-draft-kept = Échec de l'enregistrement — brouillon conservé localement
 docs-save-merged = Modifications d'un autre éditeur fusionnées
 docs-save-conflict = Conflit — les deux versions sont conservées ; vérifiez le document
 docs-save-version-warning = Un autre éditeur a enregistré en premier — votre brouillon est toujours conservé
-docs-save-draft-lost = Échec de l'enregistrement — brouillon non conservé
+docs-save-draft-lost = Échec de l'enregistrement — les modifications n'ont pas été enregistrées et aucune copie locale n'a pu être conservée
 docs-save-retry = Réessayer
+docs-save-copy = Enregistrer une copie
 docs-offline-draft-saved = Vous êtes hors ligne — les modifications sont enregistrées localement
+docs-local-copy-ready = Échec de l'enregistrement. Un brouillon local est disponible.
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = Vous avez des modifications non enregistrées d’une session précédente

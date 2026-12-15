@@ -382,14 +382,17 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = 您没有权限导出此文档。
 docs-save-denied = 您没有权限编辑此文档。
-docs-save-failed = 保存失败
+docs-save-denied-not-saved = 您没有权限编辑此文档 — 您的更改未保存。请保存副本以保留更改。
+docs-save-failed = 保存失败 — 您的更改未保存
 docs-save-draft-kept = 保存失败 — 草稿已保存在本地
 docs-save-merged = 已合并其他编辑者的更改
 docs-save-conflict = 冲突 — 已保留两个版本；请检查文档
 docs-save-version-warning = 其他编辑者先保存了 — 你的草稿仍被保留
-docs-save-draft-lost = 保存失败 — 草稿未保存
+docs-save-draft-lost = 保存失败 — 更改未保存，且无法保留本地副本
 docs-save-retry = 重试
+docs-save-copy = 保存副本
 docs-offline-draft-saved = 您已离线 — 更改已保存在本地
+docs-local-copy-ready = 保存失败。本地草稿可用。
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = 您有来自上一会话的未保存更改

@@ -21,6 +21,17 @@ function setSaveStatus(text, isError) {
   }
 }
 
+// #3732 — the failure module owns the retry/copy actions. A cached page or a
+// Node harness that loaded only this file keeps the explicit error line instead
+// of promising recovery it cannot offer.
+function docsSaveFailureStatus(text, options) {
+  if (typeof setSaveFailureStatus === "function") {
+    setSaveFailureStatus(text, options);
+    return;
+  }
+  setSaveStatus(text, true);
+}
+
 // #4127 — the green "Saved / written in place" receipt describes one write.
 // It is not a history: once the document changes, or a write is refused
 // because another editor moved first, that receipt is no longer the current
@@ -55,23 +66,6 @@ function setSaveConflictStatus(text) {
   el.style.color = SAVE_ERR_COLOR;
   el.setAttribute("data-conflict", "1");
   docsClearSaveReceipt();
-}
-
-// #3732 — a failed write must not claim a draft was kept. The failure is
-// explicit and offers a retry through the normal save path.
-function setSaveFailureStatus(text, retry) {
-  var el = document.getElementById("saveStatus");
-  if (!el) return;
-  el.textContent = text;
-  el.style.color = SAVE_ERR_COLOR;
-  el.removeAttribute("data-conflict");
-  if (typeof retry !== "function") return;
-  var button = document.createElement("button");
-  button.type = "button";
-  button.className = "save-status-retry";
-  button.textContent = docsT("docs-save-retry", "Retry");
-  button.addEventListener("click", function () { retry(); });
-  el.appendChild(button);
 }
 
 // Keep the queue across desktop window remounts. A delayed response from an
@@ -373,8 +367,17 @@ function scheduleSave(id, content) {
       .catch(function (err) {
         if (entry.next) return;
         entry.failed = true;
+        var failedBody = err && err.body !== undefined ? err.body : body;
         if (err && err.denied) {
-          if (active()) setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
+          // #3732 — a denial is still a lost write. Say so and hand the editor
+          // a copy it can keep, instead of only naming the permission error.
+          if (active()) {
+            docsSaveFailureStatus(
+              docsT("docs-save-denied-not-saved",
+                "You do not have permission to edit this document — your changes were not saved. Save a copy to keep them."),
+              { copy: function () { docsSaveRecoverableCopy(failedBody, entry.title); } }
+            );
+          }
           return;
         }
         var kept = false;
@@ -385,7 +388,7 @@ function scheduleSave(id, content) {
           try {
             kept = window.GBOfflineDraft.save(
               docDraftKey(docId),
-              err && err.body !== undefined ? err.body : body,
+              failedBody,
               meta
             ) === true;
           } catch (saveError) {
@@ -406,17 +409,25 @@ function scheduleSave(id, content) {
             );
           }
           docsShowDraftBanner(
-            docsT("docs-offline-draft-saved", "You're offline — changes are saved locally"),
+            // #3732 — a server 503 does not prove the browser is offline. Only
+            // say "offline" when the browser actually reports it.
+            (typeof window.GBOfflineDraft.isOnline === "function" &&
+              window.GBOfflineDraft.isOnline() === false)
+              ? docsT("docs-offline-draft-saved", "You're offline — changes are saved locally")
+              : docsT("docs-local-copy-ready", "Save failed. A local draft is available."),
             null,
             docId
           );
           return;
         }
-        setSaveFailureStatus(
+        docsSaveFailureStatus(
           window.GBOfflineDraft
-            ? docsT("docs-save-draft-lost", "Save failed — draft not kept")
-            : docsT("docs-save-failed", "Save failed"),
-          function () { scheduleSave(docId, entry.content, entry.title); }
+            ? docsT("docs-save-draft-lost", "Save failed — changes were not saved and no local copy could be kept")
+            : docsT("docs-save-failed", "Save failed — your changes were not saved"),
+          {
+            retry: function () { scheduleSave(docId, entry.content, entry.title); },
+            copy: function () { docsSaveRecoverableCopy(failedBody, entry.title); }
+          }
         );
       });
   };

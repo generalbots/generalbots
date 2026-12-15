@@ -382,14 +382,17 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = このドキュメントをエクスポートする権限がありません。
 docs-save-denied = このドキュメントを編集する権限がありません。
-docs-save-failed = 保存に失敗しました
+docs-save-denied-not-saved = このドキュメントを編集する権限がありません — 変更は保存されていません。変更を残すにはコピーを保存してください。
+docs-save-failed = 保存に失敗しました — 変更は保存されていません
 docs-save-draft-kept = 保存に失敗しました — 下書きはローカルに保持されています
 docs-save-merged = 別の編集者の変更を統合しました
 docs-save-conflict = 競合 — 両方の版を保持しています。文書を確認してください
 docs-save-version-warning = 別の編集者が先に保存しました — 下書きは保持されています
-docs-save-draft-lost = 保存に失敗しました — 下書きは保持されていません
+docs-save-draft-lost = 保存に失敗しました — 変更は保存されず、ローカルコピーも保持できませんでした
 docs-save-retry = 再試行
+docs-save-copy = コピーを保存
 docs-offline-draft-saved = オフラインです — 変更はローカルに保存されています
+docs-local-copy-ready = 保存に失敗しました。ローカルの下書きが利用できます。
 
 # #3723 — local draft recovery/disposal messages
 offline-draft-previous-session = 以前のセッションの未保存の変更があります
