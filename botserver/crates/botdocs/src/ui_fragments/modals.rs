@@ -34,7 +34,7 @@ pub async fn handle_ai_modal(Json(payload): Json<serde_json::Value>) -> Html<Str
         "dc",
         "",
         &format!(
-            r#"
+            r##"
 <div class="docs-ai-actions" role="group" data-i18n-aria-label="docs-ai-actions">
 <button type="button" class="docs-ai-action" data-docs-ai-action="summarize" data-i18n="docs-ai-action-summarize" aria-pressed="false">Summarize</button>
 <button type="button" class="docs-ai-action" data-docs-ai-action="expand" data-i18n="docs-ai-action-expand" aria-pressed="false">Expand</button>
@@ -42,7 +42,7 @@ pub async fn handle_ai_modal(Json(payload): Json<serde_json::Value>) -> Html<Str
 <button type="button" class="docs-ai-action" data-docs-ai-action="simplify" data-i18n="docs-ai-action-simplify" aria-pressed="false">Simplify</button>
 </div>
 <div id="docs-ai-form-host" hx-post="/suite/docs/forms/ai" hx-vals='{{"id":"{id}"}}' hx-trigger="load" hx-target="#docs-ai-form-host" hx-swap="innerHTML"></div>
-"#
+"##
         ),
     );
     Html(modal_shell_width(
