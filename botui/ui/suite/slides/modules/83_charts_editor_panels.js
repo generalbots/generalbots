@@ -27,18 +27,18 @@
       "slides-charts-range-placeholder", "Sheet1!A1:C12");
     section.appendChild(range);
     var open = U.checkbox("slides-charts-refresh-open", "Refresh on open", working.link.refreshOnOpen);
-    open.control.addEventListener("change", function () { working.link.refreshOnOpen = open.control.checked; });
+    open.controlNode.addEventListener("change", function () { working.link.refreshOnOpen = open.controlNode.checked; });
     section.appendChild(open);
     section.appendChild(linkBadge(working));
     var actions = document.createElement("div");
     actions.className = "gbch-grid-actions";
     actions.appendChild(U.button("slides-charts-link-apply", "Set link", function () {
-      var value = range.control.value.trim();
+      var value = range.controlNode.value.trim();
       if (!L.validRange(value)) {
         api.setStatus("slides-charts-link-invalid", "Use a range like Sheet1!A1:C12.");
         return;
       }
-      working.link = { range: value, refreshOnOpen: open.control.checked, lastRefreshed: 0, stale: false };
+      working.link = { range: value, refreshOnOpen: open.controlNode.checked, lastRefreshed: 0, stale: false };
       api.setStatus("slides-charts-link-set", "Link set to { $range }", { range: value });
       redraw(true);
     }));
@@ -62,34 +62,44 @@
     return section;
   }
 
-  function a11yPanel(working, redraw, api) {
+  function a11yPanel(working, holder, api) {
+    var redraw = holder.redraw;
     var section = U.section("slides-charts-a11y", "Accessibility");
     var alt = U.field("slides-charts-alt-text", "Alt text", working.a11y.altText,
       "slides-charts-alt-placeholder", "Describe the chart for screen readers");
-    alt.control.addEventListener("input", function () { working.a11y.altText = alt.control.value; redraw(false); });
+    alt.controlNode.addEventListener("input", function () { working.a11y.altText = alt.controlNode.value; redraw(false); });
     section.appendChild(alt);
     [["slides-charts-data-table", "Show data table", "showDataTable"],
       ["slides-charts-color-blind", "Colour-blind-safe patterns", "colorBlindSafe"],
       ["slides-charts-contrast-check", "Check series contrast", "contrastCheck"]].forEach(function (entry) {
       var box = U.checkbox(entry[0], entry[1], working.a11y[entry[2]]);
-      box.control.addEventListener("change", function () {
-        working.a11y[entry[2]] = box.control.checked; redraw(true);
+      box.controlNode.addEventListener("change", function () {
+        working.a11y[entry[2]] = box.controlNode.checked; redraw(true);
       });
       section.appendChild(box);
     });
-    var warnings = S.contrastWarnings(working, E.theme());
-    if (warnings.length) {
-      warnings.forEach(function (warning) {
-        section.appendChild(U.el("p", "gbch-contrast-warning", "slides-charts-contrast-warn",
-          "Low contrast on series { $n } ({ $ratio }:1)"));
-        section.lastChild.textContent = C.tr("slides-charts-contrast-warn",
-          "Low contrast on series { $n } ({ $ratio }:1)",
-          { n: warning.seriesIndex + 1, ratio: warning.ratio.toFixed(2) });
-      });
-    } else if (working.a11y.contrastCheck) {
-      section.appendChild(U.el("p", "gbch-contrast-ok", "slides-charts-contrast-ok",
-        "All series pass the contrast check."));
+    var warnings = document.createElement("div");
+    warnings.className = "gbch-contrast-warnings";
+    function renderWarnings() {
+      warnings.textContent = "";
+      var found = S.contrastWarnings(working, E.theme());
+      if (found.length) {
+        found.forEach(function (warning) {
+          var line = U.el("p", "gbch-contrast-warning", "slides-charts-contrast-warn",
+            "Low contrast on series { $n } ({ $ratio }:1)");
+          line.textContent = C.tr("slides-charts-contrast-warn",
+            "Low contrast on series { $n } ({ $ratio }:1)",
+            { n: warning.seriesIndex + 1, ratio: warning.ratio.toFixed(2) });
+          warnings.appendChild(line);
+        });
+      } else if (working.a11y.contrastCheck) {
+        warnings.appendChild(U.el("p", "gbch-contrast-ok", "slides-charts-contrast-ok",
+          "All series pass the contrast check."));
+      }
     }
+    renderWarnings();
+    holder.refreshA11y = renderWarnings;
+    section.appendChild(warnings);
     var check = U.button("slides-charts-selftest", "Run round-trip self-check", function () {
       var result = C.selfCheck();
       api.setStatus(result.pass ? "slides-charts-selftest-pass" : "slides-charts-selftest-fail",
@@ -104,19 +114,30 @@
     var section = U.section("slides-charts-preview", "Live preview");
     var frame = document.createElement("div");
     frame.className = "gbch-preview";
-    var svg = C.materialize(C.build(working, { theme: E.theme(), width: 440, height: 260 }));
-    if (svg) frame.appendChild(svg);
-    section.appendChild(frame);
-    if (working.a11y.showDataTable) {
-      var table = C.materialize(C.dataTable(working), null, true);
-      if (table) section.appendChild(table);
+    var tableHost = document.createElement("div");
+    tableHost.className = "gbch-preview-data";
+    /* #3873 — the data grid edits refresh this frame only; the grid inputs stay
+       mounted, so typing never loses focus and the caret stays in place. */
+    function render() {
+      frame.textContent = "";
+      var svg = C.materialize(C.build(working, { theme: E.theme(), width: 440, height: 260 }));
+      if (svg) frame.appendChild(svg);
+      tableHost.textContent = "";
+      if (working.a11y.showDataTable) {
+        var table = C.materialize(C.dataTable(working), null, true);
+        if (table) tableHost.appendChild(table);
+      }
     }
+    render();
+    holder.refreshPreview = render;
+    section.appendChild(frame);
+    section.appendChild(tableHost);
     return section;
   }
 
   E.extraPanels = function (api, working, existing, holder) {
     api.body.appendChild(linkPanel(working, holder.redraw, api));
-    api.body.appendChild(a11yPanel(working, holder.redraw, api));
+    api.body.appendChild(a11yPanel(working, holder, api));
     api.body.appendChild(previewPanel(working, holder));
   };
 })(typeof window !== "undefined" ? window : globalThis);
