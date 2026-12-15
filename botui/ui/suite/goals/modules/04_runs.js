@@ -119,6 +119,8 @@
     const payload = await response.json().catch(() => null);
     // #3373 — a 200 with an error body must fail the load; falling back to an
     // empty array would render the empty-runs state and hide the failure.
+    // #4049 — read-only here: the Runs tab must never repopulate the filtered
+    // objective list with this unfiltered answer.
     if (Array.isArray(payload)) return payload;
     if (!payload || !Array.isArray(payload.objectives)) {
       throw new Error("Unexpected objectives payload");
