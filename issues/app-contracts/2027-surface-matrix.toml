@@ -1,0 +1,59 @@
+# #3697 and child proposals #3692–#3695.
+#
+# This is an implementation contract, not browser evidence. `unverified` is
+# intentional until a synthetic account produces the required narrow/wide
+# result. A proposal cannot be called supported just because its fragment
+# exists.
+
+version = 1
+issue = 3697
+evidence_policy = "unverified until browser and scoped UAT evidence is attached"
+
+[surface.settings]
+app = "settings"
+proposal = 3692
+primary_state = "selected-setting-and-reversible-scope"
+compact_action = "tap-to-open-setting-and-visible-back"
+evidence = "unverified"
+
+[surface.about]
+app = "about"
+proposal = 3692
+primary_state = "version-support-and-build-identity"
+compact_action = "copy-support-details-without-horizontal-scroll"
+evidence = "unverified"
+
+[surface.player]
+app = "player"
+proposal = 3695
+primary_state = "track-position-queue-and-playback-state"
+compact_action = "tap-controls-and-resume-marker"
+evidence = "unverified"
+
+[surface.terminal]
+app = "terminal"
+proposal = 3694
+primary_state = "active-session-target-and-input-owner"
+compact_action = "tap-session-picker-and-explicit-reconnect"
+evidence = "unverified"
+
+[surface.browser]
+app = "browser"
+proposal = 3694
+primary_state = "page-identity-loading-and-unsupported-state"
+compact_action = "tap-session-tabs-and-visible-return"
+evidence = "unverified"
+
+[surface.events]
+app = "events"
+proposal = 3693
+primary_state = "read-only-event-source-time-and-scope"
+compact_action = "tap-filter-and-preserve-selected-event"
+evidence = "unverified"
+
+[surface.analytics]
+app = "analytics"
+proposal = 3693
+primary_state = "metric-source-window-and-filter"
+compact_action = "tap-drilldown-with-return-context"
+evidence = "unverified"

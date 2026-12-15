@@ -275,6 +275,7 @@ function makeSandbox(doc, state) {
   const workspaceCargo = read("Cargo.toml");
   const lock = read("Cargo.lock");
   const importer = read("botserver/crates/botproject/src/import/import_ms_project_mpp.rs");
+  const supportMatrix = read("botserver/crates/botproject/src/import/mpp_support.rs");
   const plan = read("botserver/crates/botproject/src/import/mpp_plan.rs");
   const dispatch = read("botserver/crates/botproject/src/import/import.rs");
   const html = read("botui/ui/suite/project/project.html");
@@ -369,6 +370,15 @@ function makeSandbox(doc, state) {
     assert(/function triggerMppImportPicker\(\)/.test(frontend), "the dedicated picker function exists");
     assert(/data-allow-mpp/.test(frontend), "the upload path is gated by the explicit entry");
     assert(/projectImportMppVersion/.test(frontend), "a server-reported generation is shown");
+  });
+
+  await step("native MPP support is versioned and fails closed until a decoder is shipped", () => {
+    assert(/MPP_SUPPORT_MATRIX/.test(supportMatrix), "the importer has a version matrix");
+    assert((supportMatrix.match(/status: \"unsupported\"/g) || []).length === 7,
+      "all known MPP generations remain explicitly unsupported");
+    assert(/Save as Project XML/.test(supportMatrix), "the safe alternative is recorded");
+    assert(/MPP_SUPPORT_MATRIX/.test(importer) || /mpp_support/.test(importer),
+      "the importer module is adjacent to the matrix");
   });
 
   await step("every locale ships the new MPP labels", () => {

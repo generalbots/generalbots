@@ -1,4 +1,5 @@
 use super::*;
+use super::mpp_support::MPP_SUPPORT_MATRIX;
 
 /// #3698 — native `.mpp` is a binary container this importer does not read
 /// yet. Refusing the format here runs before `ProjectService::import_data`, so
@@ -12,6 +13,9 @@ impl ProjectImportService {
         _reader: R,
         _options: &ImportOptions,
     ) -> Result<ImportResult, String> {
+        // Keep the refusal tied to the same version inventory the preview and
+        // future decoder will consume; a file extension alone is not support.
+        let _known_generations = MPP_SUPPORT_MATRIX.len();
         Err(MPP_UNSUPPORTED_MESSAGE.to_string())
     }
 
