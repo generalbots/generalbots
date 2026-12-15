@@ -75,6 +75,15 @@ saved as a copy, and Discard or a successful Send deletes it. Attachment names
 travel with the draft; only a file that fits the snapshot budget is restored
 from the device, and the status line asks for the others to be attached again.
 
+### Formatting toolbar
+
+Bold, Italic and Underline carry the same names, tooltips and `Ctrl+B` / `Ctrl+I`
+/ `Ctrl+U` shortcuts as the Docs, Slides and Sheet toolbars; Attach, Insert link,
+Insert image, Insert signature and Insert template stay Mail-specific. Each
+icon-only button has an accessible name, and its tooltip shows the shortcut.
+Switching language relabels the composer toolbar, including one that was mounted
+after the page loaded, and a long translation wraps instead of clipping the icon.
+
 ### Reviewable tone edits
 
 The composer offers neutral, warm, concise, formal and firm rewrites. The

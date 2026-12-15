@@ -1,7 +1,6 @@
 "use strict";
 /*
  * 3659 — one instance-scoped toolbar overflow renderer.
- *
  * Docs, Slides, Sheet and the business apps share this module. Each adapter
  * declares its roots, command selector and localized keys; js/toolbar-command.js
  * owns the command metadata (stable id, localized label, group, priority,
@@ -202,6 +201,7 @@
       var keys = document.createElement("kbd");
       keys.className = "tb-overflow-shortcut";
       keys.textContent = TC.shortcutText ? TC.shortcutText(meta.shortcut) : meta.shortcut;
+      keys.setAttribute("aria-hidden", "true");
       entry.appendChild(keys);
     }
     if (meta.disabled) {
