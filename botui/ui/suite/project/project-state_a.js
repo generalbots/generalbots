@@ -21,6 +21,7 @@ var projectLoadGeneration = 0;
 var taskNameCache = {};
 var currentTasks = [];
 var currentTasksLoaded = false;
+var currentProjectAnalysis = null;
 var resourceById = {};
 
 // Edit and export may only act on a project whose load actually finished.
@@ -84,6 +85,7 @@ function showTaskLoadError(project, projectId, generation, messageKey, fallback)
     currentProjectData = null;
     currentTasksLoaded = false;
     currentTasks = [];
+    currentProjectAnalysis = null;
     resourceById = {};
     setProjectActionsEnabled(false);
     renderProjectHeader(project || null, []);
@@ -186,6 +188,7 @@ async function loadProjectData(projectId) {
     currentProjectData = null;
     currentTasksLoaded = false;
     currentTasks = [];
+    currentProjectAnalysis = null;
     resourceById = {};
     taskNameCache = {};
     const appRoot = document.querySelector('.project-app');
@@ -253,10 +256,29 @@ async function loadProjectData(projectId) {
             console.warn('Failed to load project resources:', resourceError);
         }
 
+        // #3745 — the computed schedule (late dates, float, elapsed span) is an
+        // optional read: a failure keeps the task views and the local schedule.
+        let analysis = null;
+        try {
+            const analysisResp = await fetch(`/api/projects/${projectId}/critical-path`);
+            if (generation !== projectLoadGeneration) return;
+            if (analysisResp.ok) {
+                const parsedAnalysis = await analysisResp.json();
+                if (generation !== projectLoadGeneration) return;
+                if (parsedAnalysis && Array.isArray(parsedAnalysis.float_analysis)) {
+                    analysis = parsedAnalysis;
+                }
+            }
+        } catch (analysisError) {
+            if (generation !== projectLoadGeneration) return;
+            console.warn('Failed to load project analysis:', analysisError);
+        }
+
         // Commit the staged project and rows only after every required read
         // completed, then paint every view.
         currentProjectData = stagedProject;
         currentTasksLoaded = true;
+        currentProjectAnalysis = analysis;
         resources.forEach((r) => { resourceById[r.id] = r.name || r.email || r.id; });
 
         tasks.forEach((t) => { taskNameCache[t.id] = t.name || t.title || t.id; });
@@ -291,6 +313,18 @@ function assigneeNames(task) {
     if (!ids || !ids.length) return '-';
     const names = ids.map((id) => resourceById[id] || id).filter(Boolean);
     return names.length ? names.join(', ') : '-';
+}
+
+/* #3745 — duration helpers live in project-analysis.js; keep the standalone
+ * views working when that module is not loaded (offline harnesses). */
+function projectDurationText(task) {
+    if (typeof projectDurationLabel === 'function') return projectDurationLabel(task);
+    const value = Number(task && (task.duration_days != null ? task.duration_days : task.durationDays));
+    return isFinite(value) && value > 0 ? Math.round(value) + 'd' : '-';
+}
+
+function projectAnalysisSection(taskId) {
+    return typeof projectAnalysisMarkup === 'function' ? projectAnalysisMarkup(taskId) : '';
 }
 
 async function updateProjectStatus(status) {
@@ -396,7 +430,7 @@ function renderGanttTable(tasks) {
                 <div class="col-name">${task.name || ''}</div>
                 <div class="col-start">${task.start_date || task.startDate || ''}</div>
                 <div class="col-end">${task.end_date || task.endDate || ''}</div>
-                <div class="col-duration">${task.duration || '-'}</div>
+                <div class="col-duration">${projectDurationText(task)}</div>
                 <div class="col-progress"><div class="progress-bar"><div class="progress-fill" style="width:${task.percent_complete || task.percentComplete || 0}%"></div></div></div>
                 <div class="col-assignee">${assigneeNames(task)} <button class="row-comment-btn" onclick="event.stopPropagation(); openProjectTaskComments('${task.id}')" title="Comments" data-i18n-title="comments-title" aria-label="Comments" data-i18n-aria-label="comments-title">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "") + '</button></div>
             </div>
@@ -569,10 +603,11 @@ function showTaskDetail(taskId) {
         <div class="td-grid">
             <div><label>Start</label><span>${task.start_date || task.startDate || '-'}</span></div>
             <div><label>End</label><span>${task.end_date || task.endDate || '-'}</span></div>
-            <div><label>Duration</label><span>${task.duration_days != null ? task.duration_days + 'd' : '-'}</span></div>
+            <div><label>Duration</label><span>${projectDurationText(task)}</span></div>
             <div><label>Status</label><span>${task.status || '-'}</span></div>
             <div><label>Assignee</label><span>${assigneeNames(task)}</span></div>
         </div>
+        ${projectAnalysisSection(taskId)}
         <div class="form-group td-progress">
             <label for="td-progress-input">Progress: <span id="td-progress-label">${pct}%</span></label>
             <input type="range" id="td-progress-input" min="0" max="100" value="${pct}"

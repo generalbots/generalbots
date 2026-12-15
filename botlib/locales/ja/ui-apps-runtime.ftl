@@ -1064,3 +1064,12 @@ docs-ai-prompt-required = AI に依頼する前に指示を入力してくださ
 sheet-cell-update-failed = {cell} を更新できませんでした。以前の値は保持されています。
 sheet-cell-update-queued = {cell} はまだ保存されていません。変更は次の接続時に送信されます。
 sheet-cell-update-stale = {cell} を更新できませんでした。ワークブックが先に変更されたため、以前の値は保持されています。
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }日
+project-analysis-title = スケジュール分析
+project-analysis-late-start = 最遅開始
+project-analysis-late-finish = 最遅終了
+project-analysis-total-float = 総浮動時間
+project-analysis-free-float = 自由浮動時間
+project-analysis-elapsed-span = 総期間

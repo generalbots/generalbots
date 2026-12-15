@@ -1064,3 +1064,12 @@ docs-ai-prompt-required = 在请求 AI 之前请先输入指令。
 sheet-cell-update-failed = 无法更新 {cell}。已保留之前的值。
 sheet-cell-update-queued = {cell} 尚未保存 — 更改已排队，等待下次连接。
 sheet-cell-update-stale = 无法更新 {cell}。工作簿已先更改，因此保留了之前的值。
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }天
+project-analysis-title = 进度分析
+project-analysis-late-start = 最晚开始
+project-analysis-late-finish = 最晚完成
+project-analysis-total-float = 总浮动时间
+project-analysis-free-float = 自由浮动时间
+project-analysis-elapsed-span = 总工期

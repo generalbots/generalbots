@@ -1260,3 +1260,12 @@ docs-ai-prompt-required = Write an instruction before asking the AI.
 sheet-cell-update-failed = Could not update {cell}. The previous value was kept.
 sheet-cell-update-queued = {cell} was not saved yet — the change is queued for the next connection.
 sheet-cell-update-stale = Could not update {cell}. The workbook changed first, so the previous value was kept.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }d
+project-analysis-title = Schedule analysis
+project-analysis-late-start = Late start
+project-analysis-late-finish = Late finish
+project-analysis-total-float = Total float
+project-analysis-free-float = Free float
+project-analysis-elapsed-span = Elapsed span

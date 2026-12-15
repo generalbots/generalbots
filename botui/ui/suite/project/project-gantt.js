@@ -94,6 +94,42 @@ function ganttIsCritical(task, criticalMap) {
   return !!(task && task.is_critical);
 }
 
+/* #3745 — inclusive duration for a bar without a stored end date. */
+function ganttTaskDurationDays(task) {
+  var api = ganttScheduleApi();
+  if (api && typeof api.taskDurationDays === "function") {
+    var days = api.taskDurationDays(task);
+    if (days) return days;
+  }
+  return 1;
+}
+
+/* #3745 — the computed CPM values belong on the bar tooltip: late dates,
+ * total/free float and the project's elapsed span. */
+function ganttAnalysisText(analysis, spanDays) {
+  if (!analysis) return "";
+  var parts = [];
+  var days = function (value) {
+    return ganttT("project-days-value", "{ $days }d", { days: value });
+  };
+  if (analysis.lateStartDate) {
+    parts.push(ganttT("project-analysis-late-start", "Late start") + " " + analysis.lateStartDate);
+  }
+  if (analysis.lateFinishDate) {
+    parts.push(ganttT("project-analysis-late-finish", "Late finish") + " " + analysis.lateFinishDate);
+  }
+  if (analysis.totalFloatDays != null) {
+    parts.push(ganttT("project-analysis-total-float", "Total float") + " " + days(analysis.totalFloatDays));
+  }
+  if (analysis.freeFloatDays != null) {
+    parts.push(ganttT("project-analysis-free-float", "Free float") + " " + days(analysis.freeFloatDays));
+  }
+  if (spanDays != null) {
+    parts.push(ganttT("project-analysis-elapsed-span", "Elapsed span") + " " + days(spanDays));
+  }
+  return parts.length ? " · " + parts.join(" · ") : "";
+}
+
 function ganttLinkType(value) {
   var api = ganttScheduleApi();
   if (api && typeof api.normalizeType === "function") return api.normalizeType(value);
@@ -188,21 +224,24 @@ function ganttRenderHeader(range, pxPerDay, zoom) {
   return html;
 }
 
-function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap) {
+function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis, spanDays) {
   var s = ganttDayNum(ganttTaskStart(task));
   var e = ganttDayNum(ganttTaskEnd(task));
+  var hasEnd = !isNaN(e);
   if (isNaN(s)) s = range.start;
-  if (isNaN(e)) e = s;
+  if (!hasEnd) e = s;
   var left = (s - range.start) * pxPerDay;
-  var durDays = Math.max(1, e - s + 1);
+  var durDays = hasEnd ? Math.max(1, e - s + 1) : ganttTaskDurationDays(task);
   var width = durDays * pxPerDay;
   var pct = task.percent_complete || task.percentComplete || 0;
   var isMilestone = task.is_milestone || (task.task_type && String(task.task_type).toLowerCase() === "milestone");
   var isCritical = ganttIsCritical(task, criticalMap);
   var isSummary = task.is_summary;
+  var durationText = ganttT("project-days-value", "{ $days }d", { days: durDays });
   var title = (task.name || "") +
-    (isMilestone ? "" : " (" + pct + "%)") +
-    (isCritical ? " — " + ganttT("project-critical-task", "Critical") : "");
+    (isMilestone ? "" : " (" + pct + "% · " + durationText + ")") +
+    (isCritical ? " — " + ganttT("project-critical-task", "Critical") : "") +
+    ganttAnalysisText(analysis, spanDays);
 
   if (isMilestone) {
     return (
@@ -318,7 +357,9 @@ function renderGantt(tasks, zoom) {
 
   var rowsHtml = "";
   tasks.forEach(function (t) {
-    rowsHtml += ganttRenderRow(t, range, pxPerDay, totalWidth, criticalMap);
+    var analysis = schedule && schedule.tasks ? schedule.tasks[String(t.id)] : null;
+    rowsHtml += ganttRenderRow(t, range, pxPerDay, totalWidth, criticalMap, analysis,
+      schedule ? schedule.spanDays : null);
   });
 
   if (!tasks.length) {

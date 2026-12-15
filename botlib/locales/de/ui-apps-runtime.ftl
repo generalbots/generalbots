@@ -1064,3 +1064,12 @@ docs-ai-prompt-required = Schreiben Sie eine Anweisung, bevor Sie die KI fragen.
 sheet-cell-update-failed = {cell} konnte nicht aktualisiert werden. Der vorherige Wert wurde beibehalten.
 sheet-cell-update-queued = {cell} wurde noch nicht gespeichert — die Änderung steht für die nächste Verbindung in der Warteschlange.
 sheet-cell-update-stale = {cell} konnte nicht aktualisiert werden. Die Arbeitsmappe wurde zuerst geändert, daher blieb der vorherige Wert erhalten.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days } T
+project-analysis-title = Terminanalyse
+project-analysis-late-start = Spätester Start
+project-analysis-late-finish = Spätestes Ende
+project-analysis-total-float = Gesamtpuffer
+project-analysis-free-float = Freier Puffer
+project-analysis-elapsed-span = Gesamtdauer

@@ -503,11 +503,11 @@ async function createTask() {
     const endEl = document.getElementById('new-task-end');
     const start = (startEl && startEl.value) || projectToday();
     const end = endEl ? endEl.value : '';
-    let duration_days = 1;
-    if (end) {
-        const ms = new Date(end) - new Date(start);
-        if (ms > 0) duration_days = Math.max(1, Math.round(ms / 86400000));
-    }
+    // #3745 — task dates are inclusive: Jan 5 through Jan 7 is a 3-day task.
+    const duration_days = window.GBProjectSchedule &&
+        typeof window.GBProjectSchedule.inclusiveDurationDays === 'function'
+        ? window.GBProjectSchedule.inclusiveDurationDays(start, end || start)
+        : 1;
 
     try {
         const resp = await fetch(`/api/projects/${currentProjectId}/tasks`, {

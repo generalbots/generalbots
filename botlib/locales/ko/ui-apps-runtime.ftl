@@ -1237,3 +1237,12 @@ docs-ai-prompt-required = AI에 요청하기 전에 지시를 입력하세요.
 sheet-cell-update-failed = {cell}을(를) 업데이트하지 못했습니다. 이전 값이 유지되었습니다.
 sheet-cell-update-queued = {cell}은(는) 아직 저장되지 않았습니다. 변경 사항은 다음 연결 시 전송됩니다.
 sheet-cell-update-stale = {cell}을(를) 업데이트하지 못했습니다. 통합 문서가 먼저 변경되어 이전 값이 유지되었습니다.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }일
+project-analysis-title = 일정 분석
+project-analysis-late-start = 최지연 시작
+project-analysis-late-finish = 최지연 종료
+project-analysis-total-float = 총 여유
+project-analysis-free-float = 자유 여유
+project-analysis-elapsed-span = 총 기간

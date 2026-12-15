@@ -1260,3 +1260,12 @@ docs-ai-prompt-required = Напишите инструкцию перед за�
 sheet-cell-update-failed = Не удалось обновить {cell}. Прежнее значение сохранено.
 sheet-cell-update-queued = {cell} ещё не сохранён — изменение ожидает следующего подключения.
 sheet-cell-update-stale = Не удалось обновить {cell}. Книга изменилась раньше, поэтому прежнее значение сохранено.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days } дн.
+project-analysis-title = Анализ графика
+project-analysis-late-start = Позднее начало
+project-analysis-late-finish = Позднее окончание
+project-analysis-total-float = Общий резерв
+project-analysis-free-float = Свободный резерв
+project-analysis-elapsed-span = Общая длительность

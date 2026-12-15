@@ -100,6 +100,29 @@
     return Math.max(1, Math.round(value));
   }
 
+  /* #3745 — a task from Jan 5 through Jan 7 is three days, not two. Task
+   * entry, the table and the Gantt all use this inclusive count. */
+  function inclusiveDurationDays(startValue, endValue) {
+    var start = dayNumber(startValue);
+    var end = dayNumber(endValue);
+    if (isNaN(start) || isNaN(end) || end < start) return 1;
+    return end - start + 1;
+  }
+
+  /* Read-only inclusive duration for display: the stored duration is already
+   * inclusive, otherwise fall back to the stored date span. `null` means the
+   * task carries neither. */
+  function taskDurationDays(task) {
+    if (!task) return null;
+    if (isMilestone(task)) return 1;
+    var value = Number(task.duration_days != null ? task.duration_days : task.durationDays);
+    if (isFinite(value) && value > 0) return Math.max(1, Math.round(value));
+    var start = dayNumber(taskStart(task));
+    var end = dayNumber(taskEnd(task));
+    if (!isNaN(start) && !isNaN(end) && end >= start) return end - start + 1;
+    return null;
+  }
+
   /*
    * Forward pass (early dates), backward pass (late dates), total/free float
    * and the critical set. Stored task dates are "start no earlier than"
@@ -388,6 +411,8 @@
     dependencyList: dependencyList,
     createCalendar: createCalendar,
     durationOf: durationOf,
+    inclusiveDurationDays: inclusiveDurationDays,
+    taskDurationDays: taskDurationDays,
     schedule: schedule,
     linkGeometry: linkGeometry,
   };

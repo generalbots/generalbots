@@ -213,7 +213,10 @@ pub async fn create_task(
 ) -> Result<Json<ProjectTask>, ApiError> {
     require_project(&service, &user, project_id).await?;
 
-    let end_date = req.start_date + chrono::Duration::days(req.duration_days as i64);
+    // #3745 — `duration_days` is an inclusive count: a task from Jan 5 through
+    // Jan 7 is three days, so its stored end date is start + (duration - 1).
+    let end_date = req.start_date
+        + chrono::Duration::days(i64::from(req.duration_days.saturating_sub(1)));
 
     let task = ProjectTask {
         id: Uuid::new_v4(),

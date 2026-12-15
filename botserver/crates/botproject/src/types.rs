@@ -328,6 +328,7 @@ pub struct CreateTaskRequest {
     pub description: Option<String>,
     pub task_type: Option<TaskType>,
     pub start_date: NaiveDate,
+    /// #3745 — inclusive day count: Jan 5 through Jan 7 is `3`.
     pub duration_days: u32,
     pub parent_id: Option<Uuid>,
     pub priority: Option<TaskPriority>,

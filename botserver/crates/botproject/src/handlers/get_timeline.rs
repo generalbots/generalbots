@@ -65,7 +65,9 @@ pub async fn update_task(
     if let Some(duration_days) = req.duration_days {
         task.duration_days = duration_days;
         task.duration_working_minutes = None;
-        task.end_date = task.start_date + chrono::Duration::days(duration_days as i64);
+        // #3745 — duration is inclusive; keep the stored end date inside it.
+        task.end_date = task.start_date
+            + chrono::Duration::days(i64::from(duration_days.saturating_sub(1)));
     }
     if let Some(end_date) = req.end_date {
         task.end_date = end_date;

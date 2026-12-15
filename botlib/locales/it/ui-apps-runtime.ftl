@@ -1260,3 +1260,12 @@ docs-ai-prompt-required = Scrivi un'istruzione prima di chiedere all'IA.
 sheet-cell-update-failed = Impossibile aggiornare {cell}. Il valore precedente è stato mantenuto.
 sheet-cell-update-queued = {cell} non è ancora stato salvato — la modifica è in coda per la prossima connessione.
 sheet-cell-update-stale = Impossibile aggiornare {cell}. La cartella è cambiata prima, quindi il valore precedente è stato mantenuto.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }g
+project-analysis-title = Analisi della pianificazione
+project-analysis-late-start = Inizio ritardato
+project-analysis-late-finish = Fine ritardata
+project-analysis-total-float = Margine totale
+project-analysis-free-float = Margine libero
+project-analysis-elapsed-span = Durata complessiva
