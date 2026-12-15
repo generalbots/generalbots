@@ -10,6 +10,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   var certificationsToken = 0;
   var enroll = null;
   var creator = null;
+  var states = window.GBLearnStates || null;
 
   function t(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
@@ -131,6 +132,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var grid = document.getElementById("la-courses-grid");
     if (!grid) return;
     if (courses.length === 0) {
+      if (states) {
+        states.empty(grid, {
+          icon: "book",
+          titleKey: "learn-app-no-courses",
+          titleFallback: "No Courses Available",
+          descKey: "learn-app-check-back",
+          descFallback: "Check back later for new content",
+        });
+        return;
+      }
       grid.innerHTML = '<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">' + learnIcon(null, "book", 34) + "</div><h3>" + t("learn-app-no-courses", "No Courses Available") + "</h3><p>" + t("learn-app-check-back", "Check back later for new content") + "</p></div>";
       return;
     }
@@ -169,6 +180,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var grid = document.getElementById("la-certs-grid");
     if (!grid) return;
     if (certifications.length === 0) {
+      if (states) {
+        states.empty(grid, {
+          icon: "trophy",
+          titleKey: "learn-app-no-certifications",
+          titleFallback: "No Certifications",
+          descKey: "learn-app-complete-to-earn",
+          descFallback: "Complete courses to earn certifications",
+        });
+        return;
+      }
       grid.innerHTML = '<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">' + learnIcon(null, "trophy", 34) + "</div><h3>" + t("learn-app-no-certifications", "No Certifications") + "</h3><p>" + t("learn-app-complete-to-earn", "Complete courses to earn certifications") + "</p></div>";
       return;
     }
@@ -204,6 +225,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     if (badgesGrid) {
       var badges = progress.badges || [];
       if (badges.length === 0) {
+        if (states) {
+          states.empty(badgesGrid, {
+            titleKey: "learn-app-no-badges-yet",
+            titleFallback: "No badges earned yet",
+            descKey: "gb-state-empty-desc",
+            descFallback: "There is nothing to show here yet.",
+          });
+          return;
+        }
         badgesGrid.innerHTML = '<div class="learn-app-empty" role="status" aria-live="polite"><p>' + t("learn-app-no-badges-yet", "No badges earned yet") + "</p></div>";
         return;
       }
@@ -217,22 +247,38 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     // #3536 — a slower catalog response must not overwrite a newer one; progress
     // recorded between the two requests would otherwise appear to go backwards.
     var token = ++coursesToken;
+    var grid = document.getElementById("la-courses-grid");
+    if (states) states.loading(grid, "cards");
     var data = await apiCall("/api/learn/courses");
     if (token !== coursesToken) return;
-    if (data) {
-      courses = Array.isArray(data) ? data : [];
-      renderCourses();
+    if (!data) {
+      courses = [];
+      if (states) {
+        if (lastApiStatus === 401 || lastApiStatus === 403) states.denied(grid, loadCourses, "cards");
+        else states.error(grid, loadCourses, "cards");
+      }
+      return;
     }
+    courses = Array.isArray(data) ? data : [];
+    renderCourses();
   }
 
   async function loadCertifications() {
     var token = ++certificationsToken;
+    var grid = document.getElementById("la-certs-grid");
+    if (states) states.loading(grid, "cards");
     var data = await apiCall("/api/learn/certifications");
     if (token !== certificationsToken) return;
-    if (data) {
-      certifications = Array.isArray(data) ? data : [];
-      renderCertifications();
+    if (!data) {
+      certifications = [];
+      if (states) {
+        if (lastApiStatus === 401 || lastApiStatus === 403) states.denied(grid, loadCertifications, "cards");
+        else states.error(grid, loadCertifications, "cards");
+      }
+      return;
     }
+    certifications = Array.isArray(data) ? data : [];
+    renderCertifications();
   }
 
   async function loadProgress() {
