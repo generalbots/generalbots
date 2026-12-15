@@ -360,7 +360,55 @@
         },
         canvasSaveMethods: { saveCanvas: C.saveCanvas, clearCanvas: C.clearCanvas, undo: C.undo, redo: C.redo },
     });
-    Object.assign(window, C);
+    // Keep Canvas state private. In particular, C.history is the drawing undo
+    // stack and must never be assigned to window.history, which is the
+    // browser navigation History object and is read-only in some browsers.
+    // Inline handlers still need a small, reviewed compatibility surface.
+    [
+        "selectTool",
+        "setStrokeColor",
+        "setFillColor",
+        "setStrokeWidth",
+        "setGridType",
+        "setCanvasBackground",
+        "setCanvasBackgroundHidden",
+        "toggleSnapToGrid",
+        "updateElementProperty",
+        "clearCanvas",
+        "undo",
+        "redo",
+        "zoomIn",
+        "zoomOut",
+        "resetZoom",
+        "fitToScreen",
+        "exportCanvas",
+        "closeExportModal",
+        "doExport",
+        "saveCanvas",
+        "shareCanvas",
+        "toggleCollaborate",
+        "togglePropertiesPanel",
+        "copySelected",
+        "pasteClipboard",
+        "duplicateSelected",
+        "deleteSelected",
+        "addLayer",
+        "bringToFront",
+        "sendToBack",
+        "renameCanvas",
+        "getCanvasElements",
+        "setCanvasElements",
+        "replaceCanvasElements",
+        "appendCanvasElements",
+    ].forEach(function (name) {
+        window[name] = function canvasHandler() {
+            var handler = C[name];
+            if (typeof handler !== "function") {
+                throw new Error("Canvas handler unavailable: " + name);
+            }
+            return handler.apply(C, arguments);
+        };
+    });
     C.initCollab = function initCollab() {
         if (!window.GBCollab) return;
         var fc = __canvasCtx();

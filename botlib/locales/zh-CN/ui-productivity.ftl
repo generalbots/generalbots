@@ -750,6 +750,9 @@ research-save-saved = 已保存到收藏
 research-save-failed = 保存失败
 research-share-copied = 分享链接已复制
 research-share-failed = 分享失败
+research-share-link-label = 分享链接
+research-share-copy-again = 再次复制
+research-share-manual = 链接已创建，请手动复制。
 research-shared-title = 研究结果
 
 # #3463 — direct manipulation and invite confirmation.

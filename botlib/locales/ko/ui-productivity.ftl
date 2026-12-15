@@ -756,6 +756,9 @@ research-save-saved = 컬렉션에 저장됨
 research-save-failed = 저장 실패
 research-share-copied = 공유 링크가 복사됨
 research-share-failed = 공유 실패
+research-share-link-label = 공유 링크
+research-share-copy-again = 다시 복사
+research-share-manual = 링크가 생성되었습니다. 직접 복사하세요.
 research-shared-title = 연구 결과
 
 # #3463 — direct manipulation and invite confirmation.

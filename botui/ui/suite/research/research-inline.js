@@ -11,6 +11,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         const resultsContainer = document.getElementById("main-results");
         const sourcesPanel = document.getElementById("sources-panel");
         const sidebar = document.getElementById("research-sidebar");
+        const shareStates = new WeakMap();
+        let sharePanelSequence = 0;
 
         searchInput.addEventListener("input", function () {
             this.style.height = "auto";
@@ -198,7 +200,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         });
 
         document.addEventListener("click", function (e) {
-            const copyBtn = e.target.closest('.action-btn[title="Copy"]');
+            const copyBtn = e.target.closest('.action-btn[data-research-action="copy"]');
             if (copyBtn) {
                 const content = document.getElementById("answer-content");
                 if (content) {
@@ -282,6 +284,56 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             return list ? list.innerText.trim() : "";
         }
 
+        function showManualShareLink(card, shareURL) {
+            let panel = card.querySelector(".research-share-link");
+            if (!panel) {
+                panel = document.createElement("div");
+                panel.className = "research-share-link";
+                const label = document.createElement("span");
+                label.className = "research-share-link-label";
+                label.textContent = researchT("research-share-link-label", "Share link");
+                const input = document.createElement("input");
+                input.type = "url";
+                input.readOnly = true;
+                input.className = "research-share-link-input";
+                input.id = "research-share-link-" + (++sharePanelSequence);
+                input.setAttribute("aria-label", researchT("research-share-link-label", "Share link"));
+                const copyButton = document.createElement("button");
+                copyButton.type = "button";
+                copyButton.className = "btn-text research-share-copy-again";
+                copyButton.textContent = researchT("research-share-copy-again", "Copy again");
+                copyButton.addEventListener("click", function () {
+                    copyShareLink(card, input.value);
+                });
+                panel.append(label, input, copyButton);
+                const actions = card.querySelector(".answer-actions");
+                if (actions) actions.insertAdjacentElement("afterend", panel);
+                else card.appendChild(panel);
+            }
+            const input = panel.querySelector(".research-share-link-input");
+            if (input) {
+                input.value = shareURL;
+                input.focus();
+                input.select();
+            }
+        }
+
+        function copyShareLink(card, shareURL) {
+            if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+                showManualShareLink(card, shareURL);
+                researchToast(researchT("research-share-manual", "Link created. Copy it manually."));
+                return Promise.resolve(false);
+            }
+            return navigator.clipboard.writeText(shareURL).then(function () {
+                researchToast(researchT("research-share-copied", "Share link copied"));
+                return true;
+            }).catch(function () {
+                showManualShareLink(card, shareURL);
+                researchToast(researchT("research-share-manual", "Link created. Copy it manually."));
+                return false;
+            });
+        }
+
         function saveCurrentResult(btn) {
             const ans = currentAnswerText(btn);
             fetch("/api/ui/research/collections/save", {
@@ -299,29 +351,44 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         }
 
         function shareCurrentResult(btn) {
+            const card = btn.closest(".result-card");
+            if (!card) return;
+            const existingState = shareStates.get(card);
+            if (existingState && existingState.shareURL) {
+                copyShareLink(card, existingState.shareURL);
+                return;
+            }
+            if (existingState && existingState.request) return existingState.request;
             const ans = currentAnswerText(btn);
             const payload = {
                 title: searchInput.value.trim() || researchT("research-shared-title", "Research result"),
                 content: JSON.stringify({ answer: ans, sources: currentSourcesText() }),
                 url: location.href,
             };
-            fetch("/api/ui/research/share", {
+            const state = { request: null, shareURL: "" };
+            const request = fetch("/api/ui/research/share", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    if (d && d.ok && d.share_url) {
-                        if (navigator.clipboard) {
-                            navigator.clipboard.writeText(location.origin + d.share_url);
-                        }
-                        researchToast(researchT("research-share-copied", "Share link copied"));
-                    } else {
-                        researchToast(researchT("research-share-failed", "Share failed"));
-                    }
+                .then(function (r) {
+                    if (!r.ok) throw new Error("share-request-failed");
+                    return r.json();
                 })
-                .catch(function () { researchToast(researchT("research-share-failed", "Share failed")); });
+                .then(function (d) {
+                    if (!d || !d.ok || !d.share_url) throw new Error("share-url-missing");
+                    state.shareURL = new URL(d.share_url, window.location.origin).href;
+                    return copyShareLink(card, state.shareURL);
+                })
+                .catch(function () {
+                    researchToast(researchT("research-share-failed", "Share failed"));
+                    return false;
+                });
+            state.request = request;
+            shareStates.set(card, state);
+            request.then(function () {
+                if (!state.shareURL) shareStates.delete(card);
+            });
         }
 
         function renderSharedResult(title, answer, sources) {
@@ -379,8 +446,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         }
 
         document.addEventListener("click", function (e) {
-            const saveBtn = e.target.closest('.action-btn[title="Save to Collection"]');
-            const shareBtn = e.target.closest('.action-btn[title="Share"]');
+            const saveBtn = e.target.closest('.action-btn[data-research-action="save"]');
+            const shareBtn = e.target.closest('.action-btn[data-research-action="share"]');
             if (saveBtn) {
                 e.preventDefault();
                 saveCurrentResult(saveBtn);

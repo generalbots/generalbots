@@ -760,6 +760,9 @@ research-save-saved = Сохранено в коллекцию
 research-save-failed = Не удалось сохранить
 research-share-copied = Ссылка скопирована
 research-share-failed = Не удалось поделиться
+research-share-link-label = Ссылка для совместного доступа
+research-share-copy-again = Копировать снова
+research-share-manual = Ссылка создана. Скопируйте её вручную.
 research-shared-title = Результат исследования
 
 # #3463 — direct manipulation and invite confirmation.

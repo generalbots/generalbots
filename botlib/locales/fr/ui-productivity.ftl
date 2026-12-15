@@ -750,6 +750,9 @@ research-save-saved = Enregistré dans la collection
 research-save-failed = Échec de l'enregistrement
 research-share-copied = Lien de partage copié
 research-share-failed = Échec du partage
+research-share-link-label = Lien de partage
+research-share-copy-again = Copier à nouveau
+research-share-manual = Lien créé. Copiez-le manuellement.
 research-shared-title = Résultat de recherche
 
 # #3463 — direct manipulation and invite confirmation.

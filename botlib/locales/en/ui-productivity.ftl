@@ -760,6 +760,9 @@ research-save-saved = Saved to collection
 research-save-failed = Save failed
 research-share-copied = Share link copied
 research-share-failed = Share failed
+research-share-link-label = Share link
+research-share-copy-again = Copy again
+research-share-manual = Link created. Copy it manually.
 research-shared-title = Research result
 
 # #3463 — direct manipulation and invite confirmation.

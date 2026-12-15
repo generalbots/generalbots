@@ -750,6 +750,9 @@ research-save-saved = コレクションに保存しました
 research-save-failed = 保存に失敗しました
 research-share-copied = 共有リンクをコピーしました
 research-share-failed = 共有に失敗しました
+research-share-link-label = 共有リンク
+research-share-copy-again = もう一度コピー
+research-share-manual = リンクを作成しました。手動でコピーしてください。
 research-shared-title = 調査結果
 
 # #3463 — direct manipulation and invite confirmation.

@@ -750,6 +750,9 @@ research-save-saved = In Sammlung gespeichert
 research-save-failed = Speichern fehlgeschlagen
 research-share-copied = Freigabelink kopiert
 research-share-failed = Freigabe fehlgeschlagen
+research-share-link-label = Freigabelink
+research-share-copy-again = Erneut kopieren
+research-share-manual = Link erstellt. Bitte manuell kopieren.
 research-shared-title = Forschungsergebnis
 
 # #3463 — direct manipulation and invite confirmation.

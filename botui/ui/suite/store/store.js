@@ -18,7 +18,7 @@
   }
 
   function installedNow(id) {
-    return isInstalled(id) || serverInstalls[id] > 0;
+    return isInstalled(id);
   }
 
   function actionFor(app) {
@@ -183,14 +183,18 @@
     grid.innerHTML = '<div class="store-loading" role="status" aria-live="polite">' +
       escapeHtml(t("store-loading", "Loading the store…")) + "</div>";
     Promise.all([
-      fetch("/api/apps/catalog").then(function (r) { return r.json(); }),
+      fetch("/api/apps/catalog").then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }),
       fetch("/api/apps/install/stats").then(function (r) { return r.json(); }).catch(function () { return { installs: {} }; }),
     ])
       .then(function (results) {
         const data = results[0];
         const stats = results[1] || {};
         serverInstalls = stats.installs || {};
-        catalog = (data.apps || [])
+        if (!data || !Array.isArray(data.apps)) throw new Error("Invalid catalog response");
+        catalog = data.apps
           // #3555 — internal/admin stay deep-link only, never installable.
           .filter(function (a, index, all) {
             if (!a || !a.id || all.findIndex(function (b) { return b && b.id === a.id; }) !== index ||
@@ -210,6 +214,7 @@
               keywords: a.keywords,
               icon: a.icon,
               enabled: a.enabled === true,
+              installed: a.installed === true,
               preview: a.preview === true,
               hidden: a.hidden === true,
               compiled: a.compiled !== false,

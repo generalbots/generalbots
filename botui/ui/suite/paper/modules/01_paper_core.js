@@ -7,6 +7,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     let slashMenu = null;
     let aiPanel = null;
     let sidebar = null;
+    let documentRevision = 0;
 
     let slashPosition = null;
 
@@ -24,6 +25,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         sidebar = document.getElementById("paper-sidebar");
 
         editor.addEventListener("input", function (e) {
+            documentRevision += 1;
             updateWordCount();
 
             const selection = window.getSelection();
@@ -43,6 +45,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 }
             }
         });
+
+        if (title) {
+            title.addEventListener("input", function () {
+                documentRevision += 1;
+            });
+        }
 
         editor.addEventListener("keydown", function (e) {
             if (!slashMenu.classList.contains("hidden")) {
@@ -409,6 +417,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         function saveDocument() {
             const status = document.getElementById("save-status");
             if (!status) return;
+            const saveRevision = documentRevision;
+            const saveId = documentId();
+            const saveTitle = (title && title.innerText ? title.innerText : "").trim() || "Untitled";
+            const saveContent = editor.innerHTML;
             status.textContent = paperText("paper-saving", "Saving...");
             status.className = "status-item save-status saving";
             status.setAttribute("data-state", "syncing");
@@ -422,14 +434,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 headers: { "Content-Type": "application/json" },
                 credentials: "same-origin",
                 body: JSON.stringify({
-                    id: documentId(),
-                    title: (title && title.innerText ? title.innerText : "").trim() || "Untitled",
-                    content: editor.innerHTML,
+                    id: saveId,
+                    title: saveTitle,
+                    content: saveContent,
                 }),
             }).then(function (resp) {
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
-                try { localStorage.removeItem(localDraftKey()); } catch (error) { /* storage disabled */ }
-                forgetLocalDraft(documentId());
+                if (saveRevision !== documentRevision) {
+                    persistLocalDraft();
+                    status.textContent = paperText("paper-save-offline", "Saved locally — retry when online");
+                    status.className = "status-item save-status error";
+                    status.setAttribute("data-state", "stale");
+                    status.onclick = saveDocument;
+                    return;
+                }
+                try { localStorage.removeItem("gb-paper-local:" + saveId); } catch (error) { /* storage disabled */ }
+                forgetLocalDraft(saveId);
                 try { localStorage.removeItem("gb-paper-active-id"); } catch (error) { /* storage disabled */ }
                 status.textContent = paperText("paper-saved", "Saved");
                 status.className = "status-item save-status saved";
