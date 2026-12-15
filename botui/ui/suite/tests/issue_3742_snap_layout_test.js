@@ -46,12 +46,18 @@ function makeContext(width, height) {
   manager.__width = width;
   manager.__height = height;
   manager._viewportBounds = function () {
+    // Faithful to 03_window_chrome.js: `height` is the usable height, i.e. the
+    // viewport minus the 8px workspace margin on both vertical edges (`width`
+    // is not reduced). `_snapUsableBounds` adds that margin back so a full
+    // height snap keeps its 4px inset top and bottom.
+    var margin = 8;
+    var height = Math.max(120, this.__height - margin * 2);
     return {
-      margin: 8,
+      margin: margin,
       width: this.__width,
-      height: this.__height,
-      top: 8,
-      bottom: 8 + this.__height,
+      height: height,
+      top: margin,
+      bottom: margin + height,
       workspaceRect: {
         left: 0, top: 0, right: this.__width, bottom: this.__height,
         width: this.__width, height: this.__height,

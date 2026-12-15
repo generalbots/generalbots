@@ -49,6 +49,12 @@
       var b = typeof this._viewportBounds === "function" ? this._viewportBounds() : null;
       var width = b && b.width > 0 ? b.width : Math.max(1, window.innerWidth || 1);
       var height = b && b.height > 0 ? b.height : Math.max(1, window.innerHeight || 1);
+      // #3742 — `_viewportBounds().height` already excludes the 8px workspace
+      // margin on both vertical edges, while its `width` does not. Recover the
+      // full height: the 4px snap gutter must be the only inset on every outer
+      // edge, otherwise a full-height snap kept 4px at the top but 20px at the
+      // bottom and lost 16px of height against the reported rectangle.
+      if (b && b.height > 0 && b.margin > 0) height += b.margin * 2;
       return { left: 0, top: 0, width: width, height: height };
     },
 
@@ -82,6 +88,10 @@
       el.style.width = rect.width + "px";
       el.style.height = rect.height + "px";
       el.style.borderRadius = "0";
+      // #3742 — a clamp on a stale snap may have capped the box; the resolved
+      // rectangle is authoritative, or a later widen keeps the old cap.
+      el.style.maxWidth = "";
+      el.style.maxHeight = "";
     },
 
     _restoreFloatingState(el, saved) {
@@ -91,6 +101,9 @@
       el.style.width = saved.width;
       el.style.height = saved.height;
       el.style.borderRadius = saved.borderRadius || "";
+      // The floating rectangle is authoritative too; drop caps left by a clamp.
+      el.style.maxWidth = "";
+      el.style.maxHeight = "";
     },
 
     _reflowSnappedWindows() {

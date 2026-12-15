@@ -1530,6 +1530,16 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/issue_3661_offline.js
 
+      # #3742 — Snap Assist: Right third resolves to its own rect (never Two
+      # thirds) and Restore returns the pre-snap rect/radius. The second file
+      # runs the shipped module chain (real `_viewportBounds`, clamp wrapper and
+      # snap-assist keyboard map) so the 4px inset and restore cannot drift.
+      - name: "Guard: Snap Assist rects and restore (#3742)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3742_snap_layout_test.js
+          node botui/ui/suite/tests/issue_3742_snap_chain_offline.js
+
       # #3750 — Approvals and Translation long forms keep one scroll owner,
       # a sticky primary-action footer and 44px targets at 360x640/390x844.
       - name: "Guard: compact form scroll path and sticky actions (#3750)"
