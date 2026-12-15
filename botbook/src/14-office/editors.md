@@ -37,10 +37,6 @@ The same write paths are available from chat for automation: `sheet.cell.set`, `
 
 XLSX files keep their original package on save-back: only the cells an edit changed are rewritten, so features the workbook model cannot represent are not destroyed by an edit round-trip. A workbook opened from Drive is written back to that object; a source that has to be regenerated goes to a `<name>.gbsheet.xlsx` sibling. The upload is awaited, and a failed one is reported with a typed code instead of as a clean save.
 
-## Reviewing the Sheet AI selection
-
-The Sheet assistant shows the captured range and the cell addresses, values and formulas included in the request. The editor checks up to 500 positions in the range and omits hidden rows, hidden columns and rows whose filters do not establish visibility. If the cell data changes while the panel is open, the first submit updates the review and keeps the command editable. Submit again when the updated scope is ready. Closing the panel keeps the command in memory for the same worksheet in that window. The model receives the command and the projected selection. The editor retains the workbook and worksheet identifiers for applying a proposed edit.
-
 ## Data validation
 
 Sheet ships a data-validation rule manager, reachable from the **Data Validation** toolbar button and from the **Validations** panel in the sidebar.
@@ -81,11 +77,64 @@ The **Export** menu offers CSV, XLSX, Markdown, ODS, PDF, HTML and JSON. CSV out
 
 Presentation export is available through the Slides API and the catalog's `slides.export` verb. The editor's present/print workflow stays inside the deck rather than producing another office format.
 
+## Toolbar command names and shortcuts
+
+A formatting or review action keeps one name wherever it appears. **Undo**,
+**Redo**, **Bold**, **Italic**, **Underline**, the alignment buttons, **Share**,
+**Find and replace**, **Print** and **Toggle sidebar** are shared by Docs, Slides
+and Sheet, and Mail's composer uses the same names for Bold, Italic and
+Underline. An action that means something different keeps its own name: Docs has
+**Insert page break** and Mail has **Insert template** or **Insert signature**.
+
+The tooltip adds the keyboard shortcut, for example **Bold (Ctrl+B)**, and the
+button exposes the same shortcut to assistive technology. The **More** menu
+repeats the name and shortcut beside the icon, so a command moved into overflow
+is still identifiable. Switching language relabels the toolbar and an open More
+menu without closing and reopening the file; a long translation wraps inside the
+menu and keeps the icon in its fixed column.
+
 ## Appearance and performance instrumentation
 
 Sheet's toolbar and its first row follow the office skin tokens scoped to the app (`--surface`, `--surface-raised`), the same treatment Docs uses, instead of the light product theme's near-white surface.
 
 The editors emit browser performance marks named `gb.office.<app>.<stage>` for `open`, `first-content`, `save`, `export.<format>`, `slide` and `recalc`. `window.GBOfficePerf.report()` exposes the durations between them. Marks carry only a normalized app label and, for exports, a format label — never document content, file names, user ids or tenant ids. They are first-party instrumentation in the browser; the server-side metric families, including `office_recalc_duration_ms`, are exposed at `GET /metrics`.
+
+## Collaboration revisions
+
+A shared resource (a document, workbook or deck) has one durable revision in the
+server's collaboration log, addressed by `resource_type` and `resource_id`.
+Every accepted operation is appended with a Lamport revision that is strictly
+greater than the resource's converged revision, the highest revision already in
+the log and the base the caller observed. The log row and the converged revision
+are written in one transaction under a per-resource database lock, so two server
+processes sharing the database cannot hand one revision to two operations or
+move the revision backwards.
+
+| Call | Contract |
+|---|---|
+| `POST /api/collab/ops` | Appends an operation. A `base_version` behind the converged revision produces an operation flagged `conflict` that does not advance the revision until it is resolved. `client_op_id` is an idempotency key: a retry returns the committed operation (`replayed: true`) instead of appending a duplicate. A committed response reports `durable: true`. |
+| `GET /api/collab/ops/sync` | Answers a reconnect cursor. `state` is `first_sync` (no cursor yet), `resume` (replay `ops`, continue from `next`) or `resync_required`. `has_more` means the page was cut by the limit. |
+| `GET /api/collab/conflicts` | Lists unresolved concurrent operations; `POST /api/collab/conflicts/:id/resolve` accepts the server state or rebases the operation. |
+| `POST /api/collab/versions` | Stores a snapshot with its SHA-256. A caller that sends `base_version` makes the commit conditional: once the resource has moved, the request is refused with `409` instead of storing a snapshot taken from an older revision. |
+
+`resync_required` means the cursor cannot be answered from the log: it is ahead
+of the newest recorded operation (a restored or rolled-back database), it falls
+below the oldest retained operation, or it names a revision written before
+writers were serialised, when one number could label two operations. The client
+must reload the resource body and resume from the returned `to`. The log has no
+automatic pruning today, so only a restore, an explicit prune or a legacy cursor
+produces that state. Unsent local work stays in the client's own queue and is
+replayed as a new operation; the server never removes an operation it has
+acknowledged.
+
+**Current limitation:** the Sheet, Docs and Slides editors still keep their own
+revision state — the Drive operation-log mirror in `botsheet-core`, the
+`.collab.json` sidecar in `botdocs` and process-local broadcast channels in all
+three — instead of submitting every edit through the shared log. The durable
+revision above therefore covers resources written through `/api/collab/ops`;
+editor content relies on its per-document store. Presence, cursors, typing and
+undo are held in process memory in every mode, so a deployment with more than
+one server process does not share them live.
 
 ## See Also
 

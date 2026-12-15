@@ -61,11 +61,16 @@
     "ai-assistant": { labelKey: "docs-command-ai-assistant", fallback: "AI assistant", tooltip: "AI assistant", tooltipKey: "docs-command-ai-assistant", shortcut: "" }
   };
 
-  /* Mail keeps its own catalogue until the compose toolbar is migrated. */
+  /*
+   * Mail shares the common formatting names. Its own `mail-command-*` keys stay
+   * in every catalogue as the backwards-compatible alias, so a cached fragment
+   * or an older caller still resolves; the registry simply stops defining the
+   * same action a second time.
+   */
   var MAIL_ONLY = {
-    "mail.bold": { labelKey: "mail-command-bold", shortcut: "Control+B", tooltipKey: "mail-command-bold", fallback: "Bold", tooltip: "Bold" },
-    "mail.italic": { labelKey: "mail-command-italic", shortcut: "Control+I", tooltipKey: "mail-command-italic", fallback: "Italic", tooltip: "Italic" },
-    "mail.underline": { labelKey: "mail-command-underline", shortcut: "Control+U", tooltipKey: "mail-command-underline", fallback: "Underline", tooltip: "Underline" },
+    "mail.bold": { labelKey: "command-bold", shortcut: "Control+B", tooltipKey: "command-bold", fallback: "Bold", tooltip: "Bold" },
+    "mail.italic": { labelKey: "command-italic", shortcut: "Control+I", tooltipKey: "command-italic", fallback: "Italic", tooltip: "Italic" },
+    "mail.underline": { labelKey: "command-underline", shortcut: "Control+U", tooltipKey: "command-underline", fallback: "Underline", tooltip: "Underline" },
     "mail.bulleted-list": { labelKey: "mail-command-bulleted-list", shortcut: "", tooltipKey: "mail-command-bulleted-list", fallback: "Bulleted list", tooltip: "Bulleted list" },
     "mail.numbered-list": { labelKey: "mail-command-numbered-list", shortcut: "", tooltipKey: "mail-command-numbered-list", fallback: "Numbered list", tooltip: "Numbered list" },
     "mail.attach": { labelKey: "mail-command-attach", shortcut: "", tooltipKey: "mail-command-attach", fallback: "Attach file", tooltip: "Attach file" },
@@ -188,9 +193,64 @@
     return result;
   }
 
+  function decorateTree(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (node.hasAttribute && node.hasAttribute("data-gb-command")) decorate(node);
+    if (node.querySelector && node.querySelector("[data-gb-command]")) apply(node);
+  }
+
+  /*
+   * #3675 — a toolbar can be injected after load (Mail fills its shipped forms
+   * from mail-templates.js, and an overflow menu is built on demand). Those
+   * late-mounted controls must get the same name, tooltip and shortcut as the
+   * server-rendered ones, so the tree is decorated when it appears.
+   */
+  function watch() {
+    if (!document || typeof window.MutationObserver !== "function") return;
+    if (window.__gbCommandObserver) return;
+    var observer = new window.MutationObserver(function (records) {
+      records.forEach(function (record) {
+        var added = record.addedNodes || [];
+        for (var i = 0; i < added.length; i++) decorateTree(added[i]);
+      });
+    });
+    var root = document.body || document.documentElement || document;
+    observer.observe(root, { childList: true, subtree: true });
+    window.__gbCommandObserver = observer;
+  }
+
+  /*
+   * #3675 — the overflow chevron and its menu are created by
+   * js/toolbar-overflow.js from each adapter's localized `moreKey`. They are
+   * not `data-gb-command` nodes, so a locale switch has to refresh them here.
+   * An open menu is rebuilt from the catalogue on the next open; closing it
+   * avoids leaving the old language on screen and returns focus to the chevron.
+   */
+  function refreshOverflowLabels() {
+    var menus = document.querySelectorAll ? document.querySelectorAll(".toolbar-overflow-menu") : [];
+    for (var i = 0; i < menus.length; i++) {
+      var menu = menus[i];
+      var btn = menu.__tbBtn;
+      var options = menu.__tbOptions;
+      if (!btn || !options) continue;
+      var label = t(options.moreKey, options.moreFallback);
+      btn.setAttribute("aria-label", label);
+      btn.setAttribute("title", label);
+      menu.setAttribute("aria-label", label);
+      if (!menu.hidden) {
+        if (window.GBToolbarOverflow && typeof window.GBToolbarOverflow.closeAll === "function") {
+          window.GBToolbarOverflow.closeAll();
+        }
+        if (typeof btn.focus === "function") btn.focus();
+      }
+    }
+  }
+
   function boot() {
+    watch();
     apply(document);
     auditMobile(document);
+    refreshOverflowLabels();
   }
 
   if (document) {
