@@ -65,3 +65,136 @@
   font-size: var(--id-text-xs);
   font-style: italic;
 }
+
+/* #3941 — captured Docs range and the Chat suggestion review sheet. */
+.docs-improve-target {
+  background: var(--id-accent-soft);
+  box-shadow: inset 0 -2px 0 var(--id-accent);
+}
+.docs-improve-hint {
+  position: sticky;
+  bottom: var(--id-space-2);
+  z-index: 7;
+  margin: var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-4);
+  border: 1px solid var(--id-accent);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--id-shadow-card);
+}
+.docs-improve-hint:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.docs-improve-review {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  margin: 0 0 var(--id-space-2);
+  padding: var(--id-space-3);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+}
+.docs-improve-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+}
+.docs-improve-review-title {
+  margin: 0;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+}
+.docs-improve-review-close {
+  border: 0;
+  background: transparent;
+  color: var(--id-muted);
+  font: inherit;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--id-radius-sm);
+}
+.docs-improve-review-close:hover { background: var(--id-fill); }
+.docs-improve-review-tabs { display: none; gap: var(--id-space-1); }
+.docs-improve-review-tab {
+  flex: 1;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-muted);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+.docs-improve-review-tab[aria-pressed="true"] {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+}
+.docs-improve-review-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--id-space-2);
+  min-height: 0;
+}
+.docs-improve-review-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+}
+.docs-improve-review-side-title {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.docs-improve-review-text {
+  max-height: 32vh;
+  overflow: auto;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  white-space: pre-wrap;
+  font-size: var(--id-text-xs);
+}
+.docs-improve-review-side[data-side="proposed"] .docs-improve-review-text {
+  border-color: var(--id-success-line);
+  background: var(--id-success-soft);
+}
+.docs-improve-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+}
+.docs-improve-review-actions .btn-primary,
+.docs-improve-review-actions .btn-secondary {
+  padding: 3px var(--id-space-2);
+  font-size: var(--id-text-xs);
+}
+.docs-improve-review-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.docs-improve-review-status { margin: 0; min-height: 1.1em; color: var(--id-muted); font-size: var(--id-text-xs); }
+.docs-improve-review-status.is-error,
+.docs-improve-review.is-stale .docs-improve-review-status { color: var(--id-danger-text); }
+
+@media (max-width: 560px) {
+  .docs-improve-review { position: fixed; inset: auto 0 0 0; margin: 0; border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0; max-height: 80vh; }
+  .docs-improve-review-tabs { display: flex; }
+  .docs-improve-review-grid { grid-template-columns: 1fr; overflow: auto; }
+  .docs-improve-review[data-view="original"] .docs-improve-review-side[data-side="proposed"],
+  .docs-improve-review[data-view="proposed"] .docs-improve-review-side[data-side="original"] { display: none; }
+  .docs-improve-review-actions { position: sticky; bottom: 0; background: var(--id-surface-solid); padding-top: var(--id-space-1); }
+}

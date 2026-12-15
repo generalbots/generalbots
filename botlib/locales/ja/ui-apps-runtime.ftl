@@ -1138,3 +1138,14 @@ video-image-to-video-history-empty = まだクリップが生成されていま�
 video-image-to-video-history-error = 最近のクリップを読み込めませんでした。もう一度お試しください。
 video-image-to-video-history-failed = このクリップは利用できません。
 video-image-to-video-history-loading = 最近のクリップを読み込み中…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = 「{ $sheet }」の「{ $name }」の名前を変更します。セル、メモ、書式はそのまま残ります。
+sheet-tab-rename-field = シート名
+sheet-tab-rename-hint = 31文字以内。このブック内で名前は一意である必要があります。
+sheet-tab-rename-too-long = 31文字以内で入力してください。
+sheet-tab-rename-duplicate-name = 「{ $name }」という名前のシートは既に存在します。
+sheet-note-description = メモは { $ref } に添付され、このブックを開ける全員に表示されます。
+sheet-note-field = メモ
+sheet-note-hint = 短くまとめてください。削除するにはセルメニューの「メモを削除」を使います。
+sheet-note-required = メモを入力するか、「メモを削除」で削除してください。

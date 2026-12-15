@@ -1138,3 +1138,14 @@ video-image-to-video-history-empty = Aucun clip n'a encore été généré.
 video-image-to-video-history-error = Impossible de charger les clips récents. Réessayez.
 video-image-to-video-history-failed = Ce clip n'est pas disponible.
 video-image-to-video-history-loading = Chargement des clips récents…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = Renommer « { $name } » dans « { $sheet } ». Les cellules, notes et la mise en forme sont conservées.
+sheet-tab-rename-field = Nom de la feuille
+sheet-tab-rename-hint = Jusqu'à 31 caractères. Les noms doivent être uniques dans ce classeur.
+sheet-tab-rename-too-long = Utilisez 31 caractères ou moins.
+sheet-tab-rename-duplicate-name = Une feuille nommée « { $name } » existe déjà.
+sheet-note-description = La note est attachée à { $ref } et visible par toutes les personnes pouvant ouvrir ce classeur.
+sheet-note-field = Note
+sheet-note-hint = Restez bref. Utilisez Effacer la note dans le menu de la cellule pour la supprimer.
+sheet-note-required = Saisissez une note ou utilisez Effacer la note pour la supprimer.

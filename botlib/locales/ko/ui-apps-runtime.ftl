@@ -1311,3 +1311,14 @@ video-image-to-video-history-empty = 아직 생성된 클립이 없습니다.
 video-image-to-video-history-error = 최근 클립을 불러올 수 없습니다. 다시 시도하세요.
 video-image-to-video-history-failed = 이 클립을 사용할 수 없습니다.
 video-image-to-video-history-loading = 최근 클립 불러오는 중…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = “{ $sheet }”의 “{ $name }” 이름을 바꿉니다. 셀, 메모, 서식은 그대로 유지됩니다.
+sheet-tab-rename-field = 시트 이름
+sheet-tab-rename-hint = 최대 31자. 이 통합 문서에서 이름은 고유해야 합니다.
+sheet-tab-rename-too-long = 31자 이하로 입력하세요.
+sheet-tab-rename-duplicate-name = “{ $name }” 이름의 시트가 이미 있습니다.
+sheet-note-description = 메모는 { $ref }에 첨부되며 이 통합 문서를 열 수 있는 모든 사람에게 표시됩니다.
+sheet-note-field = 메모
+sheet-note-hint = 짧게 작성하세요. 삭제하려면 셀 메뉴에서 메모 지우기를 사용하세요.
+sheet-note-required = 메모를 입력하거나 메모 지우기로 삭제하세요.

@@ -384,6 +384,12 @@
       guidance("entity-chat-unavailable", "The assistant panel is unavailable.");
       return;
     }
+    // #3941 — keep the exact captured range for the reviewed replacement; the
+    // direct Improve command still opens the same Chat draft as before.
+    var captured = window.GBDocsImproveReview &&
+      typeof window.GBDocsImproveReview.capture === "function"
+      ? window.GBDocsImproveReview.capture({ operation: "improve", awaiting: true })
+      : null;
     // Open hands the reviewed prompt to the real Chat composer. A selection
     // can span inline formatting, so its text — not just a paragraph caret —
     // travels as scoped context. Nothing is sent: Chat only stages the draft.
@@ -395,6 +401,7 @@
       context: improveContext(docId, text),
       question: t("docs-improve-question",
         "Improve the selected passage. Keep its meaning and preserve the surrounding formatting."),
+      docsImproveAnchor: captured && captured.id ? captured.id : ""
     });
     if (started === false) {
       guidance("entity-chat-unavailable", "The assistant panel is unavailable.");
