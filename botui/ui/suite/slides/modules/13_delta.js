@@ -95,11 +95,11 @@
     });
   }
 
-  function createContext(payload) {
+  function createContext(payload, generated) {
     batchSeq += 1;
     var data = payload || {};
     return {
-      deckId: resolveDeck(data),
+      deckId: generated ? realDeck(data.file) : resolveDeck(data),
       batchId: clean(data.batch_id || data.id) ||
         ("delta-" + Date.now().toString(36) + "-" + batchSeq),
       chain: Promise.resolve(),
@@ -342,12 +342,20 @@
   }
 
   function apply(payload) {
-    var ctx = createContext(payload);
-    batches[ctx.batchId] = ctx;
+    var ctx = createContext(payload, true);
     if (!ctx.deckId) {
       toast(t("slides-deck-error", "The deck could not be generated."), "error");
       return Promise.resolve(ctx);
     }
+    var existing = batches[ctx.batchId];
+    if (existing) {
+      if (existing.deckId !== ctx.deckId) {
+        toast(t("slides-deck-error", "The deck could not be generated."), "error");
+        return Promise.resolve(ctx);
+      }
+      return Promise.resolve(existing.retryTask || existing.chain).then(function () { return existing; });
+    }
+    batches[ctx.batchId] = ctx;
     var ops = payload && Array.isArray(payload.ops) ? payload.ops : [];
     ops.forEach(function (op) {
       if (!op) return;

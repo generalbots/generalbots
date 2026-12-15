@@ -208,6 +208,18 @@ asyncTest("[RUNTIME] #3712 a failed item 37 pauses the batch and resumes it in s
   });
 });
 
+asyncTest("[RUNTIME] #3712 an unbound AI batch cannot write to the currently open deck", function () {
+  env.reset();
+  env.win.__SLIDES_PRESENTATION_ID = "deck-B";
+  return env.win.GBSlidesDelta.apply({
+    id: "batch-no-deck",
+    ops: [{ op: "fill", field: "slides", value: ["Draft heading"] }, { op: "finalize" }],
+  }).then(function () {
+    assert(slideCalls().length === 0, "unbound AI content was sent to the active deck");
+    assert(toasts("error").length === 1, "missing context was not reported");
+  });
+});
+
 asyncTest("[RUNTIME] #3712 an explicit target deck is used while another deck is open", function () {
   env.reset();
   env.win.__SLIDES_PRESENTATION_ID = "deck-B";
