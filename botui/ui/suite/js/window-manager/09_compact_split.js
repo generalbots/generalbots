@@ -4,7 +4,6 @@
   if (!WM) return;
   var WindowManager = WM.WindowManager;
   var SWITCHER_ID = "gb-app-switcher";
-  var SWITCHER_SPACE = 56;
   // The desktop rect in front of the temporary sheet. 03_window_chrome keeps
   // its own copy after a phone resize; this map catches the same moment for
   // compact windows and is cleared again when the split returns.
@@ -139,11 +138,14 @@
       var el = document.getElementById("window-" + id);
       if (!el) return;
       var b = this._viewportBounds();
-      var sheetWidth = Math.max(160, b.width - b.margin * 2);
-      var sheetHeight = Math.max(160, Math.floor(b.height) - SWITCHER_SPACE);
+      /* #4144 — a phone sheet is edge-to-edge: the viewport bounds already
+         exclude the taskbar, and the app switcher floats over the scroll
+         surface, so neither a margin nor a switcher reserve shrinks the frame. */
+      var sheetWidth = Math.max(160, b.width);
+      var sheetHeight = Math.max(160, Math.floor(b.height + b.margin * 2));
       el.classList.add("gb-window-sheet");
-      el.style.left = b.margin + "px";
-      el.style.top = b.top + "px";
+      el.style.left = "0px";
+      el.style.top = "0px";
       el.style.width = sheetWidth + "px";
       el.style.height = sheetHeight + "px";
       el.style.maxWidth = sheetWidth + "px";
