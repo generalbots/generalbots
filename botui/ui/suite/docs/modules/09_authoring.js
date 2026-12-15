@@ -214,7 +214,10 @@
     ).filter(function (node) { return !node.disabled; });
   }
 
+  var tableDialogActive = null;
+
   function openTableModal() {
+    if (typeof tableDialogActive === "function") tableDialogActive();
     var host = document.getElementById("docs-modal-container");
     if (!host) return;
     var returnFocus = document.activeElement || null;
@@ -237,9 +240,10 @@
     var dialog = document.getElementById("tbl-dialog");
 
     function closeTableDialog() {
-      if (dialog && typeof dialog.removeEventListener === "function") {
-        dialog.removeEventListener("keydown", onTableDialogKey);
+      if (typeof document.removeEventListener === "function") {
+        document.removeEventListener("keydown", onTableDialogKey, true);
       }
+      if (tableDialogActive === closeTableDialog) tableDialogActive = null;
       host.innerHTML = "";
       restoreTableSelection(savedRange);
       savedRange = null;
@@ -268,9 +272,10 @@
       list[next].focus();
     }
 
-    if (dialog && typeof dialog.addEventListener === "function") {
-      dialog.addEventListener("keydown", onTableDialogKey);
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("keydown", onTableDialogKey, true);
     }
+    tableDialogActive = closeTableDialog;
     document.getElementById("tbl-cancel").onclick = closeTableDialog;
     document.getElementById("tbl-apply").onclick = function () {
       var rowsInput = document.getElementById("tbl-rows");
