@@ -14,6 +14,10 @@
 :is(.gb-approvals, .gb-translation) {
   --gb-compact-action-min: 44px;
   --gb-compact-footer-space: 64px;
+  /* Short-window review bars: one 44px action row (53 = 4 + 44 + 4 + border).
+     The approve note stays in the record flow; only its action row sticks. */
+  --gb-compact-review-head-size: 53px;
+  --gb-compact-review-foot-size: 53px;
 }
 
 /* ------------------------------------------------------------------ *
@@ -282,5 +286,165 @@
   .gb-tr-actions .gb-tr-btn,
   .gb-tr-footer .gb-tr-btn {
     flex: 1 1 128px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Short phone window (landscape or keyboard open, ~204px body).      *
+ *                                                                    *
+ * UAT #3750: at 360x400 the 147px review bar and 190px approve bar    *
+ * consumed the whole body, so .gb-tr-layout was 318x0 (scrollHeight   *
+ * 1995, clientHeight 0) and Translate/Cancel/Approve painted below    *
+ * the window, hitting the taskbar. In a short window the open draft   *
+ * or selected approval owns the body, and both sticky bars keep a     *
+ * bounded block size, so the record content keeps a real scrollport.  *
+ * Desktop stays untouched: every rule needs <=640px wide and 600px    *
+ * tall.                                                              *
+ * ------------------------------------------------------------------ */
+@media (max-width: 640px) and (max-height: 600px) {
+  /* The narrow-window contract has one more class of specificity; repeat the
+     selector for that shell so the short shell still wins the cascade. */
+  .gb-window-narrow :is(.gb-approvals, .gb-translation),
+  :is(.gb-approvals, .gb-translation) {
+    padding: var(--id-space-2);
+    gap: var(--id-space-1);
+  }
+
+  .gb-translation > .gb-tr-header {
+    padding-bottom: var(--id-space-1);
+  }
+
+  .gb-tr-heading p {
+    display: none;
+  }
+
+  .gb-tr-heading h1 {
+    font-size: var(--id-text-md);
+  }
+
+  .gb-tr-status:empty {
+    min-height: 0;
+  }
+
+  /* The open draft / selected approval comes first: the app header no longer
+     pushes it out of the body, and the composer/list stay reachable below.
+     The live status stays: Translate/Approve report success and failure there. */
+  .gb-translation:has(#trDraftMeta:not(:empty)) > .gb-tr-header,
+  .gb-approvals:has(#apprDetail .gb-appr-badge) > .gb-appr-header {
+    display: none;
+  }
+
+  /* One-line status strip: feedback keeps a row without eating the scrollport. */
+  .gb-tr-status:not(:empty) {
+    max-height: var(--id-space-5);
+    padding-block: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .gb-appr-status {
+    margin: 0;
+  }
+
+  .gb-appr-status:empty {
+    min-height: 0;
+  }
+
+  .gb-appr-status:not(:empty) {
+    max-height: var(--id-space-5);
+    padding-block: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .gb-translation:has(#trDraftMeta:not(:empty)) .gb-tr-review,
+  .gb-approvals:has(#apprDetail .gb-appr-badge) > .gb-appr-layout > .gb-appr-detail {
+    order: -1;
+  }
+
+  .gb-translation:has(#trDraftMeta:not(:empty)) > .gb-tr-layout {
+    scroll-padding-block-start: var(--gb-compact-review-head-size);
+    scroll-padding-block-end: calc(
+      var(--gb-compact-review-foot-size) + env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  /* Both bars are bounded to their action rows; the list scrolls between. */
+  :is(.gb-window-narrow, .gb-translation) .gb-tr-review-head,
+  :is(.gb-window-narrow, .gb-translation) .gb-tr-footer {
+    box-sizing: border-box;
+  }
+
+  :is(.gb-window-narrow, .gb-translation) .gb-tr-review-head {
+    padding: var(--id-space-1) var(--id-space-3);
+    max-height: var(--gb-compact-review-head-size);
+  }
+
+  .gb-tr-review-head > h2,
+  .gb-tr-footer > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .gb-tr-review-head .gb-tr-chip {
+    display: none;
+  }
+
+  .gb-tr-review-head .gb-tr-actions {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .gb-tr-review-head .gb-tr-actions,
+  .gb-tr-review .gb-tr-footer .gb-tr-row {
+    flex-wrap: nowrap;
+  }
+
+  .gb-tr-review-head .gb-tr-actions .gb-tr-btn,
+  .gb-tr-footer .gb-tr-row .gb-tr-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--id-space-1);
+  }
+
+  /* The footer box dissolves so the approve note scrolls with the record;
+     only its action row sticks and stays bounded to one 44px row. */
+  .gb-tr-review .gb-tr-review-form {
+    position: relative;
+  }
+
+  .gb-tr-review .gb-tr-footer {
+    display: contents;
+  }
+
+  .gb-tr-review .gb-tr-footer .gb-tr-row {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+    margin: 0 calc(-1 * var(--id-space-3)) calc(-1 * var(--id-space-3));
+    padding: var(--id-space-1) var(--id-space-3)
+      calc(var(--id-space-1) + env(safe-area-inset-bottom, 0px));
+    max-height: calc(
+      var(--gb-compact-review-foot-size) + env(safe-area-inset-bottom, 0px)
+    );
+    border-top: var(--id-stroke) solid var(--id-line);
+    background: var(--id-surface-solid);
+  }
+
+  .gb-tr-review-head .gb-tr-actions .gb-tr-btn,
+  .gb-tr-footer .gb-tr-row .gb-tr-btn {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

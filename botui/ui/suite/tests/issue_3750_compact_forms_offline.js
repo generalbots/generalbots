@@ -198,10 +198,10 @@ assert(phone390.actionTop >= 0 && phone390.actionTop + actionMin <= phone390.hei
   "390x844: the primary action is fully inside the viewport");
 
 /* 5. Fragments load the shared contract and keep the action in the footer. */
-assert(approvals.includes('/suite/css/compact-forms.css?v=1'),
-  "approvals loads the compact form contract");
-assert(translation.includes('/suite/css/compact-forms.css?v=1'),
-  "translation loads the compact form contract");
+assert(/\/suite\/css\/compact-forms\.css\?v=2/.test(approvals),
+  "approvals loads the refreshed compact form contract");
+assert(/\/suite\/css\/compact-forms\.css\?v=2/.test(translation),
+  "translation loads the refreshed compact form contract");
 
 function order(source, first, second, label) {
   const a = source.indexOf(first);
@@ -237,6 +237,206 @@ assert(/<div class="gb-tr-footer">[\s\S]*id="trApprove"[\s\S]*id="trExportCsv"[\
 assert(/id="trExportText"[\s\S]*<\/div>\s*<\/div>\s*<h3 data-i18n="translation-versions"/.test(trReview),
   "translation: versions follow the review wrapper, not the sticky footer");
 
+/* 6. Short phone window (#3750 follow-up). At 360x400 the app body is
+ * 342x204: the app header plus the 147px review bar and 190px approve bar
+ * used to consume it, leaving .gb-tr-layout at clientHeight 0. A bounded
+ * short-window contract must give the layout a real scrollport and keep all
+ * three actions reachable. */
+const shortMedia = "@media (max-width: 640px) and (max-height: 600px) {";
+const short = blockAt(compact, shortMedia);
+assert(compact.indexOf(shortMedia) > compact.indexOf("@media (max-width: 640px) {"),
+  "the short-window contract extends the phone contract instead of replacing it");
+assert(!/:has\(/.test(phone), "the base phone contract keeps the app chrome");
+assert(!/gb-compact-review-head-size/.test(phone),
+  "the base phone contract keeps the natural review bar");
+
+const shortApp = blockAt(short, ":is(.gb-approvals, .gb-translation) {");
+const shortHeader = blockAt(short, ".gb-translation > .gb-tr-header {");
+const shortSubtitle = blockAt(short, ".gb-tr-heading p {");
+const shortTitle = blockAt(short, ".gb-tr-heading h1 {");
+const shortStatus = blockAt(short, ".gb-tr-status:empty {");
+const shortActive = blockAt(
+  short,
+  ".gb-translation:has(#trDraftMeta:not(:empty)) > .gb-tr-header,"
+);
+const shortStatusStrip = blockAt(short, ".gb-tr-status:not(:empty) {");
+const shortOrder = blockAt(
+  short,
+  ".gb-translation:has(#trDraftMeta:not(:empty)) .gb-tr-review,\n  .gb-approvals:has(#apprDetail .gb-appr-badge) > .gb-appr-layout > .gb-appr-detail {"
+);
+const shortApprovals = blockAt(
+  short,
+  ".gb-approvals:has(#apprDetail .gb-appr-badge) > .gb-appr-header {"
+);
+const shortReviewGap = blockAt(
+  short,
+  ".gb-translation:has(#trDraftMeta:not(:empty)) > .gb-tr-layout {"
+);
+const shortBox = blockAt(
+  short,
+  ":is(.gb-window-narrow, .gb-translation) .gb-tr-review-head,\n  :is(.gb-window-narrow, .gb-translation) .gb-tr-footer {"
+);
+const shortHead = blockAt(
+  short,
+  ":is(.gb-window-narrow, .gb-translation) .gb-tr-review-head {"
+);
+const shortBarLabels = blockAt(short, ".gb-tr-review-head > h2,\n  .gb-tr-footer > label {");
+const shortChips = blockAt(short, ".gb-tr-review-head .gb-tr-chip {");
+const shortRows = blockAt(
+  short,
+  ".gb-tr-review-head .gb-tr-actions,\n  .gb-tr-review .gb-tr-footer .gb-tr-row {"
+);
+const shortButtons = blockAt(
+  short,
+  ".gb-tr-review-head .gb-tr-actions .gb-tr-btn,\n  .gb-tr-footer .gb-tr-row .gb-tr-btn {"
+);
+const shortFooterDissolve = blockAt(short, ".gb-tr-review .gb-tr-footer {");
+const shortFoot = blockAt(short, ".gb-tr-review .gb-tr-footer .gb-tr-row {", 2);
+
+/* 6a. The short shell tightens the app chrome without changing desktop. */
+assert(/padding:\s*var\(--id-space-2\)/.test(shortApp),
+  "short window: the app uses the 8px compact padding");
+assert(/gap:\s*var\(--id-space-1\)/.test(shortApp),
+  "short window: app sections sit 4px apart");
+assert(/padding-bottom:\s*var\(--id-space-1\)/.test(shortHeader),
+  "short window: the header drops its tall bottom padding");
+assert(/display:\s*none/.test(shortSubtitle),
+  "short window: the subtitle no longer takes a second header line");
+assert(/font-size:\s*var\(--id-text-md\)/.test(shortTitle),
+  "short window: the title uses the compact size");
+assert(/min-height:\s*0/.test(shortStatus),
+  "short window: an empty status line reserves no height");
+
+/* 6b. An open draft / selected approval owns the body. */
+assert(/display:\s*none/.test(shortActive),
+  "short window: an active review hides the translation app header");
+assert(!/gb-tr-status/.test(shortActive),
+  "short window: an active review keeps the live status region");
+assert(/max-height:\s*var\(--id-space-5\)/.test(shortStatusStrip),
+  "short window: the live status stays one bounded line");
+assert(/white-space:\s*nowrap/.test(shortStatusStrip),
+  "short window: a status message never grows the header band");
+assert(/display:\s*none/.test(shortApprovals),
+  "short window: a selected approval hides only the approvals app header");
+assert(/order:\s*-1/.test(shortOrder),
+  "short window: the active review/detail lays out before the composer/list");
+assert(/scroll-padding-block-start:\s*var\(--gb-compact-review-head-size\)/.test(shortReviewGap),
+  "short window: scrolling keeps content clear of the sticky head");
+assert(/scroll-padding-block-end:\s*calc\(\s*var\(--gb-compact-review-foot-size\)/.test(shortReviewGap),
+  "short window: scrolling keeps content clear of the sticky footer");
+
+/* 6c. Both sticky bars keep a bounded block size. */
+assert(/box-sizing:\s*border-box/.test(shortBox + shortFoot),
+  "short window: the bounded bars count padding inside max-height");
+assert(!/position:\s*(static|relative)/.test(shortHead + shortFoot),
+  "short window: the short overrides never unpin the sticky bars");
+assert(/padding:\s*var\(--id-space-1\) var\(--id-space-3\)/.test(shortHead),
+  "short window: the review head keeps one action row with even padding");
+assert(/max-height:\s*var\(--gb-compact-review-head-size\)/.test(shortHead),
+  "short window: the review head is bounded");
+assert(/clip-path:\s*inset\(50%\)/.test(shortBarLabels),
+  "short window: the title and note label stay available to screen readers");
+assert(/display:\s*none/.test(shortChips),
+  "short window: the direction/estimate chips leave the action row");
+assert(/flex-wrap:\s*nowrap/.test(shortRows),
+  "short window: Translate/Cancel/Approve share one row");
+assert(/flex:\s*1 1 0/.test(shortButtons),
+  "short window: the action buttons divide the row instead of wrapping");
+assert(/display:\s*contents/.test(shortFooterDissolve),
+  "short window: the approve note scrolls with the record instead of the bar");
+assert(/position:\s*sticky/.test(shortFoot) && /bottom:\s*0/.test(shortFoot),
+  "short window: the approve action row sticks to the scrollport bottom");
+assert(/max-height:\s*calc\(\s*var\(--gb-compact-review-foot-size\) \+ env\(safe-area-inset-bottom, 0px\)\s*\)/
+    .test(shortFoot),
+  "short window: the approve action row is bounded above the safe area");
+assert(/padding:\s*var\(--id-space-1\) var\(--id-space-3\)/.test(shortFoot),
+  "short window: the approve action row keeps one 44px row of padding");
+assert(/border-top:\s*var\(--id-stroke\) solid var\(--id-line\)/.test(shortFoot),
+  "short window: the sticky action row keeps the footer divider");
+assert(/background:\s*var\(--id-surface-solid\)/.test(shortFoot),
+  "short window: the sticky action row is opaque over scrolled text");
+
+/* 6d. Geometry at the body sizes from UAT #3750 (342x204 and 342x260). */
+const space1 = px(token(tokens, "id-space-1"));
+const space2 = px(token(tokens, "id-space-2"));
+const statusStrip = px(token(tokens, "id-space-5"));
+const compactAction = px(token(compact, "gb-compact-action-min"));
+const headSize = px(token(compact, "gb-compact-review-head-size"));
+const footSize = px(token(compact, "gb-compact-review-foot-size"));
+
+assert.strictEqual(space1, 4, "the short-window gap is the 4px identity space");
+assert.strictEqual(space2, 8, "the short-window padding is the 8px identity space");
+assert.strictEqual(statusStrip, 20, "a non-empty status keeps one 20px line");
+assert.strictEqual(headSize, space1 + compactAction + space1 + 1,
+  "the bounded review head is one 44px row plus padding and its border");
+assert.strictEqual(footSize, space1 + compactAction + space1 + 1,
+  "the bounded approve bar is one 44px action row plus padding and its border");
+
+function shortReview(bodyHeight) {
+  // Worst case: the app header is hidden and the live status carries one
+  // 20px line, so the layout keeps the rest of the padded body.
+  const layoutHeight = bodyHeight - space2 * 2 - statusStrip - space1;
+  const headActionTop = space1;
+  const headActionBottom = headActionTop + compactAction;
+  const headBlockBottom = headSize;
+  const footTop = layoutHeight - footSize;
+  const footActionTop = footTop + space1;
+  const footActionBottom = footActionTop + compactAction;
+  return {
+    bodyHeight,
+    layoutHeight,
+    headActionTop,
+    headActionBottom,
+    headBlockBottom,
+    footTop,
+    footActionTop,
+    footActionBottom,
+    band: footTop - headBlockBottom,
+  };
+}
+
+const short204 = shortReview(204);
+const short260 = shortReview(260);
+
+[short204, short260].forEach((g) => {
+  const label = `body 342x${g.bodyHeight}`;
+  assert(g.layoutHeight > 0,
+    `${label}: .gb-tr-layout has a non-zero clientHeight`);
+  assert(g.layoutHeight <= g.bodyHeight,
+    `${label}: the layout never grows past the padded body`);
+  assert(g.layoutHeight > g.headBlockBottom,
+    `${label}: the bounded review head leaves room below itself`);
+  assert(g.footTop >= g.headBlockBottom,
+    `${label}: the bounded approve bar does not overlap the review head`);
+  assert(g.band > 0,
+    `${label}: the segment list keeps a real scrollport between the bars`);
+  assert(g.headActionTop >= 0 && g.headActionBottom <= g.headBlockBottom,
+    `${label}: Translate/Cancel sit inside the bounded head`);
+  assert(g.headActionBottom - g.headActionTop === compactAction,
+    `${label}: Translate/Cancel keep 44px targets`);
+  assert(g.footActionBottom <= g.layoutHeight,
+    `${label}: Approve and both exports stay inside the layout`);
+  assert(g.footActionTop >= g.headBlockBottom,
+    `${label}: Approve is not covered by the review head`);
+  assert(g.footActionBottom - g.footActionTop === compactAction,
+    `${label}: Approve and both exports keep 44px targets`);
+});
+
+/* Compose mode in the same short window: header + status + layout, with the
+ * compact header (one 44px row) still leaving a positive scrollport. */
+const composeChrome = space2 * 2 + headSize + statusStrip + space1 * 2;
+[204, 260].forEach((bodyHeight) => {
+  const layoutHeight = bodyHeight - composeChrome;
+  assert(layoutHeight > 0,
+    `body 342x${bodyHeight}: compose mode also keeps a positive layout height`);
+});
+
 console.log("issue_3750_compact_forms_offline: all checks passed");
 console.log(`  360x640: action top ${phone360.actionTop}px, footer bottom ${phone360.footerBottom}px, scrollport ${phone360.scrollport}px`);
 console.log(`  390x844: action top ${phone390.actionTop}px, footer bottom ${phone390.footerBottom}px, scrollport ${phone390.scrollport}px`);
+[short204, short260].forEach((g) => {
+  console.log(
+    `  342x${g.bodyHeight}: layout ${g.layoutHeight}px, head ${headSize}px, ` +
+    `footer ${footSize}px, scrollport ${g.band}px, Approve y=${g.footActionTop}px`
+  );
+});
