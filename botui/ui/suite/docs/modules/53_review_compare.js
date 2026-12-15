@@ -16,13 +16,10 @@
   }
 
   function authHeaders() {
-    var token = "";
-    if (typeof window.getGBAccessToken === "function") token = window.getGBAccessToken() || "";
-    if (!token && window.localStorage) token = window.localStorage.getItem("gb-access-token") || "";
-    if (!token && window.sessionStorage) token = window.sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function fetchJson(url, options) {
