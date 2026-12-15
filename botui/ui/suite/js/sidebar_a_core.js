@@ -314,11 +314,23 @@
     return '<span class="sidebar-user-avatar">' + initial + "</span>";
   }
 
+  function publishUserProfile(user) {
+    // #4126 — one identity snapshot for every chrome surface. The launcher
+    // footer reads this instead of rendering a literal initial/label.
+    window.GBUserProfile = user || null;
+    try {
+      window.dispatchEvent(new CustomEvent("gb:user-profile", { detail: { user: user || null } }));
+    } catch (e) {
+      window.gbLogError ? gbLogError(e, "publishUserProfile") : console.error("publishUserProfile", e);
+    }
+  }
+
   function renderUserSignedIn(user) {
     var host = document.getElementById("sidebarUser");
     var collapsedHost = document.getElementById("sidebarUserCollapsed");
     var displayName = (user && (user.display_name || user.first_name || user.username)) || getActiveUsername();
     var initial = displayName.charAt(0).toUpperCase();
+    publishUserProfile(user);
 
     if (host) {
       host.innerHTML =
@@ -344,6 +356,7 @@
   function renderUserSignedOut() {
     var host = document.getElementById("sidebarUser");
     var collapsedHost = document.getElementById("sidebarUserCollapsed");
+    publishUserProfile(null);
     var goLogin = function () {
       window.location.href = (window.GB_LOGIN_URL || "/login") +
         "?redirect=" + encodeURIComponent(window.location.href);

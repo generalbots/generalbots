@@ -232,6 +232,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .start-menu-avatar {
@@ -252,6 +255,11 @@
   font-size: var(--id-text-sm);
   font-weight: 500;
   color: var(--id-text);
+  min-width: 0;
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .start-menu-power {
