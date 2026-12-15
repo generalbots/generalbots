@@ -56,14 +56,6 @@ fn ms_hours(hours: f32) -> String {
     ms_duration_minutes(minutes.clamp(0.0, u32::MAX as f64) as u32)
 }
 
-fn number(value: f32) -> String {
-    if (f64::from(value).fract()).abs() < 0.0001 {
-        format!("{}", value.trunc() as i64)
-    } else {
-        format!("{value}")
-    }
-}
-
 /// Working-time tenths of a minute for a dependency. Imported edges carry the
 /// exact source value; edges created in this app convert whole days with the
 /// project calendar instead of a hard-coded eight-hour day.
@@ -98,12 +90,14 @@ pub fn export_ms_project_xml(
     // #3726 — working hours and the project calendar round-trip through the
     // same fields the importer reads.
     let hours_per_day = project.settings.hours_per_day.max(0.1);
+    if let Some(uid) = project.settings.source_calendar_uid {
+        out.push_str(&format!("<CalendarUID>{uid}</CalendarUID>\n"));
+    }
     out.push_str(&format!(
         "<MinutesPerDay>{}</MinutesPerDay>\n",
         (f64::from(hours_per_day) * 60.0).round() as u32
     ));
     if let Some(uid) = project.settings.source_calendar_uid {
-        out.push_str(&format!("<CalendarUID>{uid}</CalendarUID>\n"));
         out.push_str("<Calendars>\n<Calendar>\n");
         out.push_str(&format!("<UID>{uid}</UID>\n"));
         let name = project
@@ -188,7 +182,7 @@ pub fn export_ms_project_xml(
                 dependency_type_code(dep.dependency_type)
             ));
             // #3726 — exact ticks win; whole-day values convert with the
-            // project calendar (4800 only when HoursPerDay is 8).
+            // project calendar (4800 only when the working day is eight hours).
             out.push_str(&format!(
                 "<LinkLag>{}</LinkLag>\n",
                 link_lag_ticks(dep, hours_per_day)

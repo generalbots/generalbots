@@ -161,7 +161,7 @@ check("durations keep exact minutes instead of only whole days", () => {
 });
 
 check("the exporter writes the working hours and the calendar identity", () => {
-  assert.ok(exporter.includes("<HoursPerDay>"));
+  assert.ok(exporter.includes("<MinutesPerDay>"));
   assert.ok(exporter.includes("<CalendarUID>"));
   assert.ok(exporter.includes("<WeekDays>"));
   assert.ok(exporter.includes("source_calendar_name"));
@@ -174,7 +174,9 @@ check("every unsupported schedule construct has a stable warning code", () => {
     "DURATION_UNIT_NOT_PARSED",
     "TASK_TIME_OF_DAY_DROPPED",
     "PROJECT_START_TIME_DROPPED",
+    "TIMEZONE_OFFSET_DROPPED",
     "CALENDAR_EXCEPTIONS_IGNORED",
+    "CALENDAR_PARTIAL_WEEK",
     "CALENDAR_OTHER_IGNORED",
     "RESOURCE_CALENDAR_IGNORED",
     "CALENDAR_HOURS_MISMATCH",
@@ -185,7 +187,7 @@ check("every unsupported schedule construct has a stable warning code", () => {
 });
 
 check("the Rust fixture really covers a half-day lag and six-hour calendar", () => {
-  assert.ok(fixture.includes("<HoursPerDay>6</HoursPerDay>"));
+  assert.ok(fixture.includes("<MinutesPerDay>360</MinutesPerDay>"));
   assert.ok(fixture.includes("<LinkLag>1800</LinkLag>"));
   assert.ok(fixture.includes("<Duration>PT4H</Duration>"));
   assert.ok(fixture.includes("<Duration>PT0H0M0S</Duration>"));

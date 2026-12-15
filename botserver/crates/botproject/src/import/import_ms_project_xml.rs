@@ -83,11 +83,28 @@ impl ProjectImportService {
         {
             fidelity.note_project_start(minutes);
         }
+        if ms_project
+            .start_date
+            .as_deref()
+            .map(has_timezone_offset)
+            .unwrap_or(false)
+        {
+            fidelity.note_timezone();
+        }
 
         let end_date = ms_project
             .finish_date
             .as_ref()
             .and_then(|s| parse_ms_date(s));
+        if ms_project
+            .finish_date
+            .as_ref()
+            .and_then(|s| minutes_since_midnight(s))
+            .map(|minutes| minutes != 0)
+            .unwrap_or(false)
+        {
+            fidelity.note_task_time();
+        }
 
         let project = Project {
             id: Uuid::new_v4(),
@@ -144,6 +161,14 @@ impl ProjectImportService {
                 {
                     fidelity.note_task_time();
                 }
+                if ms_task
+                    .start
+                    .as_deref()
+                    .map(has_timezone_offset)
+                    .unwrap_or(false)
+                {
+                    fidelity.note_timezone();
+                }
 
                 let is_milestone = ms_task.milestone.unwrap_or(false);
                 let duration_minutes = parse_ms_duration_minutes(
@@ -184,6 +209,14 @@ impl ProjectImportService {
                     .unwrap_or(false)
                 {
                     fidelity.note_task_time();
+                }
+                if ms_task
+                    .finish
+                    .as_deref()
+                    .map(has_timezone_offset)
+                    .unwrap_or(false)
+                {
+                    fidelity.note_timezone();
                 }
 
                 let priority = match ms_task.priority.unwrap_or(500) {
@@ -243,56 +276,14 @@ impl ProjectImportService {
 
         if options.import_dependencies {
             if let Some(ms_tasks) = &ms_project.tasks {
-                for ms_task in &ms_tasks.task {
-                    if let Some(task_id) = task_uid_map.get(&ms_task.uid) {
-                        for pred_link in &ms_task.predecessor_links {
-                            if let Some(pred_id) = task_uid_map.get(&pred_link.predecessor_uid) {
-                                let dep_type = match pred_link.link_type.unwrap_or(1) {
-                                    0 => DependencyType::FinishToFinish,
-                                    1 => DependencyType::FinishToStart,
-                                    2 => DependencyType::StartToFinish,
-                                    3 => DependencyType::StartToStart,
-                                    _ => DependencyType::FinishToStart,
-                                };
-
-                                // #3726 — LinkLag is working-time tenths of a
-                                // minute; one working day comes from the
-                                // project calendar, never a hard-coded 4800.
-                                let lag_days = pred_link
-                                    .link_lag
-                                    .map(|ticks| {
-                                        let days =
-                                            f64::from(ticks) / (f64::from(hours_per_day.max(0.1)) * 600.0);
-                                        fidelity.note_lag(days);
-                                        days.trunc() as i32
-                                    })
-                                    .unwrap_or(0);
-
-                                if let Some(task) = tasks.iter_mut().find(|t| t.id == *task_id) {
-                                    task.dependencies.push(TaskDependency {
-                                        predecessor_id: *pred_id,
-                                        dependency_type: dep_type,
-                                        lag_days,
-                                        lag_working_ticks: pred_link.link_lag,
-                                    });
-                                    stats.dependencies_imported += 1;
-                                }
-                            } else {
-                                warnings.push(ImportWarning {
-                                    code: "PRED_NOT_FOUND".to_string(),
-                                    message: format!(
-                                        "Predecessor task UID {} not found for task {}",
-                                        pred_link.predecessor_uid, ms_task.uid
-                                    ),
-                                    source_element: Some(format!("Task UID {}", ms_task.uid)),
-                                    suggested_action: Some(
-                                        "Dependency will be skipped".to_string(),
-                                    ),
-                                });
-                            }
-                        }
-                    }
-                }
+                stats.dependencies_imported = self.import_xml_dependencies(
+                    ms_tasks,
+                    &task_uid_map,
+                    &mut tasks,
+                    &mut fidelity,
+                    hours_per_day,
+                    &mut warnings,
+                );
             }
         }
 
@@ -375,6 +366,16 @@ impl ProjectImportService {
                                 .as_ref()
                                 .and_then(|s| parse_ms_date(s))
                                 .unwrap_or(assignment_start);
+                            for value in [&ms_assignment.start, &ms_assignment.finish] {
+                                if value
+                                    .as_ref()
+                                    .and_then(|s| minutes_since_midnight(s))
+                                    .map(|minutes| minutes != 0)
+                                    .unwrap_or(false)
+                                {
+                                    fidelity.note_task_time();
+                                }
+                            }
 
                             let work_hours = parse_ms_work(&ms_assignment.work).unwrap_or(0.0);
 

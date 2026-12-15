@@ -30,6 +30,7 @@ pub(super) struct FidelityReport {
     sub_day_durations: Vec<f64>,
     fractional_lags: Vec<f64>,
     unparsed_durations: u32,
+    timezone_offsets: u32,
     calendar_exceptions: u32,
     other_calendars: Vec<String>,
     resource_calendars: usize,
@@ -86,6 +87,10 @@ impl FidelityReport {
         self.unparsed_durations += 1;
     }
 
+    pub(super) fn note_timezone(&mut self) {
+        self.timezone_offsets += 1;
+    }
+
     pub(super) fn note_lag(&mut self, working_days: f64) {
         let whole = working_days.trunc();
         if (working_days - whole).abs() > 0.0001 {
@@ -106,11 +111,22 @@ impl FidelityReport {
                 "The date is kept; the time of day is not represented.",
             ));
         }
+        if self.timezone_offsets > 0 {
+            warnings.push(warning(
+                "TIMEZONE_OFFSET_DROPPED",
+                format!(
+                    "{} source timestamp(s) carry a timezone offset or Z. The calendar date is kept as written; the timezone assumption is not stored and no clock conversion is applied.",
+                    self.timezone_offsets
+                ),
+                "Project/Task dates",
+                "Confirm the project timezone after import.",
+            ));
+        }
         if self.tasks_with_times > 0 {
             warnings.push(warning(
                 "TASK_TIME_OF_DAY_DROPPED",
                 format!(
-                    "{} task start/finish value(s) carry a time other than midnight (for example 09:30). Only the date is stored and exported; times of day are not represented.",
+                    "{} task, assignment or project start/finish value(s) carry a time other than midnight (for example 09:30). Only the date is stored and exported; times of day are not represented.",
                     self.tasks_with_times
                 ),
                 "Task Start/Finish",
@@ -197,11 +213,11 @@ impl FidelityReport {
             warnings.push(warning(
                 "CALENDAR_HOURS_MISMATCH",
                 format!(
-                    "Project HoursPerDay is {} h but the calendar's working times total {} h. The declared HoursPerDay is kept; the calendar times are not applied.",
+                    "The project declares {} h per day but the calendar's working times total {} h. The declared hours are kept; the calendar times are not applied.",
                     number(f64::from(declared)),
                     number(f64::from(calendar))
                 ),
-                "Project HoursPerDay / Calendars",
+                "Project MinutesPerDay / Calendars",
                 "Confirm the working hours per day after import.",
             ));
         }

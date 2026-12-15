@@ -36,6 +36,7 @@ fn task(project_id: Uuid, name: &str, uid_seed: u8) -> ProjectTask {
         start_date: date(2026, 9, 1),
         end_date: date(2026, 9, 3),
         duration_days: 2,
+        duration_working_minutes: None,
         percent_complete: 40,
         status: TaskStatus::InProgress,
         priority: TaskPriority::Normal,
@@ -86,9 +87,12 @@ fn ms_date_uses_the_midnight_form_the_importer_accepts() {
 }
 
 #[test]
-fn ms_duration_converts_days_at_eight_hours_each() {
-    assert_eq!(ms_duration(0), "PT0H");
-    assert_eq!(ms_duration(3), "PT24H");
+fn ms_duration_converts_days_from_the_project_calendar() {
+    assert_eq!(ms_duration_days(0, 8.0), "PT0H");
+    assert_eq!(ms_duration_days(3, 8.0), "PT24H");
+    assert_eq!(ms_duration_days(1, 6.0), "PT6H");
+    assert_eq!(ms_duration_minutes(240), "PT4H");
+    assert_eq!(ms_duration_minutes(270), "PT4H30M");
 }
 
 #[test]
@@ -191,6 +195,7 @@ fn xml_export_links_dependencies_by_uid_and_scales_the_lag() {
         predecessor_id: first.id,
         dependency_type: DependencyType::StartToStart,
         lag_days: 2,
+        lag_working_ticks: None,
     }];
 
     let xml = export_ms_project_xml(&project, &[first, second], &[], &[]);

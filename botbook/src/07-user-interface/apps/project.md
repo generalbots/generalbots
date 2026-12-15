@@ -20,6 +20,14 @@ already have open keeps its selection and tasks. To import a plan from
 Microsoft Project, choose **File > Save As > XML** there first, then open the
 saved `.xml` file here.
 
+The XML importer keeps the project's working hours per day and its working week.
+A task's exact duration in working minutes and a dependency's exact lag in
+working-time ticks are retained and exported, while the day-based task and
+dependency fields show whole days. Constructs the project model cannot store —
+times of day other than midnight, calendar exceptions (holidays and part-day
+weeks), additional or resource calendars, baselines and time-phased data — are
+listed in an import warning rather than applied silently.
+
 ---
 
 ## Features

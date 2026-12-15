@@ -225,6 +225,7 @@ pub async fn create_task(
         start_date: req.start_date,
         end_date,
         duration_days: req.duration_days,
+        duration_working_minutes: None,
         percent_complete: 0,
         status: TaskStatus::NotStarted,
         priority: req.priority.unwrap_or(TaskPriority::Normal),

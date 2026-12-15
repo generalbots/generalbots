@@ -9,9 +9,9 @@ use crate::export::export_ms_project_xml;
 const FIXTURE: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>Fidelity fixture</Name>
-  <StartDate>2026-09-01T09:30:00</StartDate>
+  <StartDate>2026-09-01T09:30:00Z</StartDate>
   <FinishDate>2026-09-04T13:30:00</FinishDate>
-  <HoursPerDay>6</HoursPerDay>
+  <MinutesPerDay>360</MinutesPerDay>
   <CalendarUID>2</CalendarUID>
   <Calendars>
     <Calendar>
@@ -82,7 +82,7 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
       <Name>Design</Name>
       <WBS>1</WBS>
       <OutlineLevel>1</OutlineLevel>
-      <Start>2026-09-01T09:30:00</Start>
+      <Start>2026-09-01T09:30:00Z</Start>
       <Finish>2026-09-01T13:30:00</Finish>
       <Duration>PT4H</Duration>
       <Work>PT4H</Work>
@@ -205,6 +205,7 @@ fn times_holidays_extra_calendars_and_unknown_xml_are_disclosed() {
     let result = import(FIXTURE);
     assert!(has_warning(&result, "PROJECT_START_TIME_DROPPED"));
     assert!(has_warning(&result, "TASK_TIME_OF_DAY_DROPPED"));
+    assert!(has_warning(&result, "TIMEZONE_OFFSET_DROPPED"));
     assert!(has_warning(&result, "SUBDAY_DURATION_KEPT"));
     assert!(has_warning(&result, "CALENDAR_EXCEPTIONS_IGNORED"));
     assert!(has_warning(&result, "CALENDAR_OTHER_IGNORED"));
@@ -221,7 +222,7 @@ fn the_export_preserves_hours_calendar_exact_duration_lag_and_work() {
         &result.resources,
         &result.assignments,
     );
-    assert!(xml.contains("<HoursPerDay>6</HoursPerDay>"));
+    assert!(xml.contains("<MinutesPerDay>360</MinutesPerDay>"));
     assert!(xml.contains("<CalendarUID>2</CalendarUID>"));
     assert!(xml.contains("<Name>Six hour</Name>"));
     assert!(xml.contains("<Duration>PT4H</Duration>"));
@@ -267,7 +268,7 @@ fn a_simple_eight_hour_whole_day_schedule_has_no_fidelity_warning() {
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>Simple</Name>
   <StartDate>2026-09-01T00:00:00</StartDate>
-  <HoursPerDay>8</HoursPerDay>
+  <MinutesPerDay>480</MinutesPerDay>
   <Tasks>
     <Task><UID>1</UID><Name>A</Name><Start>2026-09-01T00:00:00</Start><Duration>PT8H</Duration></Task>
     <Task><UID>2</UID><Name>B</Name><Start>2026-09-02T00:00:00</Start><Duration>PT16H</Duration>

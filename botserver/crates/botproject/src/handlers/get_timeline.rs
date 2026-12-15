@@ -58,9 +58,13 @@ pub async fn update_task(
     }
     if let Some(start_date) = req.start_date {
         task.start_date = start_date;
+        // #3726 — a user edit replaces the source schedule value; do not keep
+        // exporting a minute-precise duration the edit no longer describes.
+        task.duration_working_minutes = None;
     }
     if let Some(duration_days) = req.duration_days {
         task.duration_days = duration_days;
+        task.duration_working_minutes = None;
         task.end_date = task.start_date + chrono::Duration::days(duration_days as i64);
     }
     if let Some(end_date) = req.end_date {

@@ -179,6 +179,7 @@ impl ProjectImportService {
                 start_date,
                 end_date,
                 duration_days,
+                duration_working_minutes: None,
                 percent_complete,
                 status: status_for(percent_complete),
                 priority: TaskPriority::Normal,
