@@ -1478,6 +1478,15 @@ jobs:
           node botui/ui/suite/tests/3314_edition_precedence.js
           node botui/ui/suite/tests/webtest-office-large.js
 
+      # #3700 — executable Office large-file gate. Generated, deterministic
+      # fixtures: 50,000,000-byte and 50 MiB XLSX, a 400-page DOCX and a
+      # 100-slide PPTX. Assertions cover real bytes, SHA-256, structural
+      # counts and the shipped viewport/save/window limits; any breach fails.
+      - name: "Guard: Office large-file size/limit gate (#3700)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/office_largefile_gate.js
+
       # #2470 — data-protection safety guards (pre-restore snapshot + path
       # validation) must not regress silently. Static source audit + bash -n;
       # no destructive commands run in CI.
