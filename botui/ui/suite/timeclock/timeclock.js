@@ -82,14 +82,29 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     }
 
     var overtimePending = null;
-    var overtimeDialog = 0;
-    var overtimeRevision = 0;
     var overtimeUnconfirmed = null;
+    // #4039 — a submission owns the dialog session and form revision it was
+    // created from. An answer may only close/reset that same, unchanged draft.
+    var overtimeSession = 0;
+    var overtimeRevision = 0;
+
+    function overtimePendingMessage() {
+        return t("timeclock-overtime-sending", "Sending the overtime request. Closing this dialog leaves it pending.");
+    }
+    function overtimeUnconfirmedMessage() {
+        return t("timeclock-overtime-unconfirmed", "Delivery could not be confirmed. Check Overtime before sending again.");
+    }
+    function updateOvertimeControls() {
+        if (!otForm) return;
+        var submit = otForm.querySelector('button[type="submit"]');
+        if (submit) submit.setAttribute("aria-disabled", String(!!overtimePending));
+        otForm.setAttribute("aria-busy", String(!!overtimePending));
+    }
 
     function openOtModal() {
         var m = document.getElementById("tc-ot-modal");
         if (m) {
-            overtimeDialog++;
+            overtimeSession++;
             m.hidden = false;
             updateOvertimeControls();
             setStatus(overtimePending ? overtimePendingMessage() : "", false, "tc-ot-status");
@@ -99,10 +114,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     }
     function closeOtModal() {
         var m = document.getElementById("tc-ot-modal");
-        if (m) {
-            overtimeDialog++;
-            m.hidden = true;
-            if (openBtn && openBtn.isConnected) openBtn.focus();
+        if (!m) return;
+        overtimeSession++;
+        m.hidden = true;
+        if (overtimePending) {
+            setStatus(t("timeclock-overtime-close-pending",
+                "An overtime request is still being sent. Closing only hid the form."), false);
         }
     }
     function t(key, fallback, params) {
@@ -192,10 +209,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     var openBtn = document.getElementById("tc-ot-open");
     var cancelBtn = document.getElementById("tc-ot-cancel");
     var otForm = document.getElementById("tc-ot-form");
-    if (openBtn) openBtn.addEventListener("click", function () {
-        if (!overtimePending) loadEmployees();
-        openOtModal();
-    });
+    if (openBtn) openBtn.addEventListener("click", function () { loadEmployees(); openOtModal(); });
     if (cancelBtn) cancelBtn.addEventListener("click", closeOtModal);
 
     var punchSelect = document.getElementById("tc-punch-employee");
@@ -206,17 +220,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     }
     if (punchManual) punchManual.addEventListener("change", dispatchPunchChanged);
 
-    function updateOvertimeControls() {
-        if (!otForm) return;
-        var submit = otForm.querySelector('button[type="submit"]');
-        if (submit) submit.setAttribute("aria-disabled", String(!!overtimePending));
-        otForm.setAttribute("aria-busy", String(!!overtimePending && overtimePending.dialog === overtimeDialog));
-    }
-
-    function overtimePendingMessage() {
-        return t("timeclock-overtime-sending", "Sending the overtime request. Closing this dialog leaves it pending.");
-    }
-
     function overtimeFields(form) {
         var data = {};
         Array.prototype.forEach.call(form.elements, function(el) {
@@ -225,87 +228,126 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         return data;
     }
 
+    function overtimeEmployeeLabel(form, data) {
+        var select = form && form.querySelector ? form.querySelector("#tc-employee") : null;
+        var option = select && !select.disabled && select.selectedOptions && select.selectedOptions[0];
+        return (option && option.textContent) || (data && data.employee_id) || "";
+    }
+    function overtimeContextMessage(key, fallback, sent) {
+        return t(key, fallback, { employee: sent.employee, date: sent.date });
+    }
+    function overtimeFormOwns(form, sent) {
+        if (!form || form.isConnected === false) return false;
+        if (sent.session !== overtimeSession || sent.revision !== overtimeRevision) return false;
+        return sent.snapshot === JSON.stringify(overtimeFields(form));
+    }
+    function setDraftOvertimeStatus(message, isError) {
+        if (document.getElementById("tc-ot-status")) setStatus(message, isError, "tc-ot-status");
+        else setStatus(message, isError);
+    }
+    function overtimeBackgroundStatus(message, isError) {
+        var modal = document.getElementById("tc-ot-modal");
+        var region = document.getElementById("tc-ot-background");
+        if (modal && !modal.hidden && region) setStatus(message, isError, "tc-ot-background");
+        else setStatus(message, isError);
+    }
+    function clearStaleOvertimePendingStatus() {
+        var status = document.getElementById("tc-ot-status");
+        if (status && status.textContent === overtimePendingMessage()) setStatus("", false, "tc-ot-status");
+    }
+
     function submitOtForm(event) {
-        event.preventDefault();
-        var form = event.currentTarget || event.target;
-        if (overtimePending || !form.reportValidity()) return;
-        var data = overtimeFields(form);
-        var key = JSON.stringify(data);
-        if (key === overtimeUnconfirmed) {
-            setStatus(t("timeclock-overtime-unconfirmed", "Delivery could not be confirmed. Check Overtime before sending again."), true, "tc-ot-status");
-            return;
+        if (event) event.preventDefault();
+        var form = (event && (event.currentTarget || event.target)) || otForm;
+        if (!form || !form.elements) return false;
+        // One in-flight request per submission: a second click, Enter or a
+        // repeated submit event reuses the pending snapshot instead of
+        // posting the same overtime request again.
+        if (overtimePending) {
+            setStatus(overtimePendingMessage(), false, "tc-ot-status");
+            return false;
         }
-        var employee = form.querySelector("#tc-employee");
-        var option = employee && !employee.disabled && employee.selectedOptions && employee.selectedOptions[0];
+        if (typeof form.reportValidity === "function" && !form.reportValidity()) return false;
+        var data = overtimeFields(form);
+        var snapshot = JSON.stringify(data);
+        if (snapshot === overtimeUnconfirmed) {
+            setStatus(overtimeUnconfirmedMessage(), true, "tc-ot-status");
+            return false;
+        }
         var sent = {
-            dialog: overtimeDialog,
+            session: overtimeSession,
             revision: overtimeRevision,
-            employee: option ? option.textContent : data.employee_id,
-            date: data.date
+            snapshot: snapshot,
+            employee: overtimeEmployeeLabel(form, data),
+            date: data.date || ""
         };
-        overtimePending = sent;
+        data.client_timezone = (function() {
+            try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; }
+        })();
+        data.client_offset_minutes = -new Date().getTimezoneOffset();
+        overtimePending = snapshot;
         updateOvertimeControls();
         setStatus(overtimePendingMessage(), false, "tc-ot-status");
-        try {
-            data.client_timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-        } catch (error) {
-            data.client_timezone = "UTC";
-        }
-        data.client_offset_minutes = -new Date().getTimezoneOffset();
-
-        function sameDraft() {
-            return form.isConnected && sent.dialog === overtimeDialog &&
-                sent.revision === overtimeRevision && key === JSON.stringify(overtimeFields(form));
-        }
-
-        function contextMessage(messageKey, fallback) {
-            return t(messageKey, fallback, { employee: sent.employee, date: sent.date });
-        }
-
-        function showOutcome(message, error, current) {
-            if (!form.isConnected) return;
-            setStatus(message, error, current ? "tc-ot-status" : "tc-status");
-            var status = form.querySelector("#tc-ot-status");
-            if (!current && status && status.textContent === overtimePendingMessage()) {
-                setStatus("", false, "tc-ot-status");
-            }
-        }
-
         fetch("/api/timeclock/forms/overtime", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(data)
-        }).then(async function (response) {
-            var result = await response.json().catch(function () { return null; });
-            var current = sameDraft();
-            if (response.ok && result && result.ok === true) {
-                var message = contextMessage("timeclock-overtime-sent-context", "Overtime request sent for {employee} on {date}.");
+        })
+            .then(function(response) {
+                return response.json().catch(function() { return {}; }).then(function(body) {
+                    if (response.ok && (!body || body.ok !== false)) return body;
+                    var error = new Error((body && (body.error || body.detail)) || ("HTTP " + response.status));
+                    // A 4xx (except 408) is a definite refusal; anything else
+                    // may still have created the record, so it stays unknown.
+                    error.definitive = response.ok || (response.status >= 400 && response.status < 500 && response.status !== 408);
+                    throw error;
+                });
+            })
+            .then(function() {
+                overtimeUnconfirmed = null;
+                var current = overtimeFormOwns(form, sent);
                 if (current) {
-                    closeOtModal();
-                    form.reset();
+                    var modal = form.closest && form.closest(".tc-modal");
+                    if (modal) modal.hidden = true;
+                    overtimeSession++;
+                    if (typeof form.reset === "function") form.reset();
+                    setStatus(t("timeclock-requested", "Overtime request sent."), false);
+                    setStatus("", false, "tc-ot-status");
+                } else {
+                    overtimeBackgroundStatus(overtimeContextMessage("timeclock-overtime-sent-for",
+                        "Overtime request sent for {employee} on {date}.", sent), false);
+                    clearStaleOvertimePendingStatus();
                 }
-                showOutcome(message, false, false);
-                if (form.isConnected && window.htmx) htmx.trigger("#tc-content", "load");
-                return;
-            }
-            if (response.status >= 400 && response.status < 500 && response.status !== 408) {
-                var rejection = current
-                    ? t("timeclock-send-failed", "Could not send the request.") + " " + ((result && (result.error || result.detail)) || "")
-                    : contextMessage("timeclock-overtime-refused-context", "The overtime request for {employee} on {date} was refused.");
-                showOutcome(rejection, true, current);
-                return;
-            }
-            throw new Error("overtime delivery unconfirmed");
-        }).catch(function () {
-            overtimeUnconfirmed = key;
-            showOutcome(contextMessage("timeclock-overtime-unconfirmed-context",
-                "Delivery for {employee} on {date} could not be confirmed. Check Overtime before sending again."), true, sameDraft());
-        }).finally(function () {
-            if (overtimePending === sent) overtimePending = null;
-            if (form.isConnected) updateOvertimeControls();
-        });
+                if (window.htmx) window.htmx.trigger("#tc-content", "load");
+            })
+            .catch(function(err) {
+                var current = overtimeFormOwns(form, sent);
+                if (err && err.definitive) {
+                    if (current) {
+                        setDraftOvertimeStatus(t("timeclock-request-failed", "Could not send the request: {error}",
+                            { error: err.message || "" }), true);
+                    } else {
+                        overtimeBackgroundStatus(overtimeContextMessage("timeclock-overtime-refused-for",
+                            "The overtime request for {employee} on {date} was refused.", sent), true);
+                        clearStaleOvertimePendingStatus();
+                    }
+                    return;
+                }
+                overtimeUnconfirmed = snapshot;
+                if (current) {
+                    setDraftOvertimeStatus(overtimeUnconfirmedMessage(), true);
+                } else {
+                    overtimeBackgroundStatus(overtimeContextMessage("timeclock-overtime-unconfirmed-for",
+                        "Delivery for {employee} on {date} could not be confirmed. Check Overtime.", sent), true);
+                    clearStaleOvertimePendingStatus();
+                }
+            })
+            .finally(function() {
+                if (overtimePending === snapshot) overtimePending = null;
+                updateOvertimeControls();
+            });
+        return false;
     }
-
     if (otForm) {
         otForm.addEventListener("submit", submitOtForm);
         otForm.addEventListener("input", function () { overtimeRevision++; });

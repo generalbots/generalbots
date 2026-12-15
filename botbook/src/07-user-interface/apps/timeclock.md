@@ -60,6 +60,20 @@ is empty or unavailable.
 | Policies | Configurable overtime rules |
 | Tracking | Cumulative overtime tracking |
 
+The Request Overtime dialog keeps the draft it is showing independent of a
+request that is already being sent. When an earlier answer arrives after the
+operator reopened the dialog or edited another draft, the app acknowledges that
+request in the background with its employee and date and leaves the visible
+draft intact; only the unchanged draft that produced the submission is closed
+and reset. Closing a submitted dialog states that the send continues and that
+closing only hid the form (`botui/ui/suite/timeclock/timeclock.js`).
+
+A submit is coalesced while it is in flight: a second click, Enter or a repeated
+submit event reuses the one pending request, and the dialog announces that the
+send is in progress. A definite refusal keeps every value for correction; a lost
+or unconfirmed reply is never reported as success and the same values are not
+posted again until they change. A confirmed request clears the form for a new one.
+
 ### Reports
 
 | Capability | Description |

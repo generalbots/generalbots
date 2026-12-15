@@ -223,3 +223,4 @@
 #tc-ot-form .tc-btn,#tc-ot-form input,#tc-ot-form select{min-block-size:44px;max-inline-size:100%}
 #tc-ot-form .tc-btn[aria-disabled="true"]{opacity:var(--id-disabled-opacity);cursor:progress}
 #tc-ot-status{overflow-wrap:anywhere}
+#tc-ot-background{margin:0 20px 8px;overflow-wrap:anywhere}
