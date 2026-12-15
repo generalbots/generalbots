@@ -77,12 +77,11 @@ h.staticTest("#2435 window cache negotiates If-None-Match, reuses 304 bodies, ca
     "a 304 hit must be marked as coming from the cache");
 
   var touch = between(WIN_CACHE, "  function touch(key, entry) {", "  function parseA1(ref) {");
-  h.assert(touch.indexOf("if (cache.has(key)) cache.delete(key);") !== -1,
+  h.assert(touch.indexOf("remove(key);") !== -1,
     "touch must re-insert to move a key to the LRU tail");
-  h.assert(touch.indexOf("while (cache.size > MAX_ENTRIES) {") !== -1,
+  h.assert(touch.indexOf("while (cache.size > MAX_ENTRIES || retainedBytes > maxBytes) {") !== -1,
     "eviction must run whenever the cap is exceeded");
-  h.assert(touch.indexOf("var oldest = cache.keys().next();") !== -1 &&
-    touch.indexOf("cache.delete(oldest.value);") !== -1,
+  h.assert(touch.indexOf("remove(cache.keys().next().value);") !== -1,
     "eviction must drop the oldest insertion-order key");
 
   var install = between(WIN_CACHE, "  function installPrefetch() {", "  window.SheetWindowCache = {");

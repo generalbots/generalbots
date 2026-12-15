@@ -208,7 +208,8 @@
     var ws = inst && typeof inst.worksheetIndex === "number"
       ? inst.worksheetIndex
       : (typeof D.WORKSHEET_INDEX === "number" ? D.WORKSHEET_INDEX : 0);
-    return boundSheetId(inst) + "|" + ws;
+    var sessionScope = D.cellCacheSessionScope ? D.cellCacheSessionScope() : "";
+    return JSON.stringify([sessionScope, boundSheetId(inst), ws]);
   };
 
   // Switching workbook or worksheet is a new scope: no cell from the previous
@@ -229,6 +230,9 @@
     this.requestSeq++;
     var key = String(row) + "," + String(col);
     if (this.cells && typeof this.cells.delete === "function") this.cells.delete(key);
+    this.rangeInFlight = null;
+    this.failedRange = null;
+    this.hideRangeFailure();
     this.lastSuccessRange = null;
     this.lastRenderedRange = null;
   };
@@ -323,11 +327,12 @@
 
     const inst = this.instance;
     const issuedId = boundSheetId(inst);
+    const issuedScope = scope;
     const seq = ++this.requestSeq;
     var self = this;
     D.SheetAPI.getRange(range.start, cols.start, range.end - 1, cols.end - 1, this.instance || this)
       .then(function (data) {
-        if (seq !== self.requestSeq) return;
+        if (seq !== self.requestSeq || (issuedScope !== undefined && self.currentCacheScope() !== issuedScope)) return;
         if (inst && boundSheetId(inst) !== issuedId) return;
         if (!inst) {
           var active = D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
@@ -358,7 +363,7 @@
         if (typeof afterApply === "function") afterApply();
       })
       .catch(function (err) {
-        if (seq !== self.requestSeq) return;
+        if (seq !== self.requestSeq || (issuedScope !== undefined && self.currentCacheScope() !== issuedScope)) return;
         if (inst && boundSheetId(inst) !== issuedId) return;
         // Clear only this request's reservation: an older successful window
         // stays valid and a newer in-flight window keeps its own key.

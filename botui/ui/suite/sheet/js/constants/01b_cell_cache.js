@@ -37,6 +37,12 @@
     return size;
   }
 
+  D.cellByteSize = cellByteSize;
+  D.cellCacheSessionScope = function () {
+    var auth = window.__GB_SESSION__ || {};
+    return JSON.stringify([auth.user_id, auth.session_id, auth.organization_id, auth.bot_id]);
+  };
+
   class BoundedCellCache extends Map {
     constructor(maxEntries, maxBytes) {
       super();

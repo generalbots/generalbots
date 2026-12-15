@@ -79,7 +79,7 @@ function makeLargeWorkbook() {
   return { book: book, cells: rows * cols, textBytes: textBytes };
 }
 
-function makeFixture() {
+function makeFixture(withWindowCache) {
   const document = createDocument();
   const store = Object.create(null);
   const storage = {
@@ -123,6 +123,14 @@ function makeFixture() {
 
   function fetchStub(url, options) {
     state.calls += 1;
+    if (options.method === "GET" && url.includes("/window?")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get() { return "fixture-etag"; } },
+        json() { return Promise.resolve({ cells: { "0,0": { value: "x".repeat(state.valuePad) } } }); }
+      });
+    }
     const body = JSON.parse(options.body || "{}");
     state.bodies.push(body);
     if (state.failNext) {
@@ -170,7 +178,11 @@ function makeFixture() {
   MODULES.forEach((rel) => {
     vm.runInContext(read(rel), context, { filename: rel });
   });
-  return { D: sandbox.window.SheetDefaults, document: document, state: state };
+  if (withWindowCache) {
+    const rel = "botui/ui/suite/sheet/js/modules-sheet-advanced/46_window_cache.js";
+    vm.runInContext(read(rel), context, { filename: rel });
+  }
+  return { D: sandbox.window.SheetDefaults, window: sandbox.window, document: document, state: state };
 }
 
 function makeGrid(fixture, sheetId, worksheetIndex) {
@@ -335,6 +347,30 @@ async function main() {
   await settle();
   check(fixture.state.calls === beforeInvalidate + 1, "invalidating a cell forces a refetch");
   check(invalidGrid.lastSuccessRange === rangeKeyOf(invalidGrid), "the refetched viewport repopulates");
+
+  const invalidPending = makeGrid(fixture, "pending-invalidate", 0);
+  fixture.state.deferNext = true;
+  invalidPending.requestRange();
+  const invalidatedReply = fixture.state.deferred;
+  const callsAtInvalidation = fixture.state.calls;
+  invalidPending.invalidateCell(0, 0);
+  invalidPending.requestRange();
+  await settle();
+  invalidatedReply.resolve({ ok: true, json: () => Promise.resolve({ cells: { "0,0": { value: "stale" } } }) });
+  await settle();
+  check(fixture.state.calls === callsAtInvalidation + 1, "invalidating an in-flight viewport releases its reservation");
+  check(invalidPending.cells.get("0,0") && invalidPending.cells.get("0,0").value !== "stale", "the invalidated response cannot replace the refetched cell");
+
+  const networkCache = makeFixture(true);
+  const cache = networkCache.window.SheetWindowCache;
+  networkCache.state.valuePad = 150000;
+  for (let row = 1; row <= 12; row += 1) {
+    await cache.getWindow("A" + row + ":A" + row, { sheetId: "network-cache", worksheetIndex: 0 });
+  }
+  check(cache.cacheSize() === 3 && cache.cacheBytes() <= networkCache.D.CELL_CACHE_MAX_BYTES,
+    "HTTP window bodies plateau under the shared byte budget");
+  networkCache.window.__GB_SESSION__ = { user_id: "another-user", session_id: "new-session" };
+  check(cache.cacheSize() === 0 && cache.cacheBytes() === 0, "changing session invalidates HTTP bodies and ETags");
 
   // 7. Overlapping responses cannot restore stale values.
   const overlap = makeGrid(fixture, "s-overlap", 0);
