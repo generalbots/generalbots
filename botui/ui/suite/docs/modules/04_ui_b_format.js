@@ -1,15 +1,30 @@
 "use strict";
 
+// #3867 — only these commands are markup toggles. docsFormat records the mark
+// and the pre-command range so the editor can send one mark event even when the
+// browser omits beforeinput's format inputType.
+function docsInlineMarkCommand(command) {
+  return command === "bold" || command === "italic" || command === "underline" ? command : "";
+}
+
 function docsFormat(command, value) {
   var article = getActiveArticle();
   if (!article) return;
   article.focus();
+  var mark = docsInlineMarkCommand(command);
+  var range = mark && typeof getSelectionCharacterOffsets === "function" ? getSelectionCharacterOffsets(article) : null;
+  article.__docsPendingFormat = range && range.end > range.start
+    ? { mark: mark, position: range.start, length: range.end - range.start }
+    : null;
+  var applied = false;
   try {
     gbFormat("styleWithCSS", true);
-    gbFormat(command, value);
+    applied = gbFormat(command, value);
   } catch (e) {
+    article.__docsPendingFormat = null;
     return;
   }
+  if (applied === false) article.__docsPendingFormat = null;
   article.dispatchEvent(new Event("input", { bubbles: true }));
   docsSyncFormatState();
 }

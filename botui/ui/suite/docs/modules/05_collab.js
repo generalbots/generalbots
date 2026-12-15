@@ -1,6 +1,181 @@
 "use strict";
 var docsCollabReady = false;
 
+// #3867 — bold, italic and underline change markup only, so they travel as a
+// mark over a plain-text range instead of a replacement of the selected text.
+// The receiver builds the inline tag from the mark name and applies it
+// idempotently: a second identical event must not nest another wrapper.
+var DOCS_INLINE_MARK_TAGS = { bold: "strong", italic: "em", underline: "u" };
+
+function docsInlineNodeText(node) {
+  if (!node) return "";
+  return node.nodeType === 3 ? String(node.nodeValue || "") : String(node.textContent || "");
+}
+
+function docsInlineTextNodes(root) {
+  var out = [];
+  function walk(node) {
+    var children = node && node.childNodes ? node.childNodes : [];
+    for (var i = 0; i < children.length; i += 1) {
+      var child = children[i];
+      if (child.nodeType === 3) out.push(child);
+      else if (child.nodeType === 1) walk(child);
+    }
+  }
+  walk(root);
+  return out;
+}
+
+function docsInlineMarkMatches(el, mark) {
+  if (!el || el.nodeType !== 1) return false;
+  var tag = String(el.tagName || "").toUpperCase();
+  var style = el.style || {};
+  if (mark === "bold") {
+    if (tag === "B" || tag === "STRONG") return true;
+    var weight = String(style.fontWeight || "");
+    return weight === "bold" || parseInt(weight, 10) >= 600;
+  }
+  if (mark === "italic") {
+    return tag === "I" || tag === "EM" || String(style.fontStyle || "") === "italic";
+  }
+  if (mark === "underline") {
+    var decoration = String(style.textDecorationLine || style.textDecoration || "");
+    return tag === "U" || decoration.indexOf("underline") >= 0;
+  }
+  return false;
+}
+
+function docsInlineMarkAncestor(node, mark, root) {
+  var el = node && node.parentNode;
+  while (el && el !== root) {
+    if (docsInlineMarkMatches(el, mark)) return el;
+    el = el.parentNode;
+  }
+  return null;
+}
+
+function docsInlineSplitText(node, offset) {
+  var text = docsInlineNodeText(node);
+  if (offset <= 0 || offset >= text.length) return node;
+  if (typeof node.splitText === "function") return node.splitText(offset);
+  var doc = node.ownerDocument || document;
+  var tail = doc.createTextNode(text.slice(offset));
+  node.nodeValue = text.slice(0, offset);
+  if (node.parentNode) node.parentNode.insertBefore(tail, node.nextSibling);
+  return tail;
+}
+
+// Boundary splits keep every targeted text node fully inside the range, so a
+// mark can be wrapped or unwrapped without touching neighbouring formatting.
+function docsInlineSplitAt(root, offset) {
+  var nodes = docsInlineTextNodes(root);
+  var seen = 0;
+  for (var i = 0; i < nodes.length; i += 1) {
+    var length = docsInlineNodeText(nodes[i]).length;
+    if (offset === seen) return nodes[i];
+    if (offset > seen && offset < seen + length) {
+      return docsInlineSplitText(nodes[i], offset - seen);
+    }
+    seen += length;
+  }
+  return null;
+}
+
+function docsInlineRangeNodes(root, start, end) {
+  var nodes = docsInlineTextNodes(root);
+  var seen = 0;
+  var out = [];
+  for (var i = 0; i < nodes.length; i += 1) {
+    var length = docsInlineNodeText(nodes[i]).length;
+    if (length > 0 && seen >= start && seen + length <= end) out.push(nodes[i]);
+    seen += length;
+  }
+  return out;
+}
+
+function docsInlineElementCovered(el, nodes) {
+  var texts = docsInlineTextNodes(el);
+  var total = 0;
+  var inside = 0;
+  for (var i = 0; i < texts.length; i += 1) {
+    var length = docsInlineNodeText(texts[i]).length;
+    total += length;
+    if (nodes.indexOf(texts[i]) >= 0) inside += length;
+  }
+  return total > 0 && inside === total;
+}
+
+function docsInlineUnwrap(el) {
+  var parent = el && el.parentNode;
+  if (!parent) return;
+  while (el.firstChild) {
+    var child = el.firstChild;
+    el.removeChild(child);
+    parent.insertBefore(child, el);
+  }
+  parent.removeChild(el);
+}
+
+// The wrapper also covers text outside the range. Rebuild it so only the
+// targeted nodes lose the mark; the rest keeps the same inline tag.
+function docsInlineUnwrapPartial(root, ancestor, nodes, mark, tag) {
+  var texts = docsInlineTextNodes(ancestor);
+  var outside = [];
+  for (var i = 0; i < texts.length; i += 1) {
+    if (nodes.indexOf(texts[i]) < 0 && docsInlineNodeText(texts[i]).length > 0) outside.push(texts[i]);
+  }
+  docsInlineUnwrap(ancestor);
+  var doc = ancestor.ownerDocument || document;
+  for (var j = 0; j < outside.length; j += 1) {
+    var text = outside[j];
+    if (docsInlineMarkAncestor(text, mark, root)) continue;
+    var wrapper = doc.createElement(tag);
+    text.parentNode.insertBefore(wrapper, text);
+    wrapper.appendChild(text);
+  }
+}
+
+function docsInlineMarkState(root, start, end, mark) {
+  if (!root || !DOCS_INLINE_MARK_TAGS[mark]) return false;
+  var nodes = docsInlineRangeNodes(root, Math.max(0, start | 0), Math.max(0, end | 0));
+  if (!nodes.length) return false;
+  for (var i = 0; i < nodes.length; i += 1) {
+    if (!docsInlineMarkAncestor(nodes[i], mark, root)) return false;
+  }
+  return true;
+}
+
+function docsApplyInlineMark(root, position, length, mark, active) {
+  var tag = DOCS_INLINE_MARK_TAGS[mark];
+  if (!root || !tag) return false;
+  var start = Math.max(0, position | 0);
+  var end = start + Math.max(0, length | 0);
+  if (end <= start) return false;
+  docsInlineSplitAt(root, start);
+  docsInlineSplitAt(root, end);
+  var nodes = docsInlineRangeNodes(root, start, end);
+  if (!nodes.length) return false;
+  var changed = false;
+  for (var i = 0; i < nodes.length; i += 1) {
+    var node = nodes[i];
+    var ancestor = docsInlineMarkAncestor(node, mark, root);
+    if (active) {
+      if (ancestor) continue;
+      var wrapper = (root.ownerDocument || document).createElement(tag);
+      node.parentNode.insertBefore(wrapper, node);
+      wrapper.appendChild(node);
+      changed = true;
+    } else if (ancestor) {
+      if (docsInlineElementCovered(ancestor, nodes)) docsInlineUnwrap(ancestor);
+      else docsInlineUnwrapPartial(root, ancestor, nodes, mark, tag);
+      changed = true;
+    }
+  }
+  return changed;
+}
+window.docsApplyInlineMark = docsApplyInlineMark;
+window.docsInlineMarkState = docsInlineMarkState;
+
 function initCollab() {
   if (!window.GBCollab || docsCollabReady) return;
   docsCollabReady = true;
@@ -68,7 +243,11 @@ function initCollab() {
       if (!article || article.dataset.suppressRemote) return;
       var hasDelta = typeof msg.position === "number" && (typeof msg.removeLength === "number" || typeof msg.length === "number");
       article.dataset.suppressRemote = "1";
-      if (hasDelta) {
+      if (msg.format && typeof msg.format === "string" && typeof docsApplyInlineMark === "function") {
+        // #3867 — a mark event never replaces the text; it only wraps or
+        // unwraps the same range, so applying it twice is a no-op.
+        docsApplyInlineMark(article, msg.position, msg.length, msg.format, msg.active !== false);
+      } else if (hasDelta) {
         var pos = Math.max(0, msg.position | 0);
         var removeLength = typeof msg.removeLength === "number" ? msg.removeLength : (msg.length && msg.length > 0 && msg.content === "" ? msg.length : 0);
         applyDeltaEdit(article, pos, msg.content, removeLength);

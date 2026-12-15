@@ -240,6 +240,16 @@ function docsQueueArticleSave(article) {
   });
 }
 
+// #3867 — formatting commands mutate markup, not text. The delta builder used
+// to see the selected text unchanged and emit it as a replacement of itself,
+// which made the peer drop the mark. Carry the mark and its range instead.
+function docsCollabFormatMark(inputType) {
+  if (inputType === "formatBold") return "bold";
+  if (inputType === "formatItalic") return "italic";
+  if (inputType === "formatUnderline") return "underline";
+  return "";
+}
+
 function docsCollabEditPayload(article, pendingEdit, lastTextLength) {
   var text = article.textContent || "";
   var newLength = text.length;
@@ -248,6 +258,10 @@ function docsCollabEditPayload(article, pendingEdit, lastTextLength) {
   var start = typeof edit.selectionStart === "number" ? edit.selectionStart : null;
   var end = typeof edit.selectionEnd === "number" ? edit.selectionEnd : null;
   var inputType = edit.inputType || "";
+
+  // #3867 — a format command changes markup only. When the mark path above did
+  // not claim it, never replay the untouched selection as a text replacement.
+  if (inputType.indexOf("format") === 0 && newLength === oldLength) return null;
 
   if (start !== null && end !== null) {
     start = Math.max(0, Math.min(start, oldLength));
@@ -325,12 +339,31 @@ function attachEditorHandlers(host) {
     // turn it into a partial insertion or a no-op.
     var replacement = article.__docsPendingReplace || null;
     article.__docsPendingReplace = null;
+    // #3867 — docsFormat records the mark and the pre-command range; a native
+    // Ctrl+B reaches this handler through beforeinput's format inputType.
+    var format = article.__docsPendingFormat || null;
+    article.__docsPendingFormat = null;
+    var formatMark = format && format.mark ? format.mark : docsCollabFormatMark(pendingEdit && pendingEdit.inputType);
+    var formatRange = format && format.length > 0
+      ? { position: format.position, length: format.length }
+      : (pendingEdit && pendingEdit.selectionEnd > pendingEdit.selectionStart
+        ? { position: pendingEdit.selectionStart, length: pendingEdit.selectionEnd - pendingEdit.selectionStart }
+        : null);
     var nextLength = null;
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
       var preEditLength = pendingEdit && typeof pendingEdit.textLength === "number"
         ? pendingEdit.textLength
         : docsStoredTextLength(article);
-      if (replacement) {
+      if (formatMark && formatRange && formatRange.length > 0) {
+        var active = true;
+        if (typeof docsInlineMarkState === "function") {
+          active = docsInlineMarkState(article, formatRange.position, formatRange.position + formatRange.length, formatMark);
+        }
+        window.GBCollab.debouncedTypingStart(formatRange.position);
+        window.GBCollab.sendEdit({ position: formatRange.position, content: "", length: formatRange.length, removeLength: 0, format: formatMark, active: active });
+        // A mark never changes the plain-text length.
+        nextLength = preEditLength;
+      } else if (replacement) {
         window.GBCollab.debouncedTypingStart(replacement.position);
         window.GBCollab.sendEdit({ position: replacement.position, content: replacement.content, length: replacement.content.length, removeLength: replacement.removeLength });
         // A replacement carries the complete post-edit text.
