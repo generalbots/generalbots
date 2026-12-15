@@ -428,3 +428,14 @@ selection-unavailable = 이 선택을 사용하려면 채팅을 여세요.
 window-switcher-label = 열린 앱
 window-switcher-showing = { $app } 표시 중
 window-switcher-open = { $app } 표시
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = 저장하지 않고 닫기
+office-close-keep = 계속 편집
+office-task-working = 처리 중…
+docs-close-title = 문서를 닫을까요?
+docs-close-unsaved = 변경 사항이 저장되지 않았습니다. 지금 닫으면 삭제됩니다.
+docs-close-degraded = 문서 사본은 저장되었지만 원본 파일은 업데이트되지 않았습니다. 지금 닫으면 남은 변경 사항이 삭제됩니다.
+sheet-close-title = 스프레드시트를 닫을까요?
+sheet-close-unsaved = 변경 사항을 저장할 수 없습니다. 지금 닫으면 삭제됩니다.
+modal-details = 기술 세부 정보

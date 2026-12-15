@@ -239,25 +239,66 @@
     if (!isNaN(saved) && saved >= 0) D.WORKSHEET_INDEX = saved;
   } catch (_) { window.gbLogError ? gbLogError(_, "renameWorksheet") : console.error("renameWorksheet", _); }
 
+  // #3799 — the close guard names the spreadsheet and the failed save, offers
+  // an explicit destructive verb and keeps Cancel as the safe default.
+  function sheetCloseName(app, inst) {
+    var input = app && app.querySelector ? app.querySelector("#sheetName") : null;
+    var name = input && typeof input.value === "string" ? input.value.trim() : "";
+    if (!name && inst && inst.loadedSheet && inst.loadedSheet.name) {
+      name = String(inst.loadedSheet.name).trim();
+    }
+    if (!name) {
+      name = window.gbT ? window.gbT("sheet-untitled", "Untitled Spreadsheet") : "Untitled Spreadsheet";
+    }
+    return name;
+  }
+
+  function sheetConfirmClose(app, inst, id) {
+    var status = window.gbT
+      ? window.gbT("sheet-close-unsaved", "Changes could not be saved. Closing now discards them.")
+      : "Changes could not be saved. Closing now discards them.";
+    var title = window.gbT ? window.gbT("sheet-close-title", "Close spreadsheet?") : "Close spreadsheet?";
+    var confirmLabel = window.gbT ? window.gbT("office-close-discard", "Close without saving") : "Close without saving";
+    var cancelLabel = window.gbT ? window.gbT("office-close-keep", "Keep editing") : "Keep editing";
+    var description = sheetCloseName(app, inst) + " — " + status;
+    if (window.GBOfficeTaskDialog && typeof window.GBOfficeTaskDialog.open === "function") {
+      return window.GBOfficeTaskDialog.open({
+        id: "sheet-close-" + (id || "current"),
+        title: title,
+        description: description,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        destructive: true
+      }).then(function (result) { return !!(result && result.confirmed); });
+    }
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      return window.GBModal.confirm(description, {
+        title: title,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        destructive: true
+      }).then(function (confirmed) { return confirmed === true; });
+    }
+    return Promise.resolve(false);
+  }
+
   D.SheetAPI = SheetAPI;
   if (document.querySelectorAll) document.querySelectorAll('[data-gb-app="sheets"]').forEach(function (app) {
     if (app.gbBeforeClose) return;
-    var title = app.querySelector("#sheetName");
-    if (title) title.addEventListener("input", function () { title.dataset.modified = "true"; });
+    var titleInput = app.querySelector("#sheetName");
+    if (titleInput) titleInput.addEventListener("input", function () { titleInput.dataset.modified = "true"; });
     app.gbBeforeClose = async function () {
       var inst = D.getSheetInstance && D.getSheetInstance(app);
       var id = sheetIdFor(inst);
-      if (!writes.has(id) && !revisions.has(id) && !(title && title.dataset.modified)) return true;
-      if (await window.saveSheet(app) === true) return true;
-      return await new Promise(function (resolve) {
-        if (window.GBModal && typeof window.GBModal.confirm === "function") {
-          var title = window.gbT ? window.gbT("sheet-unsaved-title", "Unsaved changes") : "Unsaved changes";
-          window.GBModal.confirm(gbT("confirm-discard-changes", "You have unsaved changes. Are you sure you want to discard them?"), title,
-            function () { resolve(true); }, function () { resolve(false); });
-        } else {
-          resolve(false);
-        }
-      });
+      if (!writes.has(id) && !revisions.has(id) && !(titleInput && titleInput.dataset.modified)) return true;
+      var saved = false;
+      try {
+        saved = await window.saveSheet(app) === true;
+      } catch (error) {
+        saved = false;
+      }
+      if (saved) return true;
+      return await sheetConfirmClose(app, inst, id);
     };
   });
 })();

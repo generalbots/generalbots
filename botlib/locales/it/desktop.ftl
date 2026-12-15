@@ -432,3 +432,14 @@ selection-unavailable = Apri la chat per usare questa selezione.
 window-switcher-label = App aperte
 window-switcher-showing = Visualizzazione di { $app }
 window-switcher-open = Mostra { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = Chiudi senza salvare
+office-close-keep = Continua a modificare
+office-task-working = Elaborazione…
+docs-close-title = Chiudere il documento?
+docs-close-unsaved = Le modifiche non sono state salvate. Chiudendo ora vengono eliminate.
+docs-close-degraded = È stata salvata una copia del documento, ma il file originale non è stato aggiornato. Chiudendo ora vengono eliminate le modifiche rimanenti.
+sheet-close-title = Chiudere il foglio di calcolo?
+sheet-close-unsaved = Impossibile salvare le modifiche. Chiudendo ora vengono eliminate.
+modal-details = Dettagli tecnici

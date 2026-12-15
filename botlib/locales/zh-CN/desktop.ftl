@@ -428,3 +428,14 @@ selection-unavailable = 打开聊天以使用此选择。
 window-switcher-label = 打开的应用程序
 window-switcher-showing = 正在显示 { $app }
 window-switcher-open = 显示 { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = 不保存并关闭
+office-close-keep = 继续编辑
+office-task-working = 正在处理…
+docs-close-title = 关闭文档？
+docs-close-unsaved = 更改未保存。现在关闭将丢弃这些更改。
+docs-close-degraded = 文档副本已保存，但原始文件未更新。现在关闭将丢弃剩余的更改。
+sheet-close-title = 关闭电子表格？
+sheet-close-unsaved = 无法保存更改。现在关闭将丢弃这些更改。
+modal-details = 技术详情

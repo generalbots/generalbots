@@ -216,6 +216,52 @@ function scheduleSave(id, content) {
   entry.timer = setTimeout(function () { flushDocSave(docId); }, SAVE_DEBOUNCE_MS);
 }
 
+function docsCloseName(article) {
+  var host = article && article.closest ? article.closest("[data-gb-app]") : null;
+  var input = host && host.querySelector ? host.querySelector("#docTitle") : document.getElementById("docTitle");
+  var name = input && typeof input.value === "string" ? input.value.trim() : "";
+  if (!name && article && article.dataset && article.dataset.title) {
+    name = String(article.dataset.title).trim();
+  }
+  return name || docsT("docs-untitled", "Untitled Document");
+}
+
+// #3799 — closing is a task, not a generic confirmation. The dialog names the
+// document, states whether the file or only a copy was written, and makes the
+// destructive verb explicit; Cancel keeps the window open.
+function docsConfirmClose(id, article, pending) {
+  var name = docsCloseName(article);
+  var degraded = !!(pending && pending.sourceUnchanged && !pending.failed);
+  var status = degraded
+    ? docsT("docs-close-degraded", "The Docs copy was saved, but the original file was not updated. Closing now discards the remaining changes.")
+    : docsT("docs-close-unsaved", "Changes were not saved. Closing now discards them.");
+  var title = docsT("docs-close-title", "Close document?");
+  var confirmLabel = docsT("office-close-discard", "Close without saving");
+  var cancelLabel = docsT("office-close-keep", "Keep editing");
+  var description = name + " — " + status;
+  if (window.GBOfficeTaskDialog && typeof window.GBOfficeTaskDialog.open === "function") {
+    return window.GBOfficeTaskDialog.open({
+      id: "docs-close-" + (id || "current"),
+      title: title,
+      description: description,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: true,
+      restoreFocus: false
+    }).then(function (result) { return !!(result && result.confirmed); });
+  }
+  // A cached page without the task shell still gets explicit labels.
+  if (window.GBModal && typeof window.GBModal.confirm === "function") {
+    return window.GBModal.confirm(description, {
+      title: title,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: true
+    }).then(function (confirmed) { return confirmed === true; });
+  }
+  return Promise.resolve(false);
+}
+
 function bindDocsClose(article) {
   var app = article.closest && article.closest("[data-gb-app]");
   if (!app) return;
@@ -224,18 +270,7 @@ function bindDocsClose(article) {
     await flushDocSave(id);
     if (!docsWrites.has(id)) return true;
     var pending = docsWrites.get(id);
-    var warning = pending.sourceUnchanged && !pending.failed
-      ? "The Docs copy was saved, but the original file was not updated. Close anyway?"
-      : "This document was not saved. Close anyway?";
-    var confirmed = await new Promise(function (resolve) {
-      if (window.GBModal && typeof window.GBModal.confirm === "function") {
-        var title = window.gbT ? window.gbT("docs-unsaved-title", "Unsaved changes") : "Unsaved changes";
-        window.GBModal.confirm(warning, title, function () { resolve(true); }, function () { resolve(false); });
-      } else {
-        resolve(false);
-      }
-    });
-    if (!confirmed) return false;
+    if (!await docsConfirmClose(id, article, pending)) return false;
     docsWrites.delete(id);
     return true;
   };

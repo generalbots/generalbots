@@ -428,3 +428,14 @@ selection-unavailable = この選択を使うにはチャットを開いてく�
 window-switcher-label = 開いているアプリ
 window-switcher-showing = { $app } を表示中
 window-switcher-open = { $app } を表示
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = 保存せずに閉じる
+office-close-keep = 編集を続ける
+office-task-working = 処理中…
+docs-close-title = 文書を閉じますか？
+docs-close-unsaved = 変更は保存されていません。閉じると破棄されます。
+docs-close-degraded = 文書のコピーは保存されましたが、元のファイルは更新されていません。閉じると残りの変更は破棄されます。
+sheet-close-title = スプレッドシートを閉じますか？
+sheet-close-unsaved = 変更を保存できませんでした。閉じると破棄されます。
+modal-details = 技術的な詳細

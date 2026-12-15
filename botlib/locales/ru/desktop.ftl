@@ -432,3 +432,14 @@ selection-unavailable = Откройте чат, чтобы использова
 window-switcher-label = Открытые приложения
 window-switcher-showing = Показано: { $app }
 window-switcher-open = Показать { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = Закрыть без сохранения
+office-close-keep = Продолжить редактирование
+office-task-working = Выполняется…
+docs-close-title = Закрыть документ?
+docs-close-unsaved = Изменения не сохранены. При закрытии они будут потеряны.
+docs-close-degraded = Копия документа сохранена, но исходный файл не обновлён. При закрытии оставшиеся изменения будут потеряны.
+sheet-close-title = Закрыть таблицу?
+sheet-close-unsaved = Не удалось сохранить изменения. При закрытии они будут потеряны.
+modal-details = Технические подробности
