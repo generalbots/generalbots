@@ -15,9 +15,18 @@
  *      viewport, each with a 44x44 tap target;
  *   3. the page has no horizontal overflow; the toolbar itself is the
  *      horizontal scroller when its tools do not fit, so nothing is clipped;
- *   4. the message body is the single vertical scroll owner — long text
- *      scrolls inside it while the toolbar and Send stay in place, and the
- *      dialog/form never grow a second vertical scroller.
+ *   4. at normal phone heights the message body is the single vertical scroll
+ *      owner — long text scrolls inside it while the toolbar and Send stay in
+ *      place, and the dialog/form never grow a second vertical scroller.
+ *
+ * A short window (<=600px tall, keyboard open or landscape) is the one case
+ * where the body cannot be the scroll owner. #3820 measured that a form taller
+ * than the dialog leaves the account and To rows above a body-only scroll
+ * origin, so below that height the anchored slot (#mailTplSlot2) is the single
+ * vertical scroll owner and the whole form — account, recipients, toolbar,
+ * growing body and Send — scrolls inside it. That behaviour is pinned by
+ * issue_3820_mail_short_compose_offline.js and must not be weakened here; the
+ * short-window branch below asserts it instead of the tall-phone contract.
  *
  * The 769 and 820 widths are the first desktop widths and must keep the same
  * guarantees without the phone-only row rules.
@@ -159,9 +168,11 @@ async function measure(page) {
         };
 
         const dialog = document.getElementById("compose-modal");
+        const slot = document.getElementById("mailTplSlot2");
         const form = document.getElementById("compose-form");
         const toolbar = document.querySelector("#compose-form .compose-toolbar");
         const body = document.getElementById("compose-body");
+        const account = document.getElementById("compose-account");
         const attach = document.querySelector('#compose-form [data-gb-command="mail.attach"]');
         const bold = document.querySelector('#compose-form [data-gb-command="mail.bold"]');
         const italic = document.querySelector('#compose-form [data-gb-command="mail.italic"]');
@@ -181,9 +192,11 @@ async function measure(page) {
                 scrollHeight: document.documentElement.scrollHeight,
             },
             dialog: rect(dialog),
+            slot: rect(slot),
             form: rect(form),
             toolbar: rect(toolbar),
             body: rect(body),
+            account: rect(account),
             attach: rect(attach),
             bold: rect(bold),
             italic: rect(italic),
@@ -286,37 +299,77 @@ async function runWidth(browser, width, height) {
                 { button: button, toolbar: base.toolbar });
         });
 
-        /* A long message scrolls inside the body, not inside the dialog. */
+        /* A long message scrolls inside the body at normal phone heights. In a
+         * short window the corrected #3820 layout makes the anchored slot the
+         * single scroll owner instead, so the form scrolls as a whole and the
+         * account, recipients and Send stay reachable. Both branches keep the
+         * dialog/form from adding a second vertical scroller. */
         await page.evaluate((html) => {
             document.getElementById("compose-body").innerHTML = html;
         }, longBodyHtml());
         const long = await measure(page);
-        check(long.body.scrollHeight > long.body.clientHeight + 1,
-            label + " compose body scrolls its long message",
-            { scrollHeight: long.body.scrollHeight, clientHeight: long.body.clientHeight });
-        check(/(auto|scroll)/.test(long.body.overflowY),
-            label + " compose body owns the vertical scroll", long.body.overflowY);
-        check(long.form.scrollHeight <= long.form.clientHeight + 1,
-            label + " compose form is not a second vertical scroller",
-            { scrollHeight: long.form.scrollHeight, clientHeight: long.form.clientHeight });
-        check(long.dialog.scrollHeight <= long.dialog.clientHeight + 1,
-            label + " compose dialog is not a second vertical scroller",
-            { scrollHeight: long.dialog.scrollHeight, clientHeight: long.dialog.clientHeight });
+        const shortWindow = mobile && height <= 600;
+        if (shortWindow) {
+            check(long.slot.scrollHeight > long.slot.clientHeight + 1,
+                label + " short window the anchored slot owns the overflow",
+                { scrollHeight: long.slot.scrollHeight, clientHeight: long.slot.clientHeight });
+            check(/(auto|scroll)/.test(long.slot.overflowY),
+                label + " short window the slot is the vertical scroll owner",
+                long.slot.overflowY);
+            check(long.body.overflowY === "visible",
+                label + " short window the body grows instead of scrolling",
+                long.body.overflowY);
+            check(long.body.scrollHeight <= long.body.clientHeight + 1,
+                label + " short window the body shows its whole message",
+                { scrollHeight: long.body.scrollHeight, clientHeight: long.body.clientHeight });
+            check(long.form.scrollHeight <= long.form.clientHeight + 1,
+                label + " compose form is not a second vertical scroller",
+                { scrollHeight: long.form.scrollHeight, clientHeight: long.form.clientHeight });
+            check(long.dialog.scrollHeight <= long.dialog.clientHeight + 1,
+                label + " compose dialog is not a second vertical scroller",
+                { scrollHeight: long.dialog.scrollHeight, clientHeight: long.dialog.clientHeight });
+            check(long.account.top >= long.dialog.top - 0.5 &&
+                long.account.top < long.dialog.bottom,
+                label + " short window the account row starts inside the dialog",
+                { account: long.account, dialog: long.dialog });
 
-        await page.evaluate(() => {
-            const body = document.getElementById("compose-body");
-            body.scrollTop = body.scrollHeight;
-        });
-        const scrolled = await measure(page);
-        check(scrolled.body.scrollTop > 0, label + " the body actually scrolled", scrolled.body.scrollTop);
-        check(Math.abs(scrolled.toolbar.top - long.toolbar.top) <= 1,
-            label + " scrolling the body leaves the toolbar in place",
-            { before: long.toolbar.top, after: scrolled.toolbar.top });
-        check(Math.abs(scrolled.send.top - long.send.top) <= 1,
-            label + " scrolling the body leaves Send in place",
-            { before: long.send.top, after: scrolled.send.top });
-        check(scrolled.send.bottom <= viewport.height + 0.5,
-            label + " Send stays inside the viewport after the body scrolls", scrolled.send);
+            await page.evaluate(() => {
+                const slot = document.getElementById("mailTplSlot2");
+                slot.scrollTop = slot.scrollHeight;
+            });
+            const bottom = await measure(page);
+            check(bottom.slot.scrollTop > 0,
+                label + " short window the slot actually scrolled", bottom.slot.scrollTop);
+            check(bottom.send.top >= -0.5 && bottom.send.bottom <= viewport.height + 0.5,
+                label + " short window Send is reachable at the bottom of the form", bottom.send);
+        } else {
+            check(long.body.scrollHeight > long.body.clientHeight + 1,
+                label + " compose body scrolls its long message",
+                { scrollHeight: long.body.scrollHeight, clientHeight: long.body.clientHeight });
+            check(/(auto|scroll)/.test(long.body.overflowY),
+                label + " compose body owns the vertical scroll", long.body.overflowY);
+            check(long.form.scrollHeight <= long.form.clientHeight + 1,
+                label + " compose form is not a second vertical scroller",
+                { scrollHeight: long.form.scrollHeight, clientHeight: long.form.clientHeight });
+            check(long.dialog.scrollHeight <= long.dialog.clientHeight + 1,
+                label + " compose dialog is not a second vertical scroller",
+                { scrollHeight: long.dialog.scrollHeight, clientHeight: long.dialog.clientHeight });
+
+            await page.evaluate(() => {
+                const body = document.getElementById("compose-body");
+                body.scrollTop = body.scrollHeight;
+            });
+            const scrolled = await measure(page);
+            check(scrolled.body.scrollTop > 0, label + " the body actually scrolled", scrolled.body.scrollTop);
+            check(Math.abs(scrolled.toolbar.top - long.toolbar.top) <= 1,
+                label + " scrolling the body leaves the toolbar in place",
+                { before: long.toolbar.top, after: scrolled.toolbar.top });
+            check(Math.abs(scrolled.send.top - long.send.top) <= 1,
+                label + " scrolling the body leaves Send in place",
+                { before: long.send.top, after: scrolled.send.top });
+            check(scrolled.send.bottom <= viewport.height + 0.5,
+                label + " Send stays inside the viewport after the body scrolls", scrolled.send);
+        }
     } finally {
         await page.close();
     }
