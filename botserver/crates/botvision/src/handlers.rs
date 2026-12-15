@@ -11,11 +11,12 @@ use crate::evidence::{self, ImageEvidence};
 use crate::layout::{self, LayoutOcrEngine};
 use crate::storage::ensure_schema_sync;
 
-/// Resolves the caller's tenant branch from the server-minted JWT claims
-/// (issue #734). Falls back to the global nil branch for anonymous/system
-/// callers; every query is still constrained by the resolved branch.
-pub(super) fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+/// Vision runs and source images are branch-owned. Require a verified branch
+/// before reading, writing or sending data for processing.
+pub(super) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+    botcore::shared::tenant::branch_from_claims(headers)
+        .filter(|branch| !branch.is_nil())
+        .ok_or_else(|| (StatusCode::FORBIDDEN, "vision_branch_required".to_string()))
 }
 
 #[derive(serde::Deserialize)]
@@ -74,6 +75,7 @@ pub async fn analyze_image(
     headers: HeaderMap,
     Json(req): Json<AnalysisRequest>,
 ) -> Result<Json<AnalysisResult>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
     ensure_schema_sync()?;
     let (declared_mime, bytes) = evidence::decode_data_url(&req.image_url).map_err(|error| {
         log::warn!("vision analyze: upload refused: {error:?}");
@@ -144,7 +146,6 @@ pub async fn analyze_image(
         object.insert("ocr_text".to_string(), serde_json::Value::String(text.clone()));
     }
 
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -204,8 +205,8 @@ pub async fn analyze_image(
 pub async fn list_history(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -270,8 +271,8 @@ pub async fn get_history_item(
     Path(id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -320,8 +321,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn anonymous_callers_resolve_to_the_nil_branch() {
-        assert_eq!(resolve_branch(&HeaderMap::new()), Uuid::nil());
+    fn missing_branch_is_denied_instead_of_using_shared_history() {
+        assert_eq!(
+            resolve_branch(&HeaderMap::new()),
+            Err((StatusCode::FORBIDDEN, "vision_branch_required".to_string()))
+        );
     }
 
     #[test]
