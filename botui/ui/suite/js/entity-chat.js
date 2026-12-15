@@ -425,14 +425,14 @@
         const existing = document.getElementById("gb-entity-chat-popover");
         if (existing) existing.remove();
     }
-
     let lastPanel = null; // Alt+C owns the focused panel (#3860); last-focused, then first visible.
     document.addEventListener("focus", event => { const panel = event.target?.closest?.(".gb-entity-chat-panel"); if (panel) lastPanel = panel; }, true);
     document.addEventListener("keydown", event => {
-        if (!event.altKey || String(event.key).toLowerCase() !== "c") return; const active = document.activeElement, own = active?.closest?.(".gb-entity-chat-panel");
+        if (!event.altKey || String(event.key).toLowerCase() !== "c") return;
+        const active = document.activeElement, own = active?.closest?.(".gb-entity-chat-panel");
         if (!own && (/^(input|textarea|select)$/i.test(active?.tagName || "") || active?.isContentEditable)) return;
-        let panel = own && own.offsetParent !== null ? own : lastPanel && lastPanel.offsetParent !== null ? lastPanel :
-            Array.from(document.querySelectorAll(".gb-entity-chat-panel")).find(node => node.offsetParent !== null);
+        const panel = [own, lastPanel, ...document.querySelectorAll(".gb-entity-chat-panel")]
+            .find(node => node && node.offsetParent !== null);
         const ask = panel?.querySelector(".gb-entity-ask");
         if (!ask || ask.disabled || ask.offsetParent === null) return;
         event.preventDefault(); ask.click();
