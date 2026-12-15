@@ -28,6 +28,7 @@ function GNode(doc, tag, nodeType) {
   this.tagName = nodeType === 1 ? this.nodeName : null;
   this.parentNode = null;
   this.childNodes = [];
+  this._listeners = {};
   this._nodeValue = nodeType === 3 ? "" : null;
   this._attrs = {};
   this._classes = {};
@@ -87,6 +88,9 @@ Object.defineProperty(GNode.prototype, "isConnected", {
 });
 Object.defineProperty(GNode.prototype, "firstChild", {
   get: function () { return this.childNodes.length ? this.childNodes[0] : null; },
+});
+Object.defineProperty(GNode.prototype, "lastChild", {
+  get: function () { return this.childNodes.length ? this.childNodes[this.childNodes.length - 1] : null; },
 });
 GNode.prototype._index = function () {
   return this.parentNode ? this.parentNode.childNodes.indexOf(this) : -1;
@@ -159,8 +163,98 @@ GNode.prototype.removeAttribute = function (name) {
   if (name === "id") this.id = "";
   if (name === "class") { this._classes = {}; this.className = ""; }
 };
-GNode.prototype.addEventListener = function () {};
-GNode.prototype.removeEventListener = function () {};
+GNode.prototype.addEventListener = function (type, fn, options) {
+  if (!fn) return;
+  var capture = typeof options === "boolean" ? options : !!(options && options.capture);
+  var list = this._listeners[type] || (this._listeners[type] = []);
+  if (!list.some(function (entry) { return entry.fn === fn && entry.capture === capture; })) {
+    list.push({ fn: fn, capture: capture });
+  }
+};
+GNode.prototype.removeEventListener = function (type, fn, options) {
+  var capture = typeof options === "boolean" ? options : !!(options && options.capture);
+  var list = this._listeners[type];
+  if (!list) return;
+  this._listeners[type] = list.filter(function (entry) {
+    return !(entry.fn === fn && entry.capture === capture);
+  });
+};
+function eventPath(node) {
+  var path = [];
+  var walk = node;
+  while (walk) {
+    path.push(walk);
+    walk = walk.parentNode;
+  }
+  return path;
+}
+function runListeners(node, event, capture) {
+  var list = node && node._listeners && node._listeners[event.type];
+  if (!list) return;
+  var snapshot = list.slice();
+  for (var i = 0; i < snapshot.length; i++) {
+    if (snapshot[i].capture !== capture) continue;
+    if (event._immediateStopped) break;
+    snapshot[i].fn.call(node, event);
+  }
+}
+GNode.prototype.dispatchEvent = function (event) {
+  if (!event || !event.type) return true;
+  if (!event.target) event.target = this;
+  if (!event.preventDefault) event.preventDefault = function () { event.defaultPrevented = true; };
+  if (!event.stopPropagation) event.stopPropagation = function () { event._propagationStopped = true; };
+  if (!event.stopImmediatePropagation) {
+    event.stopImmediatePropagation = function () {
+      event._propagationStopped = true;
+      event._immediateStopped = true;
+    };
+  }
+  var path = eventPath(this);
+  for (var i = path.length - 1; i > 0 && !event._propagationStopped; i--) {
+    runListeners(path[i], event, true);
+  }
+  if (!event._propagationStopped) runListeners(this, event, true);
+  if (!event._propagationStopped) runListeners(this, event, false);
+  if (event.bubbles !== false) {
+    for (var j = 1; j < path.length && !event._propagationStopped; j++) {
+      runListeners(path[j], event, false);
+    }
+  }
+  return !event.defaultPrevented;
+};
+GNode.prototype.closest = function (selector) {
+  var walk = this;
+  while (walk && walk.nodeType === 1) {
+    if (matchesSimple(walk, selector)) return walk;
+    walk = walk.parentNode;
+  }
+  return null;
+};
+GNode.prototype.matches = function (selector) {
+  return this.nodeType === 1 && matchesSimple(this, selector);
+};
+GNode.prototype.focus = function () {
+  this.ownerDocument.activeElement = this;
+};
+GNode.prototype.blur = function () {
+  if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = this.ownerDocument.body;
+};
+GNode.prototype.click = function () {
+  return this.dispatchEvent({
+    type: "click",
+    bubbles: true,
+    cancelable: true,
+    target: this,
+    defaultPrevented: false,
+  });
+};
+Object.defineProperty(GNode.prototype, "hidden", {
+  get: function () { return this.hasAttribute("hidden"); },
+  set: function (value) {
+    if (value) this.setAttribute("hidden", "");
+    else this.removeAttribute("hidden");
+  },
+});
 function serialize(node) {
   if (node.nodeType === 3) return escapeHtml(node._nodeValue);
   if (node.nodeType !== 1) {
@@ -287,9 +381,50 @@ function GDocument() {
   this.documentElement = new GNode(this, "html");
   this.documentElement.parentNode = this;
   this.documentElement.appendChild(this.body);
+  this.activeElement = this.body;
+  this._listeners = {};
   this._selection = new GSelection(this);
 }
+GDocument.prototype.addEventListener = function (type, fn, options) {
+  if (!fn) return;
+  var capture = typeof options === "boolean" ? options : !!(options && options.capture);
+  var list = this._listeners[type] || (this._listeners[type] = []);
+  if (!list.some(function (entry) { return entry.fn === fn && entry.capture === capture; })) {
+    list.push({ fn: fn, capture: capture });
+  }
+};
+GDocument.prototype.removeEventListener = function (type, fn, options) {
+  var capture = typeof options === "boolean" ? options : !!(options && options.capture);
+  var list = this._listeners[type];
+  if (!list) return;
+  this._listeners[type] = list.filter(function (entry) {
+    return !(entry.fn === fn && entry.capture === capture);
+  });
+};
+GDocument.prototype.dispatchEvent = function (event) {
+  if (!event || !event.type) return true;
+  if (!event.target) event.target = this;
+  if (!event.preventDefault) event.preventDefault = function () { event.defaultPrevented = true; };
+  if (!event.stopPropagation) event.stopPropagation = function () { event._propagationStopped = true; };
+  if (!event.stopImmediatePropagation) {
+    event.stopImmediatePropagation = function () {
+      event._propagationStopped = true;
+      event._immediateStopped = true;
+    };
+  }
+  runListeners(this, event, true);
+  runListeners(this, event, false);
+  return !event.defaultPrevented;
+};
 GDocument.prototype.createElement = function (tag) { return new GNode(this, tag, 1); };
+GDocument.prototype.querySelectorAll = function (selector) {
+  return descendants(this.documentElement, []).filter(function (node) {
+    return node.nodeType === 1 && matchesSimple(node, selector);
+  });
+};
+GDocument.prototype.querySelector = function (selector) {
+  return this.querySelectorAll(selector)[0] || null;
+};
 GDocument.prototype.createTextNode = function (value) {
   var node = new GNode(this, "#text", 3);
   node.nodeValue = value;

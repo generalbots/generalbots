@@ -20,6 +20,9 @@
     els.camera = els.camera || document.getElementById("cameraFileInput");
     els.messageFile = els.messageFile || document.getElementById("messageFile");
     if (!els.photos) {
+      els.photos = document.getElementById("gbIntakePhotosInput");
+    }
+    if (!els.photos) {
       els.photos = document.createElement("input");
       els.photos.type = "file";
       els.photos.accept = "image/*";

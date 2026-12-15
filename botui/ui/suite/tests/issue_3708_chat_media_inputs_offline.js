@@ -170,6 +170,9 @@ test("Add opens one chooser with files, photos, camera and Drive", function () {
   document.dispatchEvent({ type: "keydown", key: "Escape", preventDefault: noop });
   assert(sheet.hidden === true, "Escape closes the chooser");
   assert(document.activeElement === id(document, "fileBtn"), "focus returns to Add");
+  windowStub.dispatchEvent(new CustomEvent("gb-chat-ready"));
+  assert(document.querySelectorAll("#gbIntakePhotosInput").length === 1,
+    "re-ready keeps one photos picker instead of cloning inputs");
 });
 
 test("Drive and camera reuse their existing adapters, and unavailable states explain", function () {
@@ -240,7 +243,9 @@ test("Voice asks for one consent, then keeps recording visible with text, timer 
   id(document, "gbVoiceSettings").querySelector("[data-gb-voice-allow]").click();
   assert(fake.started === 1, "Allow starts the existing dictation adapter");
   assert(session.getItem("gb-intake-consent-mic") === "allowed", "microphone choice is remembered");
-  assert(id(document, "gbVoiceRecording").hidden === false, "recording strip stays outside the sheet");
+  assert(id(document, "gbVoiceRecording").hidden === false, "recording strip stays visible inside the open sheet");
+  assert(id(document, "gbVoiceRecording").parentNode.id === "gbVoiceSettingsRecording",
+    "the same recording strip moves into the voice sheet");
   assert(id(document, "gbVoiceRecordingLabel").textContent === "Recording", "recording state is named");
   assert(id(document, "gbVoiceRecordingTimer").getAttribute("aria-hidden") === "true", "timer is not announced each second");
   assert(id(document, "gbVoiceRecordingLive").getAttribute("aria-live") === "polite", "one polite live region");
@@ -276,6 +281,8 @@ test("continuous voice and read-aloud live in the labeled voice settings", funct
   id(document, "voiceBtn").click();
   document.dispatchEvent({ type: "keydown", key: "Escape", preventDefault: noop });
   assert(id(document, "gbVoiceSettings").hidden === true, "Escape closes voice settings");
+  assert(id(document, "gbVoiceRecording").parentNode.id === "chatForm",
+    "the recording strip returns to the composer when the sheet closes");
   assert(document.activeElement === id(document, "voiceBtn"), "focus returns to Voice");
 });
 

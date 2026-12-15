@@ -6,7 +6,7 @@
  * spacing, radius, shadow and motion comes from the identity tokens.
  */
 
-#chat-app #chatForm .gb-voice-recording {
+.gb-voice-recording {
     display: flex;
     align-items: center;
     gap: var(--id-space-2);
@@ -18,7 +18,7 @@
     color: var(--id-danger-text);
 }
 
-#chat-app #chatForm .gb-voice-recording[hidden] {
+.gb-voice-recording[hidden] {
     display: none;
 }
 
@@ -44,7 +44,7 @@
     color: var(--id-muted);
 }
 
-#chat-app #chatForm .gb-voice-recording-stop {
+.gb-voice-recording-stop {
     flex: 0 0 auto;
     min-width: 44px;
     min-height: 44px;
@@ -60,8 +60,8 @@
     cursor: pointer;
 }
 
-#chat-app #chatForm .gb-voice-recording-stop:hover,
-#chat-app #chatForm .gb-voice-recording-stop:focus-visible {
+.gb-voice-recording-stop:hover,
+.gb-voice-recording-stop:focus-visible {
     border-color: var(--id-danger-text);
     box-shadow: var(--id-focus);
 }
@@ -69,7 +69,7 @@
 .gb-intake-privacy {
     padding: var(--id-space-1) var(--id-space-2) 0;
     color: var(--id-muted);
-    font-size: var(--id-text-2xs);
+    font-size: var(--id-text-xs);
     line-height: 1.45;
 }
 
@@ -120,6 +120,10 @@
     padding: 4px 8px 8px;
     font-size: var(--id-text-sm);
     font-weight: 600;
+}
+
+.gb-voice-settings-recording {
+    margin: 8px 4px;
 }
 
 .gb-voice-settings-list {
@@ -229,7 +233,7 @@
 .gb-voice-settings-privacy {
     padding: 6px 8px 10px;
     color: var(--id-muted);
-    font-size: var(--id-text-2xs);
+    font-size: var(--id-text-xs);
     line-height: 1.45;
 }
 

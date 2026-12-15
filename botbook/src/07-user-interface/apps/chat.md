@@ -76,12 +76,26 @@ Messages are sent and received instantly via WebSocket connection.
 
 ### Voice Input
 
-Two composer controls cover hands-on and hands-free use:
+Two composer affordances cover hands-on and hands-free use. **Add** opens one
+chooser for local files, photos, the camera and Drive. **Voice** starts the
+existing one-shot recorder and opens a labeled voice-settings sheet where
+continuous voice and read-aloud live.
 
 | Control | What it does |
 |---------|--------------|
-| 🎤 **Microphone** | Records one utterance, then sends it as an audio attachment. BotModels `faster-whisper` transcribes it server-side (`/api/speech/totext`) and the answer arrives as normal chat. Silence ends the recording automatically. |
+| 🎤 **Microphone** | Records one utterance and attaches it to the draft. It never sends automatically: the attachment waits for the person to press Send. BotModels `faster-whisper` transcribes it server-side (`/api/speech/totext`) when the turn is sent. Silence ends the recording automatically. |
 | 🎧 **Continuous voice** | Opens a duplex session through botserver `/api/speech/duplex` to BotModels `/v1/audio/duplex`: microphone PCM streams continuously and the answer is spoken back. Speaking while the assistant talks triggers barge-in (playback stops and the server cancels the utterance). The panel labels the real transport: **Live voice — speak to interrupt** only after the socket is ready, otherwise **Turn-based voice (duplex unavailable)**. |
+| 🔊 **Read aloud** | Toggles automatic reading of bot replies from the same voice-settings sheet. |
+
+The composer keeps a visible recording strip (text, elapsed time and **Stop**)
+while a one-shot recording or a live session is active. The elapsed timer is
+decorative; a polite live region announces only start and stop, so assistive
+technology is not interrupted every second
+(`chat/modules/79b_voice_settings.js`, `partials/chat.html`). Microphone access
+starts only after the person allows the consent card; the privacy note remains
+on screen in the voice sheet. Leaving the window stops a live session, releases
+the microphone track and discards an unfinished one-shot recording instead of
+sending it (`chat/modules/76_voice.js`).
 
 Microphone permission is requested by the browser on first use. If it is
 denied, the composer shows a localized explanation instead of failing
@@ -99,11 +113,13 @@ cancellation.
 
 ### Camera
 
-The camera button in the composer opens a live browser preview and captures
-one frame as a JPEG attachment. The server describes image attachments with
-BotModels (`/api/vision/describe`), so the assistant can answer questions about
-the photo in the same turn. Browsers without `getUserMedia` fall back to the
-native image-capture input.
+The camera row in the Add chooser opens a live browser preview and captures
+one frame as a JPEG attachment. The photo is staged on the draft, not sent:
+the person reviews the chip and presses Send. The server describes image
+attachments with BotModels (`/api/vision/describe`), so the assistant can
+answer questions about the photo in the same turn. Browsers without
+`getUserMedia` fall back to the native image-capture input
+(`chat/modules/77_camera.js`).
 
 The preview is declared ready from the frames themselves (`videoWidth > 0`,
 polled plus `loadedmetadata`/`canplay`/`playing`/`requestVideoFrameCallback`),
@@ -630,10 +646,12 @@ stylesheets.
 
 At widths up to 768 px the composer keeps a single **+** button. Tapping it
 opens a bottom sheet with four 52 px rows — **Camera**, **Photos**, **File** and
-**Voice**. Camera uses the device camera (`capture="environment"`), Photos
-opens an image-only picker, File attaches one or more documents, and Voice asks
-for microphone permission once through a consent card before recording. The
-legacy separate tool toggles stay visible on desktop.
+**Drive**. Camera uses the device camera after the camera consent, Photos opens
+an image-only picker, File attaches one or more documents, and Drive opens the
+shipped Drive picker. Voice is a separate primary action: it starts dictation
+and opens the labeled voice-settings sheet for continuous voice and read-aloud.
+The legacy separate tool toggles stay visible on desktop
+(`chat/modules/79_intake_sheet.js`, `chat/modules/79b_voice_settings.js`).
 
 The composer follows the on-screen keyboard: its height is capped at 180 px and
 further limited to 30 % of the visible viewport while that viewport is under

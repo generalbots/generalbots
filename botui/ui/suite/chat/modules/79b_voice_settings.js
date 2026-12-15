@@ -13,6 +13,8 @@
   var timer = null;
   var startedAt = 0;
   var wasActive = false;
+  var recordingHome = null;
+  var recordingAnchor = null;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -85,6 +87,10 @@
     list.id = "gbVoiceSettingsList";
     panel.appendChild(list);
 
+    var recording = el("div", "gb-voice-settings-recording");
+    recording.id = "gbVoiceSettingsRecording";
+    panel.appendChild(recording);
+
     var status = el("div", "gb-voice-settings-status");
     status.id = "gbVoiceSettingsStatus";
     status.setAttribute("role", "status");
@@ -156,12 +162,22 @@
     pendingAction = null;
   }
 
+  function rememberHome() {
+    nodes();
+    if (recordingHome || !els.recording) return;
+    recordingHome = els.recording.parentNode;
+    recordingAnchor = els.recording.nextSibling;
+  }
+
   function open() {
     build();
     nodes();
     if (!els.voice) return;
     if (els.voice.hidden) opener = document.activeElement;
     els.voice.hidden = false;
+    rememberHome();
+    var slot = document.getElementById("gbVoiceSettingsRecording");
+    if (slot && els.recording && els.recording.parentNode !== slot) slot.appendChild(els.recording);
     moveTools();
     var first = els.list && els.list.querySelector(".gb-voice-settings-row");
     if (first && first.focus) first.focus({ preventScroll: true });
@@ -171,6 +187,9 @@
     nodes();
     if (!els.voice) return;
     els.voice.hidden = true;
+    if (recordingHome && els.recording && els.recording.parentNode !== recordingHome) {
+      recordingHome.insertBefore(els.recording, recordingAnchor);
+    }
     hideConsent();
     setStatus("");
     if (opener && opener.focus) opener.focus({ preventScroll: true });
