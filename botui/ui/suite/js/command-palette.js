@@ -10,6 +10,8 @@
  * grouped by kind, show their destination and any required selection, and the
  * list can be widened past the page limit or narrowed with an app filter.
  *
+ * Local editor toolbar actions are collected by js/command-palette-editor.js.
+ *
  * Typing only narrows the list. Nothing runs until the user presses Enter or
  * clicks a row; a command that needs a value asks for it instead of guessing,
  * and closing restores the focus and the typed draft.
@@ -95,13 +97,18 @@
   function computeResults(query) {
     var api = rank();
     if (!api) return [];
+    var apps = authorizedApps();
+    var focused = focusedAppId();
     var rows = api.rank({
       query: query,
-      apps: authorizedApps(),
+      apps: apps,
       catalog: state.catalog,
       tours: tours(),
-      focused: focusedAppId(),
+      focused: focused,
       appFilter: state.appFilter,
+      localCommands: window.GBPaletteEditor
+        ? window.GBPaletteEditor.collect({ focused: focused, apps: apps, appFilter: state.appFilter })
+        : [],
     });
     state.total = rows.length;
     return rows.slice(0, state.limit);
@@ -152,6 +159,8 @@
       if (disabled && r.summary) {
         html += '<span class="gb-palette-needs">' + escapeHtml(r.summary) + "</span>";
       }
+    } else if (r.type === "local") {
+      html += window.GBPaletteEditor ? window.GBPaletteEditor.rowHtml(r) : "";
     } else {
       html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
         '<span class="gb-palette-app">' + escapeHtml(r.appTitle) + "</span></span>";
@@ -323,6 +332,10 @@
       if (tourAction === "resume") tourOptions.resume = true;
       if (tourAction === "restart") tourOptions.restart = true;
       tourApi.start(r.appId, tourOptions);
+      return;
+    }
+    if (r.type === "local") {
+      if (window.GBPaletteEditor) window.GBPaletteEditor.run(r);
       return;
     }
     if (!r.command) return;

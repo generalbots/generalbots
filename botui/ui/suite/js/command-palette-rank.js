@@ -142,6 +142,9 @@
   /** Score and tie-break comparison for two candidate rows. */
   function compareRows(a, b) {
     if (b.score !== a.score) return b.score - a.score;
+    // #3787 — an exact toolbar label is the action the user is looking at.
+    // It wins a tie against a same-named server catalogue command.
+    if (!!a.local !== !!b.local) return a.local ? -1 : 1;
     if (!!a.exactId !== !!b.exactId) return a.exactId ? -1 : 1;
     if (a.exact !== b.exact) return a.exact ? -1 : 1;
     if (a.focused !== b.focused) return a.focused ? -1 : 1;
@@ -266,6 +269,45 @@
         });
       });
     });
+
+    // #3787 — local editor commands come from the focused app's own toolbar,
+    // not from the server catalog. They are only offered outside assistant
+    // mode and only when the user typed something, so opening the palette on
+    // an empty query keeps the app/action overview unchanged.
+    if (!assistant && needle) {
+      (opts.localCommands || []).forEach(function (local) {
+        var id = String(local.id || local.name || "");
+        if (!id) return;
+        if (opts.appFilter && local.appId !== opts.appFilter) return;
+        var label = local.label || id;
+        var nameScore = scoreText(id, needle, !qualified);
+        var labelScore = bestScore([label], needle);
+        var value = Math.max(nameScore, labelScore);
+        if (value <= 0) return;
+        var exactId = fold(id) === needle;
+        rows.push({
+          type: "local",
+          group: "action",
+          local: true,
+          id: id,
+          appId: local.appId,
+          appTitle: local.appTitle || local.appId,
+          title: label,
+          shortcut: local.shortcut || "",
+          disabled: !!local.disabled,
+          element: local.element,
+          instance: local.instance,
+          score: value,
+          exact: labelScore === 1000 || exactId,
+          exactId: exactId,
+          assistant: false,
+          focused: local.appId === focused,
+          order: label + "\u0000" + id + "\u0000" + local.appId,
+          destination: local.appTitle || local.appId,
+          needs: [],
+        });
+      });
+    }
 
     if (!assistant) {
       (opts.tours || []).forEach(function (tour) {
