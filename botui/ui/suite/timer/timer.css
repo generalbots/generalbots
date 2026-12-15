@@ -1,17 +1,28 @@
-/* Timer / Pomodoro (#1154) — identity tokens; dense single-pane layout. */
+/* Timer / Pomodoro — top-aligned, scrollable window content. */
 .gb-timer {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     height: 100%;
-    padding: 20px;
-    gap: 14px;
+    min-height: 0;
+    box-sizing: border-box;
+    overflow-y: auto;
+    padding: var(--id-space-3);
+    gap: var(--id-space-2);
     background: var(--id-paper);
     color: var(--id-text);
     font-family: var(--id-font-sans);
+    overflow-wrap: anywhere;
 }
-.gb-timer .timer-modes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.gb-timer > * { flex-shrink: 0; max-width: 100%; }
+.gb-timer .timer-modes,
+.gb-timer .timer-controls,
+.gb-timer .timer-mode-prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--id-space-2);
+}
 .gb-timer .timer-mode {
     background: transparent;
     border: 1px solid var(--id-line);
@@ -27,17 +38,17 @@
 .gb-timer .timer-mode.active { background: var(--id-accent); border-color: var(--id-accent); color: var(--id-on-accent); }
 .gb-timer .timer-display {
     font-family: var(--id-font-mono);
-    font-size: var(--text-6xl);
+    font-size: var(--text-6xl, var(--id-text-5xl));
     font-weight: 300;
     font-variant-numeric: tabular-nums;
     letter-spacing: 2px;
+    line-height: 1.1;
     color: var(--id-accent-text);
 }
-.gb-timer .timer-controls { display: flex; gap: 10px; }
 .gb-timer .timer-btn {
     border: 1px solid transparent;
     border-radius: var(--id-radius-control);
-    padding: 10px 26px;
+    padding: var(--id-space-2) var(--id-space-4);
     font-size: var(--id-text-sm);
     font-family: inherit;
     font-weight: 600;
@@ -88,6 +99,7 @@
 .gb-timer .timer-routine-name {
     display: flex;
     flex: 1;
+    min-width: 0;
     flex-direction: column;
     gap: 4px;
     color: var(--id-muted);
@@ -105,7 +117,7 @@
     font: inherit;
 }
 .gb-timer .timer-routine-name { margin-top: var(--id-space-2); }
-.gb-timer .timer-custom-actions { margin-top: var(--id-space-2); align-items: center; }
+.gb-timer .timer-custom-actions { margin-top: var(--id-space-2); align-items: center; flex-wrap: wrap; }
 .gb-timer .timer-custom-actions .timer-btn { padding: 8px 14px; }
 .gb-timer .timer-local-hint,
 .gb-timer .timer-routine-status,
@@ -138,6 +150,8 @@
 .gb-timer .timer-routine-use {
     display: flex;
     flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
@@ -168,36 +182,28 @@
 .gb-timer .timer-routine-delete:hover { color: var(--id-danger-text); }
 
 /* #3547 — active phase, expected finish, next interval and inline mode prompt. */
-.timer-phase,
-.timer-ends,
-.timer-next {
+.gb-timer .timer-phase,
+.gb-timer .timer-ends,
+.gb-timer .timer-next {
   font-size: var(--id-text-sm);
   color: var(--id-muted);
   text-align: center;
 }
 
-.timer-mode-prompt {
+.gb-timer .timer-ends:empty,
+.gb-timer .timer-sessions:empty { display: none; }
+
+.gb-timer .timer-mode-prompt {
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-card);
   background: var(--id-surface-solid);
   padding: var(--id-space-3);
-  max-width: 34ch;
+  max-width: min(100%, 34ch);
+  box-sizing: border-box;
 }
 
-.timer-mode-prompt p {
+.gb-timer .timer-mode-prompt p {
   margin: 0 0 var(--id-space-2);
   font-size: var(--id-text-sm);
   color: var(--id-ink);
-}
-
-.timer-mode-prompt-actions {
-  display: flex;
-  gap: var(--id-space-2);
-  justify-content: center;
-}
-
-@media (max-width: 420px) {
-  .gb-timer .timer-custom-fields,
-  .gb-timer .timer-custom-actions { align-items: stretch; flex-direction: column; }
-  .gb-timer .timer-custom-actions .timer-btn { width: 100%; }
 }

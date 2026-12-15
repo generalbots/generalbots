@@ -221,6 +221,15 @@
   text-align: right;
 }
 
+.gb-calc-conv-error {
+  color: var(--id-danger-text);
+  font-size: var(--id-text-sm);
+}
+
+.gb-calc-conv-error:empty {
+  position: absolute;
+}
+
 .gb-calc-swap {
   align-self: center;
   min-height: 30px;

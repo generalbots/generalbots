@@ -79,7 +79,9 @@ function gbStreamSelectionSnapshot(container) {
   var start = gbStreamSelectionPoint(container, range.startContainer, range.startOffset);
   var end = gbStreamSelectionPoint(container, range.endContainer, range.endOffset);
   if (!start || !end) return null;
-  return { start: start, end: end };
+  var backward = !range.collapsed &&
+    selection.anchorNode === end.node && selection.anchorOffset === end.offset;
+  return { start: start, end: end, backward: backward };
 }
 function gbStreamSelectionNode(container, point) {
   if (!point) return null;
@@ -100,16 +102,30 @@ function gbStreamSelectionNode(container, point) {
   return { node: node, offset: Math.max(0, limit) };
 }
 function gbStreamRestoreSelection(container, snapshot) {
-  if (!snapshot || typeof window.getSelection !== "function" ||
-      typeof document.createRange !== "function") return;
+  if (!snapshot || typeof window.getSelection !== "function") return;
   var start = gbStreamSelectionNode(container, snapshot.start);
   var end = gbStreamSelectionNode(container, snapshot.end);
   if (!start || !end) return;
   try {
-    var range = document.createRange();
+    var selection = window.getSelection();
+    if (!selection) return;
+    var active = selection.rangeCount ? selection.getRangeAt(0) : null;
+    var anchor = snapshot.backward ? end : start;
+    var focus = snapshot.backward ? start : end;
+    // Leave the browser's live range in place while the user is selecting text.
+    if (active && active.startContainer === start.node && active.startOffset === start.offset &&
+        active.endContainer === end.node && active.endOffset === end.offset &&
+        (!snapshot.backward || (selection.anchorNode === anchor.node &&
+          selection.anchorOffset === anchor.offset))) return;
+    if (typeof selection.setBaseAndExtent === "function") {
+      selection.setBaseAndExtent(anchor.node, anchor.offset, focus.node, focus.offset);
+      return;
+    }
+    var doc = container.ownerDocument || document;
+    if (typeof doc.createRange !== "function") return;
+    var range = doc.createRange();
     range.setStart(start.node, start.offset);
     range.setEnd(end.node, end.offset);
-    var selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
   } catch (e) {   }

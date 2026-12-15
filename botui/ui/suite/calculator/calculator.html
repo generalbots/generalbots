@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/calculator/calculator.css?v=2" />
+<link rel="stylesheet" href="/suite/calculator/calculator.css?v=3" />
 
 <div class="gb-calc" id="gb-calc-root" data-gb-app="calculator">
     <div class="gb-calc-main">
@@ -36,9 +36,10 @@
         <div id="gb-calc-converter" class="gb-calc-converter" role="tabpanel" aria-labelledby="gb-tab-convert" hidden>
             <select id="gb-calc-conv-cat" class="gb-calc-select" data-i18n-aria-label="calculator-aria-category"></select>
             <div class="gb-calc-conv-row">
-                <input id="gb-calc-conv-amt" class="gb-calc-input" type="text" value="1" aria-label="Amount" data-i18n-aria-label="calculator-aria-amount" />
+                <input id="gb-calc-conv-amt" class="gb-calc-input" type="text" value="1" aria-label="Amount" data-i18n-aria-label="calculator-aria-amount" aria-describedby="gb-calc-conv-error" />
                 <select id="gb-calc-conv-from" class="gb-calc-select" aria-label="From unit" data-i18n-aria-label="calculator-aria-from-unit"></select>
             </div>
+            <div id="gb-calc-conv-error" class="gb-calc-conv-error" role="status" aria-live="polite"></div>
             <button type="button" class="gb-calc-key gb-calc-swap" id="gb-calc-conv-swap" title="Swap units" data-i18n-title="calculator-swap-units" aria-label="Swap units" data-i18n-aria-label="calculator-swap-units"><span data-icon="sort" aria-hidden="true"></span></button>
             <div class="gb-calc-conv-row">
                 <div id="gb-calc-conv-out" class="gb-calc-input gb-calc-conv-result">—</div>
@@ -61,6 +62,6 @@
 
 <script src="/suite/js/calculator-engine.js?v=1"></script>
 <script src="/suite/calculator/modules/01_state.js?v=2"></script>
-<script src="/suite/calculator/modules/02_render.js?v=2"></script>
+<script src="/suite/calculator/modules/02_render.js?v=3"></script>
 <script src="/suite/calculator/modules/03_events.js?v=4"></script>
 <script src="/suite/calculator/modules/99_init.js?v=1"></script>

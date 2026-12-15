@@ -252,7 +252,11 @@
     var box = root();
     if (!box) return;
     var catSelect = box.querySelector("#gb-calc-conv-cat");
-    if (!catSelect || catSelect.options.length) return;
+    if (!catSelect) return;
+    if (catSelect.options.length) {
+      app.computeConverter();
+      return;
+    }
     fillSelect(catSelect, Object.keys(app.CONV_CATEGORIES));
     catSelect.value = "Length";
     app.onConverterCategory();
@@ -274,26 +278,57 @@
     app.computeConverter();
   };
 
+  function converterDecimalSeparator() {
+    var locale = document.documentElement.lang || (window.navigator && window.navigator.language) || "en";
+    var parts = new Intl.NumberFormat(locale, { numberingSystem: "latn" }).formatToParts(1.1);
+    return parts.find(function (part) { return part.type === "decimal"; }).value;
+  }
+
+  function parseConverterAmount(text, separator) {
+    if (separator !== ".") {
+      if (text.includes(".")) return NaN;
+      text = text.replace(separator, ".");
+    }
+    if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return NaN;
+    return Number(text);
+  }
+
   app.computeConverter = function () {
     var box = root();
     if (!box) return;
     var out = box.querySelector("#gb-calc-conv-out");
-    if (!out) return;
+    var input = box.querySelector("#gb-calc-conv-amt");
+    var error = box.querySelector("#gb-calc-conv-error");
+    if (!out || !input || !error) return;
     app.renderModeHint();
-    var amount = parseFloat(box.querySelector("#gb-calc-conv-amt").value);
+    var text = input.value.trim();
+    var separator = converterDecimalSeparator();
+    var amount = parseConverterAmount(text, separator);
     var from = box.querySelector("#gb-calc-conv-from").value;
     var to = box.querySelector("#gb-calc-conv-to").value;
-    if (isNaN(amount) || !from || !to) {
+    var category = app.CONV_CATEGORIES[box.querySelector("#gb-calc-conv-cat").value];
+    var result = NaN;
+    if (Number.isFinite(amount) && category && from && to) {
+      result = category.special
+        ? convertTemperature(amount, from, to)
+        : amount * (category.units[from] / category.units[to]);
+    }
+    var validResult = Number.isFinite(result);
+    var invalid = text !== "" && !validResult;
+    var message = invalid
+      ? t(
+        "calculator-convert-invalid-amount",
+        "Enter a valid number using " + separator + " as the decimal separator. Omit digit grouping.",
+        { separator: separator }
+      )
+      : "";
+    input.setAttribute("aria-invalid", String(invalid));
+    if (error.textContent !== message) error.textContent = message;
+    if (!validResult) {
       out.textContent = "—";
       return;
     }
-    var result;
-    if (app.CONV_CATEGORIES[box.querySelector("#gb-calc-conv-cat").value].special) {
-      result = convertTemperature(amount, from, to);
-    } else {
-      var units = app.CONV_CATEGORIES[box.querySelector("#gb-calc-conv-cat").value].units;
-      result = (amount * units[from]) / units[to];
-    }
-    out.textContent = engine ? engine.format(result) : String(result);
+    var formatted = engine ? engine.format(result) : String(result);
+    out.textContent = formatted.replace(".", separator);
   };
 })(window.GBCalc);

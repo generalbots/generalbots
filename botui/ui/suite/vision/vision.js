@@ -17,8 +17,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     reviewId: null,
     reviewItems: [],
     historyQuery: "",
-    historyScrollTop: 0,
-    historyFocusId: "",
+    historyStatus: "loading",
+    historyRequest: 0,
     queue: [],
     queueToken: 0,
     queueIndex: -1,
@@ -239,6 +239,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       sourceName: state.file.name,
       originalText: window.GBVisionTableReview.originalText(state.lastData)
     })) { showTableReview(); return; }
+    var token = state.token;
     if (extract) extract.disabled = true;
     if (title) title.textContent = t("vision-table-extracting", "Extracting table…");
     body.innerHTML = '<div class="loading" role="status" aria-live="polite">' +
@@ -250,6 +251,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
       var layout = await response.json();
+      if (token !== state.token) return;
       var opened = window.GBVisionTableReview.open(layout, {
         digest: state.clientDigest || state.file.name,
         sourceName: state.file.name,
@@ -262,11 +264,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       }
       showTableReview();
     } catch (error) {
+      if (token !== state.token) return;
       window.GBVisionTableReview.renderFallback(body, state.lastData || {});
       if (title) title.textContent = t("vision-table-review-title", "Reviewed table");
       showToast(t("vision-table-unavailable", "Table extraction is unavailable."), "error");
     } finally {
-      if (extract) { extract.disabled = false; extract.hidden = false; }
+      if (extract) {
+        extract.disabled = false;
+        if (token === state.token) extract.hidden = false;
+      }
     }
   }
 
@@ -401,7 +407,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.lastData = null;
     state.failureMessage = "";
     state.clientDigest = "";
-    state.reviewId = null;
+    if (state.reviewId !== null) {
+      state.reviewId = null;
+      renderHistory();
+    }
     if (back) back.hidden = true;
     setPreview(file);
     if (resultsArea) resultsArea.style.display = "grid";
@@ -510,7 +519,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
     state.queueIndex = -1;
     state.queueRunning = true;
-    state.reviewId = null;
     processQueue(state.queueToken);
   }
 
@@ -545,47 +553,67 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   }
 
   async function loadHistory() {
-    var historyList = document.getElementById("historyList");
     if (!historyList) return;
+    var request = ++state.historyRequest;
+    state.historyStatus = "loading";
+    renderHistory();
     try {
       var response = await fetch(API_BASE + "/history");
       if (!response.ok) throw new Error("HTTP " + response.status);
       var data = await response.json();
+      if (request !== state.historyRequest) return;
       var items = Array.isArray(data) ? data : (data.items || data.data || []);
       state.reviewItems = Array.isArray(items) ? items : [];
-      if (state.reviewId && !state.reviewItems.some(function (item) {
-        return String(item.id) === String(state.reviewId);
-      })) {
-        state.reviewId = null;
-        var back = document.getElementById("btnBackToUpload");
-        if (back) back.hidden = true;
-      }
-      renderHistory();
+      state.historyStatus = "ready";
     } catch (error) {
-      historyList.innerHTML = '<div class="empty-state">' +
-        escapeHtml(t("vision-history-load-failed", "Could not load history")) + "</div>";
+      if (request !== state.historyRequest) return;
+      state.historyStatus = "failed";
     }
+    renderHistory();
   }
 
-  function renderHistory() {
-    var historyList = document.getElementById("historyList");
+  function renderHistory(resetScroll) {
     if (!historyList) return;
-    var previousScroll = historyList.scrollTop;
+    var active = document.activeElement;
+    var hadFocus = historyList.contains(active);
+    var focusedId = hadFocus ? active.getAttribute("data-review-id") : null;
+    var previousScroll = resetScroll ? 0 : historyList.scrollTop;
     var query = state.historyQuery.toLocaleLowerCase();
     var visible = state.reviewItems.filter(function (item) {
       if (!query) return true;
       var filename = item.parameters && item.parameters.filename;
       return String(filename || item.filename || item.name || "").toLocaleLowerCase().indexOf(query) !== -1;
     });
-    historyList.innerHTML = evidenceModule()
-      ? evidenceModule().renderHistory(visible, { selectedId: state.reviewId })
-      : "";
-    historyList.scrollTop = state.historyScrollTop || previousScroll;
-    if (state.historyFocusId) {
-      var focusRow = Array.prototype.slice.call(historyList.querySelectorAll("[data-review-id]")).filter(function (row) {
-        return String(row.getAttribute("data-review-id")) === String(state.historyFocusId);
-      })[0];
-      if (focusRow) focusRow.focus();
+    var message = "";
+    if (state.historyStatus === "failed") {
+      message = t("vision-history-load-failed", "Could not load history");
+    } else if (!visible.length && state.historyStatus === "loading") {
+      message = t("status-loading", "Loading");
+    } else if (!visible.length) {
+      message = query && state.reviewItems.length ? t("label-no-results", "No results found") :
+        t("vision-review-empty", "No analysis runs recorded yet.");
+    }
+    historyList.innerHTML = (message ? '<div class="empty-state" role="status" aria-live="polite">' +
+      escapeHtml(message) + "</div>" : "") + (visible.length && evidenceModule() ?
+      evidenceModule().renderHistory(visible, { selectedId: state.reviewId }) : "");
+    if (state.historyStatus === "failed") {
+      var retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "btn btn-sm";
+      retry.textContent = t("action-retry", "Retry");
+      retry.addEventListener("click", function () {
+        if (historySearch) historySearch.focus();
+        loadHistory();
+      });
+      historyList.firstElementChild.after(retry);
+    }
+    historyList.scrollTop = previousScroll;
+    if (hadFocus) {
+      var focusRow = Array.from(historyList.querySelectorAll("[data-review-id]")).find(function (row) {
+        return row.getAttribute("data-review-id") === focusedId;
+      });
+      var target = focusRow || historySearch;
+      if (target) target.focus({ preventScroll: Boolean(focusRow) });
     }
   }
 
@@ -596,29 +624,41 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (!item) return;
     // A history selection owns the evidence pane now. Invalidate any upload
     // response that is still reading or waiting on the server.
-    state.token += 1;
+    var token = ++state.token;
     state.queueToken += 1;
     state.queueRunning = false;
     var progressBar = document.getElementById("progressBar");
     if (progressBar) progressBar.classList.remove("active");
     state.reviewId = item.id;
-    state.historyFocusId = item.id;
-    var historyList = document.getElementById("historyList");
-    if (historyList) state.historyScrollTop = historyList.scrollTop;
     renderHistory();
     var resultsArea = document.getElementById("resultsArea");
     var resultsTitle = document.getElementById("resultsTitle");
     var back = document.getElementById("btnBackToUpload");
-    if (resultsArea) resultsArea.style.display = "grid";
+    if (resultsArea) {
+      resultsArea.style.display = "grid";
+      resultsArea.classList.remove("vision-mobile-source", "vision-mobile-grid");
+    }
+    var resultsBody = document.getElementById("resultsBody");
+    if (resultsBody) resultsBody.innerHTML = '<div class="loading" role="status" aria-live="polite">' +
+      escapeHtml(t("status-loading", "Loading")) + "</div>";
+    ["btnExtractTable", "btnBackToAnalysis"].forEach(function (id) {
+      var button = document.getElementById(id);
+      if (button) button.hidden = true;
+    });
+    var preview = previewNodes().preview;
+    if (preview) preview.hidden = true;
+    sourceFocus(null);
+    if (back) back.hidden = false;
     if (resultsTitle) {
       resultsTitle.textContent = tabLabel(item.kind) + " · " + t("vision-review-heading", "Review");
+      resultsTitle.tabIndex = -1;
+      resultsTitle.focus();
     }
-    if (back) back.hidden = false;
     try {
       var detailResponse = await fetch(API_BASE + "/history/" + encodeURIComponent(String(item.id)));
       if (detailResponse.ok) item = await detailResponse.json();
     } catch (error) { void error; }
-    if (String(state.reviewId) !== String(id)) return;
+    if (token !== state.token || state.reviewId === null) return;
     renderResults(item, { fromReview: true });
     setStoredPreview(item);
   }
@@ -631,7 +671,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (state.lastData) {
       var resultsTitle = document.getElementById("resultsTitle");
       if (resultsTitle) resultsTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
-      renderResults(state.lastData, resultOptions());
+      if (Array.isArray(state.lastData.barcodes)) renderBarcodeResults(state.lastData);
+      else renderResults(state.lastData, resultOptions());
       restorePreview();
       return;
     }
@@ -660,13 +701,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   var chooseImage = document.getElementById("btnChooseImage");
   var openFromDrive = document.getElementById("btnOpenFromDrive");
   if (uploadArea && fileInput) {
+    // The native actions provide the keyboard entry points for the drop zone.
+    uploadArea.removeAttribute("role");
+    uploadArea.removeAttribute("tabindex");
+    if (chooseImage) chooseImage.setAttribute("aria-describedby", "visionUploadHint");
     uploadArea.addEventListener("click", function (event) {
-      if (event.target.closest && event.target.closest("button")) return;
-      fileInput.click();
-    });
-    uploadArea.addEventListener("keydown", function (event) {
-      if (event.target !== uploadArea || (event.key !== "Enter" && event.key !== " ")) return;
-      event.preventDefault();
+      if (event.target === fileInput || (event.target.closest && event.target.closest("button"))) return;
       fileInput.click();
     });
     uploadArea.addEventListener("dragover", function (event) {
@@ -702,7 +742,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
   }
 
-  bootRoot.querySelectorAll(".tab").forEach(function (tab) {
+  var tabs = Array.from(bootRoot.querySelectorAll('[data-gb-app="vision"] [role="tab"]'));
+  var enabledTabs = tabs.filter(function (tab) { return TABS[tab.dataset.tab]; });
+  tabs.forEach(function (tab) {
+    tab.tabIndex = tab.dataset.tab === state.tab ? 0 : -1;
     if (!TABS[tab.dataset.tab]) {
       tab.setAttribute("aria-disabled", "true");
       tab.classList.add("disabled");
@@ -712,7 +755,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         showToast(t("vision-mode-unavailable", "This mode is not available yet; use Read text."), "error");
         return;
       }
-      bootRoot.querySelectorAll(".tab").forEach(function (other) {
+      tabs.forEach(function (other) {
+        other.tabIndex = other === tab ? 0 : -1;
         other.classList.remove("active");
         other.setAttribute("aria-selected", "false");
       });
@@ -720,6 +764,21 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       tab.setAttribute("aria-selected", "true");
       state.tab = tab.dataset.tab;
       if (state.status !== "idle") setStatus(state.status);
+    });
+    tab.addEventListener("keydown", function (event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || !enabledTabs.length) return;
+      var index = enabledTabs.indexOf(tab);
+      var next;
+      switch (event.key) {
+        case "ArrowLeft": next = (index - 1 + enabledTabs.length) % enabledTabs.length; break;
+        case "ArrowRight": next = (index + 1) % enabledTabs.length; break;
+        case "Home": next = 0; break;
+        case "End": next = enabledTabs.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      enabledTabs.forEach(function (mode, position) { mode.tabIndex = position === next ? 0 : -1; });
+      enabledTabs[next].focus();
     });
   });
 
@@ -732,21 +791,34 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     historyList.addEventListener("keydown", function (event) {
       if (event.key !== "Enter" && event.key !== " ") return;
       var row = event.target.closest && event.target.closest("[data-review-id]");
-      if (!row) return;
+      if (!row || event.target !== row) return;
       event.preventDefault();
-      selectReview(row.getAttribute("data-review-id"));
+      if (!event.repeat) selectReview(row.getAttribute("data-review-id"));
     });
   }
 
   var historySearch = document.getElementById("visionHistorySearch");
   if (historySearch) historySearch.addEventListener("input", function () {
     state.historyQuery = historySearch.value.trim();
-    state.historyScrollTop = 0;
-    renderHistory();
+    renderHistory(true);
   });
+  var startActions = uploadArea && uploadArea.querySelector(".vision-start-actions");
+  if (startActions && historySearch && historyList) {
+    var historyButton = document.createElement("button");
+    historyButton.type = "button";
+    historyButton.className = "btn";
+    historyButton.setAttribute("data-i18n", "vision-history-heading");
+    historyButton.setAttribute("aria-controls", historyList.id);
+    historyButton.textContent = t("vision-history-heading", "History");
+    historyButton.addEventListener("click", function () { historySearch.focus(); });
+    startActions.appendChild(historyButton);
+  }
 
   var backToUpload = document.getElementById("btnBackToUpload");
-  if (backToUpload) backToUpload.addEventListener("click", restoreCurrent);
+  if (backToUpload) backToUpload.addEventListener("click", function () {
+    restoreCurrent();
+    if (chooseImage) chooseImage.focus();
+  });
 
   var extractTableButton = document.getElementById("btnExtractTable");
   if (extractTableButton) extractTableButton.addEventListener("click", extractTable);
@@ -790,6 +862,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = null;
     if (fileInput) fileInput.value = "";
+    if (chooseImage) chooseImage.focus();
     if (window.__visionAssistant) {
       window.__visionAssistant.update({ context: tabLabel(state.tab) + " · " + statusLabel("idle") });
     }
