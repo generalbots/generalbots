@@ -41,6 +41,15 @@
     page.focus({ preventScroll: true });
   });
 
+  function sheetInset() {
+    try {
+      var open = app.querySelector(".gb-command-sheet:popover-open");
+      return open ? open.getBoundingClientRect().height : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   function revealCaret() {
     if (!page || document.activeElement !== page) return;
     var sel = window.getSelection && window.getSelection();
@@ -49,13 +58,21 @@
     var box = scroller.getBoundingClientRect();
     var keyboard = parseFloat(getComputedStyle(document.documentElement)
       .getPropertyValue("--gb-vv-bottom")) || 0;
-    var safeBottom = box.bottom - keyboard - 24;
+    var safeBottom = box.bottom - keyboard - sheetInset() - 24;
     if (node.bottom > safeBottom) {
       scroller.scrollTop += node.bottom - safeBottom;
     } else if (node.top < box.top + 8) {
       scroller.scrollTop -= box.top + 8 - node.top;
     }
   }
+
+  /* Opening or closing a command sheet changes the usable canvas band; bring
+     the caret back into the visible part once the sheet settles. */
+  app.addEventListener("toggle", function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains("gb-command-sheet")) {
+      setTimeout(revealCaret, 30);
+    }
+  }, true);
 
   var vv = window.visualViewport;
   if (vv) {

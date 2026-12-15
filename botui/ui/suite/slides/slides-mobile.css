@@ -11,10 +11,16 @@
 .gb-command-sheet .gb-command-sheet-title { display: none; }
 
 @container gb-office (max-width: 760px) or (max-height: 480px) {
+  .slides-main {
+    anchor-name: --slides-canvas;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
   .slides-toolbar {
     position: relative;
     overflow: visible;
-    anchor-name: --slides-toolbar;
   }
 
   /* One 44px identity row and one 44px formatting strip. The create summary
@@ -76,14 +82,17 @@
   .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
   .slides-deck-prompt-status:empty { display: none; }
 
-  /* Both sheets open from a real button in the toolbar. The popover is
-     anchored to the toolbar, so in a narrow pane it stays inside the pane
-     instead of covering the rest of the desktop. */
+  /* Both sheets open from a real 44px button in the toolbar and grow from the
+     bottom edge of the canvas, so they stay inside the pane and never cover the
+     identity row. The same button closes them (popovertarget toggles), and
+     Escape or a tap outside dismisses. */
   #slides-app .slides-toolbar .gb-command-sheet-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
     cursor: pointer;
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
@@ -99,15 +108,21 @@
     display: flex;
     position: fixed;
     inset: auto;
-    position-anchor: --slides-toolbar;
-    left: anchor(left);
-    top: calc(anchor(bottom) + 2px);
-    width: anchor-size(width);
+    /* Fallback for browsers without anchor positioning: a bottom sheet across
+       the viewport, still bounded and scrollable. */
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    position-anchor: --slides-canvas;
+    left: anchor(--slides-canvas left);
+    bottom: anchor(--slides-canvas bottom);
+    width: anchor-size(--slides-canvas width);
     z-index: var(--z-fixed);
     flex-direction: column;
     gap: 10px;
     box-sizing: border-box;
-    max-height: calc(var(--gb-usable-height, 100cqh) - 112px);
+    max-block-size: calc(var(--gb-usable-height, 85dvh) - 120px);
+    max-block-size: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 120px));
     overflow-y: auto;
     overscroll-behavior: contain;
     margin: 0;
@@ -115,9 +130,18 @@
     background: var(--id-surface-solid);
     color: var(--id-ink);
     border: 1px solid var(--id-line);
-    border-top: 0;
-    border-radius: 0 0 var(--id-radius-control, var(--id-radius-sm)) var(--id-radius-control, var(--id-radius-sm));
+    border-block-end: 0;
+    border-radius: var(--id-radius-control, var(--id-radius-sm)) var(--id-radius-control, var(--id-radius-sm)) 0 0;
     box-shadow: var(--id-shadow-float);
+  }
+  #slides-app .slides-toolbar .gb-command-sheet::backdrop {
+    background: color-mix(in srgb, var(--id-overlay) 70%, transparent);
+  }
+  /* No control may cover the caret: while a sheet is open the canvas reserves
+     its height at the scroll end, so a caret or object scrolled into view stops
+     above the sheet. */
+  #slides-app:has(.gb-command-sheet:popover-open) :is(.slides-content, .sl-canvas-scroll) {
+    scroll-padding-block-end: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 120px));
   }
   #slides-app .slides-toolbar .gb-command-sheet:popover-open > .gb-command-sheet-body {
     display: flex;

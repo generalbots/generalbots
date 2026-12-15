@@ -130,7 +130,17 @@
    Container sizing gives it the same compact toolbar instead of waiting for
    the viewport breakpoint to fire. */
 @container gb-office (max-width: 760px) or (max-height: 480px) {
-    .docs-main { position: relative; min-width: 0; }
+    /* #3748 — the compact sheets are bottom sheets anchored to the canvas box:
+       inside a 540x600 split pane they follow the pane instead of the viewport,
+       and they never float over the identity row. */
+    .docs-main {
+        position: relative;
+        min-width: 0;
+        min-block-size: 0;
+        min-inline-size: 0;
+        flex: 1 1 auto;
+        anchor-name: --docs-canvas;
+    }
     .docs-content { min-width: 0; overflow-x: hidden; }
     .docs-sidebar {
         position: absolute !important;
@@ -167,7 +177,6 @@
         min-height: 44px;
         padding: 4px 8px;
         row-gap: 0;
-        anchor-name: --docs-format-row;
     }
     #docs-app .docs-toolbar .toolbar-format {
         display: flex;
@@ -218,6 +227,8 @@
         align-items: center;
         justify-content: center;
         box-sizing: border-box;
+        min-width: 44px;
+        min-height: 44px;
         cursor: pointer;
         border: 1px solid var(--id-line);
         border-radius: var(--id-radius-sm);
@@ -229,19 +240,29 @@
         outline: none;
     }
     #docs-app .docs-toolbar .gb-command-sheet { display: none; }
+    /* The same 44px toggle shows and hides the sheet (popovertarget toggles by
+       default); Escape and a tap outside close it too. The sheet grows from the
+       bottom edge of the canvas, so the identity row and the caret band above
+       it stay visible. */
     #docs-app .docs-toolbar .gb-command-sheet:popover-open {
         display: flex;
         position: fixed;
         inset: auto;
-        position-anchor: --docs-format-row;
-        left: anchor(left);
-        top: calc(anchor(bottom) + 2px);
-        width: anchor-size(width);
+        /* Fallback for browsers without anchor positioning: a bottom sheet
+           across the viewport, still bounded and scrollable. */
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        position-anchor: --docs-canvas;
+        left: anchor(--docs-canvas left);
+        bottom: anchor(--docs-canvas bottom);
+        width: anchor-size(--docs-canvas width);
         z-index: var(--z-fixed);
         flex-direction: column;
         gap: 10px;
         box-sizing: border-box;
-        max-height: calc(var(--gb-usable-height, 100cqh) - 140px);
+        max-block-size: calc(var(--gb-usable-height, 85dvh) - 132px);
+        max-block-size: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 132px));
         overflow-y: auto;
         overscroll-behavior: contain;
         margin: 0;
@@ -249,9 +270,18 @@
         background: var(--id-surface-solid);
         color: var(--id-ink);
         border: 1px solid var(--id-line);
-        border-top: 0;
-        border-radius: 0 0 var(--id-radius-control, var(--id-radius-sm)) var(--id-radius-control, var(--id-radius-sm));
+        border-block-end: 0;
+        border-radius: var(--id-radius-control, var(--id-radius-sm)) var(--id-radius-control, var(--id-radius-sm)) 0 0;
         box-shadow: var(--id-shadow-float);
+    }
+    #docs-app .docs-toolbar .gb-command-sheet::backdrop {
+        background: color-mix(in srgb, var(--id-overlay) 70%, transparent);
+    }
+    /* No control may cover the caret: while a sheet is open the canvas reserves
+       its height at the scroll end, so a caret or selection scrolled into view
+       always stops above the sheet and the status bar. */
+    #docs-app:has(.gb-command-sheet:popover-open) .docs-content {
+        scroll-padding-block-end: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 132px));
     }
     #docs-app .docs-toolbar .gb-command-sheet:popover-open > .gb-command-sheet-body {
         display: flex;
