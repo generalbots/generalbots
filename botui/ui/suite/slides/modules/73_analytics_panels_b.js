@@ -16,16 +16,16 @@
       ["choice", "slides-analytics-polls-type-choice", "Multiple choice"],
       ["rating", "slides-analytics-polls-type-rating", "Rating"]
     ], "choice");
-    var options = A.field("slides-analytics-polls-options", "Options (one per line)", "",
+    var options = A.textarea("slides-analytics-polls-options", "Options (one per line)",
       "slides-analytics-polls-options-placeholder", "Option A, Option B, Option C");
     form.appendChild(question);
     form.appendChild(type);
     form.appendChild(options);
     form.appendChild(A.button("slides-analytics-polls-create-action", "Create draft", function () {
       var created = A.polls.create(state, {
-        question: question.control.value,
-        type: type.control.value,
-        options: options.control.value
+        question: question.controlNode.value,
+        type: type.controlNode.value,
+        options: options.controlNode.value
       });
       if (!created) {
         api.setStatus("slides-analytics-polls-invalid", "Add at least two options.");
@@ -177,25 +177,22 @@
   panels.export = function (api, state) {
     api.body.appendChild(A.localNote());
     var section = A.section("slides-analytics-export-title", "Export and retention");
-    var toggle = A.el("label", "sa-check", "slides-analytics-export-anonymise",
-      "Strip personal data (anonymise)");
-    var checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = !!(state.options && state.options.anonymise);
-    checkbox.addEventListener("change", function () {
-      state.options.anonymise = !!checkbox.checked;
-      A.save(state);
-      api.setStatus("slides-analytics-status-saved", "Saved locally");
-    });
-    toggle.appendChild(checkbox);
-    toggle.control = checkbox;
+    var toggle = A.checkbox("slides-analytics-export-anonymise",
+      "Strip personal data (anonymise)", !!(state.options && state.options.anonymise),
+      function () {
+        state.options.anonymise = !!toggle.controlNode.checked;
+        A.save(state);
+        api.setStatus("slides-analytics-status-saved", "Saved locally");
+      });
     section.appendChild(toggle);
     var retention = A.field("slides-analytics-export-retention", "Retention (days)",
       A.num(state.options && state.options.retentionDays, 90));
-    retention.control.type = "number";
+    retention.controlNode.type = "number";
+    retention.controlNode.min = "1";
+    retention.controlNode.step = "1";
     section.appendChild(retention);
     section.appendChild(A.button("slides-analytics-export-apply", "Apply retention", function () {
-      state.options.retentionDays = A.num(retention.control.value, 90);
+      state.options.retentionDays = A.num(retention.controlNode.value, 90);
       var removed = A.prune(state, Date.now());
       A.save(state);
       api.setStatus("slides-analytics-export-applied", "Old events removed", { n: removed });

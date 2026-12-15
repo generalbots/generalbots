@@ -35,12 +35,14 @@
 .sa-btn-primary{background:var(--id-accent);border-color:var(--id-accent);color: var(--id-on-accent);}
 .sa-btn-primary:hover{background:var(--id-accent-hover);}
 .sa-btn-menu{width:100%;text-align:left;padding:10px 14px;}
-.sa-field{display:flex;flex-direction:column;gap:4px;color:var(--id-muted);font-size:var(--id-text-sm);}
+.sa-field{display:grid;gap:6px;min-width:0;color:var(--id-muted);font-size:var(--id-text-sm);}
 .sa-field input,.sa-field select,.sa-field textarea{background:var(--id-surface-solid);border:1px solid var(--id-line);
-  border-radius: var(--id-radius-sm);color:var(--id-ink);padding:7px 9px;font-size:var(--id-text-sm);min-width:160px;}
-.sa-field textarea{min-height:72px;resize:vertical;}
-.sa-check{display:flex;align-items:center;gap:8px;color:var(--id-muted);font-size:var(--id-text-sm);}
-.sa-check input{accent-color:var(--id-accent-text);}
+  border-radius: var(--id-radius-sm);color:var(--id-ink);padding:7px 9px;font-size:var(--id-text-sm);
+  min-height:44px;min-width:0;max-width:100%;box-sizing:border-box;}
+.sa-field-label{color:var(--id-muted);}
+.sa-field textarea{min-height:88px;resize:vertical;}
+.sa-check{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--id-muted);font-size:var(--id-text-sm);}
+.sa-check input{width:20px;height:20px;accent-color:var(--id-accent-text);}
 .sa-poll{display:flex;flex-direction:column;gap:6px;padding:10px 12px;
   background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);}
 .sa-poll-question{color:var(--id-ink);font-weight:600;}
