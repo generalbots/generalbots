@@ -237,6 +237,13 @@ function editTask(taskId) {
       }
       // #3211 — person picker, not a raw UUID field.
       setAssigneePicker("task-edit-assignee", task.assignee_id || "");
+      // #4111 — the revision guards the save: a task changed elsewhere must not
+      // be overwritten without confirmation. The estimate feeds the preview.
+      TasksState.editingTaskRevision = task.updated_at || "";
+      if (window.GBTasksCapacityView) {
+        window.GBTasksCapacityView.setEstimate("task-edit-assignee", task.estimated_hours == null ? null : task.estimated_hours);
+        window.GBTasksCapacityView.refresh("task-edit-assignee");
+      }
       document.getElementById("task-edit-parent").value = task.parent_id || "";
 
       const done = isDoneStatus(task.status);
@@ -258,57 +265,9 @@ function editTask(taskId) {
 function closeTaskEditor() {
   const modal = document.getElementById("task-edit-modal");
   if (modal) modal.style.display = "none";
+  const conflict = document.getElementById("task-edit-conflict");
+  if (conflict) conflict.remove();
   TasksState.editingTaskId = null;
-}
-
-function saveTaskEdit() {
-  const taskId = TasksState.editingTaskId || document.getElementById("task-edit-id").value;
-  if (!taskId) return;
-
-  const title = document.getElementById("task-edit-title").value.trim();
-  const description = document.getElementById("task-edit-description").value.trim();
-  const priorityIdx = document.getElementById("task-edit-priority").value;
-  // #3211 — `tasks.priority` is a text column ("low".."urgent"); the old code
-  // posted the index as a number, which the API rejects, so no edit ever saved.
-  const priorityValues = ["low", "medium", "high", "urgent"];
-  const dueField = document.getElementById("task-edit-due");
-  const allDayField = document.getElementById("task-edit-all-day");
-  const due = dueField ? dueField.value : "";
-  const dueKind = allDayField && allDayField.checked ? "date" : "instant";
-  const assignee = document.getElementById("task-edit-assignee").value.trim();
-  const parent = document.getElementById("task-edit-parent").value.trim();
-
-  const payload = {
-    title: title || undefined,
-    description: description ? description : null,
-    priority: priorityIdx === "" ? null : priorityValues[parseInt(priorityIdx, 10)] || null,
-    assignee_id: assignee ? assignee : null,
-    due_date: due ? serializeDueInput(due, dueKind) : null,
-    parent_id: parent ? parent : null,
-  };
-
-  fetch(`/api/tasks/${taskId}`, {
-    method: "PATCH",
-    headers: authHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify(payload),
-  })
-    .then((response) => response.json())
-    .then((result) => {
-      if (result.error) {
-        showToast("Failed to save task: " + result.error, "error");
-        return;
-      }
-      showToast("Task saved", "success");
-      closeTaskEditor();
-      htmx.trigger(document.body, "taskCreated");
-      if (TasksState.selectedTaskId === taskId) {
-        loadTaskDetails(taskId);
-      }
-    })
-    .catch((error) => {
-      showToast("Failed to save task", "error");
-      console.error("[TASK] saveTaskEdit error:", error);
-    });
 }
 
 function completeTaskFromEditor() {

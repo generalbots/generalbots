@@ -1,0 +1,150 @@
+/* #4111 — weekly capacity preview in the task assignee picker.
+   Tokens only; no ad-hoc colors, fonts, radii or shadows. */
+.task-capacity-estimate-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--id-space-2);
+  min-width: 0;
+}
+
+.task-capacity-estimate-group > label {
+  flex: 1 1 100%;
+}
+
+.task-capacity-estimate-group input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.task-capacity-span {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task-capacity-panel {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin-top: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+  line-height: 1.45;
+}
+
+.task-capacity-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-1);
+}
+
+.task-capacity-title {
+  font-weight: 600;
+  color: var(--id-text);
+}
+
+.task-capacity-range {
+  color: var(--id-muted);
+}
+
+.task-capacity-metrics {
+  font-weight: 600;
+}
+
+.task-capacity-projected {
+  margin-top: var(--id-space-1);
+  color: var(--id-accent-text);
+}
+
+.task-capacity-unknown,
+.task-capacity-blocked,
+.task-capacity-note {
+  margin-top: var(--id-space-1);
+  color: var(--id-muted);
+}
+
+.task-capacity-error {
+  margin-top: var(--id-space-1);
+  color: var(--id-danger-text);
+}
+
+.task-capacity-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  margin-top: var(--id-space-2);
+}
+
+.task-capacity-candidates-title {
+  color: var(--id-muted);
+}
+
+.task-capacity-candidate {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-height: 44px;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.task-capacity-candidate:hover {
+  border-color: var(--id-accent);
+}
+
+.task-capacity-candidate:focus-visible {
+  box-shadow: var(--id-focus);
+}
+
+.task-capacity-candidate-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-capacity-candidate-values {
+  color: var(--id-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 550px) {
+  .task-capacity-panel {
+    padding: var(--id-space-2);
+  }
+
+  .task-capacity-candidate {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 390px) {
+  .task-capacity-panel {
+    padding: var(--id-space-2);
+  }
+
+  .task-capacity-estimate-group {
+    align-items: stretch;
+  }
+
+  .task-capacity-span {
+    flex: 1 1 100%;
+  }
+}

@@ -841,6 +841,7 @@ calendar-room-unavailable = 会議室の空き状況を確認できませんで�
 calendar-room-alt-room = 同じ時間の{room}
 calendar-room-alt-time = {time}の{room}
 calendar-room-candidate = {room}の候補時間です。予約するには確認してください。
+calendar-room-alternatives = 最も近い代替案
 calendar-room-list-unavailable = 会議室一覧を読み込めませんでした。時間は参加者の確認を続けます。
 calendar-room-none = この期間に利用できる代替の会議室はありません。
 calendar-conflict-preview = {count} 件の予定と重複: {titles}

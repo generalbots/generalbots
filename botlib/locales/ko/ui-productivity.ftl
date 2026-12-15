@@ -847,6 +847,7 @@ calendar-room-unavailable = 회의실 가용성을 확인할 수 없습니다. �
 calendar-room-alt-room = 같은 시간의 {room}
 calendar-room-alt-time = {time}의 {room}
 calendar-room-candidate = {room}의 후보 시간입니다. 예약하려면 확인하세요.
+calendar-room-alternatives = 가장 가까운 대안
 calendar-room-list-unavailable = 회의실 목록을 불러올 수 없습니다. 시간은 계속 참석자를 확인합니다.
 calendar-room-none = 이 기간에 사용할 수 있는 대체 회의실이 없습니다.
 calendar-conflict-preview = {count}개 일정과 겹침: {titles}

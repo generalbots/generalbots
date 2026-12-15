@@ -851,6 +851,7 @@ calendar-room-unavailable = Impossibile verificare la stanza. La bozza è stata 
 calendar-room-alt-room = {room} alla stessa ora
 calendar-room-alt-time = {room} alle {time}
 calendar-room-candidate = Orario candidato con {room}. Conferma per prenotare.
+calendar-room-alternatives = Alternative più vicine
 calendar-room-list-unavailable = Impossibile caricare le stanze. Gli orari verificano comunque i partecipanti.
 calendar-room-none = Nessuna stanza alternativa fattibile in questo periodo.
 calendar-conflict-preview = Conflitto con {count} evento/i: {titles}

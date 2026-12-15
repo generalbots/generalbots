@@ -32,6 +32,27 @@ current bot database and the shared resources the caller can see.
 (urgent, high, medium or low), and supports subtasks. A task can be marked
 complete or incomplete and deleted after confirmation.
 
+The assignee picker previews the remaining week before anything is saved.
+Capacity is the person's working hours minus approved leave; known remaining
+effort (estimated hours minus actual hours) counts as committed, blocked work is
+called out with its policy, and tasks without an estimate are listed separately
+instead of being counted as free time. A proposed estimate can be previewed across
+this week and the next. Switching candidates only refreshes the preview — it
+never assigns — and an edit confirms against the revision the editor opened with,
+keeping the draft in place on a conflict (`tasks-assignees-capacity.js`,
+`tasks-assignees-capacity-view.js`, `tasks-edit-save.js`).
+
+**Repeat** turns the task into a manual series without starting an automated
+run. Choose Daily, Weekly or Monthly, a start date, a wall-clock time and a
+named time zone, then an ending rule: never, on a date, or after a number of
+occurrences. The form previews the next three dates, states the rule before
+saving, and lets each preview row be skipped or moved. Monthly series skip a
+month that does not contain the selected day; a time skipped by a daylight-saving
+change moves to the next valid time, and a repeated time uses its first
+occurrence. Every materialized occurrence is an ordinary task with its own
+progress, owner and discussion, and creation is keyed by the series and the
+original slot so a retry does not add a duplicate to the assigned queue.
+
 The quick input accepts natural language — for example "remind me to call John
 tomorrow" — and the server classifies it into an intent type. `TODO` creates a
 task; `APP_CREATE` starts the agent run and shows its progress; `MONITOR`,
@@ -59,6 +80,24 @@ refused as stale reloads the current step, and a second retry cannot start while
 one is running. The selected task and step are stored, so a refresh returns to
 the same step. **What is blocking this step?** opens Chat with a removable
 context referencing only the task and step (`tasks/tasks-step-timeline.js`).
+
+An occurrence from a manual series shows its readable **Repeats** rule in the
+editor. Saving applies to this occurrence only, or to this and the following
+occurrences; **Cancel future occurrences** removes the remaining non-completed
+ones. Completed occurrences are excluded from a following edit, so their
+original owner, discussion and dates stay intact.
+
+The same inspector edits the inter-task prerequisite graph. **Blocked by
+(upstream)** lists the tasks this task waits for and **Blocks (downstream)**
+lists the tasks that wait for it. A searchable picker finds a candidate by
+title or task ID and previews the link before it is added. A self-link, a
+duplicate or a link that would close a path is refused, and a cycle is shown in
+reading order (for example `Design → Review → Build → Design`) with a shortcut
+to the offending dependency. Editing keeps going while you inspect that task,
+and a failed save leaves the draft in place. The server re-reads the latest
+graph inside the same transaction before writing, so two simultaneous edits
+cannot together form a cycle. Manual links change readiness only; they never
+start an automation retry (`tasks/tasks-dependencies.js`).
 
 A goal-linked task also opens the goal picker, and a task can carry links to
 other resources through the shared links surface.

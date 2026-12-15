@@ -43,6 +43,7 @@ pub struct NewTask {
     pub due_date: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
     pub parent_id: Option<Uuid>,
+    pub estimated_hours: Option<f64>,
 }
 
 #[derive(Debug, Clone, Queryable, Insertable, Serialize, Deserialize)]
@@ -99,6 +100,9 @@ pub struct CreateTaskRequest {
     pub assignee_id: Option<Uuid>,
     pub schedule: Option<String>,
     pub enabled: Option<bool>,
+    /// Manually estimated human effort in hours (#4111). `None` means the
+    /// estimator could not size the task; capacity previews call that unknown.
+    pub estimated_hours: Option<f64>,
 }
 
 /// Partial update payload for a task (issue #877).
@@ -119,6 +123,8 @@ pub struct UpdateTaskRequest {
     pub assignee_id: Option<Option<Uuid>>,
     pub due_date: Option<Option<DateTime<Utc>>>,
     pub parent_id: Option<Option<Uuid>>,
+    /// `None` leaves the estimate unchanged; `Some(value)` replaces it (#4111).
+    pub estimated_hours: Option<Option<f64>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
