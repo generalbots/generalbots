@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Sticky Notes</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/notes/notes.css?v=2" />
+<link rel="stylesheet" href="/suite/notes/notes.css?v=3" />
 </head>
 <body>
     <div class="gb-notes" id="gb-notes">
@@ -15,6 +15,7 @@
             <button class="notes-arrange" id="notesHideBoard" type="button" aria-pressed="false" data-i18n="notes-hide-board">Hide board</button>
             <button class="notes-undo" id="notesUndo" type="button" data-i18n="action-undo" hidden>Undo</button>
             <span class="notes-count" id="notesCount" role="status" aria-live="polite" aria-atomic="true">0 notes</span>
+            <span class="notes-add-status" id="notesAddStatus" role="status" aria-live="polite" aria-atomic="true"></span>
             <span class="notes-undo-status" id="notesUndoStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
         </div>
         <p class="notes-hidden-note" id="notesHiddenNote" role="status" aria-live="polite" hidden></p>
@@ -28,7 +29,8 @@
     <script src="/suite/notes/modules/16_placement.js?v=1"></script>
     <script src="/suite/notes/modules/10_view.js?v=1"></script>
     <script src="/suite/notes/modules/12_actions.js?v=1"></script>
-    <script src="/suite/notes/modules/15_status.js?v=1"></script>
+    <script src="/suite/notes/modules/15_status.js?v=2"></script>
+    <script src="/suite/notes/modules/17_pending.js?v=1"></script>
     <script src="/suite/notes/modules/20_arrange.js?v=3"></script>
     <script src="/suite/notes/modules/30_recover.js?v=1"></script>
     <script src="/suite/notes/modules/13_delta.js?v=5"></script>

@@ -30,6 +30,26 @@
     return node;
   }
 
+  // Immediate, durable Add feedback: the toolbar region is part of the app
+  // markup, so a re-injected window announces into its own visible element.
+  function announceAdd(text) {
+    var node = document.getElementById("notesAddStatus");
+    if (!node) return;
+    node.textContent = text;
+  }
+
+  function adding() {
+    announceAdd(t("notes-adding", "Adding note…"));
+  }
+
+  function added(count) {
+    announceAdd(t("notes-added-count", "Note added. Notes on the board: {count}.", { count: count }));
+  }
+
+  function addFailed() {
+    announceAdd(t("notes-add-failed", "Could not add the note. Check your connection and try again."));
+  }
+
   function update(failures, retry) {
     var node = host();
     if (!node) return;
@@ -59,5 +79,10 @@
     node.appendChild(button);
   }
 
-  window.GBNotesStatus = { update: update };
+  window.GBNotesStatus = {
+    update: update,
+    adding: adding,
+    added: added,
+    addFailed: addFailed,
+  };
 })();

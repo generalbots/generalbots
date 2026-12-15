@@ -1,7 +1,14 @@
 "use strict";
 
 (function () {
-  if (window.GBNotes) return;
+  // The desktop injects an app fragment again whenever the window is reopened.
+  // The store survives, but the new toolbar is a fresh DOM: it still needs the
+  // Add binding, a render and the status strip (#4134).
+  if (window.GBNotes) {
+    if (typeof window.GBNotes.attach === "function") window.GBNotes.attach();
+    if (typeof window.GBNotes.sync === "function") window.GBNotes.sync();
+    return;
+  }
 
   const KEY = "gb-sticky-notes";
   const COLORS = ["#fef3c7", "#fde68a", "#d9f99d", "#a7f3d0", "#bfdbfe", "#fbcfe8"];
@@ -16,6 +23,8 @@
   const failedPatches = {};
   const textBases = {};
   const textTimers = {};
+  let addInFlight = false;
+  let visibilityBound = false;
 
   function recordUndo(entry) {
     if (window.GBNotesRecover) window.GBNotesRecover.record(entry);
@@ -71,6 +80,17 @@
     return note && note.id ? String(note.id) : String(note.ts);
   }
 
+  function announceAdd(kind, count) {
+    const status = window.GBNotesStatus;
+    if (!status) return;
+    if (kind === "adding" && status.adding) status.adding();
+    else if (kind === "added" && status.added) status.added(count);
+    else if (kind === "failed" && status.addFailed) status.addFailed();
+  }
+
+  // Notes created before the server list arrived stay marked `pending` in local
+  // storage (modules/17_pending.js): a successful sync shows them immediately
+  // and posts them once, so a quick Add is never dropped (#4134).
   function syncFromServer() {
     return api("/api/notes")
       .then(function (data) {
@@ -80,9 +100,29 @@
           if (failedPatches[key] === undefined) return note;
           return Object.assign({}, note, { text: failedPatches[key] });
         });
+        if (window.GBNotesPending) window.GBNotesPending.merge(serverNotes);
         serverMode = true;
         render();
         updateStatus();
+        if (window.GBNotesPending) {
+          window.GBNotesPending.flush(api, function (created, note) {
+            const temp = indexOfKey(serverNotes, "pending-" + note.ts);
+            if (temp !== -1) serverNotes.splice(temp, 1);
+            serverNotes.unshift({
+              id: created.id,
+              ts: created.ts,
+              text: note.text,
+              color: note.color,
+              role: "owner",
+              mine: true,
+              x: note.x,
+              y: note.y,
+            });
+            render();
+          }, function (err) {
+            window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: pending note not synced: " + err) : null;
+          });
+        }
       })
       .catch(function (err) {
         serverMode = false;
@@ -109,6 +149,7 @@
   // a separate field, so a sentence that mentions blue/red/amber keeps every
   // word. Only the command parser interprets an explicit style instruction.
   function add(text, color) {
+    if (addInFlight) return null;
     const clean = typeof text === "string" ? text : "";
     const chosen = colorValue(color);
     const pick = chosen || COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -116,10 +157,13 @@
     if (serverMode) {
       const payload = { text: clean, color: pick };
       if (slot) { payload.x = slot.x; payload.y = slot.y; }
+      addInFlight = true;
+      announceAdd("adding");
       api("/api/notes", {
         method: "POST",
         body: JSON.stringify(payload),
       }).then(function (created) {
+        addInFlight = false;
         serverNotes.unshift({
           id: created.id,
           ts: created.ts,
@@ -132,7 +176,10 @@
         });
         focusWhenRendered(created.id);
         render();
+        announceAdd("added", list().length);
       }).catch(function (err) {
+        addInFlight = false;
+        announceAdd("failed");
         window.gbLogError ? gbLogError(err, "add") : console.error("add", err);
       });
       return null;
@@ -140,7 +187,7 @@
     const local = readLocal();
     const newest = local.reduce(function (max, n) { return Math.max(max, Number(n.ts) || 0); }, 0);
     const ts = Math.max(Date.now(), newest + 1);
-    const note = { text: clean, color: pick, ts: ts };
+    const note = { text: clean, color: pick, ts: ts, pending: true };
     if (slot) {
       note.x = slot.x;
       note.y = slot.y;
@@ -149,6 +196,7 @@
     writeLocal(local);
     focusWhenRendered(ts);
     render();
+    announceAdd("added", local.length);
     return ts;
   }
 
@@ -345,15 +393,28 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  function boot() {
+  function bindAdd() {
     const addBtn = document.getElementById("notesAdd");
-    if (addBtn) addBtn.addEventListener("click", add);
+    if (!addBtn || addBtn.__gbNotesAddBound) return;
+    addBtn.__gbNotesAddBound = true;
+    addBtn.addEventListener("click", add);
+  }
+
+  // Idempotent: a re-injected window keeps the store but gets new elements.
+  function attach() {
+    bindAdd();
     render();
     updateStatus();
-    syncFromServer();
+    if (visibilityBound) return;
+    visibilityBound = true;
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) syncFromServer();
     });
+  }
+
+  function boot() {
+    attach();
+    syncFromServer();
   }
 
   window.GBNotesCore = {
@@ -367,6 +428,7 @@
     add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
     move: move, restore: restore, textChanged: textChanged, flushText: flushText,
     recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
+    attach: attach,
   };
 
   if (document.readyState === "loading") {
