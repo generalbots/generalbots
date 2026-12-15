@@ -115,6 +115,24 @@ function boot(options) {
   const calls = [];
   const statusCalls = [];
   let pageCountCalls = 0;
+  let caretOffset = 0;
+
+  /* #3724 changed the no-beforeinput fallback to read the text *before* the
+   * caret: a real insertion leaves the caret after the typed run. mini_dom has
+   * no selection, so model that caret explicitly instead of reporting an empty
+   * selection (which would look like an insertion at position 0). */
+  function caretRange() {
+    return {
+      startContainer: article,
+      startOffset: caretOffset,
+      endContainer: article,
+      endOffset: caretOffset,
+      cloneRange() { return caretRange(); },
+      selectNodeContents() { return this; },
+      setEnd() { return this; },
+      toString() { return (article.textContent || "").slice(0, caretOffset); }
+    };
+  }
 
   const collab = {
     connected: options.connected !== false,
@@ -133,7 +151,7 @@ function boot(options) {
     document,
     Event: FakeEvent,
     GBCollab: collab,
-    getSelection() { return { rangeCount: 0 }; },
+    getSelection() { return { rangeCount: 1, getRangeAt() { return caretRange(); } }; },
     fetch(url, init) {
       let body = null;
       try { body = JSON.parse(init.body); } catch (error) { body = null; }
@@ -178,6 +196,7 @@ function boot(options) {
     calls,
     statusCalls,
     pageCountCalls: () => pageCountCalls,
+    setCaret: (offset) => { caretOffset = Math.max(0, offset | 0); },
     translate: (lang) => sandbox.GBDocsTranslate(lang)
   };
 }
@@ -274,9 +293,14 @@ test("ordinary input after translation still uses the caret-length fallback", ()
   return run.translate("English").then(() => {
     equal(run.edits.length, 1, "translation emits one edit");
     run.article.innerHTML = "<p>Price 42 extra</p>";
+    // A real insertion leaves the caret after the typed run; #3724 derives the
+    // inserted text backward from that caret and the length delta.
+    run.setCaret(run.article.textContent.length);
     run.article.dispatchEvent(new FakeEvent("input", { bubbles: true }));
     equal(run.edits.length, 2, "ordinary input must still emit its own edit");
     equal(run.edits[1].removeLength, 0, "ordinary input must not reuse the translation replacement");
+    equal(run.edits[1].position, "Price 42".length, "the fallback must anchor the insertion after the translated body");
+    equal(run.edits[1].content, " extra", "the fallback must carry the typed run");
   });
 });
 
