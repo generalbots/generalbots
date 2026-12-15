@@ -110,6 +110,10 @@ tax-mode-label = Modalität
 minutes-title = Sitzungsprotokolle
 
 # semantic i18n key (#2542)
+minutes-action-schedule = Besprechung planen
+minutes-action-new = Neue Aufgabe
+minutes-action-attendance = Anwesenheit erfassen
+minutes-action-create-document = Protokoll erstellen
 minutes-action-signature = Unterschrift
 
 # semantic i18n key (#2542)

@@ -110,6 +110,10 @@ tax-mode-label = 운송 방식
 minutes-title = 회의록
 
 # semantic i18n key (#2542)
+minutes-action-schedule = 회의 예약
+minutes-action-new = 새 조치
+minutes-action-attendance = 출석 기록
+minutes-action-create-document = 회의록 작성
 minutes-action-signature = 서명
 
 # semantic i18n key (#2542)

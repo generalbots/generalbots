@@ -110,6 +110,10 @@ tax-mode-label = 运输方式
 minutes-title = 会议纪要
 
 # semantic i18n key (#2542)
+minutes-action-schedule = 安排会议
+minutes-action-new = 新建行动项
+minutes-action-attendance = 记录出勤
+minutes-action-create-document = 创建会议纪要
 minutes-action-signature = 签名
 
 # semantic i18n key (#2542)

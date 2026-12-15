@@ -110,6 +110,10 @@ tax-mode-label = Mode
 minutes-title = Meeting Minutes
 
 # semantic i18n key (#2542)
+minutes-action-schedule = Schedule meeting
+minutes-action-new = New action
+minutes-action-attendance = Record attendance
+minutes-action-create-document = Create minutes
 minutes-action-signature = Signature
 
 # semantic i18n key (#2542)

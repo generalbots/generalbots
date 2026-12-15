@@ -110,6 +110,10 @@ tax-mode-label = Modalità
 minutes-title = Processo verbale della riunione
 
 # semantic i18n key (#2542)
+minutes-action-schedule = Pianifica riunione
+minutes-action-new = Nuova azione
+minutes-action-attendance = Registra presenza
+minutes-action-create-document = Crea verbale
 minutes-action-signature = Firma
 
 # semantic i18n key (#2542)

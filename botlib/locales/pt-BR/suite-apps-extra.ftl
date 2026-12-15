@@ -110,6 +110,10 @@ tax-mode-label = Modalidade
 minutes-title = Atas de reunião
 
 # semantic i18n key (#2542)
+minutes-action-schedule = Agendar reunião
+minutes-action-new = Nova ação
+minutes-action-attendance = Registrar presença
+minutes-action-create-document = Criar ata
 minutes-action-signature = Assinatura
 
 # semantic i18n key (#2542)

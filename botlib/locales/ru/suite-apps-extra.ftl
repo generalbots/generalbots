@@ -110,6 +110,10 @@ tax-mode-label = Режим
 minutes-title = Протоколы заседаний
 
 # semantic i18n key (#2542)
+minutes-action-schedule = Запланировать встречу
+minutes-action-new = Новое действие
+minutes-action-attendance = Записать присутствующих
+minutes-action-create-document = Создать протокол
 minutes-action-signature = Подписание
 
 # semantic i18n key (#2542)

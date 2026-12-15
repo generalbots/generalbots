@@ -110,6 +110,10 @@ tax-mode-label = Modalité
 minutes-title = Comptes rendus de réunion
 
 # semantic i18n key (#2542)
+minutes-action-schedule = Planifier une réunion
+minutes-action-new = Nouvelle action
+minutes-action-attendance = Enregistrer les présences
+minutes-action-create-document = Créer un compte rendu
 minutes-action-signature = Signature
 
 # semantic i18n key (#2542)
