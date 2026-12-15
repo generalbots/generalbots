@@ -14,6 +14,9 @@
     state = window.__gbSlidesCloseState = {
       pending: 0,
       failures: 0,
+      // #4140 — the last save did not name a durable object (local-only deck).
+      notPersisted: false,
+      lastSaveBody: null,
       quiesce: Promise.resolve(),
       titleDirty: false,
       fetchTracked: false,
@@ -23,6 +26,8 @@
       title: null
     };
   }
+  if (typeof state.notPersisted !== "boolean") state.notPersisted = false;
+  if (state.lastSaveBody === undefined) state.lastSaveBody = null;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -48,9 +53,90 @@
     return state.title;
   }
 
+  function requestUrl(input) {
+    return typeof input === "string" ? input : (input && input.url) || "";
+  }
+
+  function isSaveRequest(url) {
+    return /\/api\/slides\/save(?:[/?]|$)/.test(String(url || ""));
+  }
+
+  function statusRegion() {
+    var app = root();
+    if (!app || typeof app.querySelector !== "function") return null;
+    return app.querySelector("#saveStatus") || app.querySelector("#slides-tools-status");
+  }
+
+  /* #4140 — a save is durable only when the server names the object it wrote.
+   * A `success: true` model-only receipt without a target used to be rendered
+   * as "Saved" while the deck stayed local; it is a refusal here. `not_written`
+   * still means the deck model was stored (the Drive copy failed), so it is
+   * durable for closing and the shared notice carries the degraded warning. */
+  function isDurableSave(body) {
+    if (!body || body.success === false || body.ok === false) return false;
+    if (body.durable === true || body.server_id || body.serverId) return true;
+    if (body.fidelity === "not_written") return true;
+    var target = body.target || body.save_target;
+    if (target && (target.path || target.bucket)) return true;
+    var writeBack = body.write_back;
+    return !!(writeBack && writeBack.state === "ok" && (writeBack.path || writeBack.bucket));
+  }
+
+  function bodyFromXhr(xhr) {
+    try {
+      return xhr && xhr.responseText ? JSON.parse(xhr.responseText) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearSaveStatus() {
+    var host = statusRegion();
+    if (!host) return;
+    host.textContent = "";
+    host.hidden = true;
+  }
+
+  // #4140 — a refused/non-durable save is never a green receipt and never a
+  // silent close: the status names the failure and keeps a retry action.
+  function markNotPersisted() {
+    state.notPersisted = true;
+    var host = statusRegion();
+    if (!host) return;
+    host.textContent = t(
+      "slides-save-not-persisted",
+      "Not saved — this presentation has no server copy yet. Your edits are kept; try again."
+    );
+    host.hidden = false;
+    var button = doc.createElement("button");
+    button.type = "button";
+    button.className = "save-status-retry";
+    button.textContent = t("slides-present-notes-retry", "Try again");
+    // 44 px touch target without changing the shared status style.
+    button.style.minHeight = "44px";
+    button.style.minWidth = "44px";
+    button.addEventListener("click", function () { retrySave(); });
+    host.appendChild(button);
+  }
+
+  function retrySave() {
+    state.notPersisted = false;
+    state.titleDirty = true;
+    return flush().then(function () {
+      if (!state.notPersisted && !state.titleDirty) {
+        clearSaveStatus();
+        if (window.GBOfficeSaveNotice && state.lastSaveBody) {
+          window.GBOfficeSaveNotice.show(state.lastSaveBody, { app: "slides", dedupe: true });
+        }
+        return true;
+      }
+      return false;
+    }, function () { return false; });
+  }
+
   function isDeckWrite(input, init) {
     if (!input) return false;
-    var url = typeof input === "string" ? input : (input.url || "");
+    var url = requestUrl(input);
     if (!url || url.indexOf("/api/slides/") === -1) return false;
     var method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
     if (method === "GET" || method === "HEAD") return false;
@@ -63,15 +149,18 @@
     state.failures += 1;
   }
 
-  function track(promise) {
+  function track(promise, url) {
     state.pending += 1;
+    var saveRequest = isSaveRequest(url);
     var tracked = promise.then(function (response) {
       state.pending -= 1;
-      if (response && response.ok === false) fail();
+      // A refused save is reported by saveTitle/htmx with a retry action, not
+      // as a generic failed deck write that a retry cannot clear (#4140).
+      if (response && response.ok === false && !saveRequest) fail();
       return response;
     }, function (error) {
       state.pending -= 1;
-      fail();
+      if (!saveRequest) fail();
       throw error;
     });
     state.quiesce = state.quiesce.then(function () {
@@ -91,7 +180,7 @@
       } catch (error) {
         return Promise.reject(error);
       }
-      return isDeckWrite(input, init) ? track(promise) : promise;
+      return isDeckWrite(input, init) ? track(promise, requestUrl(input)) : promise;
     };
   }
 
@@ -129,10 +218,23 @@
     doc.addEventListener("htmx:afterRequest", function (event) {
       var detail = (event && event.detail) || {};
       if (!isDeckWrite(htmxPath(detail), { method: htmxMethod(detail) })) return;
+      var path = htmxPath(detail);
+      var saveRequest = path === "/api/slides/save";
       state.pending = Math.max(0, state.pending - 1);
-      if (detail.successful === false) {
+      if (saveRequest) {
+        var body = detail.successful === false ? null : bodyFromXhr(detail.xhr);
+        if (detail.successful === false || !isDurableSave(body)) {
+          // #4140 — a 4xx/5xx or a success receipt without an object identity
+          // is "not saved": keep the title dirty and offer a retry.
+          state.titleDirty = true;
+          markNotPersisted();
+        } else {
+          state.lastSaveBody = body;
+          state.notPersisted = false;
+          clearSaveStatus();
+        }
+      } else if (detail.successful === false) {
         fail();
-        if (htmxPath(detail) === "/api/slides/save") state.titleDirty = true;
       }
       var resolve = state.htmxWaiters.shift();
       if (resolve) resolve();
@@ -161,9 +263,24 @@
       })
     }).then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
-      return response;
+      return response.json().catch(function () { return null; }).then(function (body) {
+        if (!isDurableSave(body)) {
+          var error = new Error("presentation not persisted");
+          error.notPersisted = true;
+          throw error;
+        }
+        state.lastSaveBody = body;
+        state.notPersisted = false;
+        return response;
+      });
     }, function (error) {
       state.titleDirty = true;
+      throw error;
+    }).catch(function (error) {
+      // #4140 — a refused rename/save keeps the deck open with an explicit
+      // "not saved" status and a retry, never a silent close.
+      state.titleDirty = true;
+      markNotPersisted();
       throw error;
     });
   }
@@ -251,11 +368,14 @@
       } catch {
         fail();
       }
-      if (state.pending === 0 && state.failures === 0 && !state.titleDirty) return true;
+      if (state.pending === 0 && state.failures === 0 && !state.titleDirty && !state.notPersisted) {
+        return true;
+      }
       var discard = await confirmDiscard();
       if (!discard) return false;
       state.failures = 0;
       state.titleDirty = false;
+      state.notPersisted = false;
       return true;
     };
     var input = titleInput();
@@ -269,8 +389,12 @@
 
   window.GBSlidesClose = {
     flush: flush,
+    retry: retrySave,
     pending: function () { return state.pending; },
-    hasUnsaved: function () { return state.failures > 0 || state.titleDirty || state.pending > 0; },
+    notPersisted: function () { return state.notPersisted; },
+    hasUnsaved: function () {
+      return state.failures > 0 || state.titleDirty || state.pending > 0 || state.notPersisted;
+    },
     markDirty: function () { state.titleDirty = true; }
   };
   // Existing deck writers can opt into the queue without changing their fetch

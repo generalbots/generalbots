@@ -232,8 +232,18 @@
     host.appendChild(body);
 
     if (!state.ok) {
-      addLine(body, state.message || t("office-save-no-report", "The server did not report a save outcome."), "is-error");
-      addLine(body, reasonLine(state), "is-error");
+      // #4140 — a Slides save without an object identity is not a save; the
+      // receipt must say so, never repeat a legacy "saved successfully" text.
+      var failureText = state.reason === "not_persisted"
+        ? t(
+          "slides-save-not-persisted",
+          "Not saved — this presentation has no server copy yet. Your edits are kept; try again."
+        )
+        : (state.message || t("office-save-no-report", "The server did not report a save outcome."));
+      addLine(body, failureText, "is-error");
+      if (state.reason !== "not_persisted") {
+        addLine(body, reasonLine(state), "is-error");
+      }
       host.hidden = false;
       return state;
     }

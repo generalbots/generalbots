@@ -175,6 +175,18 @@
       fidelity = "not_written";
       reason = reason || WRITE_BACK_REASONS[writeBack.code] || "write_failed";
     }
+    // #4140 — for Slides a `model_only` receipt is a save only when it names
+    // the deck object the server created/updated. Without that identity the
+    // deck stayed local, so the shared notice must say "Save failed" instead of
+    // rendering a green "Saved" receipt. Docs/Sheet keep their model-only copy
+    // behaviour: their server artifact is the saved document themselves.
+    if (options.app === "slides" && ok && fidelity === "model_only") {
+      var durable = response.durable === true || response.server_id || response.serverId;
+      if (!target && !durable) {
+        ok = false;
+        reason = "not_persisted";
+      }
+    }
     if (!fidelity && target && target.in_place) fidelity = "in_place";
     return {
       kind: options.kind === "export" ? "export" : "save",

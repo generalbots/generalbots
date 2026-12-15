@@ -57,7 +57,18 @@ var sandbox = {
     });
     if (url === "/api/slides/save") {
       await delay(10);
-      return { ok: true, status: 200, json: async function () { return { success: true, id: "deck1" }; } };
+      return {
+        ok: true,
+        status: 200,
+        json: async function () {
+          return {
+            success: true,
+            id: "deck1",
+            fidelity: "model_only",
+            target: { bucket: "gbo", path: "users/user-a/presentations/deck1.json", in_place: true }
+          };
+        }
+      };
     }
     await delay(25);
     if (mode === "fail") return { ok: false, status: 500, json: async function () { return {}; } };

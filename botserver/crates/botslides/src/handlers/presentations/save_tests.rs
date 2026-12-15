@@ -82,13 +82,21 @@ impl DriveOps for MemoryDrive {
 }
 
 fn state(drive: MemoryDrive) -> Arc<SlidesState<MemoryDrive>> {
+    state_with_drive(Some(drive))
+}
+
+fn state_without_drive() -> Arc<SlidesState<MemoryDrive>> {
+    state_with_drive(None)
+}
+
+fn state_with_drive(drive: Option<MemoryDrive>) -> Arc<SlidesState<MemoryDrive>> {
     let manager =
         diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new("postgres://localhost/unused");
     let conn = diesel::r2d2::Pool::builder()
         .max_size(1)
         .build_unchecked(manager);
     Arc::new(SlidesState {
-        drive: Some(drive),
+        drive,
         conn: Arc::new(conn),
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "test-bot".to_string())
@@ -140,4 +148,61 @@ async fn a_read_failure_during_rename_keeps_the_edited_deck() {
     assert_eq!(stored.name, "Edited deck");
     assert_eq!(stored.slides.len(), deck.slides.len());
     assert_eq!(stored.slides[0].notes.as_deref(), Some("kept"));
+}
+
+#[tokio::test]
+async fn a_save_without_drive_is_refused_instead_of_acknowledged() {
+    let result = handle_save_presentation(
+        State(state_without_drive()),
+        SlidesUser::new("user-a", "Alice"),
+        Json(SavePresentationRequest {
+            id: Some("local-deck".to_string()),
+            name: Some("Renamed deck".to_string()),
+            slides: None,
+            theme: None,
+        }),
+    )
+    .await;
+
+    let (status, Json(body)) = match result {
+        Ok(_) => panic!("a save without storage must not answer success"),
+        Err(error) => error,
+    };
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "slides_save_unavailable");
+    assert_eq!(body["retryable"], true);
+}
+
+#[tokio::test]
+async fn a_new_deck_save_reports_the_json_object_it_created() {
+    let drive = MemoryDrive::default();
+    let result = handle_save_presentation(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(SavePresentationRequest {
+            id: Some("new-deck".to_string()),
+            name: Some("Quarterly Review".to_string()),
+            slides: None,
+            theme: None,
+        }),
+    )
+    .await;
+
+    let Json(body) = result.expect("a deck saved to Drive answers success");
+    assert_eq!(body.success, true);
+    assert_eq!(body.fidelity.as_deref(), Some("model_only"));
+    let target = body.target.expect("the success receipt must name the object");
+    assert_eq!(target.bucket, "gbo");
+    assert_eq!(
+        target.path,
+        "users/user-a/presentations/new-deck.json",
+        "the receipt names the deck's durable identity (#4140)"
+    );
+    assert!(target.in_place);
+    let stored = drive
+        .get(&format!("gbo/{}", target.path))
+        .expect("the deck JSON is on Drive at the reported path");
+    let stored: Presentation = serde_json::from_slice(&stored).expect("stored deck JSON");
+    assert_eq!(stored.name, "Quarterly Review");
+    assert_eq!(stored.id, "new-deck");
 }
