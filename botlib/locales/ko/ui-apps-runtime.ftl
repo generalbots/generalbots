@@ -639,6 +639,16 @@ canvas-clear = 캔버스 지우기
 
 project-dependency-lag-days = 지연 일수
 
+project-more-actions = 추가 작업
+project-action-details = 세부 정보
+project-view-label = 보기
+project-view-gantt = 간트
+project-view-timeline = 타임라인
+project-view-list = 목록
+project-view-board = 보드
+project-view-resources = 리소스
+project-mobile-actions = 프로젝트 작업
+
 player-seek-back-10 = 10초 뒤로
 player-play-pause = 재생/일시정지
 player-seek-forward-10 = 10초 앞으로

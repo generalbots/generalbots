@@ -658,6 +658,16 @@ canvas-clear = 清空画布
 
 project-dependency-lag-days = 延迟天数
 
+project-more-actions = 更多操作
+project-action-details = 详情
+project-view-label = 视图
+project-view-gantt = 甘特图
+project-view-timeline = 时间线
+project-view-list = 列表
+project-view-board = 看板
+project-view-resources = 资源
+project-mobile-actions = 项目操作
+
 player-seek-back-10 = 后退 10 秒
 player-play-pause = 播放/暂停
 player-seek-forward-10 = 前进 10 秒

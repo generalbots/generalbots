@@ -658,6 +658,16 @@ canvas-clear = Leinwand leeren
 
 project-dependency-lag-days = Verzögerungstage
 
+project-more-actions = Weitere Aktionen
+project-action-details = Details
+project-view-label = Ansicht
+project-view-gantt = Gantt
+project-view-timeline = Zeitleiste
+project-view-list = Liste
+project-view-board = Tafel
+project-view-resources = Ressourcen
+project-mobile-actions = Projektaktionen
+
 player-seek-back-10 = 10 s zurück
 player-play-pause = Wiedergabe/Pause
 player-seek-forward-10 = 10 s vor

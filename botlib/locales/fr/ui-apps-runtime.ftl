@@ -658,6 +658,16 @@ canvas-clear = Effacer le canevas
 
 project-dependency-lag-days = Jours de décalage
 
+project-more-actions = Plus d’actions
+project-action-details = Détails
+project-view-label = Affichage
+project-view-gantt = Gantt
+project-view-timeline = Chronologie
+project-view-list = Liste
+project-view-board = Tableau
+project-view-resources = Ressources
+project-mobile-actions = Actions du projet
+
 player-seek-back-10 = Reculer de 10 s
 player-play-pause = Lecture/Pause
 player-seek-forward-10 = Avancer de 10 s

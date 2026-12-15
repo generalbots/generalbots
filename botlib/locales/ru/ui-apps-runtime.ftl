@@ -881,6 +881,16 @@ slides-files = Файлы
 
 project-dependency-lag-days = Лэг-дней
 
+project-more-actions = Дополнительные действия
+project-action-details = Детали
+project-view-label = Вид
+project-view-gantt = Гантт
+project-view-timeline = Временная шкала
+project-view-list = Список
+project-view-board = Доска
+project-view-resources = Ресурсы
+project-mobile-actions = Действия с проектом
+
 player-seek-back-10 = Назад 10
 player-play-pause = Воспроизвести/запустить
 player-seek-forward-10 = Вперед 10s

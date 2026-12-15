@@ -658,6 +658,16 @@ canvas-clear = キャンバスをクリア
 
 project-dependency-lag-days = 遅延日数
 
+project-more-actions = その他の操作
+project-action-details = 詳細
+project-view-label = 表示
+project-view-gantt = ガント
+project-view-timeline = タイムライン
+project-view-list = リスト
+project-view-board = ボード
+project-view-resources = リソース
+project-mobile-actions = プロジェクトの操作
+
 player-seek-back-10 = 10秒戻る
 player-play-pause = 再生/一時停止
 player-seek-forward-10 = 10秒進む
