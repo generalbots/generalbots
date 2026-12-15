@@ -1127,6 +1127,7 @@ weba-submissions-campaign = Campaña:
 theme-high-contrast = Alto contraste
 theme-load-failed-title = Tema sin cambios
 theme-load-failed-body = No se pudo cargar el tema "{ $theme }". Se mantuvo el tema anterior.
+theme-updated = Tema actualizado
 
 # Shell switching (assistant / windowed suite)
 settings-shell-assistant = Modo asistente

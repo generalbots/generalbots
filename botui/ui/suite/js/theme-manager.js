@@ -46,17 +46,32 @@ const ThemeManager = (() => {
     return theme.name;
   }
 
-  async function set(choice) {
-    const ok = await state.set(choice);
-    if (ok !== false) return ok;
+  function themeName(choice) {
     const id = state.resolve(choice).accent;
     const theme = themes.find((entry) => entry.id === id);
-    const name = theme ? label(theme) : translate("label-custom", "Custom");
-    window.GBToasts?.show(
+    return theme ? label(theme) : translate("label-custom", "Custom");
+  }
+
+  async function set(choice) {
+    let ok;
+    try {
+      ok = await state.set(choice);
+    } catch (error) {
+      console.warn("Theme switch failed:", error);
+      ok = false;
+    }
+    if (ok !== false) return ok;
+    const name = themeName(choice);
+    if (!window.GBToasts?.show) {
+      console.warn("Theme not changed: " + name);
+      return false;
+    }
+    window.GBToasts.show(
       translate("theme-load-failed-title", "Theme not changed"),
       translate("theme-load-failed-body", "The theme \"{theme}\" could not be loaded. The previous theme was kept.",
         { theme: name }),
-      "error"
+      "error",
+      { retry: () => set(choice) }
     );
     return false;
   }
@@ -88,7 +103,11 @@ const ThemeManager = (() => {
 
   function setThemeFromServer(data, fromCache = false) {
     if (!data) return;
-    if (data.theme_base && !fromCache) state.set(data.theme_base);
+    if (data.theme_base && !fromCache) {
+      Promise.resolve(state.set(data.theme_base)).catch((error) => {
+        console.warn("Theme from server failed:", error);
+      });
+    }
     if (data.logo_url) {
       const logoImg = document.querySelector(".logo-icon-img");
       const logoSvg = document.querySelector(".logo-icon-svg");

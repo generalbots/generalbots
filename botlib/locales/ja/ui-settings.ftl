@@ -1127,6 +1127,7 @@ weba-submissions-campaign = キャンペーン:
 theme-high-contrast = ハイコントラスト
 theme-load-failed-title = テーマは変更されていません
 theme-load-failed-body = テーマ「{ $theme }」を読み込めませんでした。以前のテーマを維持しています。
+theme-updated = テーマを更新しました
 
 # Shell switching (assistant / windowed suite)
 settings-shell-assistant = アシスタントモード
