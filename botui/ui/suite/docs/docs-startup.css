@@ -1,0 +1,119 @@
+/* #3938 — Docs startup geometry.
+
+   The ribbon and the page origin must be final before the owning window is
+   revealed. The editor styles are injected by JS (modules/04_ui_a_layout.js)
+   after this fragment has parsed, so this sheet carries the same final values
+   with a stronger selector. The window still paints only after every fragment
+   stylesheet loaded (window-manager _revealWhenReady), and the later injected
+   copy then changes nothing visible.
+
+   Geometry only: no new colours, fonts, radii or shadows. */
+
+#docs-app.docs-app {
+  /* One page origin for the empty startup page and for the loaded .docs-pages
+     wrapper. The article owns the offset with its 24px margin; the wrapper
+     contributes none, so document data never moves the page down. */
+  --docs-page-origin: 24px;
+  --docs-ribbon-block: 78px;
+}
+
+#docs-app.docs-app .docs-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  min-block-size: var(--docs-ribbon-block);
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Exactly two rows, each with a fixed block size and horizontal scrolling.
+   The format row never wraps into a third line, so the ribbon height cannot
+   change after a late font, a resize or the overflow menu. */
+#docs-app.docs-app .docs-toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  inline-size: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+}
+
+#docs-app.docs-app .docs-toolbar-row-main {
+  block-size: 38px;
+  min-block-size: 38px;
+  padding: 5px 10px;
+}
+
+#docs-app.docs-app .docs-toolbar-row-format {
+  block-size: 40px;
+  min-block-size: 40px;
+  padding: 5px 10px;
+}
+
+#docs-app.docs-app .docs-toolbar-row-format .toolbar-format {
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+}
+
+/* The row chevron owns its slot from the first layout. Toggling it after the
+   first measurement changes neither the row width nor its height, so no
+   command jumps after the reveal. The centre chevron stays inside its own
+   scrolling row and cannot change the ribbon height either. */
+#docs-app.docs-app .docs-toolbar-row > .toolbar-overflow-btn {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+#docs-app.docs-app .docs-toolbar-row > .toolbar-overflow-btn.visible {
+  visibility: visible;
+}
+
+#docs-app.docs-app .docs-pages {
+  padding-block: 0;
+}
+
+@media (max-width: 760px) {
+  #docs-app.docs-app {
+    --docs-ribbon-block: 104px;
+  }
+
+  #docs-app.docs-app .docs-toolbar-row-main {
+    block-size: 52px;
+    min-block-size: 52px;
+  }
+
+  #docs-app.docs-app .docs-toolbar-row-format {
+    block-size: 52px;
+    min-block-size: 52px;
+  }
+}
+
+/* #3748 — a short pane inside a wide screen follows the same compact ribbon,
+   so the reserved block matches the layout the container query applies. */
+@container gb-office (max-width: 760px) or (max-height: 480px) {
+  #docs-app.docs-app {
+    --docs-ribbon-block: 104px;
+  }
+
+  #docs-app.docs-app .docs-toolbar-row-main {
+    block-size: 52px;
+    min-block-size: 52px;
+  }
+
+  #docs-app.docs-app .docs-toolbar-row-format {
+    block-size: 52px;
+    min-block-size: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Geometry is identical with reduced motion: nothing here transitions. */
+  #docs-app.docs-app .docs-toolbar,
+  #docs-app.docs-app .docs-toolbar-row {
+    transition: none;
+  }
+}
