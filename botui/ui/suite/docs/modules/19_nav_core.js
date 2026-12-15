@@ -216,12 +216,40 @@
   }
   NS.searchScopes = searchScopes;
 
+  function insideDocument(node) {
+    if (!node || typeof node.closest !== "function") return false;
+    return !!node.closest("[contenteditable='true']") ||
+      !!node.closest("article[contenteditable]") ||
+      !!node.closest("#doc-content");
+  }
+
   function flash(node) {
-    if (!node || !node.classList) return;
+    if (!node) return false;
+    // #3800 — revealing a hit is a read: a highlight class written into an
+    // editable block changes article.innerHTML and a save that lands during
+    // the flash persists it. Animate the outline in the content area instead,
+    // keeping the class as the fallback for chrome outside the document and
+    // for browsers without Element.animate.
+    if (typeof node.animate === "function") {
+      try {
+        node.animate([
+          { outlineColor: "var(--id-accent)", outlineStyle: "solid",
+            outlineWidth: "2px", outlineOffset: "2px" },
+          { outlineColor: "transparent", outlineStyle: "solid",
+            outlineWidth: "2px", outlineOffset: "2px" }
+        ], { duration: 1400, easing: "ease-out" });
+        return true;
+      } catch (error) {
+        console.debug("[docs] outline highlight unavailable:", error);
+        return false;
+      }
+    }
+    if (!node.classList || insideDocument(node)) return false;
     node.classList.add("gb-nav-flash");
     window.setTimeout(function () {
       node.classList.remove("gb-nav-flash");
     }, 1400);
+    return true;
   }
   NS.flash = flash;
 
