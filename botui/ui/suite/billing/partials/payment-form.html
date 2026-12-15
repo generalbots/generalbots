@@ -75,9 +75,13 @@
 
 <script>
 (function() {
-    // Set default date to today
-    const today = new Date().toISOString().split('T')[0];
-    document.querySelector('input[name="payment_date"]').value = today;
+    // The payment date is a civil day in the billing time zone (#3990), not
+    // the UTC slice of the instant.
+    if (window.GBBillingDates) {
+        window.GBBillingDates.applyDefaults(document, [
+            { selector: 'input[name="payment_date"]' }
+        ]);
+    }
 
     function toCents(value) {
         const n = Number(value);
