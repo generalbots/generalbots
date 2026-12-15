@@ -130,3 +130,8 @@ drive-share-link-title = Enlace para compartir
 
 # #3730 — next bounded page of immediate children
 drive-load-more = Cargar más
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = Label shown; the full watermark applies to the preview and export.
+artifact-classification-missing = The source document has no classification; the preview is unavailable.
+artifact-classification-expired = This hosted preview has expired. Reopen the source document for a fresh preview.

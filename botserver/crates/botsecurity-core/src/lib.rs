@@ -1,5 +1,6 @@
 pub mod antivirus;
 pub mod api_error;
+pub mod artifact_classification;
 pub mod audit;
 pub mod canonical_identity;
 pub mod command_guard;
@@ -13,6 +14,7 @@ pub mod headers;
 pub mod jwt_secret;
 mod jwt_secret_store;
 pub mod log_sanitizer;
+pub mod office_active_content;
 pub mod panic_handler;
 pub mod path_guard;
 pub mod permission_matrix;

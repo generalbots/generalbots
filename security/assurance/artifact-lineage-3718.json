@@ -1,0 +1,156 @@
+{
+  "schema": "artifact-lineage-v1",
+  "issue": 3718,
+  "title": "Derived Office artifact classification and sharing inventory",
+  "note": "Synthetic policy inventory only. No customer content, tenant ids, tokens or raw storage paths.",
+  "policy": {
+    "levels": ["public", "internal", "confidential", "restricted"],
+    "fail_closed": [
+      "missing source classification",
+      "unknown source classification",
+      "missing authored label on confidential/restricted",
+      "expired hosted preview",
+      "temporary export without expiry",
+      "artifact controls that cannot be represented"
+    ],
+    "independent_permissions": ["view", "download", "print", "export", "reshare"]
+  },
+  "artifacts": [
+    {
+      "class": "thumbnail",
+      "producer": "botserver/crates/botslides/src/ui_fragments/get_bridge.rs",
+      "client": "botui/ui/suite/js/artifact-classification.js",
+      "source_revision": "source artifact revision recorded by the producer",
+      "authorized_audience": "caller with view permission and the source audience",
+      "expiry_policy": "hosted, bounded by the source policy expiry",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "discard with the hosted fragment; never persisted",
+      "permissions": ["view"],
+      "required_controls": ["classification label"],
+      "downgrade": "label shown; full watermark applies to preview/export"
+    },
+    {
+      "class": "preview",
+      "producer": "botserver/crates/botdocs/src/preview/mod.rs",
+      "client": "botui/ui/suite/drive/modules/08_preview.js",
+      "source_revision": "OOXML custom properties or Docs metadata sidecar",
+      "authorized_audience": "caller with view permission",
+      "expiry_policy": "hosted, bounded by the source policy expiry",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "discard with the HTTP response",
+      "permissions": ["view"],
+      "required_controls": ["classification label", "watermark when required"],
+      "downgrade": "blocked when the label is missing"
+    },
+    {
+      "class": "pdf",
+      "producer": "botserver/crates/botdocs/src/handlers_api/export.rs",
+      "client": "botui/ui/suite/js/artifact-classification.js",
+      "source_revision": "source document revision recorded by the export",
+      "authorized_audience": "caller with print permission",
+      "expiry_policy": "hosted print preview; the download follows export policy",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "hosted response only; no server-side copy",
+      "permissions": ["view", "print"],
+      "required_controls": ["classification label", "watermark when required"],
+      "downgrade": "blocked when the control cannot be represented"
+    },
+    {
+      "class": "presentation_preview",
+      "producer": "botserver/crates/botslides/src/ui_fragments/sidebars.rs",
+      "client": "botui/ui/suite/slides/modules/91_filmstrip.js",
+      "source_revision": "slide source package revision",
+      "authorized_audience": "caller with view permission",
+      "expiry_policy": "hosted with the deck session",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "discard with the deck session",
+      "permissions": ["view"],
+      "required_controls": ["classification label"],
+      "downgrade": "blocked when the label is missing"
+    },
+    {
+      "class": "search_excerpt",
+      "producer": "botserver/crates/botdocs/src/handlers_api/kb_search.rs",
+      "client": "botui/ui/suite/docs/modules/81_layout_nav_ui.js",
+      "source_revision": "indexed document revision",
+      "authorized_audience": "caller with view permission",
+      "expiry_policy": "hosted with the index entry",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "removed with the index document",
+      "permissions": ["view"],
+      "required_controls": ["classification label"],
+      "downgrade": "refused for confidential/restricted; open the labeled preview"
+    },
+    {
+      "class": "attachment",
+      "producer": "botserver/crates/botdrive/src/drive_handlers/transfer.rs",
+      "client": "botui/ui/suite/js/artifact-classification.js",
+      "source_revision": "source file revision",
+      "authorized_audience": "caller with download permission and the source audience",
+      "expiry_policy": "durable; revocation only stops new copies",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "source retention / deletion policy",
+      "permissions": ["view", "download"],
+      "required_controls": ["classification label"],
+      "downgrade": "blocked when the label is missing"
+    },
+    {
+      "class": "version",
+      "producer": "botserver/crates/botdocs/src/storage_save_version.rs",
+      "client": "botui/ui/suite/docs/modules/81_layout_nav_ui.js",
+      "source_revision": "version row revision",
+      "authorized_audience": "caller with download permission",
+      "expiry_policy": "durable; bounded by the source version retention",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "source version retention / deletion policy",
+      "permissions": ["view", "download"],
+      "required_controls": ["classification label"],
+      "downgrade": "blocked when the label is missing"
+    },
+    {
+      "class": "export",
+      "producer": "botserver/crates/botsheet/src/handlers/export_import.rs",
+      "client": "botui/ui/suite/sheet/js/modules-sheet-advanced/48_controls_classification.js",
+      "source_revision": "workbook policy snapshot revision",
+      "authorized_audience": "caller with export permission and a source policy that allows export",
+      "expiry_policy": "durable; revocation cannot recall the downloaded copy",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "recipient retains the copy; source audit retention applies",
+      "permissions": ["view", "export"],
+      "required_controls": ["classification label", "watermark when required", "export authorization"],
+      "downgrade": "refused when any required control is missing"
+    },
+    {
+      "class": "temporary_export",
+      "producer": "botserver/crates/botsecurity-core/src/artifact_classification.rs",
+      "client": "botui/ui/suite/js/artifact-classification.js",
+      "source_revision": "source artifact revision",
+      "authorized_audience": "caller with export permission and the named audience",
+      "expiry_policy": "mandatory expiry; object lifecycle deletes the artifact",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "expiry timestamp plus object lifecycle rule",
+      "permissions": ["view", "export"],
+      "required_controls": ["classification label", "watermark when required", "expiry"],
+      "downgrade": "refused without an expiry"
+    },
+    {
+      "class": "reshare",
+      "producer": "botserver/crates/botsheet/src/handlers/policy.rs",
+      "client": "botui/ui/suite/js/collab-share.js",
+      "source_revision": "source policy revision",
+      "authorized_audience": "explicit named audience only",
+      "expiry_policy": "source policy; a hosted preview is revocable, a durable copy is not",
+      "storage_owner": "workspace-owner",
+      "cleanup_rule": "source sharing and retention policy",
+      "permissions": ["view", "reshare"],
+      "required_controls": ["classification label", "shareable source policy", "named audience"],
+      "downgrade": "refused when shareable or the audience is absent"
+    }
+  ],
+  "unsupported_formats": {
+    "owner": "security-lead",
+    "formats": ["legacy binary MPP", "encrypted Office packages"],
+    "behavior": "refused with an approved alternative; no derived artifact is produced"
+  },
+  "authored_policy_exceptions": []
+}

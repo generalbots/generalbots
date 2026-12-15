@@ -243,6 +243,13 @@ pub struct Document {
     pub toc: Option<TableOfContents>,
     #[serde(default)]
     pub track_changes_enabled: bool,
+    /// #3718 — source classification carried with the document sidecar. The
+    /// shape is the shared classifier object (`level`, `label`, `watermark`,
+    /// `exportAuthorized`, `shareable`, `audience`, `expiresAt`, ...). Absent
+    /// means the document has not been classified; derived artifacts then fail
+    /// closed instead of assuming public.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -356,6 +363,15 @@ pub struct DocsSaveRequest {
     /// (used by the chat `docs.update` verb); anything else replaces.
     #[serde(default)]
     pub mode: Option<String>,
+    /// #3710 — optional optimistic concurrency. The editor sends the sidecar
+    /// `version` it loaded; the save is written only when the stored version
+    /// still equals it. A stale value is refused with `409`
+    /// `doc_save_version_conflict` carrying `current_version`,
+    /// `current_content` and `current_title`, so the client can merge that
+    /// body and retry. Absent (or `null`) keeps the historical unconditional
+    /// write, which every non-editor caller relies on.
+    #[serde(default)]
+    pub expected_version: Option<u64>,
     /// #3267 — the Drive object this document came from, when the caller knows
     /// it. Request data only: the save-back path re-authorizes the destination
     /// against the caller's tenant before touching it. A binding recorded when
@@ -367,6 +383,11 @@ pub struct DocsSaveRequest {
     /// carrying both versions, so the newer remote bytes are never lost.
     #[serde(default)]
     pub overwrite: bool,
+    /// #3718 — optional source classification to persist with the save. Absent
+    /// keeps the stored classification; the shared policy validates it before
+    /// it is written.
+    #[serde(default)]
+    pub classification: Option<serde_json::Value>,
     /// #3264 — explicit opt-in to rebuild the DOCX package from the flattened
     /// text model when it cannot be patched. Default `false`: the save keeps the
     /// opened file and stores the edit in the Docs copy only, saying

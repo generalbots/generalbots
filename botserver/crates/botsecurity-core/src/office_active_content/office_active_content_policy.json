@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "issue": 3722,
+  "unknown": "fail_closed",
+  "features": [
+    "macro",
+    "script",
+    "external_link",
+    "remote_image",
+    "embedded_object",
+    "interactive_field",
+    "calculated_value",
+    "unsupported_metadata",
+    "unknown_type"
+  ],
+  "surfaces": [
+    "import",
+    "preview",
+    "export",
+    "index",
+    "thumbnail",
+    "background_export",
+    "offline_reopen"
+  ],
+  "policy": [
+    {"feature": "macro", "surface": "import", "action": "strip", "message_key": "file-macros-removed"},
+    {"feature": "macro", "surface": "preview", "action": "strip", "message_key": "office-active-content-macro-removed"},
+    {"feature": "macro", "surface": "export", "action": "strip", "message_key": "office-active-content-macro-removed"},
+    {"feature": "macro", "surface": "index", "action": "strip", "message_key": "office-active-content-macro-removed"},
+    {"feature": "macro", "surface": "thumbnail", "action": "strip", "message_key": "office-active-content-macro-removed"},
+    {"feature": "macro", "surface": "background_export", "action": "strip", "message_key": "office-active-content-macro-removed"},
+    {"feature": "macro", "surface": "offline_reopen", "action": "strip", "message_key": "office-active-content-macro-removed"},
+
+    {"feature": "script", "surface": "import", "action": "strip", "message_key": "office-active-content-script-stripped"},
+    {"feature": "script", "surface": "preview", "action": "strip", "message_key": "office-active-content-script-stripped"},
+    {"feature": "script", "surface": "export", "action": "strip", "message_key": "office-active-content-script-stripped"},
+    {"feature": "script", "surface": "index", "action": "strip", "message_key": "office-active-content-script-stripped"},
+    {"feature": "script", "surface": "thumbnail", "action": "strip", "message_key": "office-active-content-script-stripped"},
+    {"feature": "script", "surface": "background_export", "action": "strip", "message_key": "office-active-content-script-stripped"},
+    {"feature": "script", "surface": "offline_reopen", "action": "strip", "message_key": "office-active-content-script-stripped"},
+
+    {"feature": "external_link", "surface": "import", "action": "refuse", "message_key": "office-active-content-external-reference-refused"},
+    {"feature": "external_link", "surface": "preview", "action": "neutralize", "message_key": "office-active-content-external-link-neutralized"},
+    {"feature": "external_link", "surface": "export", "action": "neutralize", "message_key": "office-active-content-external-link-neutralized"},
+    {"feature": "external_link", "surface": "index", "action": "neutralize", "message_key": "office-active-content-external-link-neutralized"},
+    {"feature": "external_link", "surface": "thumbnail", "action": "neutralize", "message_key": "office-active-content-external-link-neutralized"},
+    {"feature": "external_link", "surface": "background_export", "action": "neutralize", "message_key": "office-active-content-external-link-neutralized"},
+    {"feature": "external_link", "surface": "offline_reopen", "action": "neutralize", "message_key": "office-active-content-external-link-neutralized"},
+
+    {"feature": "remote_image", "surface": "import", "action": "refuse", "message_key": "office-active-content-external-reference-refused"},
+    {"feature": "remote_image", "surface": "preview", "action": "strip", "message_key": "office-active-content-remote-image-stripped"},
+    {"feature": "remote_image", "surface": "export", "action": "strip", "message_key": "office-active-content-remote-image-stripped"},
+    {"feature": "remote_image", "surface": "index", "action": "strip", "message_key": "office-active-content-remote-image-stripped"},
+    {"feature": "remote_image", "surface": "thumbnail", "action": "strip", "message_key": "office-active-content-remote-image-stripped"},
+    {"feature": "remote_image", "surface": "background_export", "action": "strip", "message_key": "office-active-content-remote-image-stripped"},
+    {"feature": "remote_image", "surface": "offline_reopen", "action": "strip", "message_key": "office-active-content-remote-image-stripped"},
+
+    {"feature": "embedded_object", "surface": "import", "action": "strip", "message_key": "office-active-content-embedded-object-stripped"},
+    {"feature": "embedded_object", "surface": "preview", "action": "strip", "message_key": "office-active-content-embedded-object-stripped"},
+    {"feature": "embedded_object", "surface": "export", "action": "strip", "message_key": "office-active-content-embedded-object-stripped"},
+    {"feature": "embedded_object", "surface": "index", "action": "strip", "message_key": "office-active-content-embedded-object-stripped"},
+    {"feature": "embedded_object", "surface": "thumbnail", "action": "strip", "message_key": "office-active-content-embedded-object-stripped"},
+    {"feature": "embedded_object", "surface": "background_export", "action": "strip", "message_key": "office-active-content-embedded-object-stripped"},
+    {"feature": "embedded_object", "surface": "offline_reopen", "action": "strip", "message_key": "office-active-content-embedded-object-stripped"},
+
+    {"feature": "interactive_field", "surface": "import", "action": "strip", "message_key": "office-active-content-interactive-field-neutralized"},
+    {"feature": "interactive_field", "surface": "preview", "action": "neutralize", "message_key": "office-active-content-interactive-field-neutralized"},
+    {"feature": "interactive_field", "surface": "export", "action": "neutralize", "message_key": "office-active-content-interactive-field-neutralized"},
+    {"feature": "interactive_field", "surface": "index", "action": "neutralize", "message_key": "office-active-content-interactive-field-neutralized"},
+    {"feature": "interactive_field", "surface": "thumbnail", "action": "neutralize", "message_key": "office-active-content-interactive-field-neutralized"},
+    {"feature": "interactive_field", "surface": "background_export", "action": "neutralize", "message_key": "office-active-content-interactive-field-neutralized"},
+    {"feature": "interactive_field", "surface": "offline_reopen", "action": "neutralize", "message_key": "office-active-content-interactive-field-neutralized"},
+
+    {"feature": "calculated_value", "surface": "import", "action": "preserve_inert", "message_key": "office-active-content-cached-value-preserved"},
+    {"feature": "calculated_value", "surface": "preview", "action": "preserve_inert", "message_key": "office-active-content-cached-value-preserved"},
+    {"feature": "calculated_value", "surface": "export", "action": "preserve_inert", "message_key": "office-active-content-cached-value-preserved"},
+    {"feature": "calculated_value", "surface": "index", "action": "preserve_inert", "message_key": "office-active-content-cached-value-preserved"},
+    {"feature": "calculated_value", "surface": "thumbnail", "action": "preserve_inert", "message_key": "office-active-content-cached-value-preserved"},
+    {"feature": "calculated_value", "surface": "background_export", "action": "preserve_inert", "message_key": "office-active-content-cached-value-preserved"},
+    {"feature": "calculated_value", "surface": "offline_reopen", "action": "preserve_inert", "message_key": "office-active-content-cached-value-preserved"},
+
+    {"feature": "unsupported_metadata", "surface": "import", "action": "strip", "message_key": "office-active-content-metadata-omitted"},
+    {"feature": "unsupported_metadata", "surface": "preview", "action": "preserve_inert", "message_key": "office-active-content-metadata-omitted"},
+    {"feature": "unsupported_metadata", "surface": "export", "action": "preserve_inert", "message_key": "office-active-content-metadata-omitted"},
+    {"feature": "unsupported_metadata", "surface": "index", "action": "preserve_inert", "message_key": "office-active-content-metadata-omitted"},
+    {"feature": "unsupported_metadata", "surface": "thumbnail", "action": "preserve_inert", "message_key": "office-active-content-metadata-omitted"},
+    {"feature": "unsupported_metadata", "surface": "background_export", "action": "preserve_inert", "message_key": "office-active-content-metadata-omitted"},
+    {"feature": "unsupported_metadata", "surface": "offline_reopen", "action": "preserve_inert", "message_key": "office-active-content-metadata-omitted"},
+
+    {"feature": "unknown_type", "surface": "import", "action": "fail_closed", "message_key": "office-active-content-unknown-type-refused"},
+    {"feature": "unknown_type", "surface": "preview", "action": "fail_closed", "message_key": "office-active-content-unknown-type-refused"},
+    {"feature": "unknown_type", "surface": "export", "action": "fail_closed", "message_key": "office-active-content-unknown-type-refused"},
+    {"feature": "unknown_type", "surface": "index", "action": "fail_closed", "message_key": "office-active-content-unknown-type-refused"},
+    {"feature": "unknown_type", "surface": "thumbnail", "action": "fail_closed", "message_key": "office-active-content-unknown-type-refused"},
+    {"feature": "unknown_type", "surface": "background_export", "action": "fail_closed", "message_key": "office-active-content-unknown-type-refused"},
+    {"feature": "unknown_type", "surface": "offline_reopen", "action": "fail_closed", "message_key": "office-active-content-unknown-type-refused"}
+  ],
+  "part_rules": [
+    {"feature": "macro", "match": "suffix", "value": "vbaproject.bin"},
+    {"feature": "macro", "match": "contains", "value": "macrosheets/"},
+    {"feature": "macro", "match": "contains", "value": "/vba/"},
+    {"feature": "macro", "match": "contains", "value": "vbadata"},
+    {"feature": "macro", "match": "contains", "value": "basic/"},
+    {"feature": "macro", "match": "contains", "value": "scripts/"},
+
+    {"feature": "embedded_object", "match": "contains", "value": "afchunk"},
+    {"feature": "embedded_object", "match": "contains", "value": "altchunk"},
+
+    {"feature": "script", "match": "suffix", "value": ".js"},
+    {"feature": "script", "match": "suffix", "value": ".vbs"},
+    {"feature": "script", "match": "suffix", "value": ".wsf"},
+    {"feature": "script", "match": "suffix", "value": ".hta"},
+    {"feature": "script", "match": "suffix", "value": ".xhtml"},
+    {"feature": "script", "match": "suffix", "value": ".svg"},
+    {"feature": "script", "match": "suffix", "value": ".html"},
+    {"feature": "script", "match": "suffix", "value": ".htm"},
+    {"feature": "script", "match": "suffix", "value": ".mht"},
+    {"feature": "script", "match": "suffix", "value": ".mhtml"},
+
+    {"feature": "embedded_object", "match": "contains", "value": "embeddings/"},
+    {"feature": "embedded_object", "match": "contains", "value": "activex/"},
+    {"feature": "embedded_object", "match": "contains", "value": "msos/"},
+    {"feature": "embedded_object", "match": "contains", "value": "objectreplacements/"},
+    {"feature": "embedded_object", "match": "contains", "value": "object "},
+    {"feature": "embedded_object", "match": "contains", "value": "altchunk"},
+    {"feature": "embedded_object", "match": "contains", "value": "afchunk"},
+    {"feature": "embedded_object", "match": "suffix", "value": "oleobject.bin"},
+
+    {"feature": "external_link", "match": "suffix", "value": "externallink.xml"},
+    {"feature": "external_link", "match": "contains", "value": "externallinks/"},
+    {"feature": "external_link", "match": "suffix", "value": "connections.xml"},
+    {"feature": "external_link", "match": "contains", "value": "querytable"},
+    {"feature": "external_link", "match": "contains", "value": "externaldata/"},
+    {"feature": "external_link", "match": "contains", "value": "queries/"},
+    {"feature": "external_link", "match": "suffix", "value": ".iqy"},
+
+    {"feature": "interactive_field", "match": "contains", "value": "customui/"},
+    {"feature": "calculated_value", "match": "suffix", "value": "calcchain.xml"},
+    {"feature": "unsupported_metadata", "match": "contains", "value": "customxml/"}
+  ],
+  "passive_suffixes": [
+    ".xml", ".rels", ".bin", ".dat", ".png", ".jpg", ".jpeg", ".jpe", ".gif",
+    ".webp", ".bmp", ".ico", ".tif", ".tiff", ".emf", ".wmf", ".vml", ".ttf",
+    ".otf", ".fnt", ".odttf", ".sigs", ".wdp", ".jxr", ".pdf", ".txt", ".csv",
+    ".json", ".rdf", ".mp4", ".m4v", ".mov", ".webm", ".mp3", ".wav", ".ogg",
+    ".oga", ".m4a", ".flac"
+  ],
+  "passive_names": ["mimetype"],
+  "passive_contains": ["meta-inf/", "configurations2/", "docprops/"],
+  "relationship_rules": [
+    {"feature": "script", "match": "contains", "value": "script"},
+    {"feature": "embedded_object", "match": "contains", "value": "oleobject"},
+    {"feature": "embedded_object", "match": "contains", "value": "activex"},
+    {"feature": "embedded_object", "match": "contains", "value": "package"},
+    {"feature": "embedded_object", "match": "contains", "value": "altchunk"},
+    {"feature": "external_link", "match": "contains", "value": "externallink"},
+    {"feature": "external_link", "match": "contains", "value": "hyperlink"},
+    {"feature": "remote_image", "match": "contains", "value": "image"},
+    {"feature": "remote_image", "match": "contains", "value": "video"},
+    {"feature": "remote_image", "match": "contains", "value": "audio"},
+    {"feature": "remote_image", "match": "contains", "value": "media"},
+    {"feature": "unsupported_metadata", "match": "contains", "value": "customxml"}
+  ],
+  "target_schemes": {
+    "script": ["javascript", "vbscript"],
+    "local_file": ["file"],
+    "external": ["http", "https", "ftp", "ftps", "mailto", "tel"],
+    "inline_data": ["data"]
+  },
+  "html": {
+    "blocked_tags": [
+      "script", "iframe", "frame", "frameset", "object", "embed", "applet",
+      "form", "input", "button", "textarea", "select", "option", "optgroup",
+      "meta", "link", "base", "style", "svg", "video", "audio", "source",
+      "track", "canvas", "template", "noscript"
+    ],
+    "interactive_tags": [
+      "form", "input", "button", "textarea", "select", "option", "optgroup"
+    ],
+    "remote_media_tags": ["video", "audio", "source", "track", "canvas"],
+    "url_attributes": [
+      "href", "src", "xlink:href", "action", "formaction", "poster",
+      "background", "srcset", "data", "codebase", "archive"
+    ],
+    "event_prefix": "on",
+    "safe_image_prefix": "data:image/",
+    "script_image_prefixes": ["data:image/svg", "data:text/html"],
+    "allowed_tags": [
+      "p", "div", "span", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6",
+      "ul", "ol", "li", "table", "thead", "tbody", "tfoot", "tr", "td", "th",
+      "caption", "colgroup", "col", "blockquote", "pre", "code", "strong", "b",
+      "em", "i", "u", "s", "strike", "sub", "sup", "mark", "small", "big",
+      "figure", "figcaption", "section", "article", "header", "footer", "main",
+      "aside", "nav", "dl", "dt", "dd", "details", "summary", "time", "abbr",
+      "cite", "q", "kbd", "samp", "var", "ins", "del", "wbr", "center", "font",
+      "label", "img", "a", "math", "mrow", "mi", "mn", "mo", "msup", "msub",
+      "mfrac", "msqrt", "mroot", "mtable", "mtr", "mtd", "semantics"
+    ]
+  }
+}

@@ -89,6 +89,33 @@ function openDrivePreviewShell(options) {
   var body = document.createElement("div");
   body.className = "gb-preview-body";
 
+  // #3718 — a caller that has a classifier object gets the same banner the
+  // server renders. A missing classification is not decorated; the caller's
+  // preview request is the authority and fails closed server-side.
+  if (opts.classification && window.GBArtifactClassification) {
+    var policy = window.GBArtifactClassification;
+    var classification = policy.normalize(opts.classification);
+    var decision = policy.evaluate({
+      artifact: "preview",
+      classification: classification,
+      grant: { view: true }
+    });
+    if (decision.outcome === "deny") {
+      body.setAttribute("data-classification-blocked", decision.code);
+      var unavailable = typeof gbT === "function"
+        ? gbT("drive-preview-error", "Preview failed")
+        : "Preview failed";
+      renderDrivePreviewError(
+        body,
+        unavailable,
+        decision.explanation + (decision.alternative ? " " + decision.alternative : "")
+      );
+    } else {
+      body.insertAdjacentHTML("afterbegin", policy.bannerHtml(decision.metadata));
+      body.setAttribute("data-classification", decision.metadata.classification);
+    }
+  }
+
   shell.appendChild(header);
   shell.appendChild(body);
   overlay.appendChild(shell);

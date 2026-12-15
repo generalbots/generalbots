@@ -6,7 +6,6 @@ use crate::storage::load_document_from_drive;
 use crate::storage_core::strip_html;
 use crate::storage_docx_source::{DocxFidelity, DocxRegenerate, DocxSourceError};
 use crate::types::ExportQuery;
-use crate::utils::html_to_markdown;
 use crate::utils_ooxml::html_to_odt_zip;
 use axum::{
     extract::{ConnectInfo, Query, State},
@@ -15,18 +14,25 @@ use axum::{
     Json,
 };
 use botcore::WorkClass;
+use botsecurity_core::artifact_classification::ArtifactKind;
+
+#[path = "export_artifact.rs"]
+mod export_artifact;
+mod export_active_content;
+use export_artifact::{
+    export_classification, insert_headers as insert_classification_headers,
+    resolve_package_classification,
+};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-// Pure DOCX rendering lives in its own file so this handler module stays below
-// the 450-line limit (#2452 follow-up). No behaviour moved with it.
+// Pure DOCX rendering, below the handler limit (#2452 follow-up).
 #[path = "export_docx.rs"]
 mod export_docx;
 use export_docx::html_to_docx_full;
 
-// #3264 — the fidelity headers live in their own module so the "a rebuild is
-// never `preserved`" contract is testable without a running server.
+// #3264 — fidelity headers ("a rebuild is never `preserved`").
 #[path = "export_fidelity.rs"]
 mod export_fidelity;
 
@@ -90,6 +96,9 @@ pub async fn handle_export_pdf(
     if let Ok(value) = axum::http::HeaderValue::from_str(&pdf_bytes.len().to_string()) {
         headers.insert(axum::http::header::CONTENT_LENGTH, value);
     }
+    // #3718 — classifier metadata travels in headers for the durable PDF.
+    let (_, metadata) = export_classification(&doc, ArtifactKind::Pdf)?;
+    insert_classification_headers(&mut headers, &metadata);
 
     Ok((headers, pdf_bytes))
 }
@@ -172,9 +181,25 @@ pub async fn handle_export_docx(
         }
     };
 
+    // #3718 — stamp the label into the package so it survives outside the app.
+    let (classification, metadata) = export_classification(&doc, ArtifactKind::Export)?;
+    let docx_bytes = botsecurity_core::artifact_classification::stamp_ooxml_classification(
+        &docx_bytes,
+        &classification,
+    )
+    .map_err(|error| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({
+                "error": error.to_string(),
+                "code": error.code(),
+            })),
+        )
+    })?;
     // #3263/#3264 — the label, the paragraph counts and any typed refusal
     // reason all come from the same pure builder the tests drive.
-    let headers = export_fidelity::docx_headers(fidelity, &patch, reason.as_deref());
+    let mut headers = export_fidelity::docx_headers(fidelity, &patch, reason.as_deref());
+    insert_classification_headers(&mut headers, &metadata);
     record_export(&state, "docx", started).await;
     let client_ip = addr.ip().to_string();
     crate::access_audit::record_export_access_with_ip(
@@ -259,6 +284,12 @@ async fn load_export_document(
                 dlp_user,
             )
             .await;
+            // #3718 — a legacy sidecar may predate classification; its sibling
+            // DOCX package is the next best source, never an implicit default.
+            resolve_package_classification(state, &mut d).await;
+            // An export is a durable artifact; refuse before rendering when
+            // neither source carries a usable classification.
+            export_classification(&d, ArtifactKind::Export)?;
             Ok(d)
         }
         // #3018 — the ACL above already resolved the caller's role on the
@@ -276,6 +307,8 @@ async fn load_export_document(
                         dlp_user,
                     )
                     .await;
+                    resolve_package_classification(state, &mut d).await;
+                    export_classification(&d, ArtifactKind::Export)?;
                     return Ok(d);
                 }
             }
@@ -311,7 +344,9 @@ pub async fn handle_export_md(
     )
     .await?;
     log::debug!("docs md export admitted: {}", permit.class().as_str());
-    let markdown = html_to_markdown(&doc.content);
+    // #3722 — Markdown is an export surface: strip scripts, remote images and
+    // embedded objects before external links become plain Markdown links.
+    let markdown = export_active_content::sanitize_markdown(&doc.content);
 
     // A download, not a page: `attachment` keeps the browser from rendering it
     // on the suite origin (#2124 follow-up).
@@ -362,9 +397,13 @@ pub async fn handle_export_html(
         Some(client_ip.as_str()),
     );
 
+    // #3722 — the HTML export is a conversion surface, not a trusted page.
+    // The CSP/attachment headers stay the outer layer; this removes active
+    // content and leaves a bounded receipt in the file itself.
+    let content = export_active_content::sanitize_html(&doc.content);
     Ok((
         html_export_headers(&doc.title),
-        render_html_export(&doc.title, &doc.content),
+        render_html_export(&doc.title, &content),
     ))
 }
 

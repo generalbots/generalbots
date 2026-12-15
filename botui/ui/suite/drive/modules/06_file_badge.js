@@ -41,6 +41,13 @@ function driveDecorateFileBadges() {
         if (label) label.insertAdjacentHTML("beforebegin", html);
         else host.insertAdjacentHTML("beforeend", html);
     }
+    // #3718 — a classified row carries `data-classification` plus its authored
+    // label; an unclassified row is left undecorated (the server never invents
+    // a default). The shared policy owns the decision.
+    if (window.GBArtifactClassification &&
+        typeof window.GBArtifactClassification.decorateThumbnails === "function") {
+        window.GBArtifactClassification.decorateThumbnails(content);
+    }
 }
 
 if (typeof renderFiles === "function") {
