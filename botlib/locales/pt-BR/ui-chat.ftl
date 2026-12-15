@@ -609,3 +609,4 @@ chat-assistant = Assistente
 chat-this-conversation = Esta conversa
 chat-message = mensagem
 chat-ask-about-notes-label = Notas do apresentador (rascunho privado):
+chat-controls-web-hint = Usar web/pesquisa para informações atuais

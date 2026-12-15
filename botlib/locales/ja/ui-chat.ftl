@@ -586,3 +586,4 @@ chat-assistant = アシスタント
 chat-this-conversation = この会話
 chat-message = メッセージ
 chat-ask-about-notes-label = Speaker notes (private draft):
+chat-controls-web-hint = 最新情報の取得にウェブ検索を使用

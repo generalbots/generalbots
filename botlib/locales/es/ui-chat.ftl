@@ -586,3 +586,4 @@ chat-assistant = Asistente
 chat-this-conversation = Esta conversación
 chat-message = mensaje
 chat-ask-about-notes-label = Speaker notes (private draft):
+chat-controls-web-hint = Usar web/búsqueda para información actual

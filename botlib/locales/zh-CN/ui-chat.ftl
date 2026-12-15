@@ -586,3 +586,4 @@ chat-assistant = 助手
 chat-this-conversation = 此对话
 chat-message = 消息
 chat-ask-about-notes-label = Speaker notes (private draft):
+chat-controls-web-hint = 使用网络搜索获取最新信息

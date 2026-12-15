@@ -191,7 +191,7 @@
     options.className = "chat-controls-options";
     options.id = "composerResponseOptions";
     options.innerHTML =
-      '<label class="chat-controls-row"><input type="checkbox" id="cc-web"> <span>Web</span><small>Use web/search for current info</small></label>' +
+      '<label class="chat-controls-row"><input type="checkbox" id="cc-web"> <span>Web</span><small>' + (typeof window.gbT === "function" ? window.gbT("chat-controls-web-hint", "Use web/search for current info") : "Use web/search for current info") + '</small></label>' +
       '<label class="chat-controls-row"><input type="checkbox" id="cc-agent"> <span>Agent (VM)</span><small>Allow workspace/VM execution</small></label>' +
       '<label class="chat-controls-row"><input type="checkbox" id="cc-app"> <span>Live generation</span><small>Generate in apps (docs/canvas) via UI hints</small></label>' +
       '<label class="chat-controls-row chat-controls-col"><span>Media type</span><small>Desired output/artifact</small>' +

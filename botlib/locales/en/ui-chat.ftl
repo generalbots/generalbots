@@ -608,3 +608,4 @@ chat-assistant = Assistant
 chat-this-conversation = This conversation
 chat-message = message
 chat-ask-about-notes-label = Speaker notes (private draft):
+chat-controls-web-hint = Use web/search for current info

@@ -608,3 +608,4 @@ chat-assistant = 도우미
 chat-this-conversation = 이 대화
 chat-message = 메시지
 chat-ask-about-notes-label = Speaker notes (private draft):
+chat-controls-web-hint = 최신 정보를 위해 웹 검색 사용
