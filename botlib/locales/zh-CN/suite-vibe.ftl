@@ -147,6 +147,10 @@ vibe-db-query-failed = 失败
 vibe-db-affected-rows = 影响了 { $count } 行
 vibe-db-saved-cell = 已保存 { $col } = { $value }
 vibe-db-export-failed = 导出失败：{ $detail }
+vibe-np-runtime-summary = 已选运行时：{ $runtime }
+vibe-np-runtime-summary-plain = 已选运行时：{ $runtime }
+vibe-np-runtime-changed = { $kind } 不支持 { $from }；运行时已设为 { $to }。返回 { $previous } 将恢复 { $from }。
+vibe-np-runtime-required = 请为此项目选择一个受支持的运行时。
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 项目操作

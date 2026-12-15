@@ -153,6 +153,10 @@ vibe-db-query-failed = falhou
 vibe-db-affected-rows = { $count } linhas afetadas
 vibe-db-saved-cell = salvo { $col } = { $value }
 vibe-db-export-failed = Falha na exportação: { $detail }
+vibe-np-runtime-summary = Runtime selecionado: { $runtime }
+vibe-np-runtime-summary-plain = Runtime selecionado: { $runtime }
+vibe-np-runtime-changed = { $from } não está disponível para { $kind }; runtime definido como { $to }. Voltar para { $previous } restaura { $from }.
+vibe-np-runtime-required = Escolha um runtime compatível com este projeto.
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Ações do projeto

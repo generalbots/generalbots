@@ -153,6 +153,10 @@ vibe-db-query-failed = 실패
 vibe-db-affected-rows = { $count }개 행 영향
 vibe-db-saved-cell = 저장됨 { $col } = { $value }
 vibe-db-export-failed = 내보내기 실패: { $detail }
+vibe-np-runtime-summary = 선택한 런타임: { $runtime }
+vibe-np-runtime-summary-plain = 선택한 런타임: { $runtime }
+vibe-np-runtime-changed = { $from }은(는) { $kind }에서 사용할 수 없습니다. 런타임이 { $to }(으)로 설정되었습니다. { $previous }로 돌아가면 { $from }이(가) 복원됩니다.
+vibe-np-runtime-required = 이 프로젝트에 지원되는 런타임을 선택하세요.
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 프로젝트 작업

@@ -153,6 +153,10 @@ vibe-db-query-failed = ошибка
 vibe-db-affected-rows = Затронуто строк: { $count }
 vibe-db-saved-cell = сохранено { $col } = { $value }
 vibe-db-export-failed = Ошибка экспорта: { $detail }
+vibe-np-runtime-summary = Выбранная среда: { $runtime }
+vibe-np-runtime-summary-plain = Выбранная среда: { $runtime }
+vibe-np-runtime-changed = { $from } недоступна для { $kind }; среда изменена на { $to }. Возврат к { $previous } восстанавливает { $from }.
+vibe-np-runtime-required = Выберите поддерживаемую среду для этого проекта.
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Действия проекта

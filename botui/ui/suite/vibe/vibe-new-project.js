@@ -17,7 +17,10 @@
         apps: ["node", "python"]
     };
 
-    var state = { kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", creating: false };
+    var state = {
+        kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", creating: false,
+        framework: "", frameworks: {}, frameworkNotice: ""
+    };
 
     var CREATE_ENV = "development";
 
@@ -25,6 +28,43 @@
         var d = document.createElement("div");
         d.textContent = s == null ? "" : String(s);
         return d.innerHTML;
+    }
+
+    function npText(key, fallback, params) {
+        if (typeof window.gbT !== "function") return fallback;
+        var value = window.gbT(key, fallback, params || {});
+        return value == null ? fallback : String(value);
+    }
+
+    function frameworkList() {
+        var kind = KINDS[state.kind];
+        return (kind && FRAMEWORKS[kind.id]) || [];
+    }
+
+    function syncFramework() {
+        var list = frameworkList();
+        if (!list.length) {
+            state.framework = "";
+            return list;
+        }
+        if (!state.frameworks) state.frameworks = {};
+        var kind = KINDS[state.kind];
+        var remembered = state.frameworks[kind.id];
+        if (remembered && list.indexOf(remembered) >= 0) state.framework = remembered;
+        else if (list.indexOf(state.framework) < 0) state.framework = list[0];
+        state.frameworks[kind.id] = state.framework;
+        return list;
+    }
+
+    function displayRuntime(value) {
+        var text = String(value || "");
+        return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+    }
+
+    function runtimeLabel() {
+        var kind = KINDS[state.kind];
+        if (frameworkList().length) return state.framework;
+        return kind && kind.id === "bot" ? "BASIC" : (kind ? kind.id : "");
     }
 
     function kindHtml() {
@@ -69,10 +109,31 @@
             ' value="' + esc(state.cloneUrl || "") + '">';
     }
 
-    function render() {
+    function focusRestore(selector, scrollY) {
+        if (typeof window === "undefined") return;
+        if (typeof window.scrollTo === "function") window.scrollTo(window.scrollX || 0, scrollY || 0);
+        else if (typeof window.scrollY === "number") window.scrollY = scrollY || 0;
+        if (!selector) return;
+        try {
+            var target = document.querySelector(selector);
+            if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+        } catch (e) { /* focus restoration is best effort */ }
+    }
+
+    function render(focusSelector) {
         var el = document.getElementById("vibeNewProjectModal");
         if (!el) return;
+        var scrollY = typeof window !== "undefined" && typeof window.scrollY === "number" ? window.scrollY : 0;
         var kind = KINDS[state.kind];
+        var frameworks = syncFramework();
+        var frameworkOptions = frameworks.map(function (f) {
+            return '<option value="' + esc(f) + '"' + (f === state.framework ? " selected" : "") + '>' + esc(f) + "</option>";
+        }).join("");
+        var runtimeKey = frameworkList().length ? "vibe-np-runtime-summary" : "vibe-np-runtime-summary-plain";
+        var runtimeSummary = npText(runtimeKey, "Selected runtime: { $runtime }", { runtime: runtimeLabel() });
+        var noticeText = state.frameworkNotice
+            ? '<div class="vibe-np-hint vibe-np-runtime-notice" id="vnpRuntimeNotice" role="status" aria-live="polite">' + esc(state.frameworkNotice) + "</div>"
+            : "";
         el.innerHTML =
             '<div class="vibe-np-overlay">' +
             '<div class="vibe-np-dialog">' +
@@ -91,11 +152,11 @@
             '<label class="vibe-np-label">Env tier</label>' +
             '<div class="vibe-np-opts">' + optionHtml(TIERS, "tier") + "</div>" +
             (FRAMEWORKS[kind.id] ?
-                '<label class="vibe-np-label">Framework</label>' +
-                '<select id="vnpFramework" class="vibe-np-input">' +
-                FRAMEWORKS[kind.id].map(function (f) { return '<option value="' + esc(f) + '">' + esc(f) + "</option>"; }).join("") +
-                "</select>"
+                '<label class="vibe-np-label" for="vnpFramework">Framework</label>' +
+                '<select id="vnpFramework" class="vibe-np-input">' + frameworkOptions + "</select>"
                 : "") +
+            noticeText +
+            '<div class="vibe-np-hint" id="vnpRuntimeSummary">' + esc(runtimeSummary) + "</div>" +
             '<div class="vibe-np-hint">Created in <b>development</b> — Run tests it here; the <b>Deploy</b> button publishes to production.</div>' +
             '<div class="vibe-np-err" id="vnpErr"></div>' +
             "</div>" +
@@ -107,24 +168,49 @@
         var kinds = el.querySelectorAll(".vibe-np-kind");
         kinds.forEach(function (btn) {
             btn.addEventListener("click", function () {
+                var prev = KINDS[state.kind];
+                var prevList = (prev && FRAMEWORKS[prev.id]) || [];
+                var prevRuntime = state.framework;
                 state.kind = parseInt(this.dataset.kind, 10);
-                render();
+                var next = KINDS[state.kind];
+                var nextList = FRAMEWORKS[next.id] || [];
+                state.frameworkNotice = "";
+                if (prevList.length && prevRuntime && nextList.indexOf(prevRuntime) < 0) {
+                    var nextRuntime = (state.frameworks && state.frameworks[next.id]) || nextList[0] || "";
+                    state.frameworkNotice = npText("vibe-np-runtime-changed",
+                        "{from} is not available for {kind}; runtime set to {to}. Returning to {previous} restores {from}.",
+                        { from: displayRuntime(prevRuntime), kind: next.name, to: nextRuntime, previous: prev.name });
+                }
+                render('.vibe-np-kind[data-kind="' + state.kind + '"]');
             });
         });
         var tierInputs = el.querySelectorAll('input[name="vnp-tier"]');
         tierInputs.forEach(function (input) {
             input.addEventListener("change", function () {
                 state.tier = TIERS.indexOf(this.value);
-                render();
+                render('input[name="vnp-tier"][value="' + this.value + '"]');
             });
         });
         var sourceInputs = el.querySelectorAll('input[name="vnp-source"]');
         sourceInputs.forEach(function (input) {
             input.addEventListener("change", function () {
-                state.source = SOURCE_CONTROLS.findIndex(function (s) { return s.id === this.value; }.bind(input));
-                render();
+                var value = this.value;
+                state.source = SOURCE_CONTROLS.findIndex(function (s) { return s.id === value; });
+                render('input[name="vnp-source"][value="' + value + '"]');
             });
         });
+        var frameworkSelect = document.getElementById("vnpFramework");
+        if (frameworkSelect) {
+            frameworkSelect.addEventListener("change", function () {
+                state.framework = this.value;
+                if (!state.frameworks) state.frameworks = {};
+                state.frameworks[kind.id] = state.framework;
+                var summary = document.getElementById("vnpRuntimeSummary");
+                if (summary) {
+                    summary.textContent = npText(runtimeKey, "Selected runtime: { $runtime }", { runtime: runtimeLabel() });
+                }
+            });
+        }
         var cloneUrlInput = document.getElementById("vnpCloneUrl");
         if (cloneUrlInput) {
             cloneUrlInput.addEventListener("input", function () {
@@ -146,6 +232,7 @@
         renderKindActive();
         var create = document.getElementById("vnpCreateBtn");
         if (create) create.addEventListener("click", submitCreate);
+        focusRestore(focusSelector, scrollY);
     }
 
     function renderKindActive() {
@@ -182,7 +269,16 @@
             if (err) err.textContent = "Project name is required.";
             return;
         }
+        syncFramework();
         var frameworkEl = document.getElementById("vnpFramework");
+        var frameworkListNow = frameworkList();
+        if (frameworkEl && frameworkListNow.length) {
+            state.framework = frameworkEl.value || state.framework;
+        }
+        if (frameworkListNow.length && frameworkListNow.indexOf(state.framework) < 0) {
+            if (err) err.textContent = npText("vibe-np-runtime-required", "Choose a supported runtime for this project.");
+            return;
+        }
         if (err) err.textContent = "";
 
         var source = SOURCE_CONTROLS[state.source] || SOURCE_CONTROLS[0];
@@ -207,7 +303,7 @@
             name: name,
             project_type: kind.project_type,
             environment: env,
-            framework: frameworkEl ? frameworkEl.value : null,
+            framework: frameworkListNow.length ? state.framework : null,
             source_control: source.id === "internal" ? "git" : source.id,
             clone_url: cloneUrl || null,
             description: (state.desc || "").trim() || null,
