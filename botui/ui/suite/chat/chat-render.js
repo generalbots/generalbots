@@ -89,30 +89,26 @@ function stripThinkTags(content) {
   return content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "");
 }
 
-function stripReasoningPrefix(content) {
-  var htmlStart = content.search(/<[a-zA-Z]/);
-  if (htmlStart > 0) {
-    return content.substring(htmlStart);
-  }
-  return content;
+/* #3853 — "Setor", "Departamento", "Cargo", "Seção", "Enfermaria" and
+   "Administração" are ordinary Portuguese words. They are not structural
+   markers, so a list item that begins with one of them must survive verbatim.
+   Only the Ramal spacing normalisation is kept; no answer text is removed. */
+function normalizeRamalSpacing(content) {
+  return content.replace(/Ramal(\d)/g, "Ramal $1");
 }
 
-function stripSectorInfo(content) {
-  var c = content.replace(/[-–—]\s*(Setor|Departamento|Cargo|Se[cç]ão|Enfermaria|Administra[çc][aã]o)\s*[^.<>]*/gi, "");
-  return c.replace(/Ramal(\d)/g, "Ramal $1");
-}
-
+/* #3852 — content is the visible answer unless it carries an explicit
+   reasoning boundary (`<think>` or the separate reasoning field). Prose before
+   an inline tag is answer text, so it must never be cut off. */
 function stripMarkdownBlocks(content) {
   var cleanContent = stripThinkTags(content);
-  cleanContent = stripReasoningPrefix(cleanContent);
-  cleanContent = stripSectorInfo(cleanContent);
+  cleanContent = normalizeRamalSpacing(cleanContent);
   cleanContent = cleanContent.replace(/(^|\n)```(?:markdown|md|text|plain)\s*\n([\s\S]*?)\n?```\s*(\n|$)/gi, "$1$2$3");
   cleanContent = cleanContent
     .replace(/^```(?:(?:html|xml|markdown|md|text|plain)\s*\n|\n)/i, "")
     .replace(/\n?```\s*$/i, "");
   var hasHtmlTags = /<\/?[a-zA-Z][^>]*>|<!--|-->/i.test(cleanContent);
   if (hasHtmlTags) {
-    cleanContent = stripSectorInfo(cleanContent);
     return cleanContent;
   }
   var htmlMatch = cleanContent.match(/^```(?:html|xml|markdown|md|text|plain)?\s*\n([\s\S]+?)\n?```$/i);
@@ -192,22 +188,48 @@ function safeChatLinkUrl(value) {
   return candidate;
 }
 
-function renderInlineMarkdown(html) {
-  if (!html) return html;
-  var out = html.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-    function (match, label, href) {
-      var safeHref = safeChatLinkUrl(href);
-      if (!safeHref) return match;
-      return '<a href="' + escapeChatLinkAttribute(safeHref) +
-        '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+/* #3858 — prose transforms run on the HTML that `marked` already produced,
+ * so a literal `**raw**` inside a fenced code block used to become a
+ * `<strong>` element. The rendered block then no longer held the source and
+ * "Copy code" copied the changed literal. Park every `<pre>`/`<code>` subtree
+ * while the prose pass runs and put it back untouched: display and copy must
+ * keep the exact source, including quotes, entities, indentation and a
+ * trailing newline. */
+function transformOutsideCode(html, transform) {
+  var blocks = [];
+  var parked = String(html == null ? "" : html).replace(
+    /<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>/gi,
+    function (block) {
+      blocks.push(block);
+      return "\u0000CODE" + (blocks.length - 1) + "\u0000";
     }
   );
-  out = out.replace(/\*\*([^*<>]+)\*\*/g, "<strong>$1</strong>");
-  return out;
+  return transform(parked).replace(/\u0000CODE(\d+)\u0000/g, function (match, index) {
+    return blocks[Number(index)] || match;
+  });
+}
+
+function renderInlineMarkdown(html) {
+  if (!html) return html;
+  return transformOutsideCode(html, function (prose) {
+    var out = prose.replace(
+      /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+      function (match, label, href) {
+        var safeHref = safeChatLinkUrl(href);
+        if (!safeHref) return match;
+        return '<a href="' + escapeChatLinkAttribute(safeHref) +
+          '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+      }
+    );
+    return out.replace(/\*\*([^*<>]+)\*\*/g, "<strong>$1</strong>");
+  });
 }
 
 function convertNumberedLists(html) {
+  return transformOutsideCode(html, convertNumberedListsProse);
+}
+
+function convertNumberedListsProse(html) {
   var lines = html.split('\n');
   var result = [];
   var group = null;
