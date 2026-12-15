@@ -114,9 +114,8 @@ defineConfig({
           name: 'browser',
           include: ['tests/browser/**/*.test.ts'],
           browser: {
-            enabled: true,
-            name: 'chromium',
-            provider: 'playwright',
+            enabled: false,
+            // Browser automation is CDP-only in this repository.
           },
         },
       },

@@ -1,62 +1,29 @@
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
-const { chromium } = require("playwright");
-const { VIDEOS_DIR, GALLERY_PATH, startServer } = require("./00_common");
-const gallery = require("./30_gallery");
+/*
+ * GB7+BBSIA video-evidence runner.
+ *
+ * This runner used to launch Chromium through the forbidden browser-automation
+ * package and record one .webm per case. AGENTS.md bans Playwright, Puppeteer
+ * and Selenium, so the live capture is UAT-only: drive Chrome or Firefox with
+ * Python over the CDP/DevTools endpoint, keep at most four tabs, and record the
+ * evidence there. The case registry (10_cases_core, 20_cases_ui) stays
+ * loadable so the same cases can be replayed over CDP.
+ *
+ * No browser, server or network is used here.
+ * Run: node botui/ui/suite/tests/webtest_video.js
+ */
+
+const { GALLERY_PATH } = require("./00_common");
 
 async function main(TESTS) {
-  fs.mkdirSync(VIDEOS_DIR, { recursive: true });
-  try { for (const f of fs.readdirSync(VIDEOS_DIR)) { try { fs.unlinkSync(path.join(VIDEOS_DIR, f)); } catch (e) { window.gbLogError ? gbLogError(e, "main") : console.error("main", e); } } } catch (e) { window.gbLogError ? gbLogError(e, "main") : console.error("main", e); }
-
-  const server = await startServer();
-  const browser = await chromium.launch({ headless: true });
-  const results = [];
-
-  gbLog.debug("\n" + "=".repeat(60));
-  gbLog.debug("GB7+BBSIA VIDEO EVIDENCE — " + TESTS.length + " tests");
-  gbLog.debug("=".repeat(60) + "\n");
-
+  console.log("SKIP webtest-video: live video evidence is UAT-only; run over CDP " +
+    "(Chrome/Firefox + Python, no Playwright/Puppeteer/Selenium).");
   for (const tc of TESTS) {
-    const ctx = await browser.newContext({
-      viewport: { width: 1280, height: 720 },
-      recordVideo: { dir: VIDEOS_DIR, size: { width: 1280, height: 720 } },
-    });
-    const page = await ctx.newPage();
-    page.on("pageerror", () => {});
-    const t0 = Date.now();
-    let res;
-    try { res = await tc.run(page); } catch (e) { res = { pass: false, detail: "ERROR: " + e.message }; }
-    const dur = Date.now() - t0;
-
-    await page.close();
-    await ctx.close();
-
-    await new Promise(r => setTimeout(r, 500));
-    const unnamed = fs.readdirSync(VIDEOS_DIR).filter(f => f.endsWith(".webm") && !results.some(r => f === r.id + ".webm") && f !== tc.id + ".webm");
-    if (unnamed.length) {
-      unnamed.sort((a,b) => fs.statSync(path.join(VIDEOS_DIR,b)).mtimeMs - fs.statSync(path.join(VIDEOS_DIR,a)).mtimeMs);
-      try { fs.renameSync(path.join(VIDEOS_DIR, unnamed[0]), path.join(VIDEOS_DIR, tc.id + ".webm")); } catch (e) { window.gbLogError ? gbLogError(e, "main") : console.error("main", e); }
-    }
-
-    gbLog.debug(`[${res.pass?"PASS":"FAIL"}] ${tc.id}: ${tc.title} (${(dur/1000).toFixed(1)}s)`);
-    if (!res.pass) gbLog.debug(`       ${res.detail}`);
-    results.push({ id: tc.id, title: tc.title, desc: tc.desc, pass: res.pass, detail: res.detail, dur });
+    console.log(`  ${tc.id} — ${tc.title}`);
   }
-
-  await browser.close();
-  server.close();
-
-  fs.writeFileSync(GALLERY_PATH, gallery(results));
-  const p = results.filter(r=>r.pass).length, f = results.length - p;
-  gbLog.debug("\n" + "=".repeat(60));
-  gbLog.debug(`TOTAL: ${results.length} | PASS: ${p} | FAIL: ${f}`);
-  gbLog.debug("=".repeat(60));
-  gbLog.debug("\nGallery: " + GALLERY_PATH);
-
-  require("child_process").exec(`start "" "${GALLERY_PATH}"`);
-  process.exit(f > 0 ? 1 : 0);
+  console.log(`${TESTS.length} cases skipped; no .webm recorded and ${GALLERY_PATH} was not rewritten.`);
+  return 0;
 }
 
 module.exports = main;

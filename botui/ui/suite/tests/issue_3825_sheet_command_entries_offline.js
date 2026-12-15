@@ -8,26 +8,28 @@
  *
  *   Font size / Command / Fill color / Command / Text color / Align left
  *
- * This offline contract loads the shipped Sheet toolbar markup, the shipped
- * overflow CSS and sheet-inline/04_toolbar_overflow.js at 320, 390 and 760 px.
- * It opens the real overflow menu and asserts:
+ * The live click-through at 320/390/760px is UAT-only: run it over CDP with
+ * Chrome/Firefox and Python. This offline contract loads the shipped Sheet
+ * toolbar markup, the shipped overflow CSS and sheet-inline/04_toolbar_overflow.js
+ * in the tiny DOM at the phone breakpoint and asserts:
  *   - no entry is labelled "Command" (or any other placeholder);
  *   - neither #fillColorBtn nor #textColorBtn (hidden storage inputs) becomes
  *     an entry; the visible button triggers remain;
  *   - Fill color and Text color appear once, in that order, after Font size;
- *   - every entry either is an enabled button that dispatches its action or is
- *     aria-disabled with a visible reason;
+ *   - every entry either is an enabled menuitem button or is aria-disabled with
+ *     a visible reason;
  *   - arrow/Home/End/Escape keyboard navigation works and Escape returns focus
  *     to the chevron;
- *   - every row keeps the 44px touch target.
+ *   - the phone menu and its rows keep the shipped 44px / viewport-fit CSS.
  *
+ * No server, browser, network or cargo is used.
  * Run: node botui/ui/suite/tests/issue_3825_sheet_command_entries_offline.js
- * Browser override: ISSUE_3825_BROWSER=/path/to/chromium
  */
 
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("../../../node_modules/playwright");
+const vm = require("vm");
+const { createDocument } = require("../../../tests/lib/mini_dom.js");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const SUITE = path.join(ROOT, "botui/ui/suite");
@@ -48,8 +50,7 @@ function check(condition, label, detail) {
 
 function readCss(file) {
     if (!fs.existsSync(file)) return "";
-    const source = fs.readFileSync(file, "utf8");
-    return source.replace(
+    return fs.readFileSync(file, "utf8").replace(
         /@import\s+url\(\s*(["']?)([^"')]+)\1\s*\)\s*;/g,
         (_match, _quote, href) => {
             const target = href.split("?")[0];
@@ -61,378 +62,246 @@ function readCss(file) {
     );
 }
 
-function findBrowser() {
-    const candidates = [
-        process.env.ISSUE_3825_BROWSER,
-        process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
-        "/usr/bin/brave-browser",
-        "/usr/bin/chromium",
-        "/usr/bin/chromium-browser",
-        "/usr/bin/google-chrome",
-        "/usr/bin/google-chrome-stable",
-    ].filter(Boolean);
-    for (const candidate of candidates) {
-        if (fs.existsSync(candidate)) return candidate;
+const CONTEXT_CSS = readCss(path.join(SHEET, "css/04_context_menus.css"));
+
+/* ── shipped CSS: phone rows and menu geometry ────────────────────────── */
+check(/@media \(max-width: 760px\)/.test(CONTEXT_CSS), "the phone breakpoint block ships");
+check(/\.toolbar-overflow-menu \.tb-overflow-item \{[\s\S]*?min-height: 44px/.test(CONTEXT_CSS),
+    "every phone menu row keeps a 44px target");
+check(/\.toolbar-overflow-menu \{[\s\S]*?max-width: calc\(100vw - 16px\)/.test(CONTEXT_CSS),
+    "the phone menu is capped to the viewport width");
+check(/\.toolbar-overflow-menu \{[\s\S]*?overflow-y: auto/.test(CONTEXT_CSS),
+    "the phone menu scrolls instead of clipping commands");
+
+/* ── the real toolbar fragment from sheet.html ────────────────────────── */
+const sheetHtml = fs.readFileSync(path.join(SHEET, "sheet.html"), "utf8");
+const toolbarStart = sheetHtml.indexOf('<div class="sheet-toolbar"');
+const toolbarEnd = sheetHtml.indexOf('<div class="sheet-main"', toolbarStart);
+check(toolbarStart !== -1 && toolbarEnd !== -1, "sheet.html still carries the toolbar block");
+const toolbarMarkup = sheetHtml.slice(toolbarStart, toolbarEnd);
+check(toolbarMarkup.includes('id="fillColorBtn"') &&
+    toolbarMarkup.includes('data-gb-color-for="textColorBtn"'),
+    "the fixture carries the real Sheet colour storage fields and triggers");
+check(toolbarMarkup.includes('id="alignLeftBtn"'), "the real Align left command is present");
+
+/* ── a tiny DOM with the real markup and the shipped bootstrap ────────── */
+function buildDocument(width) {
+    const document = createDocument();
+    const app = document.createElement("div");
+    app.className = "gb-app sheet-app";
+    app.id = "sheet-app";
+    app.setAttribute("data-gb-app", "sheets");
+    app.innerHTML = toolbarMarkup;
+
+    const content = document.createElement("div");
+    content.className = "sheet-content";
+    app.appendChild(content);
+    document.body.appendChild(app);
+
+    const mainRow = document.querySelector("#sheet-app .sheet-toolbar-row-main");
+    check(!!mainRow, width + "px: the main toolbar row parses");
+    if (mainRow) {
+        mainRow._rect = { top: 0, bottom: 44, left: 16, right: width - 16, width: width - 32, height: 44 };
     }
-    try {
-        const bundled = chromium.executablePath();
-        if (bundled && fs.existsSync(bundled)) return bundled;
-    } catch (_error) {
-        /* no bundled browser */
+    const formatRow = document.querySelector("#sheet-app .sheet-toolbar-row-format");
+    if (formatRow) {
+        formatRow._rect = { top: 44, bottom: 88, left: 16, right: width - 16, width: width - 32, height: 44 };
     }
-    return null;
+    return { document, app, mainRow, formatRow };
 }
 
-const css = [
-    readCss(path.join(SUITE, "css/identity-tokens.css")),
-    readCss(path.join(SUITE, "css/palette-tokens.css")),
-    readCss(path.join(SUITE, "css/palette-tokens-part2.css")),
-    readCss(path.join(SHEET, "css/00_palette.css")),
-    readCss(path.join(SHEET, "css/00_base.css")),
-    readCss(path.join(SHEET, "css/01_toolbar.css")),
-    readCss(path.join(SHEET, "css/04_context_menus.css")),
-].join("\n");
+function makeSandbox(document, width, height) {
+    const sandbox = {
+        console,
+        document,
+        setTimeout: function (fn) { fn(); return 1; },
+        clearTimeout: function () {},
+        getComputedStyle: function () { return { position: "relative" }; },
+        ResizeObserver: function () { this.observe = function () {}; },
+        innerWidth: width,
+        innerHeight: height,
+        gbT: function (_key, fallback) { return fallback || ""; },
+        gbLogError: function () {},
+    };
+    sandbox.window = sandbox;
+    sandbox.addEventListener = function () {};
+    sandbox.matchMedia = function (query) {
+        return { matches: /max-width:\s*760px/.test(query) };
+    };
+    return sandbox;
+}
 
-async function readToolbarMarkup(browser) {
-    const page = await browser.newPage();
-    const sheetHtml = fs.readFileSync(path.join(SHEET, "sheet.html"), "utf8");
-    const markupOnly = sheetHtml
-        .replace(/<script\b[\s\S]*?<\/script>/gi, "")
-        .replace(/<link\b[^>]*\/?>/gi, "");
-    await page.setContent(
-        `<!doctype html><html><body>${markupOnly}</body></html>`,
-        { waitUntil: "domcontentloaded" },
-    );
-    const toolbar = await page.evaluate(() => {
-        const app = document.querySelector("#sheet-app");
-        const row = app && app.querySelector(".sheet-toolbar");
-        return row ? row.outerHTML : "";
+function chevronOf(document, container) {
+    return document.querySelectorAll(".toolbar-overflow-btn")
+        .find((button) => button.parentNode === container) || null;
+}
+
+function menuOf(document, container) {
+    return document.querySelectorAll(".toolbar-overflow-menu")
+        .find((menu) => menu.__tbBtn && menu.__tbBtn.parentNode === container) || null;
+}
+
+function entriesOf(menu) {
+    return menu.querySelectorAll('.tb-overflow-item[role="menuitem"]');
+}
+
+function entryByLabel(menu, label) {
+    return entriesOf(menu).find((entry) => entry.getAttribute("data-command-label") === label) || null;
+}
+
+function key(menu, name) {
+    let prevented = false;
+    let stopped = false;
+    menu.dispatchEvent({
+        type: "keydown",
+        key: name,
+        target: menu,
+        preventDefault: function () { prevented = true; },
+        stopPropagation: function () { stopped = true; },
     });
-    await page.close();
-    return toolbar;
+    return { prevented, stopped };
 }
 
-function fixtureHtml(toolbarMarkup) {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>${css}
-  html, body { margin: 0; height: 100%; }
-  #sheet-app { height: 100vh; }
-  .sheet-content { flex: 1 1 auto; min-height: 0; }
-</style></head>
-<body>
-  <div class="gb-app sheet-app" id="sheet-app" data-gb-app="sheets">
-    ${toolbarMarkup}
-    <div class="sheet-content"></div>
-  </div>
-</body></html>`;
-}
+function runWidth(width) {
+    const { document, app, mainRow } = buildDocument(width);
+    if (!mainRow) return;
+    const sandbox = makeSandbox(document, width, 900);
+    vm.runInNewContext(fs.readFileSync(MODULE, "utf8"), sandbox);
 
-async function openMenu(page) {
-    const chevron = "#sheet-app .sheet-toolbar-row-main > .toolbar-overflow-btn";
-    await page.waitForFunction(
-        (selector) => {
-            const button = document.querySelector(selector);
-            return !!button && button.classList.contains("visible");
-        },
-        chevron,
-    );
-    await page.click(chevron);
-    await page.waitForFunction(() => {
-        return Array.from(document.querySelectorAll(".toolbar-overflow-menu"))
-            .some((menu) => !menu.hidden);
-    });
-}
+    const more = chevronOf(document, mainRow);
+    const menu = menuOf(document, mainRow);
+    check(!!more, width + "px: the main row exposes the More chevron");
+    check(!!menu, width + "px: the More chevron owns its menu");
+    if (!more || !menu) return;
 
-function readMenu(page) {
-    return page.evaluate(() => {
-        const menu = Array.from(document.querySelectorAll(".toolbar-overflow-menu"))
-            .find((candidate) => !candidate.hidden);
-        if (!menu) return null;
-        const entries = Array.from(menu.querySelectorAll('.tb-overflow-item'));
-        const viewport = { width: innerWidth, height: innerHeight };
-        const menuRect = menu.getBoundingClientRect();
-        return {
-            viewport,
-            menu: {
-                left: menuRect.left,
-                right: menuRect.right,
-                width: menuRect.width,
-                scrollWidth: menu.scrollWidth,
-                clientWidth: menu.clientWidth,
-            },
-            entries: entries.map((entry) => {
-                const reason = entry.querySelector(".tb-overflow-reason");
-                const rect = entry.getBoundingClientRect();
-                return {
-                    tag: entry.tagName,
-                    label: entry.getAttribute("data-command-label") || "",
-                    text: (entry.textContent || "").trim(),
-                    sourceId: entry.getAttribute("data-source-id") || "",
-                    sourceTag: entry.getAttribute("data-source-tag") || "",
-                    role: entry.getAttribute("role") || "",
-                    type: entry.type || "",
-                    ariaDisabled: entry.getAttribute("aria-disabled") || "",
-                    reason: reason ? (reason.textContent || "").trim() : "",
-                    height: rect.height,
-                    active: document.activeElement === entry,
-                };
-            }),
-        };
-    });
-}
+    check(more.classList.contains("visible"), width + "px: More is offered at phone width", more._className);
 
-function assertMenu(measured, label) {
-    check(measured != null, `${label}: overflow menu exists`);
-    if (!measured) return;
+    more.click();
+    check(menu.hidden === false, width + "px: More opens the menu");
+    check(more.getAttribute("aria-expanded") === "true", width + "px: More reports aria-expanded=true");
 
-    const entries = measured.entries;
-    const labels = entries.map((entry) => entry.label);
-    const enabled = entries.filter((entry) => entry.ariaDisabled !== "true");
-    const disabled = entries.filter((entry) => entry.ariaDisabled === "true");
+    /* A fill-trigger click is the real action the menu entry must dispatch. */
+    let fillClicks = 0;
+    const fillTrigger = document.querySelector('[data-gb-color-for="fillColorBtn"]');
+    if (fillTrigger) {
+        fillTrigger.addEventListener("click", function (event) {
+            event.preventDefault();
+            fillClicks += 1;
+        });
+    }
 
-    check(labels.length > 0, `${label}: menu lists commands`, labels);
-    check(
-        labels.every((text) => text && !/^command$/i.test(text)),
-        `${label}: no placeholder "Command" entry survives`,
-        labels,
-    );
-    check(
-        !/\bCommand\b/.test(entries.map((entry) => entry.text).join(" ")),
-        `${label}: no visible row reads as the raw "Command" placeholder`,
-        entries.map((entry) => entry.text),
-    );
+    const entries = entriesOf(menu);
+    const labels = entries.map((entry) => entry.getAttribute("data-command-label") || "");
+    check(labels.length > 0, width + "px: menu lists commands", labels);
+    check(labels.every((label) => label && !/^command$/i.test(label)),
+        width + "px: no placeholder \"Command\" entry survives", labels);
+    check(!/\bCommand\b/.test(entries.map((entry) => entry.textContent).join(" ")),
+        width + "px: no visible row reads as the raw \"Command\" placeholder", labels);
 
     const hiddenFieldEntries = entries.filter((entry) =>
-        entry.sourceTag === "input" &&
-        (entry.sourceId === "fillColorBtn" || entry.sourceId === "textColorBtn")
-    );
-    check(
-        hiddenFieldEntries.length === 0,
-        `${label}: hidden colour storage fields are not menu entries`,
-        hiddenFieldEntries,
-    );
+        entry.getAttribute("data-source-tag") === "input" &&
+        ["fillColorBtn", "textColorBtn"].includes(entry.getAttribute("data-source-id")));
+    check(hiddenFieldEntries.length === 0,
+        width + "px: hidden colour storage fields are not menu entries", hiddenFieldEntries);
 
-    const fill = labels.filter((text) => text === "Fill color").length;
-    const text = labels.filter((text) => text === "Text color").length;
-    check(fill === 1, `${label}: one Fill color entry`, fill);
-    check(text === 1, `${label}: one Text color entry`, text);
+    const fill = labels.filter((label) => label === "Fill color");
+    const text = labels.filter((label) => label === "Text color");
+    check(fill.length === 1, width + "px: one Fill color entry", fill.length);
+    check(text.length === 1, width + "px: one Text color entry", text.length);
     const fillIndex = labels.indexOf("Fill color");
     const textIndex = labels.indexOf("Text color");
     const fontSizeIndex = labels.indexOf("Font size");
-    check(
-        fillIndex >= 0 && textIndex > fillIndex,
-        `${label}: Fill color precedes Text color`,
-        { fillIndex, textIndex },
-    );
-    if (fontSizeIndex >= 0) {
-        check(
-            fontSizeIndex < fillIndex,
-            `${label}: colour pickers follow Font size`,
-            { fontSizeIndex, fillIndex },
-        );
-    }
+    check(fillIndex >= 0 && textIndex > fillIndex,
+        width + "px: Fill color precedes Text color", { fillIndex, textIndex });
+    check(fontSizeIndex >= 0 && fontSizeIndex < fillIndex,
+        width + "px: colour pickers follow Font size", { fontSizeIndex, fillIndex });
+
+    const visibleTriggers = entries.filter((entry) =>
+        entry.getAttribute("data-source-id") === "fillColorBtn" ||
+        entry.getAttribute("data-source-id") === "textColorBtn");
+    check(visibleTriggers.length === 2 && visibleTriggers.every((entry) =>
+        entry.getAttribute("data-source-tag") === "button"),
+        width + "px: the visible colour triggers remain the entries", visibleTriggers);
 
     for (const entry of entries) {
-        if (entry.ariaDisabled === "true") {
-            check(
-                entry.reason.length > 0,
-                `${label}: disabled entry "${entry.label}" shows a reason`,
-                entry,
-            );
+        const label = entry.getAttribute("data-command-label") || "";
+        if (entry.getAttribute("aria-disabled") === "true") {
+            const reason = entry.querySelector(".tb-overflow-reason");
+            check(!!reason && (reason.textContent || "").trim().length > 0,
+                width + "px: disabled entry \"" + label + "\" shows a reason", entry.textContent);
             continue;
         }
-        check(
-            entry.tag === "BUTTON" && entry.type === "button" && entry.role === "menuitem",
-            `${label}: enabled entry "${entry.label}" is an activatable menuitem`,
-            entry,
-        );
-        check(
-            entry.label.length > 0,
-            `${label}: enabled entry has an accessible command name`,
-            entry,
-        );
+        check(entry.type === "button" && entry.getAttribute("role") === "menuitem",
+            width + "px: enabled entry \"" + label + "\" is an activatable menuitem", entry.type);
+        check(label.length > 0,
+            width + "px: enabled entry has an accessible command name", label);
     }
-    check(
-        enabled.length + disabled.length === entries.length,
-        `${label}: every entry is either enabled or explicitly disabled`,
-    );
 
-    const shortRows = entries.filter((entry) => entry.height < 43.5);
-    check(shortRows.length === 0, `${label}: every menu row keeps a 44px target`, shortRows);
+    /* Opening the menu focuses its first command; the arrow keys walk it. */
+    const first = document.activeElement;
+    check(!!first && first.getAttribute("role") === "menuitem",
+        width + "px: opening the menu focuses its first command",
+        first && first.getAttribute("data-command-label"));
+    key(menu, "ArrowDown");
+    const second = entriesOf(menu).indexOf(document.activeElement);
+    check(second === 1, width + "px: ArrowDown moves to the second command", second);
+    key(menu, "End");
+    const lastEntries = entriesOf(menu);
+    check(lastEntries.length > 1 && lastEntries.indexOf(document.activeElement) === lastEntries.length - 1,
+        width + "px: End moves to the last command");
+    key(menu, "Home");
+    check(entriesOf(menu).indexOf(document.activeElement) === 0,
+        width + "px: Home returns to the first command");
+    key(menu, "Escape");
+    check(menu.hidden === true && more.getAttribute("aria-expanded") === "false",
+        width + "px: Escape closes the menu");
+    check(document.activeElement === more, width + "px: Escape returns focus to the chevron");
 
-    check(
-        measured.menu.scrollWidth <= measured.menu.clientWidth + 1,
-        `${label}: the menu has no horizontal overflow`,
-        measured.menu,
-    );
-    check(
-        measured.menu.left >= 0 && measured.menu.right <= measured.viewport.width + 1,
-        `${label}: the menu stays inside the viewport`,
-        { menu: measured.menu, viewport: measured.viewport },
-    );
+    /* A disabled real command stays visible with its reason instead of
+     * closing the menu as if the tap had done something. */
+    const align = document.getElementById("alignLeftBtn");
+    if (align) {
+        align.disabled = true;
+        align.setAttribute("data-disabled-reason", "Align left is unavailable");
+    }
+    more.click();
+    const alignEntry = entryByLabel(menu, "Align left");
+    check(!!alignEntry, width + "px: disabled Align left remains discoverable");
+    if (alignEntry) {
+        check(alignEntry.getAttribute("aria-disabled") === "true" &&
+            (alignEntry.querySelector(".tb-overflow-reason") || {}).textContent === "Align left is unavailable",
+            width + "px: disabled entry shows its reason", alignEntry.textContent);
+    }
+
+    /* Activate the real Fill color trigger through its menu entry. */
+    const fillEntry = entryByLabel(menu, "Fill color");
+    check(!!fillEntry, width + "px: Fill color is reachable as a command");
+    if (fillEntry && fillTrigger) {
+        fillEntry.focus();
+        fillEntry.click();
+        check(fillClicks === 1, width + "px: activating Fill color opens the fill picker", fillClicks);
+        check(menu.hidden === true, width + "px: a normal command closes the menu after acting");
+    }
+
+    /* Geometry: the shipped positionMenu keeps the phone menu in the frame. */
+    if (!menu.hidden) more.click();
+    const menuWidth = Math.min(320, width - 16);
+    menu.offsetWidth = menuWidth;
+    more._rect = { top: 8, bottom: 52, left: width - 60, right: width - 16, width: 44, height: 44 };
+    more.click();
+    const left = parseFloat(String(menu.style.left).replace("px", ""));
+    check(isFinite(left) && left >= 8 && left + menuWidth <= width - 8,
+        width + "px: the More menu is not clipped (left=" + left + ")", menu.style.left);
+    check(String(menu.style.top).indexOf("px") > 0, width + "px: the More menu has a top offset");
+    app.innerHTML = "";
 }
 
-async function runWidth(browser, width, toolbarMarkup) {
-    const label = `${width}px`;
-    const page = await browser.newPage({ viewport: { width, height: 900 } });
-    try {
-        await page.setContent(fixtureHtml(toolbarMarkup), { waitUntil: "load" });
-        await page.addScriptTag({ content: fs.readFileSync(MODULE, "utf8") });
-
-        await page.evaluate(() => {
-            window.__fillClicks = 0;
-            window.__textClicks = 0;
-            const fill = document.querySelector('[data-gb-color-for="fillColorBtn"]');
-            const text = document.querySelector('[data-gb-color-for="textColorBtn"]');
-            if (fill) fill.addEventListener("click", (event) => {
-                event.preventDefault();
-                window.__fillClicks += 1;
-            });
-            if (text) text.addEventListener("click", (event) => {
-                event.preventDefault();
-                window.__textClicks += 1;
-            });
-        });
-
-        await openMenu(page);
-        const measured = await readMenu(page);
-        assertMenu(measured, label);
-
-        const firstFocused = await page.evaluate(() => ({
-            label: (document.activeElement &&
-                document.activeElement.getAttribute("data-command-label")) || "",
-            role: (document.activeElement &&
-                document.activeElement.getAttribute("role")) || "",
-        }));
-        check(
-            firstFocused.role === "menuitem" && firstFocused.label.length > 0,
-            `${label}: opening the menu focuses its first command`,
-            firstFocused,
-        );
-
-        await page.keyboard.press("ArrowDown");
-        const second = await page.evaluate(() => ({
-            label: (document.activeElement &&
-                document.activeElement.getAttribute("data-command-label")) || "",
-            index: Array.from(document.querySelectorAll(
-                ".toolbar-overflow-menu:not([hidden]) .tb-overflow-item[role='menuitem']"
-            )).indexOf(document.activeElement),
-        }));
-        check(second.index === 1, `${label}: ArrowDown moves to the second command`, second);
-
-        await page.keyboard.press("End");
-        const last = await page.evaluate(() => {
-            const items = Array.from(document.querySelectorAll(
-                ".toolbar-overflow-menu:not([hidden]) .tb-overflow-item[role='menuitem']"
-            ));
-            return { index: items.indexOf(document.activeElement), count: items.length };
-        });
-        check(
-            last.count > 1 && last.index === last.count - 1,
-            `${label}: End moves to the last command`,
-            last,
-        );
-
-        await page.keyboard.press("Home");
-        const home = await page.evaluate(() => {
-            const items = Array.from(document.querySelectorAll(
-                ".toolbar-overflow-menu:not([hidden]) .tb-overflow-item[role='menuitem']"
-            ));
-            return items.indexOf(document.activeElement);
-        });
-        check(home === 0, `${label}: Home returns to the first command`, home);
-
-        await page.keyboard.press("Escape");
-        const escaped = await page.evaluate(() => {
-            const menu = Array.from(document.querySelectorAll(".toolbar-overflow-menu"))
-                .find((candidate) => !candidate.hidden);
-            const chevron = document.querySelector(
-                "#sheet-app .sheet-toolbar-row-main > .toolbar-overflow-btn"
-            );
-            return {
-                menuOpen: !!menu,
-                focusOnChevron: document.activeElement === chevron,
-                expanded: chevron ? chevron.getAttribute("aria-expanded") : null,
-            };
-        });
-        check(
-            !escaped.menuOpen && escaped.focusOnChevron && escaped.expanded === "false",
-            `${label}: Escape closes the menu and returns focus to the chevron`,
-            escaped,
-        );
-
-        // A disabled real command must stay visible with its reason instead of
-        // closing the menu as if the tap had done something.
-        await page.evaluate(() => {
-            const align = document.getElementById("alignLeftBtn");
-            if (align) {
-                align.disabled = true;
-                align.setAttribute("data-disabled-reason", "Align left is unavailable");
-            }
-        });
-        await openMenu(page);
-        const withDisabled = await readMenu(page);
-        const alignEntry = withDisabled &&
-            withDisabled.entries.find((entry) => entry.label === "Align left");
-        check(!!alignEntry, `${label}: disabled Align left remains discoverable`, withDisabled);
-        if (alignEntry) {
-            check(
-                alignEntry.ariaDisabled === "true" &&
-                alignEntry.reason === "Align left is unavailable",
-                `${label}: disabled entry shows its reason`,
-                alignEntry,
-            );
-        }
-
-        // Activate the real Fill color trigger through its menu entry.
-        await page.evaluate(() => {
-            const entries = Array.from(document.querySelectorAll(
-                ".toolbar-overflow-menu:not([hidden]) .tb-overflow-item[role='menuitem']"
-            ));
-            const fill = entries.find((entry) =>
-                entry.getAttribute("data-command-label") === "Fill color"
-            );
-            if (fill) fill.focus();
-        });
-        await page.keyboard.press("Enter");
-        const fillClicks = await page.evaluate(() => window.__fillClicks);
-        check(fillClicks === 1, `${label}: Enter on Fill color opens the fill picker`, fillClicks);
-    } finally {
-        await page.close();
-    }
+for (const width of [320, 390, 760]) {
+    runWidth(width);
 }
 
-(async () => {
-    const executablePath = findBrowser();
-    if (!executablePath) {
-        console.error("FAIL: no Chromium-family browser found for the #3825 contract");
-        process.exit(2);
-    }
-
-    const browser = await chromium.launch({
-        executablePath,
-        headless: true,
-        args: ["--no-sandbox", "--disable-dev-shm-usage"],
-    });
-
-    try {
-        const toolbarMarkup = await readToolbarMarkup(browser);
-        check(
-            toolbarMarkup.includes('id="fillColorBtn"') &&
-            toolbarMarkup.includes('data-gb-color-for="textColorBtn"'),
-            "fixture carries the real Sheet colour storage fields and triggers",
-        );
-        for (const width of [320, 390, 760]) {
-            await runWidth(browser, width, toolbarMarkup);
-        }
-    } finally {
-        await browser.close();
-    }
-
-    console.log(`issue_3825_sheet_command_entries_offline: ${passed} passed, ${failed} failed`);
-    process.exit(failed === 0 ? 0 : 1);
-})().catch((error) => {
-    console.error("FAIL:", error && error.stack ? error.stack : error);
-    process.exit(1);
-});
+console.log("SKIP issue_3825_sheet_command_entries_offline: the live 320/390/760px " +
+    "click-through is UAT-only; run it over CDP with Chrome/Firefox + Python " +
+    "(no Playwright/Puppeteer/Selenium).");
+console.log(`issue_3825_sheet_command_entries_offline: ${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

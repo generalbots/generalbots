@@ -202,15 +202,8 @@ export default <Environment>{
 For real browser testing, use Vitest Browser Mode:
 
 ```ts
-defineConfig({
-  test: {
-    browser: {
-      enabled: true,
-      name: 'chromium', // or 'firefox', 'webkit'
-      provider: 'playwright',
-    },
-  },
-})
+// Browser mode is intentionally not configured: this repository drives
+// Chrome/Firefox over CDP and does not use browser-automation packages.
 ```
 
 ## CSS and Assets

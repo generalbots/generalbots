@@ -944,6 +944,18 @@ jobs:
           python3 scripts/botbook_guards.py --check
           python3 scripts/suite_html_guard.py
 
+      # AGENTS.md makes Chrome/Firefox over CDP the only browser automation and
+      # forbids Playwright/Puppeteer/Selenium as a dependency, import or CI
+      # install. This static gate names every caught file:line, so the driver
+      # cannot quietly return through package.json, a test harness or a
+      # workflow. The self-test plants a dependency and an import in a temporary
+      # tree and asserts the detector fails; no browser or network is used.
+      - name: "Guard: no Playwright/Puppeteer/Selenium dependency or import"
+        run: |
+          set -euo pipefail
+          python3 scripts/check_no_playwright.py --self-test
+          python3 scripts/check_no_playwright.py --check
+
   # #2543 — the three error-handling lints stay `warn` in Cargo.toml because
   # workspace lints cannot express a per-file baseline exclusion. This is the
   # equivalent blocking gate: clippy emits JSON diagnostics, the script keeps
@@ -1452,11 +1464,13 @@ jobs:
 
       # #3724 — paste/replace must emit the pasted text at the PRE-edit
       # selection, never the following characters at the post-edit caret. Runs
-      # the shipped docs state/editor modules in a Node vm/MiniNode: no server.
+      # the shipped docs state/editor/collab modules in a Node vm over a
+      # text-node DOM (and MiniNode in the original harness): no server.
       - name: "Guard: Docs paste/replace delta payload (#3724)"
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/issue_3724_docs_paste_offline.js
+          node botui/ui/suite/tests/issue_3724_docs_paste_caret_vm.js
 
       # #3738 — replace-undo is bound to {editor instance, docId, revision}:
       # replacing in A, switching to B and undoing leaves B and storage intact.
@@ -1464,6 +1478,15 @@ jobs:
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/issue_3738_undo_isolation_offline.js
+
+      # #3710 — five editors on one Docs body: the client merges independent
+      # blocks and retries; the server refuses a stale expected_version with
+      # 409 carrying the current revision/body, and old callers stay accepted.
+      - name: "Guard: Docs five-editor save conflict (#3710)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
+          node botui/ui/suite/tests/issue_3710_docs_autosave_conditional_offline.js
 
       # #2531 — large-document degradation harnesses were only run ad-hoc.
       # Both are offline Node suites over the shipped suite modules, so a
@@ -1583,6 +1606,9 @@ jobs:
           # #3746 — sender/folder/attachment/date/unread chips are independent
           # request parameters, survive reload and continue past 50 rows.
           node botui/ui/suite/tests/issue_3746_mail_search_offline.js
+          # #3746 — folders rendered by htmx after boot stay clickable through
+          # the document delegation, so currentFolder no longer pins to inbox.
+          node botui/ui/suite/tests/issue_3746_mail_folder_delegation_offline.js
           node botui/ui/suite/tests/issue_3554_offline.js
 
       # #3361/#3363/#3383/#3464/#3614 — the app-audit, campaign-template and
@@ -2115,10 +2141,6 @@ jobs:
         with:
           cache-scope: suite-console-smoke
           packages: build-essential clang mold pkg-config zstd libpq-dev libssl-dev liblzma-dev zlib1g-dev
-      - name: Set up Playwright client
-        run: |
-          python3 -m venv /tmp/gbvenv
-          /tmp/gbvenv/bin/pip install --quiet playwright
       - name: Build botserver and botui
         run: |
           cargo build -p botserver
@@ -2203,10 +2225,10 @@ jobs:
       - name: Smoke every app; fail on the first console error or warning
         run: |
           set -euo pipefail
-          BOT=$(/tmp/gbvenv/bin/python -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
-          GB_TEST_TOKEN=$(/tmp/gbvenv/bin/python -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
+          BOT=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
+          GB_TEST_TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
           export GB_TEST_TOKEN
-          /tmp/gbvenv/bin/python botui/ui/suite/audit/app-404-smoke.py \
+          python3 botui/ui/suite/audit/app-404-smoke.py \
             --cdp http://127.0.0.1:9222 --base http://localhost:3000 --bot "$BOT" \
             --wait 1 --report /tmp/opencode/app-404-smoke-report.json
       # BLOCKING: the user sends the phrase "make me a pdf of brazil in one
@@ -2216,11 +2238,11 @@ jobs:
       - name: Chat VM PDF UAT (blocking, Incus test double)
         run: |
           set -euo pipefail
-          BOT=$(/tmp/gbvenv/bin/python -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
-          GB_TEST_TOKEN=$(/tmp/gbvenv/bin/python -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
+          BOT=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
+          GB_TEST_TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
           export GB_TEST_TOKEN
-          /tmp/gbvenv/bin/python botui/ui/suite/tests/chat-vm-pdf-uat.py --self-test
-          /tmp/gbvenv/bin/python botui/ui/suite/tests/chat-vm-pdf-uat.py \
+          python3 botui/ui/suite/tests/chat-vm-pdf-uat.py --self-test
+          python3 botui/ui/suite/tests/chat-vm-pdf-uat.py \
             --cdp http://127.0.0.1:9222 --base http://localhost:3000 --bot "$BOT" \
             --report /tmp/opencode/chat-vm-pdf-uat-report.json
       - name: Destroy the throwaway account

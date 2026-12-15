@@ -51,7 +51,6 @@ botskills/
 | research | firecrawl | Web scraping and crawling for context gathering | pedronauck/skills (curated) |
 | research | last30days | Recency research: what was said about a topic in the last 30 days across Reddit, X, YouTube, Hacker News, Polymarket, GitHub and the web | mvanhorn/last30days-skill |
 | testing | vitest | Fast unit testing with Jest-compatible API, mocking, and coverage | pedronauck/skills (curated) |
-| testing | webapp-testing | Playwright toolkit for local web app testing, screenshots, and console logs | Prat011/awesome-llm-skills |
 
 ## Content-generation pack (#2063)
 
@@ -59,11 +58,11 @@ The issue's tables sum 96 unique names, all of which ship here: 11 already
 existed in the original categories (`systematic-debugging`,
 `verification-before-completion`, `next-best-practices`, `shadcn`, `zod`,
 `mcp-builder`, `skill-creator`, `context7`, `exa-web-search-free`, `firecrawl`,
-`last30days`) and 85 are new packages in the seven added categories, for 101
-packages in total together with the five pre-existing skills outside the
-issue's list (`agent-browser`, `documentation-writer`, `sentry-cli`, `vitest`,
-`webapp-testing`). All are authored in this repository (`source: in-repo`)
-with the same `SKILL.md` contract:
+`last30days`) and 85 are new packages in the seven added categories, for 100
+packages in total together with the four pre-existing skills outside the
+issue's list (`agent-browser`, `documentation-writer`, `sentry-cli`, `vitest`).
+All are authored in this repository (`source: in-repo`) with the same
+`SKILL.md` contract:
 
 ```
 ---
@@ -160,9 +159,11 @@ skill behaviour.
 - **pedronauck/skills** contributes 12 of 23 curated skills (community and
   deprecated trees were reviewed; nothing met criterion 1 without heavy
   modification).
-- **Prat011/awesome-llm-skills** contributes 3 of 29 skills (the remainder are
+- **Prat011/awesome-llm-skills** contributes 2 of 29 skills (the remainder are
   platform-specific SaaS integrations — Notion, Slack, invoice pipelines —
-  outside General Bots scope).
+  outside General Bots scope). Its bundled-browser-driver `webapp-testing`
+  skill was removed: browser automation here is Chrome/Firefox over CDP driven
+  by Python (AGENTS.md).
 - **mvanhorn/last30days-skill** contributes 1 of 1 skill, MIT-licensed, imported
   with `assets/` trimmed and the licence retained as `LICENSE.txt`.
 - Test fixtures shipped inside upstream skills (`test-pressure-*.md`,
@@ -225,7 +226,7 @@ identifiers and file paths unchanged.
 
 ### Adding a translated skill
 
-Do **not** translate the 101 packages in place. A translation is an additive
+Do **not** translate the 100 packages in place. A translation is an additive
 variant next to the source file:
 
 ```

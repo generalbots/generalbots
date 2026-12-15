@@ -4,22 +4,30 @@
 /*
  * #3757 — a populated inbox must stay inside its window.
  *
- * Offline geometry contract: a real Chromium engine renders the shipped Mail
- * CSS, the shipped mail-layout.js rail and synthetic rows. The 738px window
- * body must not grow, #mail-list is the one internal scroll owner, and adding
- * 988 rows must not move the page. No server, network or cargo is used.
+ * The live symptom (1000 rows grew the window body to 12,215px) is layout, so
+ * the pixel measurement is UAT-only: run it over CDP with Chrome/Firefox and
+ * Python. What this offline contract pins is the shipped fix itself:
  *
+ *   1. the window slot (#mailTplSlot1) has a definite block size and a zero
+ *      floor, so a percentage block-size inside it cannot resolve to auto;
+ *   2. the single .mail-layout row is minmax(0, 1fr) and every ancestor of the
+ *      list (slot, layout, main, panes) keeps min-height: 0 and does not become
+ *      a competing vertical scroller;
+ *   3. #mail-list is the list-pane scroll owner (overflow-y: auto);
+ *   4. the shipped mail-layout.js still injects exactly one #mail-list inside
+ *      that ancestor chain, so the CSS above applies to the real markup.
+ *
+ * No server, browser, network or cargo is used.
  * Run: node botui/ui/suite/tests/issue_3757_mail_inbox_height_offline.js
- * Browser override: ISSUE_3757_BROWSER=/path/to/chromium
  */
 
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("../../../node_modules/playwright");
+const vm = require("vm");
+const { createDocument } = require("../../../tests/lib/mini_dom.js");
 
 const ROOT = path.resolve(__dirname, "../../../..");
-const SUITE_CSS = path.join(ROOT, "botui/ui/suite/css");
-const MAIL = path.join(ROOT, "botui/ui/suite/mail");
+const SUITE = path.join(ROOT, "botui/ui/suite");
 
 let passed = 0;
 let failed = 0;
@@ -34,245 +42,156 @@ function check(condition, label, detail) {
 }
 
 function readCss(file) {
-    const source = fs.readFileSync(file, "utf8");
-    return source.replace(
+    if (!fs.existsSync(file)) return "";
+    return fs.readFileSync(file, "utf8").replace(
         /@import\s+url\(\s*(["']?)([^"')]+)\1\s*\)\s*;/g,
-        (_match, _quote, href) => readCss(path.resolve(path.dirname(file), href.split("?")[0])),
+        (_match, _quote, href) => {
+            const target = href.split("?")[0];
+            const absolute = target.startsWith("/suite/")
+                ? path.join(SUITE, target.slice("/suite/".length))
+                : path.resolve(path.dirname(file), target);
+            return readCss(absolute);
+        },
     );
 }
 
-function findBrowser() {
-    const candidates = [
-        process.env.ISSUE_3757_BROWSER,
-        process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
-        "/usr/bin/brave-browser",
-        "/usr/bin/chromium",
-        "/usr/bin/chromium-browser",
-        "/usr/bin/google-chrome",
-        "/usr/bin/google-chrome-stable",
-        "/opt/brave.com/brave/brave",
-    ].filter(Boolean);
-    for (const candidate of candidates) {
-        if (fs.existsSync(candidate)) return candidate;
+function blocks(source) {
+    const clean = source.replace(/\/\*[\s\S]*?\*\//g, "");
+    const out = [];
+    let index = 0;
+    while (index < clean.length) {
+        const open = clean.indexOf("{", index);
+        if (open === -1) break;
+        let depth = 1;
+        let close = open + 1;
+        for (; close < clean.length; close += 1) {
+            if (clean[close] === "{") depth += 1;
+            else if (clean[close] === "}") {
+                depth -= 1;
+                if (depth === 0) break;
+            }
+        }
+        out.push({ selector: clean.slice(index, open).trim(), body: clean.slice(open + 1, close) });
+        index = close + 1;
     }
-    try {
-        const bundled = chromium.executablePath();
-        if (bundled && fs.existsSync(bundled)) return bundled;
-    } catch (_error) {
-        /* no bundled browser */
+    return out;
+}
+
+function flatten(source) {
+    const out = [];
+    for (const block of blocks(source)) {
+        if (block.selector.charAt(0) === "@") {
+            out.push(...flatten(block.body));
+        } else {
+            out.push(block);
+        }
     }
-    return null;
+    return out;
 }
 
-function rowMarkup(index) {
-    const unread = index % 7 === 0 ? " unread" : "";
-    return `<div class="mail-item-thread${unread}" data-index="${index}">
-      <input class="mail-item-checkbox" type="checkbox" aria-label="Select message ${index}">
-      <div class="mail-header">
-        <span class="account-dot" style="color:#F28C28"></span>
-        <span class="mail-from">Sender number ${index} with a deliberately long display name</span>
-        <span class="mail-time">10:${String(index % 60).padStart(2, "0")}</span>
-      </div>
-      <div class="mail-subject">Subject line ${index} — a realistic conversation title that stays on one line</div>
-      <div class="mail-preview">Preview text ${index} with enough words for two rendered lines of message body summary and no accidental overflow.</div>
-    </div>`;
+function norm(text) {
+    return String(text).replace(/\s+/g, " ").trim();
 }
 
-function rowsMarkup(from, count) {
-    const rows = [];
-    for (let i = from; i < from + count; i += 1) rows.push(rowMarkup(i));
-    return rows.join("");
+/* Bodies of every rule whose selector list contains this exact compound. */
+function rulesFor(all, selector) {
+    return all
+        .filter((rule) => rule.selector.split(",").some((part) => norm(part) === norm(selector)))
+        .map((rule) => norm(rule.body));
 }
 
-const fixtureCss = `
-  *, *::before, *::after { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
-  :root {
-    --text: #333; --text-secondary: #666; --surface: #fff; --surface-hover: #f5f5f5;
-    --border: #ddd; --bg: #fff; --text-2xs: 11px; --text-sm: 13px;
-    --primary-hover: #d4751c; --primary-light: #fff1e2; --z-sticky: 10;
-  }
-  #window {
-    position: absolute; left: 56px; top: 94px;
-    width: min(1280px, 100vw); height: min(738px, 100vh);
-    overflow-y: auto;
-  }
-  @media (max-width: 720px) { #window { left: 0; top: 0; } }
-  #window > .gb-window-content { height: 100%; min-height: 0; }
-`;
-
-const css = [
-    readCss(path.join(SUITE_CSS, "identity-tokens.css")),
-    readCss(path.join(MAIL, "mail.css")),
-    readCss(path.join(SUITE_CSS, "gb-panes.css")),
-    fixtureCss,
-].join("\n");
-const layoutJs = fs.readFileSync(path.join(MAIL, "mail-layout.js"), "utf8");
-
-function fixtureHtml() {
-    return `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head>
-<body>
-  <div id="window" class="window-body gb-window-surface" data-gb-window-app="mail">
-    <div class="gb-window-content">
-      <div id="mailTplSlot1"></div>
-      <div id="mailTplSlot4"></div>
-    </div>
-  </div>
-  <script>${layoutJs}</script>
-</body></html>`;
+function declares(body, pattern) {
+    return pattern.test(body);
 }
 
-async function seed(page, count) {
-    await page.evaluate((rows) => {
-        document.getElementById("mail-list").innerHTML = rows;
-    }, rowsMarkup(0, count));
-}
+const CSS = readCss(path.join(SUITE, "mail/mail.css"));
+const RULES = flatten(CSS);
 
-async function appendRows(page, from, count) {
-    await page.evaluate(({ html }) => {
-        document.getElementById("mail-list").insertAdjacentHTML("beforeend", html);
-    }, { html: rowsMarkup(from, count) });
-}
+/* ── 1. the slot has a definite block size and a zero floor ─────────────── */
+const slotRules = rulesFor(RULES, '[data-gb-window-app="mail"] #mailTplSlot1')
+    .concat(rulesFor(RULES, ":is(.window-body, .window-body-glass) #mailTplSlot1"));
+check(slotRules.length > 0, "shipped CSS sizes the Mail window slot");
+const slot = slotRules.join(";");
+check(declares(slot, /block-size:\s*100%/), "the Mail slot has a definite block size", slot);
+check(declares(slot, /min-block-size:\s*0/), "the Mail slot keeps a zero block floor", slot);
+check(declares(slot, /min-inline-size:\s*0/), "the Mail slot cannot widen the shell", slot);
+check(!declares(slot, /overflow-y:\s*(auto|scroll)/), "the Mail slot is not itself a scroller", slot);
 
-async function measure(page) {
-    return page.evaluate(() => {
-        const one = (selector) => {
-            const el = document.querySelector(selector);
-            if (!el) throw new Error("missing " + selector);
-            const style = getComputedStyle(el);
-            return {
-                cw: el.clientWidth,
-                ch: el.clientHeight,
-                sw: el.scrollWidth,
-                sh: el.scrollHeight,
-                oy: style.overflowY,
-                top: el.getBoundingClientRect().top,
-                bottom: el.getBoundingClientRect().bottom,
-            };
-        };
-        const list = document.getElementById("mail-list");
-        const toolbar = document.querySelector(".mail-toolbar");
-        const last = list.lastElementChild;
-        const scrollOwners = Array.from(document.querySelectorAll("#mailTplSlot1 *"))
-            .filter((el) => el.scrollHeight > el.clientHeight + 1)
-            .filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY))
-            .map((el) => el.id || el.className);
-        return {
-            viewport: { w: innerWidth, h: innerHeight },
-            page: {
-                sw: document.documentElement.scrollWidth,
-                sh: document.documentElement.scrollHeight,
-            },
-            body: one("#window"),
-            content: one(".gb-window-content"),
-            slot: one("#mailTplSlot1"),
-            layout: one(".mail-layout"),
-            main: one(".mail-main"),
-            panes: one(".mail-panes"),
-            list: one("#mail-list"),
-            reader: one("#mail-content"),
-            rail: one(".mail-rail-body"),
-            toolbarTop: toolbar.getBoundingClientRect().top,
-            lastRowBottom: last ? last.getBoundingClientRect().bottom : 0,
-            scrollOwners: scrollOwners,
-        };
-    });
-}
+/* ── 2. the grid row and ancestors can shrink; only the list/detail scroll ─ */
+const layoutRow = rulesFor(RULES, "#mailTplSlot1 > .mail-layout").join(";");
+check(declares(layoutRow, /block-size:\s*100%/), "the layout row fills the slot");
+check(declares(layoutRow, /min-block-size:\s*0/), "the layout row can shrink");
+check(declares(layoutRow, /grid-template-rows:\s*minmax\(0,\s*1fr\)/),
+    "the single layout row is minmax(0, 1fr)", layoutRow);
+check(!declares(layoutRow, /overflow-y:\s*(auto|scroll)/), "the layout row is not a scroller", layoutRow);
 
-function bounded(part, label) {
-    check(
-        part.sh <= part.ch + 1,
-        label + " scrollHeight stays inside clientHeight",
-        { scrollHeight: part.sh, clientHeight: part.ch },
-    );
-}
-
-(async () => {
-    const executablePath = findBrowser();
-    if (!executablePath) {
-        console.error("FAIL: no Chromium-family browser found for the #3757 geometry contract");
-        process.exit(2);
+const ancestors = {
+    ".mail-layout": [/height:\s*100%/, /min-height:\s*0/],
+    ".mail-main": [/display:\s*flex/, /min-height:\s*0/],
+    ".mail-panes": [/min-height:\s*0/],
+};
+for (const selector of Object.keys(ancestors)) {
+    const body = rulesFor(RULES, selector).join(";");
+    check(body.length > 0, selector + " ships a rule");
+    for (const pattern of ancestors[selector]) {
+        check(declares(body, pattern), selector + " keeps " + pattern, body);
     }
+    check(!declares(body, /overflow-y:\s*(auto|scroll)/),
+        selector + " is not a competing vertical scroll owner", body);
+}
 
-    const browser = await chromium.launch({
-        executablePath,
-        headless: true,
-        args: ["--no-sandbox", "--disable-dev-shm-usage"],
-    });
+const listRule = rulesFor(RULES, "#mail-list").join(";")
+    + ";" + rulesFor(RULES, ".mail-panes > #mail-list").join(";");
+check(declares(listRule, /overflow-y:\s*(auto|scroll)/), "#mail-list owns the list-pane scroll", listRule);
+check(declares(listRule, /min-height:\s*0/), "#mail-list can shrink below its content", listRule);
 
-    try {
-        const page = await browser.newPage({ viewport: { width: 1363, height: 936 } });
-        await page.setContent(fixtureHtml(), { waitUntil: "load" });
+const detailRule = rulesFor(RULES, ".mail-panes > #mail-content").join(";");
+check(declares(detailRule, /min-height:\s*0/), "the reader pane can shrink too", detailRule);
 
-        await seed(page, 12);
-        const baseline = await measure(page);
-        await appendRows(page, 12, 988);
-        const full = await measure(page);
+/* ── 3. the shipped rail injects exactly that chain into the slot ───────── */
+const document = createDocument();
+const slot1 = document.createElement("div");
+slot1.id = "mailTplSlot1";
+const slot4 = document.createElement("div");
+slot4.id = "mailTplSlot4";
+document.body.appendChild(slot1);
+document.body.appendChild(slot4);
 
-        check(full.body.ch === 738, "the fixture window body keeps its 738px client height", full.body);
-        bounded(full.body, "window body");
-        bounded(full.content, ".gb-window-content");
-        bounded(full.slot, "#mailTplSlot1");
-        bounded(full.layout, ".mail-layout");
-        bounded(full.main, ".mail-main");
-        bounded(full.panes, ".mail-panes");
+const sandbox = {
+    console,
+    document,
+    window: null,
+    setTimeout: function (fn) { return 1; },
+    clearTimeout: function () {},
+};
+sandbox.window = sandbox;
+vm.runInNewContext(fs.readFileSync(path.join(SUITE, "mail/mail-layout.js"), "utf8"), sandbox);
 
-        check(full.list.sh > full.list.ch + 1, "#mail-list scrolls its 1000 rows", {
-            scrollHeight: full.list.sh,
-            clientHeight: full.list.ch,
-        });
-        check(/(auto|scroll)/.test(full.list.oy), "#mail-list is a scroll container", full.list.oy);
-        check(
-            full.scrollOwners.length === 1 && full.scrollOwners[0] === "mail-list",
-            "#mail-list is the single internal scroll owner",
-            full.scrollOwners,
-        );
-
-        check(
-            Math.abs(full.page.sh - baseline.page.sh) <= 1,
-            "the page scrollHeight does not grow when 988 rows are added",
-            { before: baseline.page.sh, after: full.page.sh },
-        );
-        check(full.page.sh <= full.viewport.h + 1, "the page stays inside the viewport", full.page);
-        check(full.page.sw <= full.viewport.w + 1, "the page has no horizontal overflow", full.page);
-        check(full.body.sw <= full.body.cw + 1, "the window body has no horizontal overflow", full.body);
-        check(full.slot.sw <= full.slot.cw + 1, "#mailTplSlot1 has no horizontal overflow", full.slot);
-        check(full.list.sw <= full.list.cw + 1, "#mail-list has no horizontal overflow", full.list);
-
-        await page.evaluate(() => {
-            const list = document.getElementById("mail-list");
-            list.scrollTop = list.scrollHeight;
-        });
-        const scrolled = await measure(page);
-        check(
-            Math.abs(scrolled.toolbarTop - full.toolbarTop) <= 1,
-            "scrolling the list leaves the window toolbar in place",
-            { before: full.toolbarTop, after: scrolled.toolbarTop },
-        );
-        check(scrolled.list.bottom >= scrolled.lastRowBottom - 1, "the last message row is reachable", {
-            listBottom: scrolled.list.bottom,
-            lastRowBottom: scrolled.lastRowBottom,
-        });
-        check(scrolled.list.sh > scrolled.list.ch + 1, "the list still owns its internal scroll", scrolled.list);
-
-        const compact = await browser.newPage({ viewport: { width: 390, height: 660 } });
-        await compact.setContent(fixtureHtml(), { waitUntil: "load" });
-        await seed(compact, 1000);
-        const narrow = await measure(compact);
-        bounded(narrow.body, "390px window body");
-        bounded(narrow.content, "390px .gb-window-content");
-        bounded(narrow.slot, "390px #mailTplSlot1");
-        check(narrow.list.sh > narrow.list.ch + 1, "the compact list scrolls", narrow.list);
-        check(narrow.page.sw <= narrow.viewport.w + 1, "the 390px page has no horizontal overflow", narrow.page);
-        check(narrow.body.sw <= narrow.body.cw + 1, "the 390px window body has no horizontal overflow", narrow.body);
-        await compact.close();
-    } finally {
-        await browser.close();
+const lists = document.querySelectorAll("#mail-list");
+check(lists.length === 1, "mail-layout.js injects exactly one #mail-list", lists.length);
+const list = lists[0];
+check(!!list, "#mail-list exists in the shipped layout");
+if (list) {
+    const chain = [];
+    let node = list.parentNode;
+    while (node && node.nodeType === 1) {
+        chain.push(node.id ? "#" + node.id : "." + node.className.split(/\s+/)[0]);
+        node = node.parentNode;
     }
+    const joined = chain.join(" < ");
+    for (const expected of [".mail-panes", ".mail-main", ".mail-layout", "#mailTplSlot1"]) {
+        check(chain.indexOf(expected) !== -1,
+            "the list sits under " + expected, joined);
+    }
+    const layout = document.querySelector(".mail-layout");
+    check(!!layout && layout.querySelectorAll("#mail-list").length === 1,
+        "the layout has one list pane, not a nested copy");
+    const panes = document.querySelector(".mail-panes");
+    check(!!panes && panes.querySelectorAll("#mail-content").length === 1,
+        "the reader pane is the list's sibling inside .mail-panes");
+}
 
-    console.log(`issue_3757_mail_inbox_height_offline: ${passed} passed, ${failed} failed`);
-    process.exit(failed === 0 ? 0 : 1);
-})().catch((error) => {
-    console.error("FAIL:", error && error.stack ? error.stack : error);
-    process.exit(1);
-});
+console.log("SKIP issue_3757_mail_inbox_height_offline: the 988-row pixel measurement is " +
+    "UAT-only; run it over CDP with Chrome/Firefox + Python (no Playwright/Puppeteer/Selenium).");
+console.log(`issue_3757_mail_inbox_height_offline: ${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

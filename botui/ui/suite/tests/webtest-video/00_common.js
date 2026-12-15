@@ -3,7 +3,6 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
 
 const SUITE_DIR = path.resolve(__dirname, "..", "..");
 const VIDEOS_DIR = path.join(__dirname, "..", "evidence");

@@ -1,8 +1,8 @@
 "use strict";
 
-// #3672 — Playwright Chromium is not installed on this host, so this is the
-// Node/VM equivalent of the Slides block in office_save_close.cjs. It loads
-// the real close module and proves that a deck write is flushed before the
+// #3672 — Node/VM equivalent of the Slides block in office_save_close.cjs, so
+// the contract also runs on hosts without a browser. It loads the real close
+// module and proves that a deck write is flushed before the
 // window is released, that a failed write asks through GBModal, that "keep
 // open" keeps the window, and that the title edit is saved on close.
 var fs = require("fs");

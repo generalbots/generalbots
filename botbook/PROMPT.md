@@ -238,22 +238,39 @@ When testing bot tools, follow this sequential process WITHOUT STOPPING:
 - Empty balloon messages
 - Rust debug info visible to users
 
-### Playwright Testing Tricks
+### Browser Testing — Chrome/Firefox over CDP (no Playwright)
 
-```javascript
-// Click tool button
-await page.getByRole('button', { name: 'Evento/Iluminação' }).click();
+Browser automation runs on **Chrome or Firefox driven by Python over the
+CDP/DevTools endpoint** (default `http://127.0.0.1:9222`). Playwright,
+Puppeteer and Selenium are forbidden: no dependency, no import, no script, no CI
+install. Keep at most **4 tabs** open at once (one per active issue), recycle a
+finished issue's tab immediately, and never close the browser itself. One short
+script = one action: locate the tab, do one thing, print the state, stop.
 
-// Wait for response
-await page.waitForTimeout(3000);
+```python
+import json
+import urllib.request
 
-// Take snapshot
-await page.snapshot();
+# 1. open a tab you own — never navigate another agent's tab
+urllib.request.urlopen(urllib.request.Request(
+    "http://127.0.0.1:9222/json/new?http://localhost:3000/default", method="PUT"))
 
-// Fill form field by field
-await page.getByRole('textbox').fill('field value');
-await page.getByRole('textbox').press('Enter');
+# 2. drive that tab over its own webSocketDebuggerUrl
+tabs = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json/list"))
+ws_url = next(tab["webSocketDebuggerUrl"] for tab in tabs
+              if tab.get("type") == "page" and "localhost:3000" in tab.get("url", ""))
+
+# 3. click a tool button: find it with Runtime.evaluate, then dispatch
+#    Input.dispatchMouseEvent (mousePressed + mouseReleased) at its centre
+# 4. wait, then read the last bot message (document.querySelector on the
+#    thread) before deciding the next message or action
+# 5. screenshot -> /tmp/{bot}_case{N}_{step}.png (Page.captureScreenshot)
+# 6. fill form fields one at a time, reading the reply after each one
 ```
+
+Reusable stdlib client: `botui/ui/suite/audit/cdp_client.py` (`new_tab`,
+`Session.call/evaluate/wait_for`). Viewport + screenshot reference:
+`scripts/check_viewports.py`.
 
 ### Test Documentation
 
