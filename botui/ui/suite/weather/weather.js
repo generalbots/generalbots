@@ -33,8 +33,14 @@
   function calendarDayLabel(value, options) {
     const date = calendarDate(value);
     if (!date) return "";
-    const formatOptions = Object.assign({ timeZone: "UTC" }, options || {});
-    return gbFormatDate(date, formatOptions);
+    // Open-Meteo daily dates are calendar dates at the forecast location.
+    // Format the synthetic UTC date in UTC to preserve that calendar day.
+    try {
+      return new Intl.DateTimeFormat(document.documentElement.lang || undefined,
+        Object.assign({}, options, { timeZone: "UTC" })).format(date);
+    } catch (_) {
+      return value;
+    }
   }
 
   function normalize(data) {
