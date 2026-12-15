@@ -6,8 +6,8 @@
 
   var CSS_ID = "gb-collab-share-css";
   var overlay = null;
-  var state = { resourceType: null, resourceId: null, title: "Share", links: [], instance: 0 };
-  var draftRevision = 0, refreshSeq = 0;
+  var state = { resourceType: null, resourceId: null, key: null, title: "Share", links: [], instance: 0 };
+  var draftRevision = 0, refreshSeq = 0, pendingGrants = Object.create(null);
 
   function ensureCss() {
     if (document.getElementById(CSS_ID)) return;
@@ -40,19 +40,12 @@
     document.head.appendChild(style);
   }
 
-  function esc(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 
-  function roleLabel(role) {
-    return T("role-" + role, role);
-  }
+  function roleLabel(role) { return T("role-" + role, role); }
 
   function token() {
-    try {
-      return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    } catch (_) { return ""; }
+    try { return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || ""; } catch (_) { return ""; }
   }
 
   function api(endpoint, options) {
@@ -95,10 +88,7 @@
   }
 
   function openSettings() {
-    if (window.openDeepLink) {
-      window.openDeepLink("settings", {});
-      return;
-    }
+    if (window.openDeepLink) { window.openDeepLink("settings", {}); return; }
     window.location.href = "/settings";
   }
 
@@ -196,8 +186,14 @@
   function err(msg) {
     var el = document.getElementById("gbs-error");
     if (!el) return;
-    el.textContent = msg;
-    el.style.display = msg ? "block" : "none";
+    el.textContent = msg; el.style.display = msg ? "block" : "none";
+  }
+
+  /* #4123 — cancel or switch items: no recipient, role, transfer or pending response survives. */
+  function resetShareInputs() {
+    draftRevision += 1; err("");
+    ["gbs-email", "gbs-email-link-to", "gbs-new-owner"].forEach(function (id) { document.getElementById(id).value = ""; });
+    document.getElementById("gbs-role").value = "editor"; document.getElementById("gbs-link-role").value = "viewer";
   }
 
   function refresh() {
@@ -290,6 +286,9 @@
     if (!email) { err(T("share-enter-email", "Enter an email")); return; }
     var submitted = { instance: state.instance, revision: draftRevision, email: email,
       resourceType: state.resourceType, resourceId: state.resourceId };
+    var key = [submitted.resourceType, submitted.resourceId, email, role].join("|");
+    if (pendingGrants[key]) return; // #4131 one outstanding submission per invitation and dialog
+    pendingGrants[key] = true; document.getElementById("gbs-add").disabled = true;
     api("/api/collab/permissions", {
       method: "POST",
       body: JSON.stringify({
@@ -314,7 +313,8 @@
           if (isCurrent(submitted)) err(grantFailure(res));
         });
       })
-      .catch(function (e) { if (isCurrent(submitted)) err(e.message); });
+      .catch(function (e) { if (isCurrent(submitted)) err(e.message); })
+      .then(function () { delete pendingGrants[key]; if (isCurrent(submitted)) document.getElementById("gbs-add").disabled = false; });
   }
 
   function revoke(gtype, gid) {
@@ -421,18 +421,19 @@
 
   function open(opts) {
     state.instance += 1;
+    var ov = build(), key = String(opts.resourceType) + ":" + String(opts.resourceId);
+    if (key !== state.key) { state.key = key; resetShareInputs(); }
     state.resourceType = opts.resourceType; state.resourceId = opts.resourceId;
     state.title = opts.title || T("action-share", "Share"); state.links = [];
-    var ov = build();
     ov.querySelector(".gbs-title").textContent = state.title;
-    document.getElementById("gbs-list").innerHTML = "";
-    document.getElementById("gbs-links").innerHTML = "";
-    ov.classList.add("gbs-open");
-    refresh();
+    document.getElementById("gbs-list").innerHTML = document.getElementById("gbs-links").innerHTML = "";
+    document.getElementById("gbs-add").disabled = false;
+    ov.classList.add("gbs-open"); refresh();
   }
 
   function close() {
-    refreshSeq += 1; if (overlay) overlay.classList.remove("gbs-open");
+    state.instance += 1; refreshSeq += 1;
+    if (overlay) { resetShareInputs(); overlay.classList.remove("gbs-open"); }
   }
 
   function links(resourceType, resourceId) {
