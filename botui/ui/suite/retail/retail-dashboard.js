@@ -5,6 +5,59 @@
  * adapter so they share the suite markup with the tables.
  */
 (function (global) {
+    function kindOf(ctx, row) {
+        if (typeof ctx.classify === "function") return ctx.classify(row);
+        if (global.GBRetailMetrics && global.GBRetailMetrics.classify) return global.GBRetailMetrics.classify(row);
+        var available = ctx.finite(row && row.available);
+        var minimum = ctx.finite(row && row.min);
+        if (available === null || minimum === null) return "unknown";
+        return available <= minimum ? "low" : "ok";
+    }
+
+    function stockRow(ctx, row, kind) {
+        var sku = ctx.stockSku(row);
+        var branchKey = ctx.stockBranch(row);
+        var branchName = row.branch_name || row.branch || branchKey;
+        var subject = (row.product || row.sku || sku);
+        if (row.sku) subject += " (" + row.sku + ")";
+        if (branchName) subject += " · " + branchName;
+        var value = kind === "unknown"
+            ? ctx.label("retail-stock-reading-missing", "Reading missing")
+            : String(row.available) + " " + ctx.label("retail-left-suffix", "left");
+        return '<button type="button" class="retail-list-row retail-alert-link" data-retail-stock-link="' +
+            ctx.esc(sku) + '" data-retail-stock-branch="' + ctx.esc(branchKey) +
+            '" data-retail-stock-product="' + ctx.esc(String(row.product || "")) + '">' +
+            "<span>" + ctx.esc(subject) + "</span>" +
+            '<span class="retail-list-value retail-alert">' + ctx.esc(value) + "</span>" +
+            '<span class="sr-only">' + ctx.esc(ctx.label("retail-alert-link", "Open inventory row")) +
+            "</span></button>";
+    }
+
+    function stockSummary(ctx, assessment) {
+        var text;
+        if (assessment.unknown === assessment.total) {
+            text = ctx.label("retail-stock-none-assessed", "No stock reading could be assessed");
+        } else if (assessment.low > 0 && assessment.unknown > 0) {
+            text = ctx.label("retail-stock-mixed", "{low} low · {unknown} unverified",
+                { low: assessment.low, unknown: assessment.unknown });
+        } else {
+            text = ctx.label("retail-stock-unverified", "Stock readings to verify: {count}",
+                { count: assessment.unknown });
+        }
+        return '<div class="retail-list-row retail-alert-summary"><span>' + ctx.esc(text) +
+            '</span><span class="retail-list-value retail-alert">' +
+            ctx.esc(String(assessment.unknown)) + "</span></div>";
+    }
+
+    function stockAlerts(host, ctx, assessment) {
+        var lows = ctx.stock.filter(function (row) { return kindOf(ctx, row) === "low"; }).slice(0, 5);
+        var unknowns = ctx.stock.filter(function (row) { return kindOf(ctx, row) === "unknown"; }).slice(0, 5);
+        var html = assessment.unknown > 0 ? stockSummary(ctx, assessment) : "";
+        html += lows.map(function (row) { return stockRow(ctx, row, "low"); }).join("");
+        html += unknowns.map(function (row) { return stockRow(ctx, row, "unknown"); }).join("");
+        host.innerHTML = html;
+    }
+
     function render(ctx) {
         var state = ctx.state;
         var reload = ctx.reload;
@@ -43,85 +96,26 @@
             }
         }
 
-        renderStockAlerts(document.getElementById("stock-alerts"), ctx);
-    }
-
-    function renderStockAlerts(host, ctx) {
-        if (!host) return;
-        var state = ctx.state;
-        var inventory = ctx.inventory;
-        if (state.branchDenied || state.stockDenied) {
-            ctx.states.denied(host, state.branchDenied ? ctx.reload.branches : ctx.reload.stock, "list");
-        } else if (state.branchesError || state.stockError) {
-            ctx.states.error(host, state.branchesError ? ctx.reload.branches : ctx.reload.stock, "list");
-        } else if (!state.stockLoaded || !inventory) {
-            ctx.states.loading(host, "list");
-        } else if (inventory.readings.length === 0) {
-            ctx.states.empty(host, {
+        var saEl = document.getElementById("stock-alerts");
+        if (saEl) {
+            var assessment = ctx.assessment;
+            if (!assessment && global.GBRetailMetrics && global.GBRetailMetrics.stockAssessment) {
+                assessment = global.GBRetailMetrics.stockAssessment(ctx.stock, state.stockLoaded === true);
+            }
+            if (state.branchDenied) ctx.states.denied(saEl, reload.stock, "list");
+            else if (state.stockError) ctx.states.error(saEl, reload.stock, "list");
+            else if (!assessment || assessment.state === "unloaded") ctx.states.loading(saEl, "list");
+            else if (assessment.state === "empty") ctx.states.empty(saEl, {
                 titleKey: "retail-no-stock",
                 titleFallback: "No stock entries for this branch and period.",
             });
-        } else if (inventory.low === 0 && inventory.unverified === 0) {
-            ctx.states.empty(host, {
+            else if (assessment.state === "healthy") ctx.states.empty(saEl, {
                 titleKey: "retail-no-alerts",
                 titleFallback: "All stock OK",
             });
-        } else {
-            var heading = inventory.low === null
-                ? ctx.label("retail-stock-none-assessed", "No SKUs could be assessed.")
-                : ctx.label("retail-stock-known-low", "Known low stock: {count}", { count: inventory.low });
-            var verification = ctx.label("retail-stock-unverified-count",
-                "Need verification: {count}", { count: inventory.unverified });
-            host.innerHTML = '<p class="retail-stock-summary" role="status" aria-live="polite">' +
-                ctx.esc(heading) + (inventory.unverified ? " · " + ctx.esc(verification) : "") + "</p>" +
-                inventory.readings.filter(function (reading) { return reading.status !== "ok"; })
-                    .map(function (reading) { return stockAlert(reading, ctx); }).join("");
+            else stockAlerts(saEl, ctx, assessment);
         }
     }
 
-    function stockAlert(reading, ctx) {
-        var row = reading.row;
-        var sku = ctx.stockSku(row);
-        var branch = ctx.stockBranch(row);
-        var title = row.product && sku ? row.product + " (" + sku + ")" : row.product || sku || "—";
-        var branchText = row.branch_name || (branch ? ctx.branchLabel(branch) : ctx.label("label-unknown", "Unknown"));
-        var status = reading.status === "unknown"
-            ? ctx.label("retail-stock-verify", "Verify reading")
-            : String(reading.available) + " " + ctx.label("retail-left-suffix", "left");
-        return '<button type="button" class="retail-list-row retail-alert-link" data-retail-stock-link="' +
-            ctx.esc(sku) + '" data-retail-stock-branch="' + ctx.esc(branch) +
-            '" data-retail-stock-index="' + reading.index + '">' +
-            '<span><span>' + ctx.esc(title) + '</span><span class="retail-alert-branch">' +
-            ctx.esc(branchText) + "</span></span>" +
-            '<span class="retail-list-value retail-alert">' + ctx.esc(status) + "</span>" +
-            '<span class="sr-only">' + ctx.esc(ctx.label("retail-alert-link", "Open inventory row")) +
-            "</span></button>";
-    }
-
-    function stockRows(readings, ctx) {
-        var labels = {
-            unknown: ctx.label("retail-stock-verify", "Verify reading"),
-            out: ctx.label("retail-stock-out", "Out of stock"),
-            low: ctx.label("retail-stock-low", "Low stock"),
-            in: ctx.label("retail-stock-in", "In stock"),
-        };
-        return readings.map(function (reading) {
-            var row = reading.row;
-            var status = reading.status === "unknown" ? "unknown"
-                : reading.status === "ok" ? "in"
-                : reading.available <= 0 ? "out" : "low";
-            var cells = [row.sku, row.product, row.branch_name || ctx.stockBranch(row), row.on_hand, row.reserved,
-                reading.available === null ? "—" : reading.available, reading.minimum === null ? "—" : reading.minimum];
-            var subject = row.product_id || row.sku || row.id || "";
-            return '<tr data-retail-sku="' + ctx.esc(row.sku || "") + '" data-retail-key="' +
-                ctx.esc(ctx.stockSku(row)) + '" data-retail-product="' + ctx.esc(row.product || "") +
-                '" data-retail-branch="' + ctx.esc(ctx.stockBranch(row)) + '" data-retail-stock-index="' + reading.index + '">' +
-                cells.map(function (value) { return "<td>" + ctx.esc(value == null ? "" : value) + "</td>"; }).join("") +
-                '<td><span class="retail-badge ' + status + '">' + ctx.esc(labels[status]) + "</span></td>" +
-                '<td><button class="retail-btn" type="button" data-retail-goal="' + ctx.esc(subject) + '">' +
-                ctx.esc(ctx.goalLabel) + "</button></td></tr>";
-        }).join("");
-    }
-
-    global.GBRetailDashboard = { render: render, stockRows: stockRows };
+    global.GBRetailDashboard = { render: render };
 })(typeof window !== "undefined" ? window : this);

@@ -12,7 +12,7 @@ Retail is the operations view for shops that hold stock in more than one place: 
 | Capability | Detail |
 |---|---|
 | **Branches** | Store branches with their own identifiers (for example `BR-01`) and performance figures |
-| **Stock alerts** | Confirmed low stock and items whose readings need verification. Select an alert to open its inventory row. |
+| **Stock alerts** | Items that need attention, surfaced rather than searched for |
 | **Top products** | Best-performing items by branch |
 | **Promotions** | Active promotions and the pricing rules behind them |
 | **Suppliers** | Supplier records associated with the branch |
@@ -30,6 +30,7 @@ Retail is a **preview** application. Turn on the **Preview** switch in the left 
 
 - Pricing rules are loaded from the backend; until they arrive the pricing view stays empty.
 - Branch-level reporting assumes products are associated with branches in the catalog.
+- A stock row without both an available count and a minimum is reported as needing verification. The low-stock counter shows a dash instead of zero, and **All stock OK** appears only for a nonempty set where every row was checked.
 
 ## See Also
 
