@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import statistics
 import sys
@@ -62,6 +63,21 @@ FD_GROWTH_MAX = 32
 DEFAULT_MIN_SAMPLES = 12
 SMOKE_MIN_SAMPLES = 3
 MEASUREMENT_MODES = frozenset({"measured", "simulated"})
+
+# #3715 — a capacity claim must name the population it actually exercised.
+# These are minimum declarations, not a promise that the run passed. A run
+# with fewer subjects can still be useful for smoke testing, but it cannot be
+# reported as one of the four SaaS workload profiles.
+WORKLOAD_PROFILES = {
+    "A": {"registered_accounts": 10_000},
+    "B": {"established_sessions": 10_000},
+    "C": {"established_sessions": 10_000, "active_editors": 2_000},
+    "D": {"active_editors": 10_000},
+}
+WORKLOAD_FIELDS = (
+    "registered_accounts", "established_sessions", "active_editors",
+    "edits_per_second", "hottest_document_bytes",
+)
 
 
 def _fetch(url: str, token: str, timeout: float = 10.0) -> dict[str, Any]:
@@ -152,6 +168,52 @@ def _criterion(name: str, status: str, observed: str, limit: str) -> dict[str, s
     return {"name": name, "status": status, "observed": observed, "limit": limit}
 
 
+def workload_criterion(series: dict[str, Any]) -> dict[str, str]:
+    """Require a declared population before a soak can support a claim."""
+    workload = series.get("workload") or {}
+    profile = str(series.get("workload_profile") or workload.get("profile") or "")
+    required = WORKLOAD_PROFILES.get(profile)
+    if not required:
+        return _criterion(
+            "workload_contract", "FAIL", "profile is missing or unknown",
+            "profile A/B/C/D plus population and edit-rate fields",
+        )
+    missing = [name for name in WORKLOAD_FIELDS if name not in workload]
+    if missing:
+        return _criterion(
+            "workload_contract", "FAIL", "missing " + ", ".join(missing),
+            "registered accounts, sessions, active editors, edits/sec and hottest document",
+        )
+    invalid = [
+        name for name in WORKLOAD_FIELDS
+        if isinstance(workload.get(name), bool)
+        or not isinstance(workload.get(name), (int, float))
+        or not math.isfinite(float(workload.get(name)))
+        or workload.get(name) < 0
+    ]
+    if invalid:
+        return _criterion(
+            "workload_contract", "FAIL", "invalid " + ", ".join(invalid),
+            "all workload measurements are finite non-negative numbers",
+        )
+    undersized = [
+        f"{name}={workload[name]} < {minimum}"
+        for name, minimum in required.items()
+        if workload[name] < minimum
+    ]
+    if undersized:
+        return _criterion(
+            "workload_contract", "FAIL", "; ".join(undersized),
+            f"profile {profile} reaches its declared population",
+        )
+    return _criterion(
+        "workload_contract", "PASS",
+        f"profile {profile}: {workload['established_sessions']} sessions, "
+        f"{workload['active_editors']} active editors, {workload['edits_per_second']} edits/sec",
+        "population dimensions are recorded separately from registered accounts",
+    )
+
+
 def evaluate(series: dict[str, Any], min_samples: int = DEFAULT_MIN_SAMPLES) -> dict[str, Any]:
     """Apply every criterion to a sample series."""
     samples = series.get("samples") or []
@@ -171,6 +233,7 @@ def evaluate(series: dict[str, Any], min_samples: int = DEFAULT_MIN_SAMPLES) -> 
         return {"ok": False, "unusable": f"{len(samples)} samples, need {min_samples}", "criteria": []}
 
     criteria: list[dict[str, str]] = []
+    criteria.append(workload_criterion(series))
     last = samples[-1]
     ready = last.get("ready") or {}
     budget = last.get("budget") or {}
@@ -382,7 +445,12 @@ def self_test() -> int:
         }
 
     n = 24
-    clean = {"profile": "laptop", "samples": [
+    workload = {
+        "profile": "C", "registered_accounts": 10_000,
+        "established_sessions": 10_000, "active_editors": 2_000,
+        "edits_per_second": 400, "hottest_document_bytes": 50 * 1024 * 1024,
+    }
+    clean = {"profile": "laptop", "workload_profile": "C", "workload": workload, "samples": [
         sample(i * 5.0, 512000 + (i % 2) * 512, 210) for i in range(n)]}
     leaky = {"profile": "laptop", "samples": [
         sample(i * 5.0, 512000 * (1 + i / 100), 210) for i in range(n)]}
@@ -453,6 +521,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--duration", type=float, default=60.0, help="seconds to poll")
     parser.add_argument("--interval", type=float, default=5.0, help="seconds between samples")
     parser.add_argument("--profile", default="unknown", help="profile name for the report")
+    parser.add_argument("--workload-profile", choices=sorted(WORKLOAD_PROFILES),
+                        help="#3715 workload profile A/B/C/D")
+    parser.add_argument("--registered-accounts", type=int, default=0)
+    parser.add_argument("--established-sessions", type=int, default=0)
+    parser.add_argument("--active-editors", type=int, default=0)
+    parser.add_argument("--edits-per-second", type=float, default=0)
+    parser.add_argument("--hottest-document-bytes", type=int, default=0)
     parser.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES,
                         help=f"samples required to evaluate (smoke: {SMOKE_MIN_SAMPLES})")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
@@ -475,6 +550,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"soak: {stop}", file=sys.stderr)
             return 2
         Path(args.sample).parent.mkdir(parents=True, exist_ok=True)
+        if args.workload_profile:
+            series["workload_profile"] = args.workload_profile
+            series["workload"] = {
+                "profile": args.workload_profile,
+                "registered_accounts": args.registered_accounts,
+                "established_sessions": args.established_sessions,
+                "active_editors": args.active_editors,
+                "edits_per_second": args.edits_per_second,
+                "hottest_document_bytes": args.hottest_document_bytes,
+            }
         Path(args.sample).write_text(json.dumps(series, indent=2), encoding="utf-8")
         print(f"soak: wrote {len(series['samples'])} samples to {args.sample}", file=sys.stderr)
     elif args.sample:
@@ -486,6 +571,17 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("soak: pass --sample <json> or --collect", file=sys.stderr)
         return 2
+
+    if args.workload_profile and not series.get("workload"):
+        series["workload_profile"] = args.workload_profile
+        series["workload"] = {
+            "profile": args.workload_profile,
+            "registered_accounts": args.registered_accounts,
+            "established_sessions": args.established_sessions,
+            "active_editors": args.active_editors,
+            "edits_per_second": args.edits_per_second,
+            "hottest_document_bytes": args.hottest_document_bytes,
+        }
 
     minimum = SMOKE_MIN_SAMPLES if args.min_samples <= SMOKE_MIN_SAMPLES else args.min_samples
     report = evaluate(series, minimum)

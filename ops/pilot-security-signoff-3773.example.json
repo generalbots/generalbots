@@ -1,0 +1,26 @@
+{
+  "candidate": {
+    "edition": "pilot",
+    "build_digest": "sha256:replace-with-candidate-digest",
+    "config_revision": "replace-with-reviewed-config",
+    "cohort": "synthetic-two-organization-cohort"
+  },
+  "private_evidence_root": "review://replace-with-restricted-record",
+  "required_lanes": [
+    "identity_organization",
+    "durable_data",
+    "collaboration_mobile",
+    "import_ai",
+    "operations"
+  ],
+  "controls": [
+    {
+      "lane": "identity_organization",
+      "result": "missing",
+      "build_digest": "",
+      "private_evidence_ref": "review://lane/identity",
+      "approved_by": "",
+      "expires_at": "2027-01-01"
+    }
+  ]
+}

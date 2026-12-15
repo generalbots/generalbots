@@ -68,7 +68,8 @@
     return b;
   }
 
-  function recovery() {
+  function recovery(options) {
+    var opts = options || {};
     var node = id("gb-recovery-screen");
     if (!node) {
       node = document.createElement("div");
@@ -79,7 +80,8 @@
       node.innerHTML = '<div class="gb-recovery-card">' +
         '<div class="gb-recovery-logo" aria-hidden="true">GB</div>' +
         '<h1 data-i18n="os-recovery-title"></h1>' +
-        '<p data-i18n="os-recovery-hint"></p>' +
+      '<p data-i18n="os-recovery-hint"></p>' +
+      '<p class="gb-recovery-detail" aria-live="polite"></p>' +
         '<div class="gb-recovery-actions"></div></div>';
       document.body.appendChild(node);
     }
@@ -87,9 +89,15 @@
     var hint = node.querySelector("p");
     if (title) title.textContent = t("os-recovery-title", "The shell needs attention");
     if (hint) hint.textContent = t("os-recovery-hint", "Choose a recovery action below.");
+    var detail = node.querySelector(".gb-recovery-detail");
+    if (detail) detail.textContent = opts.detail || "";
     var actions = node.querySelector(".gb-recovery-actions");
     actions.textContent = "";
-    actions.appendChild(action("os-recovery-retry", "Retry", function () { closeRecovery(); }));
+    actions.appendChild(action("os-recovery-retry", "Retry", function () {
+      if (typeof opts.retry === "function") return opts.retry();
+      closeRecovery();
+      window.location.reload();
+    }));
     actions.appendChild(action("os-recovery-safe", "Safe mode", function () { closeRecovery(); safeMode(); }));
     actions.appendChild(action("os-recovery-export", "Export diagnostics to USB", download));
     actions.appendChild(action("os-recovery-reset", "Factory reset", function () {
@@ -131,6 +139,7 @@
     download: download,
     setRemoteSupport: setRemoteSupport,
     recovery: recovery,
+    closeRecovery: closeRecovery,
     safeMode: safeMode
   };
 })(window, document);

@@ -282,14 +282,50 @@
                             };
                         }
                         const initialApp = routeApp || defaultEntry;
-                        const response = await fetch(initialApp.hxGet);
-                        if (response.ok) {
-                            const htmlContent = await response.text();
-                            window.wm.open(
-                                initialApp.id,
-                                initialApp.title,
-                                htmlContent,
-                            );
+                        var bootAttempts = 0;
+                        var bootApp = async function () {
+                            bootAttempts += 1;
+                            var response = await fetch(initialApp.hxGet, {
+                                credentials: "same-origin",
+                                cache: "no-store"
+                            });
+                            if (!response.ok) throw new Error("HTTP " + response.status);
+                            var htmlContent = await response.text();
+                            window.wm.open(initialApp.id, initialApp.title, htmlContent);
+                        };
+                        try {
+                            await bootApp();
+                        } catch (bootError) {
+                            // #4142 — retry only the idempotent partial fetch. A
+                            // failed shell boot must never invent a successful
+                            // save or loop forever; the recovery surface keeps
+                            // the requested app/hash and lets the user retry.
+                            var retry = function () {
+                                if (bootAttempts >= 3) {
+                                    window.location.reload();
+                                    return;
+                                }
+                                if (window.GBDiagnostics && typeof window.GBDiagnostics.recovery === "function") {
+                                    window.GBDiagnostics.recovery({
+                                        detail: "Retry " + bootAttempts + " of 3. Your session and local drafts are unchanged.",
+                                        retry: async function () {
+                                            try {
+                                                await bootApp();
+                                                if (typeof window.GBDiagnostics.closeRecovery === "function") {
+                                                    window.GBDiagnostics.closeRecovery();
+                                                }
+                                                if (typeof window.gbHideBootSplash === "function") window.gbHideBootSplash();
+                                            } catch (retryError) {
+                                                retry();
+                                            }
+                                        }
+                                    });
+                                } else {
+                                    window.location.reload();
+                                }
+                            };
+                            retry();
+                            return;
                         }
                         if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
                             try {

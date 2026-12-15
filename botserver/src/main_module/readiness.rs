@@ -5,7 +5,8 @@
 //! past its size budget, and the verdict became testable without a server —
 //! `verdict()` is a pure function over the probe outcomes.
 
-use axum::http::StatusCode;
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::IntoResponse;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -291,7 +292,7 @@ pub fn verdict(
     }
 }
 
-pub async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, axum::Json<serde_json::Value>) {
+pub async fn readiness_response(state: &Arc<AppState>) -> axum::response::Response {
     // All probes are independent: start them together and wait once.
     let postgres_future = check_postgres(state);
     let cache_future = async {
@@ -362,9 +363,8 @@ pub async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, axum::Jso
     let llm_admission = botllm::admission::snapshot();
     #[cfg(not(feature = "llm"))]
     let llm_admission = serde_json::Value::Null;
-    (
-        code,
-        axum::Json(serde_json::json!({
+    let correlation_id = uuid::Uuid::new_v4().to_string();
+    let payload = axum::Json(serde_json::json!({
             "status": verdict.status,
             "service": "botserver",
             "replica_id": replica_id(),
@@ -383,8 +383,25 @@ pub async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, axum::Jso
                 "llm": llm,
                 "vault": vault
             }
-        })),
-    )
+        }));
+    let mut response = (code, payload).into_response();
+    // #4142 — a drain or rolling restart must be actionable at the edge. The
+    // bounded retry hint is safe for both a load balancer and the desktop
+    // shell; it is never an instruction to retry writes.
+    if verdict.unavailable {
+        response.headers_mut().insert(
+            header::RETRY_AFTER,
+            HeaderValue::from_static("3"),
+        );
+        response.headers_mut().insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        );
+    }
+    if let Ok(value) = HeaderValue::from_str(&correlation_id) {
+        response.headers_mut().insert("x-gb-correlation-id", value);
+    }
+    response
 }
 
 #[cfg(test)]

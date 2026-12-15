@@ -14,8 +14,10 @@
     var listEl = null;
     var compareEl = null;
     var conflictEl = null;
+    var recoveryEl = null;
     var visibleConflict = null;
     var compareState = { operations: [], offset: 0, pageSize: 800 };
+    var draftTimers = {};
     var lineDiff = window.GBEditorDiff.lineDiff;
     var stats = window.GBEditorDiff.stats;
 
@@ -41,6 +43,43 @@
 
     function projectId() {
         return window.vibeProjectId || window.__EDITOR_VIBE_PROJECT__ || "";
+    }
+
+    function draftKey(path) {
+        return "editor:" + encodeURIComponent(projectId()) + ":" + encodeURIComponent(path);
+    }
+
+    function draftPrefix() {
+        return "editor:" + encodeURIComponent(projectId()) + ":";
+    }
+
+    function draftStore() { return window.GBOfflineDraft || null; }
+
+    function persistDraft(buffer) {
+        var store = draftStore();
+        if (!store || !buffer || !isDirty(buffer)) return;
+        if (draftTimers[buffer.path]) window.clearTimeout(draftTimers[buffer.path]);
+        draftTimers[buffer.path] = window.setTimeout(function () {
+            delete draftTimers[buffer.path];
+            store.save(draftKey(buffer.path), buffer.value, {
+                project: projectId(), path: buffer.path,
+                baseRevision: buffer.serverRevision || "",
+                baseContent: buffer.saved,
+                selectionStart: buffer.textarea.selectionStart || 0,
+                selectionEnd: buffer.textarea.selectionEnd || 0,
+                scrollTop: buffer.textarea.scrollTop || 0
+            });
+            renderRecoveryList();
+        }, 450);
+    }
+
+    function clearDraft(buffer) {
+        var store = draftStore();
+        if (!store || !buffer) return;
+        if (draftTimers[buffer.path]) window.clearTimeout(draftTimers[buffer.path]);
+        delete draftTimers[buffer.path];
+        store.clear(draftKey(buffer.path));
+        renderRecoveryList();
     }
 
     function fileUrl(path) {
@@ -250,6 +289,7 @@
             renderChangedList();
             updateBar();
             syncDirtyIndicator();
+            persistDraft(buffer);
             if (buffer.path === activePath) window.vibeFilePath = path;
         });
         function rememberCaret() {
@@ -274,6 +314,78 @@
         return buffer;
     }
 
+    function findDraft(path) {
+        var store = draftStore();
+        if (!store) return null;
+        var result = store.load(draftKey(path));
+        return result && typeof result.c === "string" ? result : null;
+    }
+
+    function restoreDraft(path, record) {
+        var buffer = buffers[path];
+        if (!buffer || !record || typeof record.c !== "string") return;
+        buffer.textarea.value = record.c;
+        buffer.value = record.c;
+        buffer.editRevision += 1;
+        if (typeof record.selectionStart === "number") {
+            buffer.textarea.selectionStart = Math.min(record.selectionStart, record.c.length);
+            buffer.textarea.selectionEnd = Math.min(record.selectionEnd || record.selectionStart, record.c.length);
+        }
+        if (typeof record.scrollTop === "number") buffer.textarea.scrollTop = record.scrollTop;
+        updateTab(path); renderChangedList(); updateBar(); syncDirtyIndicator();
+        activate(path);
+        showState(t("editor-draft-restored", "Recovered as an unsaved draft. Review it before saving."), false);
+        renderRecoveryList();
+    }
+
+    function discardDraft(path) {
+        var store = draftStore();
+        if (!store) return;
+        store.clear(draftKey(path));
+        renderRecoveryList();
+    }
+
+    function renderRecoveryList() {
+        if (!recoveryEl) return;
+        var store = draftStore();
+        var result = store ? store.list(draftPrefix()) : { state: "unavailable", drafts: [] };
+        recoveryEl.hidden = !result.drafts || !result.drafts.length;
+        if (result.state === "unavailable") {
+            recoveryEl.hidden = false;
+            recoveryEl.textContent = t("editor-draft-unavailable", "Local recovery is unavailable; editing still works normally.");
+            return;
+        }
+        var list = recoveryEl.querySelector("[data-editor-recovery-list]");
+        if (!list) return;
+        list.textContent = "";
+        (result.drafts || []).forEach(function (record) {
+            var path = record.path || "";
+            if (!path) return;
+            var row = document.createElement("div");
+            row.className = "editor-recovery-row";
+            var label = document.createElement("span");
+            var serverState = record.changedOnServer
+                ? t("editor-draft-server-changed", " · server changed") : "";
+            var revision = record.baseRevision
+                ? t("editor-draft-base-revision", " · base {revision}", { revision: record.baseRevision }) : "";
+            label.textContent = path + " · " + new Date(Number(record.t || Date.now())).toLocaleString() +
+                revision + serverState;
+            row.appendChild(label);
+            var restore = document.createElement("button");
+            restore.type = "button"; restore.className = "btn btn-small";
+            restore.textContent = t("editor-draft-restore", "Restore as unsaved");
+            restore.addEventListener("click", function () {
+                if (buffers[path]) restoreDraft(path, record);
+                else openVibe(path).then(function () { restoreDraft(path, record); });
+            });
+            var discard = document.createElement("button");
+            discard.type = "button"; discard.className = "btn btn-small";
+            discard.textContent = t("editor-draft-discard", "Discard");
+            discard.addEventListener("click", function () { discardDraft(path); });
+            row.appendChild(restore); row.appendChild(discard); list.appendChild(row);
+        });
+    }
+
     async function openVibe(path, line) {
         if (!projectId() || !path) return;
         if (buffers[path]) { activate(path, line); return; }
@@ -283,8 +395,16 @@
             return;
         }
         var data = await response.json();
-        createPane(path, data && typeof data.content === "string" ? data.content : "");
+        var content = data && typeof data.content === "string" ? data.content : "";
+        var buffer = createPane(path, content);
+        buffer.serverRevision = data && (data.revision || data.etag) || "";
         activate(path, line);
+        var draft = findDraft(path);
+        if (draft && draft.c !== content) {
+            draft.changedOnServer = typeof draft.baseContent === "string" && draft.baseContent !== content;
+            showState(t("editor-draft-available", "A local draft is available in Recovery. It will not replace the server file automatically."), false);
+            renderRecoveryList();
+        }
     }
 
     function closeBuffer(path) {
@@ -295,6 +415,8 @@
             return;
         }
         buffer.pane.remove();
+        if (draftTimers[path]) window.clearTimeout(draftTimers[path]);
+        delete draftTimers[path];
         delete buffers[path];
         if (activePath === path) {
             var next = Object.keys(buffers)[0] || "";
@@ -482,6 +604,14 @@
             tree.insertAdjacentElement("afterend", section);
             listEl = section.querySelector("#editor-changed-list");
         }
+        recoveryEl = document.createElement("section");
+        recoveryEl.className = "editor-recovery";
+        recoveryEl.hidden = true;
+        recoveryEl.innerHTML = '<div class="editor-sidebar-head">' +
+            escapeHtml(t("editor-recovery-title", "RECOVERY")) +
+            '</div><div data-editor-recovery-list></div>';
+        main.insertBefore(recoveryEl, main.firstChild);
+        renderRecoveryList();
     }
 
     function boot() {
@@ -536,6 +666,8 @@
         updateBar: updateBar,
         syncDirtyIndicator: syncDirtyIndicator,
         toggleCompare: toggleCompare,
+        persistDraft: persistDraft,
+        clearDraft: clearDraft,
         saveBuffer: null
     };
 })(window, document);

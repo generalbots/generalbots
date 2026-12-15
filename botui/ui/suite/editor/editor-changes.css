@@ -161,6 +161,10 @@
 .editor-changed-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-changed-stat .add { color: var(--id-success-text); }
 .editor-changed-stat .del { color: var(--id-danger-text); }
+.editor-recovery { margin: var(--id-space-2); padding: var(--id-space-2); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm, 6px); }
+.editor-recovery[hidden] { display: none; }
+.editor-recovery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); padding: var(--id-space-1) 0; }
+.editor-recovery-row > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
   .editor-conflict-cols { grid-template-columns: 1fr; }

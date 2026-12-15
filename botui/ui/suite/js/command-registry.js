@@ -141,8 +141,56 @@
     return count;
   }
 
+  // #3753 — mounted markup declares how a desktop-only interaction behaves
+  // in a compact window. An alternative keeps the command reachable by touch;
+  // otherwise a reason is shown and the control is disabled. This is a
+  // fail-closed policy for fragments, not a claim that browser UAT is done.
+  function compactLayout() {
+    return !!(document.documentElement && document.documentElement.dataset &&
+      document.documentElement.dataset.gbLayout === "single") || window.innerWidth <= 550;
+  }
+
+  function applyMobile(root) {
+    var scope = root && root.querySelectorAll ? root : document;
+    if (!scope || !scope.querySelectorAll) return { checked: 0, violations: [] };
+    var compact = compactLayout();
+    var violations = [];
+    var nodes = scope.querySelectorAll("[data-gb-desktop-only]");
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var alternative = (node.getAttribute("data-gb-mobile-alternative") || "").trim();
+      var reason = (node.getAttribute("data-gb-mobile-disabled-reason") || "").trim();
+      if ((alternative && reason) || (!alternative && !reason)) {
+        violations.push(node.getAttribute("data-gb-command") || node.id || "unnamed");
+        node.setAttribute("data-gb-mobile-audit", "invalid");
+        if (compact) node.disabled = true;
+        continue;
+      }
+      node.removeAttribute("data-gb-mobile-audit");
+      if (compact && reason) {
+        node.disabled = true;
+        node.setAttribute("title", reason);
+        node.setAttribute("aria-disabled", "true");
+      } else {
+        node.disabled = false;
+        node.removeAttribute("aria-disabled");
+        if (alternative) node.setAttribute("data-gb-touch-hint", alternative);
+      }
+    }
+    return { checked: nodes.length, violations: violations };
+  }
+
+  function auditMobile(root) {
+    var result = applyMobile(root);
+    if (result.violations.length && document) {
+      document.dispatchEvent(new CustomEvent("gb:mobile-command-audit", { detail: result }));
+    }
+    return result;
+  }
+
   function boot() {
     apply(document);
+    auditMobile(document);
   }
 
   if (document) {
@@ -152,15 +200,18 @@
       boot();
     }
     document.addEventListener("htmx:afterSwap", function (event) {
-      apply((event.detail && event.detail.target) || document);
+      var target = (event.detail && event.detail.target) || document;
+      apply(target); auditMobile(target);
     });
     document.addEventListener("htmx:afterSettle", function (event) {
-      apply((event.detail && event.detail.target) || document);
+      var target = (event.detail && event.detail.target) || document;
+      apply(target); auditMobile(target);
     });
   }
   if (window.addEventListener) {
     window.addEventListener("localeChanged", boot);
     window.addEventListener("i18n:localeChanged", boot);
+    window.addEventListener("resize", function () { auditMobile(document); });
   }
 
   window.GBCommands = {
@@ -170,6 +221,8 @@
     decorate: decorate,
     apply: apply,
     title: commandTitle,
-    shortcutText: shortcutText
+    shortcutText: shortcutText,
+    applyMobile: applyMobile,
+    auditMobile: auditMobile
   };
 })(window, document);

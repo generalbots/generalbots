@@ -455,6 +455,16 @@ for (const entry of Object.values(contracts)) {
 const unused = Object.keys(DESKTOP_ONLY).filter((token) => !used.has(token));
 check(unused.length === 0, "every desktop-only id is exercised by an app", unused.join(", "));
 
+// #3753 — the runtime mounted-fragment policy must stay present alongside the
+// manifest. Without this guard a complete TOML audit could still leave a
+// newly mounted desktop-only button active on a phone.
+const commandRegistry = read("botui/ui/suite/js/command-registry.js");
+check(commandRegistry.includes("data-gb-desktop-only"),
+  "runtime mobile policy recognizes desktop-only commands");
+check(commandRegistry.includes("data-gb-mobile-alternative") &&
+  commandRegistry.includes("data-gb-mobile-disabled-reason"),
+  "runtime mobile policy requires an alternative or disabled reason");
+
 console.log(
   `issue_3753_mobile_command_audit: ${passed} passed, ${failed} failed ` +
   `(${serverIds.length} apps, ${desktopOnlyCount} desktop-only interactions, ` +

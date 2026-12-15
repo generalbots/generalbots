@@ -1071,6 +1071,8 @@ evidence:
       - scale.accounts
       - scale.sessions
       - scale.active_editors
+      - workload.edits_per_second
+      - workload.hottest_document_bytes
       - profile.node
       - profile.client
       - profile.user_mix

@@ -228,6 +228,19 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
                 problems.append(f"{label}: thresholds must be a list of field/min/max mappings")
             if not isinstance(spec.get("build_match"), bool):
                 problems.append(f"{label}: build_match must be a boolean")
+            # #3715/#3727 — the 10k row must distinguish accounts, connected
+            # sessions and active co-editors, and record the edit workload and
+            # hottest document. A generic "users" count cannot qualify it.
+            if identifier == "ev-artifact-decision-10k-sessions":
+                required_capacity_fields = {
+                    "scale.accounts", "scale.sessions", "scale.active_editors",
+                    "workload.edits_per_second", "workload.hottest_document_bytes",
+                }
+                missing_capacity_fields = required_capacity_fields.difference(
+                    spec.get("required_fields", [])
+                )
+                for field in sorted(missing_capacity_fields):
+                    problems.append(f"{label}: #3715 requires {field}")
 
         elif kind == "external":
             ref = spec.get("ref")

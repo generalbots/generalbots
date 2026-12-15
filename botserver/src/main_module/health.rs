@@ -54,7 +54,7 @@ async fn cached_vault_health() -> botcoresecrets::VaultHealth {
 /// GET /ready — dependency-aware readiness for load balancers and the sidecar.
 pub async fn health_ready(
     State(state): State<Arc<AppState>>,
-) -> (StatusCode, Json<serde_json::Value>) {
+) -> axum::response::Response {
     super::readiness::readiness_response(&state).await
 }
 

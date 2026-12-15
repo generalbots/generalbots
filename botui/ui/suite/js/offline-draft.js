@@ -126,6 +126,15 @@
     // without the title that was pending with it.
     if (meta && typeof meta.title === "string") record.title = meta.title;
     if (meta && typeof meta.baseTitle === "string") record.baseTitle = meta.baseTitle;
+    // Editor recovery metadata is deliberately a small allow-list. Keeping
+    // the base snapshot and caret beside the draft lets recovery compare and
+    // restore without treating a local copy as an acknowledged server write.
+    ["baseRevision", "baseContent", "path", "project", "selectionStart",
+      "selectionEnd", "scrollTop"].forEach(function (field) {
+      if (meta && (typeof meta[field] === "string" || typeof meta[field] === "number")) {
+        record[field] = meta[field];
+      }
+    });
     try {
       s.setItem(key(k), JSON.stringify(record));
       sweepExpired();
@@ -147,6 +156,28 @@
   }
 
   function has(k) { return load(k) !== null; }
+
+  function list(prefix) {
+    var s = store();
+    if (!s) return { state: "unavailable", drafts: [] };
+    var drafts = [];
+    var wanted = String(prefix || "");
+    var names = [];
+    try {
+      for (var i = 0; i < s.length; i++) {
+        var stored = s.key(i);
+        if (stored && stored.indexOf(PREFIX) === 0 && stored.slice(PREFIX.length).indexOf(wanted) === 0) {
+          names.push(stored.slice(PREFIX.length));
+        }
+      }
+    } catch (_) { return { state: "unavailable", drafts: [] }; }
+    names.forEach(function (name) {
+      var result = stateOf(name);
+      if (result.state === "ok" && result.draft) drafts.push(result.draft);
+    });
+    drafts.sort(function (a, b) { return Number(b.t || 0) - Number(a.t || 0); });
+    return { state: "ok", drafts: drafts };
+  }
 
   // Policy expiry. Keeps every live record that belongs to any identity (so a
   // sign-out purge is the only thing that discards authorized work early) but
@@ -229,6 +260,7 @@
     save: save,
     load: load,
     loadState: loadState,
+    list: list,
     clear: clear,
     has: has,
     sweepExpired: sweepExpired,

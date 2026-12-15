@@ -54,6 +54,8 @@
                 window.showSaveNotification({ detail: { successful: true } });
             }
             var stillCurrent = (buffer.editRevision || 0) === submittedRevision && buffer.value === submittedValue;
+            if (stillCurrent && typeof E.clearDraft === "function") E.clearDraft(buffer);
+            else if (typeof E.persistDraft === "function") E.persistDraft(buffer);
             E.showState(stillCurrent
                 ? t("editor-file-saved", "Saved.")
                 : t("editor-save-ahead", "Saved. Newer edits remain unsaved."), false);
