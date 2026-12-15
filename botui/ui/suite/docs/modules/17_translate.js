@@ -43,6 +43,7 @@ function docsTranslateStatus(message, isError) {
   if (status) status.textContent = message;
   if (typeof setSaveStatus === "function") setSaveStatus(message, !!isError);
 }
+function docsTranslateUnavailable() { if (typeof setSaveStatus === "function") setSaveStatus("Translation unavailable", true); }
 // #3855 — a translation replaces the whole document between a known pre-image
 // and a known result, so it is one complete replace transaction. The editor's
 // input handler normally emits it; this fallback keeps the transaction intact
@@ -181,13 +182,13 @@ async function docsTranslateRequest(op) {
     if (op.controller) init.signal = op.controller.signal;
     var res = await fetch("/api/docs/ai/translate", init);
     if (!res.ok) throw new Error("http " + res.status);
-    var payload = await res.json();
-    if (payload && (payload.result === "unavailable" || payload.error)) {
-      throw new Error(payload.error || "translation unavailable");
+    var j = await res.json();
+    if (j && (j.result === "unavailable" || j.error)) {
+      throw new Error(j.error || "translation unavailable");
     }
-    var translated = (payload && payload.result === "success" &&
-      (payload.content || payload.response || payload.text)) || "";
-    if (!translated) translated = (payload && (payload.content || payload.response || payload.text)) || "";
+    var translated = (j && j.result === "success" &&
+      (j.content || j.response || j.text)) || "";
+    if (!translated) translated = (j && (j.content || j.response || j.text)) || "";
     if (!translated) throw new Error("translation unavailable");
     return { ok: true, html: docsTranslateRenderedHtml(translated) };
   } catch (e) {
@@ -227,7 +228,8 @@ async function docsTranslateCommit(op) {
   docsTranslateApplyPendingReplace(article);
   docsTranslateRestoreSelection(op);
   if (typeof updatePageCount === "function") updatePageCount();
-  if (typeof setSaveStatus === "function") setSaveStatus("Translated to " + op.lang, false);
+  var lang = op.lang;
+  if (typeof setSaveStatus === "function") setSaveStatus("Translated to " + lang, false);
   try {
     await fetch("/api/docs/autosave", {
       method: "POST",
@@ -257,9 +259,7 @@ async function translateDocument(lang) {
   var result = await docsTranslateRequest(op);
   if (!result || !result.ok) {
     if (docsTranslateCurrent === op) docsTranslateCurrent = null;
-    if (!result || !result.cancelled) {
-      if (typeof setSaveStatus === "function") setSaveStatus("Translation unavailable", true);
-    }
+    if (!result || !result.cancelled) docsTranslateUnavailable();
     return false;
   }
   if (!docsTranslateIsCurrent(op)) return false;

@@ -97,6 +97,10 @@ function makeTranslateFixture(options) {
     options.docId || "contract-1");
   var modalHost = { innerHTML: "" };
   var applyButton = { disabled: false, textContent: "", onclick: null };
+  var startButton = { disabled: false, textContent: "", onclick: null };
+  var cancelButton = { disabled: false, textContent: "", onclick: null };
+  var discardButton = { disabled: false, textContent: "", onclick: null };
+  var statusElement = { textContent: "" };
   var langSelect = { value: options.langValue || "Portuguese" };
   var calls = [];
   var statusCalls = [];
@@ -112,8 +116,18 @@ function makeTranslateFixture(options) {
     getElementById: function (id) {
       if (id === "docs-modal-container") return modalHost;
       if (id === "translate-apply") return applyButton;
+      if (id === "translate-start") return startButton;
+      if (id === "translate-cancel") return cancelButton;
+      if (id === "translate-discard") return discardButton;
+      if (id === "translate-status") return statusElement;
       if (id === "translate-lang") return langSelect;
       return null;
+    },
+    createElement: function () {
+      return {
+        innerHTML: "",
+        get textContent() { return String(this.innerHTML).replace(/<[^>]*>/g, ""); }
+      };
     },
     createTreeWalker: function () { return { nextNode: function () { return null; } }; },
     createRange: function () { return {}; },
@@ -122,6 +136,7 @@ function makeTranslateFixture(options) {
 
   var windowStub = {
     gbT: function (key, fallback) { return fallback; },
+    docsSanitizeDocHtml: function (html) { return String(html == null ? "" : html); },
     localStorage: memoryStorage(),
     DocsNav: {
       tr: function (key, fallback) { return fallback; },
@@ -200,6 +215,10 @@ function makeTranslateFixture(options) {
     article: article,
     modalHost: modalHost,
     applyButton: applyButton,
+    startButton: startButton,
+    cancelButton: cancelButton,
+    discardButton: discardButton,
+    statusElement: statusElement,
     langSelect: langSelect,
     calls: calls,
     statusCalls: statusCalls,
@@ -211,6 +230,7 @@ function makeTranslateFixture(options) {
 function makeLangFixture() {
   var windowStub = {
     gbT: function (key, fallback) { return fallback; },
+    docsSanitizeDocHtml: function (html) { return String(html == null ? "" : html); },
     localStorage: memoryStorage(),
     DocsNav: {
       tr: function (key, fallback) { return fallback; },
