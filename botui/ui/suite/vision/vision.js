@@ -3,6 +3,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   "use strict";
 
   var API_BASE = "/api/vision";
+  var BARCODE_API = "/api/botmodels/api/vision/barcode";
   var state = {
     tab: "ocr",
     file: null,
@@ -16,11 +17,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     reviewItems: [],
     historyQuery: "",
     historyScrollTop: 0,
-    historyFocusId: ""
+    historyFocusId: "",
+    queue: [],
+    queueToken: 0,
+    queueIndex: -1,
+    queueRunning: false
   };
   // Only OCR is connected to BotModels. Keep the other modes visible as a
   // truthful roadmap without allowing a click to create a fake analysis run.
-  var TABS = { ocr: true, objects: false, damage: false, plates: false };
+  var TABS = { ocr: true, objects: false, damage: false, plates: false, barcodes: true };
 
   // #3673 — several app windows share one document. Resolve the window that
   // owns an element so tab work never reaches into a sibling window.
@@ -141,6 +146,35 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
   }
 
+  function renderBarcodeResults(data) {
+    var body = document.getElementById("resultsBody");
+    if (!body) return;
+    var codes = data && Array.isArray(data.barcodes) ? data.barcodes : [];
+    var html = '<div class="barcode-results" role="list" aria-label="Detected codes">';
+    if (!codes.length) {
+      html += '<p class="empty-state" role="status">' +
+        escapeHtml(data && data.error ? data.error : "No barcode found in image") + "</p>";
+    }
+    codes.forEach(function (code, index) {
+      var value = code && code.data != null ? String(code.data) : "";
+      var type = code && code.type ? String(code.type) : "Unknown";
+      html += '<div class="barcode-row" role="listitem"><div class="barcode-value">' +
+        "<strong>" + escapeHtml(type) + "</strong><code>" + escapeHtml(value) +
+        '</code></div><button type="button" class="btn btn-sm vision-barcode-copy" data-barcode-value="' +
+        escapeHtml(value) + '" aria-label="Copy code ' + (index + 1) + '">Copy</button></div>';
+    });
+    body.innerHTML = html + "</div>";
+    body.querySelectorAll(".vision-barcode-copy").forEach(function (button) {
+      button.addEventListener("click", function () {
+        copyText(button.getAttribute("data-barcode-value") || "").then(function () {
+          showToast(t("vision-copied", "Copied to clipboard"));
+        }).catch(function () {
+          showToast(t("vision-copy-failed", "Could not copy text"), "error");
+        });
+      });
+    });
+  }
+
   function renderFailure(message) {
     state.failureMessage = message || t("vision-analysis-failed", "Analysis failed");
     setStatus("failed");
@@ -152,7 +186,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       escapeHtml(t("vision-retry", "Retry analysis")) + "</button></div>";
     var retry = document.getElementById("visionRetry");
     if (retry) retry.addEventListener("click", function () {
-      if (state.file) analyzeImage(state.file);
+      retryCurrentAnalysis();
     });
   }
 
@@ -282,19 +316,41 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       escapeHtml(t("vision-analyzing", "Analyzing image…")) + "</div>";
     setStatus("checking");
 
+    if (state.tab === "barcodes") {
+      try {
+        var barcodeBody = new FormData();
+        barcodeBody.append("file", file, file.name);
+        var barcodeResponse = await fetch(BARCODE_API, { method: "POST", body: barcodeBody });
+        if (!barcodeResponse.ok) throw new Error("HTTP " + barcodeResponse.status);
+        var barcodeData = await barcodeResponse.json();
+        if (!isCurrentRequest(request)) return { cancelled: true };
+        state.lastData = barcodeData;
+        renderBarcodeResults(barcodeData);
+        setStatus(barcodeData && barcodeData.barcodes && barcodeData.barcodes.length ? "completed" : "empty");
+        loadHistory();
+        return { ok: true, data: barcodeData };
+      } catch (error) {
+        if (!isCurrentRequest(request)) return { cancelled: true };
+        renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
+        return { ok: false, error: error.message || t("vision-analysis-failed", "Analysis failed") };
+      } finally {
+        if (token === state.token && isCurrentRequest(request) && progressBar) progressBar.classList.remove("active");
+      }
+    }
+
     var imageUrl;
     try {
       imageUrl = await readAsDataUrl(file);
-      if (token !== state.token || !isCurrentRequest(request)) return;
+      if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
       state.clientDigest = await digestOf(file);
-      if (token !== state.token || !isCurrentRequest(request)) return;
+      if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
       updatePreviewMeta();
     } catch (error) {
       if (token === state.token && isCurrentRequest(request)) renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
       if (progressBar) progressBar.classList.remove("active");
-      return;
+      return { ok: false, error: error.message || t("vision-analysis-failed", "Analysis failed") };
     }
-    if (token !== state.token || !isCurrentRequest(request)) return;
+    if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
 
     try {
       var response = await fetch(API_BASE + "/analyze", {
@@ -308,17 +364,72 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
       var data = await response.json();
-      if (token !== state.token || !isCurrentRequest(request)) return;
+      if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
       state.lastData = data;
       renderResults(data, resultOptions());
       loadHistory();
+      return { ok: true, data: data };
     } catch (error) {
-      if (token !== state.token || !isCurrentRequest(request)) return;
+      if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
       renderFailure(t("vision-analysis-failed", "Analysis failed") + ": " + (error.message || ""));
       showToast(t("vision-analysis-failed", "Analysis failed"), "error");
+      return { ok: false, error: error.message || t("vision-analysis-failed", "Analysis failed") };
     } finally {
       if (token === state.token && isCurrentRequest(request) && progressBar) progressBar.classList.remove("active");
     }
+  }
+
+  function processQueue(queueToken, startIndex) {
+    var firstIndex = startIndex == null ? 0 : startIndex;
+    (async function () {
+      for (var index = firstIndex; index < state.queue.length; index += 1) {
+        if (queueToken !== state.queueToken) return;
+        var item = state.queue[index];
+        state.queueIndex = index;
+        item.status = "processing";
+        var result = await analyzeImage(item.file);
+        if (queueToken !== state.queueToken || (result && result.cancelled)) return;
+        if (result && result.ok) {
+          item.status = "complete";
+          item.data = result.data;
+        } else {
+          item.status = "failed";
+          item.error = result && result.error ? result.error :
+            t("vision-analysis-failed", "Analysis failed");
+        }
+      }
+      if (queueToken === state.queueToken) {
+        state.queueIndex = -1;
+        state.queueRunning = false;
+      }
+    })();
+  }
+
+  function enqueueFiles(files) {
+    var validFiles = Array.prototype.slice.call(files || []).filter(validFile);
+    if (!validFiles.length) return;
+    state.queueToken += 1;
+    state.queue = validFiles.map(function (file) {
+      return { file: file, status: "queued", data: null, error: "" };
+    });
+    state.queueIndex = -1;
+    state.queueRunning = true;
+    state.reviewId = null;
+    processQueue(state.queueToken);
+  }
+
+  function retryCurrentAnalysis() {
+    if (!state.file) return;
+    var index = state.queue.map(function (item) { return item.file; }).indexOf(state.file);
+    if (index < 0) {
+      enqueueFiles([state.file]);
+      return;
+    }
+    state.queue[index].status = "queued";
+    state.queue[index].error = "";
+    state.queueToken += 1;
+    state.queueRunning = true;
+    processQueue(state.queueToken, index);
   }
 
   function validFile(file) {
@@ -334,7 +445,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   }
 
   function handleFile(file) {
-    if (validFile(file)) analyzeImage(file);
+    enqueueFiles(file ? [file] : []);
   }
 
   async function loadHistory() {
@@ -390,6 +501,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     // A history selection owns the evidence pane now. Invalidate any upload
     // response that is still reading or waiting on the server.
     state.token += 1;
+    state.queueToken += 1;
+    state.queueRunning = false;
     var progressBar = document.getElementById("progressBar");
     if (progressBar) progressBar.classList.remove("active");
     state.reviewId = item.id;
@@ -468,10 +581,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     uploadArea.addEventListener("drop", function (event) {
       event.preventDefault();
       uploadArea.classList.remove("dragover");
-      if (event.dataTransfer.files.length) handleFile(event.dataTransfer.files[0]);
+      enqueueFiles(event.dataTransfer.files);
     });
     fileInput.addEventListener("change", function (event) {
-      if (event.target.files.length) handleFile(event.target.files[0]);
+      enqueueFiles(event.target.files);
     });
   }
   if (chooseImage && fileInput) {
@@ -542,6 +655,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   var clear = document.getElementById("btnClearResults");
   if (clear) clear.addEventListener("click", function () {
     state.token += 1;
+    state.queueToken += 1;
+    state.queue = [];
+    state.queueIndex = -1;
+    state.queueRunning = false;
     state.file = null;
     state.status = "idle";
     state.lastData = null;

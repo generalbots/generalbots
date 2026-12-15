@@ -13,6 +13,7 @@
     <button class="tab" data-tab="objects" role="tab" aria-selected="false" data-i18n="vision-tab-objects">Object detection</button>
     <button class="tab" data-tab="damage" role="tab" aria-selected="false" data-i18n="vision-tab-damage">Damage analysis</button>
     <button class="tab" data-tab="plates" role="tab" aria-selected="false" data-i18n="vision-license-plate-recognition">License plate recognition</button>
+    <button class="tab" data-tab="barcodes" role="tab" aria-selected="false" data-i18n="vision-tab-barcodes">Read codes</button>
   </div>
 
   <div class="content">
@@ -24,7 +25,7 @@
         <button type="button" class="btn btn-primary" id="btnChooseImage" data-i18n="vision-choose-image">Choose image</button>
         <button type="button" class="btn" id="btnOpenFromDrive" data-i18n="vision-open-from-drive">Open from Drive</button>
       </div>
-      <input type="file" id="fileInput" accept="image/*">
+      <input type="file" id="fileInput" accept="image/*" multiple>
     </div>
 
     <div class="progress-bar" id="progressBar">

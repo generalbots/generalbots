@@ -194,6 +194,18 @@
   color: var(--id-muted);
   font-weight: 600;
 }
+[data-gb-app="vision"] .barcode-results{ display: grid; gap: var(--id-space-2); }
+[data-gb-app="vision"] .barcode-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+}
+[data-gb-app="vision"] .barcode-value{ display: grid; gap: 4px; min-width: 0; }
+[data-gb-app="vision"] .barcode-value code{ overflow-wrap: anywhere; font-family: var(--id-font-mono); }
 [data-gb-app="vision"] .evidence-facts{
   display: grid;
   gap: var(--id-space-2);
