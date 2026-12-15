@@ -10,7 +10,9 @@
  *      hook flushes and closes without a prompt.
  *   2. A refused save (503 slides_save_unavailable) and a legacy 200 model-only
  *      receipt without an identity are both "not saved": the close hook keeps
- *      the deck open, shows an explicit retry and never reports success.
+ *      the deck open, shows an explicit retry and never reports success. An
+ *      identity-less `target` (`bucket`/`path` both empty) is the same case for
+ *      the shared receipt, which must not paint "Saved" either.
  *   3. Retrying after the storage comes back saves the title, clears the local
  *      state and lets the next close succeed.
  *   4. Pins the server contract: no success without an object and a typed,
@@ -97,6 +99,15 @@ const responses = {
     id: "deck1",
     fidelity: "model_only",
     message: "Presentation saved successfully"
+  },
+  // A serialised default `SaveTargetInfo`: the object is present but carries no
+  // bucket or path, so it names no durable deck identity.
+  emptyTarget: {
+    success: true,
+    id: "deck1",
+    fidelity: "model_only",
+    target: { bucket: "", path: "", in_place: false },
+    message: "Presentation saved successfully"
   }
 };
 const requests = [];
@@ -145,6 +156,75 @@ vm.runInNewContext(
 );
 const outcome = outcomeSandbox.window.GBOfficeOutcome;
 
+/* Render the real shared notice for one response body so the test asserts the
+ * receipt's own title/body instead of grepping the module source. */
+function fakeNode(tag) {
+  const node = {
+    nodeType: 1,
+    tagName: String(tag || "div").toUpperCase(),
+    children: [],
+    attributes: {},
+    className: "",
+    textContent: "",
+    hidden: false,
+    style: {},
+    isConnected: true,
+    appendChild: function (child) {
+      this.children.push(child);
+      child.parentNode = this;
+      return child;
+    },
+    removeChild: function (child) {
+      const at = this.children.indexOf(child);
+      if (at >= 0) this.children.splice(at, 1);
+      return child;
+    },
+    setAttribute: function (name, value) { this.attributes[name] = String(value); },
+    getAttribute: function (name) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null;
+    },
+    removeAttribute: function (name) { delete this.attributes[name]; },
+    addEventListener: function () {},
+    querySelector: function () { return null; }
+  };
+  Object.defineProperty(node, "firstChild", {
+    get: function () { return this.children.length ? this.children[0] : null; }
+  });
+  return node;
+}
+
+function receiptFor(body, app) {
+  const host = fakeNode("div");
+  const page = {
+    head: fakeNode("head"),
+    body: fakeNode("body"),
+    getElementById: function () { return null; },
+    querySelectorAll: function () { return []; },
+    createElement: function (tag) { return fakeNode(tag); },
+    addEventListener: function () {}
+  };
+  const box = { console: console, document: page };
+  box.window = box;
+  vm.runInNewContext(
+    fs.readFileSync(path.join(SUITE, "js", "office-save-outcome.js"), "utf8"),
+    box,
+    { filename: "office-save-outcome.js" }
+  );
+  vm.runInNewContext(
+    fs.readFileSync(path.join(SUITE, "js", "office-save-notice.js"), "utf8"),
+    box,
+    { filename: "office-save-notice.js" }
+  );
+  box.GBOfficeSaveNotice.show(body, { app: app, host: host });
+  const head = host.children[0];
+  const title = head && head.children[0];
+  const region = host.children[1];
+  return {
+    title: title ? String(title.textContent) : "",
+    lines: region ? region.children.map(function (line) { return String(line.textContent); }).join("\n") : ""
+  };
+}
+
 const close = sandbox.GBSlidesClose;
 check(!!close, "the Slides close module exposes its API");
 check(typeof app.gbBeforeClose === "function", "the slides app gets an async gbBeforeClose hook");
@@ -158,9 +238,37 @@ check(legacyOutcome.reason === "not_persisted",
   "the local-only receipt carries the not_persisted reason");
 check(outcome.normalize(responses.legacy, { app: "docs" }).ok === true,
   "Docs keeps its server-side model-only copy as a save");
+const emptySlides = outcome.normalize(responses.emptyTarget, { app: "slides" });
+check(emptySlides.ok === false,
+  "a Slides model-only response whose target has no bucket/path is not a save");
+check(emptySlides.reason === "not_persisted",
+  "the identity-less target carries the not_persisted reason");
+check(outcome.normalize(responses.emptyTarget, { app: "docs" }).ok === true,
+  "Docs keeps its model-only copy as a save when the target has no identity");
+check(outcome.normalize(responses.emptyTarget, { app: "sheet" }).ok === true,
+  "Sheet keeps its model-only copy as a save when the target has no identity");
 const noticeSource = readRepo("botui/ui/suite/js/office-save-notice.js");
 check(noticeSource.indexOf("slides-save-not-persisted") !== -1,
   "the shared receipt renders the not-saved text instead of a legacy success message");
+
+// #4140 — the receipt itself, not just the normalised outcome, must not say
+// "Saved" for a 200 that names no deck object.
+const legacyReceipt = receiptFor(responses.legacy, "slides");
+check(legacyReceipt.title !== "Saved",
+  "the shared receipt does not title a targetless 200 as Saved; got " + JSON.stringify(legacyReceipt.title));
+check(legacyReceipt.title === "Save failed",
+  "the shared receipt titles a targetless 200 as Save failed");
+check(legacyReceipt.lines.indexOf("Not saved") !== -1,
+  "the shared receipt body says the presentation was not saved");
+const emptyReceipt = receiptFor(responses.emptyTarget, "slides");
+check(emptyReceipt.title !== "Saved",
+  "the shared receipt does not title an identity-less target 200 as Saved; got " + JSON.stringify(emptyReceipt.title));
+check(emptyReceipt.lines.indexOf("Not saved") !== -1,
+  "the shared receipt body says an identity-less target was not saved");
+check(receiptFor(responses.emptyTarget, "docs").title === "Saved",
+  "Docs keeps its green Saved receipt for a model-only copy without a target");
+check(receiptFor(responses.emptyTarget, "sheet").title === "Saved",
+  "Sheet keeps its green Saved receipt for a model-only copy without a target");
 
 const prompts = [];
 let promptAnswer = false;

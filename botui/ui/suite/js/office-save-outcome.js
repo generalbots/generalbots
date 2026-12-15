@@ -181,8 +181,13 @@
     // rendering a green "Saved" receipt. Docs/Sheet keep their model-only copy
     // behaviour: their server artifact is the saved document themselves.
     if (options.app === "slides" && ok && fidelity === "model_only") {
+      /* #4140 — a `target` object is not an identity by itself: a serialised
+       * default `SaveTargetInfo` carries empty `bucket`/`path`, exactly like no
+       * target at all. Validate it the same way the Slides close gate does, so
+       * the receipt cannot say "Saved" while the deck stayed local. */
+      var identity = saveTarget(target);
       var durable = response.durable === true || response.server_id || response.serverId;
-      if (!target && !durable) {
+      if (!identity && !durable) {
         ok = false;
         reason = "not_persisted";
       }
