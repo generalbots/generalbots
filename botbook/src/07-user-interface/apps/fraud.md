@@ -42,6 +42,10 @@ Review and act on flagged transactions:
 | **New Device** | Transaction from a previously unseen device |
 | **Known Pattern** | Matches a known fraud pattern |
 
+### Loading and empty states
+
+The review queue and the transaction, rule, blocklist and report tables use the shared suite state renderer. A request in flight shows skeletons announced as a status region; an empty collection names what is missing; the status filter with no matches shows **No matching results** and **Clear filters**; a denied request shows a permission message with **Try again**. Retrying repeats only the failed feed and keeps the loaded rows.
+
 ### Fraud Rules
 
 Create and manage detection rules:

@@ -15,6 +15,7 @@
     block: "Blocks the transaction and keeps it in the queue for audit.",
     dismiss: "Closes the review as a false positive and records the reason."
   };
+  var states = window.GBFraudStates || null;
 
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -96,6 +97,16 @@
     var loadError = "";
     var retryAction = null;
 
+    function loading() {
+      var host = document.getElementById("fraudQueue");
+      var count = document.getElementById("fraudQueueCount");
+      if (count) count.textContent = "";
+      if (!host) return;
+      if (states) states.loading(host, "list");
+      else host.innerHTML = '<div class="loading" role="status" aria-live="polite">' +
+        esc(t("gb-state-loading", "Loading…")) + "</div>";
+    }
+
     function currentEntry(id) {
       var journal = readJournal();
       return journal[id] || null;
@@ -112,6 +123,15 @@
     function renderQueue() {
       if (loadError) {
         countEl.textContent = t("fraud-queue-error-count", "Signals unavailable");
+        if (states) {
+          var block = states.error(queueEl, retryAction || function () {}, "list", {
+            errorTitleKey: "fraud-queue-error",
+            errorTitleFallback: loadError,
+          });
+          var retry = block && block.querySelector(".empty-state-action");
+          if (retry) retry.setAttribute("data-retry-events", "1");
+          return;
+        }
         queueEl.innerHTML = '<div class="empty-state gb-state-error" role="alert" aria-live="assertive">' +
           '<span>' + esc(loadError) + "</span>" +
           '<button type="button" class="btn btn-secondary btn-sm" data-retry-events>' +
@@ -122,6 +142,13 @@
         ? t("fraud-queue-count", "{count} awaiting review", { count: String(events.length) })
         : t("fraud-queue-empty-count", "Nothing awaiting review");
       if (!events.length) {
+        if (states) {
+          states.empty(queueEl, {
+            titleKey: "fraud-queue-empty",
+            titleFallback: "No flagged transactions.",
+          });
+          return;
+        }
         queueEl.innerHTML = '<div class="empty-state">' + esc(t("fraud-queue-empty", "No flagged transactions.")) + "</div>";
         return;
       }
@@ -147,12 +174,28 @@
 
     function renderDetail() {
       if (!selectedId) {
+        if (states) {
+          states.empty(detailEl, {
+            titleKey: "fraud-select-flagged",
+            titleFallback: "Select a flagged transaction to review its reason and history.",
+            descKey: "gb-state-empty-desc",
+            descFallback: "There is nothing to show here yet.",
+          });
+          return;
+        }
         detailEl.innerHTML = '<div class="empty-state">' +
           esc(t("fraud-select-flagged", "Select a flagged transaction to review its reason and history.")) + "</div>";
         return;
       }
       var event = events.find(function (item) { return String(item.id) === String(selectedId); });
       if (!event || typeof event !== "object") {
+        if (states) {
+          states.empty(detailEl, {
+            titleKey: "fraud-event-missing",
+            titleFallback: "This review is no longer available.",
+          });
+          return;
+        }
         detailEl.innerHTML = '<div class="empty-state">' + esc(t("fraud-event-missing", "This review is no longer available.")) + "</div>";
         return;
       }
@@ -250,8 +293,11 @@
     }
 
     queueEl.addEventListener("click", function (event) {
-      var retry = event.target.closest("[data-retry-events]");
+      var retry = event.target.closest && event.target.closest("[data-retry-events]");
       if (retry) {
+        // The shared renderer already wires Try again to the retry callback; the
+        // data attribute stays for compatibility with older callers.
+        if (retry.closest("[data-gb-states-block]")) return;
         if (typeof retryAction === "function") {
           retry.disabled = true;
           retryAction();
@@ -280,7 +326,8 @@
       renderDetail();
     }
 
-    window.__fraudReviewMounted = { reload: reload };
+    window.__fraudReviewMounted = { reload: reload, loading: loading };
+    loading();
     reload(pendingEvents, pendingOptions);
     return window.__fraudReviewMounted;
   }
@@ -289,6 +336,11 @@
   var pendingOptions = {};
   var api = {
     mount: mount,
+    loading: function () {
+      if (window.__fraudReviewMounted && typeof window.__fraudReviewMounted.loading === "function") {
+        window.__fraudReviewMounted.loading();
+      }
+    },
     reload: function (events, options) {
       if (window.__fraudReviewMounted && typeof window.__fraudReviewMounted.reload === "function") {
         window.__fraudReviewMounted.reload(events, options);
