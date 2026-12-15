@@ -67,19 +67,33 @@
     return out;
   }
 
+  // The panel and the Chat handoff share this selector, so it must only return
+  // an item that is really the "next milestone".
+  // - candidates are open milestones: completed/done or 100% milestones never
+  //   qualify, and a regular task is never promoted to a milestone;
+  // - a past-due milestone is not upcoming, so only dates from today on count;
+  // - date order: nearest due date first, then undated milestones (the panel
+  //   shows "No date" for those);
+  // - ties (same date, or both undated) break by id and then name, so the
+  //   winner is deterministic for the same task list.
   function nextMilestone(projectTasks) {
-    var today = new Date().toISOString().slice(0, 10);
-    var milestones = projectTasks.filter(isMilestone).filter(function (task) {
-      return !dateOf(task.end_date || task.endDate) || dateOf(task.end_date || task.endDate) >= today;
+    var today = dateOf(new Date().toISOString());
+    var milestones = projectTasks.filter(isMilestone).filter(isOpen).filter(function (task) {
+      var due = dateOf(task.end_date || task.endDate);
+      return !due || due >= today;
     });
     milestones.sort(function (a, b) {
-      return dateOf(a.end_date || a.endDate).localeCompare(dateOf(b.end_date || b.endDate));
+      var dueA = dateOf(a.end_date || a.endDate);
+      var dueB = dateOf(b.end_date || b.endDate);
+      if (dueA && dueB && dueA !== dueB) return dueA < dueB ? -1 : 1;
+      if (dueA && !dueB) return -1;
+      if (!dueA && dueB) return 1;
+      var idA = milestoneId(a);
+      var idB = milestoneId(b);
+      if (idA !== idB) return idA < idB ? -1 : 1;
+      return String(a.name || a.title || "").localeCompare(String(b.name || b.title || ""));
     });
-    if (milestones.length) return milestones[0];
-    var upcoming = projectTasks.filter(isOpen).sort(function (a, b) {
-      return dateOf(a.end_date || a.endDate).localeCompare(dateOf(b.end_date || b.endDate));
-    });
-    return upcoming[0] || null;
+    return milestones[0] || null;
   }
 
   function milestoneId(task) {
@@ -352,5 +366,9 @@
     }
   });
 
-  window.ProjectStatusPanel = { render: render, requestStatus: requestStatus };
+  window.ProjectStatusPanel = {
+    render: render,
+    requestStatus: requestStatus,
+    nextMilestone: nextMilestone,
+  };
 })(window);
