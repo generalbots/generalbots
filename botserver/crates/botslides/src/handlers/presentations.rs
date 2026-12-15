@@ -211,7 +211,6 @@ pub async fn handle_delete_presentation<D: DriveOps>(
         return Err(crate::handlers::slides_acl_denied());
     }
 
-    let _deck_write = crate::deck_write::acquire(&state, &scope.storage_owner, id).await?;
     if let Some(drive) = &state.drive {
         if let Err(e) = delete_presentation_from_drive(drive, &scope.storage_owner, id).await {
             // A missing id (including another user's deck) is a 404, not a
@@ -259,3 +258,7 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
         Err(e) => Err(deck_read_failure(e)),
     }
 }
+
+#[cfg(test)]
+#[path = "presentations/save_read_tests.rs"]
+mod save_read_tests;

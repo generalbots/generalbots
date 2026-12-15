@@ -38,7 +38,7 @@ pub async fn handle_rename_presentation<D: DriveOps>(
             Json(serde_json::json!({ "error": "presentation_id is required" })),
         ));
     }
-    handle_save_presentation(
+    handle_save_presentation_with_policy(
         State(state),
         user,
         Json(SavePresentationRequest {
@@ -47,6 +47,7 @@ pub async fn handle_rename_presentation<D: DriveOps>(
             slides: None,
             theme: None,
         }),
+        false,
     )
     .await
 }
@@ -73,6 +74,18 @@ pub async fn handle_save_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Json(req): Json<SavePresentationRequest>,
+) -> Result<Json<PresentationSaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+    handle_save_presentation_with_policy(State(state), user, Json(req), true).await
+}
+
+/// `allow_create` is false for a rename: a rename always requires the existing
+/// deck, so a missing/absent read can never resurrect a blank deck under the
+/// id the edited deck used (#3734).
+async fn handle_save_presentation_with_policy<D: DriveOps>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Json(req): Json<SavePresentationRequest>,
+    allow_create: bool,
 ) -> Result<Json<PresentationSaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     if req.id.as_deref() == Some("current") {
         return Err((
@@ -116,13 +129,21 @@ pub async fn handle_save_presentation<D: DriveOps>(
     // import source identity (needed for save-back to the .pptx) and the
     // creation timestamp even when the client posts a full slides+theme
     // payload (#1710).
-    let _deck_write = crate::deck_write::acquire(&state, &storage_owner, &presentation_id).await?;
     let mut presentation = match load_stored_for_save(drive, &storage_owner, &presentation_id).await {
         Ok(Some(presentation)) => presentation,
-        Ok(None) => {
+        Ok(None) if allow_create => {
             let mut fresh = create_new_presentation(&storage_owner);
             fresh.id = presentation_id.clone();
             fresh
+        }
+        Ok(None) => {
+            // #3734 — a rename never creates. Without this, a deck deleted (or
+            // hidden by a failed lookup) between the open and the rename would
+            // be resurrected as a fresh blank deck under the same id.
+            log::warn!(
+                "slides save: refusing to rename missing deck {presentation_id}: nothing to update"
+            );
+            return Err(super::deck_read_failure(PRESENTATION_NOT_FOUND.to_string()));
         }
         Err(error) => {
             // #3734 — never fabricate a blank deck for a failed read. The

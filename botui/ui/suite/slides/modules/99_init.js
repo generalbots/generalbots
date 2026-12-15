@@ -61,6 +61,35 @@ function openedDeckStatus(text, scope) {
   if (el) el.textContent = text;
 }
 
+/// #3734 — a failed re-open or Drive open reports the retryable failure and
+/// keeps a retry control next to the deck the user is editing. The control
+/// re-runs the same request; it never retargets the deck by itself.
+function openedDeckRetry(message, retry, scope) {
+  var host = (scope || slidesScope()).querySelector('#saveStatus') ||
+    (scope || slidesScope()).querySelector('#slides-tools-status');
+  if (!host) return;
+  host.textContent = message;
+  host.hidden = false;
+  if (typeof host.appendChild !== 'function' || !document.createElement) return;
+  var stale = host.querySelector && host.querySelector('.save-status-retry');
+  if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'save-status-retry';
+  button.textContent = window.gbT
+    ? window.gbT('slides-retry-action', 'Try again')
+    : 'Try again';
+  button.setAttribute('aria-label', button.textContent);
+  // Keep the 44 px touch target the status retry already uses.
+  button.style.minHeight = '44px';
+  button.style.minWidth = '44px';
+  button.addEventListener('click', function () {
+    host.textContent = '';
+    retry();
+  });
+  host.appendChild(button);
+}
+
 /// The one binding used by every successful open (Files card, deep link and
 /// Drive/PPTX import). It retargets saves, adopts the verified title and asks
 /// for both the canvas and the filmstrip for the same id (#3756).
@@ -198,8 +227,6 @@ function renderedDeckView(scope) {
 
 function loadDeckById(id) {
   if (!id || id === 'current' || id === 'new') return;
-  var progress = document.getElementById('slides-generation-progress');
-  if (progress && id !== window.__SLIDES_PRESENTATION_ID) progress.hidden = true;
   var generation = beginDeckOpen();
   var scope = slidesScope();
   var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
@@ -229,7 +256,7 @@ function loadDeckById(id) {
         ? (window.gbT ? window.gbT('slides-deck-read-retry', 'Could not read the presentation. Your current deck was not changed — try again.')
           : 'Could not read the presentation. Your current deck was not changed — try again.')
         : (err && err.message ? err.message : 'Deck not found');
-      openedDeckStatus(msg, scope);
+      openedDeckRetry(msg, function () { loadDeckById(id); }, scope);
       // #3734 — keep the deck the user is editing on screen. Only a first open
       // with nothing rendered may show the error fragment.
       if (renderedDeckView(scope)) return;
@@ -319,7 +346,7 @@ function loadDrivePresentationIntoApp(linkParams) {
         ? (window.gbT ? window.gbT('slides-deck-open-from-drive-retry', 'Could not open the file from Drive. Your current deck was not changed — try again.')
           : 'Could not open the file from Drive. Your current deck was not changed — try again.')
         : 'Failed to open from Drive: ' + (err && err.message ? err.message : 'unknown error');
-      openedDeckStatus(message, scope);
+      openedDeckRetry(message, function () { loadDrivePresentationIntoApp(linkParams); }, scope);
     });
 }
 

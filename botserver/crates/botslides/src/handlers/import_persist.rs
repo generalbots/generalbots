@@ -41,6 +41,29 @@ pub(super) async fn persist_import<D: DriveOps>(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     if let Some(drive) = drive {
         if create {
+            // #3734 — snapshot a pre-existing package before writing. Cleanup
+            // after a failed metadata write may only remove an object this
+            // import created; a package already on Drive is restored byte for
+            // byte instead of being deleted. An unreadable package state is a
+            // hard failure before anything is written, never "absent".
+            let previous_package = if pptx_bytes.is_some() {
+                let path = crate::storage::get_presentation_pptx_path(user_id, &presentation.id);
+                match drive.get_object("gbo", &path).await {
+                    Ok(existing) => Some((path, existing)),
+                    Err(error) if error.contains("404") => None,
+                    Err(error) => {
+                        log::error!(
+                            "botslides::import: cannot read package state for {path}: {error}"
+                        );
+                        return Err(storage_rejection(
+                            &error,
+                            "botslides::handlers::import::package",
+                        ));
+                    }
+                }
+            } else {
+                None
+            };
             if let Some(bytes) = pptx_bytes {
                 save_presentation_pptx(drive, user_id, &presentation.id, bytes)
                     .await
@@ -50,7 +73,21 @@ pub(super) async fn persist_import<D: DriveOps>(
                     })?;
             }
             if let Err(error) = save_presentation_to_drive(drive, user_id, presentation).await {
-                if pptx_bytes.is_some() {
+                if let Some((path, existing)) = previous_package {
+                    if let Err(restore) = drive
+                        .put_object(
+                            "gbo",
+                            &path,
+                            existing,
+                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                        )
+                        .await
+                    {
+                        log::error!(
+                            "botslides::import: could not restore previous package {path}: {restore}"
+                        );
+                    }
+                } else if pptx_bytes.is_some() {
                     let path = crate::storage::get_presentation_pptx_path(user_id, &presentation.id);
                     if let Err(cleanup) = drive.delete_object("gbo", &path).await {
                         log::warn!("botslides::import: could not remove partial {path}: {cleanup}");

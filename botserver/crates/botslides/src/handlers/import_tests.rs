@@ -179,6 +179,11 @@ struct MemoryDrive {
     reads: Arc<Mutex<usize>>,
     /// Reads after this many successes fail with a transient error (#3734).
     fail_reads_after: Arc<Mutex<Option<usize>>>,
+    /// The message the injected read failure answers (timeout, reset, …).
+    read_failure: Arc<Mutex<Option<String>>>,
+    /// Fail writes whose key ends in `.json` (the metadata row) while the
+    /// package write still succeeds (#3734 cleanup test).
+    fail_json_writes: Arc<Mutex<bool>>,
 }
 
 impl Default for MemoryDrive {
@@ -188,6 +193,8 @@ impl Default for MemoryDrive {
             fail_writes: false,
             reads: Arc::new(Mutex::new(0)),
             fail_reads_after: Arc::new(Mutex::new(None)),
+            read_failure: Arc::new(Mutex::new(None)),
+            fail_json_writes: Arc::new(Mutex::new(false)),
         }
     }
 }
@@ -201,8 +208,21 @@ impl MemoryDrive {
     }
 
     fn fail_reads_after(&self, successful_reads: usize) {
+        self.fail_reads_after_with(successful_reads, "connection reset by peer");
+    }
+
+    fn fail_reads_after_with(&self, successful_reads: usize, message: &str) {
         if let Ok(mut limit) = self.fail_reads_after.lock() {
             *limit = Some(successful_reads);
+        }
+        if let Ok(mut failure) = self.read_failure.lock() {
+            *failure = Some(message.to_string());
+        }
+    }
+
+    fn fail_json_writes(&self) {
+        if let Ok(mut flag) = self.fail_json_writes.lock() {
+            *flag = true;
         }
     }
 
@@ -237,6 +257,13 @@ impl DriveOps for MemoryDrive {
         if self.fail_writes {
             return Err("disk full".to_string());
         }
+        let fail_json = match self.fail_json_writes.lock() {
+            Ok(flag) => *flag,
+            Err(error) => return Err(error.to_string()),
+        };
+        if fail_json && key.ends_with(".json") {
+            return Err("disk full".to_string());
+        }
         let mut objects = self.objects.lock().map_err(|e| e.to_string())?;
         objects.insert(format!("{bucket}/{key}"), body);
         Ok(())
@@ -253,7 +280,13 @@ impl DriveOps for MemoryDrive {
             Err(error) => return Err(error.to_string()),
         };
         if fail_after.is_some_and(|limit| read > limit) {
-            return Err("connection reset by peer".to_string());
+            let message = match self.read_failure.lock() {
+                Ok(failure) => failure
+                    .clone()
+                    .unwrap_or_else(|| "connection reset by peer".to_string()),
+                Err(error) => return Err(error.to_string()),
+            };
+            return Err(message);
         }
         self.get(&format!("{bucket}/{key}"))
             .ok_or_else(|| "404 Not Found".to_string())
@@ -408,3 +441,7 @@ mod import_persistence_tests;
 // test module because the gate helpers it reuses are private to `import`.
 #[path = "../hostile_corpus_tests.rs"]
 mod slides_hostile_corpus;
+
+#[cfg(test)]
+#[path = "issue_3734_reopen_tests.rs"]
+mod issue_3734_reopen_tests;
