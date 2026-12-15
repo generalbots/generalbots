@@ -36,6 +36,7 @@ names the remaining UI limits honestly.
 | Custom and rolling periods | Available | `POST/PUT /api/goals/periods` defines a range or rolling rule; `/roll` carries an objective into the next period with a dry-run report. |
 | Hierarchy | Available | Company → department → team → individual objectives, with `okr_org_units` and membership; `/api/goals/alignment/by-level` reads the forest per level. |
 | Assign owner | Available | Owner is selected from the deployment's `users`; an empty selection defaults to the caller. |
+| Filtered reads | Available | Period, level, status and owner compose into one `GET /api/goals/objectives` request; **All periods** clears the period. Only the latest selection updates the sidebar, dashboard cards, list table and detail panel — a slower earlier response is discarded. A detail selection that is no longer in the filtered list is closed. A failed read explains itself in all three surfaces and offers **Retry** with the same filters. The search box filters what is already loaded and issues no request. |
 
 ### Key Results
 
