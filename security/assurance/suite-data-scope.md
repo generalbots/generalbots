@@ -1,0 +1,145 @@
+# Suite data scope inventory
+
+Source review for [#3664](https://github.com/generalbots/generalbots/issues/3664)
+in the `dev2` worktree, starting at `af662714390ca98c2dd178a6d546d5821c0916f3`.
+App IDs join
+to the [#3655 role matrix](https://github.com/generalbots/generalbots/issues/3655).
+Roles decide which operations a caller may perform. Data scope decides which
+records those operations may touch. Browser and fixture results are pending
+for every app.
+
+## Access policy
+
+- Resolve the caller and branch from verified server context. The shared
+  [resolver](../../botserver/crates/botsecurity-core/src/scope.rs) prefers a
+  verified branch claim, then resolves verified JWT or cached session email
+  through the contact and user binding. Review current membership separately
+  for branch selection and delegated access.
+- Apply the same owner predicate to JSON and rendered fragments, including
+  detail, counts, pagination, suggestions, exports, writes and attachment
+  references. For tenant data, unresolved required scope should deny the
+  operation or return an empty scoped result. Default and nil fallbacks in
+  the inventory describe current behavior and require review.
+- An organization-wide resource requires verified organization context. The
+  [shared access policy](../../botserver/crates/botsecurity-auth/src/access_policy.rs)
+  also checks branch for branch-owned resources. Explicitly shared catalog
+  records and recipient grants have their own visibility predicates.
+- Retain the intended resource owner when queuing work and recheck current
+  permissions when it runs. Classic schedules verify the stored trigger's
+  branch against the owning bot and reject incomplete tenant scope. This
+  proves the source-level bot binding for that path. User permission
+  revalidation after branch switching remains unverified.
+
+## Registry inventory
+
+Owner scope describes the cited resource. `unclassified` means the resource
+has a source lead and still needs an ownership decision or additional tracing.
+The CI guard checks registry membership, duplicate resource rows, scope labels
+and source file references. Its output names unclassified rows. Each row
+records source observations or gaps, and source review alone provides no
+runtime verdict.
+
+| App ID | Resource and operations | Owner scope | Source files | Observed behavior or gap |
+| --- | --- | --- | --- | --- |
+| about | Product metadata and OS update surface | unclassified | `botui/ui/suite/about/about.html` | Resolve the metadata and update scopes independently. |
+| analytics | Reports and document analytics | unclassified | `botui/ui/suite/analytics/analytics.html` | Resolve report and export ownership. |
+| approvals | Approval requests, document references and SLA sweep | unclassified | `botui/ui/suite/approvals/approvals.html` | Trace grants and delayed sweep scope. |
+| attendant | Attendance queue, agent assignments and transfers | unclassified | `botui/ui/suite/attendant/index.html` | Trace queue, actions and WebSocket scope. |
+| automations | Classic scheduled trigger and script execution | bot | `botserver/crates/botcore/src/automation/mod.rs` | Execution looks up the owning bot in the stored branch and rejects missing or inconsistent tenant IDs. User permission revalidation is unverified. |
+| automations | Schedule management, run history and conversation autotasks | unclassified | `botserver/crates/botautomation/src/api.rs`, `botui/ui/suite/automations/automations.html` | Management and delayed user work need an independent scope trace. |
+| banking | Accounts, transactions, statements and reconciliation | unclassified | `botui/ui/suite/banking/banking.html` | Trace read/write and report scope in banking. |
+| billing | Invoice and payment statistics, quote changes | branch | `botserver/crates/botbilling/src/api/accept_quote.rs` | Queries filter by branch. These paths fall back to default bot context when the resolver returns no branch. |
+| billing | Invoice and payment detail, fragments and other mutations | unclassified | `botserver/crates/botbilling/src/erp_ui.rs`, `botui/ui/suite/billing/billing.html` | Trace API and rendered results independently of the statistics queries. |
+| browser | Browser sessions, VM and Vibe browser memory | unclassified | `botui/ui/suite/browser/browser.html` | Trace session owner across browser and VM services. |
+| calculator | Calculator state and preferences | local | `botui/ui/suite/calculator/modules/01_state.js` | Stored in browser local storage. |
+| calendar | Calendars and events | bot | `botserver/crates/botcalendar/src/scope.rs`, `botserver/crates/botcalendar/src/handlers/events.rs`, `botserver/crates/botcalendar/src/handlers/calendars.rs` | Reads use org and bot. Writes store branch too and the calendar reference guard checks all three. The resolver retains nil fallbacks. |
+| calendar | Import, availability, notifications and rendered fragments | unclassified | `botui/ui/suite/calendar/calendar.html`, `botserver/crates/botcalendar/src/handlers/notify.rs` | Verify parity with calendar and event scope, including cross-service contact lookups. |
+| campaigns | Marketing campaign list and create | branch | `botserver/crates/botmarketing/src/campaigns.rs`, `botserver/crates/botmarketing/src/routes.rs` | List filters on branch and create stores it. Both can fall back to default scope. |
+| campaigns | Recipients, publication, delivery and event history | unclassified | `botserver/crates/botmarketing/src/routes.rs` | Trace these operations and worker permission rechecks separately. |
+| canvas | Canvases, collaborators and file operations | unclassified | `botui/ui/suite/canvas/canvas.html` | Trace canvas ACLs and underlying file scope separately. |
+| chat | Conversations, model settings and attachments | unclassified | `botui/ui/suite/partials/chat.html` | Trace history, WebSocket identity, files and linked agent services. |
+| clock | Clock state and preferences | local | `botui/ui/suite/clock/clock-modes.js`, `botui/ui/suite/clock/clock-compare.js` | Clock state lives in the browser. Clock Compare consults the auth endpoint for identity. |
+| database | Database connections, schema and rows | unclassified | `botui/ui/suite/database/database.html` | Trace connection, database and row ownership. |
+| designer | Designer artifacts and file reads or saves | unclassified | `botui/ui/suite/designer.html` | Trace designer data, generated artifacts and file access. |
+| desktop | Remote desktop connections and sessions | unclassified | `botui/ui/suite/desktop/vdi.html` | Trace managed connections and delegated VM session identity. |
+| docs | Documents, shared records, autosave and translation | unclassified | `botui/ui/suite/docs/docs.html` | Trace ownership and grants across document and translation services. |
+| drive | Personal file reads and recipient grants | user | `botserver/crates/botdrive/src/drive_handlers/read_scope.rs` | Owner-scoped reads resolve the owner namespace. Cross-owner reads require a grant in the traced personal read path. |
+| drive | Bot file storage location | bot | `botserver/crates/botdrive/src/drive_handlers/bucket_scope.rs` | Resolves canonical storage using bot, branch and organization records. Listing and mutation authorization require separate evidence. |
+| drive | File lists, versions, mutations, attachments and connectors | unclassified | `botui/ui/suite/drive/drive.html` | Trace each storage surface and operation separately from personal file reads. |
+| editor | Editor buffers, Vibe projects and file writes | unclassified | `botui/ui/suite/editor.html` | Trace editor and file service authorization. |
+| events | Office dead letters, publish, replay and stream scope | branch | `botserver/src/main_module/routes/feature_merge_platform/events_scope.rs`, `botserver/src/main_module/routes/feature_merge_platform/commerce.rs`, `botserver/src/main_module/routes/feature_merge_platform/events_stream.rs` | Uses an organization and branch pair from verified context. Missing scope stops scoped operations. Delayed delivery and revocation behavior remain unverified. |
+| fraud | Alerts and fraud rules | unclassified | `botui/ui/suite/fraud/fraud.html` | Trace independent rule and alert ownership. |
+| goals | Organization-unit list, detail and memberships | branch | `botserver/crates/botanalytics/src/goals/org_unit_store.rs` | Queries filter on both organization and branch. |
+| goals | Company business plan versioning | organization | `botserver/crates/botanalytics/src/business_plan.rs`, `botui/ui/suite/goals/modules/16_business_plan.js` | Current version is keyed by organization and language. Reads also filter by branch. Review the default bot context and the read/write difference. |
+| goals | Objectives, key results, reports, suggestions and export | unclassified | `botserver/crates/botanalytics/src/goals/export_scope.rs`, `botui/ui/suite/goals/goals.html` | Export predicate checks organization and branch. Verify resolver and other operation paths before extending that classification. |
+| handoff | Queues, transfers, transcripts and analytics | unclassified | `botui/ui/suite/handoff/handoff.html` | Trace owner and downstream handoff actions. |
+| hr | Employees and People directory | unclassified | `botui/ui/suite/hr/hr.html` | Trace HR handlers and linked People lookup independently. |
+| integrations | External drive transfers, MCP sources and integration metadata | unclassified | `botui/ui/suite/integrations/integrations.html` | Trace configured credentials, transfer ownership and shared metadata independently. |
+| jukebox | Generated audio and jobs | unclassified | `botui/ui/suite/jukebox/jukebox.html` | Trace artifact ownership and queued generation. |
+| kyc | Verifications, signatures and certificates | unclassified | `botui/ui/suite/kyc/kyc.html` | Trace service and artifact ownership. |
+| learn | Courses, progress and certifications | unclassified | `botui/ui/suite/learn/learn-app.html` | Trace shared content, learner records and completion changes separately. |
+| lists | Marketing list CRUD and segment previews | branch | `botserver/crates/botmarketing/src/lists.rs`, `botserver/crates/botmarketing/src/routes.rs` | List lookups and segment queries use a branch. The caller resolver retains the default branch fallback. |
+| lists | List members, contact search and scheduled refresh | unclassified | `botserver/crates/botmarketing/src/routes.rs` | Trace membership, suggestions and any deferred refresh separately. |
+| mail | Active email account list | user | `botserver/crates/botemail/src/handlers/account_list.rs` | Requires session identity and filters active accounts by user ID. |
+| mail | Messages, account changes, drafts and attachments | unclassified | `botui/ui/suite/mail/mail.html` | Trace mailbox owner, search, downloads, sending and scheduled delivery. |
+| meet | Conversations, trunks and moderation | unclassified | `botui/ui/suite/meet/meet.html` | Trace participant, provider and meeting ownership. |
+| memory | Memory items, export and import | unclassified | `botui/ui/suite/memory/memory.html` | Trace owner filters and import destination. |
+| migration | Migration jobs and cross-service source data | unclassified | `botui/ui/suite/migration/migration.html` | Trace owner context across queued jobs and referenced services. |
+| minutes | Meeting minutes and forms | unclassified | `botui/ui/suite/minutes/minutes.html` | Trace record, form and export scope. |
+| monitoring | Live metrics, resources, alerts and exports | unclassified | `botui/ui/suite/monitoring/monitoring.html` | Trace deployment and tenant visibility independently. |
+| notepad | Note content, recovery and text export | local | `botui/ui/suite/notepad/notepad.js`, `botui/ui/suite/notepad/modules/30_recovery.js`, `botui/ui/suite/notepad/modules/26_export.js` | Uses browser storage and a local download. Browser profile and legacy local state need fixture review. |
+| notes | Sticky note list, create, edit and delete | user | `botserver/src/main_module/routes/notes_routes.rs` | Uses authenticated owner identity with matching grants on listing and editing. Delete requires ownership. |
+| o365 | Office connectors, calendar, drives and sync | unclassified | `botui/ui/suite/o365/o365.html` | Trace provider identity and deferred sync permissions. |
+| paper | Paper UI resources | unclassified | `botui/ui/suite/paper/paper.html` | Trace rendered fragments and underlying resource ownership. |
+| people | People records, directory counts and CSV or ZIP export | branch | `botserver/crates/botpeople/src/list_people.rs`, `botserver/crates/botpeople/src/request_scope.rs`, `botserver/crates/botpeople/src/export.rs` | Record queries and export use a branch. The resolver retains a default-bot fallback. Compare directory pages and exports against the same fixture. |
+| people | HR and XRM lookups, related records and fragments | unclassified | `botui/ui/suite/people/people.html`, `botserver/crates/botpeople/src/list_time_off.rs` | Trace secondary operations and service boundaries independently. |
+| photos | Drive photos, uploads, downloads and shares | unclassified | `botui/ui/suite/photos/photos.html` | Trace the Drive media paths and grants used by Photos. |
+| plan | Plans, tasks and generated planning content | unclassified | `botui/ui/suite/plan/plan.html` | Trace plan and task owner independently. |
+| player | Playlists, playbacks and Drive media | unclassified | `botui/ui/suite/player/player.html` | Trace playback state and underlying file authorization. |
+| plugins | Plugin fragments and management state | unclassified | `botui/ui/suite/plugins/plugins.html` | Trace catalog and installed scope independently. |
+| pos | Orders and products | unclassified | `botui/ui/suite/pos/pos.html` | Trace POS orders and stock mutations alongside Products routes. |
+| preview | File preview and save to Drive | unclassified | `botui/ui/suite/partials/preview.html` | Trace delegated file owner and destination context. |
+| products | Product list, detail and core item changes | branch | `botserver/crates/botproducts/src/create_product.rs`, `botserver/crates/botproducts/src/write_scope.rs`, `botserver/crates/botproducts/src/handle_products_items.rs` | Core writes require verified branch scope. List and rendered items have different fallback behavior, including credential transport differences. |
+| products | Public storefront item catalog | shared catalog | `botserver/crates/botproducts/src/create_product.rs` | The no-Bearer list selects active public nil-branch rows. Verify that unresolved credentials and the cookie-only desktop path preserve the intended public predicate. |
+| products | Services, inventory, prices, counts and suggestions | unclassified | `botserver/crates/botproducts/src/list_price_lists.rs`, `botserver/crates/botproducts/src/handle_product_detail_view.rs`, `botserver/crates/botproducts/src/routes.rs` | Trace each operation and fragment, including auxiliary stock and POS paths. |
+| project | Projects, tasks, fragments and imports | unclassified | `botui/ui/suite/project/project.html` | Trace project and task access and import destination. |
+| recycle | Drive trash, restore and deletion | unclassified | `botui/ui/suite/recycle/recycle.html` | Trace owner for listing and mutation destinations. |
+| research | Research and Paper resources | unclassified | `botui/ui/suite/research/research.html` | Trace Research fragment scoping and its use of Paper. |
+| retail | Branches, stock, promotions and suppliers | unclassified | `botui/ui/suite/retail/retail.html` | Trace authorized branch selection and organization-wide candidates. |
+| settings | Account, model, system and protection settings | unclassified | `botui/ui/suite/settings/index.html` | Trace settings per resource and provider. |
+| sheet | Workbooks, worksheets and Drive imports | unclassified | `botui/ui/suite/sheet/sheet.html` | Trace workbook owner and delegated Drive operations. |
+| slides | Presentations, media and generated slides | unclassified | `botui/ui/suite/slides/slides.html` | Trace owner of saved presentations, media and generation work. |
+| social | Posts, feeds and communities | unclassified | `botui/ui/suite/social/social.html` | Trace membership, visibility and post destinations. |
+| store | Built-in app metadata | shared catalog | `botserver/src/apps/catalog_handler.rs`, `botserver/src/apps/registry/mod.rs` | Registry metadata is shared. Product and launch visibility affect the catalog projection. |
+| store | Installed state, install and uninstall, dynamic tiles | unclassified | `botserver/src/apps/installs.rs`, `botserver/src/apps/catalog_handler.rs` | Trace per-caller state and dynamic ownership separately from built-in metadata. |
+| tasks | Tasks, autotasks, directory suggestions and goal links | unclassified | `botui/ui/suite/tasks/tasks.html` | Trace Tasks, AutoTask and Goals services independently. |
+| tax | Tax records and SPED exports | unclassified | `botui/ui/suite/tax/tax.html` | Trace branch and organization context for records and exports. |
+| terminal | Terminal and Vibe project sessions | unclassified | `botui/ui/suite/partials/terminal.html` | Trace execution session ownership and project binding. |
+| tickets | Support ticket API, cards, detail and counts | branch | `botserver/crates/bottickets/src/get_bot_context.rs`, `botserver/crates/bottickets/src/request_scope.rs`, `botserver/crates/bottickets/src/ui/handle_tickets_cards.rs`, `botserver/crates/bottickets/src/ui/handle_stats_by_status.rs` | The traced API and UI queries use branch scope. The resolver retains a default-bot fallback. |
+| tickets | Ticket side effects, comments, attachments, SLAs and ITSM | unclassified | `botserver/crates/bottickets/src/list_categories.rs`, `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` | Trace linked records, attachment access and background processing. |
+| timeclock | Timeclock entries and HR employee lookup | unclassified | `botui/ui/suite/timeclock/timeclock.html` | Trace punch destinations and employee lookup independently. |
+| timer | Timer state, routines and preferences | local | `botui/ui/suite/timer/timer.js` | Stored in browser local storage. |
+| translation | Translation jobs and language catalog | unclassified | `botui/ui/suite/translation/translation.html` | Trace job and output scope apart from locale metadata. |
+| vault | Credential records and actions | unclassified | `botui/ui/suite/vault/vault.html` | Trace owner context and secret access policy. |
+| vibe | Projects, runs, database and browser sessions | unclassified | `botui/ui/suite/partials/vibe.html` | Trace owner context across delegated services and jobs. |
+| video | Video jobs, exports and camera resources | unclassified | `botui/ui/suite/video/video.html` | Trace artifact, device and queued work ownership separately. |
+| vision | Vision operations and model provider calls | unclassified | `botui/ui/suite/vision/vision.html` | Trace submitted data and output scope. |
+| weather | Weather results and user profile preferences | unclassified | `botui/ui/suite/weather/weather.html` | Trace shared weather data and personal preferences independently. |
+| workspace | Workspaces, members and pages | unclassified | `botui/ui/suite/workspace/workspace.html` | Trace resource membership and branch resolver per operation. |
+| xrm | Contacts, contact CSV and opportunity attachment records | branch | `botserver/crates/botxrm/src/handlers/contacts.rs`, `botserver/crates/botxrm/src/handlers/contacts_csv.rs`, `botserver/crates/botxrm/src/handlers/attachments.rs` | Traced queries use branch, including attachment parent records. Some paths use default bot context. File-byte access and linked changes remain unverified. |
+| xrm | Deal counts and pipeline fragments | branch | `botserver/crates/botxrm/src/ui/fragments/stats.rs`, `botserver/crates/botxrm/src/ui/fragments/mod.rs` | Both filter by branch and may use default bot context when branch resolution fails. |
+| xrm | Recipient suggestions | branch | `botserver/crates/botxrm/src/ui/fragments/recipient_suggestions.rs` | Branch and viewer visibility constrain results. The resolver can select the default branch when it resolves neither a branch nor a viewer user ID. |
+| xrm | Accounts, other deal paths, exports, fragments and changes | unclassified | `botserver/crates/botxrm/src/routes.rs` | Trace filters and side effects separately across JSON, rendered fragments and jobs. |
+
+## Remaining acceptance evidence
+
+- The issuing branch, a second branch in the same organization, another
+  organization, an explicitly shared resource and an approved multi-branch
+  identity still need isolated synthetic fixtures. Compare list and detail
+  results, counts, pagination, suggestions, exports and write destinations.
+- Compare API responses with rendered fragments after branch selection. Review
+  missing-context behavior, grant revocation, attachment bytes and at least
+  one delayed job after switching branches.
+- Static built-in registry IDs are the coverage denominator. Dynamic bot and
+  published-app tiles, route-level completeness, and the relevant desktop
+  flow in a browser remain outside the recorded evidence.

@@ -944,6 +944,9 @@ jobs:
           python3 scripts/botbook_guards.py --check
           python3 scripts/suite_html_guard.py
 
+      - name: "Guard: suite data scope inventory (#3664)"
+        run: python3 scripts/suite_data_scope_check.py
+
       # AGENTS.md makes Chrome/Firefox over CDP the only browser automation and
       # forbids Playwright/Puppeteer/Selenium as a dependency, import or CI
       # install. This static gate names every caught file:line, so the driver
