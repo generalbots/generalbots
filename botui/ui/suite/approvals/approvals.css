@@ -318,3 +318,79 @@
   .gb-appr-review-permitted { flex-direction: column; align-items: flex-start; }
 }
 
+/* #3975 — dedicated editor for one approval's content. */
+.gb-appr-edit-dialog {
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  padding: 0;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-panel);
+  background: var(--id-paper);
+  color: var(--text-primary, var(--id-ink));
+  box-shadow: var(--id-shadow-float);
+}
+.gb-appr-edit-dialog::backdrop {
+  background: color-mix(in srgb, var(--id-ink) 55%, transparent);
+}
+.gb-appr-edit-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  max-height: 90vh;
+  overflow: auto;
+}
+.gb-appr-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gb-appr-edit-head h2 { margin: 0; font-size: var(--id-text-lg); }
+.gb-appr-edit-record {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  overflow-wrap: anywhere;
+}
+.gb-appr-edit-dialog label { font-size: var(--text-2xs); opacity: 0.8; }
+.gb-appr-edit-dialog textarea {
+  min-height: 240px;
+  resize: vertical;
+  background: var(--bg-primary, var(--id-paper));
+  color: inherit;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  padding: 8px 10px;
+  font-family: var(--id-font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.gb-appr-edit-dialog textarea:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+.gb-appr-edit-dialog .gb-appr-impact-draft {
+  border-left-color: var(--id-accent);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+}
+.gb-appr-edit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.gb-appr-edit-actions .gb-appr-btn { min-height: 44px; min-width: 44px; padding: 8px 14px; }
+
+@media (max-width: 550px) {
+  .gb-appr-edit-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+  .gb-appr-edit-dialog form { padding: 12px; max-height: 100dvh; }
+  .gb-appr-edit-dialog textarea { min-height: 45vh; }
+  .gb-appr-edit-actions .gb-appr-btn { flex: 1 1 140px; }
+}
+

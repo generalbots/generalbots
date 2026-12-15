@@ -92,6 +92,28 @@ fn sla_breach_emits_reminder_and_escalation_exactly_once() {
         .expect("route");
     let start = Utc::now();
 
+    // #3980 — an operational sweep before the deadline must not consume the
+    // reminder or escalation, and a read-only preview must leave both flags
+    // and updated_at unchanged.
+    assert!(store
+        .check_sla_at(TENANT_A, start)
+        .expect("before-due sweep")
+        .is_empty());
+    let routed = store
+        .get(TENANT_A, record.id)
+        .expect("reread")
+        .expect("present");
+    let preview = engine::check_sla(&routed, start + Duration::seconds(200));
+    assert_eq!(preview.len(), 1);
+    assert_eq!(preview[0].kind, SlaEventKind::Reminder);
+    assert!(!routed.reminder_sent);
+    assert!(!routed.escalation_sent);
+    let after_preview = store
+        .get(TENANT_A, record.id)
+        .expect("reread")
+        .expect("present");
+    assert_eq!(after_preview.updated_at, routed.updated_at);
+
     let first = store
         .check_sla_at(TENANT_A, start + Duration::seconds(200))
         .expect("first sweep");
