@@ -304,11 +304,6 @@ campaigns-title = Kampagnen-Studio
 templates-title = Nachrichtenvorlagen
 
 # semantic i18n key (#2542)
-campaigns-monitor-empty = Keine Kampagne entspricht diesem Filter.
-campaigns-monitor-source-error = Einige Kampagnendaten fehlen. Aktualisieren Sie die Ansicht und versuchen Sie es erneut.
-campaigns-monitor-unmeasured = Nicht verfügbar
-campaigns-monitor-partial = Die Summen enthalten nur erfasste Aktivitäten.
-campaigns-monitor-summary = Kampagnen { $campaigns } · Gesendet { $sent } · Zugestellt { $delivered } · Geöffnet { $opened } · Klicks { $clicked } · Fehlgeschlagen { $failed }
 campaigns-loading = Kampagnen werden geladen…
 
 # semantic i18n key (#2542)
@@ -548,10 +543,6 @@ hr-col-hours = Stunden
 hr-department-summary = Abteilungsübersicht
 
 # semantic i18n key (#2542)
-hr-review-cycle-suggested-name = Beurteilung Q{ $quarter } { $year }
-hr-review-cycle-name-prompt = Name des Beurteilungszyklus:
-hr-review-cycle-started = Beurteilungszyklus gestartet
-hr-review-cycle-start-failed = Beurteilungszyklus konnte nicht gestartet werden
 hr-review-cycles = Bewertungszyklen
 
 # semantic i18n key (#2542)
@@ -811,6 +802,7 @@ slides-deck-prompt-refused = Die Verfeinerung wurde abgelehnt. Versuche eine and
 slides-deck-read-retry = Die Präsentation konnte nicht gelesen werden. Dein aktuelles Deck wurde nicht geändert — versuche es erneut.
 slides-deck-open-from-drive-retry = Die Datei konnte nicht aus Drive geöffnet werden. Dein aktuelles Deck wurde nicht geändert — versuche es erneut.
 slides-deck-rename-retry = Die Präsentation konnte nicht umbenannt werden. Deine Änderungen wurden behalten — versuche es erneut.
+slides-retry-action = Erneut versuchen
 slides-save-not-persisted = Nicht gespeichert — diese Präsentation hat noch keine Kopie auf dem Server. Ihre Änderungen bleiben erhalten; versuchen Sie es erneut.
 
 # #3362 — audit fixes
@@ -863,7 +855,6 @@ hr-review-reason-required = Fügen Sie vor dem Speichern einen Grund hinzu.
 hr-review-vacancy-required = Wählen Sie eine Stelle, um diesen Kandidaten vorzurücken.
 hr-review-saved = Prüfung gespeichert.
 hr-review-failed = Prüfung konnte nicht gespeichert werden.
-hr-review-cycle-invalid = Geben Sie einen Namen und einen gültigen Zeitraum ein.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Vorlage bearbeiten
@@ -1046,9 +1037,17 @@ collab-undo-element-change = Element change
 sheet-open-failed-kept = Die vorherige Arbeitsmappe ist weiterhin geöffnet und unverändert. Versuchen Sie erneut, die angeforderte Datei zu öffnen.
 sheet-pivot-stale-sheet = Diese Pivot-Tabelle gehört zu einem anderen Arbeitsblatt. Schließen und öffnen Sie sie erneut.
 sheet-ai-stale-workbook = Diese KI-Anfrage gehört zu einer anderen Arbeitsmappe. Schließen und öffnen Sie den Assistenten erneut.
-sheet-ai-reviewed-cells = Zelldaten in dieser Anfrage
-sheet-ai-no-cells = Es sind keine Zelldaten enthalten.
-sheet-ai-review-cells = Prüfen Sie die Zelldaten und senden Sie die Anfrage erneut.
+sheet-ai-change-range = Bereich ändern
+sheet-ai-range-use = Bereich übernehmen
+sheet-ai-range-cancel = Auswahl abbrechen
+sheet-ai-select-cells = Wählen Sie die Zellen…
+sheet-ai-range-updated = KI-Ziel aktualisiert auf {range}
+sheet-ai-range-invalid = Geben Sie einen gültigen Bereich ein, z. B. B2:D8.
+sheet-ai-waiting = Warten auf den Assistenten…
+sheet-ai-cancel-request = Anfrage abbrechen
+sheet-ai-request-cancelled = Anfrage abgebrochen.
+sheet-ai-offline = Der Assistent ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.
+sheet-ai-request-error = Der Assistent konnte nicht antworten. Versuchen Sie die Anfrage erneut.
 sheet-ai-invalid-proposal = Der Vorschlag des Assistenten konnte nicht gelesen werden.
 sheet-ai-unsupported = Der Assistent hat eine Änderung vorgeschlagen, die dieser Dialog nicht anwenden kann.
 sheet-ai-discarded = Vorschlag verworfen.

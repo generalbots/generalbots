@@ -304,11 +304,6 @@ campaigns-title = 活动工作室
 templates-title = 消息模板
 
 # semantic i18n key (#2542)
-campaigns-monitor-empty = 没有符合此筛选条件的营销活动。
-campaigns-monitor-source-error = 部分活动数据不可用。请刷新后重试。
-campaigns-monitor-unmeasured = 不可用
-campaigns-monitor-partial = 合计只包含已测量的活动。
-campaigns-monitor-summary = 营销活动 { $campaigns } · 发送 { $sent } · 送达 { $delivered } · 打开 { $opened } · 点击 { $clicked } · 失败 { $failed }
 campaigns-loading = 正在加载活动…
 
 # semantic i18n key (#2542)
@@ -548,10 +543,6 @@ hr-col-hours = 工时
 hr-department-summary = 部门汇总
 
 # semantic i18n key (#2542)
-hr-review-cycle-suggested-name = { $year } 年第 { $quarter } 季度评估
-hr-review-cycle-name-prompt = 评估周期名称：
-hr-review-cycle-started = 评估周期已启动
-hr-review-cycle-start-failed = 无法启动评估周期
 hr-review-cycles = 评审周期
 
 # semantic i18n key (#2542)
@@ -811,6 +802,7 @@ slides-deck-prompt-refused = 细化被拒绝，请换一条指令。
 slides-deck-read-retry = 无法读取演示文稿。当前幻灯片未被更改，请重试。
 slides-deck-open-from-drive-retry = 无法从 Drive 打开文件。当前幻灯片未被更改，请重试。
 slides-deck-rename-retry = 无法重命名演示文稿。你的编辑已保留，请重试。
+slides-retry-action = 重试
 slides-save-not-persisted = 未保存 — 此演示文稿尚无服务器副本。您的编辑已保留，请重试。
 
 # #3362 — audit fixes
@@ -863,7 +855,6 @@ hr-review-reason-required = 保存前请填写原因。
 hr-review-vacancy-required = 请选择职位以推进此候选人。
 hr-review-saved = 审核已保存。
 hr-review-failed = 无法保存审核。
-hr-review-cycle-invalid = 请输入名称和有效的日期范围。
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = 编辑模板
@@ -1046,9 +1037,17 @@ collab-undo-element-change = Element change
 sheet-open-failed-kept = 之前的工作簿仍然打开且未被更改。请重试打开请求的文件。
 sheet-pivot-stale-sheet = 此数据透视表属于另一个工作表。请关闭并重新打开该数据透视表。
 sheet-ai-stale-workbook = 此 AI 请求属于另一个工作簿。请关闭并重新打开助手。
-sheet-ai-reviewed-cells = 此请求包含的单元格数据
-sheet-ai-no-cells = 此请求不包含单元格数据。
-sheet-ai-review-cells = 请检查单元格数据，然后重新提交。
+sheet-ai-change-range = 更改范围
+sheet-ai-range-use = 使用范围
+sheet-ai-range-cancel = 取消选择
+sheet-ai-select-cells = 请选择单元格…
+sheet-ai-range-updated = AI 目标已更新为 {range}
+sheet-ai-range-invalid = 请输入有效的范围，例如 B2:D8。
+sheet-ai-waiting = 正在等待助手…
+sheet-ai-cancel-request = 取消请求
+sheet-ai-request-cancelled = 请求已取消。
+sheet-ai-offline = 无法连接助手。请检查连接后重试。
+sheet-ai-request-error = 助手无法回答。请重试请求。
 sheet-ai-invalid-proposal = 无法读取助手的建议。
 sheet-ai-unsupported = 助手建议的更改无法在此对话框中应用。
 sheet-ai-discarded = 建议已放弃。

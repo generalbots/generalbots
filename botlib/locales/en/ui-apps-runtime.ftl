@@ -140,9 +140,17 @@ sheet-merge-refresh-failed = Could not refresh sheet after merge
 sheet-pivot-table = Pivot Table
 sheet-pivot-stale-sheet = This pivot belongs to another worksheet. Close and reopen the pivot.
 sheet-ai-stale-workbook = This AI request belongs to another workbook. Close and reopen the assistant.
-sheet-ai-reviewed-cells = Cell data included in this request
-sheet-ai-no-cells = No cell data is included.
-sheet-ai-review-cells = Review the cell data and submit again.
+sheet-ai-change-range = Change range
+sheet-ai-range-use = Use range
+sheet-ai-range-cancel = Cancel selection
+sheet-ai-select-cells = Select the cells on the sheet…
+sheet-ai-range-updated = AI target updated to {range}
+sheet-ai-range-invalid = Enter a valid range, such as B2:D8.
+sheet-ai-waiting = Waiting for the assistant…
+sheet-ai-cancel-request = Cancel request
+sheet-ai-request-cancelled = Request cancelled.
+sheet-ai-offline = The assistant is unreachable. Check the connection and retry.
+sheet-ai-request-error = The assistant could not answer. Retry the request.
 sheet-ai-assistant = AI Assistant
 sheet-ai-close = Close assistant
 sheet-ai-panel = Sheet assistant
@@ -532,11 +540,6 @@ campaign-wizard-channels = Channels
 campaign-wizard-launch-campaign = Launch campaign
 
 # semantic i18n key (#2542)
-campaigns-monitor-empty = No campaigns match this filter.
-campaigns-monitor-source-error = Some campaign data is unavailable. Refresh to try again.
-campaigns-monitor-unmeasured = Unavailable
-campaigns-monitor-partial = Totals include measured activity only.
-campaigns-monitor-summary = Campaigns { $campaigns } · Sent { $sent } · Delivered { $delivered } · Opened { $opened } · Clicked { $clicked } · Failed { $failed }
 campaigns-loading = Loading campaigns…
 
 # semantic i18n key (#2542)
@@ -776,10 +779,6 @@ hr-col-hours = Hours
 hr-department-summary = Department Summary
 
 # semantic i18n key (#2542)
-hr-review-cycle-suggested-name = Q{ $quarter } { $year } review
-hr-review-cycle-name-prompt = Review cycle name:
-hr-review-cycle-started = Review cycle started
-hr-review-cycle-start-failed = Failed to start review
 hr-review-cycles = Review Cycles
 
 # semantic i18n key (#2542)
@@ -1030,6 +1029,7 @@ slides-deck-prompt-refused = The refinement was refused. Try a different instruc
 slides-deck-read-retry = Could not read the presentation. Your current deck was not changed — try again.
 slides-deck-open-from-drive-retry = Could not open the file from Drive. Your current deck was not changed — try again.
 slides-deck-rename-retry = Could not rename the presentation. Your edits were kept — try again.
+slides-retry-action = Try again
 slides-save-not-persisted = Not saved — this presentation has no server copy yet. Your edits are kept; try again.
 
 # #3362 — audit fixes
@@ -1082,7 +1082,6 @@ hr-review-reason-required = Add a reason before saving.
 hr-review-vacancy-required = Choose a vacancy to advance this candidate.
 hr-review-saved = Review saved.
 hr-review-failed = Could not save the review.
-hr-review-cycle-invalid = Enter a name and a valid date range.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Edit Template

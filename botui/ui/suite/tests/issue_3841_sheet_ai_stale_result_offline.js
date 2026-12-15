@@ -6,7 +6,10 @@
  * range it captured when it opened, in both directions:
  *   1. submit sends sheet_id + selection.range + the selected cell's formula;
  *   2. an answer that arrives after a worksheet or workbook switch is refused
- *      instead of rendering an Apply proposal against the new surface.
+ *      instead of rendering an Apply proposal against the new surface;
+ *   3. a cancelled request aborts transport without submitting;
+ *   4. an offline request says so and offers Retry, which re-submits once;
+ *   5. a retried answer is still refused when it belongs to the old worksheet.
  *
  * This offline Node/VM regression runs the shipped request module together with
  * the shipped result handler and drives the same htmx events the suite emits.
@@ -25,6 +28,8 @@ const MODAL_PATH = "/suite/sheet/modals/ai";
 const REQUEST_PATH = "/api/sheet/ai";
 const REQUEST_MODULE = "botui/ui/suite/sheet/sheet-inline/01c_ai_request.js";
 const RESULT_MODULE = "botui/ui/suite/sheet/sheet-inline/01_sidebar_a.js";
+const RANGE_MODULE = "botui/ui/suite/sheet/sheet-inline/01f_ai_range.js";
+const TRANSPORT_MODULE = "botui/ui/suite/sheet/sheet-inline/01g_ai_transport.js";
 
 let passed = 0;
 let failed = 0;
@@ -134,6 +139,8 @@ function makeEnvironment() {
   vm.createContext(sandbox);
   vm.runInContext(read(RESULT_MODULE), sandbox, { filename: "01_sidebar_a.js" });
   vm.runInContext(read(REQUEST_MODULE), sandbox, { filename: "01c_ai_request.js" });
+  vm.runInContext(read(RANGE_MODULE), sandbox, { filename: "01f_ai_range.js" });
+  vm.runInContext(read(TRANSPORT_MODULE), sandbox, { filename: "01g_ai_transport.js" });
 
   function addInstance(book, windowId) {
     const instance = { windowId, worksheetIndex: 1 };
@@ -209,6 +216,33 @@ function response(app) {
   return app.host.querySelector("#ai-response");
 }
 
+function click(node) {
+  node.dispatchEvent({
+    type: "click",
+    target: node,
+    preventDefault() { this.defaultPrevented = true; },
+    stopPropagation() { this._stopped = true; },
+  });
+}
+
+function beforeRequest(form) {
+  form.dispatchEvent({
+    type: "htmx:beforeRequest",
+    detail: { elt: form, path: REQUEST_PATH, pathInfo: { requestPath: REQUEST_PATH } },
+  });
+}
+
+function sendError(form) {
+  form.dispatchEvent({
+    type: "htmx:sendError",
+    detail: { elt: form, path: REQUEST_PATH, pathInfo: { requestPath: REQUEST_PATH } },
+  });
+}
+
+function transport(app) {
+  return app.host.querySelector("[data-sheet-ai-transport]");
+}
+
 function main() {
   /* 1. Identity, selection and formula travel with the request. */
   const env = makeEnvironment();
@@ -251,6 +285,58 @@ function main() {
     "a result from the previous workbook renders no Apply proposal");
   check(target.getAttribute("data-state") === "stale", "the workbook switch is reported as stale");
   check(env.writes.length === 0, "no stale result is applied after a workbook switch");
+
+  /* 4. Transport: waiting, cancel, offline and retry. */
+  first.instance.loadedSheet = BOOK;
+  first.instance.sheetId = BOOK.id;
+  first.instance.worksheetIndex = 1;
+  env.sandbox.__LOADED_SHEET = BOOK;
+  env.sandbox.__SHEET_INITIAL_ID = BOOK.id;
+  form = openDialog(first);
+  let aborts = 0;
+  let submits = 0;
+  form.addEventListener("htmx:abort", () => { aborts += 1; });
+  form.addEventListener("submit", () => { submits += 1; });
+
+  beforeRequest(form);
+  let strip = transport(first);
+  check(strip && strip.getAttribute("data-state") === "inflight",
+    "an in-flight request shows the waiting state", strip && strip.getAttribute("data-state"));
+  check(/waiting/i.test(strip.textContent), "the waiting state explains the request", strip.textContent);
+  const cancelButton = strip.querySelector("[data-sheet-ai-cancel-request]");
+  check(!!cancelButton, "an in-flight request offers Cancel");
+  click(cancelButton);
+  check(aborts === 1, "Cancel aborts the htmx request");
+  check(strip.getAttribute("data-state") === "cancelled" && /cancelled/i.test(strip.textContent),
+    "Cancel reports the cancelled request", strip.textContent);
+  check(!strip.querySelector("[data-sheet-ai-retry]"), "a cancelled request offers no retry");
+  check(submits === 0, "a cancelled request does not submit again");
+
+  beforeRequest(form);
+  sendError(form);
+  check(strip.getAttribute("data-state") === "offline" && /unreachable/i.test(strip.textContent),
+    "an offline request says the assistant is unreachable", strip.textContent);
+  check(/Explain Alpha/.test(form.querySelector("textarea").textContent),
+    "the prompt survives an offline failure");
+  const retryButton = strip.querySelector("[data-sheet-ai-retry]");
+  check(!!retryButton, "an offline request offers Retry");
+  click(retryButton);
+  check(submits === 1, "Retry re-submits the same form once");
+  check(strip.getAttribute("data-state") === "inflight", "Retry returns to the waiting state");
+  check(env.sandbox.SheetAITransport.retry(form) === false,
+    "a duplicate retry while waiting is refused");
+
+  /* 5. A retried answer is still refused when it belongs to the old worksheet. */
+  first.instance.worksheetIndex = 0;
+  deliver(form, { response: "Set B2 to 7", action: "sheet.cell.set", data: { cell: "B2", value: 7 } });
+  target = response(first);
+  check(!target.querySelector("[data-sheet-ai-proposal]"),
+    "a retried stale answer renders no Apply proposal");
+  check(target.getAttribute("data-state") === "stale", "the retried answer is still refused as stale");
+  check(env.writes.length === 0, "nothing is written by a retried stale answer",
+    JSON.stringify(env.writes));
+  check(strip.getAttribute("data-state") === "idle", "the transport clears after the answer",
+    strip.getAttribute("data-state"));
 
   console.log("\n" + passed + " passed, " + failed + " failed");
   process.exit(failed ? 1 : 0);

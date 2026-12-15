@@ -140,9 +140,17 @@ sheet-merge-refresh-failed = Невозможно освежить лист по
 sheet-pivot-table = Таблица с поворотом
 sheet-pivot-stale-sheet = Эта сводная таблица относится к другому листу. Закройте и снова откройте её.
 sheet-ai-stale-workbook = Этот запрос ИИ относится к другой книге. Закройте и снова откройте помощника.
-sheet-ai-reviewed-cells = Данные ячеек в этом запросе
-sheet-ai-no-cells = Запрос не содержит данных ячеек.
-sheet-ai-review-cells = Проверьте данные ячеек и отправьте запрос ещё раз.
+sheet-ai-change-range = Изменить диапазон
+sheet-ai-range-use = Использовать диапазон
+sheet-ai-range-cancel = Отменить выбор
+sheet-ai-select-cells = Выберите ячейки на листе…
+sheet-ai-range-updated = Цель ИИ обновлена: {range}
+sheet-ai-range-invalid = Введите допустимый диапазон, например B2:D8.
+sheet-ai-waiting = Ожидание помощника…
+sheet-ai-cancel-request = Отменить запрос
+sheet-ai-request-cancelled = Запрос отменён.
+sheet-ai-offline = Помощник недоступен. Проверьте соединение и повторите попытку.
+sheet-ai-request-error = Помощник не смог ответить. Повторите запрос.
 sheet-ai-assistant = Помощник по вопросам МА
 sheet-ai-close = Закрыть помощника
 sheet-ai-panel = Помощник по таблице
@@ -532,11 +540,6 @@ campaign-wizard-channels = Каналы
 campaign-wizard-launch-campaign = Кампания по запуску
 
 # semantic i18n key (#2542)
-campaigns-monitor-empty = Нет кампаний, соответствующих фильтру.
-campaigns-monitor-source-error = Часть данных недоступна. Обновите список и повторите попытку.
-campaigns-monitor-unmeasured = Недоступно
-campaigns-monitor-partial = В итогах учитываются только измеренные показатели.
-campaigns-monitor-summary = Кампании { $campaigns } · Отправлено { $sent } · Доставлено { $delivered } · Открыто { $opened } · Переходы { $clicked } · Ошибки { $failed }
 campaigns-loading = Загрузка кампаний...
 
 # semantic i18n key (#2542)
@@ -776,10 +779,6 @@ hr-col-hours = Часы работы
 hr-department-summary = Резюме Департамента
 
 # semantic i18n key (#2542)
-hr-review-cycle-suggested-name = Оценка за { $quarter }-й квартал { $year } года
-hr-review-cycle-name-prompt = Название цикла оценки:
-hr-review-cycle-started = Цикл оценки начат
-hr-review-cycle-start-failed = Не удалось начать цикл оценки
 hr-review-cycles = Обзор циклов
 
 # semantic i18n key (#2542)
@@ -1030,6 +1029,7 @@ slides-deck-prompt-refused = Уточнение отклонено. Попроб
 slides-deck-read-retry = Не удалось прочитать презентацию. Текущая презентация не изменена — повторите попытку.
 slides-deck-open-from-drive-retry = Не удалось открыть файл из Drive. Текущая презентация не изменена — повторите попытку.
 slides-deck-rename-retry = Не удалось переименовать презентацию. Ваши правки сохранены — повторите попытку.
+slides-retry-action = Повторить
 slides-save-not-persisted = Не сохранено — у этой презентации ещё нет копии на сервере. Ваши изменения сохранены; повторите попытку.
 
 # #3362 — audit fixes
@@ -1082,7 +1082,6 @@ hr-review-reason-required = Укажите причину перед сохра�
 hr-review-vacancy-required = Выберите вакансию, чтобы продвинуть кандидата.
 hr-review-saved = Проверка сохранена.
 hr-review-failed = Не удалось сохранить проверку.
-hr-review-cycle-invalid = Укажите название и допустимый диапазон дат.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Изменить шаблон

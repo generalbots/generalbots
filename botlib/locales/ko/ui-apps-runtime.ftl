@@ -285,11 +285,6 @@ campaign-wizard-channels = 채널
 campaign-wizard-launch-campaign = 캠페인 시작
 
 # semantic i18n key (#2542)
-campaigns-monitor-empty = 이 필터와 일치하는 캠페인이 없습니다.
-campaigns-monitor-source-error = 일부 캠페인 데이터를 불러올 수 없습니다. 새로 고침하여 다시 시도하세요.
-campaigns-monitor-unmeasured = 데이터 없음
-campaigns-monitor-partial = 합계에는 측정된 활동만 포함됩니다.
-campaigns-monitor-summary = 캠페인 { $campaigns } · 전송 { $sent } · 배달 { $delivered } · 열람 { $opened } · 클릭 { $clicked } · 실패 { $failed }
 campaigns-loading = 캠페인 로드 중…
 
 # semantic i18n key (#2542)
@@ -529,10 +524,6 @@ hr-col-hours = 시간
 hr-department-summary = 부서 요약
 
 # semantic i18n key (#2542)
-hr-review-cycle-suggested-name = { $year }년 { $quarter }분기 평가
-hr-review-cycle-name-prompt = 평가 주기 이름:
-hr-review-cycle-started = 평가 주기를 시작했습니다
-hr-review-cycle-start-failed = 평가 주기를 시작하지 못했습니다
 hr-review-cycles = 평가 주기
 
 # semantic i18n key (#2542)
@@ -893,9 +884,17 @@ sheet-panel-back = 시트로 돌아가기
 sheet-pivot-table = 피벗 테이블
 sheet-pivot-stale-sheet = 이 피벗은 다른 워크시트에 속합니다. 피벗을 닫았다가 다시 여세요.
 sheet-ai-stale-workbook = 이 AI 요청은 다른 통합 문서에 속합니다. 도우미를 닫았다가 다시 여세요.
-sheet-ai-reviewed-cells = 이 요청에 포함된 셀 데이터
-sheet-ai-no-cells = 셀 데이터가 포함되어 있지 않습니다.
-sheet-ai-review-cells = 셀 데이터를 검토한 후 다시 제출하세요.
+sheet-ai-change-range = 범위 변경
+sheet-ai-range-use = 범위 사용
+sheet-ai-range-cancel = 선택 취소
+sheet-ai-select-cells = 셀을 선택하세요…
+sheet-ai-range-updated = AI 대상이 {range}(으)로 업데이트되었습니다
+sheet-ai-range-invalid = B2:D8과 같은 올바른 범위를 입력하세요.
+sheet-ai-waiting = 비서의 응답을 기다리는 중…
+sheet-ai-cancel-request = 요청 취소
+sheet-ai-request-cancelled = 요청이 취소되었습니다.
+sheet-ai-offline = 비서에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.
+sheet-ai-request-error = 비서가 응답하지 못했습니다. 요청을 다시 시도하세요.
 sheet-print = 인쇄
 sheet-protection = 보호
 sheet-sheets-count = {count}개 시트
@@ -1007,6 +1006,7 @@ slides-deck-prompt-refused = 다듬기가 거부되었습니다. 다른 지시�
 slides-deck-read-retry = 프레젠테이션을 읽을 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
 slides-deck-open-from-drive-retry = Drive에서 파일을 열 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
 slides-deck-rename-retry = 프레젠테이션 이름을 바꿀 수 없습니다. 편집 내용은 유지되었습니다. 다시 시도하세요.
+slides-retry-action = 다시 시도
 slides-save-not-persisted = 저장되지 않음 — 이 프레젠테이션에는 아직 서버 사본이 없습니다. 편집 내용은 유지됩니다. 다시 시도하세요.
 
 # #3362 — audit fixes
@@ -1059,7 +1059,6 @@ hr-review-reason-required = 저장하기 전에 사유를 입력하세요.
 hr-review-vacancy-required = 이 후보자를 진행할 채용 공고를 선택하세요.
 hr-review-saved = 검토가 저장되었습니다.
 hr-review-failed = 검토를 저장하지 못했습니다.
-hr-review-cycle-invalid = 이름과 유효한 날짜 범위를 입력하세요.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = 템플릿 편집

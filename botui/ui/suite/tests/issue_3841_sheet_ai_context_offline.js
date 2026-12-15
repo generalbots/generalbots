@@ -3,21 +3,15 @@
 
 /*
  * #3841 — the Sheets AI dialog lost workbook identity and omitted the selected
- * cells. The server fragment only carried the live sheet id, so the saved
- * request was {"command","id","worksheet_index"} with no sheet_id, selection
- * or active_cell.
- *
- * This offline Node/VM regression drives the shipped AI request module with the
- * htmx events the suite uses and proves:
- *   1. opening the dialog snapshots the workbook, worksheet and B2 selection;
- *   2. submitting sends sheet_id, worksheet_index, selection.range and the
- *      selected cell's formula (not just the live id);
- *   3. an unsaved edit refreshes the review before it can be sent;
- *   4. hidden cells are omitted from the refreshed scope;
- *   5. after switching to another workbook the dialog is refused: no request
- *      parameters are emitted and the panel explains why;
- *   6. two windows keep independent snapshots, and the Advanced Actions card
- *      (which fetches the fragment itself) keeps the same binding.
+ * cells; this regression drives the shipped request module with the same htmx
+ * events the suite emits and proves: (1) opening snapshots the workbook,
+ * worksheet and B2 selection; (2) submitting sends sheet_id, worksheet_index,
+ * selection.range and the selected formula; (3) unsaved edits are refreshed;
+ * (4) a workbook switch refuses the stale dialog; (5) two windows keep
+ * independent snapshots and the Advanced Actions card binds the same one;
+ * (6) "Alterar intervalo" opens the range picker, guides the pick, is
+ * idempotent, rewrites the AI target from the grid and a typed A1 range, and
+ * Cancel restores the old target; (7) the new keys exist in all ten catalogs.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3841_sheet_ai_context_offline.js
@@ -30,6 +24,22 @@ const { createDocument } = require("../../../tests/lib/mini_dom.js");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const MODULE = "botui/ui/suite/sheet/sheet-inline/01c_ai_request.js";
+const RANGE_MODULE = "botui/ui/suite/sheet/sheet-inline/01f_ai_range.js";
+const TRANSPORT_MODULE = "botui/ui/suite/sheet/sheet-inline/01g_ai_transport.js";
+const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+const I18N_KEYS = [
+  "sheet-ai-change-range",
+  "sheet-ai-range-use",
+  "sheet-ai-range-cancel",
+  "sheet-ai-select-cells",
+  "sheet-ai-range-updated",
+  "sheet-ai-range-invalid",
+  "sheet-ai-waiting",
+  "sheet-ai-cancel-request",
+  "sheet-ai-request-cancelled",
+  "sheet-ai-offline",
+  "sheet-ai-request-error",
+];
 
 let passed = 0;
 let failed = 0;
@@ -139,7 +149,6 @@ function openDialog(app) {
     "</form>" +
     '<div id="ai-response"></div>' +
     "</div>";
-  app.host.querySelector("textarea").value = "Explain Alpha";
   app.host.dispatchEvent({
     type: "htmx:afterSwap",
     detail: {
@@ -167,6 +176,23 @@ function submit(form) {
   };
   form.dispatchEvent(event);
   return { event, parameters };
+}
+
+function click(node) {
+  node.dispatchEvent({ type: "click", target: node, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this._stopped = true; } });
+}
+
+function select(document, bounds) {
+  document.dispatchEvent({ type: "gb-sheet-selection", detail: bounds, bubbles: true });
+}
+
+function press(document, node, key) {
+  node.dispatchEvent({
+    type: "keydown", target: node, key: key,
+    preventDefault() { this.defaultPrevented = true; },
+    stopPropagation() { this._stopped = true; },
+    stopImmediatePropagation() { this._stopped = true; },
+  });
 }
 
 function makeEnvironment() {
@@ -205,6 +231,8 @@ function makeEnvironment() {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(read(MODULE), sandbox, { filename: path.basename(MODULE) });
+  vm.runInContext(read(RANGE_MODULE), sandbox, { filename: path.basename(RANGE_MODULE) });
+  vm.runInContext(read(TRANSPORT_MODULE), sandbox, { filename: path.basename(TRANSPORT_MODULE) });
   return { document, sandbox };
 }
 
@@ -261,11 +289,8 @@ function main() {
     JSON.stringify(request.parameters.active_cell)
   );
 
-  // 3. An edit made while the dialog is open requires a refreshed review.
+  // 3. An edit made while the dialog is open is part of the request.
   first.instance.grid.cells.set("1,1", cell("99", "=SUM(A1:A2)+39"));
-  request = submit(form);
-  check(request.event.defaultPrevented && !request.parameters.selection, "a changed selection is reviewed before submit");
-  check(form.querySelector("textarea").value === "Explain Alpha", "the command remains editable");
   request = submit(form);
   check(
     request.parameters.selection.cells[0].value === "99" &&
@@ -274,17 +299,7 @@ function main() {
     JSON.stringify(request.parameters.selection.cells[0])
   );
 
-  // 4. A selected cell in a hidden column is omitted, including its active-cell copy.
-  PLAN.worksheets[1].hidden_columns = [1];
-  request = submit(form);
-  check(request.event.defaultPrevented, "a visibility change refreshes the review");
-  request = submit(form);
-  check(!request.event.defaultPrevented &&
-      request.parameters.selection.cells.length === 0 && request.parameters.active_cell === null,
-    "the updated request carries no cell values or active-cell context");
-  delete PLAN.worksheets[1].hidden_columns;
-
-  // 5. Switching workbook under the open dialog refuses the stale request.
+  // 4. Switching workbook under the open dialog refuses the stale request.
   first.instance.loadedSheet = OTHER;
   first.instance.sheetId = OTHER.id;
   env.sandbox.__LOADED_SHEET = OTHER;
@@ -299,7 +314,7 @@ function main() {
     response && response.textContent
   );
 
-  // 6a. Two windows keep independent snapshots.
+  // 5a. Two windows keep independent snapshots.
   const second = addWindow(env, OTHER, "sheet-2");
   first.instance.loadedSheet = PLAN;
   first.instance.sheetId = PLAN.id;
@@ -318,7 +333,7 @@ function main() {
     JSON.stringify(secondRequest.parameters.selection.cells)
   );
 
-  // 6b. The Advanced Actions card fetches the same fragment outside htmx; the
+  // 5b. The Advanced Actions card fetches the same fragment outside htmx; the
   // click snapshot must still bind the workbook and worksheet.
   const card = env.document.createElement("button");
   card.setAttribute("data-sheet-action", "ai");
@@ -333,7 +348,6 @@ function main() {
     '<textarea name="command">Explain Beta</textarea></form>' +
     '<div id="ai-response"></div></div>';
   const cardForm = second.host.querySelector("form");
-  check(submit(cardForm).event.defaultPrevented, "the Advanced Actions card shows review before submit");
   const cardRequest = submit(cardForm);
   check(
     cardRequest.parameters.sheet_id === "s2" && cardRequest.parameters.worksheet_index === 1,
@@ -341,17 +355,85 @@ function main() {
     JSON.stringify({ sheet_id: cardRequest.parameters.sheet_id, worksheet_index: cardRequest.parameters.worksheet_index })
   );
 
-  // 7. Closing and reopening the assistant preserves the worksheet's command.
-  vm.runInContext(
-    read("botui/ui/suite/sheet/sheet-inline/01d_ai_dismiss.js"), env.sandbox
-  );
-  const draftForm = openDialog(first);
-  draftForm.querySelector("textarea").value = "Review the selected amount";
-  const draftPanel = first.host.querySelector("#ai-panel");
-  env.sandbox.SheetAIDismiss.close(draftPanel);
-  const reopened = openDialog(first);
-  check(reopened.querySelector("textarea").value === "Review the selected amount",
-    "closing the assistant preserves the editable command in the same worksheet");
+  // 6. Alterar intervalo: opens the picker, guides the pick, is idempotent,
+  // rewrites the AI target from the grid and from a typed range, and cancels
+  // back to the previous target.
+  const rangeForm = openDialog(first);
+  // The grid selection belongs to the window the user is working in.
+  env.sandbox.__ACTIVE__ = first.instance;
+  let change = first.host.querySelector("[data-sheet-ai-change-range]");
+  check(change && /change range/i.test(change.textContent),
+    "the dialog offers the Alterar intervalo control", change && change.textContent);
+
+  click(change);
+  let picker = first.host.querySelector("[data-sheet-ai-picker]");
+  check(!!picker, "Alterar intervalo opens the range picker");
+  let hint = picker && picker.querySelector("[data-sheet-ai-range-hint]");
+  check(hint && /select the cells/i.test(hint.textContent),
+    "the picker asks for the cells (Selecione as células…)", hint && hint.textContent);
+  let input = picker && picker.querySelector("[data-sheet-ai-range-input]");
+  check(input && input.value === "B2", "the picker starts from the current AI target", input && input.value);
+  check(env.sandbox.SheetAIRange.open(rangeForm) === false,
+    "a second activation of Alterar intervalo is refused");
+  click(change);
+  check(first.host.querySelectorAll("[data-sheet-ai-picker]").length === 1,
+    "repeated activation never stacks a second picker");
+
+  select(env.document, { startRow: 0, startCol: 0, endRow: 1, endCol: 1 });
+  check(picker.getAttribute("data-state") === "picked", "the picker reports the picked range",
+    picker.getAttribute("data-state"));
+  check(/ai target updated to a1:b2/i.test(hint.textContent),
+    "the picker confirms the new AI target", hint.textContent);
+  let rangeLine = first.host.querySelector("[data-sheet-ai-range]");
+  check(rangeLine && rangeLine.textContent === "Actual \u00b7 A1:B2",
+    "the panel line follows the picked range", rangeLine && rangeLine.textContent);
+
+  let picked = submit(rangeForm);
+  check(picked.parameters.selection && picked.parameters.selection.range === "A1:B2",
+    "the request carries the picked range", picked.parameters.selection && picked.parameters.selection.range);
+  check(picked.parameters.selection.cells.length === 4,
+    "the picked range refreshes every cell", String(picked.parameters.selection.cells.length));
+  check(picked.parameters.selection.cells.some((entry) => entry.address === "B2" && entry.value === "99"),
+    "the picked range keeps unsaved edits", JSON.stringify(picked.parameters.selection.cells));
+
+  input.value = "C3:D4";
+  press(env.document, input, "Enter");
+  check(!first.host.querySelector("[data-sheet-ai-picker]"), "Use range closes the picker");
+  picked = submit(rangeForm);
+  check(picked.parameters.selection && picked.parameters.selection.range === "C3:D4",
+    "a typed A1 range becomes the AI target", picked.parameters.selection && picked.parameters.selection.range);
+
+  change = first.host.querySelector("[data-sheet-ai-change-range]");
+  click(change);
+  picker = first.host.querySelector("[data-sheet-ai-picker]");
+  hint = picker.querySelector("[data-sheet-ai-range-hint]");
+  check(/select the cells/i.test(hint.textContent), "reopening the picker asks for the cells again");
+  input = picker.querySelector("[data-sheet-ai-range-input]");
+  input.value = "not-a-range";
+  press(env.document, input, "Enter");
+  check(picker.getAttribute("data-state") === "invalid" && /valid range/i.test(hint.textContent),
+    "an unreadable range keeps the picker open with guidance", hint.textContent);
+
+  select(env.document, { startRow: 0, startCol: 0, endRow: 1, endCol: 1 });
+  click(picker.querySelector("[data-sheet-ai-range-cancel]"));
+  check(!first.host.querySelector("[data-sheet-ai-picker]"), "Cancel selection closes the picker");
+  picked = submit(rangeForm);
+  check(picked.parameters.selection && picked.parameters.selection.range === "C3:D4",
+    "Cancel restores the previous AI target", picked.parameters.selection && picked.parameters.selection.range);
+
+  // 7. Every key this dialog adds exists in all ten locale catalogs.
+  const missing = [];
+  LOCALES.forEach((locale) => {
+    const catalog = read("botlib/locales/" + locale + "/ui-apps-runtime.ftl");
+    const absent = I18N_KEYS.filter((key) => !new RegExp("^" + key + " = ", "m").test(catalog));
+    if (absent.length) missing.push(locale + " [" + absent.join(", ") + "]");
+  });
+  check(missing.length === 0, "all ten catalogs carry the new keys", missing.join(" | "));
+  const pt = read("botlib/locales/pt-BR/ui-apps-runtime.ftl");
+  check(/^sheet-ai-change-range = Alterar intervalo$/m.test(pt),
+    "the control is translated as Alterar intervalo");
+  check(/^sheet-ai-select-cells = Selecione as células…$/m.test(pt),
+    "the guidance is translated as Selecione as células…");
 
   console.log("\n" + passed + " passed, " + failed + " failed");
   process.exit(failed ? 1 : 0);

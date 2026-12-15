@@ -140,9 +140,17 @@ sheet-merge-refresh-failed = No se pudo actualizar la hoja después de combinar
 sheet-pivot-table = Tabla Dinámica
 sheet-pivot-stale-sheet = Esta tabla dinámica pertenece a otra hoja. Cierre y vuelva a abrir la tabla dinámica.
 sheet-ai-stale-workbook = Esta solicitud de IA pertenece a otro libro. Cierre y vuelva a abrir el asistente.
-sheet-ai-reviewed-cells = Datos de celdas incluidos en esta solicitud
-sheet-ai-no-cells = No se incluyen datos de celdas.
-sheet-ai-review-cells = Revisa los datos de las celdas y vuelve a enviar la solicitud.
+sheet-ai-change-range = Cambiar intervalo
+sheet-ai-range-use = Usar intervalo
+sheet-ai-range-cancel = Cancelar selección
+sheet-ai-select-cells = Seleccione las células…
+sheet-ai-range-updated = Objetivo de IA actualizado a {range}
+sheet-ai-range-invalid = Introduzca un intervalo válido, como B2:D8.
+sheet-ai-waiting = Esperando al asistente…
+sheet-ai-cancel-request = Cancelar solicitud
+sheet-ai-request-cancelled = Solicitud cancelada.
+sheet-ai-offline = No se puede contactar con el asistente. Compruebe la conexión y vuelva a intentarlo.
+sheet-ai-request-error = El asistente no pudo responder. Vuelva a intentar la solicitud.
 sheet-ai-assistant = Asistente de IA
 sheet-ai-close = Cerrar asistente
 sheet-ai-panel = Asistente de la hoja
@@ -532,11 +540,6 @@ campaign-wizard-channels = Canales
 campaign-wizard-launch-campaign = Lanzar campaña
 
 # semantic i18n key (#2542)
-campaigns-monitor-empty = Ninguna campaña coincide con este filtro.
-campaigns-monitor-source-error = Algunos datos no están disponibles. Actualiza para volver a intentarlo.
-campaigns-monitor-unmeasured = No disponible
-campaigns-monitor-partial = Los totales solo incluyen la actividad medida.
-campaigns-monitor-summary = Campañas { $campaigns } · Enviados { $sent } · Entregados { $delivered } · Abiertos { $opened } · Clics { $clicked } · Fallidos { $failed }
 campaigns-loading = Cargando campañas…
 
 # semantic i18n key (#2542)
@@ -776,10 +779,6 @@ hr-col-hours = Horas
 hr-department-summary = Resumen por departamento
 
 # semantic i18n key (#2542)
-hr-review-cycle-suggested-name = Evaluación del trimestre { $quarter } de { $year }
-hr-review-cycle-name-prompt = Nombre del ciclo de evaluación:
-hr-review-cycle-started = Ciclo de evaluación iniciado
-hr-review-cycle-start-failed = No se pudo iniciar el ciclo de evaluación
 hr-review-cycles = Ciclos de evaluación
 
 # semantic i18n key (#2542)
@@ -1023,6 +1022,7 @@ slides-deck-prompt-refused = El refinamiento fue rechazado. Prueba otra instrucc
 slides-deck-read-retry = No se pudo leer la presentación. Tu presentación actual no cambió; inténtalo de nuevo.
 slides-deck-open-from-drive-retry = No se pudo abrir el archivo desde Drive. Tu presentación actual no cambió; inténtalo de nuevo.
 slides-deck-rename-retry = No se pudo cambiar el nombre de la presentación. Tus cambios se conservaron; inténtalo de nuevo.
+slides-retry-action = Inténtalo de nuevo
 slides-save-not-persisted = No guardado — esta presentación aún no tiene copia en el servidor. Tus cambios se conservan; inténtalo de nuevo.
 
 # #3362 — audit fixes
@@ -1075,7 +1075,6 @@ hr-review-reason-required = Añada un motivo antes de guardar.
 hr-review-vacancy-required = Elija una vacante para avanzar a este candidato.
 hr-review-saved = Revisión guardada.
 hr-review-failed = No se pudo guardar la revisión.
-hr-review-cycle-invalid = Introduce un nombre y un intervalo de fechas válido.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Editar plantilla

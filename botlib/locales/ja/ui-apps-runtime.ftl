@@ -304,11 +304,6 @@ campaigns-title = キャンペーンスタジオ
 templates-title = メッセージテンプレート
 
 # semantic i18n key (#2542)
-campaigns-monitor-empty = このフィルターに一致するキャンペーンはありません。
-campaigns-monitor-source-error = 一部のデータを取得できません。更新して再試行してください。
-campaigns-monitor-unmeasured = データなし
-campaigns-monitor-partial = 合計には計測済みの実績のみが含まれます。
-campaigns-monitor-summary = キャンペーン { $campaigns } · 送信 { $sent } · 配信 { $delivered } · 開封 { $opened } · クリック { $clicked } · 失敗 { $failed }
 campaigns-loading = キャンペーンを読み込み中…
 
 # semantic i18n key (#2542)
@@ -548,10 +543,6 @@ hr-col-hours = 時間
 hr-department-summary = 部署別サマリー
 
 # semantic i18n key (#2542)
-hr-review-cycle-suggested-name = { $year }年第{ $quarter }四半期の評価
-hr-review-cycle-name-prompt = 評価サイクルの名前：
-hr-review-cycle-started = 評価サイクルを開始しました
-hr-review-cycle-start-failed = 評価サイクルを開始できませんでした
 hr-review-cycles = 評価サイクル
 
 # semantic i18n key (#2542)
@@ -811,6 +802,7 @@ slides-deck-prompt-refused = 調整は拒否されました。別の指示を試
 slides-deck-read-retry = プレゼンテーションを読み取れませんでした。現在のデッキは変更されていません。もう一度お試しください。
 slides-deck-open-from-drive-retry = Drive からファイルを開けませんでした。現在のデッキは変更されていません。もう一度お試しください。
 slides-deck-rename-retry = プレゼンテーションの名前を変更できませんでした。編集内容は保持されています。もう一度お試しください。
+slides-retry-action = 再試行
 slides-save-not-persisted = 保存されていません — このプレゼンテーションにはまだサーバー上のコピーがありません。編集内容は保持されています。もう一度お試しください。
 
 # #3362 — audit fixes
@@ -863,7 +855,6 @@ hr-review-reason-required = 保存する前に理由を入力してください�
 hr-review-vacancy-required = この候補者を進める求人を選択してください。
 hr-review-saved = レビューを保存しました。
 hr-review-failed = レビューを保存できませんでした。
-hr-review-cycle-invalid = 名前と有効な日付範囲を入力してください。
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = テンプレートを編集
@@ -1046,9 +1037,17 @@ collab-undo-element-change = Element change
 sheet-open-failed-kept = 前のブックは開いたままで、変更されていません。要求したファイルを開くには再試行してください。
 sheet-pivot-stale-sheet = このピボットは別のワークシートに属しています。ピボットを閉じて開き直してください。
 sheet-ai-stale-workbook = この AI リクエストは別のブックのものです。アシスタントを閉じて開き直してください。
-sheet-ai-reviewed-cells = このリクエストに含まれるセルデータ
-sheet-ai-no-cells = セルデータは含まれていません。
-sheet-ai-review-cells = セルデータを確認して、もう一度送信してください。
+sheet-ai-change-range = 範囲を変更
+sheet-ai-range-use = 範囲を使用
+sheet-ai-range-cancel = 選択をキャンセル
+sheet-ai-select-cells = セルを選択してください…
+sheet-ai-range-updated = AI の対象を {range} に更新しました
+sheet-ai-range-invalid = B2:D8 のような有効な範囲を入力してください。
+sheet-ai-waiting = アシスタントの応答を待っています…
+sheet-ai-cancel-request = リクエストをキャンセル
+sheet-ai-request-cancelled = リクエストをキャンセルしました。
+sheet-ai-offline = アシスタントに接続できません。接続を確認して再試行してください。
+sheet-ai-request-error = アシスタントが応答できませんでした。リクエストを再試行してください。
 sheet-ai-invalid-proposal = アシスタントの提案を読み取れませんでした。
 sheet-ai-unsupported = アシスタントはこのダイアログでは適用できない変更を提案しました。
 sheet-ai-discarded = 提案を破棄しました。
