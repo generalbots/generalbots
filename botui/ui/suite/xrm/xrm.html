@@ -16,15 +16,18 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=2" />
 <link rel="stylesheet" href="/suite/xrm/xrm-workspace.css?v=2">
+<link rel="stylesheet" href="/suite/css/gb-frame.css?v=1" />
 <link rel="stylesheet" href="/suite/xrm/xrm-relationships.css?v=1">
 <link rel="stylesheet" href="/suite/xrm/xrm-editor.css?v=1">
 <link rel="stylesheet" href="/suite/xrm/xrm-automation.css?v=1">
 <link rel="stylesheet" href="/suite/xrm/xrm-campaigns.css?v=1">
 <script src="/suite/js/panes/01_contract.js?v=2"></script>
+<script src="/suite/js/gb-frame.js?v=1"></script>
+<script src="/suite/js/gb-frame-apps.js?v=1"></script>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 
-<div class="xrm-container gb-app gb-panes" data-gb-app="xrm" data-gb-panes data-gb-panes-primary=".xrm-view" data-gb-panes-detail="#record-detail-panel" data-gb-panes-rows=".xrm-table tbody tr" data-gb-panes-detail-mode="overlay">
+<div class="xrm-container gb-app gb-panes" data-gb-app="xrm" data-gb-frame="xrm" data-gb-panes data-gb-panes-primary=".xrm-view" data-gb-panes-detail="#record-detail-panel" data-gb-panes-rows=".xrm-table tbody tr" data-gb-panes-detail-mode="overlay">
     <!-- Header -->
     <header class="xrm-header">
         <div class="xrm-header-left">
@@ -66,20 +69,20 @@
     </div>
 
     <nav class="xrm-tabs" data-i18n-aria-label="xrm-navigation" aria-label="XRM navigation">
-        <div class="xrm-group" data-i18n="xrm-workspace">Workspace</div>
+        <div class="xrm-group gb-frame-rail-heading" data-i18n="xrm-workspace">Workspace</div>
         <button class="xrm-tab active" aria-current="page" data-view="relationships" data-i18n="xrm-relationships">Relationships</button>
         <button class="xrm-tab" data-view="automation" data-i18n="xrm-automation">Automation</button>
         <button class="xrm-tab" data-view="campaigns" data-i18n="xrm-campaigns">Campaigns</button>
         <button class="xrm-tab" data-view="tasks" data-i18n="xrm-tasks">Needs you</button>
-        <div class="xrm-group" data-i18n="xrm-sales-nav">Sales</div>
+        <div class="xrm-group gb-frame-rail-heading" data-i18n="xrm-sales-nav">Sales</div>
         <button class="xrm-tab" data-view="pipeline" data-i18n="xrm-pipeline">Pipeline</button>
         <button class="xrm-tab" data-view="deals" data-i18n="xrm-deals">Deals</button>
         <button class="xrm-tab" data-view="opportunities" data-i18n="xrm-opportunities">Opportunities</button>
         <button class="xrm-tab" data-view="quotes" data-i18n="xrm-quotes">Quotes &amp; Orders</button>
-        <div class="xrm-group" data-i18n="xrm-directory">Directory</div>
+        <div class="xrm-group gb-frame-rail-heading" data-i18n="xrm-directory">Directory</div>
         <button class="xrm-tab" data-view="accounts" data-i18n="xrm-accounts">Accounts</button>
         <button class="xrm-tab" data-view="contacts" data-i18n="xrm-contacts">Contacts</button>
-        <div class="xrm-group" data-i18n="xrm-research-nav">Research</div>
+        <div class="xrm-group gb-frame-rail-heading" data-i18n="xrm-research-nav">Research</div>
         <button class="xrm-tab" data-view="intel" data-i18n="xrm-intel">Intel</button>
         <button class="xrm-tab" data-view="programs" data-i18n="xrm-programs">Programs</button>
         <button class="xrm-tab" data-view="ideas" data-i18n="xrm-ideas">Ideas</button>

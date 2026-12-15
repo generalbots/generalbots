@@ -2,6 +2,7 @@
 
 desktop-document-title = Настольный стол для общих ботов
 sidebar-toggle = Боковой блок@ info: whatsthis
+gb-frame-nav-label = Навигация
 sidebar-collapsed-chat = Чат
 sidebar-collapsed-terminal = Терминал
 sidebar-collapsed-drive = Поехали.

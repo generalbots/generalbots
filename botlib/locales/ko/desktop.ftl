@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots 데스크톱
 sidebar-toggle = 사이드바 전환
+gb-frame-nav-label = 탐색
 sidebar-collapsed-chat = 채팅
 sidebar-collapsed-terminal = 터미널
 sidebar-collapsed-drive = 드라이브

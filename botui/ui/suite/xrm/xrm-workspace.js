@@ -22,6 +22,7 @@
     };
     tabs.forEach(tab => {
         const view = tab.dataset.view;
+        tab.dataset.gbIcon = 'mask';
         tab.style.setProperty('--xrm-icon', 'url("data:image/svg+xml,' + encodeURIComponent(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[view] + '"/></svg>'
         ) + '")');
@@ -55,6 +56,9 @@
         else tabs.find(tab => tab.dataset.view === view)?.click();
     };
     mobile.onchange = () => window.openXrmView(mobile.value);
+    // #3658 — the frame labels the rail after this module has set the mask
+    // icons, so a collapsed rail keeps the destination glyphs.
+    if (window.GBFrame && typeof window.GBFrame.autoInit === "function") window.GBFrame.autoInit();
 
     const search = root.querySelector('.xrm-search');
     const input = search.querySelector('input');
