@@ -94,8 +94,9 @@ not reopen the frozen migration source.
 
 Install `ops/migration-rollback-ledger.sql` in each ledger database. It provides
 private append-only tables for the publisher and two views for the review
-reader. Grant the publisher `USAGE` on the private schema and `INSERT` on its
-three tables. Grant the reader `SELECT` on the two public views.
+reader. Grant the publisher `USAGE` on the private schema, `SELECT` and
+`INSERT` on its three tables, and permission to use temporary tables. Grant the
+review reader `SELECT` on the two public views.
 
 Both views are scoped by `job_id`, `org_id`,
 `branch_id` (UUIDs), `cutover_at` (timestamptz), `cutover_revision` (text), and a
@@ -119,6 +120,34 @@ Use a stable opaque SHA-256 key shared by both sides, plus lowercase SHA-256
 versions for each side's baseline and current content. A null digest means the
 record was absent at that point. Include deletions. Publish no names, row
 values, or credentials.
+
+`scripts/publish_rollback_ledgers.py` reads the approved capture from each
+ledger database using distinct PostgreSQL service entries. It deliberately uses
+the source export database and never needs the frozen source's credentials.
+Expose the migration-approved exports as these two read-only views on each
+ledger database.
+
+| Export view | Required fields |
+| --- | --- |
+| `public.gb_migration_rollback_export_headers` | Scope, `captured_at` (timestamptz), `expected_rows` (bigint), `complete` (boolean) |
+| `public.gb_migration_rollback_export_records` | Scope, `record_key` and `digest` (lowercase SHA-256 text from the approved projection) |
+
+Both exports use `job_id`, `org_id`, `branch_id`, and `capture_id` (UUIDs),
+`side` (`source` or `destination`), and `surface` (text) as scope. Export
+every present record under its mapped opaque key. An export is complete only
+when it has a reconciled count, including an explicit zero for an empty
+surface. Use the same capture UUIDs and timestamps on both sides. Keep the
+baseline immutable and use a new observation UUID for each fresh capture.
+
+Pass a scope JSON containing `job_id`, `org_id`, `branch_id`, `cutover_at`,
+`cutover_revision` (the API's `ledger_revision`), `surfaces`,
+`baseline_id` and `observation_id` to the publisher with
+`--source-service` and `--destination-service`. Each service supplies its
+credentials independently through libpq. Publication verifies both exports
+before writing, derives additions and deletions from the two captures, and
+writes each side in a transaction. If a connection drops after one side
+commits, rerun the exact scope while the capture is fresh. The same ID can
+only retry identical data. Begin a fresh coordinated capture if it expires.
 
 The review compares the latest observation from each ledger. Coverage is
 unknown while the publishers disagree or either observation is unavailable,
