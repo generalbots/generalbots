@@ -245,11 +245,38 @@ async function claimNextConversation() {
     }
 }
 
+/* #3977 — a transcript read belongs to the selection that started it. Every
+   selection bumps the epoch and every read bumps the counter, so a late
+   response (or a late failure) can never paint another customer's thread
+   under the current header. */
+let transcriptRead = 0;
+let selectionEpoch = 0;
+
+function beginTranscriptRead(sessionId) {
+    transcriptRead += 1;
+    return { session: sessionId, read: transcriptRead };
+}
+
+function transcriptReadIsCurrent(read) {
+    return !!read && read.read === transcriptRead && read.session === currentSessionId;
+}
+
+function selectionIsCurrent(selection) {
+    return !!selection && selection.epoch === selectionEpoch && selection.session === currentSessionId;
+}
+
+function invalidateTranscript() {
+    selectionEpoch += 1;
+    transcriptRead += 1;
+}
+
 async function selectConversation(sessionId) {
     // #3478 — park the previous thread's unsent text, restore this one's.
     if (window.GBAttendantDrafts) window.GBAttendantDrafts.swapThread(sessionId);
     currentSessionId = sessionId;
     conversationHistory = [];
+    selectionEpoch += 1;
+    const selection = { session: sessionId, epoch: selectionEpoch };
     const conv = conversations.find((item) => item.session_id === sessionId);
     if (!conv) return;
 
@@ -288,9 +315,13 @@ async function selectConversation(sessionId) {
     if (tags) tags.innerHTML = "";
 
     await loadMessages(sessionId);
-    await loadInsights(sessionId);
+    if (!selectionIsCurrent(selection)) return;
+    await loadInsights(sessionId, selection);
+    if (!selectionIsCurrent(selection)) return;
     loadHistoricalConversation();
+    if (!selectionIsCurrent(selection)) return;
     if (window.AttendantQueueToggle) window.AttendantQueueToggle(false);
+    if (!selectionIsCurrent(selection)) return;
 
     if (!attendantIsJoined(conv.assigned_to)) {
         await claimConversation(sessionId);
@@ -331,6 +362,7 @@ window.addEventListener("online", () => {
 /* The shell can close the console window without unloading the page. */
 if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onCleanup === "function") {
     window.GBAppLifecycle.onCleanup("attendant", function () {
+        invalidateTranscript();
         stopPolling();
         if (reconnectTimer) {
             clearTimeout(reconnectTimer);

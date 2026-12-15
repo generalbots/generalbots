@@ -3,9 +3,39 @@
 /* Conversation pane: authoritative message history, reply, claim and the
    resolved-conversation list. */
 
+let replyInFlight = false;
+
+function draftSnapshot(sessionId, input) {
+    const drafts = window.GBAttendantDrafts;
+    if (drafts && typeof drafts.snapshot === "function") {
+        // Persist exactly what is submitted (a quick reply sets the field
+        // without an input event), so the snapshot's revision matches storage.
+        if (typeof drafts.save === "function") drafts.save();
+        return drafts.snapshot();
+    }
+    return { id: sessionId, revision: null, text: input.value };
+}
+
+function clearSentDraft(sent, input) {
+    if (window.GBAttendantDrafts && typeof window.GBAttendantDrafts.clear === "function") {
+        return window.GBAttendantDrafts.clear(sent);
+    }
+    if (sent.id !== currentSessionId || input.value !== sent.text) return false;
+    input.value = "";
+    return true;
+}
+
+/* #3977 — the shipped transcript only paints while its own read is the newest
+   and its session is still the selected one. An older read (another customer,
+   or the same customer reopened) never replaces the spinner, the messages or
+   the error state of the current selection. */
 async function loadMessages(sessionId) {
     const container = document.getElementById("chatMessages");
-    if (!container) return;
+    if (!container) return false;
+    if (sessionId !== currentSessionId) return false;
+    const read = beginTranscriptRead(sessionId);
+    const isCurrent = () => transcriptReadIsCurrent(read) && sessionId === currentSessionId;
+    if (!isCurrent()) return false;
     container.innerHTML = "";
     const loading = document.createElement("div");
     loading.className = "loading-spinner";
@@ -15,20 +45,23 @@ async function loadMessages(sessionId) {
         const payload = await attendantApi(
             "/api/attendance/sessions/" + encodeURIComponent(sessionId) + "/messages",
         );
+        if (!isCurrent()) return false;
         container.innerHTML = "";
         const messages = payload && Array.isArray(payload.messages) ? payload.messages : [];
         if (!messages.length) {
             addSystemMessage(at("attendant-no-messages", "No messages yet."));
-            return;
+            return true;
         }
         messages.forEach((message) => {
             const type = message.sender === "customer" ? "customer" : message.sender === "system" ? "system" : "attendant";
             if (type === "system") addSystemMessage(message.content, message.created_at);
             else addMessage(type, message.content, message.created_at);
         });
+        return true;
     } catch (error) {
-        container.innerHTML = "";
-        addSystemMessage(attendantApiError(error));
+        if (!isCurrent()) return false;
+        renderTranscriptError(sessionId, error);
+        return false;
     }
 }
 
@@ -85,12 +118,35 @@ function addSystemMessage(content, time) {
     container.scrollTop = container.scrollHeight;
 }
 
+function renderTranscriptError(sessionId, error) {
+    const container = document.getElementById("chatMessages");
+    if (!container) return;
+    container.innerHTML = "";
+    const state = document.createElement("div");
+    state.className = "empty-queue transcript-state";
+    state.setAttribute("role", "alert");
+    const text = document.createElement("p");
+    text.textContent = attendantApiError(error);
+    state.appendChild(text);
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "action-btn";
+    retry.textContent = at("attendant-retry", "Retry");
+    retry.addEventListener("click", () => {
+        void loadMessages(sessionId);
+    });
+    state.appendChild(retry);
+    container.appendChild(state);
+}
+
 async function sendMessage() {
+    if (replyInFlight) return;
     const input = document.getElementById("chatInput");
     if (!input) return;
     const message = input.value.trim();
     if (!message) return;
-    if (!currentSessionId) {
+    const sessionId = currentSessionId;
+    if (!sessionId) {
         showToast(at("attendant-select-first", "Select a conversation first."), "warning");
         return;
     }
@@ -98,33 +154,52 @@ async function sendMessage() {
         showToast(at("attendant-join-first", "Join as an attendant before replying."), "warning");
         return;
     }
+    // #3978 — remember the exact draft version being submitted. The reply can
+    // take a while, and the agent may keep typing (or switch conversation).
+    const sent = draftSnapshot(sessionId, input);
+    replyInFlight = true;
     const sendButton = document.getElementById("sendBtn");
-    if (sendButton) sendButton.disabled = true;
+    if (sendButton) {
+        sendButton.disabled = true;
+        sendButton.setAttribute("aria-busy", "true");
+    }
     try {
         await attendantApi("/api/attendance/respond", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                session_id: currentSessionId,
+                session_id: sessionId,
                 message: message,
                 attendant_id: currentAttendantId,
             }),
         });
-        input.value = "";
-        input.style.height = "auto";
-        conversationHistory.push({
-            role: "attendant",
-            content: message,
-            timestamp: new Date().toISOString(),
-        });
+        // Clear only the version that was sent; text typed meanwhile stays.
+        if (clearSentDraft(sent, input) && currentSessionId === sent.id) {
+            input.style.height = "auto";
+        }
         showToast(at("attendant-toast-message-sent", "Message sent"), "success");
-        await loadMessages(currentSessionId);
+        if (currentSessionId === sent.id) {
+            conversationHistory.push({
+                role: "attendant",
+                content: message,
+                timestamp: new Date().toISOString(),
+            });
+            await loadMessages(sent.id);
+        }
         await loadQueue();
-        if (llmAssistConfig.smart_replies_enabled) loadSmartReplies(currentSessionId);
+        if (currentSessionId === sent.id && llmAssistConfig.smart_replies_enabled) {
+            loadSmartReplies(sent.id);
+        }
     } catch (error) {
+        // The submitted text is still in the composer (or its draft store), so
+        // a failure never replaces newer input.
         showToast(attendantApiError(error), "error");
     } finally {
-        if (sendButton) sendButton.disabled = false;
+        replyInFlight = false;
+        if (sendButton) {
+            sendButton.disabled = false;
+            sendButton.removeAttribute("aria-busy");
+        }
     }
 }
 

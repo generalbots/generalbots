@@ -117,6 +117,7 @@ async function resolveConversation() {
 }
 
 function closeConversation() {
+    invalidateTranscript();
     currentSessionId = null;
     const noConversation = document.getElementById("noConversation");
     const activeChat = document.getElementById("activeChat");
@@ -157,7 +158,12 @@ async function setStatus(status) {
     }
 }
 
-async function loadInsights(sessionId) {
+async function loadInsights(sessionId, selection) {
+    const stillSelected = () =>
+        typeof selectionIsCurrent === "function"
+            ? selectionIsCurrent(selection)
+            : sessionId === currentSessionId;
+    if (!stillSelected()) return;
     const sentiment = document.getElementById("sentimentValue");
     const intent = document.getElementById("intentValue");
     const summary = document.getElementById("summaryValue");
@@ -169,15 +175,18 @@ async function loadInsights(sessionId) {
     try {
         if (conv && conv.bot_id) {
             const config = await attendantApi("/api/attendance/llm/config/" + encodeURIComponent(conv.bot_id));
+            if (!stillSelected()) return;
             if (config && typeof config === "object") llmAssistConfig = config;
         }
     } catch (e) {
         gbLog.debug("LLM assist config not available");
     }
+    if (!stillSelected()) return;
 
     try {
         if (llmAssistConfig.auto_summary_enabled) {
             const data = await attendantApi("/api/attendance/llm/summary/" + encodeURIComponent(sessionId));
+            if (!stillSelected()) return;
             if (data && data.success && data.summary) {
                 if (summary) summary.textContent = data.summary.brief || at("attendant-summary-empty", "No summary available");
                 if (intent) intent.textContent = (data.summary.customer_needs || []).join(", ") || at("attendant-intent-general", "General inquiry");
@@ -197,6 +206,7 @@ async function loadInsights(sessionId) {
                     history: conversationHistory,
                 }),
             });
+            if (!stillSelected()) return;
             if (data && data.success && data.sentiment && sentiment) {
                 const overall = data.sentiment.overall || "neutral";
                 const css = overall === "positive" ? "sentiment-positive" : overall === "negative" ? "sentiment-negative" : "sentiment-neutral";
@@ -210,21 +220,27 @@ async function loadInsights(sessionId) {
             sentiment.textContent = at("attendant-sentiment-neutral", "Neutral");
         }
 
-        if (llmAssistConfig.smart_replies_enabled) await loadSmartReplies(sessionId);
+        if (llmAssistConfig.smart_replies_enabled) await loadSmartReplies(sessionId, selection);
         else loadDefaultReplies();
     } catch (error) {
+        if (!stillSelected()) return;
         if (sentiment) sentiment.textContent = at("attendant-sentiment-neutral", "Neutral");
         loadDefaultReplies();
     }
 }
 
-async function loadSmartReplies(sessionId) {
+async function loadSmartReplies(sessionId, selection) {
+    const stillSelected = () =>
+        selection && typeof selectionIsCurrent === "function"
+            ? selectionIsCurrent(selection)
+            : sessionId === currentSessionId;
     try {
         const data = await attendantApi("/api/attendance/llm/smart-replies", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ session_id: sessionId, history: conversationHistory }),
         });
+        if (!stillSelected()) return;
         if (data && data.success && Array.isArray(data.replies) && data.replies.length) {
             const host = document.getElementById("suggestedReplies");
             if (!host) return;
@@ -259,6 +275,7 @@ async function loadSmartReplies(sessionId) {
     } catch (e) {
         gbLog.debug("Smart replies unavailable");
     }
+    if (!stillSelected()) return;
     loadDefaultReplies();
 }
 

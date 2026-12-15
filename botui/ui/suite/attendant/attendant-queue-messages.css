@@ -235,6 +235,12 @@
             .message.customer {
                 align-self: flex-start;
             }
+
+            /* #3977 — a transcript that failed to load offers its retry inside
+               the pane; keep the action at a 44px touch target. */
+            .chat-messages .transcript-state .action-btn {
+                min-height: 44px;
+            }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
