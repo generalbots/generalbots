@@ -201,9 +201,11 @@
   function shiftDates(days) {
     var task = taskById(state.selectedId);
     if (!task) return;
+    var start = task.start ?? app.today();
+    var end = task.end ?? app.addDays(start, 1);
     var patch = {
-      start: (task.start || app.today()) + days * 86400000,
-      end: (task.end || app.today() + 86400000) + days * 86400000,
+      start: app.addDays(start, days),
+      end: app.addDays(end, days),
     };
     preview(task.id, patch);
   }
@@ -229,8 +231,8 @@
       status: value("#f-status") || task.status,
       priority: value("#f-priority") || task.priority,
       assignee: value("#f-assignee").trim(),
-      start: value("#f-start") ? new Date(value("#f-start")).getTime() : task.start,
-      end: value("#f-end") ? new Date(value("#f-end")).getTime() : task.end,
+      start: value("#f-start") ? app.inputToTime(value("#f-start")) : task.start,
+      end: value("#f-end") ? app.inputToTime(value("#f-end")) : task.end,
       progress: Math.max(0, Math.min(100, parseInt(value("#f-progress"), 10) || 0)),
       tags: value("#f-tags").split(",").map(function (part) { return part.trim(); }).filter(Boolean),
       title: value("#f-title").trim() || task.title,

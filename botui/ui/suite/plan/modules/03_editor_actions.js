@@ -3,8 +3,19 @@
   "use strict";
   const {
     APP, DEFAULT_PLAN_ID, STATUSES, PRIORITIES, isServerPlanId, authHeaders,
-    $, $$, uid, today, clamp, Store, View, renderKanban, renderGantt, renderList,
+    $, $$, uid, today, addDays, clamp, Store, View, renderKanban, renderGantt, renderList,
   } = app;
+
+  function inputToTime(value) {
+    if (!value) return null;
+    if (window.GBDateTime && window.GBDateTime.toDate) {
+      const date = window.GBDateTime.toDate(value);
+      return isNaN(date.getTime()) ? null : date.getTime();
+    }
+    const parts = value.split("-");
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
+    return isNaN(date.getTime()) ? null : date.getTime();
+  }
 
   function openTaskEditor(task) {
     const modal = $("#plan-modal-container");
@@ -45,16 +56,6 @@
     $("#plan-modal-close").onclick = close;
     $("#plan-modal-backdrop").onclick = close;
     $("#plan-cancel").onclick = close;
-    function inputToTime(value) {
-      if (!value) return null;
-      if (window.GBDateTime && window.GBDateTime.toDate) {
-        const date = window.GBDateTime.toDate(value);
-        return isNaN(date.getTime()) ? null : date.getTime();
-      }
-      const parts = value.split("-");
-      const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
-      return isNaN(date.getTime()) ? null : date.getTime();
-    }
     $("#plan-save").onclick = function () {
       const patch = {
         title: $("#f-title").value.trim() || task.title,
@@ -77,7 +78,8 @@
 
   function promptNewTask(status) {
     const id = uid();
-    const t = { id: id, title: "Nova tarefa", status: status || "todo", priority: "medium", start: today(), end: today() + 7, progress: 0, assignee: "", tags: [] };
+    const start = today();
+    const t = { id: id, title: "Nova tarefa", status: status || "todo", priority: "medium", start, end: addDays(start, 7), progress: 0, assignee: "", tags: [] };
     Store.addTask(t);
     syncTaskToBackend(t, "create");
     openTaskEditor(t);
@@ -216,6 +218,8 @@
       });
       const data = await res.json();
       if (data.ok && Array.isArray(data.suggestions) && data.suggestions.length) {
+        const start = today();
+        const end = addDays(start, 7);
         data.suggestions.forEach(function (s) {
           const id = uid();
           const t = {
@@ -224,8 +228,8 @@
             status: ["todo", "inprogress", "review", "done"].indexOf(s.status) >= 0 ? s.status : "todo",
             priority: ["low", "medium", "high", "urgent"].indexOf(s.priority) >= 0 ? s.priority : "medium",
             assignee: s.assignee || "",
-            start: today(),
-            end: today() + 7,
+            start,
+            end,
             progress: 0,
             tags: []
           };
@@ -318,6 +322,7 @@
 
   Object.assign(app, {
     openTaskEditor,
+    inputToTime,
     promptNewTask,
     render,
     initViewTabs,

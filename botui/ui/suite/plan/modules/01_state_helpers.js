@@ -70,9 +70,42 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
     return n;
   }
   function uid() { return "t_" + Math.random().toString(36).slice(2, 10); }
-  function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function startOfDay(timestamp) {
+    const date = new Date(timestamp);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  }
+
+  function today() { return startOfDay(Date.now()); }
+
+  function addDays(timestamp, count) {
+    const date = new Date(timestamp);
+    date.setDate(date.getDate() + count);
+    return date.getTime();
+  }
+
+  // Convert local civil dates to UTC day numbers before subtraction. Local
+  // days can last 23 or 25 hours, and saved timestamps may be at noon.
+  function dayNumber(timestamp) {
+    const date = new Date(timestamp);
+    const civil = new Date(0);
+    return civil.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  }
+
+  function daysBetween(a, b) { return dayNumber(b) - dayNumber(a); }
+
+  function timelineBounds(tasks, currentDay = today()) {
+    let start = currentDay;
+    let end = addDays(currentDay, 30);
+    for (const task of tasks) {
+      const taskStart = task.start ?? currentDay;
+      start = Math.min(start, taskStart);
+      end = Math.max(end, task.end ?? addDays(taskStart, 1));
+    }
+    return { start: startOfDay(start), totalDays: Math.max(7, daysBetween(start, end) + 4) };
+  }
+
   function fmtDate(ts) { if (!ts) return "—"; const d = new Date(ts); return gbFormatDate(d, { locale: "pt-BR", day: "2-digit", month: "short" }); }
-  function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
   const Store = {
@@ -90,14 +123,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
     },
     seed: function () {
       const now = today();
+      const date = (offset) => addDays(now, offset);
       this.data.tasks = [
-        { id: uid(), title: "Planejamento inicial", status: "done", priority: "high", start: now - 14, end: now - 7, progress: 100, assignee: "Ana", tags: ["planejamento"], depends: [] },
-        { id: uid(), title: "Setup do servidor", status: "done", priority: "high", start: now - 7, end: now - 2, progress: 100, assignee: "Bruno", tags: ["infra"], depends: [] },
-        { id: uid(), title: "Backend Rust", status: "inprogress", priority: "high", start: now - 2, end: now + 10, progress: 45, assignee: "Carla", tags: ["backend", "rust"], depends: [] },
-        { id: uid(), title: "Frontend HTMX", status: "inprogress", priority: "medium", start: now, end: now + 8, progress: 30, assignee: "Diego", tags: ["frontend"], depends: [] },
-        { id: uid(), title: "Integração Zitadel", status: "todo", priority: "high", start: now + 3, end: now + 12, progress: 0, assignee: "Ana", tags: ["auth"], depends: [] },
-        { id: uid(), title: "Testes E2E", status: "todo", priority: "medium", start: now + 10, end: now + 18, progress: 0, assignee: "Bruno", tags: ["qa"], depends: [] },
-        { id: uid(), title: "Deploy produção", status: "review", priority: "urgent", start: now + 16, end: now + 20, progress: 80, assignee: "Carla", tags: ["deploy"], depends: [] }
+        { id: uid(), title: "Planejamento inicial", status: "done", priority: "high", start: date(-14), end: date(-7), progress: 100, assignee: "Ana", tags: ["planejamento"], depends: [] },
+        { id: uid(), title: "Setup do servidor", status: "done", priority: "high", start: date(-7), end: date(-2), progress: 100, assignee: "Bruno", tags: ["infra"], depends: [] },
+        { id: uid(), title: "Backend Rust", status: "inprogress", priority: "high", start: date(-2), end: date(10), progress: 45, assignee: "Carla", tags: ["backend", "rust"], depends: [] },
+        { id: uid(), title: "Frontend HTMX", status: "inprogress", priority: "medium", start: now, end: date(8), progress: 30, assignee: "Diego", tags: ["frontend"], depends: [] },
+        { id: uid(), title: "Integração Zitadel", status: "todo", priority: "high", start: date(3), end: date(12), progress: 0, assignee: "Ana", tags: ["auth"], depends: [] },
+        { id: uid(), title: "Testes E2E", status: "todo", priority: "medium", start: date(10), end: date(18), progress: 0, assignee: "Bruno", tags: ["qa"], depends: [] },
+        { id: uid(), title: "Deploy produção", status: "review", priority: "urgent", start: date(16), end: date(20), progress: 80, assignee: "Carla", tags: ["deploy"], depends: [] }
       ];
       this.save();
     },
@@ -116,5 +150,5 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
 
   const View = { current: "kanban" };
 
-  Object.assign(app, { APP, DEFAULT_PLAN_ID, isServerPlanId, authToken, authHeaders, STATUSES, PRIORITIES, $, $$, el, uid, today, fmtDate, daysBetween, clamp, Store, View });
+  Object.assign(app, { APP, DEFAULT_PLAN_ID, isServerPlanId, authToken, authHeaders, STATUSES, PRIORITIES, $, $$, el, uid, today, addDays, fmtDate, daysBetween, timelineBounds, clamp, Store, View });
 })(window.__gbPlan = window.__gbPlan || {});

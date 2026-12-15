@@ -1,7 +1,7 @@
 
 (function (app) {
   "use strict";
-  const { STATUSES, PRIORITIES, $, el, today, fmtDate, daysBetween, clamp, Store } = app;
+  const { STATUSES, PRIORITIES, $, el, today, addDays, fmtDate, daysBetween, timelineBounds, clamp, Store } = app;
 
   const promptNewTask = (...args) => app.promptNewTask(...args);
   const openTaskEditor = (...args) => app.openTaskEditor(...args);
@@ -94,9 +94,8 @@
     const tasks = Store.data.tasks.slice().sort(function (a, b) { return (a.start || 0) - (b.start || 0); });
     if (!tasks.length) { root.appendChild(el("p", { class: "plan-empty" }, "Sem tarefas.")); return; }
     const t0 = today();
-    const minS = Math.min.apply(null, tasks.map(function (t) { return t.start || t0; }).concat([t0]));
-    const maxE = Math.max.apply(null, tasks.map(function (t) { return t.end || t0 + 1; }).concat([t0 + 30]));
-    const totalDays = Math.max(7, daysBetween(minS, maxE) + 4);
+    const { start: minS, totalDays } = timelineBounds(tasks, t0);
+    const todayOffset = daysBetween(minS, t0);
     const dayW = 28;
     const headerH = 32;
     const rowH = 36;
@@ -109,9 +108,9 @@
     const header = el("div", { class: "plan-gantt-header", style: { height: headerH + "px" }});
     header.appendChild(el("div", { class: "plan-gantt-corner", style: { width: leftW + "px" } }));
     for (let i = 0; i < totalDays; i++) {
-      const d = new Date(minS + i * 86400000);
+      const d = new Date(addDays(minS, i));
       const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-      const isToday = Math.abs(d.getTime() - t0) < 86400000;
+      const isToday = i === todayOffset;
       header.appendChild(el("div", {
         class: "plan-gantt-day" + (isWeekend ? " weekend" : "") + (isToday ? " today" : ""),
         style: { width: dayW + "px" }
@@ -122,13 +121,12 @@
     }
     wrap.appendChild(header);
 
-    const todayOffset = daysBetween(minS, t0);
     const todayLine = el("div", { class: "plan-gantt-today-line", style: { left: (leftW + todayOffset * dayW) + "px", top: headerH + "px", height: (tasks.length * rowH) + "px" } });
     wrap.appendChild(todayLine);
 
     tasks.forEach(function (t, idx) {
-      const s = t.start || minS;
-      const e = t.end || (s + 86400000);
+      const s = t.start ?? t0;
+      const e = t.end ?? addDays(s, 1);
       const sOff = clamp(daysBetween(minS, s), 0, totalDays - 1);
       const len = clamp(daysBetween(s, e) + 1, 1, totalDays - sOff);
       const st = STATUSES.find(function (x) { return x.id === t.status; }) || STATUSES[0];
