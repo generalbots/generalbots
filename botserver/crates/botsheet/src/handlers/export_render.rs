@@ -8,7 +8,7 @@
 use crate::auth::SheetError;
 use crate::export::{
     export_to_csv, export_to_html, export_to_json, export_to_markdown, export_to_ods,
-    export_to_pdf_data_with,
+    export_to_pdf_data_with_pages,
 };
 use crate::types::{ExportRequest, Spreadsheet};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -165,10 +165,18 @@ pub fn render_export(
             Ok((content_headers("text/markdown"), md.into_bytes()))
         }
         "pdf" => {
-            let pdf = export_to_pdf_data_with(sheet, false, 1.0, watermark).map_err(internal)?;
+            // #3807 — the downloaded PDF uses the same orientation and scale
+            // the dialog previewed; a preview that says landscape 150% must
+            // produce a landscape 150% file, not the old portrait 100% default.
+            let (landscape, scale) = super::print_scale::layout_from_request(
+                req.orientation.as_deref(),
+                req.scale.as_deref(),
+            )?;
+            let (pdf, _pages) =
+                export_to_pdf_data_with_pages(sheet, landscape, scale, watermark).map_err(internal)?;
             // Stream the bytes: the download UI saves the response body as a
             // file, so returning base64 here produced a corrupt PDF. The print
-            // preview builds its own data URL from `export_to_pdf_data_with`.
+            // preview builds its own data URL from the same renderer.
             Ok((content_headers("application/pdf"), pdf))
         }
         _ => Err((

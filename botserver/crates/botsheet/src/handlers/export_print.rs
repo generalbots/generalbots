@@ -1,13 +1,13 @@
 //! #3718 — hosted print preview for Sheets (split from export_import.rs).
 
 use crate::auth::{resolve_user_id, resolve_user_name, SheetUser};
-use crate::export::export_to_pdf_data_with;
+use crate::export::export_to_pdf_data_with_pages;
 use crate::handlers::admission::{admit, sheet_payload_bytes};
 use crate::state::SheetState;
 use crate::types::ExportRequest;
 use axum::{
     extract::{Extension, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::Html,
     Json,
 };
@@ -15,10 +15,14 @@ use base64::Engine;
 use botcore::WorkClass;
 use std::sync::Arc;
 
-/// Print preview as an HTML modal with the PDF embedded as a data URL: the
-/// export endpoint streams bytes, which htmx cannot render into a modal.
+/// Print preview as an HTML pane with the PDF embedded as a data URL: the
+/// export endpoint streams bytes, which htmx cannot render into a frame.
+///
+/// #3807 — the pane is swapped inside the dialog form, so the chosen
+/// orientation and scale stay in place after the preview (and after a failure).
 pub async fn handle_print_preview(
     State(state): State<Arc<SheetState>>,
+    headers: HeaderMap,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<ExportRequest>,
 ) -> Result<Html<String>, (StatusCode, Json<serde_json::Value>)> {
@@ -63,27 +67,53 @@ pub async fn handle_print_preview(
         "sheet print preview admitted: class={}",
         permit.class().as_str()
     );
-    let landscape = req
-        .orientation
-        .as_deref()
-        .map(|value| value.eq_ignore_ascii_case("landscape") || value == "horizontal")
-        .unwrap_or(false);
     // #3807 — the dialog sends a percentage; the writer takes a fraction.
     // Never forward the percentage itself (10 would become a 200% factor).
-    let scale = crate::handlers::print_scale::from_request(req.scale.as_deref())?;
+    // The download resolves the same layout through `layout_from_request`, so
+    // page size, row/column metrics and page count match the preview.
+    let (landscape, scale) = crate::handlers::print_scale::layout_from_request(
+        req.orientation.as_deref(),
+        req.scale.as_deref(),
+    )?;
     let watermark = crate::handlers::policy::export_watermark(&sheet.id);
-    let pdf = export_to_pdf_data_with(&sheet, landscape, scale, watermark.as_deref()).map_err(|error| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, "botsheet::handlers::export_import", None)})),
-        )
-    })?;
+    let (pdf, pages) =
+        export_to_pdf_data_with_pages(&sheet, landscape, scale, watermark.as_deref()).map_err(
+            |error| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, "botsheet::handlers::export_import", None)})),
+                )
+            },
+        )?;
+    let lang = crate::ui_fragments::Lang::from_headers(&headers);
+    let orientation = crate::ui_fragments::t(
+        lang,
+        if landscape {
+            "form.print.landscape"
+        } else {
+            "form.print.portrait"
+        },
+    );
+    let file = escape_html(&sheet.name);
+    let tabs = sheet.worksheets.len().to_string();
+    let pages_text = pages.to_string();
+    let summary = crate::ui_fragments::tf(
+        lang,
+        "form.print.preview_summary",
+        &[
+            ("file", &file),
+            ("tabs", &tabs),
+            ("pages", &pages_text),
+            ("orientation", &orientation),
+        ],
+    );
     let encoded = base64::engine::general_purpose::STANDARD.encode(&pdf);
     Ok(Html(format!(
-        r##"<div class="ss-modal" id="print-preview-modal" data-classification="{level}" data-artifact="{artifact}" style="position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;display:flex;align-items:center;justify-content:center;"><div style="background:#1e293b;border:1px solid #334155;border-radius:8px;width:92%;max-width:1100px;height:88vh;display:flex;flex-direction:column;"><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #334155;"><h3 style="margin:0;color:#f8fafc;font-size:15px;">Print preview</h3><button onclick="this.closest('.ss-modal').remove()" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">×</button></div>{banner}<iframe title="Print preview" src="data:application/pdf;base64,{encoded}" style="flex:1;width:100%;border:0;border-radius:0 0 8px 8px;"></iframe></div></div>"##,
-        level = metadata.classification.as_str(),
-        artifact = metadata.artifact,
+        r##"<div class="print-preview-result" data-pages="{pages}">{banner}<p id="print-preview-summary" role="status" aria-live="polite" style="margin:8px 0;color:#e2e8f0;font:600 12px/1.4 sans-serif;">{summary}</p><iframe title="{title}" src="data:application/pdf;base64,{encoded}" style="display:block;width:100%;height:60vh;min-height:320px;border:0;border-radius:4px;background:#0f172a;"></iframe></div>"##,
+        pages = pages,
         banner = artifact_banner(&metadata),
+        summary = summary,
+        title = escape_html(&crate::ui_fragments::t(lang, "form.print.title")),
         encoded = encoded,
     )))
 }

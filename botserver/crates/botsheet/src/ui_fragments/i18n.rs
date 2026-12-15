@@ -67,7 +67,7 @@ const EN: &[(&str, &str)] = &[
     ("recent.title", "Recent"),
     ("tabs.add_title", "New worksheet"),
     ("tabs.delete_title", "Delete worksheet"),
-    ("tabs.confirm_delete", "Delete [name]?"),
+    ("tabs.confirm_delete", "Delete [name]? Its cells, notes and formatting are removed permanently, and this cannot be undone. The other worksheets in this spreadsheet stay."),
     ("preview.cells", "[n] cells"),
     ("panel.ranges.title", "Named Ranges"),
     ("panel.ranges.add", "Add Range"),
@@ -151,19 +151,18 @@ const EN: &[(&str, &str)] = &[
     ("form.img.anchor", "Anchor to cell"),
     ("form.img.submit", "Insert Image"),
     ("form.print.title", "Print Preview"),
-    (
-        "form.print.caption.portrait",
-        "The sheet will be rendered in portrait A4.",
-    ),
-    (
-        "form.print.caption.landscape",
-        "The sheet will be rendered in landscape A4.",
-    ),
+    ("form.print.caption.portrait", "The sheet will be rendered in portrait A4."),
+    ("form.print.caption.landscape", "The sheet will be rendered in landscape A4."),
     ("form.print.orientation", "Orientation"),
     ("form.print.portrait", "Portrait"),
     ("form.print.landscape", "Landscape"),
     ("form.print.scale", "Scale (%)"),
-    ("form.print.submit", "Generate PDF"),
+    ("form.print.refresh", "Refresh preview"),
+    ("form.print.download", "Download PDF"),
+    ("form.print.cancel", "Cancel"),
+    ("form.print.preview_hint", "Refresh the preview to see the page count."),
+    ("form.print.preview_summary", "[file] · [tabs] worksheet(s) · [pages] page(s) · [orientation]"),
+    ("form.print.error", "The preview could not be built. Your settings are kept."),
     ("form.chart.type", "Chart type"),
     ("form.chart.bar", "Bar"),
     ("form.chart.line", "Line"),
@@ -220,7 +219,7 @@ const PT: &[(&str, &str)] = &[
     ("recent.title", "Recentes"),
     ("tabs.add_title", "Nova Planilha"),
     ("tabs.delete_title", "Excluir planilha"),
-    ("tabs.confirm_delete", "Excluir [name]?"),
+    ("tabs.confirm_delete", "Excluir [name]? As células, os comentários e a formatação são removidos permanentemente e isso não pode ser desfeito. As demais abas desta planilha permanecem."),
     ("preview.cells", "[n] células"),
     ("panel.ranges.title", "Ranges Nomeados"),
     ("panel.ranges.add", "Adicionar Range"),
@@ -304,19 +303,18 @@ const PT: &[(&str, &str)] = &[
     ("form.img.anchor", "Ancorar na célula"),
     ("form.img.submit", "Inserir Imagem"),
     ("form.print.title", "Pré-visualização de Impressão"),
-    (
-        "form.print.caption.portrait",
-        "A planilha será renderizada em A4 no formato retrato.",
-    ),
-    (
-        "form.print.caption.landscape",
-        "A planilha será renderizada em A4 no formato paisagem.",
-    ),
+    ("form.print.caption.portrait", "A planilha será renderizada em A4 no formato retrato."),
+    ("form.print.caption.landscape", "A planilha será renderizada em A4 no formato paisagem."),
     ("form.print.orientation", "Orientação"),
     ("form.print.portrait", "Retrato"),
     ("form.print.landscape", "Paisagem"),
     ("form.print.scale", "Escala (%)"),
-    ("form.print.submit", "Gerar PDF"),
+    ("form.print.refresh", "Atualizar prévia"),
+    ("form.print.download", "Baixar PDF"),
+    ("form.print.cancel", "Cancelar"),
+    ("form.print.preview_hint", "Atualize a prévia para ver a contagem de páginas."),
+    ("form.print.preview_summary", "[file] · [tabs] planilha(s) · [pages] página(s) · [orientation]"),
+    ("form.print.error", "Não foi possível gerar a prévia. Suas configurações foram mantidas."),
     ("form.chart.type", "Tipo de gráfico"),
     ("form.chart.bar", "Barras"),
     ("form.chart.line", "Linhas"),
@@ -425,10 +423,9 @@ mod tests {
             tf(Lang::En, "metadata.sheets_count", &[("n", "3")]),
             "3 sheet(s)"
         );
-        assert_eq!(
-            tf(Lang::Pt, "tabs.confirm_delete", &[("name", "Sheet1")]),
-            "Excluir Sheet1?"
-        );
+        let confirm = tf(Lang::Pt, "tabs.confirm_delete", &[("name", "Sheet1")]);
+        assert!(confirm.starts_with("Excluir Sheet1?"));
+        assert!(confirm.contains("As demais abas desta planilha permanecem."));
     }
 
     #[test]

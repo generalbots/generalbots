@@ -3,7 +3,7 @@ use axum::extract::Query;
 use axum::http::HeaderMap;
 use axum::{response::Html, Json};
 use botuifragments::ui_fragments::{
-    modal_body, modal_shell, modal_shell_width, modal_shell_with_content_style,
+    modal_body, modal_shell, modal_shell_with_content_style,
 };
 use std::collections::HashMap;
 
@@ -232,11 +232,12 @@ pub async fn handle_print_preview_modal(
         ),
         "",
     );
-    Html(modal_shell_width(
+    Html(modal_shell_with_content_style(
         "ss",
         "print-preview-modal",
         &t(lang, "modal.print_preview"),
-        640,
+        960,
+        "max-height:88vh;overflow-y:auto;",
         &body,
     ))
 }

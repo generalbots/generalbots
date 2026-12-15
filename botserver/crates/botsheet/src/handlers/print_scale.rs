@@ -28,11 +28,35 @@ pub(crate) fn from_percent(percent: f32) -> Option<f32> {
     Some(percent / 100.0)
 }
 
+/// Whether the dialog orientation names landscape.
+///
+/// The writer defaults to portrait, so anything that is not an explicit
+/// landscape/horizontal token keeps the portrait page.
+pub(super) fn landscape_from_request(raw: Option<&str>) -> bool {
+    raw.map(|value| {
+        value.trim().eq_ignore_ascii_case("landscape")
+            || value.trim().eq_ignore_ascii_case("horizontal")
+    })
+    .unwrap_or(false)
+}
+
+/// Resolves the dialog layout once, for both the preview and the download.
+///
+/// The preview and the file the user downloads must agree on page size,
+/// row/column metrics and page count: this is the single place where the
+/// request's orientation and percentage become the writer's options.
+pub(crate) fn layout_from_request(
+    orientation: Option<&str>,
+    scale: Option<&str>,
+) -> Result<(bool, f32), (StatusCode, Json<serde_json::Value>)> {
+    Ok((landscape_from_request(orientation), from_request(scale)?))
+}
+
 /// Resolves the request's `scale` field.
 ///
-/// The field is the dialog percentage (`10`, `50`, `100`, `200`, optionally
-/// suffixed with `%`). A fractional value below `1.0` is the legacy writer
-/// factor and is passed through unchanged. Missing/blank keeps 100%.
+/// The field is the dialog percentage (`10`, `11`, `49`, `50`, `100`, `200`,
+/// optionally suffixed with `%`). A fractional value below `1.0` is the legacy
+/// writer factor and is passed through unchanged. Missing/blank keeps 100%.
 pub(super) fn from_request(
     raw: Option<&str>,
 ) -> Result<f32, (StatusCode, Json<serde_json::Value>)> {

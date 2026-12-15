@@ -275,29 +275,43 @@ pub async fn handle_print_preview_form(
     // claiming landscape while the PDF renders portrait.
     let portrait_caption = html_escape(&t(lang, "form.print.caption.portrait"));
     let landscape_caption = html_escape(&t(lang, "form.print.caption.landscape"));
+    let preview_hint = html_escape(&t(lang, "form.print.preview_hint"));
+    let error_note = html_escape(&t(lang, "form.print.error"));
     Html(format!(
-        r##"<form class="ss-form" id="print-form" hx-post="/api/sheet/print-preview" hx-vals='{{"id":"{id}","format":"pdf"}}' hx-target="#print-preview-modal" hx-swap="outerHTML" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
-<div class="print-preview-frame" style="background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;padding:24px;min-height:300px;">
-<h3 style="color:var(--sheet-fg, #f8fafc);margin-top:0;">{title}</h3>
-<p id="print-orientation-caption" role="status" aria-live="polite" style="color:var(--sheet-muted, #94a3b8);">{portrait_caption}</p>
+        r##"<form class="ss-form" id="print-form" hx-post="/api/sheet/print-preview" hx-vals='{{"format":"pdf"}}' hx-target="#print-preview-result" hx-swap="innerHTML" hx-on::response-error="var s=document.getElementById('print-preview-status');if(s){{s.textContent=this.getAttribute('data-print-error');}}" data-print-error="{error_note}" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+<input type="hidden" name="id" value="{id}" />
+<div class="sheet-print-layout" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(13rem,18rem);gap:1rem;align-items:start;">
+<div id="print-preview-result" class="print-preview-frame" aria-label="{title}" style="background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;padding:16px;min-height:300px;overflow:auto;">
+<p style="color:var(--sheet-muted, #94a3b8);margin:0;">{preview_hint}</p>
 </div>
+<div style="display:flex;flex-direction:column;gap:12px;">
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{orientation}
 <select name="orientation" data-caption-portrait="{portrait_caption}" data-caption-landscape="{landscape_caption}" onchange="var caption=document.getElementById('print-orientation-caption');if(caption){{caption.textContent=this.value==='landscape'?this.getAttribute('data-caption-landscape'):this.getAttribute('data-caption-portrait');}}" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;">
 <option value="portrait" selected>{portrait}</option>
 <option value="landscape">{landscape}</option>
 </select>
 </label>
+<p id="print-orientation-caption" role="status" aria-live="polite" style="color:var(--sheet-muted, #94a3b8);margin:0;font-size:13px;">{portrait_caption}</p>
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{scale}
 <input type="number" name="scale" value="100" min="10" max="200" step="1" required style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
 </label>
-<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{submit}</button>
+<button type="submit" style="background:var(--id-accent, #3b82f6);color:var(--id-on-accent, #fff);border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{refresh}</button>
+<button type="button" data-print-download style="background:var(--id-accent, #3b82f6);color:var(--id-on-accent, #fff);border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{download}</button>
+<button type="button" data-print-cancel onclick="this.closest('.ss-modal').remove()" style="background:none;border:1px solid var(--sheet-border, #334155);color:var(--sheet-fg, #f8fafc);padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{cancel}</button>
+<p id="print-preview-status" role="status" aria-live="polite" style="color:var(--id-danger, #f87171);margin:0;font-size:13px;"></p>
+</div>
+</div>
 </form>"##,
-        title = t(lang, "form.print.title"),
+        title = html_escape(&t(lang, "form.print.title")),
         orientation = t(lang, "form.print.orientation"),
         portrait = t(lang, "form.print.portrait"),
         landscape = t(lang, "form.print.landscape"),
         scale = t(lang, "form.print.scale"),
-        submit = t(lang, "form.print.submit"),
+        refresh = t(lang, "form.print.refresh"),
+        download = t(lang, "form.print.download"),
+        cancel = t(lang, "form.print.cancel"),
+        preview_hint = preview_hint,
+        error_note = error_note,
         id = html_escape(&sheet_id)
     ))
 }
