@@ -81,6 +81,7 @@ function makeRange(common, startContainer, endContainer, text, collapsed) {
 }
 
 function boot(options) {
+  const opts = options || {};
   const document = createDocument();
   const host = document.createElement("div");
   host.id = "docs-shell";
@@ -106,10 +107,22 @@ function boot(options) {
   paragraph.appendChild(strong);
   article.appendChild(paragraph);
 
+  /* `duplicate` builds a second paragraph with the identical words, so the
+   * caller must rely on the live range and never on the excerpt alone. */
   const paragraph2 = document.createElement("p");
-  const second = document.createTextNode("Beta 7");
+  const second = document.createTextNode(opts.duplicate ? "Alfa " : "Beta 7");
   paragraph2.appendChild(second);
+  let target = emphasis;
+  let targetEnd = emphasis;
+  if (opts.duplicate) {
+    const strong2 = document.createElement("strong");
+    target = document.createTextNode("42");
+    targetEnd = target;
+    strong2.appendChild(target);
+    paragraph2.appendChild(strong2);
+  }
   article.appendChild(paragraph2);
+  const articleBefore = article.innerHTML;
 
   const button = document.createElement("button");
   button.id = "docsImproveBtn";
@@ -125,21 +138,22 @@ function boot(options) {
   chatBody.appendChild(input);
   document.body.appendChild(chatBody);
 
-  const range = makeRange(
-    options.crossParagraph ? article : paragraph,
-    emphasis,
-    options.crossParagraph ? second : emphasis,
-    options.selectionText || "",
-    options.collapsed
+  let range = makeRange(
+    opts.crossParagraph ? article : opts.outside ? document.body : opts.duplicate ? paragraph2 : paragraph,
+    opts.crossParagraph ? emphasis : opts.outside ? emphasis : target,
+    opts.crossParagraph ? second : opts.outside ? emphasis : targetEnd,
+    opts.selectionText || "",
+    opts.collapsed
   );
   const selection = {
-    rangeCount: options.empty ? 0 : 1,
+    rangeCount: opts.empty ? 0 : 1,
     getRangeAt() { return range; },
     removeAllRanges() { this.rangeCount = 0; },
     addRange() { this.rangeCount = 1; }
   };
 
   const focusCalls = [];
+  const deepLinks = [];
   const timers = [];
   const sandbox = {
     console,
@@ -148,7 +162,7 @@ function boot(options) {
     gbT: translations,
     getSelection: () => selection,
     getActiveArticle: () => article,
-    docsIsReadOnly: () => false,
+    docsIsReadOnly: () => opts.readOnly === true,
     setTimeout(fn) { timers.push(fn); return timers.length; },
     clearTimeout() {},
     GBToasts: { show() {} },
@@ -158,7 +172,7 @@ function boot(options) {
       openWindows: [{ id: "chat" }],
       focus(id) { focusCalls.push(id); },
       toggleMinimize() {},
-      openDeepLink() {}
+      openDeepLink(id) { deepLinks.push(id); }
     }
   };
   sandbox.window = sandbox;
@@ -172,23 +186,34 @@ function boot(options) {
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(readSuite("js/entity-chat.js"), sandbox, { filename: "entity-chat.js" });
+  if (!opts.noChat) {
+    vm.runInContext(readSuite("js/entity-chat.js"), sandbox, { filename: "entity-chat.js" });
+  }
   vm.runInContext(readSuite("docs/modules/93_style_nav.js"), sandbox, { filename: "93_style_nav.js" });
 
   const openCalls = [];
   const openResults = [];
-  const realOpen = sandbox.GBEntityChat.open;
-  sandbox.GBEntityChat.open = function (record) {
-    openCalls.push(record);
-    const result = realOpen.call(this, record);
-    openResults.push(result);
-    return result;
-  };
+  if (sandbox.GBEntityChat) {
+    const realOpen = sandbox.GBEntityChat.open;
+    sandbox.GBEntityChat.open = function (record) {
+      openCalls.push(record);
+      const result = realOpen.call(this, record);
+      openResults.push(result);
+      return result;
+    };
+  }
 
   button.click();
 
-  return { document, article, input, button, paragraph, paragraph2, second, emphasis,
-    focusCalls, openCalls, openResults, dispatched };
+  /* Swap the live range between activations: a stale cached selection must
+   * never be reused after the reader chooses different words. */
+  function setSelection(nextText) {
+    range = makeRange(paragraph2, second, second, nextText);
+    selection.rangeCount = 1;
+  }
+
+  return { document, article, articleBefore, input, button, paragraph, paragraph2, second, emphasis,
+    focusCalls, deepLinks, openCalls, openResults, dispatched, setSelection };
 }
 
 function previewLabel(document) {
@@ -227,6 +252,10 @@ test("a valid selection across inline formatting opens Chat with a scoped draft"
     "nothing may be sent from the handoff");
   check(run.document.querySelector("#messages") === null, "nothing may be rendered as a sent message");
   check(previewLabel(run.document) === "", "a valid selection must not show the empty-selection message");
+  check(run.article.innerHTML === run.articleBefore,
+    "the handoff must not touch the document body: " + run.article.innerHTML);
+  check(run.deepLinks.length === 0, "an existing Chat window must be reused, not deep-linked again");
+  check(run.input.value.indexOf("@") === -1, "the docs draft must not embed a fake @app mention");
 });
 
 test("an empty selection shows the explicit message and never opens Chat", () => {
@@ -237,6 +266,8 @@ test("an empty selection shows the explicit message and never opens Chat", () =>
     "the inline status must explain the missing selection: " + previewLabel(run.document));
   const bar = run.document.getElementById("docs-style-preview-bar");
   check(bar && bar.hidden === false, "the status bar must be visible");
+  check(bar.getAttribute("role") === "status" && bar.getAttribute("aria-live") === "polite",
+    "the message must be announced to screen readers");
   check(bar.querySelector(".docs-style-preview-actions").hidden === true,
     "the apply/cancel actions must stay hidden while prompting");
   check(run.input.value === "", "the composer must stay untouched");
@@ -267,6 +298,90 @@ test("a collapsed caret is rejected even when it sits inside a paragraph", () =>
   check(run.focusCalls.length === 0, "Chat must not take focus for a caret");
   check(previewLabel(run.document) === "Select a passage you want to improve first.",
     "the inline status must ask for a selection: " + previewLabel(run.document));
+  check(run.input.value === "", "the composer must stay untouched");
+});
+
+test("a read-only document explains itself and never opens Chat", () => {
+  const run = boot({ selectionText: "Alfa 42", readOnly: true });
+  check(run.openCalls.length === 0, "a read-only document must not produce a draft");
+  check(run.focusCalls.length === 0, "Chat must not take focus for a read-only document");
+  check(previewLabel(run.document) === "This document is read-only.",
+    "the inline status must name the read-only document: " + previewLabel(run.document));
+  check(run.input.value === "", "the composer must stay untouched");
+  check(run.article.innerHTML === run.articleBefore, "the document must not change");
+});
+
+test("a selection outside the document is rejected with the selection message", () => {
+  const run = boot({ selectionText: "Alfa 42", outside: true });
+  check(run.openCalls.length === 0, "only a range inside the article may be reviewed");
+  check(run.focusCalls.length === 0, "Chat must not take focus for an outside range");
+  check(previewLabel(run.document) === "Select a passage you want to improve first.",
+    "the inline status must ask for a selection inside the document: " + previewLabel(run.document));
+  check(run.input.value === "", "the composer must stay untouched");
+});
+
+test("the second of two identical paragraphs is the one handed to Chat", () => {
+  const run = boot({ selectionText: "Alfa 42", duplicate: true });
+  check(run.openCalls.length === 1, "one activation must produce one draft");
+  check(run.openResults[0] === true, "the live range must be accepted, not the words alone");
+  const call = run.openCalls[0];
+  check(call.context === "Document d1 · revision 7 · 7 characters: Alfa 42",
+    "the draft must describe the reviewed range: " + call.context);
+  check(run.article.innerHTML === run.articleBefore, "both paragraphs must stay untouched");
+  check(run.paragraph.textContent === "Alfa 42" &&
+    run.paragraph2.textContent === "Alfa 42",
+    "the duplicate paragraph must keep its own text");
+});
+
+test("clicking twice stages the same draft once and keeps the person's input", () => {
+  const run = boot({ selectionText: "Alfa 42" });
+  run.button.click();
+  check(run.openCalls.length === 2, "each activation re-checks the selection");
+  check(run.openResults.every((result) => result === true), "both activations must succeed");
+  const question = "Improve the selected passage. Keep its meaning and preserve the surrounding formatting.";
+  const occurrences = run.input.value.split(question).length - 1;
+  check(occurrences === 1, "the reviewed draft must not be duplicated: " + occurrences);
+  check(run.dispatched.filter((type) => type === "input").length === 1,
+    "a duplicate activation must not re-emit input: " + run.dispatched.join(","));
+  check(run.document.activeElement === run.input, "the composer caret must still be ready");
+});
+
+test("a changed selection is re-read on the next activation instead of a cached range", () => {
+  const run = boot({ selectionText: "Alfa 42" });
+  run.setSelection("Beta 7");
+  run.button.click();
+  check(run.openCalls.length === 2, "the second activation must reach Chat");
+  const second = run.openCalls[1];
+  check(second.context.indexOf("Beta 7") !== -1,
+    "the new range must be described, not the old one: " + second.context);
+  check(second.context.indexOf("6 characters: Beta 7") !== -1,
+    "the character count must follow the live range: " + second.context);
+  check(run.input.value.indexOf("Alfa 42") !== -1,
+    "the first draft must stay in the composer");
+  check(run.input.value.indexOf("Beta 7") !== -1,
+    "the new draft must be added, never sent");
+});
+
+test("a long passage is excerpted and counted without entering the question", () => {
+  const passage = "Alfa ".repeat(40).trim();
+  const run = boot({ selectionText: passage });
+  check(run.openCalls.length === 1, "a long passage is still a valid selection");
+  const call = run.openCalls[0];
+  check(call.context.indexOf(String(passage.length) + " characters: ") !== -1,
+    "the scoped context must count the passage: " + call.context);
+  check(call.context.endsWith("\u2026"), "the excerpt must be marked as shortened: " + call.context);
+  check(call.context.length <= 240, "the context must fit Chat's limit: " + call.context.length);
+  check(call.question ===
+    "Improve the selected passage. Keep its meaning and preserve the surrounding formatting.",
+    "the passage must not be appended to the instruction: " + call.question);
+});
+
+test("an unavailable assistant panel explains itself and never opens Chat", () => {
+  const run = boot({ selectionText: "Alfa 42", noChat: true });
+  check(run.openCalls.length === 0, "there is no panel to open");
+  check(run.focusCalls.length === 0, "Chat must not take focus when the panel is missing");
+  check(previewLabel(run.document) === "The assistant panel is unavailable.",
+    "the inline status must name the missing panel: " + previewLabel(run.document));
   check(run.input.value === "", "the composer must stay untouched");
 });
 
