@@ -256,6 +256,12 @@ function initCollab() {
 
   var opts = {
     app: "docs",
+    // #4128 — the collaboration retry notice belongs to this editor's own
+    // window body, so it leaves the desktop when the Docs window closes.
+    host: function () {
+      var article = document.querySelector("article[contenteditable]");
+      return article && article.closest ? article.closest(".window-body-glass, .window-body") : null;
+    },
     collaboratorsEl: document.getElementById("collaborators"),
     typingEl: typingEl,
     onConnect: function () {
@@ -307,6 +313,20 @@ function initCollab() {
       }
     }
   };
+
+  // #4128 — closing this Docs window retires its notice and its pending
+  // retry; a stale copy is never appended over Files. Reopening reconnects
+  // through the existing MutationObserver with a fresh document id.
+  if (document.addEventListener) {
+    document.addEventListener("gb-window-close", function (event) {
+      var id = event && event.detail && event.detail.id;
+      if (!id || (id !== "docs" && id.indexOf("docs-") !== 0)) return;
+      currentDocId = "";
+      if (!gb.opts || gb.opts.app !== "docs") return;
+      if (typeof gb.dispose === "function") gb.dispose();
+      else gb.disconnect();
+    });
+  }
 
   function sync() {
     var id = renderedDocId();

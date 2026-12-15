@@ -107,12 +107,14 @@ h.staticTest("#2926 one localized aria-live status region with a manual retry co
   var src = h.readRepo(COLLAB);
   var status = between(src, "GBCollab.prototype._showUnavailable = function () {",
     "GBCollab.prototype._clearUnavailable = function () {");
-  spanHas(status, "if (!document.body) return;", "safe before the body exists");
-  spanHas(status, "let node = document.getElementById(STATUS_ID);", "the existing region is reused");
-  spanHas(status, "if (!node) {", "creation is guarded by absence");
+  spanHas(status, "if (this.disposed) return;", "a disposed instance never rebuilds the notice");
+  spanHas(status, "var host = typeof this.host === \"function\" ? this.host() : this.host; if (!host && !this.host) host = document.body;",
+    "the notice resolves the instance host, falling back to the page body only when none was configured");
+  spanHas(status, "let node = this.statusNode || document.getElementById(STATUS_ID);", "the existing region is reused");
+  spanHas(status, "if (!node) node = el(", "creation is guarded by absence");
   spanHas(status, 'id: STATUS_ID, class: "gb-collab-status"', "the single region has a stable id");
   spanHas(status, 'role: "status", "aria-live": "polite"', "the region is announced politely");
-  spanHas(status, "document.body.appendChild(node);", "the region is appended only inside the guard");
+  spanHas(status, "if (node.parentNode !== host) host.appendChild(node);", "the region is appended only to its owning host");
   spanHas(status, 'node.innerHTML = "";', "the status is rebuilt, never stacked");
   spanHas(status, 'T("collab-unavailable", "Collaboration unavailable")',
     "status text uses the localized key with an English fallback");
@@ -120,21 +122,23 @@ h.staticTest("#2926 one localized aria-live status region with a manual retry co
     "retry label uses the localized key with an English fallback");
   spanHas(status, "this.retry();", "the retry control is wired to the manual hook");
   ordered(status, [
-    "let node = document.getElementById(STATUS_ID);",
-    "if (!node) {",
+    "if (this.disposed) return;",
+    "let node = this.statusNode || document.getElementById(STATUS_ID);",
+    "if (!node) node = el(",
     'role: "status", "aria-live": "polite"',
+    "if (node.parentNode !== host) host.appendChild(node);",
     'node.innerHTML = "";',
     'T("collab-unavailable"',
     'T("collab-retry"'
-  ], "look up, create once, announce, rebuild, localize");
+  ], "disposed guard, look up, create once, announce, append to host, rebuild, localize");
 
   var clear = between(src, "GBCollab.prototype._clearUnavailable = function () {",
     "GBCollab.prototype.retry = function () {");
   spanHas(clear, "document.getElementById(STATUS_ID)", "clear targets the same single region");
   h.assertEqual(countIn(src, "document.getElementById(STATUS_ID)"), 2,
     "exactly two lookups: show and clear");
-  h.assertEqual(countIn(src, "document.body.appendChild(node)"), 1,
-    "the status is appended exactly once");
+  h.assertEqual(countIn(src, "host.appendChild(node)"), 1,
+    "the status is appended exactly once, to its host");
   contains(src, "function T(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }",
     "user-facing text goes through window.gbT");
   absent(src, "auto-", "no machine-generated i18n key was invented");

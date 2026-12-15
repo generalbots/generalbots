@@ -100,6 +100,7 @@
     this.reconnectTimer = null;
     this.heartbeatTimer = null;
     this.typingTimer = null;
+    this.host = this.opts.host || null; this.statusNode = null; this.disposed = false;
     this.reconnectAttempts = 0;
     this.terminal = false;
     this._manualClose = false;
@@ -179,7 +180,7 @@
     let ws;
     try { ws = new WebSocket(wsUrl); }
     catch (e) { console.warn("[GBCollab] WebSocket ctor failed", e); this._scheduleReconnect(); return; }
-    this.ws = ws;
+    this.ws = ws; const generation = (this._wsGeneration = (this._wsGeneration || 0) + 1);
 
     ws.addEventListener("open", function () {
       this.connected = true;
@@ -200,6 +201,7 @@
     }.bind(this));
 
     ws.addEventListener("close", function (ev) {
+      if (generation !== this._wsGeneration) return;
       this.connected = false;
       this._stopHeartbeat();
       this.callbacks.onDisconnect();
@@ -222,13 +224,13 @@
   };
 
   GBCollab.prototype._showUnavailable = function () {
-    if (!document.body) return;
-    let node = document.getElementById(STATUS_ID);
-    if (!node) {
-      node = el("div", { id: STATUS_ID, class: "gb-collab-status", role: "status", "aria-live": "polite", style: { position: "fixed", right: "12px", bottom: "12px", zIndex: "9999", display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", borderRadius: "8px", background: "#7f1d1d", color: "#f8fafc", font: "13px sans-serif", boxShadow: "0 4px 16px rgba(0,0,0,.4)" } });
-      document.body.appendChild(node);
-    }
-    node.innerHTML = "";
+    if (this.disposed) return;
+    var host = typeof this.host === "function" ? this.host() : this.host; if (!host && !this.host) host = document.body;
+    if (!host || !host.isConnected) return;
+    let node = this.statusNode || document.getElementById(STATUS_ID);
+    if (!node) node = el("div", { id: STATUS_ID, class: "gb-collab-status", role: "status", "aria-live": "polite", style: { position: host === document.body ? "fixed" : "absolute", right: "12px", bottom: "12px", zIndex: "9999", display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", borderRadius: "8px", background: "#7f1d1d", color: "#f8fafc", font: "13px sans-serif", boxShadow: "0 4px 16px rgba(0,0,0,.4)" } });
+    if (node.parentNode !== host) host.appendChild(node);
+    this.statusNode = node; node.innerHTML = "";
     node.appendChild(el("span", { class: "gb-collab-status-text" },
       T("collab-unavailable", "Collaboration unavailable")));
     node.appendChild(el("button", { type: "button", class: "gb-collab-retry",
@@ -236,8 +238,7 @@
   };
 
   GBCollab.prototype._clearUnavailable = function () {
-    const node = document.getElementById(STATUS_ID);
-    if (node && node.parentNode) node.parentNode.removeChild(node);
+    const node = this.statusNode || document.getElementById(STATUS_ID); if (node && node.parentNode) node.parentNode.removeChild(node); this.statusNode = null;
   };
 
   GBCollab.prototype.retry = function () {
@@ -249,7 +250,7 @@
   };
 
   GBCollab.prototype._scheduleReconnect = function (ev) {
-    if (this.reconnectTimer || this.terminal) return;
+    if (this.disposed || this.reconnectTimer || this.terminal) return;
     if (this._isTerminalClose(ev) || this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
       this.terminal = true;
       this._showUnavailable();
@@ -424,7 +425,17 @@
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     this._manualClose = true; this.terminal = false;
     this._stopHeartbeat();
+    this._clearUnavailable();
     if (this.ws) { try { this.ws.close(); } catch (_) { window.gbLogError ? gbLogError(_, "disconnect") : console.error("disconnect", _); } this.ws = null; }
+  };
+
+  // #4128 — window teardown: retire the notice and every pending retry.
+  GBCollab.prototype.dispose = function () {
+    this.disposed = true; this._manualClose = true; this.terminal = false;
+    if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; } if (this.typingTimer) { clearTimeout(this.typingTimer); this.typingTimer = null; }
+    this._stopHeartbeat(); this.connected = false;
+    if (this.ws) { try { this.ws.close(); } catch (_) { window.gbLogError ? gbLogError(_, "dispose") : console.error("dispose", _); } this.ws = null; }
+    this._clearUnavailable(); this.host = null;
   };
 
   GBCollab.prototype.getUser = function () { return this.user; };
