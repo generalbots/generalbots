@@ -106,7 +106,7 @@ fn an_x_user_id_header_alone_is_not_an_identity() {
     let headers = headers_with("x-user-id", "00000000-0000-0000-0000-00000000002a");
     assert_eq!(
         extract_user_with_secret(&headers, SECRET),
-        Err("Missing Authorization header".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 }
 
@@ -115,7 +115,7 @@ fn an_invalid_x_user_id_header_is_ignored() {
     let headers = headers_with("x-user-id", "not-a-uuid");
     assert_eq!(
         extract_user_with_secret(&headers, SECRET),
-        Err("Missing Authorization header".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 }
 
@@ -123,7 +123,7 @@ fn an_invalid_x_user_id_header_is_ignored() {
 fn a_missing_or_non_bearer_authorization_header_is_rejected() {
     assert_eq!(
         extract_user_with_secret(&HeaderMap::new(), SECRET),
-        Err("Missing Authorization header".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 
     let headers = headers_with("authorization", "Basic dXNlcjpwYXNz");

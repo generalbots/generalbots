@@ -116,8 +116,8 @@ fn normalize(mut map: Map<String, Value>) -> Value {
         map.entry("src".to_string()).or_insert(url);
     }
     let numeric: Vec<(String, Value)> = map
-        .keys()
-        .filter_map(|key| coerce_number(key).map(|number| (key.clone(), number)))
+        .iter()
+        .filter_map(|(key, value)| coerce_number(key, value).map(|number| (key.clone(), number)))
         .collect();
     for (key, value) in numeric {
         map.insert(key, value);

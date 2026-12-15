@@ -18,6 +18,7 @@ use botsecurity_core::artifact_classification::ArtifactKind;
 
 #[path = "export_artifact.rs"]
 mod export_artifact;
+#[path = "export_active_content.rs"]
 mod export_active_content;
 use export_artifact::{
     export_classification, insert_headers as insert_classification_headers,
