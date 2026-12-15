@@ -144,14 +144,18 @@ asyncTest("[RUNTIME] #3712 a deck switch mid-generation keeps the target deck an
   });
 });
 
-asyncTest("[RUNTIME] #3712 a failed insert blocks success and retry writes only the failed slide", function () {
+asyncTest("[RUNTIME] #3712 a failed item 37 blocks success and retry writes only that slide", function () {
   env.reset();
   env.win.__SLIDES_PRESENTATION_ID = "deck-A";
+  var generated = [];
+  for (var i = 0; i < 100; i += 1) {
+    generated.push({ title: "Heading " + (i + 1), body: "Body " + (i + 1) });
+  }
   var inserts = 0;
   env.setFetchHandler(function (url) {
     if (url === "/api/slides/slide/add") {
       inserts += 1;
-      if (inserts === 2) return Promise.resolve(failedResponse(500));
+      if (inserts === 37) return Promise.resolve(failedResponse(500));
     }
     return Promise.resolve(okResponse());
   });
@@ -159,16 +163,17 @@ asyncTest("[RUNTIME] #3712 a failed insert blocks success and retry writes only 
     id: "batch-failed-insert",
     file: "deck-A",
     ops: [
-      { op: "fill", field: "slides", value: ["First", "Second", "Third"] },
+      { op: "fill", field: "slides", value: generated },
       { op: "finalize" },
     ],
   });
   return applied.then(flush).then(function () {
     var bodies = slideCalls().map(bodyOf);
-    assert(bodies.length === 3, "the adapter did not attempt every generated slide");
-    bodies.forEach(function (body) {
+    assert(bodies.length === 100, "the adapter did not attempt every generated slide");
+    bodies.forEach(function (body, index) {
       assert(body.presentation_id === "deck-A", "a failed run changed the target deck");
-      assert(body.title && body.body, "a generated slide reached the wire without text");
+      assert(body.title === "Heading " + (index + 1), "a generated heading was dropped at " + (index + 1));
+      assert(body.body === "Body " + (index + 1), "a generated body was dropped at " + (index + 1));
     });
     assert(toasts("success").length === 0, "a failed insert still announced completion");
     assert(toasts("error").length === 1, "the failed insert was not reported");
@@ -182,9 +187,11 @@ asyncTest("[RUNTIME] #3712 a failed insert blocks success and retry writes only 
     return flush();
   }).then(function () {
     var bodies = slideCalls().map(bodyOf);
-    assert(bodies.length === 4, "retry must write only the uncommitted slide once");
-    assert(bodies[3].title === "Second", "retry wrote a different slide than the failed one");
-    assert(bodies[3].presentation_id === "deck-A", "retry lost the target deck");
+    assert(bodies.length === 101, "retry must write only the uncommitted slide once");
+    assert(bodies[100].title === "Heading 37", "retry wrote a different slide than the failed one");
+    assert(bodies[100].body === "Body 37", "retry lost the failed slide body");
+    assert(bodies[100].presentation_id === "deck-A", "retry lost the target deck");
+    assert(env.refreshCalls.length === 2, "the recovered slide did not repaint the open deck once");
     assert(toasts("success").length === 1, "the recovered batch did not report success");
     assert(toasts("success")[0].kind === "success", "the recovery report is not a success");
     assert(toasts("error").length === 1, "the old failure was reported twice");

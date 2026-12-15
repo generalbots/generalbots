@@ -285,6 +285,9 @@
     var items = ctx.failedItems.slice();
     ctx.failedItems = [];
     ctx.lastError = null;
+    // A recovery commits slides after the first finalize already refreshed the
+    // partial deck, so let the retry's finalize repaint once more.
+    ctx.refreshed = false;
     var chain = Promise.resolve();
     items.forEach(function (item) {
       chain = chain.then(function () {
