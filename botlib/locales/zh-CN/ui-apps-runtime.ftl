@@ -854,6 +854,7 @@ hr-review-reason-required = 保存前请填写原因。
 hr-review-vacancy-required = 请选择职位以推进此候选人。
 hr-review-saved = 审核已保存。
 hr-review-failed = 无法保存审核。
+hr-review-cycle-invalid = 请输入名称和有效的日期范围。
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = 编辑模板

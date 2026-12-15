@@ -854,6 +854,7 @@ hr-review-reason-required = 保存する前に理由を入力してください�
 hr-review-vacancy-required = この候補者を進める求人を選択してください。
 hr-review-saved = レビューを保存しました。
 hr-review-failed = レビューを保存できませんでした。
+hr-review-cycle-invalid = 名前と有効な日付範囲を入力してください。
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = テンプレートを編集

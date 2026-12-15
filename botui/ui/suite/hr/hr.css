@@ -323,6 +323,12 @@ display: flex;
 flex-direction: column;
 gap: 12px;
 }
+#hrReviewCycleForm { margin-block-end: var(--id-space-3); }
+#hrReviewCycleForm .form-group { display: block; }
+#hrReviewCycleForm .form-group span { display: block; margin-block-end: var(--id-space-1); }
+#hrReviewCycleForm input { box-sizing: border-box; min-block-size: 44px; }
+#hrReviewCycleForm button { min-block-size: 44px; }
+#hrReviewCycleForm [role="status"]:empty { display: none; }
 .review-card {
 background: var(--bg-card);
 border: 1px solid var(--border);

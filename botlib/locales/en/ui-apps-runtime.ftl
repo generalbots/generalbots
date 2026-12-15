@@ -1070,6 +1070,7 @@ hr-review-reason-required = Add a reason before saving.
 hr-review-vacancy-required = Choose a vacancy to advance this candidate.
 hr-review-saved = Review saved.
 hr-review-failed = Could not save the review.
+hr-review-cycle-invalid = Enter a name and a valid date range.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Edit Template

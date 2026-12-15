@@ -854,6 +854,7 @@ hr-review-reason-required = Ajoutez un motif avant d'enregistrer.
 hr-review-vacancy-required = Choisissez un poste pour faire avancer ce candidat.
 hr-review-saved = Révision enregistrée.
 hr-review-failed = Impossible d'enregistrer la révision.
+hr-review-cycle-invalid = Saisissez un nom et une période valide.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Modifier le modèle

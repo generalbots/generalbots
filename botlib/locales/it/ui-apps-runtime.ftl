@@ -1070,6 +1070,7 @@ hr-review-reason-required = Aggiungi un motivo prima di salvare.
 hr-review-vacancy-required = Scegli una posizione per avanzare questo candidato.
 hr-review-saved = Revisione salvata.
 hr-review-failed = Impossibile salvare la revisione.
+hr-review-cycle-invalid = Inserisci un nome e un intervallo di date valido.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Modifica modello

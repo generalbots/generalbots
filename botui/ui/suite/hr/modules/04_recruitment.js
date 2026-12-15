@@ -110,17 +110,77 @@ async function runPayroll() {
   } catch (e) { console.error('Run payroll failed', e); showFeedback('Payroll run failed', 'error'); }
 }
 
-function startReview() {
-  const suggested = 'Q' + (new Date().getMonth() + 1) + ' ' + new Date().getFullYear() + ' review';
-  GBModal.prompt('Review cycle name:', suggested, async function (name) {
-    if (!name) return;
-    try {
-      await fetchApi('/review-cycles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-      await loadPerformance();
+const boundCycleForms = new WeakSet();
+
+function startReview(event) {
+  const trigger = event.currentTarget;
+  const form = trigger.closest('.tab-panel')?.querySelector('#hrReviewCycleForm');
+  if (!form) return;
+  const nameField = form.elements.namedItem('name');
+  const startField = form.elements.namedItem('start_date');
+  const endField = form.elements.namedItem('end_date');
+  const status = form.querySelector('[role="status"]');
+  const save = form.querySelector('[type="submit"]');
+  const cancel = form.querySelector('[data-cycle-cancel]');
+  const close = () => {
+    form.reset();
+    endField.removeAttribute('min');
+    status.textContent = '';
+    form.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.focus();
+  };
+  if (!boundCycleForms.has(form)) {
+    boundCycleForms.add(form);
+    startField.addEventListener('input', () => { endField.min = startField.value; });
+    cancel.addEventListener('click', close);
+    form.addEventListener('submit', async (submitEvent) => {
+      submitEvent.preventDefault();
+      if (save.disabled) return;
+      const name = nameField.value.trim();
+      const start_date = startField.value;
+      const end_date = endField.value;
+      if (!name || !start_date || !end_date || end_date < start_date) {
+        status.textContent = gbT('hr-review-cycle-invalid', 'Enter a name and a valid date range.');
+        (!name ? nameField : !start_date ? startField : endField).focus();
+        return;
+      }
+      const controls = Array.from(form.elements);
+      controls.forEach(control => { control.disabled = true; });
+      status.textContent = '';
+      try {
+        await fetchApi('/review-cycles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, start_date, end_date })
+        });
+      } catch (error) {
+        status.textContent = error.status === 400
+          ? gbT('hr-review-cycle-invalid', 'Enter a name and a valid date range.')
+          : gbT('hr-review-failed', 'Could not save the review.');
+        return;
+      } finally {
+        controls.forEach(control => { control.disabled = false; });
+      }
+      close();
+      showFeedback(gbT('hr-review-saved', 'Review saved.'), 'success');
       loadStats();
-      showFeedback('Review cycle started', 'success');
-    } catch (e) { console.error('Start review failed', e); showFeedback('Failed to start review', 'error'); }
-  });
+      loadPerformance().catch(error => console.error('Review cycle refresh failed', error));
+    });
+  }
+  if (form.hidden) {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = Math.floor(today.getMonth() / 3) * 3;
+    const dateOnly = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map((part, index) => String(part).padStart(index ? 2 : 4, '0')).join('-');
+    startField.value = dateOnly(new Date(year, month, 1));
+    endField.value = dateOnly(new Date(year, month + 3, 0));
+    endField.min = startField.value;
+    form.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+  }
+  nameField.focus();
 }
 
 function addCourse() {

@@ -81,6 +81,7 @@ Track daily attendance and time off:
 Manage employee reviews and goal tracking:
 
 - **Reviews** — Schedule and complete performance reviews
+- **Review cycles** — Start with the current quarter’s date range, then review and edit both dates before saving. Both dates are required and the end date may be the same as the start date.
 - **Goals** — Set and track individual and team goals
 - **360 Feedback** — Collect feedback from peers and managers
 - **Rating Scale** — Consistent performance rating system

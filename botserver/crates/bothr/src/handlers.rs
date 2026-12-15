@@ -363,14 +363,26 @@ pub async fn create_recruitment(headers: HeaderMap, Json(item): Json<serde_json:
 }
 
 pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let invalid = |field: &str| (StatusCode::BAD_REQUEST, field.to_string());
+    let name = item.get("name").and_then(|value| value.as_str()).map(str::trim)
+        .filter(|value| !value.is_empty()).ok_or_else(|| invalid("invalid_name"))?;
+    let read_date = |field: &str, error: &str| {
+        item.get(field).and_then(|value| value.as_str()).and_then(|value| {
+            let date = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d").ok()?;
+            (date.format("%Y-%m-%d").to_string() == value && value.len() == 10
+                && !value.starts_with("0000")).then_some(date)
+        }).ok_or_else(|| invalid(error))
+    };
+    let start = read_date("start_date", "invalid_start_date")?;
+    let end = read_date("end_date", "invalid_end_date")?;
+    if end < start {
+        return Err(invalid("invalid_date_range"));
+    }
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
-    let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("Review Cycle").to_string();
-    let start = item.get("start_date").and_then(|v| v.as_str()).and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
-    let end = item.get("end_date").and_then(|v| v.as_str()).and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
     let total: i64 = diesel::sql_query(
         "SELECT COUNT(*) AS c FROM hr_employees WHERE branch_id = $1 AND status = 'active'",
     ).bind::<diesel::sql_types::Uuid, _>(branch)
@@ -380,13 +392,13 @@ pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json:
          VALUES ($1, $2, $3, $4, 'active', 0, $5, $6, statement_timestamp())",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Text, _>(&name)
-    .bind::<diesel::sql_types::Date, _>(start.unwrap_or_else(|| Utc::now().date_naive()))
-    .bind::<diesel::sql_types::Date, _>(end.unwrap_or_else(|| Utc::now().date_naive()))
+    .bind::<diesel::sql_types::Text, _>(name)
+    .bind::<diesel::sql_types::Date, _>(start)
+    .bind::<diesel::sql_types::Date, _>(end)
     .bind::<diesel::sql_types::BigInt, _>(total)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn).map_err(db::map_diesel_err)?;
-    Ok(Json(serde_json::json!({"item": {"id": id, "name": name, "status": "active", "completed": 0, "total": total}})))
+    Ok(Json(serde_json::json!({"item": {"id": id, "name": name, "start_date": start, "end_date": end, "status": "active", "completed": 0, "total": total}})))
 }
 
 pub async fn list_reports(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {

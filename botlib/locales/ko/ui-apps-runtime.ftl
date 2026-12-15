@@ -1047,6 +1047,7 @@ hr-review-reason-required = 저장하기 전에 사유를 입력하세요.
 hr-review-vacancy-required = 이 후보자를 진행할 채용 공고를 선택하세요.
 hr-review-saved = 검토가 저장되었습니다.
 hr-review-failed = 검토를 저장하지 못했습니다.
+hr-review-cycle-invalid = 이름과 유효한 날짜 범위를 입력하세요.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = 템플릿 편집

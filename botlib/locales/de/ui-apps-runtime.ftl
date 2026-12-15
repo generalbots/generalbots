@@ -854,6 +854,7 @@ hr-review-reason-required = Fügen Sie vor dem Speichern einen Grund hinzu.
 hr-review-vacancy-required = Wählen Sie eine Stelle, um diesen Kandidaten vorzurücken.
 hr-review-saved = Prüfung gespeichert.
 hr-review-failed = Prüfung konnte nicht gespeichert werden.
+hr-review-cycle-invalid = Geben Sie einen Namen und einen gültigen Zeitraum ein.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Vorlage bearbeiten

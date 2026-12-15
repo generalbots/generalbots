@@ -1070,6 +1070,7 @@ hr-review-reason-required = Укажите причину перед сохра�
 hr-review-vacancy-required = Выберите вакансию, чтобы продвинуть кандидата.
 hr-review-saved = Проверка сохранена.
 hr-review-failed = Не удалось сохранить проверку.
+hr-review-cycle-invalid = Укажите название и допустимый диапазон дат.
 
 # #3376 — Message Templates moved into Campaigns.
 templates-edit = Изменить шаблон

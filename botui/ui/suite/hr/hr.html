@@ -197,8 +197,16 @@
 <section class="tab-panel" id="panel-performance">
 <div class="section-header">
 <h2 data-i18n="hr-review-cycles">Review Cycles</h2>
-<button class="btn-primary" id="startReviewBtn" data-i18n="hr-start-new-cycle">Start new cycle</button>
+<button type="button" class="btn-primary" id="startReviewBtn" aria-controls="hrReviewCycleForm" aria-expanded="false" data-i18n="hr-start-new-cycle">Start new cycle</button>
 </div>
+<form id="hrReviewCycleForm" class="review-cycle" aria-labelledby="startReviewBtn" hidden>
+<label class="form-group"><span data-i18n="label-name"></span><input name="name" required></label>
+<label class="form-group"><span data-i18n="mail-dialog-start-date"></span><input type="date" name="start_date" required></label>
+<label class="form-group"><span data-i18n="mail-dialog-end-date"></span><input type="date" name="end_date" required></label>
+<p role="status" aria-live="polite" id="hrReviewCycleStatus"></p>
+<button type="submit" class="btn-primary" data-i18n="action-save"></button>
+<button type="button" class="btn-secondary" data-cycle-cancel data-i18n="action-cancel"></button>
+</form>
 <div class="review-cycles" id="reviewCycles"></div>
 <div class="section-header" style="margin-top:24px">
 <h2 data-i18n="hr-goal-completion">Goal Completion</h2>
