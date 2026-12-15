@@ -55,6 +55,7 @@
       const msg = {
         row: cell.row,
         col: cell.col,
+        worksheet_index: cell.worksheet_index,
         value: cell.value,
         seq: cell.seq,
         user_id: api && api.me ? api.me() : "",

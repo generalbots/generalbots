@@ -90,7 +90,11 @@
       apply: function (cell) {
         if (!SV) return;
         SV.applyRemote(docId, gridFn(), {
-          row: cell.row, col: cell.col, value: cell.value, seq: cell.seq,
+          row: cell.row,
+          col: cell.col,
+          worksheet_index: cell.worksheet_index,
+          value: cell.value,
+          seq: cell.seq,
         });
       },
       refresh: function () { if (SV && typeof SV.refresh === "function") SV.refresh(docId); },

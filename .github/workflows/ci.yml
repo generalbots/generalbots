@@ -1363,6 +1363,10 @@ jobs:
           # #3704 — edit-time recalculation is incremental, invalidates exactly
           # the changed dependency edges and stops at the configured cap.
           node botui/ui/suite/tests/issue_3704_sheet_incremental_recalc_offline.js
+          # #3705 — five editors against one saved workbook: shared revision
+          # cursor, explicit stale-write resolution, per-author undo, reconnect
+          # merge and saved identity through a deterministic in-process server.
+          node botui/ui/suite/tests/issue_3705_sheet_five_editors_offline.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
           node botui/ui/suite/tests/webtest-mail-queue-status.js
