@@ -130,3 +130,6 @@ slides-insert-field-footer = Pie de página
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = Espacio para logo
 slides-insert-field-logo-value = Logo placeholder
+
+slides-insert-generation-progress = Se guardaron { $saved } de { $total } diapositivas generadas.
+slides-insert-generation-stopped = Se detuvo la generación. Se guardaron { $saved } diapositivas.

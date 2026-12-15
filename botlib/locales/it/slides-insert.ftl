@@ -130,3 +130,6 @@ slides-insert-field-footer = Piedistallo
 slides-insert-field-footer-value = Piedistallo
 slides-insert-field-logo = Logo segnaposto
 slides-insert-field-logo-value = Logo segnaposto
+
+slides-insert-generation-progress = Salvate { $saved } di { $total } diapositive generate.
+slides-insert-generation-stopped = Generazione interrotta. Sono state salvate { $saved } diapositive.

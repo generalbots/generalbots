@@ -130,3 +130,6 @@ slides-insert-field-footer = Глупый
 slides-insert-field-footer-value = Глупый
 slides-insert-field-logo = Держатель лого
 slides-insert-field-logo-value = Держатель лого
+
+slides-insert-generation-progress = Сохранено { $saved } из { $total } созданных слайдов.
+slides-insert-generation-stopped = Создание остановлено. Сохранено слайдов: { $saved }.

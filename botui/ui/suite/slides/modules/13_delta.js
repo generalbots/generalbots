@@ -25,9 +25,9 @@
     return text;
   }
 
-  function toast(message, kind) {
+  function toast(message, kind, options) {
     if (window.GBToasts && window.GBToasts.show) {
-      window.GBToasts.show(t("slides-title", "Slides"), message, kind);
+      window.GBToasts.show(t("slides-title", "Slides"), message, kind, options);
     }
   }
 
@@ -87,10 +87,10 @@
         throw new Error("HTTP " + (response ? response.status : "?"));
       }
       return parseData(response).then(function (data) {
-        if (data && data.success === false) {
-          throw new Error(data.message || data.error || "Save refused");
+        if (!data || data.success !== true) {
+          throw new Error(data && (data.message || data.error) || t("slides-deck-error", "The deck could not be generated."));
         }
-        return data || {};
+        return data;
       });
     });
   }
@@ -105,6 +105,8 @@
       chain: Promise.resolve(),
       seq: 0,
       slidesTotal: 0,
+      plannedSlides: 0,
+      active: true,
       slidesSaved: 0,
       failedItems: [],
       deferredItems: [],
@@ -153,6 +155,7 @@
     return request("/api/slides/slide/add", body).then(function (saved) {
       ctx.slidesSaved += 1;
       ctx.lastSlideOperation = item.operationId;
+      paintProgress(ctx);
       if (item.position !== null && item.position !== undefined) {
         ctx.lastPosition = item.position;
         if (stillOnDeck(ctx.deckId) && window.SlidesAnchors) {
@@ -210,6 +213,7 @@
   }
 
   function enqueue(ctx, item) {
+    if (item.kind === "slide") ctx.plannedSlides += 1;
     ctx.chain = ctx.chain.then(function () { return commitInOrder(ctx, item); });
     return ctx.chain;
   }
@@ -282,10 +286,32 @@
     return t("slides-insert-status-failed", "Insert failed: {error}", { error: reason });
   }
 
+  function paintProgress(ctx) {
+    var host = document.getElementById("slides-generation-progress");
+    if (!host) return;
+    if (!ctx.active || !ctx.plannedSlides || !stillOnDeck(ctx.deckId)) {
+      if (host.dataset.batchId === ctx.batchId) host.hidden = true;
+      return;
+    }
+    host.dataset.batchId = ctx.batchId;
+    host.querySelector("[data-slides-generation-count]").textContent = t(
+      "slides-insert-generation-progress", "Saved {saved} of {total} generated slides.",
+      { saved: ctx.slidesSaved, total: ctx.plannedSlides }
+    );
+    host.querySelector("button").onclick = function () { cancel(ctx.batchId); };
+    host.hidden = false;
+  }
+
   function finalize(ctx) {
+    ctx.active = false;
+    paintProgress(ctx);
     refresh(ctx);
-    if (ctx.failedItems.length) {
-      toast(failureMessage(ctx), "error");
+    if (ctx.cancelled) {
+      toast(t("slides-insert-generation-stopped", "Generation stopped. {saved} slides were saved.", { saved: ctx.slidesSaved }), "info");
+    } else if (ctx.failedItems.length) {
+      toast(failureMessage(ctx), "error", { retry: function () {
+        return retry(ctx.batchId).then(function () { return !ctx.failedItems.length || ctx.cancelled; });
+      } });
     } else if (ctx.finalize) {
       toast(t("slides-deck-generated", "Generated {count} slides.", {
         count: ctx.slidesSaved
@@ -304,10 +330,12 @@
       ctx.deferredItems = [];
       ctx.lastError = null;
       ctx.refreshed = false;
+      ctx.active = true;
+      paintProgress(ctx);
       for (var item of items) {
         await commitInOrder(ctx, item);
       }
-      if (!ctx.cancelled) finalize(ctx);
+      finalize(ctx);
       return ctx;
     }).finally(function () { ctx.retryTask = null; });
     return ctx.retryTask;
@@ -338,9 +366,8 @@
     });
     // The completion notice is always last: every queued insert (and its
     // committed reply) has to settle first.
-    ctx.chain = ctx.chain.then(function () {
-      if (!ctx.cancelled) finalize(ctx);
-    });
+    paintProgress(ctx);
+    ctx.chain = ctx.chain.then(function () { finalize(ctx); });
     return ctx.chain.then(function () { return ctx; });
   }
 
@@ -348,6 +375,8 @@
     var ctx = batches[batchId];
     if (!ctx) return null;
     ctx.cancelled = true;
+    ctx.active = false;
+    paintProgress(ctx);
     return ctx;
   }
 
@@ -364,7 +393,7 @@
       return ctx;
     }, function (error) {
       noteFailure(ctx, item, error);
-      toast(failureMessage(ctx), "error");
+      finalize(ctx);
       return ctx;
     });
     return ctx.chain;

@@ -198,6 +198,8 @@ function renderedDeckView(scope) {
 
 function loadDeckById(id) {
   if (!id || id === 'current' || id === 'new') return;
+  var progress = document.getElementById('slides-generation-progress');
+  if (progress && id !== window.__SLIDES_PRESENTATION_ID) progress.hidden = true;
   var generation = beginDeckOpen();
   var scope = slidesScope();
   var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)

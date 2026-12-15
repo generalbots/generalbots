@@ -130,3 +130,6 @@ slides-insert-field-footer = Footer
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = Logo placeholder
 slides-insert-field-logo-value = Logo placeholder
+
+slides-insert-generation-progress = Saved { $saved } of { $total } generated slides.
+slides-insert-generation-stopped = Generation stopped. { $saved } slides were saved.
