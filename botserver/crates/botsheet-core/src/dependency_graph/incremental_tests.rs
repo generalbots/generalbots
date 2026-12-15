@@ -283,6 +283,49 @@ fn cycle_members_are_reported_and_never_evaluated() {
     assert_eq!(value_of(&w, 0, 3), Some("12"));
 }
 
+/// #3704 — a dependent that merely reads a cycle is not part of it.
+///
+/// Kahn-style stripping used to leave every node behind a cycle in the
+/// survivor set. That made `D1` (which reads `B1`) keep its previous value
+/// together with the real `B1<->C1` members.
+#[test]
+fn cycle_dependents_are_evaluated_not_reported_as_members() {
+    let mut w = ws(&[
+        ("0,0", "=10"),
+        ("0,1", "=A1+C1"),
+        ("0,2", "=B1+1"),
+        ("0,3", "=A1+2"),
+    ]);
+    let g = DepGraph::build(&w);
+    assert_eq!(
+        g.cycles(),
+        &[(0, 1), (0, 2)],
+        "only the two cells that point at each other form the cycle"
+    );
+
+    let outcome = g.recalc_cascade_typed(&mut w, (0, 0), 1000);
+    assert_eq!(outcome.skipped_cycles, vec![(0, 1), (0, 2)]);
+    assert_eq!(
+        outcome.evaluated, 2,
+        "the root and the cycle's dependent are evaluated; only the cycle is skipped"
+    );
+    assert!(!outcome.skipped_by_cap.contains(&(0, 3)));
+}
+
+/// A cycle with an incoming edge from an ordinary formula still reports only
+/// the strongly connected component.
+#[test]
+fn cycle_with_an_incoming_edge_reports_exact_membership() {
+    let w = ws(&[
+        ("0,0", "=1"),
+        ("0,1", "=A1+C1"),
+        ("0,2", "=B1+1"),
+        ("0,3", "=A1+2"),
+    ]);
+    let g = DepGraph::build(&w);
+    assert_eq!(g.cycles(), &[(0, 1), (0, 2)]);
+}
+
 #[test]
 fn cycles_are_reported_even_when_the_cap_stops_before_them() {
     let mut w = ws(&[

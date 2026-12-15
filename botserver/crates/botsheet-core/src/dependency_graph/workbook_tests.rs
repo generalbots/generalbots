@@ -214,6 +214,79 @@ fn on_edit_drops_a_stale_cross_sheet_edge() {
     assert_eq!(value_of(&sheets[1], 0, 0).as_deref(), Some("9"));
 }
 
+/// #3704 — a cross-sheet dependent that reads a cycle is not a cycle member.
+#[test]
+fn cross_sheet_cycle_dependent_outside_the_cycle_is_evaluated() {
+    let mut sheets = vec![
+        ws("CycleA", &[("0,0", formula_cell("=Sheet2!A1"))]),
+        ws("Sheet2", &[("0,0", formula_cell("=CycleA!A1"))]),
+        ws("Sheet3", &[("0,0", formula_cell("=CycleA!A1+1"))]),
+    ];
+    let graph = WorkbookDepGraph::build(&sheets);
+    assert_eq!(
+        graph.cycles(),
+        &[
+            ("cyclea".to_string(), 0, 0),
+            ("sheet2".to_string(), 0, 0)
+        ]
+    );
+
+    let outcome = graph.recalc_cascade_typed(&mut sheets, 0, &[(0, 0)], 100);
+    assert_eq!(outcome.skipped_cycles.len(), 2);
+    assert_eq!(
+        outcome.evaluated, 1,
+        "Sheet3!A1 depends on the cycle but is not cyclic"
+    );
+}
+
+#[test]
+fn formula_count_is_maintained_without_rescanning_cells() {
+    let mut sheets = vec![
+        ws(
+            "Sheet1",
+            &[
+                ("0,0", formula_cell("=1")),
+                ("0,1", formula_cell("=A1+1")),
+                ("0,2", literal_cell("9")),
+            ],
+        ),
+        ws("Sheet2", &[("0,0", formula_cell("=Sheet1!A1"))]),
+    ];
+    let mut graph = WorkbookDepGraph::build(&sheets);
+    assert_eq!(graph.formula_count(), 3);
+
+    // Rewriting a formula cell as a literal removes exactly one formula.
+    sheets[0].data.insert("0,1".to_string(), literal_cell("5"));
+    graph.on_edit(&sheets, 0, &[(0, 1)]);
+    assert_eq!(graph.formula_count(), 2);
+    assert_eq!(
+        graph.reachable_dependent_count(&sheets, 0, &[(0, 0)]),
+        0,
+        "the stale B1 edge is gone, so D1-style dependents do not survive"
+    );
+}
+
+#[test]
+fn cached_graph_reports_when_the_worksheet_set_changed() {
+    let mut sheets = vec![
+        ws("Data", &[("0,0", literal_cell("1"))]),
+        ws("Sheet2", &[("0,0", formula_cell("=Data!A1"))]),
+    ];
+    let graph = WorkbookDepGraph::build(&sheets);
+    assert!(graph.covers(&sheets));
+
+    sheets[1].name = "Renamed".to_string();
+    assert!(!graph.covers(&sheets), "a rename must invalidate the cache");
+
+    let mut graph = WorkbookDepGraph::build(&sheets);
+    sheets.push(ws("Sheet3", &[]));
+    assert!(!graph.covers(&sheets), "an inserted sheet must invalidate it");
+
+    sheets.pop();
+    sheets.swap(0, 1);
+    assert!(!graph.covers(&sheets), "a reorder must invalidate it");
+}
+
 #[test]
 fn unnamed_worksheets_keep_separate_nodes() {
     let mut sheets = vec![

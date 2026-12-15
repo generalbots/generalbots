@@ -8,7 +8,7 @@
 //! recomputes the cycle list. Recalculation reuses the cached topology, so the
 //! per-keystroke cost is proportional to the edited formula only.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 
 use crate::types::Worksheet;
 
@@ -81,8 +81,29 @@ impl DepGraph {
     /// cycle list is refreshed. Cells without a formula are treated as
     /// formula-less (their old edges are removed).
     pub fn on_edit(&mut self, worksheet: &Worksheet, keys: &[CellKey]) {
+        if self.apply(worksheet, keys) {
+            self.recompute_cycles();
+        }
+    }
+
+    /// Removes and re-adds the edges of the edited cells. Returns true when a
+    /// formula appeared, disappeared or changed its referenced set; a numeric
+    /// edit or an identical formula leaves the topology untouched, so the
+    /// cycle pass is skipped for it (#3704).
+    fn apply(&mut self, worksheet: &Worksheet, keys: &[CellKey]) -> bool {
+        let mut changed = false;
         for &key in keys {
-            if let Some(old_refs) = self.formula_refs.remove(&key) {
+            let key_str = key_to_string(key);
+            let new_refs = worksheet
+                .data
+                .get(&key_str)
+                .and_then(|cell| cell.formula.as_deref())
+                .map(|formula| extract_referenced_cells(formula).into_iter().collect::<HashSet<CellKey>>());
+            let old_refs = self.formula_refs.get(&key).cloned();
+            if old_refs == new_refs {
+                continue;
+            }
+            if let Some(old_refs) = old_refs {
                 for referenced in old_refs {
                     if let Some(dependents) = self.dependents.get_mut(&referenced) {
                         dependents.remove(&key);
@@ -92,27 +113,32 @@ impl DepGraph {
                     }
                 }
             }
-            let key_str = key_to_string(key);
-            let Some(cell) = worksheet.data.get(&key_str) else {
-                continue;
-            };
-            let Some(formula) = &cell.formula else {
-                continue;
-            };
-            let new_refs: HashSet<CellKey> =
-                extract_referenced_cells(formula).into_iter().collect();
-            for referenced in &new_refs {
-                self.dependents.entry(*referenced).or_default().insert(key);
+            match new_refs {
+                Some(new_refs) => {
+                    for referenced in &new_refs {
+                        self.dependents.entry(*referenced).or_default().insert(key);
+                    }
+                    self.formula_refs.insert(key, new_refs);
+                }
+                None => {
+                    self.formula_refs.remove(&key);
+                }
             }
-            self.formula_refs.insert(key, new_refs);
+            changed = true;
         }
-        self.recompute_cycles();
+        changed
     }
 
     /// Cells currently participating in reference cycles, cached since the
     /// last structural edit. Recalculation skips them.
     pub fn cycles(&self) -> &[CellKey] {
         &self.cycles
+    }
+
+    /// Number of formula cells tracked by the graph. Used to price a cascade
+    /// without walking every worksheet cell again (#3704).
+    pub fn formula_count(&self) -> usize {
+        self.formula_refs.len()
     }
 
     /// Recalculates the dependents of a single changed cell (typed engine).
@@ -123,6 +149,15 @@ impl DepGraph {
         max_iterations: usize,
     ) -> RecalcOutcome {
         self.recalc_cascade_typed_many(worksheet, std::slice::from_ref(&changed), max_iterations)
+    }
+
+    /// Number of dependent cells reachable from `roots` through the cached
+    /// topology. Used to price a paste or clear before it mutates anything
+    /// without rebuilding the graph (#3704).
+    pub fn reachable_dependent_count(&self, roots: &[CellKey]) -> usize {
+        collect_dependents(roots, &self.dependents)
+            .len()
+            .saturating_sub(roots.len())
     }
 
     /// Recalculates the dependents of several roots (paste, clear, resize)
@@ -198,48 +233,109 @@ impl DepGraph {
     }
 }
 
-/// Kahn-style cycle detection over a `referenced -> dependents` map: nodes
-/// that survive full stripping take part in at least one cycle (#784).
+/// Exact cycle detection over a `referenced -> dependents` map: every node that
+/// belongs to a strongly connected component with more than one member (or a
+/// self-loop) is reported. Dependents that merely read a cycle are *not*
+/// members (#784, #3704).
+///
+/// The earlier Kahn-style stripping returned every node left after removing
+/// the zero-in-degree frontier. A cycle has no zero-in-degree node, so its
+/// dependents stayed in the graph and were reported as cyclic too — a formula
+/// reading `=B1+1` from a `B1<->C1` cycle was skipped and kept a stale value.
+/// Kosaraju's two passes compute the exact components in O(V+E), and the
+/// result is sorted so a capped pass stops deterministically.
 ///
 /// Generic over the key so the workbook graph reuses it (#3203).
 pub fn find_cycles_in<K>(graph: &HashMap<K, HashSet<K>>) -> Vec<K>
 where
     K: Clone + std::hash::Hash + Eq + Ord,
 {
-    let mut in_degree: HashMap<K, usize> = HashMap::new();
-    for node in graph.keys() {
-        in_degree.entry(node.clone()).or_insert(0);
+    let mut nodes: HashSet<K> = HashSet::new();
+    for (node, dependents) in graph {
+        nodes.insert(node.clone());
+        nodes.extend(dependents.iter().cloned());
     }
-    for dependents in graph.values() {
-        for d in dependents {
-            *in_degree.entry(d.clone()).or_insert(0) += 1;
+    if nodes.is_empty() {
+        return Vec::new();
+    }
+
+    // Deterministic node order: hash iteration must not decide traversal.
+    let mut ordered: Vec<K> = nodes.into_iter().collect();
+    ordered.sort();
+
+    // First pass (original graph): record each node after its descendants.
+    let mut visited: HashSet<K> = HashSet::with_capacity(ordered.len());
+    let mut finish: Vec<K> = Vec::with_capacity(ordered.len());
+    for start in &ordered {
+        if visited.contains(start) {
+            continue;
         }
-    }
-    let mut queue: VecDeque<K> = in_degree
-        .iter()
-        .filter(|(_, &d)| d == 0)
-        .map(|(k, _)| k.clone())
-        .collect();
-    let mut removed: HashSet<K> = HashSet::new();
-    while let Some(node) = queue.pop_front() {
-        removed.insert(node.clone());
-        if let Some(dependents) = graph.get(&node) {
-            for d in dependents {
-                if let Some(deg) = in_degree.get_mut(d) {
-                    *deg = deg.saturating_sub(1);
-                    if *deg == 0 && !removed.contains(d) {
-                        queue.push_back(d.clone());
+        let mut stack: Vec<(K, bool)> = vec![(start.clone(), false)];
+        while let Some((node, expanded)) = stack.pop() {
+            if expanded {
+                finish.push(node);
+                continue;
+            }
+            if !visited.insert(node.clone()) {
+                continue;
+            }
+            stack.push((node.clone(), true));
+            if let Some(dependents) = graph.get(&node) {
+                let mut next: Vec<K> = dependents.iter().cloned().collect();
+                next.sort();
+                for dependent in next.into_iter().rev() {
+                    if !visited.contains(&dependent) {
+                        stack.push((dependent, false));
                     }
                 }
             }
         }
     }
-    let mut cyclic: Vec<K> = in_degree
-        .keys()
-        .filter(|k| !removed.contains(*k))
-        .cloned()
-        .collect();
+
+    // Edges reversed: second pass groups one strongly connected component.
+    let mut reversed: HashMap<K, Vec<K>> = HashMap::new();
+    for (node, dependents) in graph {
+        for dependent in dependents {
+            reversed
+                .entry(dependent.clone())
+                .or_default()
+                .push(node.clone());
+        }
+    }
+
+    let mut assigned: HashSet<K> = HashSet::with_capacity(ordered.len());
+    let mut cyclic: Vec<K> = Vec::new();
+    for start in finish.into_iter().rev() {
+        if !assigned.insert(start.clone()) {
+            continue;
+        }
+        let mut component: Vec<K> = Vec::new();
+        let mut stack: Vec<K> = vec![start];
+        while let Some(node) = stack.pop() {
+            component.push(node.clone());
+            if let Some(precedents) = reversed.get(&node) {
+                for precedent in precedents {
+                    if assigned.insert(precedent.clone()) {
+                        stack.push(precedent.clone());
+                    }
+                }
+            }
+        }
+        if component.len() > 1 {
+            cyclic.extend(component);
+        } else if let Some(node) = component.first() {
+            let self_loop = graph
+                .get(node)
+                .map(|dependents| dependents.contains(node))
+                .unwrap_or(false);
+            if self_loop {
+                cyclic.push(node.clone());
+            }
+        }
+    }
+
     cyclic.sort();
+    cyclic.dedup();
     cyclic
 }
 

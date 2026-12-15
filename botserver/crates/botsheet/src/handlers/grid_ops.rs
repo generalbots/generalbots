@@ -1,6 +1,5 @@
 use crate::auth::{resolve_user_id, SheetUser};
-use crate::handlers::cascade::batch_response;
-use crate::handlers::cell_ops::preflight_recalc;
+use crate::handlers::cascade::{batch_response, preflight_recalc_with_graph};
 use crate::handlers::paste_html::{parse_html_table, style_for};
 use crate::state::SheetState;
 use crate::types::{CellData, PasteRequest, SaveResponse, TableRequest};
@@ -148,10 +147,20 @@ pub async fn handle_paste(
     }
     // #2435: price the paste's cascade before any cell is written, so a
     // rejected recalculation cannot leave written-but-stale formulas behind.
+    // The session's cached graph prices the batch; it is not rebuilt here
+    // (#3704).
     let recalc_started = std::time::Instant::now();
-    preflight_recalc(&sheet.worksheets[req.worksheet_index], &paste_roots)?;
+    let mut graphs = match session.dep_graphs.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if graphs.len() != sheet.worksheets.len() {
+        *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
+    }
+    let index = req.worksheet_index;
+    preflight_recalc_with_graph(&sheet.worksheets[index], &graphs[index], &paste_roots)?;
     {
-        let worksheet = &mut sheet.worksheets[req.worksheet_index];
+        let worksheet = &mut sheet.worksheets[index];
         let mut payload_index = 0usize;
         for (row_offset, cells) in grid.iter().enumerate() {
             let target_row = req.start_row + row_offset as u32;
@@ -190,14 +199,6 @@ pub async fn handle_paste(
     let recalc_outcome = {
         // Refresh the cached dependency graph for every written cell and
         // recalculate dependents in one topological pass (#784).
-        let mut graphs = match session.dep_graphs.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if graphs.len() != sheet.worksheets.len() {
-            *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
-        }
-        let index = req.worksheet_index;
         graphs[index].on_edit(&sheet.worksheets[index], &pasted_keys);
         graphs[index].recalc_cascade_typed_many(
             &mut sheet.worksheets[index],

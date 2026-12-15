@@ -9,8 +9,8 @@ use super::state::{
     can_read_sheet, resolve_shared_sheet_access_async, save_sheet_to_drive, SheetState,
 };
 use crate::collab_log::{load_oplog_mirror, oplog_path, OpLog, OplogFile, SheetOp};
-use crate::dependency_graph::DepGraph;
-use crate::types::Spreadsheet;
+use crate::dependency_graph::{DepGraph, WorkbookDepGraph};
+use crate::types::{Spreadsheet, Worksheet};
 
 /// A live, in-memory document session (#789). Multiple clients mutate the same
 /// `Arc<SheetSession>`; the version counter and oplog give clients a cheap
@@ -21,6 +21,10 @@ pub struct SheetSession {
     /// Cached dependency graphs, one per worksheet, maintained incrementally
     /// on edit so recalculation never rebuilds the full topology (#784).
     pub dep_graphs: std::sync::Mutex<Vec<DepGraph>>,
+    /// Cached workbook-wide topology (#3203), maintained incrementally so a
+    /// multi-worksheet edit never rebuilds every formula's edges (#3704).
+    /// `None` for a single-worksheet workbook, which uses `dep_graphs`.
+    pub workbook_graph: std::sync::Mutex<Option<WorkbookDepGraph>>,
     pub version: AtomicU64,
     /// Bounded op tail + eviction watermark behind the version cursor (#3208).
     oplog: OpLog,
@@ -35,9 +39,15 @@ pub struct SheetSession {
 impl SheetSession {
     fn new(sheet: Spreadsheet) -> Arc<Self> {
         let graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
+        let workbook_graph = if sheet.worksheets.len() > 1 {
+            Some(WorkbookDepGraph::build(&sheet.worksheets))
+        } else {
+            None
+        };
         Arc::new(Self {
             sheet: tokio::sync::RwLock::new(sheet),
             dep_graphs: std::sync::Mutex::new(graphs),
+            workbook_graph: std::sync::Mutex::new(workbook_graph),
             version: AtomicU64::new(0),
             oplog: OpLog::new(),
             last_access: AtomicI64::new(Utc::now().timestamp()),
@@ -50,6 +60,29 @@ impl SheetSession {
     pub fn touch(&self) {
         self.last_access
             .store(Utc::now().timestamp(), Ordering::Relaxed);
+    }
+
+    /// Locks the cached workbook topology and rebuilds it only when the
+    /// worksheet set changed (rename, insert, delete or reorder) or the
+    /// session was created before the workbook grew past one sheet. Callers
+    /// update it with `WorkbookDepGraph::on_edit` after a write (#3704).
+    pub fn lock_workbook_graph(
+        &self,
+        worksheets: &[Worksheet],
+    ) -> std::sync::MutexGuard<'_, Option<WorkbookDepGraph>> {
+        let mut guard = match self.workbook_graph.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if worksheets.len() <= 1 {
+            *guard = None;
+        } else if guard
+            .as_ref()
+            .map_or(true, |graph| !graph.covers(worksheets))
+        {
+            *guard = Some(WorkbookDepGraph::build(worksheets));
+        }
+        guard
     }
 
     /// Reserves the next sheet-wide version number. A write that is later

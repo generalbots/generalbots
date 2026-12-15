@@ -15,14 +15,10 @@ use axum::{
     Json,
 };
 use botcore::shared::analytics::record_office_recalc_optional;
-use botsheet_core::dependency_graph::WorkbookDepGraph;
 use botsheet_core::limits::max_recalc_cells;
 use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// `grid_ops` prices its cascade with this helper.
-pub(crate) use crate::handlers::cascade::preflight_recalc;
 
 /// Bounds enforced across the grid (#786): the desktop grid is
 /// 1,048,576 rows × 16,384 columns.
@@ -166,20 +162,19 @@ pub async fn handle_update_cell(
     // #2435: refuse the cascade before mutating, avoiding stale written values.
     let index = req.worksheet_index;
     let recalc_started = std::time::Instant::now();
-    // Multi-worksheet workbooks cascade across worksheets (#3203): build the
-    // workbook topology once here and reuse it for the pass after the write.
-    // A single-worksheet workbook keeps the per-sheet fast path.
-    let mut workbook_graph = if sheet.worksheets.len() > 1 {
-        Some(WorkbookDepGraph::build(&sheet.worksheets))
-    } else {
-        None
-    };
-    preflight_recalc_workbook(
-        &sheet.worksheets,
-        workbook_graph.as_ref(),
-        index,
-        &[(req.row, req.col)],
-    )?;
+    // Multi-worksheet workbooks cascade across worksheets (#3203). The
+    // topology is cached on the session and refreshed only for the edited
+    // cell (#3704), so a keystroke does not re-parse every formula. A
+    // single-worksheet workbook keeps the per-sheet fast path.
+    {
+        let workbook = session.lock_workbook_graph(&sheet.worksheets);
+        preflight_recalc_workbook(
+            &sheet.worksheets,
+            workbook.as_ref(),
+            index,
+            &[(req.row, req.col)],
+        )?;
+    }
 
     // #3208 — decide the write against the authoritative version before the
     // cell is touched. A stale cursor returns the version the client missed and
@@ -243,13 +238,14 @@ pub async fn handle_update_cell(
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
+        let mut workbook = session.lock_workbook_graph(&sheet.worksheets);
         recalc_after_edit(
             &mut sheet.worksheets,
             &mut graphs,
             index,
             &[(req.row, req.col)],
             max_recalc_cells(),
-            workbook_graph.as_mut(),
+            workbook.as_mut(),
         )
     };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;

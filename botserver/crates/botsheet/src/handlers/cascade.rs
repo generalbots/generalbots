@@ -55,8 +55,12 @@ pub(crate) fn guard_recalc_budget(
     })
 }
 
-/// Count formulas reachable from the roots; the cached `DepGraph` has no
-/// topology accessor, and an underestimate would let an over-budget cascade run.
+/// Count formulas reachable from the roots when no cached graph exists.
+///
+/// Production callers price with [`preflight_recalc_with_graph`] or
+/// [`preflight_recalc_workbook`]; this one-shot form stays for tests and keeps
+/// the no-cache behaviour explicit.
+#[cfg(test)]
 pub(crate) fn preflight_recalc(
     worksheet: &Worksheet,
     roots: &[(u32, u32)],
@@ -77,6 +81,22 @@ pub(crate) fn preflight_recalc(
     )
 }
 
+/// Prices a batch (paste, block write) with the session's cached per-sheet
+/// graph. The topology and formula count are already maintained, so a paste
+/// does not rebuild or rescan the worksheet before mutating it (#3704).
+pub(crate) fn preflight_recalc_with_graph(
+    worksheet: &Worksheet,
+    graph: &DepGraph,
+    roots: &[(u32, u32)],
+) -> Result<RecalcEstimate, (StatusCode, Json<serde_json::Value>)> {
+    guard_recalc_budget(
+        worksheet.data.len() as u64,
+        graph.formula_count() as u64,
+        roots.len() as u64,
+        graph.reachable_dependent_count(roots) as u64,
+    )
+}
+
 /// Prices the cascade of an edit before the cell is written (#2435).
 ///
 /// With a workbook graph the estimate covers dependents on every worksheet
@@ -91,16 +111,21 @@ pub(crate) fn preflight_recalc_workbook(
         .iter()
         .map(|worksheet| worksheet.data.len() as u64)
         .sum();
-    let total_formulas: u64 = worksheets
-        .iter()
-        .map(|worksheet| {
-            worksheet
-                .data
-                .values()
-                .filter(|cell| cell.formula.is_some())
-                .count() as u64
-        })
-        .sum();
+    // A cached graph already tracks one entry per formula cell, so the edit
+    // path must not walk every cell again just to count them (#3704).
+    let total_formulas: u64 = match graph {
+        Some(graph) => graph.formula_count() as u64,
+        None => worksheets
+            .iter()
+            .map(|worksheet| {
+                worksheet
+                    .data
+                    .values()
+                    .filter(|cell| cell.formula.is_some())
+                    .count() as u64
+            })
+            .sum(),
+    };
     let dependents = match graph {
         Some(graph) => graph.reachable_dependent_count(worksheets, index, roots),
         None => match worksheets.get(index) {
