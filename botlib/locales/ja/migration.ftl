@@ -651,3 +651,29 @@ migration-bundle-read-failed = ZIP ファイルを読み込めませんでした
 migration-exec-state-pause-requested = 現在の項目を処理中
 
 migration-bundle-retry-staged = 再開前の確認に {count} 件を追加しました。
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = 読み取り専用の評価です。このパネルをプレビュー、更新、閉じてもルーティングやデータは変更されません。
+migration-rollback-impact-scope = 範囲: サーフェス {surfaces} 件 · レコード {records} 件 · カバレッジ {coverage}。
+migration-rollback-impact-scope-unverified = 範囲: サーフェス {surfaces} 件 · レコード数は未報告 · カバレッジ {coverage}。
+migration-rollback-impact-coverage-complete = 完全
+migration-rollback-impact-coverage-partial = 部分
+migration-rollback-impact-coverage-unknown = 不明
+migration-rollback-impact-obsolete = この評価は古くなっています。カットオーバーのリビジョンが変更されました。使用する前に更新してください。
+migration-rollback-impact-freshness = このレポートは 5 分以上前のものです。復旧計画を確認する前に更新してください。
+migration-rollback-impact-partial = カバレッジが不完全です。レコードの変更を検証できないため、リスクがゼロとは限りません。移行管理者が復旧計画を選ぶ前に両方のシステムを確認する必要があります。
+migration-rollback-impact-routing-pill = ロールバックで復元
+migration-rollback-impact-routing-detail = ルーティング済みサーフェス {count} 件: {surfaces}。
+migration-rollback-impact-routing-none = このジョブに切り替え済みサーフェスは記録されていません。
+migration-rollback-impact-unknown-group = 範囲は未検証
+migration-rollback-impact-not-verified = 未検証
+migration-rollback-impact-unknown-detail = 一方または両方の台帳が欠落、不完全、または信頼できません。どちらの側でもレコードが変更された可能性があります。
+migration-rollback-impact-destination-detail = これらの編集は移行先に残ります。ロールバックでは元に戻りません。決定前に担当者と確認してください。
+migration-rollback-impact-conflicts-detail = 各レコードを手動で照合し、保持するバージョンを選んでください。自動マージは行いません。
+migration-rollback-impact-owner-default = 移行管理者
+migration-rollback-impact-owner-review = 担当: {owner} · {review}
+migration-rollback-impact-review-open = 未対応
+migration-rollback-impact-review-in-progress = レビュー中
+migration-rollback-impact-review-resolved = レビュー済み
+migration-rollback-impact-no-reversal = 移行先の編集が自動的に取り消されることはありません。ロールバックはルーティングと SSO のみを復元し、データのレビューは担当者に残ります。
+migration-rollback-impact-refresh-required = 影響評価が古くなっています。ロールバックの前に更新してください。

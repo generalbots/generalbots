@@ -651,3 +651,29 @@ migration-bundle-read-failed = Impossibile leggere il file ZIP.
 migration-exec-state-pause-requested = Completamento dell’elemento corrente
 
 migration-bundle-retry-staged = {count} elementi aggiunti alla verifica di ripresa.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Valutazione di sola lettura. Anteprimare, aggiornare o chiudere questo pannello non modifica mai il routing né i dati.
+migration-rollback-impact-scope = Ambito: {surfaces} superfici · {records} record · copertura {coverage}.
+migration-rollback-impact-scope-unverified = Ambito: {surfaces} superfici · conteggio record non riportato · copertura {coverage}.
+migration-rollback-impact-coverage-complete = completa
+migration-rollback-impact-coverage-partial = parziale
+migration-rollback-impact-coverage-unknown = sconosciuta
+migration-rollback-impact-obsolete = Questa valutazione è obsoleta: la revisione del passaggio è cambiata. Aggiornala prima di usarla.
+migration-rollback-impact-freshness = Questo rapporto ha più di cinque minuti. Aggiornalo prima di confermare un piano di recupero.
+migration-rollback-impact-partial = La copertura è incompleta. Le modifiche ai record non possono essere verificate, quindi il rischio zero non è implicito: l’amministratore della migrazione deve esaminare entrambi i sistemi prima di scegliere un piano di recupero.
+migration-rollback-impact-routing-pill = Ripristinato dal rollback
+migration-rollback-impact-routing-detail = {count} superfici instradate: {surfaces}.
+migration-rollback-impact-routing-none = Nessuna superficie commutata è registrata per questo lavoro.
+migration-rollback-impact-unknown-group = Ambito non verificato
+migration-rollback-impact-not-verified = Non verificato
+migration-rollback-impact-unknown-detail = Uno o entrambi i registri mancano, sono incompleti o non affidabili. I record possono essere cambiati su entrambi i lati.
+migration-rollback-impact-destination-detail = Queste modifiche restano nella destinazione. Un rollback non le annulla; esaminale con il responsabile prima di decidere.
+migration-rollback-impact-conflicts-detail = Riconcilia ogni record manualmente e scegli quale versione mantenere. Nulla viene unito automaticamente.
+migration-rollback-impact-owner-default = Amministratore della migrazione
+migration-rollback-impact-owner-review = Responsabile: {owner} · {review}
+migration-rollback-impact-review-open = Aperta
+migration-rollback-impact-review-in-progress = In revisione
+migration-rollback-impact-review-resolved = Revisionata
+migration-rollback-impact-no-reversal = Le modifiche alla destinazione non vengono mai annullate automaticamente. Un rollback ripristina solo routing e SSO; la revisione dei dati resta al responsabile.
+migration-rollback-impact-refresh-required = La valutazione d’impatto è obsoleta. Aggiornala prima del rollback.

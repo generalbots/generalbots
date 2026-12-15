@@ -21,6 +21,8 @@
     rollbackReason: "",
     rollbackConfirm: "",
     archiveConfirm: "",
+    impactJobId: null,
+    impactStale: false,
     busy: ""
   };
 

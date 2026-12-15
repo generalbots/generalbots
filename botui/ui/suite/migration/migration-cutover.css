@@ -197,3 +197,40 @@ a.gb-mig-btn:focus-visible { box-shadow: var(--id-focus); border-color: var(--id
 .gb-mig-rollback-impact > button {
     justify-self: start;
 }
+
+/* Post-cutover disposition review (#4117). The group rows reuse the check
+ * layout; the detail and owner lines span both columns so a 390 px window never
+ * forces horizontal scroll. */
+.gb-mig-impact-group .gb-mig-impact-detail,
+.gb-mig-impact-group .gb-mig-impact-owner {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+
+.gb-mig-impact-group .gb-mig-impact-owner {
+  color: var(--id-text);
+}
+
+.gb-mig-impact-group .gb-mig-impact-owner[data-impact-review="open"] {
+  color: var(--id-warn-text);
+}
+
+.gb-mig-impact-group .gb-mig-impact-owner[data-impact-review="resolved"] {
+  color: var(--id-success-text);
+}
+
+/* Obsolete and incomplete reports must read as warnings even though they carry
+ * the shared note class. */
+.gb-mig-rollback-impact [data-impact-obsolete],
+.gb-mig-rollback-impact [data-impact-partial],
+.gb-mig-rollback-impact [data-impact-stale],
+.gb-mig-rollback-impact [data-impact-expired] {
+  color: var(--id-warn-text);
+}
+
+.gb-mig-rollback-impact [data-impact-readonly] {
+  font-weight: 600;
+}
