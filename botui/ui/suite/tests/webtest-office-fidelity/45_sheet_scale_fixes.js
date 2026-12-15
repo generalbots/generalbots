@@ -137,14 +137,15 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
     "cell blur must surface the server message via the i18n fallback");
 
   var commit = between(BOOT, "      var commitFormula = function () {", '      formulaInput.addEventListener("keydown", function (e) {');
-  h.assert(commit.indexOf("SheetAPI.updateCell(ref, val, inst || g).then(function (res) {") !== -1,
-    "formula bar must go through updateCell");
-  h.assert(commit.indexOf("if (res && res.ok === false) {") !== -1,
-    "formula bar must branch on the refusal discriminant");
-  h.assert(commit.indexOf("formulaInput.value = oldBarValue;") !== -1,
-    "formula bar must restore the old value on refusal");
-  h.assert(commit.indexOf('var message = res.error || tr("status-error", "Error");') !== -1,
-    "formula bar must surface the server message via the i18n fallback");
+  h.assert(commit.indexOf("return commitCellEdit(ref, val, { inst: inst, grid: g, formulaInput: formulaInput });") !== -1,
+    "formula bar must go through the shared awaitable commit");
+  var commitCell = between(BOOT, "  function commitCellEdit(ref, value, options) {", "  D.commitCell = commitCellEdit;");
+  h.assert(commitCell.indexOf("result.ok === false || result.success === false") !== -1,
+    "the shared commit must branch on the refusal discriminant");
+  h.assert(commitCell.indexOf("formulaInput.value = outcome.before;") !== -1,
+    "the shared commit must restore the old value on refusal");
+  h.assert(commitCell.indexOf('message = commitText("sheet-cell-update-failed"') !== -1,
+    "the shared commit must surface a user-safe refusal message");
 
   var dropdown = between(VALIDATION_EDITOR, "    function commit() {", '    sel.addEventListener("change", commit);');
   h.assert(dropdown.indexOf("const req = a.updateCell(ref, val);") !== -1,
@@ -176,7 +177,7 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
     "the grid must ship the role=status / aria-live=polite live region");
   var announces = [
     { rel: GRID_EDITING, needle: "announce(self, message);" },
-    { rel: BOOT, needle: "announce(g, message);" },
+    { rel: BOOT, needle: "announce(grid, message);" },
     { rel: VALIDATION_EDITOR, needle: "announce(g, message);" }
   ];
   announces.forEach(function (entry) { contains(entry.rel, entry.needle, "refusal must be announced"); });
@@ -211,7 +212,7 @@ h.staticTest("#2435 undo never records a refused edit and no hardcoded error lit
     });
   });
   contains(GRID_EDITING, 'tr("status-error", "Error")', "cell edit reuses status-error");
-  contains(BOOT, 'tr("status-error", "Error")', "formula bar reuses status-error");
+  contains(BOOT, 'commitText("sheet-cell-update-failed"', "formula bar surfaces a user-safe refusal");
   contains(VALIDATION_EDITOR, 'tr("status-error", "Error")', "dropdown reuses status-error");
 
   var values = [];

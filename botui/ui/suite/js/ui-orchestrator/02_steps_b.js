@@ -115,76 +115,120 @@
             resolve(false);
             return;
           }
+          var previous = formula.value;
           formula.focus();
           formula.value = step.value || "";
           formula.dispatchEvent(new Event("input", { bubbles: true }));
-          formula.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-          reportStep("Cell '" + parsed.ref + "' = " + (step.value || ""), "done");
-          var background = step.background || step.fill_color || step.bg;
-          var foreground = step.color || step.text_color;
-          if (!background && !foreground && step.value) {
-            var NAMED_FILLS = {
-              amber: "#ffbf00",
-              gold: "#ffd700",
-              silver: "#c0c0c0",
-              peach: "#ffcba4",
-              mint: "#98ff98",
-              cream: "#fffdd0",
-              burgundy: "#800020",
-              emerald: "#50c878",
-              ruby: "#9b111e",
-              sapphire: "#0f52ba",
-            };
-            var candidate = String(step.value).trim();
-            var key = candidate.toLowerCase();
-            if (Object.prototype.hasOwnProperty.call(NAMED_FILLS, key)) {
-              background = NAMED_FILLS[key];
-            } else if (candidate && window.CSS && CSS.supports && CSS.supports("color", candidate)) {
-              background = candidate;
-            }
-          }
-          var paintStyle = function () {
-            if (!background && !foreground) return Promise.resolve(true);
-            var style = {};
-            if (background) style.background = background;
-            if (foreground) style.color = foreground;
-            var apply = function (attempt) {
-              var grid = window.SheetDefaults && window.SheetDefaults.virtualGrid;
-              if (!grid || typeof grid.formatSelectedCell !== "function") {
-                if (attempt < 20) {
-                  return waitMs(200).then(function () { return apply(attempt + 1); });
-                }
-                reportStep(
-                  "Cell '" + parsed.ref + "' style failed — sheet grid not ready",
-                  "warn"
-                );
-                return Promise.resolve(false);
-              }
-              try {
-                grid.selectedRow = parsed.row;
-                grid.selectedCol = parsed.col;
-                return Promise.resolve(grid.formatSelectedCell(style)).then(function () {
-                  reportStep(
-                    "Cell '" + parsed.ref + "' style " + JSON.stringify(style),
-                    "done"
-                  );
-                  return true;
-                }).catch(function () {
-                  reportStep("Cell '" + parsed.ref + "' style failed", "warn");
-                  return false;
-                });
-              } catch (e) {
-                reportStep("Cell '" + parsed.ref + "' style failed", "warn");
-                return Promise.resolve(false);
-              }
-            };
-            return apply(0);
-          };
-          waitMs(350).then(paintStyle).then(function (styleOk) {
+          var commit = window.GBSheetCellCommit;
+          var editor = commit && typeof commit.commit === "function" ? commit.commit : null;
+          function finish(ok) {
             setTimeout(function () {
-              S.focusRing.style.display = "none";
-              resolve(styleOk);
+              if (S.focusRing) S.focusRing.style.display = "none";
+              resolve(ok);
             }, 200);
+          }
+          if (!editor) {
+            formula.value = previous;
+            reportStep("Cell '" + parsed.ref + "' was not saved — the sheet editor cannot confirm the write.", "warn");
+            finish(false);
+            return;
+          }
+          reportStep("Updating cell '" + parsed.ref + "'…", "info");
+          var failureText = function (outcome) {
+            if (outcome && outcome.status === "queued") {
+              return "Cell '" + parsed.ref + "' is queued and has not been saved yet. Review the change before relying on it.";
+            }
+            if (outcome && outcome.status === "stale") {
+              return "Could not update " + parsed.ref + ". The workbook changed first; the previous value was kept.";
+            }
+            return "Could not update " + parsed.ref + ". The previous value was kept. Review the change and try again.";
+          };
+          var request;
+          try {
+            request = editor(parsed.ref, step.value || "", { grid: gridForSelection, formulaInput: formula });
+          } catch (e) {
+            if (formula.value === (step.value || "")) formula.value = previous;
+            reportStep(failureText(null), "warn");
+            finish(false);
+            return;
+          }
+          Promise.resolve(request).then(function (outcome) {
+            if (!outcome || outcome.status !== "committed") {
+              if ((!outcome || outcome.sameBinding !== false) && formula.value === (step.value || "")) {
+                formula.value = previous;
+              }
+              reportStep(failureText(outcome), "warn");
+              finish(false);
+              return;
+            }
+            reportStep("Cell '" + parsed.ref + "' = " + (step.value || ""), "done");
+            var background = step.background || step.fill_color || step.bg;
+            var foreground = step.color || step.text_color;
+            if (!background && !foreground && step.value) {
+              var NAMED_FILLS = {
+                amber: "#ffbf00",
+                gold: "#ffd700",
+                silver: "#c0c0c0",
+                peach: "#ffcba4",
+                mint: "#98ff98",
+                cream: "#fffdd0",
+                burgundy: "#800020",
+                emerald: "#50c878",
+                ruby: "#9b111e",
+                sapphire: "#0f52ba",
+              };
+              var candidate = String(step.value).trim();
+              var key = candidate.toLowerCase();
+              if (Object.prototype.hasOwnProperty.call(NAMED_FILLS, key)) {
+                background = NAMED_FILLS[key];
+              } else if (candidate && window.CSS && CSS.supports && CSS.supports("color", candidate)) {
+                background = candidate;
+              }
+            }
+            var paintStyle = function () {
+              if (!background && !foreground) return Promise.resolve(true);
+              var style = {};
+              if (background) style.background = background;
+              if (foreground) style.color = foreground;
+              var apply = function (attempt) {
+                var grid = window.SheetDefaults && window.SheetDefaults.virtualGrid;
+                if (!grid || typeof grid.formatSelectedCell !== "function") {
+                  if (attempt < 20) {
+                    return waitMs(200).then(function () { return apply(attempt + 1); });
+                  }
+                  reportStep(
+                    "Cell '" + parsed.ref + "' style failed — sheet grid not ready",
+                    "warn"
+                  );
+                  return Promise.resolve(false);
+                }
+                try {
+                  grid.selectedRow = parsed.row;
+                  grid.selectedCol = parsed.col;
+                  return Promise.resolve(grid.formatSelectedCell(style)).then(function () {
+                    reportStep(
+                      "Cell '" + parsed.ref + "' style " + JSON.stringify(style),
+                      "done"
+                    );
+                    return true;
+                  }).catch(function () {
+                    reportStep("Cell '" + parsed.ref + "' style failed", "warn");
+                    return false;
+                  });
+                } catch (e) {
+                  reportStep("Cell '" + parsed.ref + "' style failed", "warn");
+                  return Promise.resolve(false);
+                }
+              };
+              return apply(0);
+            };
+            waitMs(350).then(paintStyle).then(function (styleOk) {
+              finish(styleOk);
+            });
+          }, function () {
+            if (formula.value === (step.value || "")) formula.value = previous;
+            reportStep(failureText(null), "warn");
+            finish(false);
           });
         }, 300);
       };

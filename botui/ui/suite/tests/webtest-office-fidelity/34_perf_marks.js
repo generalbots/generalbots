@@ -200,10 +200,10 @@ h.staticTest("Sheet recalc mark fires only after cells are applied and rendered"
   var editHook = edit.indexOf("self.requestRange(D.markSheetRecalc);");
   h.assert(okEdit !== -1 && editHook !== -1 && okEdit < editHook,
     "only a successful cell write requests the recalc callback");
-  var formula = between(GRID_BOOT, "var commitFormula = function () {",
-    'formulaInput.addEventListener("keydown", function (e) {');
-  var okFormula = formula.indexOf("if (res && res.success) {");
-  var formulaHook = formula.indexOf("if (g.requestRange) g.requestRange(D.markSheetRecalc);");
+  var formula = between(GRID_BOOT, "  function commitCellEdit(ref, value, options) {",
+    "  D.commitCell = commitCellEdit;");
+  var okFormula = formula.indexOf('outcome.status === "committed"');
+  var formulaHook = formula.indexOf("if (grid.requestRange) grid.requestRange(D.markSheetRecalc);");
   h.assert(okFormula !== -1 && formulaHook !== -1 && okFormula < formulaHook,
-    "only a successful formula-bar edit requests the recalc callback");
+    "only an acknowledged formula-bar edit requests the recalc callback");
 });

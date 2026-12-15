@@ -87,6 +87,175 @@
       });
   }
 
+  function cellRefPosition(ref) {
+    if (D.parseCellRef) return D.parseCellRef(ref);
+    var m = /^([A-Z]+)(\d+)$/.exec(String(ref || "").toUpperCase());
+    if (!m) return null;
+    var col = 0;
+    for (var i = 0; i < m[1].length; i += 1) col = col * 26 + (m[1].charCodeAt(i) - 64);
+    return { row: parseInt(m[2], 10) - 1, col: col - 1 };
+  }
+
+  function cellText(cell) {
+    if (!cell) return "";
+    if (cell.formula != null) return String(cell.formula);
+    if (cell.value != null) return String(cell.value);
+    return "";
+  }
+
+  function commitText(key, template, ref) {
+    var fallback = String(template || "").replace(/\{cell\}/g, ref);
+    if (typeof window.gbT === "function") {
+      try {
+        var text = window.gbT(key, fallback, { cell: ref });
+        if (text) return text;
+      } catch (error) { /* fall through to the English text */ }
+    }
+    return fallback;
+  }
+
+  function liveSheetId(inst, grid) {
+    if (inst && inst.loadedSheet && inst.loadedSheet.id) return String(inst.loadedSheet.id);
+    if (inst && inst.sheetId) return String(inst.sheetId);
+    if (D.currentSheetId) return String(D.currentSheetId(inst || grid));
+    return "";
+  }
+
+  function bindingMatches(inst, grid, sheetId, wsIndex) {
+    if (!grid) return false;
+    if (liveSheetId(inst, grid) !== sheetId) return false;
+    if (wsIndex != null && inst && typeof inst.worksheetIndex === "number" &&
+        Number(inst.worksheetIndex) !== Number(wsIndex)) return false;
+    return true;
+  }
+
+  // #3851 — one awaitable editor commit shared by the formula bar and Chat
+  // automation. The promise settles with `status: "committed"` only after the
+  // workbook acknowledges the write; queued, rejected and stale outcomes never
+  // count as success.
+  function commitCellEdit(ref, value, options) {
+    options = options || {};
+    var pos = cellRefPosition(ref);
+    var inst = options.inst || activeInstance(options.context || options.grid);
+    var grid = options.grid || (inst && inst.grid) || activeGrid(inst || options.context);
+    var api = options.api || D.SheetAPI || window.SheetAPI || SheetAPI;
+    var sheetId = options.sheetId || liveSheetId(inst, grid);
+    var wsIndex = options.worksheetIndex;
+    if (wsIndex == null) {
+      wsIndex = (inst && typeof inst.worksheetIndex === "number") ? inst.worksheetIndex : D.WORKSHEET_INDEX;
+    }
+    var revision = options.revision;
+    if (revision == null && window.SheetVersion && typeof window.SheetVersion.cursor === "function") {
+      revision = window.SheetVersion.cursor(sheetId);
+    }
+    var formulaInput = options.formulaInput || scopeEl("formulaInput", inst);
+    var valueText = value == null ? "" : String(value);
+    var outcome = {
+      ok: false,
+      status: "rejected",
+      ref: ref,
+      sheetId: sheetId,
+      worksheetIndex: wsIndex == null ? null : wsIndex,
+      revision: revision == null ? null : revision,
+      before: "",
+      after: valueText,
+      sameBinding: false
+    };
+    if (!pos || !grid) {
+      outcome.error = pos ? "editor unavailable" : "invalid cell";
+      outcome.sameBinding = bindingMatches(inst, grid, sheetId, wsIndex);
+      if (outcome.sameBinding && formulaInput && formulaInput.value === valueText) {
+        formulaInput.value = outcome.before;
+      }
+      return Promise.resolve(outcome);
+    }
+    var key = pos.row + "," + pos.col;
+    var beforeCell = grid.cells && typeof grid.cells.get === "function" ? grid.cells.get(key) : null;
+    outcome.before = cellText(beforeCell);
+    if (!api || typeof api.updateCell !== "function") {
+      outcome.error = "editor unavailable";
+      outcome.sameBinding = bindingMatches(inst, grid, sheetId, wsIndex);
+      if (outcome.sameBinding && formulaInput && formulaInput.value === valueText) {
+        formulaInput.value = outcome.before;
+      }
+      return Promise.resolve(outcome);
+    }
+
+    function restoreBar() {
+      if (bindingMatches(inst, grid, sheetId, wsIndex) && formulaInput &&
+          formulaInput.value === valueText) {
+        formulaInput.value = outcome.before;
+      }
+    }
+
+    function reportFailure() {
+      var message;
+      if (outcome.status === "queued") {
+        message = commitText("sheet-cell-update-queued",
+          "{cell} was not saved yet — the change is queued for the next connection.", ref);
+      } else if (outcome.status === "stale") {
+        message = commitText("sheet-cell-update-stale",
+          "Could not update {cell}. The workbook changed first, so the previous value was kept.", ref);
+      } else {
+        message = commitText("sheet-cell-update-failed",
+          "Could not update {cell}. The previous value was kept.", ref);
+      }
+      if (bindingMatches(inst, grid, sheetId, wsIndex)) {
+        if (window.sheetNotify) window.sheetNotify(message, true);
+        announce(grid, message);
+      }
+      return message;
+    }
+
+    var request;
+    try {
+      request = api.updateCell(ref, valueText, inst || grid);
+    } catch (error) {
+      outcome.status = "rejected";
+      restoreBar();
+      outcome.error = reportFailure();
+      return Promise.resolve(outcome);
+    }
+
+    return Promise.resolve(request).then(function (result) {
+      outcome.sameBinding = bindingMatches(inst, grid, sheetId, wsIndex);
+      if (result && result.queued === true) {
+        outcome.status = "queued";
+      } else if (!result || result.ok === false || result.success === false || result.stale === true) {
+        outcome.status = result && result.stale === true ? "stale" : "rejected";
+      } else if (result.ok === true || result.success === true) {
+        outcome.status = "committed";
+        outcome.ok = true;
+      } else {
+        // An unrecognised reply is not an acknowledgement.
+        outcome.status = "rejected";
+      }
+      if (outcome.status === "committed") {
+        if (outcome.sameBinding) {
+          grid.lastRenderedRange = null;
+          if (grid.requestRange) grid.requestRange(D.markSheetRecalc);
+          if (typeof grid.onCellValueChanged === "function") {
+            grid.onCellValueChanged(pos.row, pos.col, valueText);
+          }
+        }
+        return outcome;
+      }
+      restoreBar();
+      outcome.error = reportFailure();
+      return outcome;
+    }, function () {
+      // A thrown/rejected transport is not an acknowledgement either.
+      outcome.sameBinding = bindingMatches(inst, grid, sheetId, wsIndex);
+      outcome.status = "rejected";
+      restoreBar();
+      outcome.error = reportFailure();
+      return outcome;
+    });
+  }
+
+  D.commitCell = commitCellEdit;
+  window.GBSheetCellCommit = { commit: commitCellEdit };
+
   function initToolbar(scopeBody) {
     var inst = activeInstance(scopeBody);
     var gridFn = function () { return activeGrid(inst || scopeBody); };
@@ -202,27 +371,9 @@
       var commitFormula = function () {
         var g = gridFn();
         var val = formulaInput.value;
-        if (!g || g.selectedRow == null || g.selectedCol == null) return;
+        if (!g || g.selectedRow == null || g.selectedCol == null) return Promise.resolve(null);
         var ref = colName(g.selectedCol) + (g.selectedRow + 1);
-        var cellData = g.cells.get(g.selectedRow + "," + g.selectedCol);
-        var oldBarValue = cellData && cellData.formula ? cellData.formula
-          : (cellData && cellData.value != null ? String(cellData.value) : "");
-        SheetAPI.updateCell(ref, val, inst || g).then(function (res) {
-          if (res && res.ok === false) {
-            formulaInput.value = oldBarValue;
-            var message = res.error || tr("status-error", "Error");
-            if (window.sheetNotify) window.sheetNotify(message, true);
-            announce(g, message);
-            return;
-          }
-          if (res && res.success) {
-            g.lastRenderedRange = null;
-            if (g.requestRange) g.requestRange(D.markSheetRecalc);
-            if (typeof g.onCellValueChanged === "function") {
-              g.onCellValueChanged(g.selectedRow, g.selectedCol, val);
-            }
-          }
-        });
+        return commitCellEdit(ref, val, { inst: inst, grid: g, formulaInput: formulaInput });
       };
       formulaInput.addEventListener("keydown", function (e) {
         if (e.key === "Enter") {
