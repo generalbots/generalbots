@@ -425,7 +425,7 @@ function makeWorld(width, height, kind) {
     assert.strictEqual(doc.activeElement, composeBody,
         `${width}px ${kind}: close returns focus to the editor`);
     assert.strictEqual(state.modalClose, 0, `${width}px ${kind}: close keeps the composer open`);
-    return { doc, modal, composeBody, state, layer, urlInput, urlPoint };
+    return { api, doc, modal, composeBody, state, layer, urlInput, urlPoint };
 }
 
 module.exports = { makeWorld, read, hitTest };
