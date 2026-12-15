@@ -86,11 +86,12 @@
     // protected while the surplus is evicted. A tile that is itself larger than
     // the budget (4K/zoomed-out viewport) is kept whole — the visible range is
     // the floor, so a clean tile is never blanked by its own insertion.
-    applyServerBatch(entries) {
+    applyServerBatch(entries, keepLocal) {
       if (!entries || typeof entries !== "object") return this;
       var keys = Object.keys(entries);
       var live = new Set(keys);
       for (var i = 0; i < keys.length; i++) {
+        if (keepLocal && this._pins.has(keys[i])) continue;
         this._store(keys[i], entries[keys[i]]);
         this._pins.delete(keys[i]);
       }

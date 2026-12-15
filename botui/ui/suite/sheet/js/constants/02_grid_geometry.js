@@ -311,6 +311,14 @@
     const range = this.visibleRowRange();
     const cols = this.visibleColRange();
     const rangeKey = range.start + ":" + range.end + "|" + cols.start + ":" + cols.end;
+    const inst = this.instance;
+    const issuedId = boundSheetId(inst);
+    const writeRevision = D.dirtyRevisions && D.dirtyRevisions.get(issuedId) || 0;
+    const pendingWrites = D.pendingWrites && D.pendingWrites.has(issuedId);
+    if (this.lastSuccessRange === rangeKey && this.lastSuccessWriteRevision !== writeRevision) {
+      this.lastSuccessRange = null;
+      this.lastRenderedRange = null;
+    }
     if (!force) {
       if (this.rangeInFlight === rangeKey) return;
       if (this.lastSuccessRange === rangeKey) { this.lastRenderedRange = rangeKey; return; }
@@ -325,8 +333,6 @@
 
     this.renderRowHeaders(range);
 
-    const inst = this.instance;
-    const issuedId = boundSheetId(inst);
     const issuedScope = scope;
     const seq = ++this.requestSeq;
     var self = this;
@@ -340,13 +346,18 @@
         }
         if (self.rangeInFlight === rangeKey) self.rangeInFlight = null;
         self.lastSuccessRange = rangeKey;
+        self.lastSuccessWriteRevision = writeRevision;
         self.failedRange = null;
         if (typeof self.hideRangeFailure === "function") self.hideRangeFailure();
         if (data && data.cells) {
           if (self.cells && typeof self.cells.applyServerBatch === "function") {
             // Insert the whole reply first: evicting cell by cell would drop
             // the start of a viewport larger than the cache budget.
-            self.cells.applyServerBatch(data.cells);
+            var undo = window.GBUndoEngine;
+            var queuedOffline = undo && typeof undo.queueSize === "function" && undo.queueSize() > 0;
+            var keepLocal = pendingWrites || (D.pendingWrites && D.pendingWrites.has(issuedId)) ||
+              (D.dirtyRevisions && (D.dirtyRevisions.get(issuedId) || 0) !== writeRevision) || queuedOffline;
+            self.cells.applyServerBatch(data.cells, keepLocal);
           } else {
             for (var k in data.cells) {
               if (self.cells && typeof self.cells.applyServer === "function") {

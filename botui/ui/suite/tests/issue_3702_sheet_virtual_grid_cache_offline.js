@@ -361,6 +361,20 @@ async function main() {
   check(fixture.state.calls === callsAtInvalidation + 1, "invalidating an in-flight viewport releases its reservation");
   check(invalidPending.cells.get("0,0") && invalidPending.cells.get("0,0").value !== "stale", "the invalidated response cannot replace the refetched cell");
 
+  const editing = makeGrid(fixture, "pending-write", 0);
+  editing.cells.set("0,0", { value: "local edit" });
+  D.pendingWrites.set("pending-write", new Set());
+  editing.requestRange();
+  await settle();
+  check(editing.cells.get("0,0").value === "local edit", "viewport replies preserve a pending edit inside the window");
+  D.pendingWrites.delete("pending-write");
+  D.dirtyRevisions.set("pending-write", 1);
+  const callsAtWriteAck = fixture.state.calls;
+  editing.requestRange();
+  await settle();
+  check(fixture.state.calls === callsAtWriteAck + 1, "acknowledged edits refresh the same window without scrolling");
+  check(!editing.cells.isPinned("0,0"), "a fresh server window clears the acknowledged overlay");
+
   const networkCache = makeFixture(true);
   const cache = networkCache.window.SheetWindowCache;
   networkCache.state.valuePad = 150000;
