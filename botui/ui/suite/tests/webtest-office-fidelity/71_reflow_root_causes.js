@@ -2,12 +2,13 @@
 
 var h = require("./00_harness");
 
-var OWNER = "botui/ui/suite/js/theme-manager.js";
-var SCHEME = "botui/ui/suite/js/theme-scheme.js";
+var OWNER = "botui/ui/suite/identity/theme.js";
+var MANAGER = "botui/ui/suite/js/theme-manager.js";
+var ACCENT = "botui/ui/suite/identity/accent.js";
 var SIDEBAR = "botui/ui/suite/js/sidebar_b_events.js";
 var VIEWPORT = "botui/ui/suite/js/mobile-viewport.js";
 var LOCK = "botui/ui/suite/js/lock-screen.js";
-var OWNED = [OWNER, SCHEME, SIDEBAR, VIEWPORT, LOCK];
+var OWNED = [OWNER, MANAGER, ACCENT, SIDEBAR, VIEWPORT, LOCK];
 
 var LAYOUT_READS = ["getComputedStyle", "getBoundingClientRect",
   "offsetWidth", "offsetHeight", "scrollTop", "clientWidth", "clientHeight"];
@@ -38,55 +39,47 @@ function ordered(spanText, markers, msg) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-h.staticTest("#2933 theme owner bridges on load without a 50 ms timer or its own layout reads", function () {
+h.staticTest("#2933 theme swap completes in the stylesheet load callback", function () {
   var owner = h.readRepo(OWNER);
-  var onload = span(owner, "link.onload = () => {", "link.onerror =");
+  var paint = span(owner, "function paint(", "function syncFrame(");
+  var onload = span(paint, "link.onload = () => {", "link.onerror =");
+  var onerror = span(paint, "link.onerror = () => {", "doc.head.appendChild(link);");
+  var stale = "if (sheets.get(doc)?.link !== link) return;";
+  ordered(paint, ['const old = doc.getElementById("theme-css");', 'link.media = "not all";',
+    "sheets.set(doc, { link, done });", "doc.head.appendChild(link);"],
+    "capture the old sheet before staging the new sheet");
+  ordered(onload, [stale, 'link.media = "all";', 'link.id = "theme-css";',
+    "old?.remove();", "applyAttributes(", "done(true);"],
+    "activate the current sheet and publish state in the same callback");
+  ordered(onerror, [stale, "sheets.delete(doc);", "link.remove();", "done(false);"],
+    "discard only the failed pending sheet");
+  absent(onerror, "applyAttributes(", "failure never applies the rejected theme");
+  absent(onerror, "old?.remove();", "failure keeps the active sheet");
 
-  contains(onload, "scheme.bridge(theme.id, theme.name, announce);",
-    "the bridge runs directly in the stylesheet load handler");
-  absent(onload, "setTimeout", "the load handler never defers its bridge again");
-  absent(owner, "}, 50);", "the 50 ms theme timer is removed from the owner");
-  absent(owner, "setTimeout(() => {", "the deferred bridge wrapper is gone");
-  ordered(onload, ["link.media = \"all\";", "applyThemeId(theme.id);", "old.remove();",
-    "link.id = \"theme-css\";", "scheme.bridge(", "updateDropdown();"],
-    "the atomic swap enables the staged sheet, applies the attribute, drops the old link, then bridges and syncs the dropdown");
-
-  absent(owner, "getPropertyValue(", "the owner never reads a raw CSS property itself");
-  LAYOUT_READS.forEach(function (read) {
-    absent(owner, read, "the owner never forces layout: <" + read + ">");
-  });
-  contains(owner, "scheme.bridge(", "the owner delegates to the single bridge");
-  contains(owner, 'document.documentElement.setAttribute("data-theme", id);',
-    "the single data-theme write site is preserved");
+  var update = span(owner, "function update(", "function boot(");
+  ordered(update, ["paint(document, next", "if (ok)", "active = resolved;",
+    'window.dispatchEvent(new CustomEvent("gb:themechange"'],
+    "announce the resolved state only after paint succeeds");
+  contains(h.readRepo(MANAGER), 'window.addEventListener("gb:themechange", updateDropdown);',
+    "the desktop selector consumes the published state");
 });
 
-h.staticTest("#2933 token bridge captures all reads before its single write phase", function () {
-  var src = h.readRepo(SCHEME);
-  var bridge = span(src, "function bridge(themeId, themeName, onDone) {", "window.GBThemeScheme = {");
-
-  h.assertEqual(countIn(bridge, "getComputedStyle(document.documentElement)"), 1,
-    "computed style is snapshotted exactly once");
-  ordered(bridge, [
-    "const rootStyle = getComputedStyle(document.documentElement);",
-    "const themeDropdown = document.getElementById(\"themeDropdown\");",
-    "document.documentElement.setAttribute(\"data-color-scheme\"",
-    "Object.keys(vars).forEach((key) => document.documentElement.style.setProperty(key, vars[key]))",
-  ], "snapshot, late reads, then one write phase");
-
-  var firstWrite = bridge.indexOf("document.documentElement.setAttribute(\"data-color-scheme\"");
-  h.assert(firstWrite !== -1, "the bridge must have an inline write phase");
-  ["getPropertyValue(", "getComputedStyle(", "getAttribute(", "getElementById(",
-    "getBoundingClientRect", "offsetWidth", "offsetHeight", "scrollTop"].forEach(function (read) {
-    h.assert(bridge.indexOf(read, firstWrite) === -1,
-      "no DOM/layout read after the first write: <" + read + ">");
+h.staticTest("#2933 the shipped theme path resolves and paints without layout reads", function () {
+  [OWNER, MANAGER, ACCENT].forEach(function (path) {
+    var src = h.readRepo(path);
+    LAYOUT_READS.concat(["getPropertyValue(", "setTimeout", "requestAnimationFrame", "requestIdleCallback",
+      "GBThemeScheme"]).forEach(function (read) {
+      absent(src, read, path + " cannot measure or defer the theme swap");
+    });
   });
-
-  var pure = span(src, "function isDarkFromValues(background, solid) {", "function backgroundLuminanceIsDark() {");
-  absent(pure, "getComputedStyle", "the pure luminance helper never reads computed style");
-  absent(pure, "getPropertyValue", "the pure luminance helper never reads a CSS property");
-  contains(bridge, "isDarkFromValues(background, bgColor) ? \"dark\" : \"light\"",
-    "the scheme is derived from already-read values");
-  absent(bridge, "syncColorScheme();", "no read-after-write scheme re-detection tail");
+  var owner = h.readRepo(OWNER);
+  var apply = span(owner, "function applyAttributes(", "function stylesheet(");
+  contains(apply, 'root.setAttribute("data-theme", state.accent);', "one accent writer");
+  contains(apply, 'root.setAttribute("data-color-scheme", state.resolvedScheme);', "write the resolved scheme");
+  contains(apply, "window.GBIdentity?.applyChoice(root, state.custom, state.resolvedScheme);",
+    "custom accents share the layout-free path");
+  var resolve = span(owner, "function resolve(", "function hasSheet(");
+  contains(resolve, "osDark = !!media?.matches", "OS polarity comes from the media query");
 });
 
 h.staticTest("#2933 sidebar and viewport keep idle deferral with a setTimeout fallback", function () {
@@ -159,12 +152,11 @@ h.staticTest("#2933 non-vacuity: owned modules stay small, shipped and API-stabl
     absent(src, "gbT(", path + " must not introduce a user-facing literal");
     absent(src, "data-i18n", path + " must not introduce a raw i18n key");
   });
-  contains(h.readRepo(OWNER), "window.ThemeManager = api;", "theme owner API preserved");
-  contains(h.readRepo(OWNER), "window.GBTheme = api;", "legacy theme API preserved");
+  contains(h.readRepo(MANAGER), "window.ThemeManager = api;", "theme selector API preserved");
+  contains(h.readRepo(OWNER), "window.GBThemeState = window.GBTheme = api;", "shared and legacy APIs preserved");
   contains(h.readRepo(SIDEBAR), "window.GBSidebar = {", "sidebar API preserved");
   contains(h.readRepo(VIEWPORT), "window.MobileViewport = MobileViewport;", "viewport API preserved");
   contains(h.readRepo(LOCK), "window.LockScreen = { init: init, lock: lock,", "lock API preserved");
-  contains(h.readRepo(SCHEME), "window.GBThemeScheme = {", "scheme API preserved");
 });
 
-h.note("FOLLOW-UP #2933: static guard only — owner bridges on load without the 50 ms timer, bridge batches reads before writes, idle deferral and once-built lock overlay re-pinned. Live Chrome CPU profiling (no [Violation] ... took > 100 ms during boot, theme switch and unlock) still needs a driver browser run; no browser/server/cargo was used here.");
+h.note("FOLLOW-UP #2933: browser CPU profiling still covers boot, theme switch and unlock.");

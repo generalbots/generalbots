@@ -4,7 +4,7 @@
  * Neutrals, radii, shadows, motion, type scale and font stacks are fixed.
  * The accent tokens have literal defaults that accent.js replaces at runtime
  * for the colour the person chooses; textsize.js owns the text scale.
- * One light block and one dark block (theme.js always sets data-theme).
+ * One light block and one dark block (theme.js sets data-color-scheme).
  *
  * Prefix: --id-
  */
@@ -146,7 +146,7 @@
 }
 
 /* == Dark theme ======================================================= */
-:root[data-theme="dark"] {
+:root[data-color-scheme="dark"] {
   color-scheme: dark;
   --id-accent-text: #FFA65B;
   --id-accent-soft: color-mix(in srgb, #FFA65B 16%, transparent);

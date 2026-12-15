@@ -26,8 +26,8 @@
 }
 
 /* Dark theme suggestion buttons */
-[data-theme="dark"] .suggestion-chip,
-[data-theme="dark"] .suggestion-button,
+[data-color-scheme="dark"] .suggestion-chip,
+[data-color-scheme="dark"] .suggestion-button,
 [data-theme="sentient"] .suggestion-chip,
 [data-theme="sentient"] .suggestion-button {
     background: var(--surface, var(--id-surface-solid));
@@ -35,7 +35,7 @@
     color: var(--text, var(--id-ink));
 }
 
-[data-theme="dark"] .suggestion-chip:hover,
+[data-color-scheme="dark"] .suggestion-chip:hover,
 [data-theme="sentient"] .suggestion-chip:hover {
 }
 
@@ -191,12 +191,12 @@ form.input-container {
     transform: scale(0.95);
 }
 
-[data-theme="dark"] #sendBtn,
+[data-color-scheme="dark"] #sendBtn,
 [data-theme="sentient"] #sendBtn {
     background: var(--id-accent);
 }
 
-[data-theme="dark"] #voiceBtn,
+[data-color-scheme="dark"] #voiceBtn,
 [data-theme="sentient"] #voiceBtn {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
 }

@@ -3,8 +3,8 @@
 var h = require("./00_harness");
 
 var SCROLL = "botui/ui/suite/chat/messages/10_scroll.js";
-var SCHEME = "botui/ui/suite/js/theme-scheme.js";
-var OWNED = [SCROLL, SCHEME];
+var THEME = "botui/ui/suite/identity/theme.js";
+var OWNED = [SCROLL, THEME];
 
 var LAYOUT = ["getComputedStyle", "getBoundingClientRect", "offsetWidth",
   "offsetHeight", "offsetTop", "scrollTop", "scrollHeight", "clientHeight",
@@ -75,26 +75,25 @@ h.staticTest("#2933 marker geometry reads move to the single rAF scroll pass", f
     "mutation triggers the coalesced rebuild");
 });
 
-h.staticTest("#2933 theme switch has no read-after-write style snapshot", function () {
-  var scheme = h.readRepo(SCHEME);
-  var cached = span(scheme, "var gbSchemeSnapshot = null;", "function watchColorScheme() {");
-  contains(cached, 'if (gbSchemeSnapshot === null) gbSchemeSnapshot = backgroundLuminanceIsDark() ? "dark" : "light";',
-    "the cold read is captured once; the owner's post-write call is write-only");
-  contains(cached, 'document.documentElement.setAttribute("data-color-scheme", gbSchemeSnapshot);',
-    "the write uses the cached snapshot, never a fresh style read");
-  absent(cached, "getComputedStyle", "no computed-style read after the token writes");
-  absent(cached, "getPropertyValue", "no CSS property read after the token writes");
-  var bridge = span(scheme, "function bridge(themeId, themeName, onDone) {", "window.GBThemeScheme = {");
-  ordered(bridge, [
-    "const rootStyle = getComputedStyle(document.documentElement);",
-    'gbSchemeSnapshot = isDarkFromValues(background, bgColor) ? "dark" : "light";',
-    'document.documentElement.setAttribute("data-color-scheme", gbSchemeSnapshot);',
-    "Object.keys(vars).forEach((key) => document.documentElement.style.setProperty(key, vars[key]))",
-  ], "all tokens read once, the scheme cached, then one write phase");
-  var firstWrite = bridge.indexOf('document.documentElement.setAttribute("data-color-scheme"');
-  ["getPropertyValue(", "getComputedStyle(", "getAttribute(", "getElementById("].forEach(function (read) {
-    h.assert(bridge.indexOf(read, firstWrite) === -1,
-      "no DOM read after the theme write: <" + read + ">");
+h.staticTest("#2933 first paint applies shared Appearance before app and frame work", function () {
+  var owner = h.readRepo(THEME);
+  var boot = span(owner, "function boot() {", "function preview(");
+  ordered(boot, ["if (booted) return;", "booted = true;", "applyAttributes(document, active);",
+    "if (hasSheet(active.accent))", "document.write(", "watchFrames(document);",
+    'document.addEventListener("DOMContentLoaded"'],
+    "resolve first paint synchronously and scan open frames once the DOM exists");
+  contains(boot, '<link rel="stylesheet" id="theme-css"', "the parser blocks paint on the chosen accent");
+  var apply = span(owner, "function applyAttributes(", "function stylesheet(");
+  [boot, apply].forEach(function (source) {
+    noLayout(source, "theme boot");
+    absent(source, "getPropertyValue(", "theme boot does not read CSS tokens");
+    absent(source, "setTimeout", "theme boot is synchronous");
+  });
+  ["desktop.html", "assistant/assistant.html"].forEach(function (file) {
+    var head = span(h.readSuite(file), "<head>", "</head>");
+    ordered(head, ["/suite/public/themes/default.css", "/suite/identity/theme.js",
+      "window.GBThemeState.boot()"], file + " loads the base tokens and shared resolver before paint");
+    absent(head, "/suite/js/theme-scheme.js", "the shell cannot boot the old layout-reading bridge");
   });
 });
 
@@ -111,11 +110,9 @@ h.staticTest("#2933 non-vacuity: small modules, APIs and pinned literals survive
   contains(scroll, "window.gbIdle = function (fn) {", "guard 68 idle helper preserved");
   contains(scroll, "gbIdle(function () { gbMarkersRefreshQueued = false; gbRefreshScrollbarMarkers(); });",
     "guard 68/75 rebuild callback literal survives");
-  var scheme = h.readRepo(SCHEME);
-  absent(scheme, "gbT(", "no user-facing literal added to the scheme helper");
-  contains(scheme, "window.GBThemeScheme = {", "scheme global preserved");
-  contains(scheme, "bridge: bridge,", "bridge API preserved");
-  contains(scheme, "sync: syncColorScheme,", "sync API preserved");
+  var resolver = h.readRepo(THEME);
+  absent(resolver, "gbT(", "the resolver owns state and contains no user-facing copy");
+  contains(resolver, "window.GBThemeState = window.GBTheme = api;", "shared theme API preserved");
 });
 
-h.note("FOLLOW-UP #2933: static guard only — flag-only boot idle arm, marker geometry on the scroll rAF, and a cached theme snapshot with no post-write read. Live Chrome <= 100 ms boot/theme UAT still needs a driver run; no browser/server/cargo used here.");
+h.note("FOLLOW-UP #2933: browser profiling still covers boot markers and the first-paint Appearance path.");

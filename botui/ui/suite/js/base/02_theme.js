@@ -127,18 +127,11 @@ themeOptions.forEach((option) => {
   });
 });
 
-["gb:themechange", "gb-theme-changed"].forEach((eventName) => {
-  window.addEventListener(eventName, (e) => {
-    const id = e && e.detail && (e.detail.themeId || e.detail.theme) || activeThemeId();
-    reflectTheme(id);
-  });
-});
+window.addEventListener("gb:themechange", () => reflectTheme(activeThemeId()));
 
 window.setTheme = function (theme, element) {
   if (window.GBTheme && typeof window.GBTheme.set === "function") window.GBTheme.set(theme);
   else if (window.ThemeManager && typeof window.ThemeManager.loadTheme === "function") window.ThemeManager.loadTheme(theme);
-  reflectTheme(theme);
-  if (element) element.classList.add("active");
   if (window.showNotification) window.showNotification("Theme updated", "success");
 };
 

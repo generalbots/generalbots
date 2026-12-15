@@ -2,7 +2,7 @@
 
 var h = require("./00_harness");
 
-var SCHEME = "botui/ui/suite/js/theme-scheme.js";
+var THEME = "botui/ui/suite/identity/theme.js";
 var SIDEBAR = "botui/ui/suite/js/sidebar_b_events.js";
 var VIEWPORT = "botui/ui/suite/js/mobile-viewport.js";
 var WCHROME = "botui/ui/suite/js/window-manager/03_window_chrome.js";
@@ -15,7 +15,7 @@ var CLOCK = "botui/ui/suite/desktop-inline/04_auth_fullscreen_b.js";
 var COMPUTER = "botui/ui/suite/chat/modules/60_computer_use.js";
 var TERMINAL = "botui/ui/suite/chat/modules/61_terminal_use.js";
 var AUTOTASKS = "botui/ui/suite/chat/modules/23_autotasks.js";
-var EDITED = [SCHEME, SIDEBAR, VIEWPORT, WCHROME, AUTH, LOCK, CHAT_INIT, SCROLL,
+var EDITED = [THEME, SIDEBAR, VIEWPORT, WCHROME, AUTH, LOCK, CHAT_INIT, SCROLL,
   I18N, CLOCK, COMPUTER, TERMINAL, AUTOTASKS];
 
 function contains(src, needle, msg) {
@@ -40,40 +40,27 @@ function ordered(src, before, after, msg) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-h.staticTest("#2933 token bridge batches DOM reads before writes; no read-after-write reflow", function () {
-  var src = h.readRepo(SCHEME);
-  var bridge = span(src, "function bridge(themeId, themeName, onDone) {", "window.GBThemeScheme = {");
+h.staticTest("#2933 a scheme-only change reuses its stylesheet and skips redundant announcements", function () {
+  var owner = h.readRepo(THEME);
+  var paint = span(owner, "function paint(", "function syncFrame(");
+  var reuse = span(paint, "if (!hasSheet(state.accent) || old?.dataset.gbThemeId === state.accent)",
+    'const link = stylesheet(doc, href(state.accent), "");');
+  contains(reuse, "applyAttributes(doc, state);", "the reused sheet receives the current scheme");
+  ordered(reuse, "done(true);", "return;", "the reuse path exits before appending a link");
+  absent(reuse, "appendChild(", "scheme changes do not reload the accent stylesheet");
+  absent(paint, "getComputedStyle(", "the resolver never snapshots CSS to decide the scheme");
+  absent(paint, "getPropertyValue(", "the resolver never copies computed tokens inline");
+  var update = span(owner, "function update(", "function boot(");
+  contains(update, "!sameChoice(active, resolved) || active.resolvedScheme !== resolved.resolvedScheme",
+    "the owner detects both preference changes and OS scheme changes");
+  var changed = span(update, "if (changed) {", "complete(ok);");
+  contains(changed, 'new CustomEvent("gb:themechange"', "the shared event is gated by an actual change");
+  contains(changed, 'document.querySelectorAll("iframe").forEach(syncFrame);',
+    "propagation to frames is also gated by an actual change");
 
-  contains(src, "function isDarkFromValues(background, solid) {", "pure luminance helper ships");
-  var pure = span(src, "function isDarkFromValues(background, solid) {", "function backgroundLuminanceIsDark() {");
-  absent(pure, "getComputedStyle", "the pure helper never reads computed style");
-  absent(pure, "getPropertyValue", "the pure helper never reads a CSS property");
-  contains(src, "return isDarkFromValues(rootStyle.getPropertyValue(\"--background\").trim(),",
-    "the public detector still delegates to the pure helper");
-  h.assertEqual(countIn(bridge, "getComputedStyle(document.documentElement)"), 1,
-    "the bridge snapshots computed style exactly once");
-
-  var firstWrite = bridge.indexOf("document.documentElement.style.setProperty");
-  h.assert(firstWrite !== -1, "the bridge must have an inline write phase");
-  ["getPropertyValue(", "getComputedStyle(", "getElementById(", "getAttribute("].forEach(function (read) {
-    h.assert(bridge.indexOf(read, firstWrite) === -1,
-      "no DOM read after the first write: <" + read + ">");
-  });
-  ordered(bridge, "const themeDropdown = document.getElementById(\"themeDropdown\");",
-    "Object.keys(vars).forEach((key) => document.documentElement.style.setProperty(key, vars[key]))",
-    "the dropdown node is captured before any write");
-  ordered(bridge, "document.documentElement.setAttribute(\"data-color-scheme\"",
-    "Object.keys(vars).forEach((key) => document.documentElement.style.setProperty(key, vars[key]))",
-    "the colour scheme is derived and written in the same write phase");
-  contains(bridge, "isDarkFromValues(background, bgColor) ? \"dark\" : \"light\"",
-    "the scheme comes from already-read values, not a fresh layout read");
-  absent(bridge, "syncColorScheme();", "the old read-after-write tail is gone");
-  absent(bridge, "backgroundLuminanceIsDark()", "the bridge no longer re-detects after writing");
-
-  contains(bridge, "vars[\"--background\"] = background;", "base vocabulary preserved");
-  contains(bridge, "vars[\"--foreground\"] = foreground;", "foreground vocabulary preserved");
-  contains(src, "bridge: bridge,", "bridge API preserved");
-  contains(src, "clearInline: clearInline,", "cleanup API preserved");
+  var css = h.readSuite("public/themes/default.css");
+  contains(css, "--background: var(--id-paper);", "the legacy background is a CSS alias");
+  contains(css, "--foreground: var(--id-ink);", "the legacy foreground is a CSS alias");
 });
 
 h.staticTest("#2933 non-critical paint defers to requestIdleCallback with a setTimeout fallback", function () {
@@ -276,12 +263,12 @@ h.staticTest("#2933 non-vacuity: no new user strings, small modules, preserved b
     var lines = src.split("\n").length;
     h.assert(lines < 450, path + " must stay under 450 lines, got " + lines);
     h.assert(src.length > 500, path + " must remain a non-trivial shipped module");
-    if (path === SCHEME || path === SIDEBAR || path === VIEWPORT) {
+    if (path === THEME || path === SIDEBAR || path === VIEWPORT) {
       absent(src, "gbT(", path + " must not introduce a user-facing literal");
       absent(src, "data-i18n", path + " must not introduce a raw i18n key");
     }
   });
-  contains(h.readRepo(SCHEME), "window.GBThemeScheme = {", "scheme global preserved");
+  contains(h.readRepo(THEME), "window.GBThemeState = window.GBTheme = api;", "shared theme API preserved");
   contains(h.readRepo(SIDEBAR), "window.GBSidebar = {", "sidebar global preserved");
   contains(h.readRepo(VIEWPORT), "window.MobileViewport = MobileViewport;", "viewport global preserved");
   contains(h.readRepo(SCROLL), "function scrollToBottom(animate) {", "scroll API preserved");
@@ -290,4 +277,4 @@ h.staticTest("#2933 non-vacuity: no new user strings, small modules, preserved b
   contains(h.readRepo(WCHROME), "_clampWindowIntoView(id) {", "clamp API preserved");
 });
 
-h.note("FOLLOW-UP #2933/#2943: static guard only — batched token reads, once-built lock overlay with flag-only visibility/lock paths, skipped redundant boot announce and bounded, session-gated periodic ticks. Chrome CPU profiling (no [Violation] ... took > 100 ms during boot, unlock and one deep-link open) still needs a driver browser run; no browser/server/cargo was used here.");
+h.note("FOLLOW-UP #2933/#2943: static guard only — stylesheet reuse and CSS token aliases, once-built lock overlay with flag-only visibility/lock paths, skipped redundant boot announce and bounded, session-gated periodic ticks. Chrome CPU profiling (no [Violation] ... took > 100 ms during boot, unlock and one deep-link open) still needs a driver browser run; no browser/server/cargo was used here.");

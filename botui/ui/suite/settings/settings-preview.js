@@ -1,12 +1,9 @@
 "use strict";
-/* #3470 — Preview appearance and density in place. Appearance controls keep
-   working exactly as before, but a change now marks the settings document
-   dirty and exposes Apply / Revert / Cancel in a sticky footer. Apply verifies
-   the persisted value; a refused write keeps the edited control on screen and
-   explains the restriction inline (never "Saved"). */
+/* Preview appearance and density in the current desktop before saving. */
 (function () {
+  if (window.GBSettingsPreview) return;
+
   var KEYS = {
-    theme: "gb-theme",
     compact: "gb-compact-mode",
     textsize: "gb-text-size"
   };
@@ -26,11 +23,14 @@
 
   function read(key) {
     try {
-      if (key === "theme") return document.documentElement.getAttribute("data-theme") || "default";
+      if (key === "theme") {
+        var active = window.GBThemeState.state();
+        return JSON.stringify([active.scheme, active.accent, active.custom]);
+      }
       if (key === "compact") return document.body.classList.contains("compact-mode") ? "true" : "false";
       return localStorage.getItem(KEYS[key]) || "default";
     } catch (error) {
-      return key === "compact" ? "false" : (key === "theme" ? "default" : "default");
+      return key === "compact" ? "false" : "default";
     }
   }
 
@@ -44,7 +44,6 @@
 
   function takeSnapshot() {
     snapshot = {
-      theme: read("theme"),
       compact: read("compact"),
       textsize: read("textsize")
     };
@@ -58,17 +57,13 @@
 
   function mark(key) {
     if (!snapshot) takeSnapshot();
-    if (read(key) === snapshot[key]) delete dirty[key];
+    var baseline = snapshot[key];
+    if (key === "theme") {
+      var saved = window.GBThemeState.saved();
+      baseline = JSON.stringify([saved.scheme, saved.accent, saved.custom || null]);
+    }
+    if (read(key) === baseline) delete dirty[key];
     else dirty[key] = true;
-    paint();
-  }
-
-  function markAll() {
-    ["theme", "compact", "textsize"].forEach(function (key) {
-      if (!snapshot) return;
-      if (read(key) !== snapshot[key]) dirty[key] = true;
-      else delete dirty[key];
-    });
     paint();
   }
 
@@ -102,8 +97,11 @@
     }
     var themeName = card.querySelector("[data-preview-theme]");
     if (themeName) {
-      var id = document.documentElement.getAttribute("data-theme") || "default";
-      themeName.textContent = id.replace(/-/g, " ");
+      var active = window.GBThemeState.state();
+      var manager = window.ThemeManager;
+      var accent = manager.getAvailableThemes().find(function (theme) { return theme.id === active.accent; });
+      themeName.removeAttribute("data-i18n");
+      themeName.textContent = accent ? manager.label(accent) : t("label-custom", "Custom");
     }
   }
 
@@ -153,9 +151,12 @@
 
   function apply() {
     if (!hasDirty()) return;
-    var values = { theme: read("theme"), compact: read("compact"), textsize: read("textsize") };
+    var values = { compact: read("compact"), textsize: read("textsize") };
     try {
-      Object.keys(dirty).forEach(function (key) { persist(key, values[key]); });
+      Object.keys(dirty).forEach(function (key) {
+        if (key !== "theme") persist(key, values[key]);
+      });
+      if (dirty.theme && !window.GBThemeState.commit()) return;
     } catch (error) {
       status(t("settings-preview-denied",
         "This browser refused to save the change. Your edit stays on screen; allow site storage or contact your administrator, then try again."), true);
@@ -182,15 +183,10 @@
     if (window.loadTextSizePanel) window.loadTextSizePanel();
   }
 
-  function revert(message) {
+  async function revert(message) {
     if (!snapshot) return;
     try {
-      persist("theme", snapshot.theme);
-      if (window.ThemeManager && typeof window.ThemeManager.loadTheme === "function") {
-        window.ThemeManager.loadTheme(snapshot.theme);
-      } else {
-        document.documentElement.setAttribute("data-theme", snapshot.theme);
-      }
+      if (dirty.theme && !await window.GBThemeState.cancel()) return;
       persist("compact", snapshot.compact);
       document.body.classList.toggle("compact-mode", snapshot.compact === "true");
       var checkbox = compactCheckbox();
@@ -219,20 +215,10 @@
       if (target.closest("#settings-textsize-row .ts-btn")) {
         window.setTimeout(function () { mark("textsize"); }, 0);
       }
-      var theme = target.closest(".theme-option");
-      if (theme) window.setTimeout(function () { mark("theme"); }, 0);
     }, false);
     window.addEventListener("gb-compact-mode-changed", function () { mark("compact"); });
-    window.addEventListener("gb-theme-changed", function () { mark("theme"); });
-    document.addEventListener("gb:themechange", function () { mark("theme"); });
-    document.addEventListener("htmx:afterSwap", function () {
-      if (!snapshot) takeSnapshot();
-      paint();
-    });
-    document.addEventListener("htmx:load", function () {
-      if (!snapshot) takeSnapshot();
-      paint();
-    });
+    window.addEventListener("gb:themechange", function () { mark("theme"); });
+    window.addEventListener("gb:appearance-saved", function () { mark("theme"); });
   }
 
   function bindFooter() {
@@ -261,7 +247,7 @@
     bindFooter();
     if (!snapshot) takeSnapshot();
     else paint();
-    markAll();
+    if (window.GBThemeState) mark("theme");
   }
 
   document.addEventListener("htmx:load", init);
@@ -270,5 +256,10 @@
   else init();
 
   bindControls();
-  window.GBSettingsPreview = { apply: apply, revert: revert, refresh: paint };
+  async function previewTheme(choice) {
+    var result = await window.GBThemeState.preview(choice);
+    if (result === false) status(t("theme-load-failed-title", "Theme not changed"), true);
+    if (result === true) status("", false);
+  }
+  window.GBSettingsPreview = { apply: apply, revert: revert, refresh: paint, previewTheme: previewTheme };
 })();

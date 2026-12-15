@@ -17,46 +17,10 @@
 <!-- #3366 — text size is applied before paint, exactly like /assistant, so
      the desktop and the reference shell share one type scale on first paint. -->
 <script src="/suite/identity/textsize.js"></script>
-<script src="/suite/identity/theme.js"></script>
-<!-- #3656 — first paint uses the same theme-state resolver as assistant.html.
-     A stored value is "system" or a named theme id; the resolver returns the
-     actual named id and the resolved scheme as separate axes. First launch (no
-     stored choice) is the Default identity, the same surface /assistant
-     renders; ThemeManager then attaches the theme stylesheet (end of head,
-     unchanged cascade) before the shell is revealed. -->
-<script>
-(function () {
-    "use strict";
-    var state = window.GBThemeState;
-    var get = function (key) {
-        try { return localStorage.getItem(key); } catch (e) { return null; }
-    };
-    var id = get(state.STORAGE_KEY);
-    if (!id) {
-        /* First launch: Default. ThemeManager migrates a legacy per-bot key
-           when it exists, so first paint reads the same key here instead of
-           showing Default for one frame. */
-        var bot = (location.pathname.match(/(?:\/bot\/)?([a-z0-9-]+)/i) || [])[1] || "default";
-        bot = bot.toLowerCase();
-        var legacy = get("gb-theme-" + bot) || get("gb-theme-data-" + bot);
-        if (legacy && legacy.charAt(0) === "{") {
-            try { legacy = JSON.parse(legacy).theme_base || null; } catch (e) { legacy = null; }
-        }
-        if (legacy) {
-            id = legacy;
-        } else {
-            /* No choice has ever been stored: persist Default so the theme
-               owner resolves the same id after paint (Reset to Default is the
-               same path) instead of falling back to a different accent. */
-            id = state.DEFAULT_ID;
-            try { localStorage.setItem(state.STORAGE_KEY, id); } catch (e) { }
-        }
-    }
-    var resolved = state.resolve(id);
-    document.documentElement.setAttribute("data-color-scheme", resolved.scheme);
-    document.documentElement.setAttribute("data-theme", resolved.themeId);
-})();
-</script>
+<link rel="stylesheet" href="/suite/public/themes/default.css?v=4">
+<script src="/suite/identity/theme.js?v=2" data-suite-appearance></script>
+<script src="/suite/identity/accent.js?v=2"></script>
+<script>window.GBThemeState.boot();</script>
 <link rel="stylesheet" href="/suite/css/save-menu.css?v=1" /> <!-- #2047 save target menu -->
 <!-- GB Fluent CSS modules --> <link rel="stylesheet" href="/suite/css/desktop/motion.css?v=1" />
 <link rel="stylesheet" href="/suite/css/desktop/windows.css?v=16" /> <link rel="stylesheet" href="/suite/css/desktop/wallpaper.css?v=3" />
@@ -93,7 +57,7 @@
 <script src="/suite/brazil/brazil-launcher.js?v=1"></script>
 <script src="/suite/dashboards/dashboards-launcher.js?v=1"></script>
 <script src="/suite/js/css-loader.js"></script> <script src="/suite/js/vibe-bridge.js?v=4"></script>
-<script src="/suite/js/theme-scheme.js?v=1"></script> <script src="/suite/js/theme-manager.js?v=2"></script>
+<script src="/suite/js/theme-manager.js?v=3"></script>
 <script src="/suite/js/chat-pattern.js?v=1"></script> <!-- chat background choice, shared with Settings --> <script src="/suite/js/command-palette-catalog.js?v=1"></script><script src="/suite/js/command-palette-rank.js?v=2"></script><script src="/suite/js/command-palette-editor.js?v=1"></script><script src="/suite/js/command-palette-chat.js?v=2"></script><script src="/suite/js/command-palette-nav.js?v=1"></script><script src="/suite/js/command-palette.js?v=7"></script>
 <script src="/suite/js/sidebar-convos.js?v=11"></script> <script src="/suite/js/sidebar-convos-lock.js?v=4"></script>
 <script src="/suite/js/auto-update.js?v=4"></script> <script src="/suite/js/auto-update-settings.js?v=1"></script> <script src="/suite/js/whats-new.js?v=1"></script> <script src="/suite/js/data-export.js?v=1"></script>

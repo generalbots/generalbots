@@ -29,8 +29,10 @@ convenience, not the gate.
 
 ## Appearance and wallpaper
 
-The **Appearance** section offers the themes and the wallpaper gallery. Applying
-a wallpaper changes the desktop background immediately, stores the choice in
+In **Appearance**, choose Light, Dark or System and select an accent independently.
+System follows changes to your operating system's color scheme. Default restores
+the Light scheme and the General Bots accent. Saved choices are shared by the
+desktop and Assistant in the same browser. Applying a wallpaper changes the desktop background immediately, stores the choice in
 `localStorage` under `gb-wallpaper`, and tells the desktop to repaint. The
 choice survives a reload and applies to every suite page of that browser.
 

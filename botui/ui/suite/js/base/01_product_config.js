@@ -32,11 +32,6 @@ function applyProductConfig(config) {
     });
   }
 
-  if (config.theme && !localStorage.getItem("gb-theme")) {
-    document.body.setAttribute("data-theme", config.theme);
-    localStorage.setItem("gb-theme", config.theme);
-  }
-
   if (config.apps && Array.isArray(config.apps)) {
     let effectiveApps = config.apps;
 

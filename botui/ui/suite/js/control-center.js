@@ -51,17 +51,23 @@ const ControlCenter = (() => {
     if (panel) panel.remove();
   }
 
+  window.addEventListener("gb:themechange", () => {
+    const button = document.getElementById("ccTheme");
+    if (button) {
+      button.innerHTML = isDark()
+        ? (window.GBIcons ? window.GBIcons.html("sun", 15) : "") + " Light"
+        : (window.GBIcons ? window.GBIcons.html("moon", 15) : "") + " Dark";
+    }
+  });
+
   function bind(panel) {
     const theme = panel.querySelector("#ccTheme");
     if (theme) {
       theme.addEventListener("click", () => {
-        const root = document.documentElement;
-        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        root.setAttribute("data-theme", next);
-        try { localStorage.setItem("gb-theme", next); } catch (e) { window.gbLogError ? gbLogError(e, "bind") : console.error("bind", e); }
-        theme.innerHTML = next === "dark"
-          ? (window.GBIcons ? window.GBIcons.html("sun", 15) : "") + " Light"
-          : (window.GBIcons ? window.GBIcons.html("moon", 15) : "") + " Dark";
+        const state = window.GBThemeState;
+        if (!state) return;
+        const next = isDark() ? "light" : "dark";
+        state.set({ ...state.get(), scheme: next });
       });
     }
     const lock = panel.querySelector("#ccLock");
@@ -89,7 +95,7 @@ const ControlCenter = (() => {
   }
 
   function isDark() {
-    return document.documentElement.getAttribute("data-theme") === "dark";
+    return window.GBThemeState?.currentScheme() === "dark";
   }
 
   return { init, open, close, toggle, isOpen };

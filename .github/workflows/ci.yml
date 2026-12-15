@@ -1444,12 +1444,14 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/webtest-office-fidelity.js
 
-      # #3657 — a theme switch is atomic: the old link/attribute stay until the
+      # #3656/#3657 — desktop and Assistant share appearance state. A theme switch
+      # is atomic: the old link/attribute stay until the
       # new sheet loads, a failed sheet keeps the previous theme and raises a
       # GBToasts failure, and stale A→B→C onload/onerror handlers are ignored.
-      - name: "Guard: atomic theme switch and stylesheet failure recovery (#3657)"
+      - name: "Guard: shared appearance and atomic stylesheet recovery (#3656, #3657)"
         run: |
           set -euo pipefail
+          node botui/tests/issue_3656_theme_state.test.js
           node botui/ui/suite/tests/issue_3657_offline.js
 
       # #3671 — a window close disposes by instance id, not by app id. The

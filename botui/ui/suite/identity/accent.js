@@ -85,12 +85,14 @@
   var DARK_INK = "#e4e4ea";
 
   function isDark() {
+    var scheme = document.documentElement.getAttribute("data-color-scheme");
+    if (scheme) return scheme === "dark";
     return document.documentElement.getAttribute("data-theme") === "dark" ||
       (document.documentElement.getAttribute("data-theme") !== "light" &&
        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
   }
 
-  function deriveDark(hex) {
+  function deriveDark(hex, canonicalPaper) {
     var rgb = hexToRgb(hex);
     var oklch = rgbToOklch(rgb[0], rgb[1], rgb[2]);
     var L = oklch.L, C = oklch.C, H = oklch.H;
@@ -106,7 +108,7 @@
     var lightC = C * 0.5;
     var light = oklchToHex(lightL, lightC, H + 10);
 
-    var paper = DARK_PAPER;
+    var paper = canonicalPaper || DARK_PAPER;
 
     var paperLum = relLumHex(paper);
     var textL = L + 0.15;
@@ -146,7 +148,7 @@
     };
   }
 
-  function derive(hex) {
+  function derive(hex, canonicalPaper) {
     hex = hex.replace(/\s/g, "");
     if (hex.charAt(0) !== "#") { hex = "#" + hex; }
     if (hex.toUpperCase() === "#F28C28") {
@@ -171,7 +173,7 @@
     var paperL = 0.983;
     var paperC = Math.min(C * 0.07, 0.012);
     var paperH = H + 4.5;
-    var paper = oklchToHex(paperL, paperC, paperH);
+    var paper = canonicalPaper || oklchToHex(paperL, paperC, paperH);
 
     var paperLum = relLumHex(paper);
     var textL = L;
@@ -249,17 +251,21 @@
     ].forEach(function (name) { s.removeProperty(name); });
   }
 
-  function restoreStored() {
-    var stored = null;
-    try { stored = localStorage.getItem("gb-accent"); } catch (e) {   }
-    if (stored) { apply(stored); } else { clear(); }
+  function applyChoice(root, hex, scheme) {
+    var dark = scheme === "dark";
+    // Match the canonical dark paper (hsl(34 11% 12%)) and light paper.
+    var values = hex && (dark ? deriveDark(hex, "#221F1B") : derive(hex, "#FFF8F2"));
+    var tokens = {
+      accent: "accent", accentHover: "accent-hover", accentLight: "accent-light",
+      accentText: "accent-text", accentSoft: "accent-soft", accentGlow: "accent-glow",
+      onAccent: "on-accent"
+    };
+    Object.keys(tokens).forEach(function (key) {
+      var name = "--id-" + tokens[key];
+      if (values) root.style.setProperty(name, values[key]);
+      else root.style.removeProperty(name);
+    });
   }
-
-  window.addEventListener("gb:themechange", function (event) {
-    var id = event && event.detail ? event.detail.themeId : null;
-    if (id === "default") { restoreStored(); } else { clear(); }
-  });
-
 
   var presets = [
     { hex: "#F28C28", en: "Orange", pt: "Laranja" },
@@ -352,6 +358,7 @@
     deriveDark: mantis ? function (hex) { return deriveMantis(normalize(hex), true); } : deriveDark,
     isDark: isDark,
     apply: apply,
+    applyChoice: applyChoice,
     clear: clear,
     reapply: function () { return applied ? apply(applied) : null; },
     presets: mantis ? mantisPresets : presets,

@@ -163,7 +163,6 @@
     }
 
     function saveAccent(hex) {
-        try { localStorage.setItem("gb-accent", hex); } catch (e) {   }
         if (A.apiFetch) {
             A.apiFetch("/api/appearance", {
                 method: "PUT",
@@ -210,7 +209,7 @@
         var identity = window.GBIdentity;
         var portuguese = root.lang.toLowerCase().startsWith("pt");
         function tr(pt, en) { return portuguese ? pt : en; }
-        var activeAccent = root.style.getPropertyValue("--id-accent").trim().toUpperCase();
+        var activeAccent = getComputedStyle(root).getPropertyValue("--id-accent").trim().toUpperCase();
         var hue = Math.round(identity.hueOf(activeAccent)) % 360;
         var pattern = getCurrentPattern();
         function accentName(hex) {
@@ -224,10 +223,13 @@
         var short = { small: tr("P", "S"), "default": tr("M", "M"), large: tr("G", "L"), xlarge: tr("XG", "XL") };
         container.innerHTML = '<div class="gb-ap">' +
             '<div class="gb-ap-sec"><span class="gb-ap-label">' + tr("Tema", "Theme") + '</span>' +
-            seg("appearance-theme", ["light", "dark", "system"].map(function (id) { return [id, A.escapeHtml(A.t(THEME_KEYS[id] || "settings-theme-light", id))]; }), theme.get()) + '</div>' +
+            seg("appearance-theme", ["light", "dark", "system"].map(function (id) { return [id, A.escapeHtml(A.t(THEME_KEYS[id] || "settings-theme-light", id))]; }), theme.get().scheme) +
+            '<button type="button" data-appearance-reset>' + A.escapeHtml(A.t("settings.slider-reset", "Default")) + '</button></div>' +
             (window.GBZoom ? zoomRow(tr("Zoom do aplicativo", "App zoom")) : '') +
             '<div class="gb-ap-sec"><div class="gb-ap-label gb-ap-pair"><span>' + tr("Acento", "Accent") + '</span><span class="gb-ap-ink" id="gbAppearanceAccentName">' +
-            A.escapeHtml(accentName(activeAccent)) + '</span></div><div class="gb-ap-swatches">' + identity.presets.map(function (preset) {
+            A.escapeHtml(accentName(activeAccent)) + '</span></div>' +
+            '<select id="gbAppearanceNamedAccent" aria-label="' + A.escapeHtml(A.t("settings-account-swatch-accent", "Accent")) + '"></select>' +
+            '<div class="gb-ap-swatches">' + identity.presets.map(function (preset) {
                 var label = A.escapeHtml(portuguese ? preset.pt : preset.en);
                 return '<button type="button" data-acc="' + preset.hex + '" title="' + label + '" aria-label="' + label + '" aria-pressed="' +
                     (preset.hex.toUpperCase() === activeAccent) + '"><i style="background:' + preset.hex + '"></i></button>';
@@ -260,20 +262,50 @@
             panel.querySelector("#gbAppearanceAccentName").textContent = accentName(accent);
             syncChoices(panel, "acc", accent);
         }
-        panel.addEventListener("click", function (event) {
+        var accents = panel.querySelector("#gbAppearanceNamedAccent");
+        var manager = window.ThemeManager;
+        manager.getAvailableThemes().forEach(function (entry) {
+            accents.appendChild(new Option(manager.label(entry), entry.id));
+        });
+        var custom = new Option(A.t("label-custom", "Custom"), "custom");
+        custom.disabled = true;
+        accents.appendChild(custom);
+
+        function reflectAppearance() {
+            var active = theme.state();
+            syncChoices(panel, "appearance-theme", active.scheme);
+            accents.value = active.accent;
+            showAccent(active.custom || getComputedStyle(root).getPropertyValue("--id-accent").trim());
+        }
+
+        if (A._appearanceListener) window.removeEventListener("gb:themechange", A._appearanceListener);
+        A._appearanceListener = reflectAppearance;
+        window.addEventListener("gb:themechange", reflectAppearance);
+        reflectAppearance();
+
+        accents.onchange = function () {
+            var accent = accents.value;
+            reflectAppearance();
+            manager.set({ scheme: theme.get().scheme, accent: accent });
+        };
+
+        function customChoice(hex) {
+            return { scheme: theme.get().scheme, accent: "custom", custom: hex };
+        }
+
+        panel.addEventListener("click", async function (event) {
             var button = event.target.closest("button");
-            if (!button) { return; }
+            if (!button) return;
             var data = button.dataset;
             if (data.appearanceTheme) {
-                theme.set(data.appearanceTheme);
-                syncChoices(panel, "appearance-theme", data.appearanceTheme);
+                await manager.set({ ...theme.get(), scheme: data.appearanceTheme });
+            } else if (button.hasAttribute("data-appearance-reset")) {
+                await manager.set(theme.defaults());
             } else if (data.appearanceSize) {
                 size.set(data.appearanceSize);
                 syncChoices(panel, "appearance-size", data.appearanceSize);
             } else if (data.acc) {
-                var accent = identity.apply(data.acc).accent;
-                showAccent(accent);
-                saveAccent(accent);
+                if (await manager.set(customChoice(data.acc))) saveAccent(data.acc);
             } else if (data.gbPick) {
                 setCurrentPattern(data.gbPick);
                 applyPattern(data.gbPick);
@@ -282,12 +314,11 @@
             }
         });
         hueInput.addEventListener("input", function () {
-            var accent = identity.apply(identity.fromHue(Number(hueInput.value))).accent;
-            showAccent(accent);
-            try { localStorage.setItem("gb-accent", accent); } catch (e) {   }
+            theme.preview(customChoice(identity.fromHue(Number(hueInput.value))));
         });
-        hueInput.addEventListener("change", function () {
-            saveAccent(root.style.getPropertyValue("--id-accent"));
+        hueInput.addEventListener("change", async function () {
+            var choice = customChoice(identity.fromHue(Number(hueInput.value)));
+            if (await manager.set(choice)) saveAccent(choice.custom);
         });
         A._bindSliders(panel);
         A._syncSliders(panel);

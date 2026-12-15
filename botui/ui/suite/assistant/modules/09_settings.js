@@ -163,12 +163,4 @@
         else { A.switchView("settings"); }
     };
 
-    A.restoreAccent = function () {
-        var serverAccent = A.productConfig && A.productConfig.accent;
-        if (serverAccent && window.GBIdentity) { window.GBIdentity.apply(serverAccent); return; }
-        try {
-            var stored = localStorage.getItem("gb-accent");
-            if (stored && window.GBIdentity) { window.GBIdentity.apply(stored); }
-        } catch (e) {   }
-    };
 })();

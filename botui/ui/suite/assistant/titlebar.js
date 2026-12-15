@@ -21,7 +21,7 @@
 
     function build() {
         var bar = document.createElement("div");
-        bar.className = "gb-titlebar" + (isDark() ? " gb-titlebar--dark" : "");
+        bar.className = "gb-titlebar";
         bar.setAttribute("data-tauri-drag-region", "");
 
         var left = document.createElement("div");
@@ -120,15 +120,6 @@
         }
         window.addEventListener("resize", update);
         update();
-    }
-
-    function isDark() {
-        var bg = getComputedStyle(document.body).backgroundColor || "";
-        if (/rgba?\((\d+)/.test(bg)) {
-            var r = parseInt(RegExp.$1, 10);
-            return r < 40;
-        }
-        return document.body.classList.contains("dark") || document.body.dataset.theme === "dark";
     }
 
     if (document.body) {

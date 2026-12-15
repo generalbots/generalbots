@@ -55,7 +55,6 @@
         }).catch(function () {   });
 
         await A.loadProduct();
-        if (typeof A.restoreAccent === "function") { A.restoreAccent(); }
         if (typeof A.bootPattern === "function") { A.bootPattern(); }
 
         var pathParts = window.location.pathname.split("/");

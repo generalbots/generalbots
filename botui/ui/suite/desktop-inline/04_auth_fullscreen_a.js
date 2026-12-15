@@ -413,14 +413,6 @@
                     }
                 });
 
-                window.addEventListener("gb-theme-changed", function (e) {
-                    if (e.detail && e.detail.theme) {
-                        document.documentElement.setAttribute(
-                          "data-theme",
-                          e.detail.theme,
-                        );
-                    }
-                });
                 window.addEventListener("gb-wallpaper-changed", function (e) {
                     if (e.detail && e.detail.name) {
                         document.body.setAttribute(

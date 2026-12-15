@@ -12,50 +12,16 @@
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/identity/lockup.css" />
 
-<!-- Theme id: the standalone shell obeys the suite theme selector. The shared
-     resolver (#3656) maps the stored preference to one named theme id and one
-     resolved scheme. Only the theme stylesheet (the seven accent tokens) is
-     attached here; structure, type and spacing stay in identity-tokens.css. -->
-<script src="/suite/identity/theme.js"></script>
-<script>
-(function () {
-    "use strict";
-    var state = window.GBThemeState;
-    var raw = null;
-    try { raw = localStorage.getItem(state.STORAGE_KEY); } catch (e) { }
-    var resolved = state.resolve(raw);
-    window.__GB_THEME_EXPLICIT__ = resolved.preference;
-    document.documentElement.setAttribute("data-color-scheme", resolved.scheme);
-    document.documentElement.setAttribute("data-theme", resolved.themeId);
-    if (resolved.themeId === state.DEFAULT_ID) { return; }
-    var link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.id = "theme-css";
-    link.href = "/suite/public/themes/" + resolved.themeId + ".css?v=3";
-    link.setAttribute("data-gb-theme-id", resolved.themeId);
-    document.head.appendChild(link);
-})();
-</script>
-
-<!-- Theme + text-size: apply before first paint to avoid flash -->
+<link rel="stylesheet" href="/suite/public/themes/default.css?v=4">
+<script src="/suite/identity/theme.js?v=2" data-suite-appearance></script>
+<script src="/suite/identity/accent.js?v=2"></script>
+<script>window.GBThemeState.boot();</script>
 <script src="/suite/js/tauri-api.js?v=1"></script>
-<script>
-/* Scheme and accent are separate: the resolver decides the scheme for the
-   stored preference ("system" follows the OS; named accent themes paint on
-   paper), while the named id above decides the accent stylesheet. */
-(function () {
-    "use strict";
-    var state = window.GBThemeState;
-    var raw = window.__GB_THEME_EXPLICIT__;
-    var resolved = state.resolve(raw);
-    document.documentElement.setAttribute("data-color-scheme", resolved.scheme);
-})();
-</script>
 <script src="/suite/identity/textsize.js"></script>
 <script src="/suite/identity/zoom.js"></script>
 
 <!-- Titlebar (standalone, no shell dependency) -->
-<link rel="stylesheet" href="/suite/assistant/titlebar.css" />
+<link rel="stylesheet" href="/suite/assistant/titlebar.css?v=2" />
 
 <!-- Assistant shell -->
 <link rel="stylesheet" href="/suite/assistant/assistant.css" />
@@ -65,7 +31,7 @@
 <link rel="stylesheet" href="/suite/assistant/assistant-composer.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-actions.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-blocks.css" />
-<link rel="stylesheet" href="/suite/assistant/assistant-patterns.css" />
+<link rel="stylesheet" href="/suite/assistant/assistant-patterns.css?v=2" />
 <link rel="stylesheet" href="/suite/assistant/assistant-drive.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-drive-history.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-settings.css" />
@@ -79,7 +45,7 @@
 <link rel="stylesheet" href="/suite/assistant/assistant-settings-mantis.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-settings-pages.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-oficina-mantis.css" />
-<link rel="stylesheet" href="/suite/assistant/assistant-chat-mantis.css" />
+<link rel="stylesheet" href="/suite/assistant/assistant-chat-mantis.css?v=2" />
 <link rel="stylesheet" href="/suite/assistant/assistant-blocks-mantis.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-machine.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-files.css" />
@@ -119,7 +85,6 @@
 <script src="/suite/assistant/i18n/zh-CN.js"></script>
 
 <!-- Identity accent engine -->
-<script src="/suite/identity/accent.js"></script>
 
 <!-- Markdown renderer -->
 <script src="/suite/js/vendor/marked.min.js"></script>
@@ -175,7 +140,7 @@
 
 <body data-screen="chat">
 <!-- Titlebar: built by titlebar.js at the top of body -->
-<script src="/suite/assistant/titlebar.js"></script>
+<script src="/suite/assistant/titlebar.js?v=2"></script>
 
 <!-- App body: sidebar + main below the titlebar -->
 <div class="gb-app">
@@ -345,10 +310,11 @@
 <script src="/suite/assistant/modules/18b_pdf_view.js"></script>
 <script src="/suite/assistant/modules/06d_drive_conversations.js"></script>
 <script src="/suite/assistant/modules/06e_drive_history.js?v=2"></script>
-<script src="/suite/assistant/modules/09b_patterns.js"></script>
+<script src="/suite/js/theme-manager.js?v=3"></script>
+<script src="/suite/assistant/modules/09b_patterns.js?v=2"></script>
 <script src="/suite/assistant/modules/09c_settings_instructions.js"></script>
 <script src="/suite/assistant/modules/09d_settings_profile.js"></script>
-<script src="/suite/assistant/modules/09_settings.js"></script>
+<script src="/suite/assistant/modules/09_settings.js?v=2"></script>
 <script src="/suite/assistant/modules/09e_settings_pages.js"></script>
 <script src="/suite/assistant/modules/09f_settings_memory.js"></script>
 <script src="/suite/assistant/modules/09g_settings_licenses.js"></script>
@@ -387,6 +353,6 @@
 <script src="/suite/assistant/modules/16b_machine_view.js"></script>
 <script src="/suite/assistant/modules/16c_machine_nav.js"></script>
 <script src="/suite/assistant/modules/17_usage.js"></script>
-<script src="/suite/assistant/modules/99_init.js"></script>
+<script src="/suite/assistant/modules/99_init.js?v=2"></script>
 </body>
 </html>
