@@ -348,6 +348,7 @@ vision-item-label = Befund {index}
 vision-confidence-unavailable = n/a
 vision-region = Region
 vision-retry = Analyse wiederholen
+vision-analyze-again = Erneut analysieren
 vision-analyzing = Bild wird analysiert…
 vision-read-failed = Bild konnte nicht gelesen werden
 vision-analysis-failed = Analyse fehlgeschlagen

@@ -348,6 +348,7 @@ vision-item-label = 发现 {index}
 vision-confidence-unavailable = n/a
 vision-region = 区域
 vision-retry = 重试分析
+vision-analyze-again = 重新分析
 vision-analyzing = 正在分析图片…
 vision-read-failed = 无法读取图片
 vision-analysis-failed = 分析失败

@@ -356,6 +356,7 @@ vision-item-label = Finding {index}
 vision-confidence-unavailable = n/a
 vision-region = Region
 vision-retry = Retry analysis
+vision-analyze-again = Analyze again
 vision-analyzing = Analyzing image…
 vision-read-failed = Could not read the image
 vision-analysis-failed = Analysis failed

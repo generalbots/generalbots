@@ -356,6 +356,7 @@ vision-item-label = 결과 {index}
 vision-confidence-unavailable = n/a
 vision-region = 영역
 vision-retry = 분석 재시도
+vision-analyze-again = 다시 분석
 vision-analyzing = 이미지 분석 중…
 vision-read-failed = 이미지를 읽을 수 없습니다
 vision-analysis-failed = 분석 실패

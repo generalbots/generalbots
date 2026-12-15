@@ -6,6 +6,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   var BARCODE_API = "/api/botmodels/api/vision/barcode";
   var state = {
     tab: "ocr",
+    runTab: null,
     file: null,
     previewUrl: null,
     token: 0,
@@ -70,7 +71,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.status = status;
     var assistant = window.__visionAssistant;
     if (assistant) {
-      assistant.update({ context: tabLabel(state.tab) + " · " + statusLabel(status, extra) });
+      assistant.update({ context: tabLabel(state.runTab || state.tab) + " · " + statusLabel(status, extra) });
     }
   }
 
@@ -302,7 +303,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   function updatePreviewMeta() {
     var nodes = previewNodes();
     if (!nodes.meta || !state.file) return;
-    var parts = [tabLabel(state.tab), state.file.name];
+    var parts = [tabLabel(state.runTab || state.tab), state.file.name];
     parts.push(Math.max(1, Math.round(state.file.size / 1024)) + " KB");
     if (state.clientDigest) {
       parts.push(t("vision-evidence-sha256", "SHA-256") + " " + state.clientDigest.slice(0, 12));
@@ -391,22 +392,30 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
 
   function isCurrentRequest(request) {
     return request && request.token === state.token &&
-      request.file === state.file && request.tab === state.tab &&
+      request.file === state.file &&
       state.reviewId === null;
   }
 
-  async function analyzeImage(file) {
+  function updateAnalyzeAgain() {
+    var button = document.getElementById("btnAnalyzeAgain");
+    if (button) button.hidden = !state.file || state.reviewId !== null ||
+      (state.runTab === state.tab && state.status !== "idle");
+  }
+
+  async function analyzeImage(file, mode) {
     var progressBar = document.getElementById("progressBar");
     var resultsArea = document.getElementById("resultsArea");
     var resultsTitle = document.getElementById("resultsTitle");
     var resultsBody = document.getElementById("resultsBody");
     var back = document.getElementById("btnBackToUpload");
     var token = ++state.token;
-    var request = { token: token, file: file, tab: state.tab };
+    var request = { token: token, file: file, tab: mode };
     state.file = file;
+    state.runTab = mode;
     state.lastData = null;
     state.failureMessage = "";
     state.clientDigest = "";
+    state.imageDataUrl = "";
     if (state.reviewId !== null) {
       state.reviewId = null;
       renderHistory();
@@ -415,12 +424,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     setPreview(file);
     if (resultsArea) resultsArea.style.display = "grid";
     if (progressBar) progressBar.classList.add("active");
-    if (resultsTitle) resultsTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
+    if (resultsTitle) resultsTitle.textContent = tabLabel(mode) + " · " + t("vision-results", "Results");
     if (resultsBody) resultsBody.innerHTML = '<div class="loading" role="status" aria-live="polite">' +
       escapeHtml(t("vision-analyzing", "Analyzing image…")) + "</div>";
     setStatus("checking");
+    updateAnalyzeAgain();
 
-    if (state.tab === "barcodes") {
+    if (mode === "barcodes") {
       try {
         var barcodeBody = new FormData();
         barcodeBody.append("file", file, file.name);
@@ -447,11 +457,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       imageUrl = await readAsDataUrl(file);
       if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
       state.imageDataUrl = imageUrl;
-      state.clientDigest = await digestOf(file);
+      var digest = await digestOf(file);
       if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
+      state.clientDigest = digest;
       updatePreviewMeta();
     } catch (error) {
-      if (token === state.token && isCurrentRequest(request)) renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
+      if (!isCurrentRequest(request)) return { cancelled: true };
+      renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
       if (progressBar) progressBar.classList.remove("active");
       return { ok: false, error: error.message || t("vision-analysis-failed", "Analysis failed") };
     }
@@ -484,7 +496,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     }
   }
 
-  function processQueue(queueToken, startIndex) {
+  function processQueue(queueToken, mode, startIndex) {
     var firstIndex = startIndex == null ? 0 : startIndex;
     (async function () {
       for (var index = firstIndex; index < state.queue.length; index += 1) {
@@ -492,7 +504,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         var item = state.queue[index];
         state.queueIndex = index;
         item.status = "processing";
-        var result = await analyzeImage(item.file);
+        var result = await analyzeImage(item.file, mode);
         if (queueToken !== state.queueToken || (result && result.cancelled)) return;
         if (result && result.ok) {
           item.status = "complete";
@@ -510,7 +522,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     })();
   }
 
-  function enqueueFiles(files) {
+  function enqueueFiles(files, mode = state.tab) {
     var validFiles = Array.prototype.slice.call(files || []).filter(validFile);
     if (!validFiles.length) return;
     state.queueToken += 1;
@@ -519,21 +531,21 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
     state.queueIndex = -1;
     state.queueRunning = true;
-    processQueue(state.queueToken);
+    processQueue(state.queueToken, mode);
   }
 
   function retryCurrentAnalysis() {
     if (!state.file) return;
     var index = state.queue.map(function (item) { return item.file; }).indexOf(state.file);
     if (index < 0) {
-      enqueueFiles([state.file]);
+      enqueueFiles([state.file], state.runTab);
       return;
     }
     state.queue[index].status = "queued";
     state.queue[index].error = "";
     state.queueToken += 1;
     state.queueRunning = true;
-    processQueue(state.queueToken, index);
+    processQueue(state.queueToken, state.runTab, index);
   }
 
   function validFile(file) {
@@ -630,6 +642,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var progressBar = document.getElementById("progressBar");
     if (progressBar) progressBar.classList.remove("active");
     state.reviewId = item.id;
+    if (state.status === "checking") state.status = "idle";
+    updateAnalyzeAgain();
     renderHistory();
     var resultsArea = document.getElementById("resultsArea");
     var resultsTitle = document.getElementById("resultsTitle");
@@ -661,16 +675,21 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (token !== state.token || state.reviewId === null) return;
     renderResults(item, { fromReview: true });
     setStoredPreview(item);
+    if (window.__visionAssistant) {
+      window.__visionAssistant.update({ context: tabLabel(item.kind) + " · " + t("vision-review-heading", "Review") });
+    }
   }
 
   function restoreCurrent() {
     state.reviewId = null;
+    updateAnalyzeAgain();
+    setStatus(state.status);
     renderHistory();
     var back = document.getElementById("btnBackToUpload");
     if (back) back.hidden = true;
     if (state.lastData) {
       var resultsTitle = document.getElementById("resultsTitle");
-      if (resultsTitle) resultsTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
+      if (resultsTitle) resultsTitle.textContent = tabLabel(state.runTab) + " · " + t("vision-results", "Results");
       if (Array.isArray(state.lastData.barcodes)) renderBarcodeResults(state.lastData);
       else renderResults(state.lastData, resultOptions());
       restorePreview();
@@ -679,7 +698,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (state.status === "failed" && state.file) {
       var failedTitle = document.getElementById("resultsTitle");
       var failedArea = document.getElementById("resultsArea");
-      if (failedTitle) failedTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
+      if (failedTitle) failedTitle.textContent = tabLabel(state.runTab) + " · " + t("vision-results", "Results");
       if (failedArea) failedArea.style.display = "grid";
       renderFailure(state.failureMessage || t("vision-analysis-failed", "Analysis failed"));
       restorePreview();
@@ -691,7 +710,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       resultsBody.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
         escapeHtml(t("vision-upload-prompt", "Upload an image to analyze")) + "</div>";
     }
-    if (resultsArea) resultsArea.style.display = "none";
+    if (resultsArea) resultsArea.style.display = state.file ? "grid" : "none";
+    if (state.file) {
+      var title = document.getElementById("resultsTitle");
+      if (title) title.textContent = tabLabel(state.runTab) + " · " + t("vision-results", "Results");
+      restorePreview();
+      return;
+    }
     var preview = previewNodes().preview;
     if (preview) preview.hidden = true;
   }
@@ -763,7 +788,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
       state.tab = tab.dataset.tab;
-      if (state.status !== "idle") setStatus(state.status);
+      updateAnalyzeAgain();
+      if (state.status === "idle" && state.reviewId === null) setStatus("idle");
     });
     tab.addEventListener("keydown", function (event) {
       if (event.altKey || event.ctrlKey || event.metaKey || !enabledTabs.length) return;
@@ -828,6 +854,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     tableView("grid");
   });
 
+  var analyzeAgain = document.getElementById("btnAnalyzeAgain");
+  if (analyzeAgain) analyzeAgain.addEventListener("click", function () {
+    if (state.file && state.reviewId === null) enqueueFiles([state.file]);
+  });
+
   var clear = document.getElementById("btnClearResults");
   if (clear) clear.addEventListener("click", function () {
     state.token += 1;
@@ -836,6 +867,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.queueIndex = -1;
     state.queueRunning = false;
     state.file = null;
+    state.runTab = null;
+    updateAnalyzeAgain();
+    var progressBar = document.getElementById("progressBar");
+    if (progressBar) progressBar.classList.remove("active");
     state.status = "idle";
     state.lastData = null;
     state.failureMessage = "";

@@ -348,6 +348,7 @@ vision-item-label = 検出 {index}
 vision-confidence-unavailable = n/a
 vision-region = 領域
 vision-retry = 分析を再試行
+vision-analyze-again = もう一度分析
 vision-analyzing = 画像を分析中…
 vision-read-failed = 画像を読み取れませんでした
 vision-analysis-failed = 分析失敗
