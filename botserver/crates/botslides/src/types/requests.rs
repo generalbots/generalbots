@@ -93,6 +93,9 @@ pub struct AddSlideRequest {
     pub title: Option<String>,
     #[serde(default)]
     pub body: Option<String>,
+    /// Stable identifier supplied by a generated insert when a reply may be lost.
+    #[serde(default)]
+    pub operation_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

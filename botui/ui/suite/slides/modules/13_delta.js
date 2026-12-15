@@ -137,12 +137,11 @@
   }
 
   function commitSlide(ctx, item) {
-    ctx.slidesTotal += 1;
     var body = {
       presentation_id: ctx.deckId,
       layout: item.layout || "two_column",
       batch_id: ctx.batchId,
-      operation_id: operationId(ctx, "insert")
+      operation_id: item.operationId
     };
     if (item.position !== null && item.position !== undefined) body.position = item.position;
     if (item.title) body.title = item.title;
@@ -165,7 +164,7 @@
       presentation_id: ctx.deckId,
       title: item.title,
       batch_id: ctx.batchId,
-      operation_id: operationId(ctx, "rename")
+      operation_id: item.operationId
     }).then(function (saved) {
       if (stillOnDeck(ctx.deckId)) {
         var input = document.getElementById("deck-title") ||
@@ -186,6 +185,10 @@
 
   function commit(ctx, item) {
     if (!item) return Promise.resolve(null);
+    if (!item.operationId) {
+      item.operationId = operationId(ctx, item.kind === "title" ? "rename" : "insert");
+      if (item.kind !== "title") ctx.slidesTotal += 1;
+    }
     if (item.kind === "title") return commitTitle(ctx, item);
     return commitSlide(ctx, item);
   }
@@ -281,7 +284,7 @@
 
   function retry(batchId) {
     var ctx = batches[batchId];
-    if (!ctx || !ctx.failedItems.length) return Promise.resolve(ctx);
+    if (!ctx || ctx.cancelled || !ctx.failedItems.length) return Promise.resolve(ctx);
     var items = ctx.failedItems.slice();
     ctx.failedItems = [];
     ctx.lastError = null;
@@ -291,13 +294,14 @@
     var chain = Promise.resolve();
     items.forEach(function (item) {
       chain = chain.then(function () {
+        if (ctx.cancelled) return null;
         return commit(ctx, item).catch(function (error) {
           noteFailure(ctx, item, error);
         });
       });
     });
     return chain.then(function () {
-      finalize(ctx);
+      if (!ctx.cancelled) finalize(ctx);
       return ctx;
     });
   }
@@ -347,11 +351,12 @@
       toast(t("slides-deck-error", "The deck could not be generated."), "error");
       return Promise.resolve(ctx);
     }
-    return commit(ctx, itemFromOp(op)).then(function () {
+    var item = itemFromOp(op);
+    return commit(ctx, item).then(function () {
       refresh(ctx);
       return ctx;
     }, function (error) {
-      noteFailure(ctx, itemFromOp(op), error);
+      noteFailure(ctx, item, error);
       toast(failureMessage(ctx), "error");
       return ctx;
     });

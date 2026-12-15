@@ -11,8 +11,14 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
-use std::sync::Arc;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, LazyLock};
 use uuid::Uuid;
+
+static SLIDE_INSERT_LOCKS: LazyLock<[tokio::sync::Mutex<()>; 64]> =
+    LazyLock::new(|| std::array::from_fn(|_| tokio::sync::Mutex::new(())));
+
 
 pub async fn handle_add_slide<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
@@ -20,9 +26,38 @@ pub async fn handle_add_slide<D: DriveOps>(
     Json(req): Json<AddSlideRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let generated_id = match req.operation_id.as_deref() {
+        Some(key) if key.is_empty() || key.len() > 256 || key.chars().any(char::is_control) => {
+            return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({
+                "error": "Invalid slide operation identifier",
+            }))));
+        }
+        Some(key) => {
+            let identity = serde_json::json!([
+                "gb.slides.generated-insert", user_id, req.presentation_id, key
+            ]);
+            Some(Uuid::new_v5(&Uuid::NAMESPACE_OID, identity.to_string().as_bytes()).to_string())
+        }
+        None => None,
+    };
+
+    let mut hasher = DefaultHasher::new();
+    (user_id.as_str(), req.presentation_id.as_str()).hash(&mut hasher);
+    let slot = hasher.finish() as usize % SLIDE_INSERT_LOCKS.len();
+    let _insert = SLIDE_INSERT_LOCKS[slot].lock().await;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
+    if generated_id.as_ref().is_some_and(|id| presentation.slides.iter().any(|slide| &slide.id == id)) {
+        return Ok(Json(SaveResponse {
+            id: req.presentation_id,
+            success: true,
+            message: Some("Slide already saved".to_string()),
+        }));
+    }
     let mut new_slide = create_slide_with_layout(&req.layout, &presentation.theme);
+    if let Some(id) = generated_id {
+        new_slide.id = id;
+    }
     let input = DeckSlideInput {
         title: req.title,
         body: req.body,

@@ -190,6 +190,8 @@ asyncTest("[RUNTIME] #3712 a failed item 37 blocks success and retry writes only
     assert(bodies.length === 101, "retry must write only the uncommitted slide once");
     assert(bodies[100].title === "Heading 37", "retry wrote a different slide than the failed one");
     assert(bodies[100].body === "Body 37", "retry lost the failed slide body");
+    assert(bodies[100].operation_id === bodies[36].operation_id,
+      "retry must reuse the operation identifier in case the first insert committed");
     assert(bodies[100].presentation_id === "deck-A", "retry lost the target deck");
     assert(env.refreshCalls.length === 2, "the recovered slide did not repaint the open deck once");
     assert(toasts("success").length === 1, "the recovered batch did not report success");
