@@ -1,18 +1,14 @@
 "use strict";
 
 /*
- * #3798 — read-only matching for Sheet Find.
- *
- * Nothing in this file writes until a caller explicitly asks for replace() or
- * replaceAll(). Typing, Enter, arrows and Esc only change the selected match.
- * The panel in 20b_find_replace_panel.js binds these commands to controls.
+ * #3798 — read-only matching for Sheet Find. Nothing here writes until a
+ * caller explicitly asks for replace() or replaceAll(); typing, Enter, arrows
+ * and Esc only change the selected match. 20c_find_replace_panel.js binds them.
  */
 (function () {
   var options = { matchCase: false };
   var state = {
-    matches: [],
-    index: -1,
-    currentMatch: null,
+    matches: [], index: -1, currentMatch: null,
     form: null,
     query: null,
     replacement: null,
@@ -28,13 +24,11 @@
 
   function activeInstance() {
     var D = window.SheetDefaults;
-    if (D && typeof D.getActiveSheetInstance === "function") return D.getActiveSheetInstance();
-    return null;
+    return D && typeof D.getActiveSheetInstance === "function" ? D.getActiveSheetInstance() : null;
   }
 
   function gridOf(inst) {
-    if (inst && inst.grid) return inst.grid;
-    return window.SheetVirtualGrid || null;
+    return (inst && inst.grid) || window.SheetVirtualGrid || null;
   }
 
   function worksheetOf(inst) {
@@ -48,8 +42,7 @@
     var n = index + 1;
     var name = "";
     while (n > 0) {
-      var rest = (n - 1) % 26;
-      name = String.fromCharCode(65 + rest) + name;
+      name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
       n = Math.floor((n - 1) / 26);
     }
     return name;
@@ -59,8 +52,7 @@
     var text = String(key);
     var a1 = text.match(/^([A-Za-z]+)(\d+)$/);
     if (a1) {
-      var col = 0;
-      var letters = a1[1].toUpperCase();
+      var col = 0, letters = a1[1].toUpperCase();
       for (var i = 0; i < letters.length; i += 1) col = col * 26 + (letters.charCodeAt(i) - 64);
       return { row: parseInt(a1[2], 10) - 1, col: col - 1 };
     }
@@ -75,13 +67,11 @@
 
   function cellText(cell) {
     if (!cell) return "";
-    if (cell.value !== undefined && cell.value !== null) return String(cell.value);
-    if (cell.v !== undefined && cell.v !== null) return String(cell.v);
-    return "";
+    var value = cell.value !== undefined && cell.value !== null ? cell.value : cell.v;
+    return value !== undefined && value !== null ? String(value) : "";
   }
 
-  // Formula results and typed numbers stay visible for navigation but cannot
-  // be overwritten by a text replacement.
+  // Formula results and typed numbers stay visible but are not replaceable.
   function isReplaceable(cell) {
     if (!cell) return false;
     if (cell.formula || cell.f) return false;
@@ -93,8 +83,7 @@
     return true;
   }
 
-  // The grid stores "row,col"; snapshots may still carry A1 keys. Normalize
-  // once so a match always addresses the same logical cell.
+  // The grid stores "row,col"; snapshots may carry A1 keys. Normalize once.
   function cellsIn(inst) {
     var cells = {};
     var grid = gridOf(inst);
@@ -141,8 +130,7 @@
     Object.keys(cells).sort(function (a, b) {
       var pa = parseKey(a);
       var pb = parseKey(b);
-      if (pa.row !== pb.row) return pa.row - pb.row;
-      return pa.col - pb.col;
+      return pa.row - pb.row || pa.col - pb.col;
     }).forEach(function (key) {
       var cell = cells[key];
       if (!isReplaceable(cell)) return;
@@ -166,13 +154,8 @@
 
   function uniqueCells(matches) {
     var seen = {};
-    var count = 0;
-    matches.forEach(function (match) {
-      if (seen[match.key]) return;
-      seen[match.key] = true;
-      count += 1;
-    });
-    return count;
+    matches.forEach(function (match) { seen[match.key] = true; });
+    return Object.keys(seen).length;
   }
 
   function report(text) {
@@ -181,14 +164,8 @@
   }
 
   function renderStatus() {
-    if (!state.query || !state.query.value) {
-      report(t("docs-find-enter-term", "Enter text to find"));
-      return;
-    }
-    if (!state.matches.length) {
-      report(t("docs-nav-no-results", "No matches"));
-      return;
-    }
+    if (!state.query || !state.query.value) return report(t("docs-find-enter-term", "Enter text to find"));
+    if (!state.matches.length) return report(t("docs-nav-no-results", "No matches"));
     var text = t("docs-find-matches", "{$n} matches", { n: state.matches.length }) +
       " · " + t("sheet-fill-cells", "{count} cells", { count: uniqueCells(state.matches) });
     if (state.currentMatch) text += " · " + state.currentMatch.ref;
@@ -197,9 +174,7 @@
 
   // Read-only: rebuilds the hit list and never touches a cell.
   function scan() {
-    state.matches = collect(activeInstance());
-    state.index = -1;
-    state.currentMatch = null;
+    state.matches = collect(activeInstance()); state.index = -1; state.currentMatch = null;
     renderStatus();
     return state.matches.length;
   }
@@ -207,11 +182,10 @@
   function select(match) {
     if (!match) return;
     state.currentMatch = match;
-    var inst = activeInstance();
     if (window.SheetAdvanced && typeof window.SheetAdvanced.setRange === "function") {
       window.SheetAdvanced.setRange(match.row, match.col, match.row, match.col);
     } else {
-      var grid = gridOf(inst);
+      var grid = gridOf(activeInstance());
       if (grid && typeof grid.selectCell === "function") grid.selectCell(match.row, match.col);
     }
     renderStatus();
@@ -220,10 +194,7 @@
   // Read-only navigation. delta=1 next, -1 previous. Wraps within the sheet.
   function go(delta) {
     if (!state.matches.length && state.query && state.query.value) scan();
-    if (!state.matches.length) {
-      renderStatus();
-      return false;
-    }
+    if (!state.matches.length) { renderStatus(); return false; }
     if (state.index < 0 && delta < 0) state.index = 0;
     state.index = (state.index + delta + state.matches.length) % state.matches.length;
     select(state.matches[state.index]);
@@ -234,23 +205,20 @@
     return !!a && !!b && a.key === b.key && a.start === b.start && a.end === b.end && a.value === b.value;
   }
 
-  // #3893 — a Replace All reply can arrive after the author switched to another
-  // workbook. Capture the owner before the first request and apply the reply to
-  // that owner's grid, never to whatever happens to be active when it resolves.
+  // #3893 — capture the owner before the first request and apply every reply
+  // to that owner's grid, never to whatever is active when it resolves.
   function captureOwner() {
     var instance = activeInstance();
     if (!instance) return null;
     return {
-      instance: instance,
-      windowId: instance.windowId || null,
+      instance: instance, windowId: instance.windowId || null,
       sheetId: (instance.loadedSheet && instance.loadedSheet.id) || instance.sheetId || null,
       worksheetIndex: typeof instance.worksheetIndex === "number" ? instance.worksheetIndex : 0,
       grid: gridOf(instance),
     };
   }
 
-  // The captured window must still be the same workbook and worksheet, and its
-  // cell cache must not have been swapped, before a late reply may touch it.
+  // The captured workbook/worksheet and its cell cache must still be live.
   function ownerLive(owner) {
     if (!owner || !owner.instance || !owner.grid) return false;
     var reg = window.__SHEET_INSTANCES__ || {};
@@ -277,19 +245,69 @@
     return true;
   }
 
+  // #3901 — the writer reports three refusals: `{ok:false, stale:true}` from
+  // the version guard, `null` from a local validation refusal, and
+  // `{ok:false, queued:true}` offline. Only `success:true` is applied.
+  function classify(result) {
+    if (!result) return "rejected";
+    if (result.queued) return "pending";
+    if (result.stale) return "conflict";
+    return result.success === true ? "committed" : "rejected";
+  }
+
+  function beforeCellFor(owner, key) {
+    var grid = owner && owner.grid;
+    var cell = grid && grid.cells && typeof grid.cells.get === "function" ? grid.cells.get(key) : null;
+    return cell ? Object.assign({}, cell) : null;
+  }
+
+  // Put the pre-replace cell back, but never over a value that changed while
+  // the request was in flight (a peer or a newer local edit wins).
+  function restoreLocal(change, owner) {
+    if (!ownerLive(owner)) return false;
+    var grid = owner.grid;
+    if (!grid.cells || typeof grid.cells.set !== "function") return false;
+    var current = grid.cells.get(change.key);
+    if (current && change.after != null && String(current.value) !== String(change.after)) return false;
+    if (change.beforeCell) grid.cells.set(change.key, change.beforeCell);
+    else if (typeof grid.cells.delete === "function") grid.cells.delete(change.key);
+    grid.lastRenderedRange = null;
+    if (typeof grid.requestRange === "function") grid.requestRange();
+    return true;
+  }
+
+  // Resolve a reply to an outcome without touching the grid: the caller
+  // classifies every reply before it repaints.
   function writeChange(change, owner) {
     var bound = owner || captureOwner();
     var api = window.SheetAPI || (window.SheetCore && window.SheetCore.api && window.SheetCore.api());
     if (!api || typeof api.updateCell !== "function" || !bound) {
-      return Promise.reject(new Error(t("status-error", "Error")));
+      return Promise.resolve({ change: change, owner: bound, outcome: "rejected" });
     }
     return Promise.resolve(api.updateCell(change.ref, change.after, bound.instance)).then(function (result) {
-      if (result && result.success === false) throw new Error(result.error || t("status-error", "Error"));
-      // A reply whose owner window/worksheet is gone is discarded: the server
-      // write stays with the captured workbook and no other cache is touched.
-      applyLocal(change, bound);
-      return result;
+      return { change: change, owner: bound, outcome: classify(result), result: result };
+    }, function (error) {
+      return { change: change, owner: bound, outcome: "rejected", error: error };
     });
+  }
+
+  // Committed/queued writes show their value; refused/conflicting ones restore.
+  function applyOutcome(entry) {
+    if (!entry) return "rejected";
+    var show = entry.outcome === "committed" || entry.outcome === "pending";
+    (show ? applyLocal : restoreLocal)(entry.change, entry.owner);
+    return entry.outcome;
+  }
+
+  function rejectText(entry) {
+    var result = entry && entry.result;
+    var error = entry && entry.error;
+    var message = (result && result.error) || (error && error.message);
+    if (entry && entry.outcome === "pending") {
+      return t("sheet-find-pending", "{count} cell(s) waiting for network", { count: 1 });
+    }
+    if (message) return String(message);
+    return t("sheet-find-rejected", "{count} cell(s) rejected", { count: 1 });
   }
 
   function replacementValue() {
@@ -300,41 +318,32 @@
   function replaceCurrent() {
     var target = state.currentMatch;
     if (!target) {
-      report(t("docs-find-no-preview", "No matches to preview"));
-      return Promise.resolve(false);
+      report(t("docs-find-no-preview", "No matches to preview")); return Promise.resolve(false);
     }
     var owner = captureOwner();
     var matches = collect(owner ? owner.instance : activeInstance());
-    var current = null;
-    matches.forEach(function (candidate) {
-      if (!current && sameMatch(target, candidate)) current = candidate;
-    });
+    var current = matches.filter(function (candidate) { return sameMatch(target, candidate); })[0] || null;
     if (!current) {
-      state.matches = matches;
-      state.index = -1;
-      state.currentMatch = null;
-      renderStatus();
-      report(t("docs-nav-no-results", "No matches"));
-      return Promise.resolve(false);
+      state.matches = matches; state.index = -1; state.currentMatch = null;
+      renderStatus(); report(t("docs-nav-no-results", "No matches")); return Promise.resolve(false);
     }
     var replacement = replacementValue();
     var change = {
-      key: current.key,
-      ref: current.ref,
-      before: current.value,
+      key: current.key, ref: current.ref, before: current.value,
+      beforeCell: beforeCellFor(owner, current.key), spans: 1,
       after: current.value.slice(0, current.start) + replacement + current.value.slice(current.end),
     };
-    return writeChange(change, owner).then(function () {
+    return writeChange(change, owner).then(function (entry) {
+      var committed = applyOutcome(entry) === "committed";
       if (owner && activeInstance() === owner.instance && ownerLive(owner)) {
-        scan();
-        report(t("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
+        if (committed) {
+          scan();
+          report(t("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
+        } else {
+          report(rejectText(entry));
+        }
       }
-      return true;
-    }, function (error) {
-      if (!owner || activeInstance() === owner.instance) {
-        report(error && error.message ? error.message : t("status-error", "Error"));
-      }
-      return false;
+      return committed;
     });
   }
 
@@ -342,9 +351,7 @@
   function replaceAll() {
     var owner = captureOwner();
     var matches = collect(owner ? owner.instance : activeInstance());
-    state.matches = matches;
-    state.index = -1;
-    state.currentMatch = null;
+    state.matches = matches; state.index = -1; state.currentMatch = null;
     if (!matches.length) {
       renderStatus();
       return Promise.resolve(false);
@@ -371,32 +378,45 @@
       group.spans.slice().sort(function (a, b) { return b.start - a.start; }).forEach(function (span) {
         after = after.slice(0, span.start) + replacement + after.slice(span.end);
       });
-      return { key: key, ref: group.ref, before: group.value, after: after };
+      return {
+        key: key, ref: group.ref, before: group.value,
+        beforeCell: beforeCellFor(owner, key),
+        spans: group.spans.length, after: after,
+      };
     });
     var undo = window.SheetUndo;
     if (undo && typeof undo.beforeBulk === "function") {
       undo.beforeBulk(t("docs-find-replace-all", "Replace all"), changes.map(function (change) { return change.key; }));
     }
-    return Promise.all(changes.map(function (change) { return writeChange(change, owner); })).then(function () {
+    return Promise.allSettled(changes.map(function (change) { return writeChange(change, owner); })).then(function (settled) {
+      // Classify and apply every reply before the summary is built, so a
+      // refusal in the middle never leaves a changed cell or a replaced count.
+      var summary = { committed: 0, replaced: 0, rejected: 0, pending: 0 };
+      settled.forEach(function (reply) {
+        var entry = reply.status === "fulfilled" ? reply.value : { outcome: "rejected", error: reply.reason };
+        var outcome = applyOutcome(entry);
+        if (outcome === "committed") {
+          summary.committed += 1;
+          summary.replaced += (entry.change && entry.change.spans) || 1;
+        } else if (outcome === "pending") summary.pending += 1;
+        else summary.rejected += 1;
+      });
       var stillOwner = !!owner && activeInstance() === owner.instance && ownerLive(owner);
       if (undo && typeof undo.recordBulk === "function") {
-        // The undo snapshot reads the currently active grid: only record while
-        // the captured owner is still active, otherwise drop the bulk entry
-        // instead of capturing the other workbook.
-        if (stillOwner) undo.recordBulk();
+        // The undo snapshot reads the currently active grid: record only real
+        // edits while the captured owner is still active, otherwise drop the
+        // bulk entry instead of capturing the other workbook.
+        if (stillOwner && summary.committed) undo.recordBulk();
         else if (typeof undo.cancelBulk === "function") undo.cancelBulk();
       }
       if (stillOwner) {
         scan();
-        report(t("docs-find-replaced", "Replaced {$n} occurrences", { n: matches.length }));
+        var text = t("docs-find-replaced", "Replaced {$n} occurrences", { n: summary.replaced });
+        if (summary.pending) text += " · " + t("sheet-find-pending", "{count} cell(s) waiting for network", { count: summary.pending });
+        if (summary.rejected) text += " · " + t("sheet-find-rejected", "{count} cell(s) rejected", { count: summary.rejected });
+        report(text);
       }
-      return true;
-    }, function (error) {
-      if (undo && typeof undo.cancelBulk === "function") undo.cancelBulk();
-      if (!owner || activeInstance() === owner.instance) {
-        report(error && error.message ? error.message : t("status-error", "Error"));
-      }
-      return false;
+      return summary.committed > 0 && !summary.rejected && !summary.pending;
     });
   }
 
@@ -404,11 +424,8 @@
     state.matches = [];
     state.index = -1;
     state.currentMatch = null;
-    state.form = null;
-    state.query = null;
-    state.replacement = null;
+    state.form = state.query = state.replacement = state.onStatus = null;
     state.statusText = "";
-    state.onStatus = null;
   }
 
   window.GBSheetFindCore = {

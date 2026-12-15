@@ -1787,6 +1787,8 @@ sheet-fill-down-series = Fill down · series
 sheet-fill-right-copy = Fill right · copy
 sheet-fill-right-series = Fill right · series
 sheet-fill-hint = Choose an option to preview the destination range.
+sheet-find-rejected = {count} cell(s) rejected
+sheet-find-pending = {count} cell(s) waiting for network
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1908,6 +1910,9 @@ notes-share-note = Share note: {title}
 notes-delete-note = Delete note: {title}
 notes-save-failed-note = Could not save the note starting “{text}”.
 notes-save-failed-more = {count} notes need attention.
+notes-adding = Adding note…
+notes-added-count = Note added. Notes on the board: {count}.
+notes-add-failed = Could not add the note. Check your connection and try again.
 notes-board-view = Board view
 notes-undo-ready = Change applied. Undo is available.
 notes-undo-done = Change undone.

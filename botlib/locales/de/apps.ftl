@@ -1784,6 +1784,8 @@ sheet-fill-down-series = Nach unten füllen · Reihe
 sheet-fill-right-copy = Nach rechts füllen · kopieren
 sheet-fill-right-series = Nach rechts füllen · Reihe
 sheet-fill-hint = Wählen Sie eine Option, um den Zielbereich in der Vorschau zu sehen.
+sheet-find-rejected = {count} Zelle(n) abgelehnt
+sheet-find-pending = {count} Zelle(n) warten auf das Netzwerk
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1905,6 +1907,9 @@ notes-share-note = Notiz teilen: {title}
 notes-delete-note = Notiz löschen: {title}
 notes-save-failed-note = Die Notiz „{text}“ konnte nicht gespeichert werden.
 notes-save-failed-more = {count} Notizen benötigen Aufmerksamkeit.
+notes-adding = Notiz wird hinzugefügt…
+notes-added-count = Notiz hinzugefügt. Notizen auf dem Board: {count}.
+notes-add-failed = Die Notiz konnte nicht hinzugefügt werden. Prüfe die Verbindung und versuche es erneut.
 notes-board-view = Pinnwandansicht
 notes-undo-ready = Änderung übernommen. Rückgängig verfügbar.
 notes-undo-done = Änderung rückgängig gemacht.

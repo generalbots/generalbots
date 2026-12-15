@@ -1787,6 +1787,8 @@ sheet-fill-down-series = 아래로 채우기 · 계열
 sheet-fill-right-copy = 오른쪽으로 채우기 · 복사
 sheet-fill-right-series = 오른쪽으로 채우기 · 계열
 sheet-fill-hint = 옵션을 선택하면 대상 범위를 미리 볼 수 있습니다.
+sheet-find-rejected = {count}개 셀이 거부됨
+sheet-find-pending = {count}개 셀이 네트워크 대기 중
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1908,6 +1910,9 @@ notes-share-note = 메모 공유: {title}
 notes-delete-note = 메모 삭제: {title}
 notes-save-failed-note = “{text}”(으)로 시작하는 노트를 저장할 수 없습니다.
 notes-save-failed-more = {count}개 노트를 확인해야 합니다.
+notes-adding = 메모를 추가하는 중…
+notes-added-count = 메모를 추가했습니다. 보드의 메모: {count}개.
+notes-add-failed = 메모를 추가하지 못했습니다. 연결을 확인하고 다시 시도하세요.
 notes-board-view = 보드 보기
 notes-undo-ready = 변경 사항이 적용되었습니다. 실행 취소할 수 있습니다.
 notes-undo-done = 변경 사항을 되돌렸습니다.

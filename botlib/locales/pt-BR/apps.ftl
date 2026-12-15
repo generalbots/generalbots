@@ -1785,6 +1785,8 @@ sheet-fill-down-series = Preencher para baixo · série
 sheet-fill-right-copy = Preencher para a direita · copiar
 sheet-fill-right-series = Preencher para a direita · série
 sheet-fill-hint = Escolha uma opção para visualizar o intervalo de destino.
+sheet-find-rejected = {count} célula(s) rejeitada(s)
+sheet-find-pending = {count} célula(s) aguardando a rede
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1906,6 +1908,9 @@ notes-share-note = Compartilhar nota: {title}
 notes-delete-note = Excluir nota: {title}
 notes-save-failed-note = Não foi possível salvar a nota que começa com “{text}”.
 notes-save-failed-more = {count} notas precisam de atenção.
+notes-adding = Adicionando nota…
+notes-added-count = Nota adicionada. Notas no quadro: {count}.
+notes-add-failed = Não foi possível adicionar a nota. Verifique a conexão e tente novamente.
 notes-board-view = Exibição em quadro
 notes-undo-ready = Alteração aplicada. Desfazer disponível.
 notes-undo-done = Alteração desfeita.

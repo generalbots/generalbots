@@ -1787,6 +1787,8 @@ sheet-fill-down-series = Riempi in basso · serie
 sheet-fill-right-copy = Riempi a destra · copia
 sheet-fill-right-series = Riempi a destra · serie
 sheet-fill-hint = Scegli un’opzione per visualizzare l’intervallo di destinazione.
+sheet-find-rejected = {count} cella/e rifiutata/e
+sheet-find-pending = {count} cella/e in attesa della rete
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1908,6 +1910,9 @@ notes-share-note = Condividi nota: {title}
 notes-delete-note = Elimina nota: {title}
 notes-save-failed-note = Impossibile salvare la nota che inizia con “{text}”.
 notes-save-failed-more = {count} note richiedono attenzione.
+notes-adding = Aggiunta della nota…
+notes-added-count = Nota aggiunta. Note nella bacheca: {count}.
+notes-add-failed = Impossibile aggiungere la nota. Controlla la connessione e riprova.
 notes-board-view = Vista bacheca
 notes-undo-ready = Modifica applicata. Annulla disponibile.
 notes-undo-done = Modifica annullata.

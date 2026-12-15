@@ -1784,6 +1784,8 @@ sheet-fill-down-series = 向下填充 · 序列
 sheet-fill-right-copy = 向右填充 · 复制
 sheet-fill-right-series = 向右填充 · 序列
 sheet-fill-hint = 选择一个选项以预览目标区域。
+sheet-find-rejected = 已拒绝 {count} 个单元格
+sheet-find-pending = {count} 个单元格等待网络
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1905,6 +1907,9 @@ notes-share-note = 分享便签：{title}
 notes-delete-note = 删除便签：{title}
 notes-save-failed-note = 无法保存以“{text}”开头的便签。
 notes-save-failed-more = {count} 条便签需要处理。
+notes-adding = 正在添加便签…
+notes-added-count = 已添加便签。白板上的便签：{count} 个。
+notes-add-failed = 无法添加便签。请检查连接后重试。
 notes-board-view = 看板视图
 notes-undo-ready = 更改已应用，可撤销。
 notes-undo-done = 更改已撤销。

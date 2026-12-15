@@ -1784,6 +1784,8 @@ sheet-fill-down-series = Remplir vers le bas · série
 sheet-fill-right-copy = Remplir à droite · copier
 sheet-fill-right-series = Remplir à droite · série
 sheet-fill-hint = Choisissez une option pour prévisualiser la plage de destination.
+sheet-find-rejected = {count} cellule(s) refusée(s)
+sheet-find-pending = {count} cellule(s) en attente du réseau
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1905,6 +1907,9 @@ notes-share-note = Partager la note : {title}
 notes-delete-note = Supprimer la note : {title}
 notes-save-failed-note = Impossible d’enregistrer la note commençant par « {text} ».
 notes-save-failed-more = {count} notes nécessitent votre attention.
+notes-adding = Ajout de la note…
+notes-added-count = Note ajoutée. Notes sur le tableau : {count}.
+notes-add-failed = Impossible d'ajouter la note. Vérifiez la connexion et réessayez.
 notes-board-view = Vue tableau
 notes-undo-ready = Modification appliquée. Annulation disponible.
 notes-undo-done = Modification annulée.

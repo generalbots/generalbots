@@ -1787,6 +1787,8 @@ sheet-fill-down-series = Заполнить вниз · ряд
 sheet-fill-right-copy = Заполнить вправо · копия
 sheet-fill-right-series = Заполнить вправо · ряд
 sheet-fill-hint = Выберите вариант, чтобы увидеть диапазон назначения.
+sheet-find-rejected = {count} ячеек отклонено
+sheet-find-pending = {count} ячеек ожидают сеть
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1908,6 +1910,9 @@ notes-share-note = Поделиться заметкой: {title}
 notes-delete-note = Удалить заметку: {title}
 notes-save-failed-note = Не удалось сохранить заметку, начинающуюся с «{text}».
 notes-save-failed-more = {count} заметок требуют внимания.
+notes-adding = Добавление заметки…
+notes-added-count = Заметка добавлена. Заметок на доске: {count}.
+notes-add-failed = Не удалось добавить заметку. Проверьте подключение и повторите попытку.
 notes-board-view = Доска
 notes-undo-ready = Изменение применено. Отмена доступна.
 notes-undo-done = Изменение отменено.

@@ -1784,6 +1784,8 @@ sheet-fill-down-series = 下方向にフィル · 連続
 sheet-fill-right-copy = 右方向にフィル · コピー
 sheet-fill-right-series = 右方向にフィル · 連続
 sheet-fill-hint = オプションを選ぶと、適用先の範囲をプレビューします。
+sheet-find-rejected = {count} 個のセルを拒否しました
+sheet-find-pending = {count} 個のセルがネットワーク待ちです
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1905,6 +1907,9 @@ notes-share-note = ノートを共有: {title}
 notes-delete-note = ノートを削除: {title}
 notes-save-failed-note = 「{text}」で始まるノートを保存できませんでした。
 notes-save-failed-more = {count} 件のノートに注意が必要です。
+notes-adding = メモを追加しています…
+notes-added-count = メモを追加しました。ボードのメモ: {count} 件。
+notes-add-failed = メモを追加できませんでした。接続を確認して、もう一度お試しください。
 notes-board-view = ボード表示
 notes-undo-ready = 変更を適用しました。元に戻せます。
 notes-undo-done = 変更を元に戻しました。
