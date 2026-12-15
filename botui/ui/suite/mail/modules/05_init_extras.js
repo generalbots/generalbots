@@ -48,9 +48,9 @@
       window.GBMailSmartReply.load(emailId);
     }
   }
-  function useSmartReply(text) {
+  function useSmartReply(text, sourceId) {
     if (window.GBMailSmartReply && typeof window.GBMailSmartReply.use === "function") {
-      window.GBMailSmartReply.use(text);
+      window.GBMailSmartReply.use(text, sourceId);
     }
   }
   function loadNudgesForEmail(emailId, userId) {
@@ -400,6 +400,10 @@
       var replyAll = button.getAttribute("data-reply-to") || "";
       var replyCc = button.getAttribute("data-reply-cc") || "";
       var inReplyTo = button.getAttribute("data-in-reply-to") || "";
+      if (!forward && window.GBMailReply && typeof window.GBMailReply.beginFromButton === "function") {
+        window.GBMailReply.beginFromButton(button);
+        return;
+      }
       window.openCompose();
       if (typeof window.loadMailAccounts === "function") window.loadMailAccounts(true);
       var sub = document.getElementById("compose-subject");

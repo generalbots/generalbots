@@ -268,12 +268,24 @@
       '" role="status" aria-live="polite">' + escapeText(message) + "</div>";
   }
 
-  function showSuggestions(container, suggestions, generic) {
+  var smartReplySourceSeq = 0;
+  var smartReplySources = {};
+
+  function rememberSource(source) {
+    smartReplySourceSeq += 1;
+    var id = "s" + smartReplySourceSeq;
+    smartReplySources[id] = source;
+    return id;
+  }
+
+  function showSuggestions(container, suggestions, generic, source) {
     // #2953: model-produced text is untrusted; escape it before it becomes
     // markup, otherwise an <img> tracking pixel can load.
+    var sourceId = source ? rememberSource(source) : "";
     var chips = suggestions.map(function (suggestion) {
+      var extra = sourceId ? ", '" + escapeJsAttr(sourceId) + "'" : "";
       return '<button type="button" class="smart-reply-chip" onclick="useSmartReply(\'' +
-        escapeJsAttr(suggestion) + '\')">' + escapeText(suggestion) + "</button>";
+        escapeJsAttr(suggestion) + '\'' + extra + ')">' + escapeText(suggestion) + "</button>";
     }).join("");
     var label = generic
       ? t("mail-smart-reply-templates", "Reply templates")
@@ -286,8 +298,25 @@
    * writing the body first discarded the choice and let the 60 ms draft
    * restore put an older message in its place. Open the composer first, then
    * apply the chosen text and announce it as an edit like typing would. */
-  function use(text) {
+  function use(text, sourceId) {
     var suggestion = String(text == null ? "" : text);
+    var source = sourceId ? smartReplySources[sourceId] : null;
+    if (sourceId) {
+      var reply = window.GBMailReply;
+      if (!source || !reply || typeof reply.isCurrent !== "function" || !reply.isCurrent(source)) {
+        var host = (source && source.container) ||
+          document.getElementById("smart-reply-" + (source ? source.emailId : ""));
+        if (host) {
+          showStatus(host, t("mail-smart-reply-stale",
+            "The message changed. Choose a reply again."), true);
+        }
+        return;
+      }
+      if (typeof reply.begin === "function") {
+        reply.begin(source, { text: suggestion, announce: true });
+        return;
+      }
+    }
     if (typeof window.openCompose === "function") window.openCompose();
     else {
       var modal = document.getElementById("compose-modal");
@@ -309,6 +338,8 @@
   function load(emailId) {
     var container = document.getElementById("smart-reply-" + emailId);
     if (!container) return;
+    var source = window.GBMailReply && typeof window.GBMailReply.sourceFromContainer === "function"
+      ? window.GBMailReply.sourceFromContainer(container) : null;
     var prepared = prepare(messageFrom(container));
     if (!prepared.available) {
       showStatus(container, t("mail-smart-reply-unavailable",
@@ -328,11 +359,11 @@
       if (!result || !Array.isArray(result.suggestions) || !result.suggestions.length) {
         throw new Error("empty suggestions");
       }
-      showSuggestions(container, result.suggestions, false);
+      showSuggestions(container, result.suggestions, false, source);
     }).catch(function (error) {
       /* Best-effort smart reply; compose remains fully usable. */
       if (prepared.suggestions && prepared.suggestions.length) {
-        showSuggestions(container, prepared.suggestions, true);
+        showSuggestions(container, prepared.suggestions, true, source);
       } else {
         showStatus(container, t("mail-smart-reply-unavailable",
           "Smart reply unavailable. Write a reply or try again."), true);
