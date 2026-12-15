@@ -5,6 +5,7 @@
      shell and 404. -->
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/toolbar-overflow.css" />
 <link rel="stylesheet" href="/suite/xrm/xrm-pipeline.css?v=3">
 <link rel="stylesheet" href="/suite/xrm/xrm-detail-forms.css?v=2">
 <link rel="stylesheet" href="/suite/xrm/xrm-bulk-drawers.css?v=2">
@@ -33,7 +34,9 @@
         <div class="xrm-header-right">
             <button class="btn-secondary" id="xrm-audit-btn" title="Audit trail" data-i18n-title="xrm-audit-title" aria-label="Audit trail" data-i18n-aria-label="xrm-audit-title" data-i18n="attendant-history">History</button>
             <div class="xrm-search">
-                <span data-command-icon="search" aria-hidden="true"></span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                </svg>
                 <input type="search" name="q" autocomplete="off" aria-controls="xrm-search-results" aria-label="Search records"
                        data-i18n-aria-label="xrm-search-records" placeholder="Search records" data-i18n-placeholder="xrm-search-records">
                 <div id="xrm-search-results" class="xrm-search-results" role="status" aria-live="polite"></div>
@@ -44,7 +47,9 @@
                  window can flip or scroll it inside the visible content area. -->
             <div class="xrm-new-menu">
                 <button class="btn-primary" id="xrm-new-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="xrm-new-dropdown">
-                    <span data-command-icon="create" aria-hidden="true"></span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
                     <span data-i18n="xrm-new">New</span>
                 </button>
             </div>
@@ -422,6 +427,9 @@
 </div>
 
 <script src="/suite/js/data-table.js?v=1"></script>
+<script src="/suite/js/toolbar-command.js"></script>
+<script src="/suite/js/toolbar-overflow.js"></script>
+<script src="/suite/xrm/toolbar-overflow.js"></script>
 <script src="/suite/xrm/xrm-relationships.js?v=1"></script>
 <script src="/suite/xrm/xrm-workspace.js?v=2"></script>
 <script src="/suite/xrm/xrm.js?v=12"></script>

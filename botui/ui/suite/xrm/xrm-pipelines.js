@@ -124,6 +124,7 @@
             </footer>
         </form>`;
         modal.classList.add("open");
+        if (typeof window.xrmInitToolbarOverflow === "function") window.xrmInitToolbarOverflow();
         const form = content.querySelector("#xp-editor");
         const find = selector => form.querySelector(selector);
         const select = find("#xp-pipeline");
@@ -240,6 +241,8 @@
         function close() {
             discard().then(function (ok) {
                 if (!ok) return;
+                var toolbar = document.querySelector("#xp-editor .xp-toolbar");
+                if (toolbar && window.GBToolbarOverflow) window.GBToolbarOverflow.destroy(toolbar);
                 window.closeXrmModal();
                 opener?.focus();
             });

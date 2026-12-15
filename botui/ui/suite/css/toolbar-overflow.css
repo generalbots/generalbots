@@ -1,0 +1,35 @@
+/* #3659 — shared overflow menu details (group label, shortcut, check, icon). */
+.toolbar-overflow-menu .tb-overflow-group-label {
+  padding: 4px 8px 2px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.toolbar-overflow-menu .tb-overflow-shortcut {
+  margin-inline-start: auto;
+  padding: 0 4px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+  font-family: inherit;
+  font-size: var(--id-text-xs);
+  white-space: nowrap;
+}
+.toolbar-overflow-menu .tb-overflow-check {
+  margin-inline-start: auto;
+  color: var(--id-accent);
+}
+.toolbar-overflow-menu .tb-overflow-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  min-width: 16px;
+  color: inherit;
+}
+.toolbar-overflow-menu .tb-overflow-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

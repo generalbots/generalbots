@@ -22,6 +22,7 @@ const vm = require("vm");
 
 const SUITE = path.resolve(__dirname, "..");
 const ROOT = path.resolve(__dirname, "../../../..");
+const COMMAND = path.join(SUITE, "js/toolbar-command.js");
 const SHARED = path.join(SUITE, "js/toolbar-overflow.js");
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 const KEYS = [
@@ -91,11 +92,12 @@ function matchCompound(el, compound) {
 function matchesSelector(el, selector) {
   return selector.split(",").some(function (part) {
     const tokens = part.trim().split(/\s+/).filter(Boolean);
-    let node = el;
-    for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    if (!tokens.length || !matchCompound(el, tokens[tokens.length - 1])) return false;
+    let node = el.parentNode;
+    for (let index = tokens.length - 2; index >= 0; index -= 1) {
       while (node && !matchCompound(node, tokens[index])) node = node.parentNode;
       if (!node) return false;
-      if (index > 0) node = node.parentNode;
+      node = node.parentNode;
     }
     return true;
   });
@@ -326,6 +328,7 @@ function boot(app, wide) {
   window.window = window;
   window.globalThis = window;
   vm.createContext(window);
+  vm.runInContext(fs.readFileSync(COMMAND, "utf8"), window, { filename: "js/toolbar-command.js" });
   vm.runInContext(fs.readFileSync(SHARED, "utf8"), window, { filename: "js/toolbar-overflow.js" });
   vm.runInContext(readSuite(APPS[app].adapter), window, { filename: APPS[app].adapter });
 
@@ -393,21 +396,25 @@ test("Docs and Slides keep the chevron hidden without overflow", function () {
   assert.deepStrictEqual(exercise("docs", true), exercise("slides", true));
 });
 
-test("shared module is local, token-only and below 450 lines", function () {
-  const source = fs.readFileSync(SHARED, "utf8");
-  assert.ok(!/https?:\/\//.test(source), "shared module must not load a CDN");
-  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(source), "shared module must not add hex colours");
-  assert.ok(!/rgba?\(/i.test(source), "shared module must not add rgb colours");
-  const lines = source.split(/\r?\n/).length;
-  assert.ok(lines < 450, "shared module has " + lines + " lines");
+test("shared modules are local, token-only and below 450 lines", function () {
+  [COMMAND, SHARED].forEach(function (file) {
+    const source = fs.readFileSync(file, "utf8");
+    assert.ok(!/https?:\/\//.test(source), file + " must not load a CDN");
+    assert.ok(!/#[0-9a-f]{3,8}\b/i.test(source), file + " must not add hex colours");
+    assert.ok(!/rgba?\(/i.test(source), file + " must not add rgb colours");
+    const lines = source.split(/\r?\n/).length;
+    assert.ok(lines < 450, file + " has " + lines + " lines");
+  });
 });
 
 test("both apps load the shared module before their adapter", function () {
   const docs = readSuite("docs/docs.html");
   const slides = readSuite("slides/slides.html");
-  assert.ok(docs.indexOf("/suite/js/toolbar-overflow.js") !== -1);
+  assert.ok(docs.indexOf("/suite/js/toolbar-command.js") !== -1);
+  assert.ok(docs.indexOf("/suite/js/toolbar-command.js") < docs.indexOf("/suite/js/toolbar-overflow.js"));
   assert.ok(docs.indexOf("/suite/js/toolbar-overflow.js") < docs.indexOf("/suite/docs/modules/18_toolbar_overflow.js"));
-  assert.ok(slides.indexOf("/suite/js/toolbar-overflow.js") !== -1);
+  assert.ok(slides.indexOf("/suite/js/toolbar-command.js") !== -1);
+  assert.ok(slides.indexOf("/suite/js/toolbar-command.js") < slides.indexOf("/suite/js/toolbar-overflow.js"));
   assert.ok(slides.indexOf("/suite/js/toolbar-overflow.js") < slides.indexOf("/suite/slides/modules/08_toolbar_overflow.js"));
 });
 

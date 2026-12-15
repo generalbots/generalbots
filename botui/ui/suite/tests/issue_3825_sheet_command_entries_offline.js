@@ -34,6 +34,8 @@ const { createDocument } = require("../../../tests/lib/mini_dom.js");
 const ROOT = path.resolve(__dirname, "../../../..");
 const SUITE = path.join(ROOT, "botui/ui/suite");
 const SHEET = path.join(SUITE, "sheet");
+const COMMAND = path.join(SUITE, "js/toolbar-command.js");
+const SHARED = path.join(SUITE, "js/toolbar-overflow.js");
 const MODULE = path.join(SHEET, "sheet-inline/04_toolbar_overflow.js");
 const REGISTRY = path.join(SUITE, "js/command-registry.js");
 
@@ -179,7 +181,10 @@ function runWidth(width) {
     const { document, app, mainRow } = buildDocument(width);
     if (!mainRow) return;
     const sandbox = makeSandbox(document, width, 900);
-    vm.runInNewContext(fs.readFileSync(MODULE, "utf8"), sandbox);
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(COMMAND, "utf8"), sandbox, { filename: COMMAND });
+    vm.runInContext(fs.readFileSync(SHARED, "utf8"), sandbox, { filename: SHARED });
+    vm.runInContext(fs.readFileSync(MODULE, "utf8"), sandbox, { filename: MODULE });
 
     const more = chevronOf(document, mainRow);
     const menu = menuOf(document, mainRow);

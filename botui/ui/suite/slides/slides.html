@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/suite.css" />
+<link rel="stylesheet" href="/suite/css/toolbar-overflow.css" />
 <link rel="stylesheet" href="/suite/css/collab.css" />
 <link rel="stylesheet" href="/suite/css/collab-undo-preview.css" />
 <link rel="stylesheet" href="/suite/slides/slides.css?v=3" />
@@ -19,10 +20,6 @@
 <link rel="stylesheet" href="/suite/slides/slides-ai.css" />
 
 <div class="gb-app slides-app" id="slides-app" data-touch-target="self" data-gb-app="slides" hx-ext="json-enc">
-    <div class="sl-generation-progress" id="slides-generation-progress" hidden>
-        <span data-slides-generation-count role="status" aria-live="polite"></span>
-        <button type="button" class="btn-secondary" data-i18n="action-cancel">Cancel</button>
-    </div>
     <div class="slides-toolbar" role="toolbar" aria-label="Presentation toolbar">
         <div class="slides-toolbar-row slides-toolbar-row-main">
             <div class="toolbar-left">
@@ -359,6 +356,7 @@
 <script src="/suite/slides/modules/85_charts_init.js"></script>
 <script src="/suite/slides/modules/98_open_guard.js"></script>
 <script src="/suite/slides/modules/99_init.js"></script>
+<script src="/suite/js/toolbar-command.js"></script>
 <script src="/suite/js/toolbar-overflow.js"></script>
 <script src="/suite/slides/modules/08_toolbar_overflow.js"></script>
 <script src="/suite/slides/modules/99_present_touch.js"></script>

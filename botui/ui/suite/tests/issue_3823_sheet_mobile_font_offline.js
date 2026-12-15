@@ -78,6 +78,8 @@ function has(block, pattern, label) {
 async function main() {
     const sheetHtml = read("botui/ui/suite/sheet/sheet.html");
     const contextCss = read("botui/ui/suite/sheet/css/04_context_menus.css");
+    const commandJs = read("botui/ui/suite/js/toolbar-command.js");
+    const sharedJs = read("botui/ui/suite/js/toolbar-overflow.js");
     const overflowJs = read("botui/ui/suite/sheet/sheet-inline/04_toolbar_overflow.js");
 
     /* ── committed markup the menu must reuse ───────────────────────────── */
@@ -182,7 +184,10 @@ async function main() {
     sandbox.matchMedia = function (query) {
         return { matches: /max-width:\s*760px/.test(query) };
     };
-    vm.runInNewContext(overflowJs, sandbox);
+    vm.createContext(sandbox);
+    vm.runInContext(commandJs, sandbox, { filename: "toolbar-command.js" });
+    vm.runInContext(sharedJs, sandbox, { filename: "toolbar-overflow.js" });
+    vm.runInContext(overflowJs, sandbox, { filename: "04_toolbar_overflow.js" });
 
     const buttonOf = function (container) {
         const buttons = document.querySelectorAll(".toolbar-overflow-btn");
