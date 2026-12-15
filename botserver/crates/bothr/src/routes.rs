@@ -13,6 +13,16 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/hr/recruitment", get(handlers::list_recruitment).post(handlers::create_recruitment))
         .route("/api/hr/attendance", get(handlers::list_attendance))
         .route("/api/hr/performance", get(handlers::list_performance))
+        .route("/api/hr/reviews", get(crate::review_progress::list_review_roster))
+        .route(
+            "/api/hr/reviews/:employee_id",
+            get(crate::review_progress_detail::get_review)
+                .post(crate::review_progress_save::save_review),
+        )
+        .route(
+            "/api/hr/reviews/:employee_id/actions",
+            post(crate::review_progress_actions::review_action),
+        )
         .route("/api/hr/payroll", get(handlers::list_payroll))
         .route("/api/hr/payroll/run", post(handlers::run_payroll))
         .route("/api/hr/benefits", get(handlers::list_benefits))

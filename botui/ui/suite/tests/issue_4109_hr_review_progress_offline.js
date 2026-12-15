@@ -67,7 +67,7 @@ async function run() {
   check(/id="hrReviewCount"[^>]*role="status"[^>]*aria-live="polite"/.test(html) &&
     /id="hrReviewStatus"[^>]*role="status"[^>]*aria-live="polite"/.test(html),
     "the roster count and status announce changes");
-  const css = read("botui/ui/suite/hr/hr.css");
+  const css = read("botui/ui/suite/hr/hr-review-progress.css");
   check(/\.hr-review-person\s*\{[^}]*min-height:\s*44px/s.test(css),
     "roster cards keep 44px touch targets");
   check(/@media \(max-width: 900px\)[\s\S]*?\.hr-review-layout\s*\{\s*grid-template-columns:\s*1fr/.test(css),
