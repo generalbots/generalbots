@@ -5,7 +5,10 @@
 // inert (nothing is written on receipt), previewed against the notes the
 // editor already has, and applied through the same POST the notes dialog
 // uses. Apply is single-shot, discard restores focus, and undo writes the
-// previous notes back to the slide the proposal was bound to.
+// previous notes back to the slide the proposal was bound to. The rendered
+// slide/deck the proposal was read on is captured with its element ids, so an
+// approval after a navigation, deck switch or reorder is refused instead of
+// writing the proposal to a slide that moved.
 (function (window, document) {
   function t(key, fallback, params) {
     var text = fallback;
@@ -36,10 +39,49 @@
     return el;
   }
 
-  function currentSlide() {
+  function deckId() {
+    var id = "";
+    try {
+      id = typeof getSlidesPresentationId === "function"
+        ? getSlidesPresentationId()
+        : (window.__SLIDES_PRESENTATION_ID || "");
+    } catch (error) {
+      id = window.__SLIDES_PRESENTATION_ID || "";
+    }
+    id = String(id == null ? "" : id).trim();
+    return id === "current" || id === "new" ? "" : id;
+  }
+
+  // The canvas index alone cannot tell two slides apart after a reorder, so
+  // the rendered element ids are part of the identity (same heuristic as the
+  // AI request binding in 04b_ai_request.js). A text edit keeps the ids.
+  function slideView() {
     var canvas = document.getElementById("slide-canvas");
-    var index = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
-    return isFinite(index) && index >= 0 ? index : null;
+    if (!canvas || !canvas.getAttribute) return null;
+    var raw = canvas.getAttribute("data-slide-id");
+    var index = parseInt(String(raw == null ? "" : raw), 10);
+    if (!isFinite(index) || index < 0) return null;
+    var elements = canvas.querySelectorAll ? canvas.querySelectorAll(".sl-element") : [];
+    var ids = [];
+    for (var i = 0; i < elements.length; i += 1) {
+      var id = elements[i].getAttribute("data-id");
+      if (id) ids.push(String(id));
+    }
+    return { deckId: deckId(), index: index, identity: ids.join(",") };
+  }
+
+  function staleText() {
+    return t("slides-ai-stale-slide", "The deck or slide changed. Check the selection and try again.");
+  }
+
+  function staleReason(snapshot) {
+    if (!snapshot) return "";
+    var live = slideView();
+    if (!live) return staleText();
+    if (snapshot.deckId !== live.deckId) return staleText();
+    if (snapshot.index !== live.index) return staleText();
+    if (snapshot.identity !== live.identity) return staleText();
+    return "";
   }
 
   function notesField() {
@@ -65,9 +107,14 @@
     var index = slideIndex(fields.slide_index);
     if (index === null) index = slideIndex(context.slideIndex);
     if (index === null) return null;
-    var deck = typeof fields.presentation_id === "string" && fields.presentation_id.trim()
-      ? fields.presentation_id
-      : context.deckId;
+    // The deck is the one the request was made against; a deck named by the
+    // model is not trusted to redirect the write anywhere else.
+    var deck = typeof context.deckId === "string" && context.deckId
+      ? context.deckId
+      : deckId();
+    if (!deck && typeof fields.presentation_id === "string") {
+      deck = fields.presentation_id.trim();
+    }
     if (!deck) return null;
     return { deckId: deck, slideIndex: index, notes: notes };
   }
@@ -150,6 +197,7 @@
 
     target.appendChild(card);
 
+    var snapshot = slideView();
     var busy = false;
     var applied = false;
 
@@ -160,8 +208,27 @@
       undo.disabled = value || !applied;
     }
 
+    // An approval is only valid for the slide that was rendered when the
+    // proposal arrived. Navigating, opening another deck or a reorder (same
+    // index, different elements) refuses the write and asks for a refresh.
+    function checkStale() {
+      if (busy || applied || !card.parentNode) return "";
+      var reason = staleReason(snapshot);
+      if (!reason) return "";
+      apply.disabled = true;
+      card.setAttribute("data-state", "stale");
+      status.textContent = reason;
+      return reason;
+    }
+
+    function sameView() {
+      return !staleReason(snapshot);
+    }
+
     function updateField(text) {
-      var live = notesField();
+      // Never overwrite the open notes editor when it no longer shows the
+      // slide the proposal was bound to.
+      var live = sameView() ? notesField() : null;
       if (live) live.value = text;
       current.textContent = text.trim() ? text : t("slides-ai-notes-empty", "No current notes");
     }
@@ -175,8 +242,14 @@
       if (window.gbLogError) window.gbLogError(error, "slides-ai-notes-save");
     }
 
+    // The notes card lives while the slide view can still swap underneath it.
+    // The document listener below marks it stale as soon as that happens,
+    // before the user reaches Apply.
+    card.__gbSlidesAiCheckStale = checkStale;
+
     apply.addEventListener("click", function () {
       if (busy || applied) return;
+      if (checkStale()) return;
       setBusy(true);
       status.textContent = t("slides-ai-notes-applying", "Applying the proposed notes…");
       postNotes(proposal, proposal.notes).then(function () {
@@ -229,6 +302,18 @@
     target.setAttribute("data-ai-proposal", "notes");
     build(target, proposal);
     return target.querySelector("#slides-ai-notes-proposal");
+  }
+
+  // A slide swap re-renders the canvas while the review card stays in the
+  // modal. One document listener serves the card currently on screen.
+  if (document && document.addEventListener) {
+    document.addEventListener("htmx:afterSwap", function (event) {
+      var target = event && event.detail && event.detail.target;
+      if (!target || typeof target.closest !== "function") return;
+      if (target.id !== "slides-content" && !target.closest("#slides-content")) return;
+      var card = document.getElementById("slides-ai-notes-proposal");
+      if (card && typeof card.__gbSlidesAiCheckStale === "function") card.__gbSlidesAiCheckStale();
+    });
   }
 
   window.GBSlidesAiResult = { render: render, proposalFor: proposalFor };

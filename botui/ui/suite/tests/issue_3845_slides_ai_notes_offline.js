@@ -41,6 +41,11 @@ vm.runInContext(h.readSuite("slides/modules/04b_ai_result.js"), env.sandbox, {
 vm.runInContext(h.readSuite("slides/modules/04_events.js"), env.sandbox, {
   filename: "04_events.js",
 });
+// Shipped together on the Slides page: binds the request to a slide snapshot
+// and supplies the result context/rejection the events module consults.
+vm.runInContext(h.readSuite("slides/modules/04b_ai_request.js"), env.sandbox, {
+  filename: "04b_ai_request.js",
+});
 
 function setup(before) {
   env.reset();
@@ -50,6 +55,7 @@ function setup(before) {
   doc.body.textContent = "";
   if (env.win && env.win.localStorage) env.win.localStorage.clear();
   env.win.__SLIDES_PRESENTATION_ID = "deck-A";
+  env.sandbox.SlideCanvas = { attach: function () {} };
 
   var canvas = doc.createElement("div");
   canvas.id = "slide-canvas";
@@ -59,6 +65,10 @@ function setup(before) {
   var modal = doc.createElement("div");
   modal.id = "slides-modal-container";
   doc.body.appendChild(modal);
+
+  var content = doc.createElement("div");
+  content.id = "slides-content";
+  doc.body.appendChild(content);
 
   var result = doc.createElement("div");
   result.id = "ai-result";
@@ -80,8 +90,9 @@ function setup(before) {
     prompt: prompt, notes: notes };
 }
 
-function deliver(payload, before) {
+function deliver(payload, before, mount) {
   var view = setup(before);
+  if (typeof mount === "function") mount(view);
   var config = { path: "/api/slides/ai", elt: view.form, parameters: { prompt: "draft the notes" } };
   h.fire(doc, "htmx:configRequest", { detail: config });
   h.fire(doc, "htmx:afterRequest", {
@@ -277,6 +288,100 @@ asyncTest("[RUNTIME] #3845 a failed save keeps the proposal actionable", functio
   });
 });
 
+var STALE = "The deck or slide changed. Check the selection and try again.";
+
+function setSlide(index) {
+  doc.getElementById("slide-canvas").setAttribute("data-slide-id", String(index));
+}
+
+function setElements(ids) {
+  var canvas = doc.getElementById("slide-canvas");
+  canvas.children.slice().forEach(function (child) { canvas.removeChild(child); });
+  ids.forEach(function (id) {
+    var el = doc.createElement("div");
+    el.className = "sl-element";
+    el.setAttribute("data-id", id);
+    canvas.appendChild(el);
+  });
+}
+
+function proposal() {
+  return {
+    response: "Review",
+    action: "slides.slide.notes",
+    data: { slide_index: 2, notes: "XYZ" },
+  };
+}
+
+asyncTest("[RUNTIME] #3845 navigating away refuses Apply and Discard still cancels", function () {
+  var view = deliver(proposal());
+  setSlide(5);
+  h.fire(byId("slides-ai-notes-apply"), "click", {});
+  assert(writes().length === 0, "Apply wrote the bound slide after navigating away");
+  assert(byId("slides-ai-notes-apply").disabled === true, "Apply stayed enabled on a stale proposal");
+  assert(byId("slides-ai-notes-status").textContent === STALE, "the stale refusal was not announced");
+  assert(byId("slides-ai-notes-proposal").getAttribute("data-state") === "stale",
+    "the proposal was not marked stale");
+  assert(view.notes.value === "", "a refused apply touched the visible note editor");
+  h.fire(byId("slides-ai-notes-discard"), "click", {});
+  assert(!byId("slides-ai-notes-proposal"), "Discard did not dismiss a stale proposal");
+  assert(doc.activeElement === view.prompt, "Discard did not restore focus");
+});
+
+test("[RUNTIME] #3845 a reorder at the same index refuses Apply", function () {
+  deliver(proposal(), "", function () { setElements(["a", "b"]); });
+  setElements(["c", "d"]);
+  h.fire(byId("slides-ai-notes-apply"), "click", {});
+  assert(writes().length === 0, "Apply wrote a slide that was reordered under the proposal");
+  assert(byId("slides-ai-notes-status").textContent === STALE, "the reorder was not announced");
+});
+
+test("[RUNTIME] #3845 a deck switch after receipt refuses Apply", function () {
+  deliver(proposal());
+  env.win.__SLIDES_PRESENTATION_ID = "deck-B";
+  h.fire(byId("slides-ai-notes-apply"), "click", {});
+  assert(writes().length === 0, "Apply wrote the previous deck after a deck switch");
+  assert(byId("slides-ai-notes-apply").disabled === true, "Apply stayed enabled after a deck switch");
+});
+
+test("[RUNTIME] #3845 a deck named by the model cannot redirect the apply", function () {
+  deliver({
+    response: "Review",
+    action: "slides.slide.notes",
+    data: { presentation_id: "deck-evil", slide_index: 2, notes: "XYZ" },
+  });
+  assert(byId("slides-ai-notes-proposal").getAttribute("data-presentation-id") === "deck-A",
+    "the proposal was bound to the model-named deck");
+  h.fire(byId("slides-ai-notes-apply"), "click", {});
+  assert(writes().length === 1, "Apply did not write once");
+  assert(bodyOf(writes()[0]).presentation_id === "deck-A", "Apply wrote the model-named deck");
+});
+
+test("[RUNTIME] #3845 a slide swap marks the proposal stale before the click", function () {
+  deliver(proposal());
+  setSlide(4);
+  h.fire(doc, "htmx:afterSwap", { detail: { target: doc.getElementById("slides-content") } });
+  assert(byId("slides-ai-notes-apply").disabled === true,
+    "the swap did not disable Apply before the click");
+  assert(byId("slides-ai-notes-status").textContent === STALE, "the swap was not announced");
+});
+
+asyncTest("[RUNTIME] #3845 Undo restores the bound slide without touching another slide", function () {
+  var view = deliver(proposal(), "old notes");
+  h.fire(byId("slides-ai-notes-apply"), "click", {});
+  return flush().then(function () {
+    assert(view.notes.value === "XYZ", "the apply did not reach the bound editor");
+    setSlide(5);
+    h.fire(byId("slides-ai-notes-undo"), "click", {});
+    return flush();
+  }).then(function () {
+    assert(writes().length === 2, "Undo after navigating wrote " + writes().length + " times");
+    assert(bodyOf(writes()[1]).slide_index === 2, "Undo lost the bound slide");
+    assert(bodyOf(writes()[1]).notes === "old notes", "Undo did not restore the previous notes");
+    assert(view.notes.value === "XYZ", "Undo overwrote the notes editor of another slide");
+  });
+});
+
 test("[STATIC] #3845 ships the result module on the Slides page", function () {
   var html = h.readSuite("slides/slides.html");
   assert(html.indexOf("/suite/slides/modules/04b_ai_result.js") >= 0,
@@ -288,6 +393,14 @@ test("[STATIC] #3845 ships the result module on the Slides page", function () {
     "slides-ai-notes-discard", "/api/slides/slide/notes"].forEach(function (needle) {
     assert(source.indexOf(needle) >= 0, "result module missing " + needle);
   });
+  ["slides-ai-notes-review", "slides-ai-notes-apply", "slides-ai-notes-discard",
+    "slides-ai-notes-undo", "slides-ai-notes-failed", "slides-ai-stale-slide"]
+    .forEach(function (key) {
+      ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"].forEach(function (locale) {
+        var catalog = h.readRepo("botlib/locales/" + locale + "/ui-apps-runtime.ftl");
+        assert(catalog.indexOf("\n" + key + " =") >= 0, locale + " is missing " + key);
+      });
+    });
 });
 
 h.finish();

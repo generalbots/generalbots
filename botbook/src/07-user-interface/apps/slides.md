@@ -23,7 +23,7 @@ Verified from the app's own toolbar and module layout (`botui/ui/suite/slides/`)
 | Add Table / Add Chart | Tabular and data visualisation content |
 | Rotation | Rotate elements by degrees, with a reset |
 | Theme / Background / Transition / Animation | Presentation styling |
-| Notes | Speaker notes per slide. An AI reply that proposes notes shows them for review with the current notes; nothing is written until **Apply**, and **Undo** restores the previous text |
+| Notes | Speaker notes per slide. An AI reply that proposes notes shows them for review with the current notes; nothing is written until **Apply**, and **Undo** restores the previous text. If the deck or slide changed after the proposal arrived, **Apply** is refused and asks for a fresh reply instead of writing to the moved slide |
 | Duplicate / Delete | Buttons on each thumbnail in the slide rail |
 | Reorder slides | Toolbar sorter: drag or use ↑/↓, then Save writes the deck order |
 | Save / write-back | A deck opened from Drive is saved back to that object when its package can be patched, and a rebuilt deck goes to a `<name>.gbslides.pptx` sibling instead of replacing the source; a destination that cannot be re-authorized is refused with `source_not_writable` (`botserver/crates/botslides/src/handlers/presentations/save_target.rs`). The save response and the export headers report the patch counters and any refusal code |
