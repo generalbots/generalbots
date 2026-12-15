@@ -27,20 +27,21 @@ pub async fn handle_share_modal(Json(payload): Json<serde_json::Value>) -> Html<
 }
 
 pub async fn handle_ai_modal(Json(payload): Json<serde_json::Value>) -> Html<String> {
+    // #3861 — the source passage lives in one mounted form. Action buttons
+    // change that form instead of re-fetching the whole modal body.
     let id = html_escape(payload.get("id").and_then(|v| v.as_str()).unwrap_or(""));
-    let text = html_escape(payload.get("text").and_then(|v| v.as_str()).unwrap_or(""));
     let body = modal_body(
         "dc",
         "",
         &format!(
             r#"
-<div style="display:flex;gap:4px;padding:8px;border-bottom:1px solid #334155;">
-<button hx-post="/suite/docs/forms/ai" hx-vals='{{"id":"{id}","action":"summarize","text":"{text}"}}' hx-target=".dc-modal-body" hx-swap="innerHTML" style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">📋 Resumir</button>
-<button hx-post="/suite/docs/forms/ai" hx-vals='{{"id":"{id}","action":"expand","text":"{text}"}}' hx-target=".dc-modal-body" hx-swap="innerHTML" style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">📝 Expandir</button>
-<button hx-post="/suite/docs/forms/ai" hx-vals='{{"id":"{id}","action":"improve","text":"{text}"}}' hx-target=".dc-modal-body" hx-swap="innerHTML" style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">✨ Melhorar</button>
-<button hx-post="/suite/docs/forms/ai" hx-vals='{{"id":"{id}","action":"simplify","text":"{text}"}}' hx-target=".dc-modal-body" hx-swap="innerHTML" style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">🔍 Simplificar</button>
+<div class="docs-ai-actions" role="group" data-i18n-aria-label="docs-ai-actions">
+<button type="button" class="docs-ai-action" data-docs-ai-action="summarize" data-i18n="docs-ai-action-summarize" aria-pressed="false">Summarize</button>
+<button type="button" class="docs-ai-action" data-docs-ai-action="expand" data-i18n="docs-ai-action-expand" aria-pressed="false">Expand</button>
+<button type="button" class="docs-ai-action" data-docs-ai-action="improve" data-i18n="docs-ai-action-improve" aria-pressed="true">Improve</button>
+<button type="button" class="docs-ai-action" data-docs-ai-action="simplify" data-i18n="docs-ai-action-simplify" aria-pressed="false">Simplify</button>
 </div>
-<div hx-post="/suite/docs/forms/ai" hx-vals='{{"id":"{id}","action":"improve","text":"{text}"}}' hx-trigger="load" hx-swap="innerHTML"></div>
+<div id="docs-ai-form-host" hx-post="/suite/docs/forms/ai" hx-vals='{{"id":"{id}"}}' hx-trigger="load" hx-target="#docs-ai-form-host" hx-swap="innerHTML"></div>
 "#
         ),
     );
