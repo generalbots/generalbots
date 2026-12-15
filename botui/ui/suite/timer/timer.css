@@ -62,6 +62,111 @@
 .gb-timer .timer-optin input { accent-color: var(--id-accent); }
 .gb-timer .timer-sessions { font-size: var(--text-2xs); color: var(--id-muted); min-height: 1em; }
 
+.gb-timer .timer-custom,
+.gb-timer .timer-routines {
+    width: min(100%, 440px);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+    padding: var(--id-space-3);
+    box-sizing: border-box;
+}
+.gb-timer .timer-custom h2,
+.gb-timer .timer-routines h2 {
+    margin: 0 0 var(--id-space-2);
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+}
+.gb-timer .timer-custom-fields,
+.gb-timer .timer-custom-actions {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: var(--id-space-2);
+}
+.gb-timer .timer-custom-fields label,
+.gb-timer .timer-routine-name {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    text-align: left;
+}
+.gb-timer .timer-custom input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: 8px 10px;
+    background: var(--id-paper);
+    color: var(--id-text);
+    font: inherit;
+}
+.gb-timer .timer-routine-name { margin-top: var(--id-space-2); }
+.gb-timer .timer-custom-actions { margin-top: var(--id-space-2); align-items: center; }
+.gb-timer .timer-custom-actions .timer-btn { padding: 8px 14px; }
+.gb-timer .timer-local-hint,
+.gb-timer .timer-routine-status,
+.gb-timer .timer-routines-empty {
+    margin: var(--id-space-2) 0 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    text-align: center;
+}
+.gb-timer .timer-routine-status:empty { display: none; }
+.gb-timer .timer-routine-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.gb-timer .timer-routine-list:empty { display: none; }
+.gb-timer .timer-routine {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: 7px 8px;
+}
+.gb-timer .timer-routine.active { border-color: var(--id-accent); }
+.gb-timer .timer-routine-use {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--id-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.gb-timer .timer-routine-use:hover { color: var(--id-accent-text); }
+.gb-timer .timer-routine-duration {
+    color: var(--id-muted);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+}
+.gb-timer .timer-routine-delete {
+    border: 0;
+    padding: 2px 4px;
+    background: transparent;
+    color: var(--id-muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+.gb-timer .timer-routine-delete:hover { color: var(--id-danger-text); }
+
 /* #3547 — active phase, expected finish, next interval and inline mode prompt. */
 .timer-phase,
 .timer-ends,
@@ -91,6 +196,8 @@
   justify-content: center;
 }
 
-.timer-plan {
-  margin-top: var(--id-space-1);
+@media (max-width: 420px) {
+  .gb-timer .timer-custom-fields,
+  .gb-timer .timer-custom-actions { align-items: stretch; flex-direction: column; }
+  .gb-timer .timer-custom-actions .timer-btn { width: 100%; }
 }

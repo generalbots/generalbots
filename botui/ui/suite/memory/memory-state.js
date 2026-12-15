@@ -9,7 +9,9 @@ var MEM_SELECTION_KEY = "gb-memory-selected-id";
 var MEM_STATE_DEFAULTS = {
     items: [], kinds: [], kindFilter: "", sourceFilter: "", dateFilter: "",
     query: "", searchTimer: null, offset: 0, limit: 100, hasMore: false,
-    loading: false, loadFailed: false, selectedId: null, pendingSelection: "",
+    loading: false, loadingMore: false, filterVersion: 0, requestVersion: 0,
+    loadingMoreVersion: 0,
+    loadFailed: false, selectedId: null, pendingSelection: "",
     draft: "", forgetOpen: false, saving: false, forgetting: false, pinning: false,
     lastFocus: null, assistContext: ""
 };
@@ -155,7 +157,12 @@ function renderList() {
     if (count) count.textContent = MemState.items.length + " " + memT("memory-count-label", "memories");
     renderSourceOptions();
     renderKindChips();
-    list.setAttribute("aria-busy", MemState.loading ? "true" : "false");
+    list.setAttribute("aria-busy", MemState.loading || MemState.loadingMore ? "true" : "false");
+    if (MemState.loading) {
+        list.innerHTML = '<div class="mem-empty" role="status">' +
+            memEsc(memT("label-loading", "Loading…")) + "</div>";
+        return;
+    }
     if (MemState.loadFailed && !MemState.items.length) {
         list.innerHTML = '<div class="mem-empty error" role="status">' +
             memEsc(memT("memory-load-failed", "Could not load memories. This is not an empty list; try again.")) + "</div>";
@@ -209,17 +216,35 @@ function memRecheck() {
 }
 
 async function loadItems(reset) {
-    if (MemState.loading) return;
     const replace = reset !== false;
+    if (!replace && (MemState.loading || MemState.loadingMore)) return;
+    const filterVersion = MemState.filterVersion;
+    const requestVersion = replace ? MemState.requestVersion + 1 : MemState.requestVersion;
+    if (replace) {
+        MemState.requestVersion = requestVersion;
+        MemState.loading = true;
+        MemState.loadingMore = false;
+        MemState.loadingMoreVersion = 0;
+        MemState.loadFailed = false;
+        renderAll();
+    } else {
+        MemState.loadingMore = true;
+        MemState.loadingMoreVersion = requestVersion;
+    }
+    const query = MemState.query;
+    const kind = MemState.kindFilter;
     const offset = replace ? 0 : MemState.offset;
-    MemState.loading = true;
+    const isCurrentRequest = function () {
+        return requestVersion === MemState.requestVersion && filterVersion === MemState.filterVersion;
+    };
     try {
         const params = new URLSearchParams();
-        if (MemState.kindFilter) params.set("kind", MemState.kindFilter);
-        if (MemState.query) params.set("q", MemState.query);
+        if (kind) params.set("kind", kind);
+        if (query) params.set("q", query);
         if (offset > 0) params.set("offset", String(offset));
         const qs = params.toString();
         const data = await memApi("/api/memory/items" + (qs ? "?" + qs : ""));
+        if (!isCurrentRequest()) return;
         const page = data.items || [];
         MemState.items = replace ? page : MemState.items.concat(page);
         MemState.limit = data.limit || MemState.limit;
@@ -234,20 +259,38 @@ async function loadItems(reset) {
         MemState.draft = selected ? String(selected.content || "") : "";
         if (selected && window.GBMemoryReview) window.GBMemoryReview.rememberReturn(selected);
         MemState.loadFailed = false;
+        if (replace) MemState.loading = false;
+        else MemState.loadingMore = false;
         memSetState("");
         renderAll();
     } catch (err) {
+        if (!isCurrentRequest()) return;
+        if (replace) MemState.loading = false;
+        else MemState.loadingMore = false;
         MemState.loadFailed = true;
         memSetState(memT("memory-load-error", "Failed to load memories: {error}", { error: err.message }), true);
         renderAll();
     } finally {
-        MemState.loading = false;
+        if (replace && isCurrentRequest()) MemState.loading = false;
+        if (!replace && isCurrentRequest() && MemState.loadingMoreVersion === requestVersion) {
+            MemState.loadingMore = false;
+            MemState.loadingMoreVersion = 0;
+        }
     }
 }
 
 function loadMoreItems() {
     if (!MemState.hasMore) return;
     loadItems(false);
+}
+
+function memInvalidateFilter() {
+    MemState.filterVersion += 1;
+    MemState.loading = true;
+    MemState.loadingMore = false;
+    MemState.loadingMoreVersion = 0;
+    MemState.loadFailed = false;
+    renderAll();
 }
 
 function openAddModal() {
@@ -355,8 +398,9 @@ function memAttach() {
     const search = document.getElementById("mem-search");
     memBind(search, "input", function () {
         clearTimeout(MemState.searchTimer);
+        MemState.query = search.value.trim();
+        memInvalidateFilter();
         MemState.searchTimer = setTimeout(function () {
-            MemState.query = search.value.trim();
             loadItems();
         }, 350);
     });
