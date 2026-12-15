@@ -123,6 +123,23 @@ async function main() {
   await settle(20);
   check(A.presence.length === 4, "Alice sees the other four editors", "presence=" + A.presence.length);
 
+  // #3705 — the SSO flow leaves only an HttpOnly `gb-access-token` cookie, so
+  // page JavaScript has no token to put in the URL. The client must connect
+  // clean and the server must authenticate the upgrade from the cookie.
+  const cookieOnly = createClient(env, { id: "cookie-3705", name: "Cookie" }, { cookieSession: true });
+  await cookieOnly.init(savedId);
+  await settle(40);
+  check(cookieOnly.sandbox.GBCollab.isConnected(),
+    "a cookie-only session connects to the sheet socket");
+  check(cookieOnly.socketUrl().indexOf("token=") === -1,
+    "no token is placed in the WS URL when the cookie is the credential",
+    cookieOnly.socketUrl());
+  check(A.socketUrl().indexOf("token=test-token") !== -1,
+    "a legacy readable token is still passed for hosts outside the cookie domain",
+    A.socketUrl());
+  cookieOnly.sandbox.GBCollab.disconnect();
+  await settle(10);
+
   const scratchA = env.server.scratch(A.id);
   const scratchB = env.server.scratch(B.id);
   check(scratchA.id === "current" && scratchB.id === "current",

@@ -9,6 +9,7 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         Path, Query, State,
     },
+    http::HeaderMap,
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
@@ -19,15 +20,19 @@ use tokio::sync::broadcast;
 
 mod websocket_auth;
 
-use self::websocket_auth::{extract_user_from_token, reason_code, unauthorized, WsAuthQuery};
+use self::websocket_auth::{extract_user_from_request, reason_code, unauthorized, WsAuthQuery};
 
 pub async fn handle_sheet_websocket(
     ws: WebSocketUpgrade,
     State(state): State<Arc<SheetState>>,
     Path(sheet_id): Path<String>,
     Query(q): Query<WsAuthQuery>,
+    headers: HeaderMap,
 ) -> Response {
-    match extract_user_from_token(&q.token) {
+    // #3705 — a cookie-only SSO session has no JS-readable token, so the
+    // upgrade is authenticated by the HttpOnly `gb-access-token` cookie when
+    // the query string carries none. Bearer (non-browser clients) still wins.
+    match extract_user_from_request(&headers, &q.token) {
         Ok(identity) => ws
             .on_upgrade(move |socket| handle_sheet_connection(socket, state, sheet_id, identity))
             .into_response(),

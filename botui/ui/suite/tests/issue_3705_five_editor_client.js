@@ -21,7 +21,8 @@ const CODE = SOURCES.map((rel) => ({
   text: fs.readFileSync(path.join(ROOT, rel), "utf8"),
 }));
 
-function createClient(env, identity) {
+function createClient(env, identity, options) {
+  const opts = options || {};
   const document = createDocument();
   const store = Object.create(null);
   const storage = {
@@ -82,7 +83,8 @@ function createClient(env, identity) {
   }
 
   storage.setItem("gb-user-data", JSON.stringify({ id: identity.id, display_name: identity.name }));
-  storage.setItem("gb-ws-token", "test-token");
+  // A cookie-only session deliberately has no JS-readable token (#3705).
+  if (!opts.cookieSession) storage.setItem("gb-ws-token", "test-token");
 
   const grid = {
     cells: new CellMap(),
@@ -102,8 +104,10 @@ function createClient(env, identity) {
     }
   }
 
+  let lastSocketUrl = "";
   class FakeSocket {
     constructor(url) {
+      lastSocketUrl = String(url);
       this.url = url;
       this.readyState = 0;
       this.listeners = Object.create(null);
@@ -141,7 +145,7 @@ function createClient(env, identity) {
     pendingWrites: new Map(),
     dirtyRevisions: new Map(),
   };
-  sandbox.GBSession = { fetch: fetchStub };
+  sandbox.GBSession = { fetch: fetchStub, token() { return ""; } };
   sandbox.fetch = fetchStub;
   CODE.forEach(({ rel, text }) => vm.runInContext(text, context, { filename: rel }));
 
@@ -180,7 +184,8 @@ function createClient(env, identity) {
       client.ready = SV.refresh(savedId).then(() => collab.connect({
         app: "sheet",
         docId: savedId,
-        url: "ws://suite.test/ws/sheet/" + encodeURIComponent(savedId) + "?token=test-token",
+        url: "ws://suite.test/ws/sheet/" + encodeURIComponent(savedId) +
+          (opts.cookieSession ? "" : "?token=test-token"),
         collaboratorsEl: document.createElement("div"),
         opLogUrl(id, since) { return "/api/sheet/" + encodeURIComponent(id) + "/ops?since=" + since; },
         opSeqOf(op) { return op.seq; },
@@ -347,6 +352,7 @@ function createClient(env, identity) {
     },
     advance,
     timers,
+    socketUrl() { return lastSocketUrl; },
     now() { return now; },
   };
   return client;

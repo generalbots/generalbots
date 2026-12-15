@@ -24,8 +24,19 @@
     return { id: id, name: "Guest", color: pickColor(id) };
   }
 
+  // #3705 — a cookie-only SSO session has no JS-readable token: the
+  // `gb-access-token` cookie is HttpOnly on purpose. Ask the shared
+  // `GBSession` helper first (it may legitimately hold one on an embedded or
+  // legacy host), and fall back to the old storage keys only for those hosts.
+  // An empty result is not a failure: the browser sends the cookie with the
+  // same-origin WebSocket upgrade and the server authenticates from it.
   function readToken() {
     try {
+      const session = window.GBSession;
+      if (session && typeof session.token === "function") {
+        const live = session.token();
+        if (live) return live;
+      }
       const ws = localStorage.getItem(STORAGE_KEYS.WS_TOKEN) ||
         sessionStorage.getItem(STORAGE_KEYS.WS_TOKEN) || "";
       if (ws) return ws;
@@ -157,8 +168,14 @@
     this._manualClose = false;
     window.GBCollabSocket.closeIfOpen(this.ws);
     const token = readToken();
+    // Never duplicate a token that an explicit `url` already carries. When
+    // there is no readable token, connect clean and let the HttpOnly cookie
+    // authenticate the upgrade (#3705) — no credential in the URL.
+    const hasTokenParam = /(?:^\?|[?&])token=/.test(this.url);
     const sep = this.url.indexOf("?") === -1 ? "?" : "&";
-    const wsUrl = token ? this.url + sep + "token=" + encodeURIComponent(token) : this.url;
+    const wsUrl = token && !hasTokenParam
+      ? this.url + sep + "token=" + encodeURIComponent(token)
+      : this.url;
     let ws;
     try { ws = new WebSocket(wsUrl); }
     catch (e) { console.warn("[GBCollab] WebSocket ctor failed", e); this._scheduleReconnect(); return; }
