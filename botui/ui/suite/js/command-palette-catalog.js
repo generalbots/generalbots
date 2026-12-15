@@ -11,20 +11,46 @@
 (function (window) {
   if (window.GBPaletteCatalog) return;
 
-  var cache = [];
+  var cache = null;
+  var pending = null;
+  var generation = 0;
+  var scope = "";
+
+  function sessionScope() {
+    var auth = window.__GB_SESSION__ || {};
+    return JSON.stringify([
+      auth.user_id, auth.bot_id, auth.organization_id, auth.role,
+      auth.is_authenticated === true
+    ]);
+  }
+
+  function invalidate() {
+    scope = sessionScope();
+    generation += 1;
+    cache = null;
+    pending = null;
+  }
 
   function load() {
-    if (cache.length) return Promise.resolve(cache);
-    return fetch("/api/apps/catalog", { credentials: "same-origin" })
+    if (scope !== sessionScope()) invalidate();
+    if (cache) return Promise.resolve(cache);
+    if (pending) return pending;
+    var requestGeneration = generation;
+    pending = fetch("/api/apps/catalog", { credentials: "same-origin", cache: "no-store" })
       .then(function (response) {
         if (!response.ok) throw new Error("catalog");
         return response.json();
       })
       .then(function (data) {
+        if (requestGeneration !== generation || scope !== sessionScope()) return null;
         cache = (data && Array.isArray(data.apps)) ? data.apps : [];
         return cache;
       })
-      .catch(function () { return cache; });
+      .catch(function () { return requestGeneration === generation ? [] : null; })
+      .finally(function () {
+        if (requestGeneration === generation) pending = null;
+      });
+    return pending;
   }
 
   function canOffer(appId, command) {
@@ -95,6 +121,7 @@
 
   window.GBPaletteCatalog = {
     load: load,
+    invalidate: invalidate,
     apps: apps,
     canOffer: canOffer,
     focusedAppId: focusedAppId,
