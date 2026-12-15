@@ -76,7 +76,7 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 | Item | Rule |
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
-| **Agents per batch** | Up to **16** in parallel (**4 UAT**, 12 code); one issue per agent, never two agents on the same issue |
+| **Agents per batch** | Up to **24** in parallel (**4 UAT**, 20 code); one issue per agent, never two agents on the same issue |
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
 | **Code agents** | Read the issue + comments, fix in the working tree, **no commit / no push** — the driver commits |
 | **UAT agents** | Browser-only: run the dialog, screenshot, comment PASS/FAIL; no code changes |
