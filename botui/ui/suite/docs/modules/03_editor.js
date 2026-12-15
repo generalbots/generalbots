@@ -365,9 +365,20 @@ function attachEditorHandlers(host) {
         nextLength = preEditLength;
       } else if (replacement) {
         window.GBCollab.debouncedTypingStart(replacement.position);
-        window.GBCollab.sendEdit({ position: replacement.position, content: replacement.content, length: replacement.content.length, removeLength: replacement.removeLength });
-        // A replacement carries the complete post-edit text.
-        nextLength = replacement.content.length;
+        // #3855 — carry the complete formatted body, not its flattened text:
+        // a plain-text replace drops block boundaries and inline marks, so the
+        // peer's replay could never equal the autosaved HTML.
+        window.GBCollab.sendEdit({
+          position: replacement.position,
+          content: replacement.html,
+          length: replacement.html.length,
+          removeLength: replacement.removeLength,
+          format: "html"
+        });
+        // The cached length tracks plain text, not the HTML payload.
+        nextLength = typeof replacement.textLength === "number"
+          ? replacement.textLength
+          : (article.textContent || "").length;
       } else {
         var edit = docsCollabEditPayload(article, pendingEdit, preEditLength);
         if (edit) {

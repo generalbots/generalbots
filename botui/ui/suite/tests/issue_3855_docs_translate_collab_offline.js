@@ -8,11 +8,11 @@
  * (longer text) or nothing at all (equal length). Replay therefore differed
  * from the local article and the autosave.
  *
- * The fix queues the exact whole-document replacement on the article and lets
- * the real input handler in docs/modules/03_editor.js consume it, emitting one
- * complete replace event for the translated range: position 0, the complete
- * plain-text result and the pre-image length. No second synthetic delta may
- * follow.
+ * A plain-text replace is still lossy: it flattens block boundaries and inline
+ * marks. The fix queues the exact whole-document replacement on the article and
+ * lets the real input handler in docs/modules/03_editor.js consume it, emitting
+ * one complete `format: "html"` event for the translated body. No second
+ * synthetic delta may follow.
  *
  * Runs the shipped 01_state.js, 03_editor.js and 17_translate.js in a Node vm
  * over tests/lib/mini_dom.js, with a recorded collaboration adapter and
@@ -54,13 +54,23 @@ function plainText(html) {
   return String(html == null ? "" : html).replace(/<[^>]+>/g, "");
 }
 
-/* The replay contract used by a peer: docs/modules/01_state.js applyDeltaEdit
- * removes [position, position + removeLength) on the plain text, then inserts
- * the event content there. */
-function replay(text, edit) {
+/* The replay contract used by a peer: docs/modules/05_collab.js applies a
+ * `format: "html"` event by swapping the complete body in, and falls back to
+ * docs/modules/01_state.js applyDeltaEdit for ordinary text deltas. */
+function replayHtml(html, edit) {
+  const doc = createDocument();
+  const article = doc.createElement("article");
+  article.innerHTML = html == null ? "" : html;
+  if (edit && edit.format === "html") {
+    article.innerHTML = String(edit.content || "");
+    return article.innerHTML;
+  }
+  const text = article.textContent;
   const position = Math.max(0, edit.position | 0);
   const removeLength = Math.max(0, edit.removeLength || 0);
-  return text.slice(0, position) + String(edit.content || "") + text.slice(position + removeLength);
+  article.textContent = text.slice(0, position) +
+    String(edit.content || "") + text.slice(position + removeLength);
+  return article.innerHTML;
 }
 
 class FakeEvent {
@@ -172,32 +182,33 @@ function boot(options) {
   };
 }
 
-function assertCompleteReplace(run, originalText, label) {
+function assertCompleteReplace(run, originalHtml, label) {
   equal(run.edits.length, 1, label + ": exactly one collaboration edit must be emitted");
   const edit = run.edits[0];
   equal(edit.position, 0, label + ": the translated range starts at position 0");
-  equal(edit.removeLength, originalText.length, label + ": removeLength must cover the complete pre-image");
-  equal(edit.content, run.article.textContent, label + ": content must be the complete translated text");
+  equal(edit.removeLength, plainText(originalHtml).length, label + ": removeLength must cover the complete pre-image");
+  equal(edit.format, "html", label + ": the event must be one complete formatted-body replacement");
+  equal(edit.content, run.article.innerHTML, label + ": content must be the complete translated body");
   equal(edit.length, edit.content.length, label + ": length must be the complete content length");
-  equal(replay(originalText, edit), run.article.textContent, label + ": peer replay must match the local article");
+  equal(replayHtml(originalHtml, edit), run.article.innerHTML, label + ": peer replay must match the local article");
   check(run.article.__docsPendingReplace == null, label + ": the pending replacement must be consumed");
 }
 
 test("equal-length translation emits one complete replace event", () => {
-  const original = plainText("<p>Preço 42</p>");
-  const run = boot({ html: "<p>Preço 42</p>", translated: "<p>Price 42</p>" });
+  const original = "<p>Preço 42</p>";
+  const run = boot({ html: original, translated: "<p>Price 42</p>" });
   return run.translate("English").then((ok) => {
     equal(ok, true, "translation must succeed");
     equal(run.article.textContent, "Price 42", "the local article must carry the translation");
     assertCompleteReplace(run, original, "equal length");
     const saved = run.calls[run.calls.length - 1].body.content;
-    equal(plainText(saved), replay(original, run.edits[0]), "the autosave, the local article and peer replay must carry the same text");
+    equal(saved, replayHtml(original, run.edits[0]), "the autosave, the local article and peer replay must carry the same body");
   });
 });
 
 test("longer translation emits one complete replace instead of a partial insertion", () => {
-  const original = plainText("<p>Preço 42</p>");
-  const run = boot({ html: "<p>Preço 42</p>", translated: "<p>Price is 42</p>" });
+  const original = "<p>Preço 42</p>";
+  const run = boot({ html: original, translated: "<p>Price is 42</p>" });
   return run.translate("English").then((ok) => {
     equal(ok, true, "translation must succeed");
     equal(run.article.textContent, "Price is 42", "the local article must carry the longer translation");
@@ -206,8 +217,8 @@ test("longer translation emits one complete replace instead of a partial inserti
 });
 
 test("shorter translation emits one complete replace instead of a partial deletion", () => {
-  const original = plainText("<p>Preço do produto 42</p>");
-  const run = boot({ html: "<p>Preço do produto 42</p>", translated: "<p>Preço 42</p>" });
+  const original = "<p>Preço do produto 42</p>";
+  const run = boot({ html: original, translated: "<p>Preço 42</p>" });
   return run.translate("English").then((ok) => {
     equal(ok, true, "translation must succeed");
     equal(run.article.textContent, "Preço 42", "the local article must carry the shorter translation");
@@ -218,13 +229,13 @@ test("shorter translation emits one complete replace instead of a partial deleti
 test("accented, emoji, multi-paragraph and inline-mark translation replays exactly", () => {
   const html = "<h1>Preço</h1><p>Olá <strong>mundo</strong> 😀</p>";
   const translated = "<h1>Price</h1><p>Hello <strong>world</strong> 😀</p>";
-  const original = plainText(html);
   const run = boot({ html, translated });
   return run.translate("English").then((ok) => {
     equal(ok, true, "translation must succeed");
-    assertCompleteReplace(run, original, "formatted");
+    assertCompleteReplace(run, html, "formatted");
     check(run.edits[0].content.indexOf("😀") !== -1, "emoji must survive in the emitted content");
-    check(run.edits[0].content.indexOf("Hello world") !== -1, "inline marks must flatten to the same plain text a peer replays");
+    check(run.edits[0].content.indexOf("<strong>world</strong>") !== -1, "inline marks must survive the emitted body");
+    equal(replayHtml(html, run.edits[0]), run.article.innerHTML, "the formatted replay must keep both blocks and the mark");
   });
 });
 
@@ -238,8 +249,8 @@ test("empty pre-image translates into one complete insertion at position 0", () 
 });
 
 test("a translation host without the editor handler still emits the complete replace", () => {
-  const original = plainText("<p>Preço 42</p>");
-  const run = boot({ html: "<p>Preço 42</p>", translated: "<p>Price is 42</p>", bindEditor: false });
+  const original = "<p>Preço 42</p>";
+  const run = boot({ html: original, translated: "<p>Price is 42</p>", bindEditor: false });
   return run.translate("English").then((ok) => {
     equal(ok, true, "translation must succeed");
     assertCompleteReplace(run, original, "no editor handler");

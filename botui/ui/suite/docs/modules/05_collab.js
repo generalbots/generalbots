@@ -176,6 +176,54 @@ function docsApplyInlineMark(root, position, length, mark, active) {
 window.docsApplyInlineMark = docsApplyInlineMark;
 window.docsInlineMarkState = docsInlineMarkState;
 
+// #3855 — one received event, applied as the sender intended. Kept as a pure
+// article/message function so the two-editor regression can replay the real
+// receive path without a socket.
+function docsApplyCollabEdit(article, msg) {
+  if (!article || !msg) return false;
+  var hasDelta = typeof msg.position === "number" &&
+    (typeof msg.removeLength === "number" || typeof msg.length === "number");
+  if (msg.format === "html" && typeof msg.content === "string") {
+    // #3855 — a translation is one complete formatted body between a known
+    // pre-image and its result. Swapping the body keeps every changed block
+    // and every inline mark, so the replay equals the sender's autosave.
+    var htmlOffset = getCaretCharacterOffsetWithin(article);
+    article.innerHTML = typeof docsSanitizeHtml === "function" ? docsSanitizeHtml(msg.content) : "";
+    try {
+      setCaretPosition(article, Math.min(htmlOffset, (article.textContent || "").length));
+    } catch (error) {
+      window.gbLogError ? gbLogError(error, "docsApplyCollabEdit") : console.error("docsApplyCollabEdit", error);
+    }
+    if (typeof docsNoteTextLength === "function") docsNoteTextLength(article, article.textContent.length);
+    return true;
+  }
+  if (msg.format && typeof msg.format === "string" && typeof docsApplyInlineMark === "function") {
+    // #3867 — a mark event never replaces the text; it only wraps or unwraps
+    // the same range, so applying it twice is a no-op.
+    docsApplyInlineMark(article, msg.position, msg.length, msg.format, msg.active !== false);
+    return true;
+  }
+  if (hasDelta) {
+    var pos = Math.max(0, msg.position | 0);
+    var removeLength = typeof msg.removeLength === "number"
+      ? msg.removeLength
+      : (msg.length && msg.length > 0 && msg.content === "" ? msg.length : 0);
+    applyDeltaEdit(article, pos, msg.content, removeLength);
+    return true;
+  }
+  if (typeof msg.content === "string") {
+    var offset = getCaretCharacterOffsetWithin(article);
+    article.innerHTML = typeof docsSanitizeHtml === "function" ? docsSanitizeHtml(msg.content) : "";
+    setCaretPosition(article, offset);
+    // #3724 — a whole-body remote replacement bypasses applyDeltaEdit, so
+    // move the cached length before the next paste reads it.
+    if (typeof docsNoteTextLength === "function") docsNoteTextLength(article, article.textContent.length);
+    return true;
+  }
+  return false;
+}
+window.docsApplyCollabEdit = docsApplyCollabEdit;
+
 function initCollab() {
   if (!window.GBCollab || docsCollabReady) return;
   docsCollabReady = true;
@@ -241,24 +289,8 @@ function initCollab() {
       if (!msg) return;
       var article = document.querySelector("article[contenteditable]");
       if (!article || article.dataset.suppressRemote) return;
-      var hasDelta = typeof msg.position === "number" && (typeof msg.removeLength === "number" || typeof msg.length === "number");
       article.dataset.suppressRemote = "1";
-      if (msg.format && typeof msg.format === "string" && typeof docsApplyInlineMark === "function") {
-        // #3867 — a mark event never replaces the text; it only wraps or
-        // unwraps the same range, so applying it twice is a no-op.
-        docsApplyInlineMark(article, msg.position, msg.length, msg.format, msg.active !== false);
-      } else if (hasDelta) {
-        var pos = Math.max(0, msg.position | 0);
-        var removeLength = typeof msg.removeLength === "number" ? msg.removeLength : (msg.length && msg.length > 0 && msg.content === "" ? msg.length : 0);
-        applyDeltaEdit(article, pos, msg.content, removeLength);
-      } else if (typeof msg.content === "string") {
-        var offset = getCaretCharacterOffsetWithin(article);
-        article.innerHTML = typeof docsSanitizeHtml === "function" ? docsSanitizeHtml(msg.content) : "";
-        setCaretPosition(article, offset);
-        // #3724 — a whole-body remote replacement bypasses applyDeltaEdit, so
-        // move the cached length before the next paste reads it.
-        if (typeof docsNoteTextLength === "function") docsNoteTextLength(article, article.textContent.length);
-      }
+      docsApplyCollabEdit(article, msg);
       article.dataset.suppressRemote = "";
       updatePageCount();
       // #3738 — a remote edit changes the revision, so an undo prepared before

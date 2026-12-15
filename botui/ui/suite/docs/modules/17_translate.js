@@ -45,9 +45,10 @@ function docsTranslateStatus(message, isError) {
 }
 function docsTranslateUnavailable() { if (typeof setSaveStatus === "function") setSaveStatus("Translation unavailable", true); }
 // #3855 — a translation replaces the whole document between a known pre-image
-// and a known result, so it is one complete replace transaction. The editor's
-// input handler normally emits it; this fallback keeps the transaction intact
-// when that handler is not bound (for example a standalone translation host).
+// and a known result, so it is one complete replace transaction. The plain-text
+// delta flattened blocks and marks, so the event carries the complete formatted
+// body; the editor's input handler emits it, and this fallback keeps the
+// transaction intact when that handler is not bound (a standalone host).
 function emitCompleteDocsReplace(replacement) {
   var collab = window.GBCollab;
   if (!collab || typeof collab.sendEdit !== "function") return false;
@@ -56,9 +57,10 @@ function emitCompleteDocsReplace(replacement) {
     if (typeof collab.debouncedTypingStart === "function") collab.debouncedTypingStart(replacement.position);
     collab.sendEdit({
       position: replacement.position,
-      content: replacement.content,
-      length: replacement.content.length,
-      removeLength: replacement.removeLength
+      content: replacement.html,
+      length: replacement.html.length,
+      removeLength: replacement.removeLength,
+      format: "html"
     });
     return true;
   } catch (e) {
@@ -217,12 +219,14 @@ async function docsTranslateCommit(op) {
   var previousText = article.textContent || "";
   article.innerHTML = op.proposal.html;
   // #3855 — the whole document was replaced between two known texts. Queue the
-  // exact replacement so the editor's input handler emits one complete
-  // replace event instead of inferring a partial insertion/deletion from the
-  // caret and the length delta.
+  // exact formatted replacement so the editor emits one complete replace event
+  // instead of inferring a partial insertion/deletion from the caret and the
+  // length delta. This innerHTML is the body the autosave writes, so the peer
+  // can reproduce it byte for byte.
   article.__docsPendingReplace = {
     position: 0,
-    content: article.textContent || "",
+    html: article.innerHTML,
+    textLength: (article.textContent || "").length,
     removeLength: previousText.length
   };
   docsTranslateApplyPendingReplace(article);
