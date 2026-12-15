@@ -81,7 +81,10 @@
 
   function commandAliases(command) {
     var names = [];
-    if (command.name) names.push(String(command.name).split(".").pop());
+    if (command.name) {
+      names.push(String(command.name));
+      names.push(String(command.name).split(".").pop());
+    }
     if (Array.isArray(command.aliases)) command.aliases.forEach(function (a) { names.push(a); });
     if (typeof command.alias === "string") names.push(command.alias);
     return names;

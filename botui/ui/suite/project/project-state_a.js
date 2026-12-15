@@ -42,6 +42,8 @@ function setProjectActionsEnabled(enabled) {
     // #3749 — the phone More menu offers the same Export action.
     const menuExportBtn = document.getElementById('project-export-menu-btn');
     if (menuExportBtn) menuExportBtn.disabled = !enabled;
+    const fitBtn = document.getElementById('fit-gantt-btn');
+    if (fitBtn) fitBtn.disabled = !enabled;
 }
 
 function taskLoadErrorMarkup(projectId, messageKey, fallback) {
@@ -154,17 +156,43 @@ function toggleCriticalPath() {
 }
 
 function toggleMilestones() {
-    const show = document.getElementById('show-milestones').checked;
-    document.querySelectorAll('.gantt-milestone').forEach(ms => {
-        ms.style.display = show ? '' : 'none';
-    });
+    applyGanttFilters();
 }
 
 function fitGanttToScreen() {
     const container = document.querySelector('.gantt-chart');
-    if (container) {
-        container.scrollLeft = 0;
+    if (!container) return;
+    if (!currentTasks || !currentTasks.length) {
+        projectAlert(projectT('project-fit-empty', 'Load a project with tasks before fitting the schedule.'));
+        return;
     }
+    const range = typeof ganttDateRange === 'function' ? ganttDateRange(currentTasks) : null;
+    const scales = ['day', 'week', 'month', 'quarter'];
+    const widths = window.GANTT_PX_PER_DAY || { day: 42, week: 18, month: 6, quarter: 2 };
+    const measured = typeof container.getBoundingClientRect === 'function'
+        ? container.getBoundingClientRect().width : 0;
+    const available = Math.max(1, container.clientWidth || measured || 1);
+    let chosen = 'quarter';
+    if (range) {
+        for (let i = 0; i < scales.length; i += 1) {
+            if (range.days * (widths[scales[i]] || 1) <= available) {
+                chosen = scales[i];
+                break;
+            }
+        }
+    }
+    zoomGantt(chosen);
+    container.scrollLeft = 0;
+}
+
+function applyGanttFilters() {
+    const critical = document.getElementById('show-critical');
+    const milestones = document.getElementById('show-milestones');
+    const body = document.getElementById('gantt-chart-body');
+    if (body && critical) body.setAttribute('data-show-critical', critical.checked ? 'true' : 'false');
+    document.querySelectorAll('.gantt-milestone').forEach(ms => {
+        ms.style.display = !milestones || milestones.checked ? '' : 'none';
+    });
 }
 
 function toggleDetailsPanel() {

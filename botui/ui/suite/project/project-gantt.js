@@ -373,6 +373,8 @@ function renderGantt(tasks, zoom) {
   var showCritical = document.getElementById("show-critical");
   bodyEl.setAttribute("data-show-critical", !showCritical || showCritical.checked ? "true" : "false");
 
+  if (typeof window.applyGanttFilters === "function") window.applyGanttFilters();
+
   syncGanttScroll();
 }
 

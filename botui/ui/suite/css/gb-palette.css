@@ -130,11 +130,13 @@
 }
 
 .gb-palette-kind {
-  flex: 0 0 auto;
+  flex: 0 1 14rem;
+  min-width: 0;
   font-size: var(--id-text-xs);
   font-family: var(--id-font-mono);
   color: var(--id-muted);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* #3787 — a local editor row carries the toolbar command id and, when the

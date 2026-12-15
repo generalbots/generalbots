@@ -58,6 +58,11 @@
     return { start: start, end: end };
   }
 
+  function conversationOf(input) {
+    return input && (input.getAttribute("data-conversation-id") ||
+      (window.ChatState && (window.ChatState.conversationId || window.ChatState.activeConversationId))) || "";
+  }
+
   function emitInput(input) {
     var event;
     try {
@@ -76,7 +81,7 @@
 
   function currentComposer(snapshot) {
     var input = document.getElementById(INPUT_ID);
-    return input && input === snapshot.input ? input : null;
+    return input && input === snapshot.input && conversationOf(input) === snapshot.conversation ? input : null;
   }
 
   function restore(snapshot) {
@@ -134,6 +139,7 @@
     var snapshot = {
       input: input,
       value: input.value,
+      conversation: conversationOf(input),
       start: selection.start,
       end: selection.end,
     };
