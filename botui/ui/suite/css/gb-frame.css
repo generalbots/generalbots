@@ -30,7 +30,9 @@
 }
 
 .gb-frame {
-  container: gb-frame / inline-size;
+  /* The frame switches presentation from its measured inline size in
+     js/gb-frame.js. It must not claim a container name: XRM already declares
+     `container: xrm` on the same element and a second name would replace it. */
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
@@ -40,9 +42,9 @@
   min-width: 0;
   min-height: 0;
   background-color: var(--id-frame);
-  background-image: var(--id-pattern);
-  background-size: var(--id-pattern-size);
-  background-position: var(--id-pattern-pos);
+  background-image: var(--id-pattern, none);
+  background-size: var(--id-pattern-size, auto);
+  background-position: var(--id-pattern-pos, 0 0);
   color: var(--id-ink);
 }
 
@@ -76,18 +78,6 @@
   min-width: var(--gb-frame-rail-collapsed);
 }
 
-/* Collapsed rail keeps destinations reachable as icons only. */
-.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-label,
-.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-rail-heading {
-  display: none;
-}
-
-.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-nav-item {
-  gap: 0;
-  justify-content: center;
-  padding-inline: 0;
-  font-size: 0;
-}
 
 /* Commands sit above the content column, never in the destination rail. */
 .gb-frame > .gb-frame-header {
@@ -139,7 +129,7 @@
   grid-row: 1 / -1;
   justify-self: end;
   align-self: stretch;
-  width: min(360px, 42cqi);
+  width: min(360px, 42%);
   overflow-y: auto;
 }
 
@@ -216,6 +206,201 @@
 .gb-frame.is-compact > .gb-frame-toggle,
 .gb-frame.is-narrow > .gb-frame-toggle {
   display: none;
+}
+
+/* == Rail content: headings, items, active row, separator =================
+ * The Assistant rail's reading order: a group label, then its destinations.
+ * Every value is an identity token; a theme changes only the accent. */
+.gb-frame > .gb-frame-rail > .gb-frame-rail-head,
+.gb-frame > .gb-frame-rail-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-bottom: 1px solid var(--id-line);
+}
+
+.gb-frame .gb-frame-rail-heading {
+  display: block;
+  padding: 16px 10px 6px;
+  color: var(--id-muted);
+  font: 600 var(--id-text-xs)/1.4 var(--id-font-mono);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.gb-frame .gb-frame-rail-heading::before {
+  content: "//";
+  margin-inline-end: 5px;
+}
+
+.gb-frame .gb-frame-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--id-radius-control);
+  background: transparent;
+  color: var(--id-ink);
+  font: 500 var(--id-text-sm)/normal var(--id-font);
+  text-align: start;
+  cursor: pointer;
+}
+
+.gb-frame .gb-frame-nav-item:hover {
+  background: var(--id-fill);
+}
+
+.gb-frame .gb-frame-nav-item:is(.is-active, .active) {
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--id-accent);
+}
+
+.gb-frame .gb-frame-nav-item:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-frame .gb-frame-nav-item > svg,
+.gb-frame .gb-frame-nav-item > i {
+  flex: none;
+}
+
+/* An app's own separator/divider becomes the frame's hairline. */
+.gb-frame > .gb-frame-rail :is(.gb-frame-separator, .nav-divider) {
+  border-top: 1px solid var(--id-line);
+  margin: 6px 4px;
+}
+
+/* Collapsed rail: 48px, centred glyph only, the destination stays reachable
+ * through its title. Items that already render an icon keep it; text-only
+ * destinations show their initial in the identity mono face. */
+.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-rail-heading,
+.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-label {
+  display: none;
+}
+
+.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-nav-item {
+  justify-content: center;
+  gap: 0;
+  min-height: 40px;
+  padding-inline: 0;
+  font-size: 0;
+}
+
+.gb-frame > .gb-frame-rail.is-collapsed .gb-frame-nav-item.gb-frame-no-icon::before {
+  content: attr(data-gb-glyph);
+  font: 600 var(--id-text-xs)/1 var(--id-font-mono);
+  color: inherit;
+}
+
+/* == Header commands ==================================================== */
+.gb-frame .gb-frame-header h1 {
+  margin: 0;
+  color: var(--id-ink);
+  font: 600 var(--id-text-lg)/1.2 var(--id-font-heading);
+  letter-spacing: -.02em;
+}
+
+.gb-frame .gb-frame-header .gb-frame-toggle {
+  margin-inline-end: 2px;
+}
+
+/* == Compact presentation: one select, the same navigation model ======== */
+.gb-frame .gb-frame-nav-select {
+  max-width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: 500 var(--id-text-sm)/normal var(--id-font);
+}
+
+.gb-frame:not(.is-compact):not(.is-narrow) .gb-frame-nav-select {
+  display: none;
+}
+
+.gb-frame:is(.is-compact, .is-narrow) .gb-frame-nav-select {
+  display: block;
+}
+
+/* == Content slots ====================================================== */
+.gb-frame > .gb-frame-view {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gb-frame:is(.is-compact, .is-narrow) > .gb-frame-view {
+  grid-column: 1;
+}
+
+/* == Settings: the frame replaces its own grid and its drawer ===========
+ * The desktop window shell also styles .settings-layout, so both the nested
+ * (`[data-gb-app] .settings-layout`) and the self-root shape are covered. */
+.gb-frame.settings-layout,
+.settings-layout.gb-frame,
+[data-gb-app="settings"] .settings-layout.gb-frame {
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100%;
+}
+
+.settings-layout.gb-frame > .gb-frame-content,
+[data-gb-app="settings"] .settings-layout.gb-frame > .gb-frame-content {
+  overflow-y: auto;
+}
+
+.gb-frame.settings-layout > .settings-sidebar,
+.settings-layout.gb-frame > .settings-sidebar,
+[data-gb-app="settings"] .settings-layout.gb-frame > .settings-sidebar {
+  position: relative;
+  inset: auto;
+  transform: none;
+  visibility: visible;
+  width: var(--gb-frame-rail-width);
+  min-width: var(--gb-frame-rail-width);
+  max-width: none;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+}
+
+.gb-frame.settings-layout > .settings-sidebar.is-collapsed,
+.settings-layout.gb-frame > .settings-sidebar.is-collapsed,
+[data-gb-app="settings"] .settings-layout.gb-frame > .settings-sidebar.is-collapsed {
+  width: var(--gb-frame-rail-collapsed);
+  min-width: var(--gb-frame-rail-collapsed);
+}
+
+/* A compact Settings frame is one column; the window shell's two-column rule
+   must not leave the content in a zero-width auto track. */
+.settings-layout.gb-frame.is-compact,
+.settings-layout.gb-frame.is-narrow,
+[data-gb-app="settings"] .settings-layout.gb-frame.is-compact,
+[data-gb-app="settings"] .settings-layout.gb-frame.is-narrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The compact select is the only navigation below the frame breakpoint. */
+.settings-layout.gb-frame .mobile-menu-toggle,
+.settings-layout.gb-frame .sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .gb-frame .gb-frame-nav-item,
+  .gb-frame .gb-frame-nav-select {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

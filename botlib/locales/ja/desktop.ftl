@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots デスクトップ
 sidebar-toggle = サイドバーの表示切替
+gb-frame-nav-label = ナビゲーション
 sidebar-collapsed-chat = チャット
 sidebar-collapsed-terminal = ターミナル
 sidebar-collapsed-drive = Drive

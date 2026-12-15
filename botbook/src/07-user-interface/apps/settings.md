@@ -27,6 +27,14 @@ sidebar. Administration sections are hidden for non-administrators and the
 server checks authorization again on every request behind them — the hiding is a
 convenience, not the gate.
 
+## Shared window frame
+
+Settings uses the frame the Assistant renders. The section list is the left rail
+and **Find a setting** moves into the header, so destinations and commands stay
+apart. The rail collapses to 48px and remembers the choice; below 900px of frame
+width the same section model becomes one select and the old off-canvas drawer
+never opens, so the page cannot show two navigation systems.
+
 ## Appearance and wallpaper
 
 In **Appearance**, choose Light, Dark or System and select an accent independently.

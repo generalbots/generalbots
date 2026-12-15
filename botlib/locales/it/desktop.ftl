@@ -2,6 +2,7 @@
 
 desktop-document-title = Desktop generale dei bot
 sidebar-toggle = Commuta barra laterale
+gb-frame-nav-label = Navigazione
 sidebar-collapsed-chat = Chat
 sidebar-collapsed-terminal = Terminale
 sidebar-collapsed-drive = Unità

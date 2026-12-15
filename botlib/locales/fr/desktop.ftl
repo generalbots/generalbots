@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots Desktop
 sidebar-toggle = Afficher ou masquer la barre latérale
+gb-frame-nav-label = Navigation
 sidebar-collapsed-chat = Chat
 sidebar-collapsed-terminal = Terminal
 sidebar-collapsed-drive = Drive

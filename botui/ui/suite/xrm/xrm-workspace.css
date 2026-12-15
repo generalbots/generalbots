@@ -9,7 +9,7 @@
     color: var(--id-ink);
 }
 .xrm-container .xrm-header {
-    grid-column: 1 / -1;
+    grid-column: 2;
     flex-flow: row wrap;
     gap: 12px;
     padding: 12px 20px;
@@ -59,14 +59,13 @@
 .xrm-search-results .search-group-title { font-weight: 650; }
 .xrm-container .xrm-tabs {
     flex-direction: column;
-    width: 198px;
+    width: var(--gb-frame-rail-width, 264px);
+    min-width: var(--gb-frame-rail-width, 264px);
     min-height: 0;
     box-sizing: border-box;
     overflow-y: auto;
     gap: 2px;
-    padding: 0 12px 18px;
-    border-right: 1px solid var(--id-line);
-    background: var(--id-surface-solid);
+    padding: 6px;
 }
 .xrm-tabs .xrm-group {
     color: var(--id-muted);
@@ -105,10 +104,9 @@
 .xrm-container .grid-search { min-width: 0; }
 .xrm-container .xrm-mobile-nav { display: none; }
 @container xrm (max-width: 900px) {
-    .xrm-container .xrm-tabs, .xrm-container .pipeline-drag-hint { display: none; }
+    .xrm-container .pipeline-drag-hint { display: none; }
     .xrm-container > .xrm-view { grid-column: 1 / -1; }
     .xrm-container .xrm-mobile-nav {
-        display: block;
         max-width: 62cqi;
         font: inherit;
         padding: 8px;
@@ -227,3 +225,9 @@
     .xrm-container .toolbar-overflow-menu .tb-overflow-item,
     #xp-editor .toolbar-overflow-menu .tb-overflow-item { min-height: 44px; }
 }
+
+/* #3658 — the shared frame owns the rail, header and view cells. */
+.xrm-container.gb-frame { grid-template-columns: auto minmax(0, 1fr); }
+.xrm-container.gb-frame > .xrm-header { grid-column: 2; grid-row: 1; }
+.xrm-container.gb-frame > .xrm-tabs { grid-column: 1; grid-row: 1 / -1; }
+.xrm-container.gb-frame > .xrm-view { grid-column: 2; grid-row: 2; }

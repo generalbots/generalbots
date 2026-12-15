@@ -119,6 +119,17 @@ Real-time dashboard showing:
 
 ---
 
+## Shared window frame
+
+XRM uses the suite frame that the Assistant renders: destinations sit in a left
+rail grouped as Workspace, Sales, Directory and Research, while search, **New**
+and **History** stay in the header. The rail is 264px wide, collapses to 48px
+and remembers that choice. When the frame is narrower than 900px the same
+navigation becomes one select, so two navigation systems are never on screen;
+groups, the selected view, deep links and list scroll survive every switch.
+
+---
+
 ## Email Tab
 
 The **Email** tab in CRM shows all emails linked to the selected contact. Click any contact row to load their emails via `GET /api/ui/email/list?contact_email=`.

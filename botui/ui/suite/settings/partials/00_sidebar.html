@@ -1,6 +1,11 @@
 <!-- Settings sidebar navigation (#2935 shell, #3100) — extracted into its own
      partial so the boot document stays under the 450-line size limit. htmx
      swaps it in on load exactly like every content section below. -->
+<!-- #3658 — the shared frame assets travel with the swapped rail so the
+     boot document (shared work) is not rewritten. -->
+<link rel="stylesheet" href="/suite/css/gb-frame.css?v=1" />
+<script src="/suite/js/gb-frame.js?v=1"></script>
+<script src="/suite/js/gb-frame-apps.js?v=1"></script>
 <aside class="settings-sidebar" id="settings-sidebar" aria-label="Settings" data-i18n-aria-label="workspace-settings">
         <div class="settings-header">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

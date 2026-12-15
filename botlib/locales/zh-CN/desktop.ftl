@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots 桌面
 sidebar-toggle = 切换侧边栏
+gb-frame-nav-label = 导航
 sidebar-collapsed-chat = 聊天
 sidebar-collapsed-terminal = 终端
 sidebar-collapsed-drive = 云端硬盘

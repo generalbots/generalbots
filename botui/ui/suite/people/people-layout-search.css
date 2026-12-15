@@ -221,3 +221,24 @@
 }
 
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* #3658 — shared frame: destinations in the rail, commands in the header. */
+.people-container.gb-frame { display: grid; }
+.people-container.gb-frame > .people-header {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+}
+.people-container.gb-frame > .tab-nav {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border-bottom: 0;
+    background: transparent;
+    overflow-y: auto;
+}
+.people-container.gb-frame > .people-content { grid-column: 2; grid-row: 2; }
+.people-container.gb-frame .tab-btn { width: 100%; }
