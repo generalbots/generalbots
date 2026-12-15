@@ -25,9 +25,9 @@
     return text;
   }
 
-  function toast(message, kind, options) {
+  function toast(message, kind) {
     if (window.GBToasts && window.GBToasts.show) {
-      window.GBToasts.show(t("slides-title", "Slides"), message, kind, options);
+      window.GBToasts.show(t("slides-title", "Slides"), message, kind);
     }
   }
 
@@ -48,7 +48,7 @@
   // the window after a late reply.
   function resolveDeck(payload) {
     var explicit = payload && payload.file;
-    if (explicit !== undefined && explicit !== null) return realDeck(explicit);
+    if (realDeck(explicit)) return realDeck(explicit);
     var active = realDeck(window.__SLIDES_PRESENTATION_ID);
     if (active) return active;
     var minted = typeof window.getSlidesPresentationId === "function"
@@ -77,45 +77,57 @@
     return response.json().catch(function () { return {}; });
   }
 
+  function refusal(data, response) {
+    var status = response && typeof response.status === "number" ? response.status : 0;
+    var detail = data && (data.message || data.error);
+    var fallback = response && response.ok ? "Save refused" : ("HTTP " + (status || "?"));
+    var error = new Error(detail || fallback);
+    if (data && data.code) error.code = data.code;
+    // #3712 - a stale precondition is `409`; the batch has to stop even when
+    // the refusal body is not read on this path.
+    else if (status === 409) error.code = "stale_revision";
+    error.status = status;
+    return error;
+  }
+
   function request(url, body) {
     return fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     }).then(function (response) {
-      if (!response || !response.ok) {
-        throw new Error("HTTP " + (response ? response.status : "?"));
-      }
+      // A non-2xx answer is a refusal, so throw before reading the body; an
+      // accepted `200` may still answer `success: false` and is parsed below.
+      if (!response || !response.ok) throw refusal(null, response);
       return parseData(response).then(function (data) {
-        if (!data || data.success !== true) {
-          throw new Error(data && (data.message || data.error) || t("slides-deck-error", "The deck could not be generated."));
-        }
-        return data;
+        if (data && data.success === false) throw refusal(data, response);
+        return data || {};
       });
     });
   }
 
-  function createContext(payload, generated) {
+  function createContext(payload) {
     batchSeq += 1;
     var data = payload || {};
     return {
-      deckId: generated ? realDeck(data.file) : resolveDeck(data),
+      deckId: resolveDeck(data),
       batchId: clean(data.batch_id || data.id) ||
         ("delta-" + Date.now().toString(36) + "-" + batchSeq),
       chain: Promise.resolve(),
       seq: 0,
       slidesTotal: 0,
-      plannedSlides: 0,
-      active: true,
       slidesSaved: 0,
       failedItems: [],
-      deferredItems: [],
-      retryTask: null,
-      lastSlideOperation: null,
       lastError: null,
       refreshed: false,
       lastPosition: undefined,
       cancelled: false,
+      // #3712 - the deck revision the last acknowledged insert returned. Each
+      // following insert of the same generation is frozen against it, so the
+      // service can refuse a write that belongs to an older deck snapshot.
+      revision: null,
+      staleRevision: false,
+      halted: false,
       finalize: false
     };
   }
@@ -128,6 +140,15 @@
   function noteFailure(ctx, item, error) {
     ctx.failedItems.push(item);
     ctx.lastError = error;
+    // #3712 - a stale revision means another writer owns the deck. Stop the
+    // rest of the queue and report once, instead of appending 99 more slides
+    // to a snapshot that is no longer current.
+    if (error && error.code === "stale_revision") {
+      ctx.staleRevision = true;
+      // `halted`, not `cancelled`: the batch still has to report the refusal
+      // once, while no further insert may leave for the stale snapshot.
+      ctx.halted = true;
+    }
     if (window.console && window.console.error) {
       window.console.error("[gb-slides] Delta insert failed:", error);
     }
@@ -148,14 +169,17 @@
       batch_id: ctx.batchId,
       operation_id: item.operationId
     };
+    if (ctx.revision !== null && ctx.revision !== undefined) {
+      body.revision = ctx.revision;
+    }
     if (item.position !== null && item.position !== undefined) body.position = item.position;
-    else if (ctx.lastSlideOperation) body.after_operation_id = ctx.lastSlideOperation;
     if (item.title) body.title = item.title;
     if (item.body) body.body = item.body;
     return request("/api/slides/slide/add", body).then(function (saved) {
       ctx.slidesSaved += 1;
-      ctx.lastSlideOperation = item.operationId;
-      paintProgress(ctx);
+      if (saved && typeof saved.revision === "number") {
+        ctx.revision = saved.revision;
+      }
       if (item.position !== null && item.position !== undefined) {
         ctx.lastPosition = item.position;
         if (stillOnDeck(ctx.deckId) && window.SlidesAnchors) {
@@ -201,20 +225,13 @@
     return commitSlide(ctx, item);
   }
 
-  function commitInOrder(ctx, item) {
-    if (ctx.cancelled) return null;
-    if (ctx.failedItems.length) {
-      ctx.deferredItems.push(item);
-      return null;
-    }
-    return commit(ctx, item).catch(function (error) {
-      noteFailure(ctx, item, error);
-    });
-  }
-
   function enqueue(ctx, item) {
-    if (item.kind === "slide") ctx.plannedSlides += 1;
-    ctx.chain = ctx.chain.then(function () { return commitInOrder(ctx, item); });
+    ctx.chain = ctx.chain.then(function () {
+      if (ctx.cancelled || ctx.halted) return null;
+      return commit(ctx, item).catch(function (error) {
+        noteFailure(ctx, item, error);
+      });
+    });
     return ctx.chain;
   }
 
@@ -286,32 +303,10 @@
     return t("slides-insert-status-failed", "Insert failed: {error}", { error: reason });
   }
 
-  function paintProgress(ctx) {
-    var host = document.getElementById("slides-generation-progress");
-    if (!host) return;
-    if (!ctx.active || !ctx.plannedSlides || !stillOnDeck(ctx.deckId)) {
-      if (host.dataset.batchId === ctx.batchId) host.hidden = true;
-      return;
-    }
-    host.dataset.batchId = ctx.batchId;
-    host.querySelector("[data-slides-generation-count]").textContent = t(
-      "slides-insert-generation-progress", "Saved {saved} of {total} generated slides.",
-      { saved: ctx.slidesSaved, total: ctx.plannedSlides }
-    );
-    host.querySelector("button").onclick = function () { cancel(ctx.batchId); };
-    host.hidden = false;
-  }
-
   function finalize(ctx) {
-    ctx.active = false;
-    paintProgress(ctx);
     refresh(ctx);
-    if (ctx.cancelled) {
-      toast(t("slides-insert-generation-stopped", "Generation stopped. {saved} slides were saved.", { saved: ctx.slidesSaved }), "info");
-    } else if (ctx.failedItems.length) {
-      toast(failureMessage(ctx), "error", { retry: function () {
-        return retry(ctx.batchId).then(function () { return !ctx.failedItems.length || ctx.cancelled; });
-      } });
+    if (ctx.failedItems.length) {
+      toast(failureMessage(ctx), "error");
     } else if (ctx.finalize) {
       toast(t("slides-deck-generated", "Generated {count} slides.", {
         count: ctx.slidesSaved
@@ -321,41 +316,35 @@
 
   function retry(batchId) {
     var ctx = batches[batchId];
-    if (!ctx || ctx.cancelled) return Promise.resolve(ctx);
-    if (ctx.retryTask) return ctx.retryTask;
-    ctx.retryTask = ctx.chain.then(async function () {
-      if (ctx.cancelled || !ctx.failedItems.length) return ctx;
-      var items = ctx.failedItems.concat(ctx.deferredItems);
-      ctx.failedItems = [];
-      ctx.deferredItems = [];
-      ctx.lastError = null;
-      ctx.refreshed = false;
-      ctx.active = true;
-      paintProgress(ctx);
-      for (var item of items) {
-        await commitInOrder(ctx, item);
-      }
-      finalize(ctx);
+    if (!ctx || ctx.cancelled || !ctx.failedItems.length) return Promise.resolve(ctx);
+    var items = ctx.failedItems.slice();
+    ctx.failedItems = [];
+    ctx.lastError = null;
+    // A recovery commits slides after the first finalize already refreshed the
+    // partial deck, so let the retry's finalize repaint once more.
+    ctx.refreshed = false;
+    var chain = Promise.resolve();
+    items.forEach(function (item) {
+      chain = chain.then(function () {
+        if (ctx.cancelled) return null;
+        return commit(ctx, item).catch(function (error) {
+          noteFailure(ctx, item, error);
+        });
+      });
+    });
+    return chain.then(function () {
+      if (!ctx.cancelled) finalize(ctx);
       return ctx;
-    }).finally(function () { ctx.retryTask = null; });
-    return ctx.retryTask;
+    });
   }
 
   function apply(payload) {
-    var ctx = createContext(payload, true);
+    var ctx = createContext(payload);
+    batches[ctx.batchId] = ctx;
     if (!ctx.deckId) {
       toast(t("slides-deck-error", "The deck could not be generated."), "error");
       return Promise.resolve(ctx);
     }
-    var existing = batches[ctx.batchId];
-    if (existing) {
-      if (existing.deckId !== ctx.deckId) {
-        toast(t("slides-deck-error", "The deck could not be generated."), "error");
-        return Promise.resolve(ctx);
-      }
-      return Promise.resolve(existing.retryTask || existing.chain).then(function () { return existing; });
-    }
-    batches[ctx.batchId] = ctx;
     var ops = payload && Array.isArray(payload.ops) ? payload.ops : [];
     ops.forEach(function (op) {
       if (!op) return;
@@ -374,8 +363,9 @@
     });
     // The completion notice is always last: every queued insert (and its
     // committed reply) has to settle first.
-    paintProgress(ctx);
-    ctx.chain = ctx.chain.then(function () { finalize(ctx); });
+    ctx.chain = ctx.chain.then(function () {
+      if (!ctx.cancelled) finalize(ctx);
+    });
     return ctx.chain.then(function () { return ctx; });
   }
 
@@ -383,8 +373,6 @@
     var ctx = batches[batchId];
     if (!ctx) return null;
     ctx.cancelled = true;
-    ctx.active = false;
-    paintProgress(ctx);
     return ctx;
   }
 
@@ -396,15 +384,14 @@
       return Promise.resolve(ctx);
     }
     var item = itemFromOp(op);
-    ctx.chain = commit(ctx, item).then(function () {
+    return commit(ctx, item).then(function () {
       refresh(ctx);
       return ctx;
     }, function (error) {
       noteFailure(ctx, item, error);
-      finalize(ctx);
+      toast(failureMessage(ctx), "error");
       return ctx;
     });
-    return ctx.chain;
   }
 
   window.SlidesEditor = window.SlidesEditor || {};

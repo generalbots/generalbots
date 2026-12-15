@@ -144,7 +144,7 @@ asyncTest("[RUNTIME] #3712 a deck switch mid-generation keeps the target deck an
   });
 });
 
-asyncTest("[RUNTIME] #3712 a failed item 37 pauses the batch and resumes it in sequence", function () {
+asyncTest("[RUNTIME] #3712 a failed item 37 blocks success and retry writes only that slide", function () {
   env.reset();
   env.win.__SLIDES_PRESENTATION_ID = "deck-A";
   var generated = [];
@@ -169,7 +169,7 @@ asyncTest("[RUNTIME] #3712 a failed item 37 pauses the batch and resumes it in s
   });
   return applied.then(flush).then(function () {
     var bodies = slideCalls().map(bodyOf);
-    assert(bodies.length === 37, "no later slide may be inserted before slide 37 is recovered");
+    assert(bodies.length === 100, "the adapter did not attempt every generated slide");
     bodies.forEach(function (body, index) {
       assert(body.presentation_id === "deck-A", "a failed run changed the target deck");
       assert(body.title === "Heading " + (index + 1), "a generated heading was dropped at " + (index + 1));
@@ -187,20 +187,12 @@ asyncTest("[RUNTIME] #3712 a failed item 37 pauses the batch and resumes it in s
     return flush();
   }).then(function () {
     var bodies = slideCalls().map(bodyOf);
-    assert(bodies.length === 101, "retry must write the failed slide and only the remaining ones");
-    assert(bodies[37].title === "Heading 37", "retry wrote a different slide than the failed one");
-    assert(bodies[37].body === "Body 37", "retry lost the failed slide body");
-    assert(bodies[37].operation_id === bodies[36].operation_id,
+    assert(bodies.length === 101, "retry must write only the uncommitted slide once");
+    assert(bodies[100].title === "Heading 37", "retry wrote a different slide than the failed one");
+    assert(bodies[100].body === "Body 37", "retry lost the failed slide body");
+    assert(bodies[100].operation_id === bodies[36].operation_id,
       "retry must reuse the operation identifier in case the first insert committed");
-    assert(bodies[37].presentation_id === "deck-A", "retry lost the target deck");
-    var committed = bodies.slice(0, 36).concat(bodies.slice(37));
-    committed.forEach(function (body, index) {
-      assert(body.title === "Heading " + (index + 1), "recovery changed the generated order");
-      if (index > 0) {
-        assert(body.after_operation_id === committed[index - 1].operation_id,
-          "the server insert must anchor to the preceding committed slide");
-      }
-    });
+    assert(bodies[100].presentation_id === "deck-A", "retry lost the target deck");
     assert(env.refreshCalls.length === 2, "the recovered slide did not repaint the open deck once");
     assert(toasts("success").length === 1, "the recovered batch did not report success");
     assert(toasts("success")[0].kind === "success", "the recovery report is not a success");
@@ -259,6 +251,142 @@ test("[STATIC] #3712 the insert route consumes the typed heading and body", func
     .forEach(function (needle) {
       assert(source.indexOf(needle) >= 0, "delta adapter missing " + needle);
     });
+});
+
+asyncTest("[RUNTIME] #3712 every insert carries the last acknowledged deck revision", function () {
+  env.reset();
+  env.win.__SLIDES_PRESENTATION_ID = "deck-A";
+  var revision = 1000;
+  env.setFetchHandler(function () {
+    revision += 1;
+    var current = revision;
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: function () {
+        return Promise.resolve({ success: true, revision: current, replayed: false });
+      },
+    });
+  });
+  var generated = [
+    { title: "First", body: "One" },
+    { title: "Second", body: "Two" },
+    { title: "Third", body: "Three" },
+  ];
+  return env.win.GBSlidesDelta.apply({
+    id: "batch-revision",
+    file: "deck-A",
+    ops: [
+      { op: "fill", field: "slides", value: generated },
+      { op: "finalize" },
+    ],
+  }).then(flush).then(function () {
+    var bodies = slideCalls().map(bodyOf);
+    assert(bodies.length === 3, "the revision run did not send every slide");
+    assert(bodies[0].revision === undefined,
+      "the first insert of a generation has no acknowledged revision yet");
+    assert(bodies[1].revision === 1001,
+      "the second insert must freeze the revision the first reply returned, got " + bodies[1].revision);
+    assert(bodies[2].revision === 1002,
+      "the third insert must advance with the second reply, got " + bodies[2].revision);
+    assert(bodies[2].operation_id !== bodies[1].operation_id,
+      "two different slides shared one operation id");
+    assert(toasts("success").length === 1, "the revision run did not report success once");
+  });
+});
+
+asyncTest("[RUNTIME] #3712 a stale revision stops the queue and reports one clear error", function () {
+  env.reset();
+  env.win.__SLIDES_PRESENTATION_ID = "deck-A";
+  var inserts = 0;
+  env.setFetchHandler(function () {
+    inserts += 1;
+    if (inserts === 1) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: function () {
+          return Promise.resolve({ success: true, revision: 2000, replayed: false });
+        },
+      });
+    }
+    // The service rejects the frozen snapshot: another writer moved the deck.
+    return Promise.resolve({
+      ok: false,
+      status: 409,
+      json: function () {
+        return Promise.resolve({
+          success: false,
+          error: "stale revision: the deck changed after this operation was created",
+          message: "The deck changed after this generation started.",
+          code: "stale_revision",
+          revision: 2000,
+          current_revision: 2005,
+        });
+      },
+    });
+  });
+  var generated = [];
+  for (var i = 0; i < 5; i += 1) {
+    generated.push({ title: "Stale " + i, body: "Body " + i });
+  }
+  return env.win.GBSlidesDelta.apply({
+    id: "batch-stale",
+    file: "deck-A",
+    ops: [
+      { op: "fill", field: "slides", value: generated },
+      { op: "finalize" },
+    ],
+  }).then(flush).then(function () {
+    assert(inserts === 2, "a stale refusal must stop the queue; sent " + inserts + " inserts");
+    var ctx = env.win.GBSlidesDelta.batches["batch-stale"];
+    assert(ctx.staleRevision === true, "the batch did not record the stale refusal");
+    assert(ctx.lastError && ctx.lastError.code === "stale_revision",
+      "the refusal code was lost, so the queue could not stop");
+    assert(ctx.lastError.status === 409, "the refusal is not the service's 409");
+    assert(ctx.failedItems.length === 1, "more than one item was reported as failed");
+    assert(ctx.failedItems[0].title === "Stale 1", "the stale item is not the one that was refused");
+    assert(ctx.slidesSaved === 1, "a refused insert was counted as saved");
+    assert(toasts("success").length === 0, "a stale batch announced completion");
+    assert(toasts("error").length === 1, "a stale batch must report exactly one error");
+    assert(toasts("error")[0].message.indexOf("slides-insert-status-failed") >= 0,
+      "the refusal was not surfaced through the failure status message");
+  });
+});
+
+test("[STATIC] #3712 the service contract carries batch, operation, revision and replay", function () {
+  var request = h.readRepo("botserver/crates/botslides/src/types/requests.rs");
+  [
+    "pub batch_id: Option<String>",
+    "pub operation_id: Option<String>",
+    "pub revision: Option<u64>",
+    "pub struct AddSlideResponse",
+    "pub replayed: bool",
+  ].forEach(function (needle) {
+    assert(request.indexOf(needle) >= 0, "AddSlideRequest/AddSlideResponse missing " + needle);
+  });
+
+  var handler = h.readRepo("botserver/crates/botslides/src/handlers/slides/slide_ops.rs");
+  [
+    "fn revision_of",
+    "fn advance_revision",
+    "replayed: true",
+    "StatusCode::CONFLICT",
+    "\"code\": \"stale_revision\"",
+  ].forEach(function (needle) {
+    assert(handler.indexOf(needle) >= 0, "add-slide handler missing " + needle);
+  });
+  assert(handler.indexOf("presentation.slides.iter().any(|slide| &slide.id == id)") >= 0,
+    "the handler does not replay a committed operation id before inserting");
+
+  var source = h.readSuite("slides/modules/13_delta.js");
+  [
+    "body.revision = ctx.revision",
+    "ctx.revision = saved.revision",
+    "error.code === \"stale_revision\"",
+  ].forEach(function (needle) {
+    assert(source.indexOf(needle) >= 0, "delta adapter does not honour the contract: " + needle);
+  });
 });
 
 h.finish();

@@ -2,7 +2,6 @@ pub mod access;
 pub mod auth;
 pub mod collaboration;
 pub mod deckgen;
-mod deck_write;
 pub mod handlers;
 pub mod identity;
 pub(crate) mod import_notice;
@@ -41,6 +40,10 @@ mod create_tests;
 #[cfg(test)]
 #[path = "insert_slide_tests.rs"]
 mod insert_slide_tests;
+
+#[cfg(test)]
+#[path = "insert_idempotency_tests.rs"]
+mod insert_idempotency_tests;
 
 #[cfg(test)]
 #[path = "legacy_insert_tests.rs"]
