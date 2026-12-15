@@ -199,7 +199,12 @@ impl MigrationStore {
                 SELECT i.surface,
                        COUNT(*) FILTER (WHERE i.payload->>'status' = 'done') AS confirmed,
                        COUNT(*) FILTER (WHERE i.payload->>'status' = 'error') AS unresolved,
-                       COUNT(*) FILTER (WHERE i.payload->>'status' = 'pending') AS untouched,
+                       COUNT(*) FILTER (
+                           WHERE i.payload->>'status' = 'pending' AND NOT (i.payload ? 'retry_staged')
+                       ) AS untouched,
+                       COUNT(*) FILTER (
+                           WHERE i.payload->>'status' = 'pending' AND i.payload ? 'retry_staged'
+                       ) AS queued_retries,
                        COUNT(*) FILTER (WHERE i.payload->>'status' = 'skipped') AS skipped,
                        COUNT(*) FILTER (
                            WHERE i.surface IN ('conversation','memory')
@@ -239,8 +244,10 @@ impl MigrationStore {
                         'confirmed', l.confirmed,
                         'unresolved', l.unresolved,
                         'untouched', l.untouched,
+                        'queued_retries', l.queued_retries,
                         'skipped', l.skipped,
-                        'unknown', l.total - l.confirmed - l.unresolved - l.untouched - l.skipped
+                        'unknown', l.total - l.confirmed - l.unresolved - l.untouched
+                            - l.queued_retries - l.skipped
                     ) ORDER BY COALESCE(l.surface, c.surface))
                     FROM ledger l FULL OUTER JOIN checkpoints c USING (surface)
                 ), '[]'::jsonb)

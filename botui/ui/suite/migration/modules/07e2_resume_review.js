@@ -41,6 +41,10 @@
           skipped: count(surface.skipped),
           unknown: count(surface.unknown)
         })));
+      if (Number.isSafeInteger(surface.queued_retries) && surface.queued_retries > 0) {
+        row.appendChild(M.el("p", "", M.t("migration-exec-review-staged-retries",
+          "Queued retries: {count}", { count: count(surface.queued_retries) })));
+      }
       rows.appendChild(row);
     });
     host.appendChild(rows);
@@ -83,7 +87,9 @@
           projection.revision && projection.plan_revision) {
         reviewed = { scope: requestedScope, checkpoint_revision: projection.revision, plan_revision: projection.plan_revision };
         button.disabled = false;
-        status.textContent = M.t("migration-exec-review-ready", "Resume continues untouched work. Use Retry failed separately for unresolved items.");
+        status.textContent = projection.surfaces.some(function (surface) { return surface.queued_retries > 0; })
+          ? M.t("migration-exec-review-retries-ready", "Resume includes the queued retries and untouched work.")
+          : M.t("migration-exec-review-ready", "Resume continues untouched work. Use Retry failed separately for unresolved items.");
       } else {
         status.textContent = projection.plan_changed
           ? M.t("migration-exec-review-stale", "The job or plan changed. Refresh the review.")
