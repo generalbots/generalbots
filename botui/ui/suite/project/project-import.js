@@ -150,6 +150,46 @@ async function updateTaskProgress(taskId, pct) {
 }
 
 
+/* #3726 — the importer reports conversions as warnings with stable codes.
+ * Show every one, but order the schedule fidelity codes first so a sub-day lag
+ * or a non-default calendar is not buried under a generic message. An unknown
+ * code is still disclosed, never dropped. */
+var projectImportFidelityOrder = [
+    'SUBDAY_LAG',
+    'SUBDAY_DURATION',
+    'DURATION_UNIT',
+    'TIME_OF_DAY',
+    'PROJECT_START_TIME',
+    'CALENDAR',
+    'RESOURCE_CALENDAR',
+    'UNSUPPORTED_XML'
+];
+
+function projectImportWarningRank(code) {
+    var value = String(code || '');
+    for (var i = 0; i < projectImportFidelityOrder.length; i += 1) {
+        if (value.indexOf(projectImportFidelityOrder[i]) === 0) return i;
+    }
+    return projectImportFidelityOrder.length;
+}
+
+function projectImportWarnings(result) {
+    var warnings = result && Array.isArray(result.warnings) ? result.warnings.slice() : [];
+    return warnings.sort(function (a, b) {
+        return projectImportWarningRank(a && a.code) - projectImportWarningRank(b && b.code);
+    });
+}
+
+function projectImportWarningText(result) {
+    return projectImportWarnings(result)
+        .map(function (warning) {
+            if (warning && warning.message) return String(warning.message);
+            return warning == null ? '' : String(warning);
+        })
+        .filter(function (line) { return line !== ''; })
+        .join('\n');
+}
+
 var PROJECT_IMPORT_DEFAULT_ACCEPT = '.xml,.csv,.json';
 
 function triggerImportPicker(accept) {
@@ -270,7 +310,7 @@ async function handleImportFile(input) {
             input.value = '';
             hideProjectImportNotice();
             if (result.warnings && result.warnings.length) {
-                projectAlert(result.warnings.map((w) => w.message).join('\n'), projectT('project-import-warnings-title', 'Import warnings'));
+                projectAlert(projectImportWarningText(result), projectT('project-import-warnings-title', 'Import warnings'));
             }
             loadProjectList();
             if (result.project && result.project.id) {

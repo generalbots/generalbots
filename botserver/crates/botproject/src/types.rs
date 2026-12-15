@@ -35,6 +35,13 @@ pub struct ProjectSettings {
     pub auto_schedule: bool,
     pub show_critical_path: bool,
     pub currency: String,
+    /// #3726 — the source calendar identity (MS Project `CalendarUID`). Kept so
+    /// an exported file points at the same calendar; `None` for projects that
+    /// never carried one. Defaulted for snapshots written before this field.
+    #[serde(default)]
+    pub source_calendar_uid: Option<i32>,
+    #[serde(default)]
+    pub source_calendar_name: Option<String>,
 }
 
 impl Default for ProjectSettings {
@@ -52,6 +59,8 @@ impl Default for ProjectSettings {
             auto_schedule: true,
             show_critical_path: true,
             currency: "USD".to_string(),
+            source_calendar_uid: None,
+            source_calendar_name: None,
         }
     }
 }
@@ -78,6 +87,11 @@ pub struct ProjectTask {
     pub start_date: NaiveDate,
     pub end_date: NaiveDate,
     pub duration_days: u32,
+    /// #3726 — exact source duration in working minutes, kept beside the
+    /// whole-day display value. `None` means "only `duration_days` is known"
+    /// (every task created or edited in this app).
+    #[serde(default)]
+    pub duration_working_minutes: Option<u32>,
     pub percent_complete: u8,
     pub status: TaskStatus,
     pub priority: TaskPriority,
@@ -130,6 +144,11 @@ pub struct TaskDependency {
     pub predecessor_id: Uuid,
     pub dependency_type: DependencyType,
     pub lag_days: i32,
+    /// #3726 — exact source lag in working-time tenths of a minute (the unit
+    /// of MS Project `LinkLag`). `None` means the whole-day `lag_days` is the
+    /// only known value and the exporter converts it with the project calendar.
+    #[serde(default)]
+    pub lag_working_ticks: Option<i32>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

@@ -34,9 +34,45 @@ fn ms_date(d: NaiveDate) -> String {
     format!("{}T00:00:00", d.format("%Y-%m-%d"))
 }
 
-/// Duration in days as an MS Project `Duration` string (`PT{n}H`, 8h/day).
-fn ms_duration(days: u32) -> String {
-    format!("PT{}H", days.saturating_mul(8))
+/// Exact working minutes as an MS Project duration. #3726 — a four-hour task
+/// must export as `PT4H`, not the eight hours its whole-day display implies.
+fn ms_duration_minutes(minutes: u32) -> String {
+    let hours = minutes / 60;
+    let rest = minutes % 60;
+    if rest == 0 {
+        format!("PT{hours}H")
+    } else {
+        format!("PT{hours}H{rest}M")
+    }
+}
+
+fn ms_duration_days(days: u32, hours_per_day: f32) -> String {
+    let minutes = f64::from(days) * f64::from(hours_per_day.max(0.1)) * 60.0;
+    ms_duration_minutes(minutes.round().clamp(0.0, u32::MAX as f64) as u32)
+}
+
+fn ms_hours(hours: f32) -> String {
+    let minutes = (f64::from(hours.max(0.0)) * 60.0).round();
+    ms_duration_minutes(minutes.clamp(0.0, u32::MAX as f64) as u32)
+}
+
+fn number(value: f32) -> String {
+    if (f64::from(value).fract()).abs() < 0.0001 {
+        format!("{}", value.trunc() as i64)
+    } else {
+        format!("{value}")
+    }
+}
+
+/// Working-time tenths of a minute for a dependency. Imported edges carry the
+/// exact source value; edges created in this app convert whole days with the
+/// project calendar instead of a hard-coded eight-hour day.
+fn link_lag_ticks(dep: &TaskDependency, hours_per_day: f32) -> i64 {
+    if let Some(ticks) = dep.lag_working_ticks {
+        return i64::from(ticks);
+    }
+    let ticks = f64::from(dep.lag_days) * f64::from(hours_per_day.max(0.1)) * 600.0;
+    ticks.round().clamp(i64::MIN as f64, i64::MAX as f64) as i64
 }
 
 /// Build an MS Project XML document from the project snapshot.
@@ -57,6 +93,47 @@ pub fn export_ms_project_xml(
     out.push_str(&format!("<StartDate>{}</StartDate>\n", ms_date(project.start_date)));
     if let Some(end) = project.end_date {
         out.push_str(&format!("<FinishDate>{}</FinishDate>\n", ms_date(end)));
+    }
+
+    // #3726 — working hours and the project calendar round-trip through the
+    // same fields the importer reads.
+    let hours_per_day = project.settings.hours_per_day.max(0.1);
+    out.push_str(&format!(
+        "<MinutesPerDay>{}</MinutesPerDay>\n",
+        (f64::from(hours_per_day) * 60.0).round() as u32
+    ));
+    if let Some(uid) = project.settings.source_calendar_uid {
+        out.push_str(&format!("<CalendarUID>{uid}</CalendarUID>\n"));
+        out.push_str("<Calendars>\n<Calendar>\n");
+        out.push_str(&format!("<UID>{uid}</UID>\n"));
+        let name = project
+            .settings
+            .source_calendar_name
+            .as_deref()
+            .unwrap_or("Standard");
+        out.push_str(&format!("<Name>{}</Name>\n", escape_xml(name)));
+        out.push_str("<IsBaseCalendar>1</IsBaseCalendar>\n");
+        out.push_str("<BaseCalendarUID>-1</BaseCalendarUID>\n");
+        out.push_str("<WeekDays>\n");
+        for (day_type, weekday) in [
+            (1, Weekday::Sunday),
+            (2, Weekday::Monday),
+            (3, Weekday::Tuesday),
+            (4, Weekday::Wednesday),
+            (5, Weekday::Thursday),
+            (6, Weekday::Friday),
+            (7, Weekday::Saturday),
+        ] {
+            let working = if project.settings.working_days.contains(&weekday) {
+                1
+            } else {
+                0
+            };
+            out.push_str(&format!(
+                "<WeekDay><DayType>{day_type}</DayType><DayWorking>{working}</DayWorking></WeekDay>\n"
+            ));
+        }
+        out.push_str("</WeekDays>\n</Calendar>\n</Calendars>\n");
     }
 
     // UID assignment mirrors the importer: 1-based index per collection.
@@ -85,7 +162,11 @@ pub fn export_ms_project_xml(
         out.push_str(&format!("<OutlineLevel>{}</OutlineLevel>\n", task.outline_level.max(1)));
         out.push_str(&format!("<Start>{}</Start>\n", ms_date(task.start_date)));
         out.push_str(&format!("<Finish>{}</Finish>\n", ms_date(task.end_date)));
-        out.push_str(&format!("<Duration>{}</Duration>\n", ms_duration(task.duration_days)));
+        let duration = match task.duration_working_minutes {
+            Some(minutes) => ms_duration_minutes(minutes),
+            None => ms_duration_days(task.duration_days, hours_per_day),
+        };
+        out.push_str(&format!("<Duration>{duration}</Duration>\n"));
         out.push_str(&format!(
             "<PercentComplete>{}</PercentComplete>\n",
             task.percent_complete
@@ -106,8 +187,12 @@ pub fn export_ms_project_xml(
                 "<Type>{}</Type>\n",
                 dependency_type_code(dep.dependency_type)
             ));
-            // The importer divides LinkLag by 4800 to recover lag_days.
-            out.push_str(&format!("<LinkLag>{}</LinkLag>\n", dep.lag_days.saturating_mul(4800)));
+            // #3726 — exact ticks win; whole-day values convert with the
+            // project calendar (4800 only when HoursPerDay is 8).
+            out.push_str(&format!(
+                "<LinkLag>{}</LinkLag>\n",
+                link_lag_ticks(dep, hours_per_day)
+            ));
             out.push_str("</PredecessorLink>\n");
         }
         out.push_str("</Task>\n");
@@ -155,10 +240,7 @@ pub fn export_ms_project_xml(
             resource_uid.get(&assignment.resource_id).copied().unwrap_or(0)
         ));
         out.push_str(&format!("<Units>{}</Units>\n", assignment.units));
-        out.push_str(&format!(
-            "<Work>PT{}H</Work>\n",
-            assignment.work_hours
-        ));
+        out.push_str(&format!("<Work>{}</Work>\n", ms_hours(assignment.work_hours)));
         out.push_str(&format!("<Start>{}</Start>\n", ms_date(assignment.start_date)));
         out.push_str(&format!("<Finish>{}</Finish>\n", ms_date(assignment.end_date)));
         out.push_str(&format!("<Cost>{}</Cost>\n", assignment.cost));

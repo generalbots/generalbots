@@ -1,5 +1,8 @@
 use super::*;
 
+use super::import_xml_fidelity::FidelityReport;
+use super::ms_project_calendar::CalendarSummary;
+
 impl ProjectImportService {
     pub(super) fn import_ms_project_xml<R: Read>(
         &self,
@@ -32,6 +35,37 @@ impl ProjectImportService {
             import_duration_ms: 0,
         };
 
+        let mut fidelity = FidelityReport::default();
+        fidelity.scan_unsupported_tags(&xml_content);
+
+        let resource_calendar_uids = ms_project
+            .resources
+            .as_ref()
+            .map(|resources| {
+                resources
+                    .resource
+                    .iter()
+                    .filter_map(|resource| resource.calendar_uid)
+                    .filter(|uid| *uid > 0)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let declared_hours = ms_project.hours_per_day.or_else(|| {
+            ms_project
+                .minutes_per_day
+                .filter(|minutes| *minutes > 0)
+                .map(|minutes| minutes as f32 / 60.0)
+        });
+        let calendar = CalendarSummary::from_project(
+            declared_hours,
+            ms_project.calendar_uid,
+            ms_project.calendars.as_ref(),
+            &resource_calendar_uids,
+        );
+        fidelity.apply_calendar(&calendar);
+        let hours_per_day = calendar.hours_per_day;
+        let day_minutes = f64::from(hours_per_day.max(0.1)) * 60.0;
+
         let project_name = ms_project
             .title
             .or(ms_project.name)
@@ -42,6 +76,13 @@ impl ProjectImportService {
             .as_ref()
             .and_then(|s| parse_ms_date(s))
             .unwrap_or_else(|| Utc::now().date_naive());
+        if let Some(minutes) = ms_project
+            .start_date
+            .as_ref()
+            .and_then(|s| minutes_since_midnight(s))
+        {
+            fidelity.note_project_start(minutes);
+        }
 
         let end_date = ms_project
             .finish_date
@@ -59,7 +100,15 @@ impl ProjectImportService {
             owner_id: options.owner_id,
             created_at: Utc::now(),
             updated_at: Utc::now(),
-            settings: ProjectSettings::default(),
+            // #3726 — the project calendar is the only calendar the model can
+            // hold: keep its working week, hours per day and identity.
+            settings: ProjectSettings {
+                working_days: calendar.working_days.clone(),
+                hours_per_day,
+                source_calendar_uid: calendar.uid,
+                source_calendar_name: calendar.name.clone(),
+                ..ProjectSettings::default()
+            },
         };
 
         let mut tasks = Vec::new();
@@ -86,14 +135,56 @@ impl ProjectImportService {
                     .as_ref()
                     .and_then(|s| parse_ms_date(s))
                     .unwrap_or(start_date);
+                if ms_task
+                    .start
+                    .as_ref()
+                    .and_then(|s| minutes_since_midnight(s))
+                    .map(|minutes| minutes != 0)
+                    .unwrap_or(false)
+                {
+                    fidelity.note_task_time();
+                }
+
+                let is_milestone = ms_task.milestone.unwrap_or(false);
+                let duration_minutes = parse_ms_duration_minutes(
+                    ms_task.duration.as_deref(),
+                    hours_per_day,
+                );
+                let (duration_days, duration_working_minutes) = match duration_minutes {
+                    Some(minutes) => {
+                        fidelity.note_duration(minutes, hours_per_day);
+                        let days = if minutes <= 0.0 {
+                            0
+                        } else {
+                            ((minutes / day_minutes).ceil() as u32).max(1)
+                        };
+                        (days, Some(minutes.round().clamp(0.0, u32::MAX as f64) as u32))
+                    }
+                    None => {
+                        if ms_task.duration.is_some() {
+                            fidelity.note_unparsed_duration();
+                        }
+                        (if is_milestone { 0 } else { 1 }, None)
+                    }
+                };
 
                 let task_end = ms_task
                     .finish
                     .as_ref()
                     .and_then(|s| parse_ms_date(s))
+                    .or_else(|| {
+                        Some(task_start + chrono::Duration::days(i64::from(duration_days)))
+                    })
                     .unwrap_or(task_start);
-
-                let duration_days = parse_ms_duration(&ms_task.duration).unwrap_or(1);
+                if ms_task
+                    .finish
+                    .as_ref()
+                    .and_then(|s| minutes_since_midnight(s))
+                    .map(|minutes| minutes != 0)
+                    .unwrap_or(false)
+                {
+                    fidelity.note_task_time();
+                }
 
                 let priority = match ms_task.priority.unwrap_or(500) {
                     0..=200 => TaskPriority::Low,
@@ -102,7 +193,7 @@ impl ProjectImportService {
                     _ => TaskPriority::Critical,
                 };
 
-                let task_type = if ms_task.milestone.unwrap_or(false) {
+                let task_type = if is_milestone {
                     TaskType::Milestone
                 } else if ms_task.summary.unwrap_or(false) {
                     TaskType::Summary
@@ -114,12 +205,13 @@ impl ProjectImportService {
                     id: task_id,
                     project_id: project.id,
                     parent_id: None,
-                    name: ms_task.name.clone().unwrap_or_else(String::new),
+                    name: ms_task.name.clone().unwrap_or_default(),
                     description: None,
                     task_type,
                     start_date: task_start,
                     end_date: task_end,
                     duration_days,
+                    duration_working_minutes,
                     percent_complete: ms_task.percent_complete.unwrap_or(0) as u8,
                     status: if ms_task.percent_complete.unwrap_or(0) >= 100 {
                         TaskStatus::Completed
@@ -135,9 +227,9 @@ impl ProjectImportService {
                     actual_hours: None,
                     cost: ms_task.cost,
                     notes: ms_task.notes.clone(),
-                    wbs: ms_task.wbs.clone().unwrap_or_else(String::new),
+                    wbs: ms_task.wbs.clone().unwrap_or_default(),
                     outline_level: ms_task.outline_level.unwrap_or(1) as u32,
-                    is_milestone: ms_task.milestone.unwrap_or(false),
+                    is_milestone,
                     is_summary: ms_task.summary.unwrap_or(false),
                     is_critical: ms_task.critical.unwrap_or(false),
                     created_at: Utc::now(),
@@ -163,13 +255,25 @@ impl ProjectImportService {
                                     _ => DependencyType::FinishToStart,
                                 };
 
-                                let lag_days = pred_link.link_lag.unwrap_or(0) / 4800;
+                                // #3726 — LinkLag is working-time tenths of a
+                                // minute; one working day comes from the
+                                // project calendar, never a hard-coded 4800.
+                                let lag_days = pred_link
+                                    .link_lag
+                                    .map(|ticks| {
+                                        let days =
+                                            f64::from(ticks) / (f64::from(hours_per_day.max(0.1)) * 600.0);
+                                        fidelity.note_lag(days);
+                                        days.trunc() as i32
+                                    })
+                                    .unwrap_or(0);
 
                                 if let Some(task) = tasks.iter_mut().find(|t| t.id == *task_id) {
                                     task.dependencies.push(TaskDependency {
                                         predecessor_id: *pred_id,
                                         dependency_type: dep_type,
                                         lag_days,
+                                        lag_working_ticks: pred_link.link_lag,
                                     });
                                     stats.dependencies_imported += 1;
                                 }
@@ -229,7 +333,7 @@ impl ProjectImportService {
                             .map_users
                             .get(ms_resource.name.as_ref().unwrap_or(&String::new()))
                             .copied(),
-                        name: ms_resource.name.clone().unwrap_or_else(String::new),
+                        name: ms_resource.name.clone().unwrap_or_default(),
                         resource_type,
                         email: ms_resource.email_address.clone(),
                         max_units: ms_resource.max_units.unwrap_or(1.0) as f32,
@@ -314,6 +418,7 @@ impl ProjectImportService {
         }
 
         self.resolve_task_hierarchy(&mut tasks);
+        warnings.extend(fidelity.warnings());
 
         Ok(ImportResult {
             project,
