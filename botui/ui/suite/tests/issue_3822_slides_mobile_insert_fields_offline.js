@@ -220,6 +220,54 @@ const actionsAt = html.indexOf("12_insert_actions.js");
 check(moduleAt > -1 && actionsAt > moduleAt, "the fields module loads before the actions");
 check(html.indexOf("11b_insert_fields.js") > html.indexOf("11_insert_dialog.js"),
   "the fields module extends the dialog after it is defined");
+
+// The insert lane is plain <script> tags: the order in slides.html is the
+// contract. A later lane that renumbers or reorders a module must keep the
+// six insert files in this sequence or the fields silently stop attaching.
+const INSERT_LANE = [
+  "slides/modules/10_insert_catalog.js",
+  "slides/modules/11_insert_dialog.js",
+  "slides/modules/11a_insert_reuse.js",
+  "slides/modules/11b_insert_fields.js",
+  "slides/modules/12_insert_actions.js",
+  "slides/modules/13_insert_place.js",
+];
+function loadedModules(source) {
+  const found = [];
+  const re = /<script[^>]+src="\/suite\/(slides\/modules\/[^"?#]+)/g;
+  let match;
+  while ((match = re.exec(source)) !== null) found.push(match[1]);
+  return found;
+}
+const loaded = loadedModules(html);
+const laneAt = (rel) => loaded.indexOf(rel);
+INSERT_LANE.forEach((rel, at) => {
+  const occurrences = loaded.filter((entry) => entry === rel).length;
+  check(occurrences === 1, rel + " loads exactly once", "occurrences: " + occurrences);
+  if (at > 0) {
+    check(laneAt(rel) > laneAt(INSERT_LANE[at - 1]),
+      rel + " loads after " + INSERT_LANE[at - 1]);
+  }
+});
+const laneStart = laneAt(INSERT_LANE[0]);
+const laneEnd = laneAt("slides/modules/12_insert_actions.js");
+const between = laneStart < 0 || laneEnd < 0 ? [] : loaded.slice(laneStart, laneEnd + 1);
+check(between.join("|") === INSERT_LANE.slice(0, 5).join("|"),
+  "nothing else loads between the dialog and its actions",
+  "loaded: " + between.join(", "));
+
+// The harness re-declares the same list; if it drifts from slides.html the
+// runtime checks below would exercise a module set the browser never loads.
+const harnessSrc = read("tests/webtest-slides-insert/00_harness.js");
+const relsAt = /var MODULE_RELS = \[([\s\S]*?)\];/.exec(harnessSrc);
+const harnessRels = relsAt ? (relsAt[1].match(/"[^"]+"/g) || []).map((q) => q.slice(1, -1)) : [];
+check(harnessRels.join("|") === INSERT_LANE.join("|"),
+  "the test harness loads the insert lane in the shipped order",
+  "harness: " + harnessRels.join(", "));
+INSERT_LANE.forEach((rel) => {
+  check(read(rel).indexOf('"use strict";') === 0, rel + " starts with use strict");
+});
+
 ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"].forEach((locale) => {
   const catalog = fs.readFileSync(
     path.join(h.REPO_DIR, "botlib", "locales", locale, "slides-insert.ftl"), "utf8");
