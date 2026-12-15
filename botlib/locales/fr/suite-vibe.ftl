@@ -138,6 +138,15 @@ vibe-run-telemetry = télémétrie d'exécution
 # -----------------------------------------------------------------------------
 vibe-db-env-production = production
 vibe-db-env-dev = développement (jumeau _dev)
+vibe-db-export-all = Exporter CSV
+vibe-db-export-page = Exporter la page actuelle
+vibe-db-query-heading = Résultat de la requête
+vibe-db-query-empty = La requête n’a renvoyé aucune ligne.
+vibe-db-query-error = Erreur de requête : { $detail }
+vibe-db-query-failed = échec
+vibe-db-affected-rows = { $count } lignes affectées
+vibe-db-saved-cell = enregistré { $col } = { $value }
+vibe-db-export-failed = Échec de l’export : { $detail }
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Actions du projet

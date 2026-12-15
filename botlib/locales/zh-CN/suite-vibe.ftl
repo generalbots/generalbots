@@ -138,6 +138,15 @@ vibe-run-telemetry = 运行遥测
 # -----------------------------------------------------------------------------
 vibe-db-env-production = 生产
 vibe-db-env-dev = 开发（_dev 副本）
+vibe-db-export-all = 导出 CSV
+vibe-db-export-page = 导出当前页
+vibe-db-query-heading = 查询结果
+vibe-db-query-empty = 查询未返回任何行。
+vibe-db-query-error = 查询错误：{ $detail }
+vibe-db-query-failed = 失败
+vibe-db-affected-rows = 影响了 { $count } 行
+vibe-db-saved-cell = 已保存 { $col } = { $value }
+vibe-db-export-failed = 导出失败：{ $detail }
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 项目操作

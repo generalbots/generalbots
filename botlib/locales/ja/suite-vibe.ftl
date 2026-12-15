@@ -138,6 +138,15 @@ vibe-run-telemetry = 実行テレメトリ
 # -----------------------------------------------------------------------------
 vibe-db-env-production = 本番
 vibe-db-env-dev = 開発（_dev の双子）
+vibe-db-export-all = CSV をエクスポート
+vibe-db-export-page = 現在のページをエクスポート
+vibe-db-query-heading = クエリ結果
+vibe-db-query-empty = クエリは行を返しませんでした。
+vibe-db-query-error = クエリ エラー: { $detail }
+vibe-db-query-failed = 失敗
+vibe-db-affected-rows = { $count } 行が影響を受けました
+vibe-db-saved-cell = 保存しました { $col } = { $value }
+vibe-db-export-failed = エクスポートに失敗しました: { $detail }
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = プロジェクトの操作

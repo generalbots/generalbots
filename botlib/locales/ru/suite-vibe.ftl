@@ -144,6 +144,15 @@ vibe-transfer-search-placeholder = Поиск людей...
 # -----------------------------------------------------------------------------
 vibe-db-env-production = продакшн
 vibe-db-env-dev = разработка (двойник _dev)
+vibe-db-export-all = Экспорт CSV
+vibe-db-export-page = Экспорт текущей страницы
+vibe-db-query-heading = Результат запроса
+vibe-db-query-empty = Запрос не вернул строк.
+vibe-db-query-error = Ошибка запроса: { $detail }
+vibe-db-query-failed = ошибка
+vibe-db-affected-rows = Затронуто строк: { $count }
+vibe-db-saved-cell = сохранено { $col } = { $value }
+vibe-db-export-failed = Ошибка экспорта: { $detail }
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Действия проекта
