@@ -766,6 +766,8 @@ xrm-quote-no-product = Kein Katalogprodukt
 sheet-delete-workbook = Arbeitsmappe löschen
 sheet-delete-confirm = Diese Arbeitsmappe für alle löschen, mit denen sie geteilt wird?
 sheet-delete-done = Arbeitsmappe gelöscht
+sheet-ai-close = Assistent schließen
+sheet-ai-panel = Tabellen-Assistent
 
 # Sheet co-editing version cursor (#3208)
 sheet-conflict-title = Diese Zelle wurde während Ihrer Bearbeitung geändert

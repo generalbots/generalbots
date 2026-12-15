@@ -766,6 +766,8 @@ xrm-quote-no-product = カタログ製品なし
 sheet-delete-workbook = ブックを削除
 sheet-delete-confirm = 共有している全員からこのブックを削除しますか？
 sheet-delete-done = ブックを削除しました
+sheet-ai-close = アシスタントを閉じる
+sheet-ai-panel = シートのアシスタント
 
 # Sheet co-editing version cursor (#3208)
 sheet-conflict-title = 編集中にこのセルが変更されました

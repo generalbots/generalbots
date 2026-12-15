@@ -259,18 +259,24 @@ pub async fn handle_ai_panel(
         .and_then(|v| v.as_str())
         .or_else(|| query.get("prompt").map(String::as_str))
         .unwrap_or("");
+    // #3863 — the panel is a named region with its own dismissal control. The
+    // card styling and launcher-aware position live in 20_ai_panel.css and
+    // 01d_ai_dismiss.js; only the accessible structure is rendered here.
     Html(format!(
-        r##"<div class="ss-panel" id="ai-panel" style="padding:16px;background:#1e1b4b;border:1px solid #4338ca;border-radius:8px;">
-<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-<span style="font-size:24px;">✨</span>
-<h3 style="margin:0;color:#c7d2fe;font-size:16px;">{assistant}</h3>
+        r##"<div class="ss-panel sheet-ai-panel" id="ai-panel" role="region" aria-label="{region}" data-i18n-aria-label="sheet-ai-panel" data-sheet-ai-panel="1">
+<div class="sheet-ai-header">
+<span class="sheet-ai-mark" aria-hidden="true">✨</span>
+<h3 class="sheet-ai-title" id="ai-panel-title">{assistant}</h3>
+<button type="button" class="sheet-ai-close" data-sheet-ai-close="1" aria-label="{close}" title="{close}" data-i18n-aria-label="sheet-ai-close" data-i18n-title="sheet-ai-close"><span aria-hidden="true">×</span></button>
 </div>
-<form hx-post="/api/sheet/ai" hx-vals='{{"id":"{id}"}}' hx-swap="none" style="display:flex;flex-direction:column;gap:8px;">
-<textarea name="command" placeholder="{placeholder}" rows="3" required style="padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid #4338ca;border-radius:4px;color:var(--sheet-fg, #f8fafc);font-family:inherit;resize:vertical;">{prompt}</textarea>
-<button type="submit" style="background:#6366f1;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{submit}</button>
+<form hx-post="/api/sheet/ai" hx-vals='{{"id":"{id}"}}' hx-swap="none">
+<textarea class="sheet-ai-prompt" name="command" placeholder="{placeholder}" rows="3" required>{prompt}</textarea>
+<button type="submit" class="sheet-ai-submit">{submit}</button>
 </form>
-<div id="ai-response" style="margin-top:12px;padding:8px;background:var(--sheet-bg, #0f172a);border-radius:4px;min-height:60px;color:#cbd5e1;font-size:13px;"></div>
+<div id="ai-response" class="sheet-ai-response" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>"##,
+        region = t(lang, "modal.ai_region"),
+        close = t(lang, "modal.ai_close"),
         assistant = t(lang, "modal.ai_assistant"),
         placeholder = t(lang, "modal.ai_placeholder"),
         submit = t(lang, "modal.ai_submit"),

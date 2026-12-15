@@ -766,6 +766,8 @@ xrm-quote-no-product = Aucun produit du catalogue
 sheet-delete-workbook = Supprimer le classeur
 sheet-delete-confirm = Supprimer ce classeur pour tous ceux avec qui il est partagé ?
 sheet-delete-done = Classeur supprimé
+sheet-ai-close = Fermer l’assistant
+sheet-ai-panel = Assistant de la feuille
 
 # Sheet co-editing version cursor (#3208)
 sheet-conflict-title = Cette cellule a changé pendant votre modification

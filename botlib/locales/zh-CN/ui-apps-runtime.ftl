@@ -766,6 +766,8 @@ xrm-quote-no-product = 无目录产品
 sheet-delete-workbook = 删除工作簿
 sheet-delete-confirm = 为所有共享对象删除此工作簿？
 sheet-delete-done = 工作簿已删除
+sheet-ai-close = 关闭助手
+sheet-ai-panel = 表格助手
 
 # Sheet co-editing version cursor (#3208)
 sheet-conflict-title = 编辑期间此单元格已更改
