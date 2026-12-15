@@ -166,6 +166,7 @@
     }
 
     function evaluate(snapshot) {
+        state.displayedSnapshot = snapshot;
         var metrics = snapshot.metrics || [];
         state.threshold = snapshot.freshness_threshold_seconds || state.threshold;
         var byId = {};
@@ -267,6 +268,7 @@
                     throw new Error("telemetry disconnected");
                 }
                 state.lastOk = snapshot.generated_at;
+                if (live && live.isPaused()) state.compare && state.compare.offer(snapshot);
                 if (live) live.offer(snapshot);
                 else evaluate(snapshot);
                 var core = state.root ? state.root.querySelector("[data-telemetry-core-status]") : null;
@@ -280,6 +282,7 @@
                 // latest queued state (this warning or a newer snapshot) is the
                 // one applied, so the critical warning is never hidden forever.
                 if (live && live.isPaused()) {
+                    if (state.compare) state.compare.markUnavailable();
                     live.offer(offlinePayload());
                     return;
                 }
@@ -312,15 +315,29 @@
         live.destroy();
         live = null;
     }
+    state.compare = window.GBTelemetryCompare ? window.GBTelemetryCompare.create({
+        root: root,
+        t: t,
+        formatSample: formatSample,
+        formatTime: formatTime
+    }) : null;
     if (window.GBLiveUpdates) {
         live = window.GBLiveUpdates.create({
             root: root,
             pause: "#monitoring-pause-updates",
             pending: "#monitoring-pending",
             onApply: applyPayload,
-            onPause: function () { setRootState("paused"); },
-            onResume: function () { poll(); }
+            onPause: function () {
+                if (state.compare) state.compare.captureBaseline(state.displayedSnapshot);
+                setRootState("paused");
+            },
+            onResume: function () {
+                if (state.compare) state.compare.clear();
+                poll();
+            }
         });
+    } else if (state.compare) {
+        state.compare.clear();
     }
     setRootState("unknown");
     bindRetry();
