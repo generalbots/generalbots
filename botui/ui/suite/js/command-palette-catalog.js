@@ -19,7 +19,7 @@
   function sessionScope() {
     var auth = window.__GB_SESSION__ || {};
     return JSON.stringify([
-      auth.user_id, auth.bot_id, auth.organization_id, auth.role,
+      auth.user_id, auth.session_id, auth.bot_id, auth.bot_name, auth.organization_id, auth.role,
       auth.is_authenticated === true
     ]);
   }
@@ -55,7 +55,12 @@
 
   function canOffer(appId, command) {
     var WM = window.__GBWindowManager || {};
-    if (WM.appAccessReason && WM.appAccessReason(appId)) return false;
+    var canonical = WM.APP_ALIASES && WM.APP_ALIASES[appId] || appId;
+    if (WM.appAccessReason && WM.appAccessReason(canonical)) return false;
+    var catalogEntry = (cache || []).find(function (entry) { return entry.id === canonical; });
+    var registryEntry = (window.APPS_REGISTRY || []).find(function (entry) { return entry.id === canonical; });
+    if ((catalogEntry && (catalogEntry.enabled === false || catalogEntry.compiled === false)) ||
+        (registryEntry && (registryEntry.enabled === false || registryEntry.compiled === false))) return false;
     return !command || !command.admin_only || !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
   }
 
