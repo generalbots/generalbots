@@ -234,9 +234,39 @@
     return !!a && !!b && a.key === b.key && a.start === b.start && a.end === b.end && a.value === b.value;
   }
 
-  function applyLocal(change) {
-    var grid = gridOf(activeInstance());
-    if (!grid || !grid.cells || typeof grid.cells.set !== "function") return;
+  // #3893 — a Replace All reply can arrive after the author switched to another
+  // workbook. Capture the owner before the first request and apply the reply to
+  // that owner's grid, never to whatever happens to be active when it resolves.
+  function captureOwner() {
+    var instance = activeInstance();
+    if (!instance) return null;
+    return {
+      instance: instance,
+      windowId: instance.windowId || null,
+      sheetId: (instance.loadedSheet && instance.loadedSheet.id) || instance.sheetId || null,
+      worksheetIndex: typeof instance.worksheetIndex === "number" ? instance.worksheetIndex : 0,
+      grid: gridOf(instance),
+    };
+  }
+
+  // The captured window must still be the same workbook and worksheet, and its
+  // cell cache must not have been swapped, before a late reply may touch it.
+  function ownerLive(owner) {
+    if (!owner || !owner.instance || !owner.grid) return false;
+    var reg = window.__SHEET_INSTANCES__ || {};
+    if (owner.windowId && reg[owner.windowId] && reg[owner.windowId] !== owner.instance) return false;
+    if (owner.instance.body && owner.instance.body.isConnected === false) return false;
+    if (owner.instance.grid && owner.instance.grid !== owner.grid) return false;
+    var sheetId = (owner.instance.loadedSheet && owner.instance.loadedSheet.id) || owner.instance.sheetId || null;
+    if (owner.sheetId && sheetId && String(owner.sheetId) !== String(sheetId)) return false;
+    var index = typeof owner.instance.worksheetIndex === "number" ? owner.instance.worksheetIndex : 0;
+    return index === owner.worksheetIndex;
+  }
+
+  function applyLocal(change, owner) {
+    if (!ownerLive(owner)) return false;
+    var grid = owner.grid;
+    if (!grid.cells || typeof grid.cells.set !== "function") return false;
     var cell = grid.cells.get(change.key) || {};
     cell.value = change.after;
     delete cell.v;
@@ -244,16 +274,20 @@
     grid.cells.set(change.key, cell);
     grid.lastRenderedRange = null;
     if (typeof grid.requestRange === "function") grid.requestRange();
+    return true;
   }
 
-  function writeChange(change) {
+  function writeChange(change, owner) {
+    var bound = owner || captureOwner();
     var api = window.SheetAPI || (window.SheetCore && window.SheetCore.api && window.SheetCore.api());
-    if (!api || typeof api.updateCell !== "function") {
+    if (!api || typeof api.updateCell !== "function" || !bound) {
       return Promise.reject(new Error(t("status-error", "Error")));
     }
-    return Promise.resolve(api.updateCell(change.ref, change.after, activeInstance())).then(function (result) {
+    return Promise.resolve(api.updateCell(change.ref, change.after, bound.instance)).then(function (result) {
       if (result && result.success === false) throw new Error(result.error || t("status-error", "Error"));
-      applyLocal(change);
+      // A reply whose owner window/worksheet is gone is discarded: the server
+      // write stays with the captured workbook and no other cache is touched.
+      applyLocal(change, bound);
       return result;
     });
   }
@@ -269,7 +303,8 @@
       report(t("docs-find-no-preview", "No matches to preview"));
       return Promise.resolve(false);
     }
-    var matches = collect(activeInstance());
+    var owner = captureOwner();
+    var matches = collect(owner ? owner.instance : activeInstance());
     var current = null;
     matches.forEach(function (candidate) {
       if (!current && sameMatch(target, candidate)) current = candidate;
@@ -289,19 +324,24 @@
       before: current.value,
       after: current.value.slice(0, current.start) + replacement + current.value.slice(current.end),
     };
-    return writeChange(change).then(function () {
-      scan();
-      report(t("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
+    return writeChange(change, owner).then(function () {
+      if (owner && activeInstance() === owner.instance && ownerLive(owner)) {
+        scan();
+        report(t("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
+      }
       return true;
     }, function (error) {
-      report(error && error.message ? error.message : t("status-error", "Error"));
+      if (!owner || activeInstance() === owner.instance) {
+        report(error && error.message ? error.message : t("status-error", "Error"));
+      }
       return false;
     });
   }
 
   // Explicit action: separate control, confirmed when more than one cell changes.
   function replaceAll() {
-    var matches = collect(activeInstance());
+    var owner = captureOwner();
+    var matches = collect(owner ? owner.instance : activeInstance());
     state.matches = matches;
     state.index = -1;
     state.currentMatch = null;
@@ -337,14 +377,25 @@
     if (undo && typeof undo.beforeBulk === "function") {
       undo.beforeBulk(t("docs-find-replace-all", "Replace all"), changes.map(function (change) { return change.key; }));
     }
-    return Promise.all(changes.map(writeChange)).then(function () {
-      if (undo && typeof undo.recordBulk === "function") undo.recordBulk();
-      scan();
-      report(t("docs-find-replaced", "Replaced {$n} occurrences", { n: matches.length }));
+    return Promise.all(changes.map(function (change) { return writeChange(change, owner); })).then(function () {
+      var stillOwner = !!owner && activeInstance() === owner.instance && ownerLive(owner);
+      if (undo && typeof undo.recordBulk === "function") {
+        // The undo snapshot reads the currently active grid: only record while
+        // the captured owner is still active, otherwise drop the bulk entry
+        // instead of capturing the other workbook.
+        if (stillOwner) undo.recordBulk();
+        else if (typeof undo.cancelBulk === "function") undo.cancelBulk();
+      }
+      if (stillOwner) {
+        scan();
+        report(t("docs-find-replaced", "Replaced {$n} occurrences", { n: matches.length }));
+      }
       return true;
     }, function (error) {
       if (undo && typeof undo.cancelBulk === "function") undo.cancelBulk();
-      report(error && error.message ? error.message : t("status-error", "Error"));
+      if (!owner || activeInstance() === owner.instance) {
+        report(error && error.message ? error.message : t("status-error", "Error"));
+      }
       return false;
     });
   }
