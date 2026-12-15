@@ -83,6 +83,7 @@ ownership transfer). A **public link** is read-only by design:
 | A **viewer** link returns document metadata with an empty `content` field — the editable HTML source never leaves the server. `commenter`, `editor` and `owner` links still receive it, and an unrecognised role fails closed | `role_allows_source` / `body_for_link` in `botserver/crates/botdocs/src/shared_link.rs` |
 | Token shape and expiry are re-checked at the body boundary, so a malformed token or an expired link yields no source bytes; expired, revoked and unknown links still answer `404` | `body_for_link` in `botserver/crates/botdocs/src/shared_link.rs` |
 | The link cannot write: every mutating Docs route requires a signed-in `DocUser`, and the token route is declared a capability (read methods only) | `botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs` |
+| Docs can set an optional expiry date before minting; role, expiry, help text and **Create link** live in a fixed footer below the scrollable body, so the action stays visible and clickable from desktop down to a 390px phone | `botui/ui/suite/docs/modules/15_readonly.js` |
 | The Share button shows a dot while a read-only link is active | `botui/ui/suite/docs/modules/15_readonly.js` |
 
 Links can be revoked in the same dialog; expired, revoked and unknown tokens all
