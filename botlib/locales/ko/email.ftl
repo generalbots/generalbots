@@ -106,6 +106,15 @@ mail-autoreply-error-end-before-start = 종료 날짜는 시작 날짜 이후로
 mail-autoreply-error-body = 받는 사람에게 전달될 답장을 작성하세요.
 
 # semantic i18n key (#2542)
+mail-autoreply-saving = 저장 중…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = 자동 응답 설정이 저장되었습니다.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = 자동 응답을 저장하지 못했습니다. 다시 시도하세요.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 조직 내 사용자에게만 보내기
 
 # semantic i18n key (#2542)
@@ -222,10 +231,19 @@ mail-signatures-empty-action = 서명 만들기
 mail-rules-empty-title = 아직 규칙이 없습니다
 mail-rules-empty-desc = 규칙은 수신 메일을 자동으로 분류, 별표, 삭제합니다. 예를 들어 특정 발신자의 모든 메일입니다.
 mail-rules-empty-action = 규칙 만들기
+mail-rules-error-title = 규칙을 불러오지 못했습니다
+mail-rules-error-desc = 규칙 목록을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.
 mail-rule-updating = 업데이트 중…
 mail-rule-enabled = 규칙을 사용 설정했습니다
 mail-rule-disabled = 규칙을 사용 중지했습니다
 mail-rule-update-failed = 규칙을 업데이트하지 못했습니다. 다시 시도하세요.
+
+mail-rule-name-required = 규칙 이름을 입력하세요.
+mail-rule-sender-required = 보낸 사람 주소의 일부를 입력하세요(예: @company.com).
+mail-rule-scope-hint = 새로 들어오는 메일만 확인합니다. 받은편지함에 이미 있는 메시지는 변경되지 않습니다.
+mail-rule-effect = 일치하는 새 메일은 다음으로 처리됩니다: { $action }.
+mail-rule-created = 규칙 “{ $name }” 생성됨
+mail-rule-create-failed = 규칙을 만들지 못했습니다. 다시 시도하세요.
 
 mail-recipient-suggestions = Recipient suggestions
 

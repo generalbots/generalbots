@@ -106,6 +106,15 @@ mail-autoreply-error-end-before-start = Choisissez une date de fin postérieure 
 mail-autoreply-error-body = Rédigez la réponse que les personnes recevront.
 
 # semantic i18n key (#2542)
+mail-autoreply-saving = Enregistrement…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = Paramètres de réponse automatique enregistrés.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = Impossible d’enregistrer la réponse automatique. Réessayez.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = Envoyer uniquement aux personnes de mon organisation
 
 # semantic i18n key (#2542)
@@ -222,10 +231,19 @@ mail-signatures-empty-action = Créer une signature
 mail-rules-empty-title = Aucune règle pour le moment
 mail-rules-empty-desc = Une règle classe, marque ou supprime automatiquement le courrier entrant, par exemple tout un expéditeur.
 mail-rules-empty-action = Créer une règle
+mail-rules-error-title = Impossible de charger vos règles
+mail-rules-error-desc = La liste des règles n'a pas pu être chargée. Vérifiez votre connexion et réessayez.
 mail-rule-updating = Mise à jour…
 mail-rule-enabled = Règle activée
 mail-rule-disabled = Règle désactivée
 mail-rule-update-failed = Impossible de mettre à jour la règle. Réessayez.
+
+mail-rule-name-required = Donnez un nom à la règle.
+mail-rule-sender-required = Indiquez une partie de l’adresse de l’expéditeur, par exemple @entreprise.com.
+mail-rule-scope-hint = Seuls les nouveaux messages entrants sont vérifiés. Les messages déjà présents dans votre boîte ne sont pas modifiés.
+mail-rule-effect = Les nouveaux messages correspondants seront définis sur : { $action }.
+mail-rule-created = Règle « { $name } » créée
+mail-rule-create-failed = Impossible de créer la règle. Réessayez.
 
 mail-recipient-suggestions = Recipient suggestions
 

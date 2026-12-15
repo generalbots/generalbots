@@ -1649,6 +1649,10 @@ jobs:
           # #3902 — flipping a saved rule writes that rule's enabled flag once,
           # shows the acknowledged value and rolls back with a reason on failure.
           node botui/ui/suite/tests/issue_3902_mail_rule_toggle_offline.js
+          # #3892 — an empty Rules lookup paints the real empty state with no
+          # switches and a failed lookup offers a localized retry; the sample
+          # "Auto-archive newsletters" and "Label work emails" rows never render.
+          node botui/ui/suite/tests/issue_3892_mail_rules_empty_error_offline.js
           node botui/ui/suite/tests/issue_3554_offline.js
 
       # #3361/#3363/#3383/#3464/#3614 — the app-audit, campaign-template and

@@ -106,6 +106,15 @@ mail-autoreply-error-end-before-start = Choose an end date after the start date.
 mail-autoreply-error-body = Write the reply people will receive.
 
 # semantic i18n key (#2542)
+mail-autoreply-saving = Saving…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = Automatic reply settings saved.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = Could not save the automatic reply. Try again.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = Send only to people in my organization
 
 # semantic i18n key (#2542)
@@ -222,10 +231,19 @@ mail-signatures-empty-action = Create a signature
 mail-rules-empty-title = No rules yet
 mail-rules-empty-desc = A rule files, stars or deletes incoming mail automatically, for example everything from a given sender.
 mail-rules-empty-action = Create a rule
+mail-rules-error-title = Could not load your rules
+mail-rules-error-desc = The rules list could not be loaded. Check your connection and try again.
 mail-rule-updating = Updating…
 mail-rule-enabled = Rule enabled
 mail-rule-disabled = Rule disabled
 mail-rule-update-failed = Could not update the rule. Try again.
+
+mail-rule-name-required = Give the rule a name.
+mail-rule-sender-required = Enter part of the sender address, e.g. @company.com.
+mail-rule-scope-hint = Only new incoming mail is checked. Messages already in your mailbox are not changed.
+mail-rule-effect = Matching new mail will be handled as: { $action }.
+mail-rule-created = Rule “{ $name }” created
+mail-rule-create-failed = Could not create the rule. Try again.
 
 mail-recipient-suggestions = Recipient suggestions
 

@@ -1,5 +1,33 @@
 use super::*;
 
+/// #3890 — the three built-in templates are real draft seeds: each row is a
+/// button carrying its own subject and body, so a click needs no page-global
+/// callback (the old inline handler named a function nothing defined).
+/// Ids are stable because the client and the offline regression name them.
+const BUILTIN_TEMPLATES: [(&str, &str, &str, &str, &str); 3] = [
+    (
+        "welcome",
+        "Welcome Email",
+        "Standard welcome message for new contacts",
+        "Welcome to {{company}}",
+        "<p>Hi {{name}},</p><p>Welcome aboard! Your account is ready, and I am here if you need anything.</p><p>To get started, reply to this message and tell me what you would like to set up first.</p><p>Best regards</p>",
+    ),
+    (
+        "followup",
+        "Follow Up",
+        "General follow-up template",
+        "Following up on our conversation",
+        "<p>Hi {{name}},</p><p>I wanted to follow up on our last conversation and see whether you had any questions.</p><p>If it helps, I can send a short summary or propose the next steps.</p><p>Best regards</p>",
+    ),
+    (
+        "meeting",
+        "Meeting Request",
+        "Request a meeting with scheduling options",
+        "Meeting request",
+        "<p>Hi {{name}},</p><p>Would you be available for a short meeting this week? I would like to align on priorities and next steps.</p><p>Please share two or three times that work for you, and I will send an invitation.</p><p>Best regards</p>",
+    ),
+];
+
 pub async fn list_templates_htmx(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
@@ -24,13 +52,37 @@ pub async fn list_templates_htmx(
     };
 
     if temps.is_empty() {
-        return axum::response::Html(r#"<div class="template-item" onclick="useTemplate('welcome')"><h4>Welcome Email</h4><p>Standard welcome message for new contacts</p></div><div class="template-item" onclick="useTemplate('followup')"><h4>Follow Up</h4><p>General follow-up template</p></div><div class="template-item" onclick="useTemplate('meeting')"><h4>Meeting Request</h4><p>Request a meeting with scheduling options</p></div><p class="text-sm text-gray" style="margin-top: 1rem; text-align: center;">Click a template to use it</p>"#.to_string());
+        let mut html = String::new();
+        use std::fmt::Write;
+        for (id, name, description, subject, body) in BUILTIN_TEMPLATES {
+            // A template row is a button: it is reachable by keyboard, has a
+            // 44px target and carries the payload as data, never as a handler.
+            if let Err(e) = write!(
+                html,
+                r##"<button type="button" class="template-item" data-template-id="{id}" data-template-name="{name}" data-template-subject="{subject}" data-template-body="{body}"><h4>{name}</h4><p class="text-sm text-gray">{description}</p></button>"##,
+                id = id,
+                name = escape_html(name),
+                description = escape_html(description),
+                subject = escape_html(subject),
+                body = escape_html(body),
+            ) {
+                log::warn!("Failed to render built-in mail template row: {e}");
+            }
+        }
+        if let Err(e) = writeln!(html, r#"<p class="text-sm text-gray" style="margin-top: 1rem; text-align: center;">Click a template to use it</p>"#) {
+            log::warn!("Failed to render template hint: {e}");
+        }
+        return axum::response::Html(html);
     }
 
     let mut html = String::new();
     use std::fmt::Write;
     for temp in temps {
-        if let Err(e) = write!(html, r##"<div class="template-item" onclick="useTemplate('{}')"><h4>{}</h4><p class="text-sm text-gray">{}</p></div>"##, temp.id, temp.name, temp.subject_template) {
+        // Saved rows carry the stored subject and body too, so the same
+        // delegated handler fills the composer without another round trip.
+        let name = escape_html(&temp.name);
+        let subject = escape_html(&temp.subject_template);
+        if let Err(e) = write!(html, r##"<button type="button" class="template-item" data-template-id="{id}" data-template-name="{name}" data-template-subject="{subject}" data-template-body="{body}"><h4>{name}</h4><p class="text-sm text-gray">{subject}</p></button>"##, id = temp.id, name = name, subject = subject, body = escape_html(&temp.body_html_template)) {
             log::warn!("Failed to render mail template row: {e}");
         }
     }
@@ -123,7 +175,7 @@ pub async fn list_rules_htmx(
 ) -> impl IntoResponse {
     let user_id = match extract_user_from_session(&headers) {
         Ok(id) => id,
-        Err(_) => return axum::response::Html(r#"<div class="rule-item">Please sign in</div>"#.to_string()),
+        Err(_) => return axum::response::Html(r#"<div class="rule-item">Please sign in</div>"#.to_string()).into_response(),
     };
 
     let pool = state.pool.clone();
@@ -135,13 +187,32 @@ pub async fn list_rules_htmx(
             .map_err(|e| format!("Failed to load rules: {}", e))
     }).await;
 
+    // #3892 — an empty lookup is a real, successful empty list: return no rows
+    // so the list host paints its localized "No rules yet" state. A failed
+    // query is a 5xx so the shared list renderer paints its localized error
+    // and retry action. Neither branch may invent sample rules.
     let rules = match rules_result {
         Ok(Ok(list)) => list,
-        _ => Vec::new(),
+        Ok(Err(error)) => {
+            log::error!("Failed to load mail rules: {error}");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::response::Html(String::new()),
+            )
+                .into_response();
+        }
+        Err(error) => {
+            log::error!("Failed to load mail rules task: {error}");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::response::Html(String::new()),
+            )
+                .into_response();
+        }
     };
 
     if rules.is_empty() {
-        return axum::response::Html(r#"<div class="rule-item"><div class="rule-header"><span class="rule-name">Auto-archive newsletters</span><label class="toggle-label"><input type="checkbox" checked><span class="toggle-switch"></span></label></div><p class="text-sm text-gray">From: *@newsletter.* → Archive</p></div><div class="rule-item"><div class="rule-header"><span class="rule-name">Label work emails</span><label class="toggle-label"><input type="checkbox" checked><span class="toggle-switch"></span></label></div><p class="text-sm text-gray">From: *@company.com → Label: Work</p></div>"#.to_string());
+        return axum::response::Html(String::new()).into_response();
     }
 
     let mut html = String::new();
@@ -167,7 +238,7 @@ pub async fn list_rules_htmx(
         }
     }
 
-    axum::response::Html(html)
+    axum::response::Html(html).into_response()
 }
 
 /// #3902 — persist one rule's enabled flag for the signed-in user. The reply
@@ -262,43 +333,6 @@ pub async fn update_rule_status(
     }
 }
 
-pub async fn create_rule(
-    State(state): State<Arc<AppState>>,
-    headers: axum::http::HeaderMap,
-    axum::Json(payload): axum::Json<serde_json::Value>,
-) -> impl IntoResponse {
-    let user_id = match extract_user_from_session(&headers) {
-        Ok(id) => id,
-        Err(_) => return (StatusCode::UNAUTHORIZED, axum::Json(serde_json::json!({ "success": false, "error": "Unauthorized" }))).into_response(),
-    };
-
-    let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("Unnamed Rule").to_string();
-    let condition = payload.get("condition").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let action = payload.get("action").and_then(|v| v.as_str()).unwrap_or("archive").to_string();
-
-    let pool = state.pool.clone();
-    let insert_result = tokio::task::spawn_blocking(move || {
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-        let bot_id = Uuid::nil();
-        diesel::sql_query("INSERT INTO email_rules (id, user_id, bot_id, name, conditions_json, actions_json, is_active, priority, stop_processing, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())")
-            .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
-            .bind::<diesel::sql_types::Uuid, _>(user_id)
-            .bind::<diesel::sql_types::Uuid, _>(bot_id)
-            .bind::<diesel::sql_types::Varchar, _>(&name)
-            .bind::<diesel::sql_types::Text, _>(&condition)
-            .bind::<diesel::sql_types::Text, _>(&action)
-            .bind::<diesel::sql_types::Bool, _>(true)
-            .bind::<diesel::sql_types::Integer, _>(0)
-            .bind::<diesel::sql_types::Bool, _>(true)
-            .execute(&mut db_conn)
-            .map_err(|e| format!("Failed to insert rule: {}", e))
-    }).await;
-
-    match insert_result {
-        Ok(Ok(_)) => (StatusCode::OK, axum::Json(serde_json::json!({ "success": true }))).into_response(),
-        _ => (StatusCode::INTERNAL_SERVER_ERROR, axum::Json(serde_json::json!({ "success": false, "error": "Database error" }))).into_response(),
-    }
-}
 pub async fn create_template(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,

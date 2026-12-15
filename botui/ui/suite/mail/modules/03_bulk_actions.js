@@ -195,39 +195,15 @@
     });
   }
 
-  function saveRule() {
-    var nameInput = document.getElementById("new-rule-name");
-    var condInput = document.getElementById("new-rule-condition");
-    var actionInput = document.getElementById("new-rule-action");
-    if (!nameInput || !nameInput.value.trim()) return;
-
-    var name = nameInput.value.trim();
-    var condition = condInput ? condInput.value.trim() : "";
-    var action = actionInput ? actionInput.value : "archive";
-
-    fetch("/api/email/rules", {
-      method: "POST",
-      headers: mailAuthHeaders(mailSuiteToken()),
-      body: JSON.stringify({ name: name, condition: condition, action: action })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(res) {
-      if (res && res.success) {
-        if (typeof window.showNotification === "function") {
-          window.showNotification("Rule '" + name + "' created successfully", "success");
-        }
-        document.getElementById("new-rule-modal").close();
-        nameInput.value = "";
-        if (condInput) condInput.value = "";
-        var rulesList = document.getElementById("rules-list");
-        if (rulesList && typeof htmx !== "undefined") {
-          htmx.trigger(rulesList, "load");
-        }
-      }
-    })
-    .catch(function(e) {
-      console.error(e);
-    });
+  // #3891 — the New Rule dialog needs trimming, a required sender check, a
+  // localized reason and one write per attempt. That lives in
+  // modules/03a_rule_form.js so this file stays under the 450-line limit.
+  function saveRule(event) {
+    if (window.GBMailRuleForm && typeof window.GBMailRuleForm.submit === "function") {
+      return window.GBMailRuleForm.submit(event);
+    }
+    if (event && typeof event.preventDefault === "function") event.preventDefault();
+    return false;
   }
 
   // ---- Saved rule switches (#3902) -----------------------------------------

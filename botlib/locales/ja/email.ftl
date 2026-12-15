@@ -106,6 +106,15 @@ mail-autoreply-error-end-before-start = 終了日時は開始日時より後に�
 mail-autoreply-error-body = 受信者に届く返信を入力してください。
 
 # semantic i18n key (#2542)
+mail-autoreply-saving = 保存中…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = 自動返信の設定を保存しました。
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = 自動返信を保存できませんでした。もう一度お試しください。
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 組織内のユーザーにのみ送信する
 
 # semantic i18n key (#2542)
@@ -222,10 +231,19 @@ mail-signatures-empty-action = 署名を作成
 mail-rules-empty-title = まだルールがありません
 mail-rules-empty-desc = ルールは受信メールを自動で整理・スター付け・削除します。たとえば特定の差出人すべてです。
 mail-rules-empty-action = ルールを作成
+mail-rules-error-title = ルールを読み込めませんでした
+mail-rules-error-desc = ルール一覧を読み込めませんでした。接続を確認して、もう一度お試しください。
 mail-rule-updating = 更新中…
 mail-rule-enabled = ルールを有効にしました
 mail-rule-disabled = ルールを無効にしました
 mail-rule-update-failed = ルールを更新できませんでした。もう一度お試しください。
+
+mail-rule-name-required = ルールに名前を付けてください。
+mail-rule-sender-required = 送信者アドレスの一部を入力してください（例: @company.com）。
+mail-rule-scope-hint = 新しく届くメールのみを確認します。受信箱に既にあるメールは変更されません。
+mail-rule-effect = 一致する新着メールは次のように処理されます: { $action }。
+mail-rule-created = ルール「{ $name }」を作成しました
+mail-rule-create-failed = ルールを作成できませんでした。もう一度お試しください。
 
 mail-recipient-suggestions = Recipient suggestions
 

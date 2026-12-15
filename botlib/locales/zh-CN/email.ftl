@@ -106,6 +106,15 @@ mail-autoreply-error-end-before-start = 请选择晚于开始日期的结束日�
 mail-autoreply-error-body = 请填写收件人将收到的回复内容。
 
 # semantic i18n key (#2542)
+mail-autoreply-saving = 正在保存…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = 自动回复设置已保存。
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = 无法保存自动回复。请重试。
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 仅发送给组织内的人员
 
 # semantic i18n key (#2542)
@@ -222,10 +231,19 @@ mail-signatures-empty-action = 创建签名
 mail-rules-empty-title = 还没有规则
 mail-rules-empty-desc = 规则会自动归档、加星或删除来信，例如某个发件人的所有邮件。
 mail-rules-empty-action = 创建规则
+mail-rules-error-title = 无法加载您的规则
+mail-rules-error-desc = 无法加载规则列表。请检查连接并重试。
 mail-rule-updating = 正在更新…
 mail-rule-enabled = 规则已启用
 mail-rule-disabled = 规则已停用
 mail-rule-update-failed = 无法更新规则。请重试。
+
+mail-rule-name-required = 请为规则命名。
+mail-rule-sender-required = 请输入发件人地址的一部分，例如 @company.com。
+mail-rule-scope-hint = 仅检查新收到的邮件。收件箱中已有的邮件不会被更改。
+mail-rule-effect = 匹配的新邮件将被处理为：{ $action }。
+mail-rule-created = 已创建规则“{ $name }”
+mail-rule-create-failed = 无法创建规则。请重试。
 
 mail-recipient-suggestions = Recipient suggestions
 

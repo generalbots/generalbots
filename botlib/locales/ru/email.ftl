@@ -106,6 +106,15 @@ mail-autoreply-error-end-before-start = Выберите дату окончан
 mail-autoreply-error-body = Напишите ответ, который получат люди.
 
 # semantic i18n key (#2542)
+mail-autoreply-saving = Сохранение…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = Настройки автоответа сохранены.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = Не удалось сохранить автоответ. Повторите попытку.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = Отправьте только людям в моей организации.
 
 # semantic i18n key (#2542)
@@ -222,10 +231,19 @@ mail-signatures-empty-action = Создать подпись
 mail-rules-empty-title = Пока никаких правил.
 mail-rules-empty-desc = Файлы правил, звезды или удаляет входящую почту автоматически, например, все от отправителя.
 mail-rules-empty-action = Создать правило
+mail-rules-error-title = Не удалось загрузить ваши правила
+mail-rules-error-desc = Не удалось загрузить список правил. Проверьте подключение и повторите попытку.
 mail-rule-updating = Обновление…
 mail-rule-enabled = Правило включено
 mail-rule-disabled = Правило отключено
 mail-rule-update-failed = Не удалось обновить правило. Повторите попытку.
+
+mail-rule-name-required = Дайте правилу название.
+mail-rule-sender-required = Укажите часть адреса отправителя, например @company.com.
+mail-rule-scope-hint = Проверяются только новые входящие письма. Сообщения, уже находящиеся в ящике, не изменяются.
+mail-rule-effect = Новые подходящие письма будут обработаны так: { $action }.
+mail-rule-created = Правило «{ $name }» создано
+mail-rule-create-failed = Не удалось создать правило. Повторите попытку.
 
 mail-recipient-suggestions = Recipient suggestions
 
