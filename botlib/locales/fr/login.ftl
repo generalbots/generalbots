@@ -19,6 +19,7 @@ login-auth-progress = Connexion en cours, veuillez patienter…
 login-error-failed = Échec de la connexion. Vérifiez vos identifiants.
 login-error-no-token = Connexion réussie, mais aucun jeton de session n'a été renvoyé.
 login-error-network = Erreur réseau : {error}
+login-error-timeout = La demande de connexion a expiré. Réessayez.
 signup-document-title = Créer un compte — General Bots Cloud
 signup-title = Créer un compte
 signup-subtitle = Commencez à gérer votre General Bots Cloud

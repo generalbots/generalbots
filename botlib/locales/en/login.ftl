@@ -19,6 +19,7 @@ login-auth-progress = Signing in, please wait…
 login-error-failed = Login failed. Check your credentials.
 login-error-no-token = Login succeeded but no session token was returned.
 login-error-network = Network error: {error}
+login-error-timeout = The sign-in request timed out. Try again.
 signup-document-title = Create Account — General Bots Cloud
 signup-title = Create Account
 signup-subtitle = Start managing your General Bots Cloud

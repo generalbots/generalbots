@@ -19,6 +19,7 @@ login-auth-progress = サインインしています。お待ちください…
 login-error-failed = ログインに失敗しました。認証情報をご確認ください。
 login-error-no-token = ログインには成功しましたが、セッショントークンが返されませんでした。
 login-error-network = ネットワークエラー: {error}
+login-error-timeout = サインインのリクエストがタイムアウトしました。もう一度お試しください。
 signup-document-title = アカウント作成 — General Bots Cloud
 signup-title = アカウント作成
 signup-subtitle = General Bots Cloud の管理を始めましょう

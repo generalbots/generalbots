@@ -1,10 +1,18 @@
 /* Sign-in page — identity design (light and dark themes).
    Loaded by login.html; identity tokens are imported first. */
 
-html, body {
+html {
     height: 100%;
+}
+
+/* #4145 — a phone keyboard shrinks the viewport. The page must scroll so the
+   submit button stays reachable, and the card must not slide out from under the
+   finger when the keyboard closes (a vertically centred card moves by half the
+   viewport, which swallows the tap). */
+body {
+    min-height: 100%;
     margin: 0;
-    overflow: hidden;
+    overflow-y: auto;
 }
 
 body {
@@ -101,23 +109,24 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
     position: relative;
 }
 .gb-login-pw-wrap input {
-    padding-right: 42px;
+    padding-right: 48px;
 }
 .gb-login-pw-toggle {
     position: absolute;
-    right: 4px;
+    right: 0;
     top: 50%;
     transform: translateY(-50%);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     border: none;
     border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--id-gray-400);
     cursor: pointer;
+    touch-action: manipulation;
     transition: color var(--id-dur-fast) var(--id-ease-standard);
 }
 .gb-login-pw-toggle:hover {
@@ -131,6 +140,7 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
 /* -- Submit button -- */
 .gb-login-submit {
     width: 100%;
+    min-height: 44px;
     margin-top: var(--id-space-4);
     padding: 11px 16px;
     border: none;
@@ -141,6 +151,7 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
     font-weight: 600;
     font-size: var(--id-text-md);
     cursor: pointer;
+    touch-action: manipulation;
     transition: background var(--id-dur-fast) var(--id-ease-standard);
 }
 .gb-login-submit:hover {
@@ -217,6 +228,16 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
     .gb-login-card {
         padding: var(--id-space-6) var(--id-space-4);
         border-radius: var(--id-radius-panel);
+    }
+}
+
+/* #4145 — anchor the card at phone widths / touch input so dismissing the
+   keyboard never recentres it under the finger mid-tap. */
+@media (max-width: 480px), (pointer: coarse) {
+    .gb-login-main {
+        align-items: flex-start;
+        padding-top: var(--id-space-6);
+        padding-bottom: var(--id-space-6);
     }
 }
 

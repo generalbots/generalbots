@@ -27,6 +27,9 @@
                         <label for="login-email" id="labelEmail"></label>
                         <input id="login-email" name="email" type="email"
                                autocomplete="username" required
+                               inputmode="email" autocapitalize="none"
+                               autocorrect="off" spellcheck="false"
+                               enterkeyhint="next"
                                data-i18n-placeholder="login-placeholder-email" />
                     </div>
                     <div class="gb-login-field">
@@ -34,6 +37,7 @@
                         <div class="gb-login-pw-wrap">
                             <input id="login-password" name="password"
                                    type="password" autocomplete="current-password"
+                                   enterkeyhint="go"
                                    required />
                             <button type="button" class="gb-login-pw-toggle"
                                     id="pwToggle" aria-label="Show password"

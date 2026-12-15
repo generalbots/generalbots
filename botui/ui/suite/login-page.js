@@ -175,10 +175,45 @@
     var btn = document.getElementById("login-btn");
     var emailInput = document.getElementById("login-email");
 
+    /* #4145 — a phone can suspend the request when the keyboard dismisses or
+     * the app is backgrounded. Without a deadline the button stayed disabled
+     * and every later tap was a silent no-op. */
+    var AUTH_TIMEOUT_MS = 20000;
+    var busy = false;
+
+    function postLogin(email, password) {
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        var options = {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: email, password: password })
+        };
+        var timer = 0;
+        if (controller) {
+            options.signal = controller.signal;
+            timer = setTimeout(function () {
+                try { controller.abort(); } catch (e) { /* already aborted */ }
+            }, AUTH_TIMEOUT_MS);
+        }
+        function settled() {
+            if (timer) { clearTimeout(timer); timer = 0; }
+        }
+        return fetch("/api/auth/login", options).then(function (response) {
+            settled();
+            return response;
+        }, function (error) {
+            settled();
+            throw error;
+        });
+    }
+
     if (form) {
         form.addEventListener("submit", function (e) {
             e.preventDefault();
             hideError();
+            /* A phone double tap fires submit twice; the first request owns the
+             * button and the busy state. */
+            if (busy) { return; }
 
             var email = emailInput ? emailInput.value.trim() : "";
             var password = pwInput ? pwInput.value : "";
@@ -195,14 +230,11 @@
                 return;
             }
 
+            busy = true;
             if (btn) { btn.disabled = true; }
             if (btnText) { btnText.textContent = t.busy; }
 
-            fetch("/api/auth/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: email, password: password })
-            }).then(function (response) {
+            postLogin(email, password).then(function (response) {
                 return response.text().then(function (text) {
                     var data = {};
                     try { data = JSON.parse(text); } catch (ex) { data = { error: text }; }
@@ -250,11 +282,19 @@
     }
 
     function resetButton() {
+        busy = false;
         if (btn) { btn.disabled = false; }
         if (btnText) { btnText.textContent = t.submit; }
     }
 
-    if (emailInput) { emailInput.focus(); }
+    /* A bfcache restore must not leave the phone on a dead Sign In button. */
+    window.addEventListener("pageshow", function () { hideError(); resetButton(); });
+
+    var coarse = false;
+    try { coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); } catch (e) {   }
+    /* On a phone the keyboard that opens on load covers the submit button and
+     * the page cannot scroll it back into view; leave the focus to the tap. */
+    if (emailInput && !coarse) { emailInput.focus(); }
 
     var tauri = window.__TAURI__ && window.__TAURI__.core;
     if (!form || !tauri || typeof tauri.invoke !== "function") { return; }

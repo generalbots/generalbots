@@ -163,36 +163,86 @@ function showFormError(errEl, liveEl, msg) {
   announce(liveEl, msg);
 }
 
+/* #4145 — a phone suspends a request when the app is backgrounded or the
+ * keyboard dismisses. Without a deadline the button stayed disabled forever and
+ * every later tap was a silent no-op. */
+var AUTH_TIMEOUT_MS = 20000;
+var loginBusy = false;
+
+function loginInput(id) {
+  var el = document.getElementById(id);
+  return el && typeof el.value === 'string' ? el : null;
+}
+
+function authRequestPath(path, payload) {
+  var controller = typeof AbortController === 'function' ? new AbortController() : null;
+  var options = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  };
+  var timer = 0;
+  if (controller) {
+    options.signal = controller.signal;
+    timer = setTimeout(function () {
+      try { controller.abort(); } catch (_) { /* already aborted */ }
+    }, AUTH_TIMEOUT_MS);
+  }
+  function settled() {
+    if (timer) { clearTimeout(timer); timer = 0; }
+  }
+  return fetch(path, options).then(function (response) {
+    settled();
+    return response;
+  }, function (error) {
+    settled();
+    throw error;
+  });
+}
+
+function isAbort(error) {
+  return !!error && (error.name === 'AbortError' || error.code === 20);
+}
+
 async function handleLogin(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  /* A phone double tap fires submit twice; the first request owns the button. */
+  if (loginBusy) return;
   const btn    = document.getElementById('login-btn');
   const errEl  = document.getElementById('login-error');
   const liveEl = document.getElementById('login-live');
-  const email = document.getElementById('login-email').value.trim();
-  const password = document.getElementById('login-password').value;
+  const emailInput = loginInput('login-email');
+  const passwordInput = loginInput('login-password');
+  const email = emailInput ? emailInput.value.trim() : '';
+  const password = passwordInput ? passwordInput.value : '';
   var authParams = new URLSearchParams(window.location.search);
   var authRequest = authParams.get('authRequestID') || authParams.get('authRequest') || '';
   const signingIn = _t('login-signing-in', 'Signing in…');
   const progress  = _t('login-auth-progress', 'Signing in, please wait…');
   const submitLabel = _t('login-submit', 'Sign In');
 
-  errEl.textContent = '';
-  errEl.style.display = 'none';
+  if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+  /* The form is `novalidate`: on a phone the keyboard leaves a trailing space
+   * that fails native `type="email"` validation, and the submit event never
+   * fires. Validate here instead of letting the tap die silently. */
+  if (!email || !password) {
+    showFormError(errEl, liveEl, _t('login-error-failed', 'Login failed. Check your credentials.'));
+    if (!email && emailInput) emailInput.focus();
+    else if (passwordInput) passwordInput.focus();
+    return;
+  }
+  loginBusy = true;
   announce(liveEl, progress);
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   showBusy(btn, signingIn);
 
   var succeeded = false;
   try {
-    const attempt = (base) => fetch(base + '/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email,
-        password,
-        locale: currentLocale(),
-        ...(authRequest ? { authRequest } : {}),
-      }),
+    const attempt = (base) => authRequestPath(base + '/auth/login', {
+      email,
+      password,
+      locale: currentLocale(),
+      ...(authRequest ? { authRequest } : {}),
     });
     let res = await attempt(API_BASE);
     if (res.status === 404 && !authRequest) {
@@ -210,8 +260,8 @@ async function handleLogin(e) {
         showFormError(errEl, liveEl, _t('login-error-failed', 'Login failed. Check your credentials.'));
         return;
       }
-      succeeded = true;
       window.location.assign(data.redirect);
+      succeeded = true;
       return;
     }
     const token = data.token || data.access_token;
@@ -256,12 +306,15 @@ async function handleLogin(e) {
     }
     succeeded = true;
   } catch (err) {
-    showFormError(errEl, liveEl, _t('login-error-network', 'Network error: {error}', { error: err.message }));
+    showFormError(errEl, liveEl, isAbort(err)
+      ? _t('login-error-timeout', 'The sign-in request timed out. Try again.')
+      : _t('login-error-network', 'Network error: {error}', { error: err && err.message ? err.message : String(err) }));
   } finally {
-    btn.disabled = false;
+    loginBusy = false;
+    if (btn) btn.disabled = false;
     if (!succeeded) {
       clearBusy(btn, submitLabel);
-      btn.focus();
+      if (btn && typeof btn.focus === 'function') btn.focus();
     }
   }
 }
@@ -386,6 +439,19 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     });
   });
 });
+
+/* #4145 — a bfcache restore (back from the workspace, or a phone that killed
+ * the tab) must not leave the Sign In button dead. */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pageshow', function () {
+    loginBusy = false;
+    var pageBtn = document.getElementById('login-btn');
+    if (pageBtn) {
+      pageBtn.disabled = false;
+      clearBusy(pageBtn, _t('login-submit', 'Sign In'));
+    }
+  });
+}
 
 function getToken() {
   return localStorage.getItem('management_token');
