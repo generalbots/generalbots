@@ -229,9 +229,20 @@ function createServer(store) {
     };
   }
 
+  // Owner/editor grants write; a viewer only reads and receives frames (#3705).
+  // An unsaved scratch workbook has no ACL yet and stays editable by its owner.
+  function canEdit(workbook, user) {
+    if (workbook.owner_id === user) return true;
+    const acl = workbook.acl || {};
+    if (!Object.keys(acl).length) return true;
+    const role = acl[user];
+    return role === "owner" || role === "editor";
+  }
+
   function updateCell(user, id, ws, row, col, value, base, options) {
     const session = open(user, id);
     if (!session.workbook.worksheets[ws]) return { ok: false, error: "Invalid worksheet index" };
+    if (!canEdit(session.workbook, user)) return { ok: false, error: "forbidden" };
     const state = ensureCollab(session.id, session);
     const cell = keyOf(ws, row, col);
     const winner = state.cells.op(cell);
