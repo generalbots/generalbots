@@ -959,6 +959,27 @@ jukebox-playlist-tape = 播放列表磁带
 # semantic i18n key (#2542)
 jukebox-queue-empty = 队列为空 — 请选择一个电台开始
 
+# semantic i18n key (#3970)
+jukebox-next-ready = 下一首
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = 播放下一首已准备好的曲目
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = 曲目操作
+
+# semantic i18n key (#3970)
+jukebox-play-next = 下一首播放
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = 将此曲目设为下一首
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = 移除
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = 从队列中移除此曲目
+
 # semantic i18n key (#2542)
 biometry-title = 生物识别与数字身份
 

@@ -959,6 +959,27 @@ jukebox-playlist-tape = プレイリストテープ
 # semantic i18n key (#2542)
 jukebox-queue-empty = キューは空です — ステーションを選んで開始してください
 
+# semantic i18n key (#3970)
+jukebox-next-ready = 次へ
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = 次の準備済みトラックを再生
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = トラック操作
+
+# semantic i18n key (#3970)
+jukebox-play-next = 次に再生
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = このトラックを次に再生
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = 削除
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = このトラックをキューから削除
+
 # semantic i18n key (#2542)
 biometry-title = 生体認証とデジタルID
 

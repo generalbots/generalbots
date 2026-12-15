@@ -959,6 +959,27 @@ jukebox-playlist-tape = BANDE PLAYLIST
 # semantic i18n key (#2542)
 jukebox-queue-empty = La file est vide — choisissez une station pour commencer
 
+# semantic i18n key (#3970)
+jukebox-next-ready = SUIVANT
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Lire le prochain morceau prêt
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Actions du morceau
+
+# semantic i18n key (#3970)
+jukebox-play-next = Lire ensuite
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Lire ce morceau ensuite
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Retirer
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Retirer ce morceau de la file
+
 # semantic i18n key (#2542)
 biometry-title = Biométrie et identité numérique
 

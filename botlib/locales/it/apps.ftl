@@ -959,6 +959,27 @@ jukebox-playlist-tape = TAPPA DI GIOCO
 # semantic i18n key (#2542)
 jukebox-queue-empty = Coda è vuota
 
+# semantic i18n key (#3970)
+jukebox-next-ready = SUCCESSIVO
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Riproduci il prossimo brano pronto
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Azioni del brano
+
+# semantic i18n key (#3970)
+jukebox-play-next = Riproduci dopo
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Riproduci questo brano dopo
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Rimuovi
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Rimuovi questo brano dalla coda
+
 # semantic i18n key (#2542)
 biometry-title = Biometria e identità digitale
 

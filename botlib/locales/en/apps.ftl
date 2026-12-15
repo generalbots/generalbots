@@ -959,6 +959,27 @@ jukebox-playlist-tape = PLAYLIST TAPE
 # semantic i18n key (#2542)
 jukebox-queue-empty = Queue is empty — pick a station to start
 
+# semantic i18n key (#3970)
+jukebox-next-ready = NEXT
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Play the next ready track
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Track actions
+
+# semantic i18n key (#3970)
+jukebox-play-next = Play next
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Play this track next
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Remove
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Remove this track from the queue
+
 # semantic i18n key (#2542)
 biometry-title = Biometry & Digital Identity
 

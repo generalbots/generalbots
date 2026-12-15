@@ -957,6 +957,27 @@ jukebox-playlist-tape = FITA DE PLAYLIST
 # semantic i18n key (#2542)
 jukebox-queue-empty = A fila está vazia — escolha uma estação para começar
 
+# semantic i18n key (#3970)
+jukebox-next-ready = PRÓXIMA
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Reproduzir a próxima faixa pronta
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Ações da faixa
+
+# semantic i18n key (#3970)
+jukebox-play-next = Reproduzir depois
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Reproduzir esta faixa depois
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Remover
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Remover esta faixa da fila
+
 # semantic i18n key (#2542)
 biometry-title = Biometria e identidade digital
 

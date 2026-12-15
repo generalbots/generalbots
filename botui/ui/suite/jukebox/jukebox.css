@@ -166,10 +166,11 @@
 .jukebox-tune:hover { border-color: var(--id-accent); color: var(--id-ink); }
 .jukebox-tune:focus-visible { box-shadow: var(--id-focus); }
 
-.jukebox-transport { margin-top: var(--id-space-2); display: grid; grid-template-columns: 1fr 1fr 54px; gap: var(--id-space-2); }
+.jukebox-transport { margin-top: var(--id-space-2); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 54px; gap: var(--id-space-2); }
 .jukebox-play { grid-column: 1; grid-row: 1; }
 .jukebox-stop { grid-column: 2; grid-row: 1; }
-.jukebox-play, .jukebox-stop {
+.jukebox-next { grid-column: 3; grid-row: 1; }
+.jukebox-play, .jukebox-stop, .jukebox-next {
     height: 45px;
     border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
     background: var(--id-surface-solid);
@@ -179,13 +180,15 @@
     letter-spacing: .06em;
     color: var(--id-text);
 }
-.jukebox-play:hover, .jukebox-stop:hover { background: var(--id-fill); color: var(--id-ink); border-color: var(--id-accent); }
-.jukebox-play:active, .jukebox-stop:active { transform: translate(1px, 1px); }
-.jukebox-play:focus-visible, .jukebox-stop:focus-visible { box-shadow: var(--id-focus); }
-.jukebox-play:disabled, .jukebox-stop:disabled { opacity: var(--id-disabled-opacity); cursor: default; }
+.jukebox-play:hover, .jukebox-stop:hover, .jukebox-next:hover { background: var(--id-fill); color: var(--id-ink); border-color: var(--id-accent); }
+.jukebox-play:active, .jukebox-stop:active, .jukebox-next:active { transform: translate(1px, 1px); }
+.jukebox-play:focus-visible, .jukebox-stop:focus-visible, .jukebox-next:focus-visible { box-shadow: var(--id-focus); }
+.jukebox-play:disabled, .jukebox-stop:disabled, .jukebox-next:disabled { opacity: var(--id-disabled-opacity); cursor: default; }
 .jukebox-play svg, .jukebox-stop svg { width: 17px; height: 17px; fill: var(--lcd-amber); }
+.jukebox-next { color: var(--id-warn-text); font: 700 var(--id-text-xs)/1 var(--id-font-mono); letter-spacing: .06em; }
 .jukebox-stop svg { fill: var(--id-danger-icon); }
 .jukebox-mode-lock {
+    grid-column: 4; grid-row: 1;
     display: grid; place-items: center; align-content: center; gap: 4px;
     border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
     background: var(--id-surface-solid); color: var(--id-muted);
@@ -207,7 +210,7 @@
 .jukebox-queue { min-height: 0; margin: 0; padding: 3px; list-style: none; overflow-y: auto; }
 .jukebox-queue li {
     min-height: 41px; padding: var(--id-space-1) 6px;
-    display: grid; grid-template-columns: 19px 32px minmax(0, 1fr) auto;
+    display: grid; grid-template-columns: 19px 32px minmax(0, 1fr) minmax(0, auto);
     align-items: center; gap: 6px;
     border-bottom: 1px solid var(--id-line-soft);
     color: var(--id-muted); font-size: var(--id-text-xs);
@@ -233,6 +236,26 @@
 .jukebox-app.is-playing .jukebox-queue li.current .jukebox-vinyl { animation: jukebox-vinyl-spin 1.8s linear infinite; }
 .jukebox-queue li.pending strong { color: var(--id-muted); }
 .jukebox-queue li.pending .jukebox-vinyl { opacity: .4; }
+.jukebox-queue .track-actions {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--id-space-1);
+}
+.jukebox-queue .track-action {
+    min-block-size: 44px;
+    padding: 3px var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    cursor: pointer;
+    font: 700 var(--id-text-xs)/1.1 var(--id-font-mono);
+    letter-spacing: .02em;
+}
+.jukebox-queue .track-action:hover { border-color: var(--id-accent); color: var(--id-ink); }
+.jukebox-queue .track-action:focus-visible { box-shadow: var(--id-focus); }
 .jukebox-queue li.jukebox-queue-empty { grid-template-columns: 1fr; place-items: center; color: var(--id-muted); text-align: center; letter-spacing: .03em; }
 .jukebox-queue li.jukebox-queue-empty::before { display: none; }
 
@@ -290,7 +313,7 @@
 @media (max-height: 530px) {
     .jukebox-console { grid-template-rows: 112px auto minmax(70px, 1fr) auto; padding: 7px; gap: 6px; }
     .jukebox-spectrum { height: 24px; }
-    .jukebox-play, .jukebox-stop { height: 37px; }
+    .jukebox-play, .jukebox-stop, .jukebox-next { height: 37px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

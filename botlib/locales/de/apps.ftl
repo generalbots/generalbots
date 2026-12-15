@@ -959,6 +959,27 @@ jukebox-playlist-tape = PLAYLIST-BAND
 # semantic i18n key (#2542)
 jukebox-queue-empty = Die Warteschlange ist leer — wählen Sie einen Sender zum Starten
 
+# semantic i18n key (#3970)
+jukebox-next-ready = WEITER
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Nächsten fertigen Titel abspielen
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Titelaktionen
+
+# semantic i18n key (#3970)
+jukebox-play-next = Als Nächstes abspielen
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Diesen Titel als Nächstes abspielen
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Entfernen
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Diesen Titel aus der Warteschlange entfernen
+
 # semantic i18n key (#2542)
 biometry-title = Biometrie & digitale Identität
 

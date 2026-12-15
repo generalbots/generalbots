@@ -39,11 +39,13 @@
         sequence: 0,
         primed: false,
         token: 0,
-        retryGenre: null
+        retryGenre: null,
+        advancePromise: null
     };
 
     var audio = document.getElementById("jukeboxAudio");
     var playButton = document.getElementById("jukeboxPlay");
+    var nextButton = document.getElementById("jukeboxNext");
     var stopButton = document.getElementById("jukeboxStop");
     var retryButton = document.getElementById("jukeboxRetry");
     var volumeInput = document.getElementById("jukeboxVolume");
@@ -95,6 +97,7 @@
     function setControls() {
         var playing = !audio.paused && !audio.ended;
         playButton.disabled = !state.engineReady && !state.current;
+        if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise;
         stopButton.disabled = !state.stationActive && !state.current;
         retryButton.hidden = !state.retryGenre;
         root.classList.toggle("is-playing", playing);
@@ -126,7 +129,9 @@
             entries.push({
                 title: track.title,
                 status: t("jukebox-queue-ready", "READY"),
-                detail: trackDetail(track)
+                detail: trackDetail(track),
+                ready: true,
+                trackId: track.id
             });
         });
         if (state.pending) {
@@ -146,7 +151,7 @@
             return;
         }
         if (emptyState) emptyState.hidden = true;
-        list.innerHTML = queueMarkup(entries);
+        list.innerHTML = queueMarkup(entries, t);
     }
 
     function selectionContext() {
@@ -269,6 +274,18 @@
         if (playback) playback.togglePlayback();
     });
 
+    root.addEventListener("click", function (event) {
+        var action = event.target.closest ? event.target.closest("[data-queue-action]") : null;
+        if (!action || !root.contains(action) || !playback) return;
+        event.preventDefault();
+        var trackId = action.getAttribute("data-track-id");
+        if (action.getAttribute("data-queue-action") === "play-next") {
+            playback.queueTrackNext(trackId);
+        } else if (action.getAttribute("data-queue-action") === "remove") {
+            playback.removeTrack(trackId);
+        }
+    });
+
     audio.addEventListener("play", function () { setControls(); renderQueue(); });
     audio.addEventListener("pause", function () { setControls(); renderQueue(); });
     audio.addEventListener("timeupdate", function () {
@@ -334,6 +351,7 @@
             genreMenu: genreMenu,
             genreTrigger: genreTrigger,
             playButton: playButton,
+            nextButton: nextButton,
             stopButton: stopButton,
             retryButton: retryButton,
             tuneButton: tuneButton,
@@ -346,6 +364,7 @@
             closeGenreMenu: closeGenreMenu,
             applyVolume: applyVolume,
             togglePlayback: function () { if (playback) playback.togglePlayback(); },
+            playNextReady: function () { if (playback) playback.playNextReady(); },
             stopStation: function () { if (playback) playback.stopStation(); },
             retryStation: function () { if (playback) playback.retryStation(); }
         });

@@ -78,6 +78,7 @@
     });
 
     deps.playButton.addEventListener("click", deps.togglePlayback);
+    deps.nextButton.addEventListener("click", deps.playNextReady);
     deps.stopButton.addEventListener("click", deps.stopStation);
     deps.retryButton.addEventListener("click", deps.retryStation);
     deps.tuneButton.addEventListener("click", function () {

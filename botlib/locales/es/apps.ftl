@@ -957,6 +957,27 @@ jukebox-playlist-tape = CINTA DE PLAYLIST
 # semantic i18n key (#2542)
 jukebox-queue-empty = La cola está vacía — elige una estación para empezar
 
+# semantic i18n key (#3970)
+jukebox-next-ready = SIGUIENTE
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Reproducir la siguiente pista lista
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Acciones de la pista
+
+# semantic i18n key (#3970)
+jukebox-play-next = Reproducir después
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Reproducir esta pista después
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Quitar
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Quitar esta pista de la cola
+
 # semantic i18n key (#2542)
 biometry-title = Biometría e identidad digital
 

@@ -959,6 +959,27 @@ jukebox-playlist-tape = 플레이리스트 테이프
 # semantic i18n key (#2542)
 jukebox-queue-empty = 대기열이 비어 있습니다 — 시작할 스테이션을 선택하세요
 
+# semantic i18n key (#3970)
+jukebox-next-ready = 다음
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = 다음 준비된 트랙 재생
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = 트랙 작업
+
+# semantic i18n key (#3970)
+jukebox-play-next = 다음 재생
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = 이 트랙을 다음에 재생
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = 삭제
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = 이 트랙을 대기열에서 삭제
+
 # semantic i18n key (#2542)
 biometry-title = 생체 인식 및 디지털 신원
 

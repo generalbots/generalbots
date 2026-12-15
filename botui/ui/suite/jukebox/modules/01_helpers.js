@@ -135,11 +135,14 @@
     return parts.length ? { parts: parts, line: parts.join(" · ") } : null;
   }
 
-  function trackFromResult(track, pending) {
+  function trackFromResult(track, pending, index) {
+    var sourceId = track && (track.track_id || track.id || track.audio_path);
+    var requestId = pending && pending.id ? pending.id : "generated";
     return {
       path: track.audio_path,
       title: String(track.title || (pending && pending.title) || ""),
       genre: pending.genre,
+      id: "track-" + requestId + "-" + String(sourceId || index || 0),
       meta: trackMeta(track)
     };
   }
@@ -148,15 +151,31 @@
     return track && track.meta ? track.meta.line : "";
   }
 
-  function queueMarkup(entries) {
+  function queueMarkup(entries, translate) {
+    var t = typeof translate === "function"
+      ? translate
+      : function (key, fallback) { return fallback; };
     return entries.slice(0, 7).map(function (entry, index) {
       var number = String(index + 1).padStart(2, "0");
       var detail = entry.status + (entry.detail ? " · " + entry.detail : "");
+      var actions = entry.ready && entry.trackId
+        ? '<div class="track-actions" role="group" aria-label="' +
+          escapeHtml(t("jukebox-queue-actions", "Track actions")) + '">' +
+          '<button type="button" class="track-action" data-queue-action="play-next" data-track-id="' +
+          escapeHtml(entry.trackId) + '" data-i18n="jukebox-play-next" data-i18n-aria-label="jukebox-play-next-label" aria-label="' +
+          escapeHtml(t("jukebox-play-next-label", "Play this track next")) + '">' +
+          escapeHtml(t("jukebox-play-next", "Play next")) + '</button>' +
+          '<button type="button" class="track-action" data-queue-action="remove" data-track-id="' +
+          escapeHtml(entry.trackId) + '" data-i18n="jukebox-remove-from-queue" data-i18n-aria-label="jukebox-remove-from-queue-label" aria-label="' +
+          escapeHtml(t("jukebox-remove-from-queue-label", "Remove this track from the queue")) + '">' +
+          escapeHtml(t("jukebox-remove-from-queue", "Remove")) + '</button>' +
+          '</div>'
+        : "";
       return '<li data-number="' + number + '" class="' +
         (entry.current ? "current " : "") + (entry.pending ? "pending" : "") + '">' +
         '<i class="jukebox-vinyl" aria-hidden="true"><b>' + number + "</b></i>" +
         '<strong title="' + escapeHtml(entry.title) + '">' + escapeHtml(entry.title) + "</strong>" +
-        '<span title="' + escapeHtml(detail) + '">' + escapeHtml(detail) + "</span></li>";
+        '<span title="' + escapeHtml(detail) + '">' + escapeHtml(detail) + "</span>" + actions + "</li>";
     }).join("");
   }
 

@@ -959,6 +959,27 @@ jukebox-playlist-tape = ПЛАЛИСТ
 # semantic i18n key (#2542)
 jukebox-queue-empty = Кью пуста — выбери станцию, чтобы начать
 
+# semantic i18n key (#3970)
+jukebox-next-ready = ДАЛЬШЕ
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Включить следующий готовый трек
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Действия с треком
+
+# semantic i18n key (#3970)
+jukebox-play-next = Включить следующим
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Включить этот трек следующим
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Удалить
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Удалить этот трек из очереди
+
 # semantic i18n key (#2542)
 biometry-title = Биометрия и цифровая идентичность
 
