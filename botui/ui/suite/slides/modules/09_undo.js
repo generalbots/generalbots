@@ -261,11 +261,7 @@
       return false;
     }
     applyLocalStyle(el, style);
-    // #3877 — undo/redo restored the markup, so the Bold/Italic pressed state
-    // must follow the element again instead of keeping the clicked value.
-    if (window.GBSlidesToolbar && typeof window.GBSlidesToolbar.sync === "function") {
-      window.GBSlidesToolbar.sync();
-    }
+    if (window.GBSlidesToolbar && window.GBSlidesToolbar.sync) window.GBSlidesToolbar.sync(); // #3877
     persistStyle(action, el, style);
     return true;
   }

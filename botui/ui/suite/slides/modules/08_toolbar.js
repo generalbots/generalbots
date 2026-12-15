@@ -32,13 +32,9 @@
     return selectedElement() || caretElement();
   }
 
-  function propertyOf(key) {
-    return key === "font_weight" ? "fontWeight" : "fontStyle";
-  }
-
   function currentValue(el, key) {
     if (!el) return "";
-    var property = propertyOf(key);
+    var property = key === "font_weight" ? "fontWeight" : "fontStyle";
     var inline = (el.style && el.style[property]) || "";
     if (inline) return inline;
     if (typeof window.getComputedStyle !== "function") return "";
@@ -154,9 +150,9 @@
       }
       var active = isActive(currentValue(el, key), key);
       var style = {};
-      // Off clears the property instead of writing "normal": the mark leaves
-      // the markup, so no later render can turn the same value back into bold.
-      style[key] = active ? "" : on;
+      // Off writes "normal" in this same single update; the bug was a second
+      // listener re-sending the opposite value right after this one.
+      style[key] = active ? "normal" : on;
       persist(style);
       syncToolbar();
     });
