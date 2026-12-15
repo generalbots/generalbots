@@ -239,8 +239,11 @@
   }
   NS.jumpTo = jumpTo;
 
-  function save() {
-    var article = getArticle();
+  // #3738 — a replacement can target an article that is not the global active
+  // one (two docs windows open at once). Persist the article that was actually
+  // edited, never whichever document happens to be active now.
+  function save(target) {
+    var article = target || getArticle();
     if (!article) return;
     if (typeof scheduleSave === "function") scheduleSave(article.dataset ? article.dataset.docId : null, article.innerHTML);
     if (typeof docsAfterContentLoad === "function") docsAfterContentLoad(article);

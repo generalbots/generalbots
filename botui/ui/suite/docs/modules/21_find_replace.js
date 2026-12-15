@@ -117,19 +117,84 @@
     return { order: order, key: key };
   }
 
-  function blockText(scope, style) {
-    var segments = [];
-    var text = "";
-    var walker = document.createTreeWalker(scope.node, NodeFilter.SHOW_TEXT, null);
-    while (walker.nextNode()) {
-      var node = walker.currentNode;
-      if (!styleAllows(node, style)) continue;
-      var value = node.textContent || "";
-      if (!value) continue;
-      segments.push({ node: node, start: text.length, end: text.length + value.length });
-      text += value;
+  // #3739 — a logical block is one paragraph, heading, list item, quote, cell
+  // or caption. Matching must never join two of them: the old scope-wide
+  // concatenation could match "cat" across two paragraphs of the same cell and
+  // then write the replacement into both. Inline formatting stays inside one
+  // run so c<strong>at</strong> is still found; protected widgets (images,
+  // embeds, form controls, br/hr) break the run.
+  var BLOCK_TAGS = {
+    P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, LI: 1, BLOCKQUOTE: 1,
+    PRE: 1, TD: 1, TH: 1, FIGCAPTION: 1, DT: 1, DD: 1, DIV: 1, TABLE: 1,
+    THEAD: 1, TBODY: 1, TFOOT: 1, TR: 1, UL: 1, OL: 1, DL: 1, FIGURE: 1,
+    SECTION: 1, ARTICLE: 1, HEADER: 1, FOOTER: 1, ASIDE: 1, MAIN: 1, NAV: 1,
+    FORM: 1, FIELDSET: 1, DETAILS: 1, SUMMARY: 1, ADDRESS: 1, BR: 1, HR: 1
+  };
+  var PROTECTED_TAGS = {
+    IMG: 1, SVG: 1, PICTURE: 1, VIDEO: 1, AUDIO: 1, CANVAS: 1, IFRAME: 1,
+    OBJECT: 1, EMBED: 1, INPUT: 1, BUTTON: 1, SELECT: 1, TEXTAREA: 1, MATH: 1
+  };
+
+  function isRunBarrier(element) {
+    if (!element || element.nodeType !== 1) return false;
+    var tag = String(element.tagName || "").toUpperCase();
+    if (PROTECTED_TAGS[tag]) return true;
+    if (element.getAttribute) {
+      var editable = element.getAttribute("contenteditable");
+      if (editable !== null && String(editable).toLowerCase() === "false") return true;
+      if (element.getAttribute("data-gb-protected") !== null) return true;
     }
-    return { text: text, segments: segments };
+    return !!BLOCK_TAGS[tag];
+  }
+
+  function collectRuns(scope, style) {
+    var runs = [];
+    var current = null;
+    function flush() {
+      if (current && current.text) runs.push(current);
+      current = null;
+    }
+    function append(node) {
+      if (!styleAllows(node, style)) {
+        flush();
+        return;
+      }
+      var value = node.textContent || "";
+      if (!value) return;
+      if (!current) current = { text: "", segments: [] };
+      current.segments.push({
+        node: node,
+        start: current.text.length,
+        end: current.text.length + value.length
+      });
+      current.text += value;
+    }
+    function walk(element) {
+      var children = element.childNodes || element.children || [];
+      for (var index = 0; index < children.length; index += 1) {
+        var child = children[index];
+        if (child.nodeType === 3) {
+          append(child);
+          continue;
+        }
+        if (child.nodeType !== 1) continue;
+        var barrier = isRunBarrier(child);
+        if (barrier) flush();
+        walk(child);
+        if (barrier) flush();
+      }
+    }
+    var root = scope && scope.node;
+    if (!root) return runs;
+    var rootNodes = root.childNodes || root.children;
+    if (rootNodes && typeof rootNodes.length === "number") {
+      walk(root);
+    } else {
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      while (walker.nextNode()) append(walker.currentNode);
+    }
+    flush();
+    return runs;
   }
 
   function rangeSegments(segments, start, end) {
@@ -172,35 +237,38 @@
     var seen = Object.create(null);
     scopes.forEach(function (scope) {
       if (opts.scope && opts.scope !== "all" && scope.scope !== opts.scope) return;
-      // #3739 — search the concatenated text of the block so a word split by
+      // #3739 — search each logical paragraph/cell run so a word split by
       // inline formatting (c<strong>at</strong>) is found; each match keeps the
-      // per-text-node ranges it covers.
-      var block = blockText(scope, opts.style);
-      if (!block.text) return;
-      pattern.lastIndex = 0;
-      var match;
-      while ((match = pattern.exec(block.text)) !== null) {
-        var segments = rangeSegments(block.segments, match.index, match.index + match[0].length);
-        if (match[0].length === 0) pattern.lastIndex++;
-        if (!segments.length) continue;
-        // Overlapping scopes (a td and the p inside it) expose the same source
-        // node; the same document range must be replaced exactly once.
-        var key = segments.map(function (segment) {
-          return keys.key(segment.node) + ":" + segment.start + ":" + segment.end;
-        }).join("|");
-        if (seen[key]) continue;
-        seen[key] = true;
-        result.push({
-          node: segments[0].node,
-          start: segments[0].start,
-          end: segments[0].end,
-          text: match[0],
-          scope: scope.scope,
-          block: scope.node,
-          headingIndex: headings.indexOf(scope.node),
-          segments: segments
-        });
-      }
+      // per-text-node ranges it covers. Runs cannot span two paragraphs, cells,
+      // protected widgets or document edges.
+      var runs = collectRuns(scope, opts.style);
+      runs.forEach(function (block) {
+        if (!block.text) return;
+        pattern.lastIndex = 0;
+        var match;
+        while ((match = pattern.exec(block.text)) !== null) {
+          var segments = rangeSegments(block.segments, match.index, match.index + match[0].length);
+          if (match[0].length === 0) pattern.lastIndex++;
+          if (!segments.length) continue;
+          // Overlapping scopes (a td and the p inside it) expose the same source
+          // node; the same document range must be replaced exactly once.
+          var key = segments.map(function (segment) {
+            return keys.key(segment.node) + ":" + segment.start + ":" + segment.end;
+          }).join("|");
+          if (seen[key]) continue;
+          seen[key] = true;
+          result.push({
+            node: segments[0].node,
+            start: segments[0].start,
+            end: segments[0].end,
+            text: match[0],
+            scope: scope.scope,
+            block: scope.node,
+            headingIndex: headings.indexOf(scope.node),
+            segments: segments
+          });
+        }
+      });
     });
     return result;
   }
@@ -455,7 +523,7 @@
       undoStack[undoStack.length] = transaction;
       staleReason = "";
       transaction.appliedHtml = after;
-      NS.save();
+      NS.save(article);
       NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
       if (NS.refreshPane) NS.refreshPane();
       var remainingVirtual = matchesIn(article, query, options);
@@ -489,7 +557,7 @@
     staleReason = "";
     article.innerHTML = clone.innerHTML;
     transaction.appliedHtml = article.innerHTML;
-    NS.save();
+    NS.save(article);
     NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: 1 }));
     if (NS.refreshPane) NS.refreshPane();
     var remaining = matchesIn(article, query, options);
@@ -544,7 +612,7 @@
       undoStack[undoStack.length] = transaction;
       staleReason = "";
       transaction.appliedHtml = after;
-      NS.save();
+      NS.save(article);
       NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: outcome.count }));
       if (NS.refreshPane) NS.refreshPane();
       var remainingVirtual = matchesIn(article, query, options);
@@ -580,7 +648,7 @@
     staleReason = "";
     article.innerHTML = clone.innerHTML;
     transaction.appliedHtml = article.innerHTML;
-    NS.save();
+    NS.save(article);
     NS.status(tr("docs-find-replaced", "Replaced {$n} occurrences", { n: count }));
     if (NS.refreshPane) NS.refreshPane();
     var remaining = matchesIn(article, query, options);
@@ -615,7 +683,7 @@
     undoStack.pop();
     staleReason = "";
     article.innerHTML = pending.html;
-    NS.save();
+    NS.save(article);
     NS.status(tr("docs-find-undo-done", "Replacement undone"));
     if (NS.refreshPane) NS.refreshPane();
     return true;
