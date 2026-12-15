@@ -201,6 +201,12 @@ impl MigrationStore {
                        COUNT(*) FILTER (WHERE i.payload->>'status' = 'error') AS unresolved,
                        COUNT(*) FILTER (WHERE i.payload->>'status' = 'pending') AS untouched,
                        COUNT(*) FILTER (WHERE i.payload->>'status' = 'skipped') AS skipped,
+                       COUNT(*) FILTER (
+                           WHERE i.surface IN ('conversation','memory')
+                             AND i.payload->>'status'='error'
+                             AND i.payload #>> '{result,reason}'='store-failed'
+                             AND NOT (i.payload ? 'retry_staged')
+                       ) AS retryable,
                        COUNT(*) AS total
                 FROM migration_items i JOIN scoped j ON j.id = i.job_id
                 WHERE i.surface <> 'xrm_table'
@@ -223,6 +229,7 @@ impl MigrationStore {
                       OR p.map_version IS DISTINCT FROM d.map_version
                     ELSE NULL END,
                 'newly_discovered', NULL,
+                'retryable', COALESCE((SELECT SUM(retryable) FROM ledger), 0),
                 'surfaces', COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
                         'surface', COALESCE(l.surface, c.surface),

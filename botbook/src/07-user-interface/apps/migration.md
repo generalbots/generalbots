@@ -75,6 +75,10 @@ resume request carries the checkpoint and plan revisions from that review.
 Changes to the stored ZIP require a fresh upload. A second operator cannot
 reuse a revision after the first operator has resumed the job.
 
+**Retry failed** adds up to ten eligible conversation or memory failures to
+the next resume review. Each item can be queued once. Confirming the reviewed
+checkpoint is still required to start writes.
+
 The worker never automatically repeats a write with an unconfirmed outcome.
 If a process stops during a write and the journal cannot confirm the outcome,
 investigate that item before creating a replacement import. Other provider

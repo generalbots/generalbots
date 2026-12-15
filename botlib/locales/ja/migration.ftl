@@ -647,3 +647,5 @@ migration-bundle-size = 25 MiB 以下の ZIP ファイルを選択してくだ�
 migration-bundle-reviewed = 計画の準備ができました。取り込み {pending} 件、既存 {skipped} 件、拒否 {rejected} 件。
 migration-bundle-read-failed = ZIP ファイルを読み込めませんでした。
 migration-exec-state-pause-requested = 現在の項目を処理中
+
+migration-bundle-retry-staged = 再開前の確認に {count} 件を追加しました。

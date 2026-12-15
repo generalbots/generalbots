@@ -107,6 +107,7 @@ pub(super) async fn detail(
             .map_err(|err| api_error_internal("bundle worker progress", err))?;
         display["surfaces"] = progress["surfaces"].clone();
         display["bundle_worker"] = json!(true);
+        display["retryable"] = progress["retryable"].clone();
         // The public job view never needs the internal worker claim.
         if let Some(object) = display.as_object_mut() {
             object.remove("bundle_run");
@@ -316,4 +317,40 @@ pub(super) async fn resume(
     let revision = (reviewed.checkpoint_revision, reviewed.plan_revision);
     let job = super::bundle_worker::begin(state, scope, job_id, Some(revision), &headers).await?;
     Ok(Json(json!({ "job": job })))
+}
+
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RetryScope {
+    surfaces: Option<Vec<String>>,
+    error_classes: Option<Vec<String>>,
+}
+
+pub(super) async fn retry(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(job_id): Path<Uuid>,
+    Query(query): Query<JobQuery>,
+    headers: HeaderMap,
+    Json(body): Json<RetryScope>,
+) -> Result<Json<Value>, ApiError> {
+    use super::bundle_worker_store as journal;
+    let scope = scope(&state, &headers, &user, &query)?;
+    if body.error_classes.as_ref().is_some_and(|classes|
+        classes.len() != 1 || classes[0] != "store-failed")
+    {
+        return Err(super::bundle_worker::error(journal::WorkerError::Conflict, &headers));
+    }
+    let surfaces = body.surfaces.unwrap_or_else(|| vec!["conversation".into(), "memory".into()]);
+    if surfaces.is_empty() || surfaces.len() > 2 ||
+        surfaces.iter().any(|surface| !matches!(surface.as_str(), "conversation" | "memory"))
+    {
+        return Err(super::bundle_worker::error(journal::WorkerError::Conflict, &headers));
+    }
+    let mut conn = state.conn.get().map_err(|e| api_error_internal("migration retry pool", e))?;
+    let count = journal::update(&mut conn, &scope, job_id, |conn, job| {
+        journal::stage_retry(conn, job, &surfaces)
+    }).map_err(|e| super::bundle_worker::error(e, &headers))?;
+    Ok(Json(json!({ "queued_for_review": count })))
 }

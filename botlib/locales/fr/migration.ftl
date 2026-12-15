@@ -647,3 +647,5 @@ migration-bundle-size = Choisissez une archive ZIP de 25 Mio maximum.
 migration-bundle-reviewed = Plan prêt. {pending} à importer, {skipped} déjà présents, {rejected} rejetés.
 migration-bundle-read-failed = Impossible de lire le ZIP.
 migration-exec-state-pause-requested = Finalisation de l’élément en cours
+
+migration-bundle-retry-staged = {count} éléments ajoutés à la vérification de reprise.

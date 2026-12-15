@@ -647,3 +647,5 @@ migration-bundle-size = 请选择不超过 25 MiB 的 ZIP 文件。
 migration-bundle-reviewed = 计划已就绪。待导入 {pending} 项，已有 {skipped} 项，拒绝 {rejected} 项。
 migration-bundle-read-failed = 无法读取 ZIP 文件。
 migration-exec-state-pause-requested = 正在完成当前项目
+
+migration-bundle-retry-staged = 已将 {count} 项添加到恢复审核。

@@ -2,7 +2,7 @@
 //! row first. An unconfirmed claim survives interruption and is never replayed.
 
 use chrono::Utc;
-use diesel::{prelude::*, sql_types::{Jsonb, Text, Timestamptz, Uuid as DbUuid}};
+use diesel::{prelude::*, sql_types::{Array, Jsonb, Text, Timestamptz, Uuid as DbUuid}};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -163,4 +163,39 @@ pub(super) fn finish(
         job.state = JobState::Paused;
     }
     Ok(())
+}
+
+
+/// Stage at most ten transactional failures for one retry. A Drive or tool
+/// write may have partially reached its destination and stays for review.
+pub(super) fn stage_retry(
+    conn: &mut PgConnection, job: &mut Job, surfaces: &[String],
+) -> Result<u64> {
+    let run = job.bundle_run.as_mut().ok_or(WorkerError::Conflict)?;
+    if run.in_flight.is_some() || !matches!(job.state, JobState::Paused | JobState::Done) {
+        return Err(WorkerError::Conflict);
+    }
+    let count = diesel::sql_query(
+        "WITH batch AS (
+            SELECT surface,source_id FROM migration_items
+            WHERE job_id=$1 AND surface IN ('conversation','memory') AND surface=ANY($2)
+              AND payload->>'status'='error' AND payload #>> '{result,reason}'='store-failed'
+              AND NOT (payload ? 'retry_staged')
+            ORDER BY surface,source_id LIMIT 10
+         )
+         UPDATE migration_items item
+         SET payload=item.payload || jsonb_build_object('status','pending','retry_staged',true)
+         FROM batch WHERE item.job_id=$1 AND item.surface=batch.surface AND item.source_id=batch.source_id",
+    )
+    .bind::<DbUuid, _>(job.id)
+    .bind::<Array<Text>, _>(surfaces)
+    .execute(conn)? as u64;
+    if count == 0 {
+        return Err(WorkerError::Conflict);
+    }
+    job.counters.pending += count;
+    job.counters.errors = job.counters.errors.saturating_sub(count);
+    job.state = JobState::Paused;
+    run.checkpoint_revision = Uuid::new_v4();
+    Ok(count)
 }

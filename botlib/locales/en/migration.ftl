@@ -647,3 +647,5 @@ migration-bundle-size = Choose a ZIP file up to 25 MiB.
 migration-bundle-reviewed = Plan ready. {pending} to import, {skipped} already present, {rejected} rejected.
 migration-bundle-read-failed = The ZIP could not be read.
 migration-exec-state-pause-requested = Finishing the current item
+
+migration-bundle-retry-staged = {count} items added to the resume review.

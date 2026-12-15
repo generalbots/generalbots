@@ -647,3 +647,5 @@ migration-bundle-size = Выберите ZIP-файл размером до 25 �
 migration-bundle-reviewed = План готов. К импорту: {pending}, уже есть: {skipped}, отклонено: {rejected}.
 migration-bundle-read-failed = Не удалось прочитать ZIP-файл.
 migration-exec-state-pause-requested = Завершается текущий элемент
+
+migration-bundle-retry-staged = Добавлено к проверке перед возобновлением: {count}.

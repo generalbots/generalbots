@@ -647,3 +647,5 @@ migration-bundle-size = 25 MiB 이하의 ZIP 파일을 선택하세요.
 migration-bundle-reviewed = 계획이 준비되었습니다. 가져올 항목 {pending}개, 기존 항목 {skipped}개, 거부 항목 {rejected}개.
 migration-bundle-read-failed = ZIP 파일을 읽을 수 없습니다.
 migration-exec-state-pause-requested = 현재 항목을 완료하는 중
+
+migration-bundle-retry-staged = 재개 검토에 항목 {count}개를 추가했습니다.
