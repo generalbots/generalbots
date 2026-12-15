@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Command icon contact sheet</title>
+  <link rel="stylesheet" href="../identity/fonts.css">
+  <link rel="stylesheet" href="../css/identity-tokens.css">
+  <link rel="stylesheet" href="../css/components/06_icon.css">
+  <link rel="stylesheet" href="../css/desktop/windows.css">
+  <style>
+    body { margin: var(--id-space-4); color: var(--id-ink); background: var(--id-paper); font-family: var(--id-font-sans); }
+    iframe { box-sizing: border-box; width: 100%; height: 80vh; border: 1px solid var(--id-line); }
+    .schemes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--id-space-4); }
+    .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--id-space-3); }
+    .sample { display: flex; align-items: center; gap: var(--id-space-2); padding: var(--id-space-2); border: 1px solid var(--id-line); }
+    .sample button { border: 0; background: transparent; padding: 0; }
+    .sample code { overflow-wrap: anywhere; }
+  </style>
+  <script src="../js/gb-icons.js" defer></script>
+  <script src="icon-contact-sheet.js" defer></script>
+</head>
+<body>
+  <main id="sheet"></main>
+</body>
+</html>

@@ -166,6 +166,7 @@ test("stored pins migrate to the surviving surface and drop dead ids", function 
       { kind: "widget", appId: "clock-widget", id: "app-clock-widget" },
     ];
   };
+  load("js/gb-icons.js", sandbox);
   load("js/pinned-launcher.js", sandbox);
   var pins = sandbox.context.GBPinnedLauncher.list();
   var appIds = pins.filter(function (p) { return p.kind === "app"; })
@@ -299,7 +300,6 @@ test("anonymous public list is stable and excludes discovery-only entries", func
       id: app.id,
       title: app.title,
       category: app.category,
-      icon: app.icon,
       url: app.hxGet,
       launcher_visibility: app.internal ? "internal" : app.admin ? "admin" : "always",
       enabled: true,
@@ -337,9 +337,10 @@ test("anonymous public list is stable and excludes discovery-only entries", func
     assert(byId.preview && !WM.isDiscoverableApp(byId.preview), "Preview stays deep-link only");
     assert(byId.events && !WM.isDiscoverableApp(byId.events), "Events stays admin-only");
     assert(WM.isDiscoverableApp(byId.chat), "Chat is discoverable");
+    load("js/gb-icons.js", sandbox);
     list.forEach(function (app) {
+      assert(sandbox.context.GBIcons.appIds.includes(app.id), "public app without a catalog icon: " + app.id);
       assert(app.hxGet, "public app without a launch route: " + app.id);
-      assert(app.icon, "public app without an icon: " + app.id);
     });
     var before = ids.slice().sort().join(",");
     WM.refreshAppsCatalog();

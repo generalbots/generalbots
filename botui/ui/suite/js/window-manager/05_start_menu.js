@@ -175,7 +175,7 @@
     };
 
     let html = `<div class="start-menu-search-wrap"><div class="start-menu-search">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      ${window.GBIcons.command("search")}
       <input type="text" id="startMenuSearchInput" aria-label="${tr('start-menu-search', 'Search apps')}" placeholder="${tr('start-menu-search-placeholder', 'Type to find an app…')}"/>
     </div><label class="gb-side-switch start-menu-preview-switch" title="${tr('sidebar-preview-hint', 'Show the applications that are still in preview')}"><span class="gb-side-preview-label">${tr('sidebar-preview', 'Preview mode')}</span><input type="checkbox" id="startMenuPreviewSwitch"${previewOn ? " checked" : ""} aria-label="${tr('sidebar-preview-toggle', 'Toggle preview mode')}"><span class="gb-side-switch-slider"></span></label></div>`;
 
@@ -220,7 +220,7 @@
     html += `<div class="start-menu-footer">
       ${typeof WM.startMenuUserFooterHTML === "function" ? WM.startMenuUserFooterHTML() : ""}
       <div class="start-menu-power" role="button" tabindex="0" title="Power" data-i18n-title="power-menu-title" aria-label="Power" data-i18n-aria-label="power-menu-title" onclick="window.PowerMenu && window.PowerMenu.open()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        ${window.GBIcons.html("power")}
       </div>
     </div>`;
 
@@ -233,13 +233,13 @@
     if (app.unavailable_reason) {
       const reason = String(app.unavailable_reason).replace(/"/g, "&quot;").replace(/</g, "&lt;");
       return `<div class="start-menu-app is-unavailable" data-app-id="${app.id}" aria-disabled="true" title="${reason}">
-        <div class="start-menu-app-icon" style="background:${iconColor}22;color:${iconColor}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${app.icon}</svg></div>
+        <div class="start-menu-app-icon" style="background:${iconColor}22;color:${iconColor}">${window.GBIcons.app(app.id)}</div>
         <div class="start-menu-app-label">${label}</div>
         <div class="start-menu-app-reason">${reason}</div>
       </div>`;
     }
     return `<div class="start-menu-app" role="button" tabindex="0" data-app-id="${app.id}" onclick="window.WindowManager.launchFromMenu('${app.id}', '${label.replace(/'/g, "\\'")}', '${app.hxGet}')">
-      <div class="start-menu-app-icon" style="background:${iconColor}22;color:${iconColor}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${app.icon}</svg></div>
+      <div class="start-menu-app-icon" style="background:${iconColor}22;color:${iconColor}">${window.GBIcons.app(app.id)}</div>
       <div class="start-menu-app-label">${label}</div>
     </div>`;
   },

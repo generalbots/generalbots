@@ -20,7 +20,7 @@ const Spotlight = (() => {
     overlay.innerHTML = `
       <div class="gb-spotlight-box">
         <div class="gb-spotlight-input-row">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          ${window.GBIcons.command("search")}
           <input type="text" id="gbSpotlightInput" placeholder="${tr('spotlight-placeholder', 'Search apps, files… or type a goal for the Concierge')}" autocomplete="off" spellcheck="false" />
           <span class="gb-spotlight-kbd">Esc</span>
         </div>
@@ -86,7 +86,7 @@ const Spotlight = (() => {
       const desc = window.gbAppDesc ? window.gbAppDesc(a) : a.description || "";
       const haystack = title + " " + a.title + " " + a.category + " " + desc;
       if (!query || haystack.toLowerCase().indexOf(query) !== -1) {
-        results.push({ kind: "app", id: a.id, title: title, subtitle: a.category, icon: a.icon, color: a.color, url: a.hxGet });
+        results.push({ kind: "app", id: a.id, title: title, subtitle: a.category, color: a.color, url: a.hxGet });
       }
     });
 
@@ -96,7 +96,6 @@ const Spotlight = (() => {
         id: "goal",
         title: tr("spotlight-goal", "Plan goal in Chat: “{goal}”", { goal: q.trim().substring(0, 60) }),
         subtitle: tr("spotlight-goal-subtitle", "Concierge · plan a goal in Chat"),
-        icon: '<path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/>',
         color: "#84d669",
         goal: q.trim(),
       });
@@ -109,7 +108,7 @@ const Spotlight = (() => {
     box.innerHTML = results
       .map((r, i) => `
         <div class="gb-spotlight-item ${i === 0 ? "active" : ""}" data-i="${i}">
-          <div class="gb-spotlight-icon" style="color:${r.color || "#88ccff"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${r.icon || ""}</svg></div>
+          <div class="gb-spotlight-icon" style="color:${r.color || "#88ccff"}">${r.kind === "app" ? window.GBIcons.app(r.id) : window.GBIcons.html("star")}</div>
           <div class="gb-spotlight-text">
             <div class="gb-spotlight-title">${escapeHtml(r.title)}</div>
             <div class="gb-spotlight-sub">${escapeHtml(r.subtitle)}</div>
