@@ -140,6 +140,13 @@ function gbDocsSaveBlob(blob, name) {
     link.remove();
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
 }
+function docsExportRequest(url, options) {
+    var session = window.GBSession;
+    var init = Object.assign({ credentials: "same-origin" }, options);
+    return session && typeof session.fetch === "function"
+        ? session.fetch(url, init) : fetch(url, init);
+}
+
 function GBDocsExport(format, id, opts) {
     var options = opts || {};
     function settle(outcome) { if (typeof options.onSettle === "function") options.onSettle(outcome); }
@@ -149,15 +156,11 @@ function GBDocsExport(format, id, opts) {
             GBToasts.show(docsT("action-export", "Export"), pageNotice, "warn");
         }
     }
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-        window.localStorage.getItem("gb-access-token") ||
-        window.sessionStorage.getItem("gb-access-token") || "";
-    var headers = token ? { Authorization: "Bearer " + token } : {};
-    var fetchOptions = { headers: headers };
+    var fetchOptions = {};
     if (options.signal) fetchOptions.signal = options.signal;
     if (typeof options.onStart === "function") options.onStart();
     var exportFidelity = null;
-    fetch("/api/docs/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), fetchOptions)
+    docsExportRequest("/api/docs/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), fetchOptions)
         .then(function (response) {
             if (response.status === 401 || response.status === 403) {
                 var denial = new Error("denied");
@@ -224,18 +227,14 @@ function GBDocsExport(format, id, opts) {
 window.GBDocsExport = GBDocsExport;
 
 function GBDocsApplyTemplateByName(name) {
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-        window.localStorage.getItem("gb-access-token") ||
-        window.sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
-    fetch("/api/docs/template/" + encodeURIComponent(name), { headers: headers })
+    docsExportRequest("/api/docs/template/" + encodeURIComponent(name), { headers: headers })
         .then(function (response) {
             if (!response.ok) throw new Error("HTTP " + response.status);
             return response.json();
         })
         .then(function (doc) {
-            return fetch("/api/docs/save", {
+            return docsExportRequest("/api/docs/save", {
                 method: "POST",
                 headers: headers,
                 body: JSON.stringify({ id: doc.id, title: doc.title, content: doc.content }),
@@ -438,13 +437,9 @@ function GBDocsCompare(event) {
         );
         return false;
     }
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-        window.localStorage.getItem("gb-access-token") ||
-        window.sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
     output.textContent = docsT("docs-compare-running", "Comparing…");
-    fetch("/api/docs/compare", {
+    docsExportRequest("/api/docs/compare", {
         method: "POST",
         headers: headers,
         body: JSON.stringify({ original_doc_id: original, modified_doc_id: modified }),
@@ -498,12 +493,8 @@ function GBDocsRefreshTrackChanges() {
     var id = (view && view.getAttribute("data-id")) ||
         (article && article.dataset ? article.dataset.docId : "") || "";
     if (!id) return;
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-        window.localStorage.getItem("gb-access-token") ||
-        window.sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
-    fetch("/suite/docs/fragments/track-changes", {
+    docsExportRequest("/suite/docs/fragments/track-changes", {
         method: "POST",
         headers: headers,
         body: JSON.stringify({ id: id }),

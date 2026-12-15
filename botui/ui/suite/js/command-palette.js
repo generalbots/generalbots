@@ -311,6 +311,8 @@
   function runResult(idx) {
     var r = state.results[idx];
     if (!r) return;
+    var policy = window.GBPaletteCatalog;
+    if (policy && policy.canOffer && !policy.canOffer(r.appId, r.command)) return;
     closePalette();
     if (r.type === "app") {
       var app = r.app || authorizedApps().filter(function (a) { return a.id === r.appId; })[0];
@@ -427,9 +429,11 @@
     }
   });
 
-  window.addEventListener("localeChanged", function () {
+  function refreshOpenPalette() {
     if (window.GBCommandPalette.overlay) renderPalette(window.GBCommandPalette.overlay);
-  });
+  }
+  window.addEventListener("localeChanged", refreshOpenPalette);
+  window.addEventListener("gb-apps-catalog-loaded", refreshOpenPalette);
 
   window.GBCommandPalette.toggle = toggle;
   window.GBCommandPalette.open = openPalette;

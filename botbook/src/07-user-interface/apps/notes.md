@@ -17,6 +17,7 @@ Sticky Notes puts short notes on your desktop where you will actually see them, 
 | **Delete** | Remove a note when it is done; an accidental deletion can be undone |
 | **Accessible names** | The Share and Delete actions name the note they act on — its first words, or its time while the note is still empty — and the share dialog uses the same title, refreshed as you type |
 | **Persistence** | Notes survive reloads; they are stored, not held in the page. A note added before the board finished loading is kept and synced instead of being dropped |
+| **Personal reminders** | **Remind me** on a card stores a due date and time in this browser, together with the zone it was set in. When a note becomes due it is listed once in a reminders banner above the board and marked on its card: **Recover** brings that card forward, **Snooze 10 minutes** reschedules the same reminder, and **Clear** or **Dismiss** removes it without changing the note. Reminders are personal to the browser, do not create a task or a Chat request, and do not send desktop notifications |
 
 ## When to use it
 

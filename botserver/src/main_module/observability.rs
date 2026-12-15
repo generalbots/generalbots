@@ -98,6 +98,10 @@ pub async fn publish(state: &AppState) {
     )
     .await;
 
+    for (name, value) in super::server::pilot_admission::handler_metrics() {
+        gauge(collector, name, value, &[("replica", replica_id())]).await;
+    }
+
     let since = chrono::Utc::now() - chrono::Duration::from_std(RATE_WINDOW).unwrap_or_default();
     let metrics = collector.get_metrics().await;
     let (requests, errors) = count_requests(&metrics, since);

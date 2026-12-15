@@ -1,10 +1,11 @@
 "use strict";
 
 /*
- * Sticky Notes card actions (#3543, #4136).
- * Binds per-card sharing and the "turn this note into a task draft" chat action,
- * and keeps the Share/Delete accessible names in step with the current note
- * title. Typing refreshes the names in place, without replacing the editor.
+ * Sticky Notes card actions (#3543, #4031, #4136).
+ * Binds per-card sharing, the "turn this note into a task draft" chat action
+ * and the personal reminder editor, and keeps the Share/Delete accessible
+ * names in step with the current note title. Typing refreshes the names in
+ * place, without replacing the editor.
  */
 (function () {
   if (!window.GBNotes) return;
@@ -119,6 +120,15 @@
     });
   }
 
+  // Remind me opens the personal date/time editor on this card (#4031).
+  function remind(board) {
+    Array.from(board.querySelectorAll("[data-remind-key]")).forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (window.GBNotesReminders) window.GBNotesReminders.openEditor(button);
+      });
+    });
+  }
+
   function chat(board) {
     Array.from(board.querySelectorAll("[data-chat-key]")).forEach(function (button) {
       button.addEventListener("click", function () {
@@ -143,6 +153,7 @@
     if (!board) return;
     share(board);
     chat(board);
+    remind(board);
     relabel(board);
     follow(board);
   }

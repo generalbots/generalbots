@@ -27,6 +27,12 @@
       .catch(function () { return cache; });
   }
 
+  function canOffer(appId, command) {
+    var WM = window.__GBWindowManager || {};
+    if (WM.appAccessReason && WM.appAccessReason(appId)) return false;
+    return !command || !command.admin_only || !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+  }
+
   function apps(catalog) {
     var entries = catalog || [];
     var flags = {};
@@ -34,6 +40,7 @@
     var WM = window.__GBWindowManager || {};
     var list = (window.APPS_REGISTRY || []).filter(function (app) {
       var meta = flags[app.id] || app;
+      if (!canOffer(app.id)) return false;
       if (meta.internal === true || meta.hidden === true || meta.launcher_visibility === "internal") return false;
       if (meta.admin === true || meta.launcher_visibility === "admin") {
         return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
@@ -43,7 +50,11 @@
     });
     if (!list.length) {
       list = entries.filter(function (app) {
-        if (app.internal === true || app.hidden === true) return false;
+        if (!canOffer(app.id) || app.internal === true ||
+            app.launcher_visibility === "internal" || app.hidden === true) return false;
+        if (app.admin === true || app.launcher_visibility === "admin") {
+          return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+        }
         return app.enabled !== false && app.compiled !== false;
       });
     }
@@ -85,6 +96,7 @@
   window.GBPaletteCatalog = {
     load: load,
     apps: apps,
+    canOffer: canOffer,
     focusedAppId: focusedAppId,
     filterOptions: filterOptions,
   };

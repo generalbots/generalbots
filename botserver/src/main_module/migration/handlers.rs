@@ -79,6 +79,10 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route("/api/migrations/:job_id", get(super::engine_routes::detail))
         .route(
+            "/api/migrations/:job_id/resume-preview",
+            get(super::engine_routes::resume_preview),
+        )
+        .route(
             "/api/migrations/:job_id/start",
             post(super::engine_routes::start),
         )

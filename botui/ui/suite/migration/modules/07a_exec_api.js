@@ -146,6 +146,13 @@
     start: function (body) { return send("start", body); },
     pause: function (body) { return send("pause", body); },
     resume: function (body) { return send("resume", body); },
+    resumePreview: function () {
+      var fixture = preview();
+      if (fixture) return Promise.resolve(fixture.resumePreview());
+      return guarded(function () {
+        return transport()(jobPath("/resume-preview"));
+      });
+    },
     cancel: function (body) { return send("cancel", body); },
     throttle: function (body) { return send("throttle", body); },
     priority: function (body) { return send("priority", body); },

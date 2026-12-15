@@ -96,8 +96,7 @@ pub fn load_cutover(conn: &mut PgConnection, job_id: Uuid) -> QueryResult<Cutove
         .unwrap_or_default())
 }
 
-/// Upsert the whole cutover row (one row per job, so a read-modify-write is
-/// safe and keeps every action in one statement).
+/// Persist the change only while the cutover row is at the read revision.
 pub fn save_cutover(
     conn: &mut PgConnection,
     job_id: Uuid,
@@ -105,7 +104,7 @@ pub fn save_cutover(
     branch_id: Uuid,
     row: &CutoverRow,
     updated_by: Uuid,
-) -> QueryResult<()> {
+) -> QueryResult<bool> {
     use diesel::sql_types::{Bool, Jsonb, Nullable, Text, Timestamptz, Uuid as DieselUuid};
 
     diesel::sql_query(
@@ -118,7 +117,9 @@ pub fn save_cutover(
           source_writable = EXCLUDED.source_writable, delta = EXCLUDED.delta, \
           switch = EXCLUDED.switch, verification = EXCLUDED.verification, \
           rollback = EXCLUDED.rollback, decommission = EXCLUDED.decommission, \
-          updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at",
+          updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at \
+          WHERE migration_cutover.org_id = $2 AND migration_cutover.branch_id = $3 \
+            AND migration_cutover.updated_at = $15",
     )
     .bind::<DieselUuid, _>(job_id)
     .bind::<DieselUuid, _>(org_id)
@@ -134,8 +135,9 @@ pub fn save_cutover(
     .bind::<Jsonb, _>(&row.decommission)
     .bind::<DieselUuid, _>(updated_by)
     .bind::<Timestamptz, _>(Utc::now())
+    .bind::<Timestamptz, _>(row.updated_at)
     .execute(conn)
-    .map(|_| ())
+    .map(|count| count == 1)
 }
 
 /// One recorded approval (the e-mail is stored, never echoed raw).

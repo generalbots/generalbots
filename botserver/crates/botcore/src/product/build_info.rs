@@ -16,6 +16,16 @@ pub fn version() -> String {
 
 /// Short commit hash the binary was built from.
 pub fn commit() -> String {
+    let commit = full_commit();
+    if commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return commit[..7].to_string();
+    }
+    commit
+}
+
+/// Full build identity for exact policy matching. Older artifacts may have
+/// only a short stamp and must not match a policy for a full revision.
+pub fn full_commit() -> String {
     text(option_env!("BOTSERVER_COMMIT"))
 }
 

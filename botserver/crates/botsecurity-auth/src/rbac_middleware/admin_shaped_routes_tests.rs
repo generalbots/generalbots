@@ -137,3 +137,33 @@ async fn governance_mutations_are_admin_only() {
         read.reason
     );
 }
+
+#[tokio::test]
+async fn changed_role_does_not_reuse_a_cached_route_or_resource_grant() {
+    let manager = RbacManager::with_defaults();
+    let path = "/api/admin/example";
+    manager
+        .register_route(
+            RoutePermission::new(path, "POST", "").with_roles(vec!["Admin".to_string()]),
+        )
+        .await;
+    let user = AuthenticatedUser::new(Uuid::new_v4(), "example".to_string());
+    let admin = user.clone().with_role(Role::Admin);
+
+    assert!(manager.check_route_access(path, "POST", &admin).await.is_allowed());
+    assert!(manager.check_resource_access(&admin, "example", "resource", "write").await.is_allowed());
+    assert!(!manager.check_route_access(path, "POST", &user).await.is_allowed());
+    assert!(!manager.check_resource_access(&user, "example", "resource", "write").await.is_allowed());
+}
+
+#[tokio::test]
+async fn refreshed_role_recomputes_a_cached_permission_string() {
+    let manager = RbacManager::with_defaults();
+    let user = AuthenticatedUser::new(Uuid::new_v4(), "example".to_string());
+    let moderator = user.clone().with_role(Role::Moderator);
+    let write = Permission::Write.as_alias();
+
+    assert!(!manager.check_permission_string(&user, write).await);
+    assert!(manager.check_permission_string(&moderator, write).await);
+    assert!(!manager.check_permission_string(&user, write).await);
+}

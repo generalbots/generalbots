@@ -9,7 +9,7 @@ use axum::routing::{get, post, put};
 use axum::Router;
 use botcore::shared::state::AppState;
 
-use super::{api, api_cutover, manifest_api};
+use super::{api, api_cutover, api_rollback, manifest_api};
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
@@ -48,7 +48,7 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route(
             "/api/migrations/:job_id/cutover/rollback",
-            post(api_cutover::post_rollback),
+            post(api_rollback::post_rollback),
         )
         .route(
             "/api/migrations/:job_id/cutover/decommission",

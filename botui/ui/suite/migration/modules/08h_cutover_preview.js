@@ -70,6 +70,14 @@
       exceptions: [{ code: "item_too_large", owner: "ops@example.com", expires_at: "2026-12-30" }],
       report: {}
     },
+    rollback_impact: {
+      cutover_at: "2026-12-08T18:00:00Z",
+      assessed_at: "2026-12-08T19:00:00Z",
+      cutover_revision: "fixture-1",
+      coverage: "complete",
+      surfaces: ["mail", "files"],
+      counts: { destination_only: 2, conflicts: 3, unchanged: 4 }
+    },
     rollback: {
       window_hours: 72,
       armed: true,

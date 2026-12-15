@@ -28,26 +28,12 @@
     if (status) status.textContent = message;
   };
 
-  var accessToken = function () {
-    var token = "";
-    if (typeof window.getGBAccessToken === "function") {
-      token = window.getGBAccessToken() || "";
-    }
-    if (!token && window.localStorage) {
-      token =
-        window.localStorage.getItem("gb-access-token") ||
-        window.localStorage.getItem("gb_token") ||
-        "";
-    }
-    return token;
-  };
-
-  var headers = function () {
-    var base = { "Content-Type": "application/json" };
-    var token = accessToken();
-    if (token) base.Authorization = "Bearer " + token;
-    return base;
-  };
+  function headers() {
+    var headers = { "Content-Type": "application/json" };
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
+  }
 
   function element(tag, className, text) {
     var node = document.createElement(tag);

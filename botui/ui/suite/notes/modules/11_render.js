@@ -12,8 +12,12 @@
 
   var pendingFocusKey = null;
 
-  function t(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  function t(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    Object.keys(params || {}).forEach(function (name) {
+      text = text.split("{" + name + "}").join(String(params[name]));
+    });
+    return text;
   }
 
   function core() {
@@ -95,14 +99,28 @@
         }
         var notePreview = String(n.text || "").slice(0, 30).replace(/"/g, "&quot;");
         var keyAttr = ' data-key="' + escapeHtml(key) + '" data-ts="' + String(n.ts) + '" data-z="' + zIndex + '"';
+        // A personal reminder is attached to the note key, never to shared text.
+        var reminder = window.GBNotesReminders ? window.GBNotesReminders.entry(key) : null;
+        var reminderDue = !!(reminder && reminder.dueAtMs <= Date.now());
+        var reminderTime = reminder ? window.GBNotesReminders.format(reminder) : "";
+        var reminderLabel = reminder
+          ? t("notes-reminder-due", "Reminder due {time}", { time: reminderTime })
+          : t("notes-remind-me", "Remind me");
+        var remindBtn = '<button class="note-remind' + (reminder ? " is-set" : "") +
+          (reminderDue ? " is-overdue" : "") + '" data-remind-key="' + escapeHtml(key) +
+          '" title="' + escapeHtml(reminderLabel) + '" aria-label="' + escapeHtml(reminderLabel) +
+          '">' +
+          (window.GBIcons ? window.GBIcons.html(reminder ? "bell" : "clock", 14) : "⏰") + '</button>';
         var shareBtn = serverMode && n.mine && window.GBCollabShare
           ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="Share" aria-label="Share note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("arrowUpRight", 14) : "") + '</button>'
           : "";
         return (
-          '<div class="note-card" style="background:' + escapeHtml(n.color || defaults[0]) + ";" + posStyle + '"' + keyAttr + '>' +
+          '<div class="note-card" style="background:' + escapeHtml(n.color || defaults[0]) + ";" + posStyle + '"' + keyAttr +
+          (reminderDue ? ' data-remind-due="1"' : "") + '>' +
           '<textarea data-key="' + escapeHtml(key) + '" data-gb-field="text" placeholder="Write…"' + (editable ? "" : " readonly") + ">" + escapeHtml(n.text) + "</textarea>" +
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
+          remindBtn +
           shareBtn +
           '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
           (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
@@ -129,6 +147,7 @@
 
     if (window.GBNotesActions) window.GBNotesActions.bind(board);
     if (window.GBNotesArrange) window.GBNotesArrange.attach(board);
+    if (window.GBNotesReminders) window.GBNotesReminders.refreshBanner();
 
     if (pendingFocusKey) {
       focusCard(board, pendingFocusKey);

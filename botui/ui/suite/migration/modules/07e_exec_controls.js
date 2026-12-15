@@ -107,9 +107,9 @@
     }).catch(function (error) { return fail("pause", error); });
   }
 
-  function resume() {
+  function resume(reviewed) {
     busy("resume", true);
-    return M.execApi.resume({}).then(function (payload) {
+    return M.execApi.resume(reviewed).then(function (payload) {
       return settle("resume", payload, "migration-exec-resumed", "Resume requested from the last checkpoint.");
     }).catch(function (error) { return fail("resume", error); });
   }
@@ -289,7 +289,7 @@
       "A dry run must pass before the job can start.");
     setDisabled("[data-exec-action=pause]", isBusy("pause") || PAUSABLE.indexOf(current) === -1,
       "migration-exec-pause-unavailable", "Only a running job can be paused.");
-    setDisabled("[data-exec-action=resume]", isBusy("resume") || !paused,
+    setDisabled("[data-exec-action=resume]", isBusy("resume") || (M.state.source === "preview" ? !paused : !M.state.jobId),
       "migration-exec-resume-unavailable", "Only a paused job can be resumed.");
     setDisabled("[data-exec-action=retry]", isBusy("retry") || !exec.errors.length,
       "migration-exec-retry-unavailable", "There is no failed item to retry.");
@@ -302,6 +302,7 @@
     }
     renderThrottle();
     renderPriority();
+    if (M.resumeReview) M.resumeReview.reconcile();
   }
 
   M.execControls = {

@@ -293,17 +293,7 @@
     }
 
     function api(path, opts) {
-        opts = Object.assign({}, opts || {});
-        opts.headers = Object.assign({}, opts.headers || {});
-        if (window.GBSession && typeof window.GBSession.fetch === "function") {
-            return window.GBSession.fetch(path, opts).then(function (r) {
-                return r.json().catch(function () {
-                    return { success: false, error: "HTTP " + r.status };
-                });
-            });
-        }
-        opts.credentials = "same-origin";
-        return fetch(path, opts).then(function (r) {
+        return vibeAuthFetch(path, opts).then(function (r) {
             return r.json().catch(function () {
                 return { success: false, error: "HTTP " + r.status };
             });

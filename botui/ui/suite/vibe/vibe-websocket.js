@@ -90,43 +90,23 @@ function connectVibeWs() {
 
     var botName = window.__INITIAL_BOT_NAME__ || "default";
 
-    if (!connectVibeWs.accessChecked) {
-        connectVibeWs.accessChecked = true;
-        fetch("/api/bot/public?bot_name=" + encodeURIComponent(botName), {
-            credentials: "same-origin",
-        })
-            .then(function (r) { return r.ok ? r.json() : {}; })
-            .then(function (info) {
-                var isPublic =
-                    info.is_public === true || String(info.is_public) === "true";
-                var token =
-                    window.GBSecurity && typeof GBSecurity.getToken === "function"
-                        ? GBSecurity.getToken()
-                        : null;
-                if (!isPublic && !token) {
-                    vibeSafeStatus("auth-required");
-                    if (window.GBAlerts) {
-                        GBAlerts.warning(
-                            "Vibe",
-                            "This bot is private — sign in to connect the assistant.",
-                        );
-                    }
-                    console.warn(
-                        "[Vibe] bot '" + botName + "' is private; WebSocket not attempted",
-                    );
-                    return;
-                }
-                connectVibeWs();
-            })
-            .catch(function () { connectVibeWs(); });
-        return;
-    }
-
     vibeAuthFetch("/api/auth?bot_name=" + encodeURIComponent(botName))
-        .then(function (r) {
-            return r.json();
+        .then(function (response) {
+            if (!response.ok) throw new Error("Vibe session unavailable");
+            return response.json();
         })
         .then(function (auth) {
+            if (auth.is_authenticated === true) return auth;
+            return vibeAuthFetch("/api/bot/public?bot_name=" + encodeURIComponent(botName))
+                .then(function (response) { return response.ok ? response.json() : {}; })
+                .then(function (info) {
+                    if (info.is_public === true || info.is_public === "true") return auth;
+                    vibeSafeStatus("auth-required");
+                    return null;
+                });
+        })
+        .then(function (auth) {
+            if (!auth) return;
             vibeUserId = auth.user_id;
             vibeSessionId = auth.session_id;
             vibeBotId = auth.bot_id || "default";
