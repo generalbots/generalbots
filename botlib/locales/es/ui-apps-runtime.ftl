@@ -141,6 +141,19 @@ sheet-pivot-table = Tabla Dinámica
 sheet-pivot-stale-sheet = Esta tabla dinámica pertenece a otra hoja. Cierre y vuelva a abrir la tabla dinámica.
 sheet-ai-stale-workbook = Esta solicitud de IA pertenece a otro libro. Cierre y vuelva a abrir el asistente.
 sheet-ai-assistant = Asistente de IA
+sheet-ai-proposal = Cambio propuesto
+sheet-ai-discard = Descartar
+sheet-ai-refresh-proposal = Actualizar propuesta
+sheet-ai-empty-cell = (vacío)
+sheet-ai-stale-preview = La celda cambió mientras la propuesta esperaba. Actualícela antes de aplicar.
+sheet-ai-applying = Aplicando el cambio propuesto…
+sheet-ai-applied = Cambio aplicado.
+sheet-ai-apply-failed = El cambio no se guardó. Inténtelo de nuevo.
+sheet-ai-undo-failed = No se pudo deshacer el cambio. Inténtelo de nuevo.
+sheet-ai-undone = Cambio deshecho.
+sheet-ai-discarded = Propuesta descartada.
+sheet-ai-unsupported = El asistente propuso un cambio que este diálogo no puede aplicar.
+sheet-ai-invalid-proposal = No se pudo leer la propuesta del asistente.
 sheet-insert-chart = Insertar Gráfico
 sheet-custom-format = Formato Numérico Personalizado
 sheet-find-replace = Buscar y Reemplazar
@@ -164,6 +177,7 @@ sheet-tab-rename-prompt = Nuevo nombre de la hoja:
 sheet-invalid-value = Valor inválido
 sheet-loading = Cargando...
 sheet-panel-load-error = Error al cargar el panel.
+sheet-panel-back = Volver a la hoja
 sheet-sidebar-load-error = Error al cargar las hojas de cálculo.
 sheet-sidebar-load-first = Cargue primero una hoja de cálculo.
 sheet-my-sheets = Mis Hojas de Cálculo
@@ -899,6 +913,7 @@ campaigns-approval-rejected = Rechazado
 campaigns-failed-request-review = No se pudo solicitar la revisión: { $message }
 campaigns-failed-record-approval = No se pudo registrar la aprobación: { $message }
 
+slides-ai-stale-slide = La presentación o la diapositiva cambiaron. Revisa la selección e inténtalo de nuevo.
 slides-deck-prompt-label = Describe una presentación
 slides-deck-prompt-placeholder = ej. logística portuaria, 6 diapositivas
 slides-deck-page-count-placeholder = Diapositivas
@@ -916,6 +931,20 @@ slides-deck-refine-needed = Escribe primero el comando de refinado.
 slides-deck-refining = Aplicando el refinado…
 slides-deck-refined = Refinado aplicado: {action}
 slides-deck-refine-error = El refinado fue rechazado.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Revisar notas de la diapositiva {n}
+slides-ai-notes-preview = Notas del ponente propuestas
+slides-ai-notes-current = Notas actuales
+slides-ai-notes-empty = Sin notas actuales
+slides-ai-notes-apply = Aplicar
+slides-ai-notes-discard = Descartar
+slides-ai-notes-undo = Deshacer
+slides-ai-notes-applying = Aplicando las notas propuestas…
+slides-ai-notes-applied = Notas aplicadas a la diapositiva {n}.
+slides-ai-notes-restoring = Restaurando las notas anteriores…
+slides-ai-notes-undone = Se restauraron las notas anteriores.
+slides-ai-notes-failed = No se pudieron guardar las notas. Inténtalo de nuevo.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Aprobar

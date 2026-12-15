@@ -702,6 +702,7 @@ campaigns-approval-rejected = 已拒绝
 campaigns-failed-request-review = 请求审核失败：{ $message }
 campaigns-failed-record-approval = 记录审批失败：{ $message }
 
+slides-ai-stale-slide = 演示文稿或幻灯片已更改。请检查所选内容后重试。
 slides-deck-prompt-label = 描述幻灯片
 slides-deck-prompt-placeholder = 例如：港口物流，6 页幻灯片
 slides-deck-page-count-placeholder = 页数
@@ -719,6 +720,20 @@ slides-deck-refine-needed = 请先输入修改命令。
 slides-deck-refining = 正在应用修改…
 slides-deck-refined = 已应用修改：{action}
 slides-deck-refine-error = 修改被拒绝。
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = 查看第 {n} 张幻灯片的备注
+slides-ai-notes-preview = 建议的演讲者备注
+slides-ai-notes-current = 当前备注
+slides-ai-notes-empty = 没有当前备注
+slides-ai-notes-apply = 应用
+slides-ai-notes-discard = 放弃
+slides-ai-notes-undo = 撤销
+slides-ai-notes-applying = 正在应用建议的备注…
+slides-ai-notes-applied = 已将备注应用到第 {n} 张幻灯片。
+slides-ai-notes-restoring = 正在恢复之前的备注…
+slides-ai-notes-undone = 之前的备注已恢复。
+slides-ai-notes-failed = 无法保存备注。请重试。
 
 # XRM quote/order approval (#3077)
 xrm-approve = 批准
@@ -991,6 +1006,19 @@ collab-undo-element-change = Element change
 sheet-open-failed-kept = 之前的工作簿仍然打开且未被更改。请重试打开请求的文件。
 sheet-pivot-stale-sheet = 此数据透视表属于另一个工作表。请关闭并重新打开该数据透视表。
 sheet-ai-stale-workbook = 此 AI 请求属于另一个工作簿。请关闭并重新打开助手。
+sheet-ai-invalid-proposal = 无法读取助手的建议。
+sheet-ai-unsupported = 助手建议的更改无法在此对话框中应用。
+sheet-ai-discarded = 建议已放弃。
+sheet-ai-undone = 更改已撤销。
+sheet-ai-undo-failed = 无法撤销更改。请重试。
+sheet-ai-apply-failed = 更改未保存。请重试。
+sheet-ai-applied = 更改已应用。
+sheet-ai-applying = 正在应用建议的更改…
+sheet-ai-stale-preview = 等待建议期间单元格已更改。应用前请刷新。
+sheet-ai-empty-cell = （空）
+sheet-ai-refresh-proposal = 刷新建议
+sheet-ai-discard = 放弃
+sheet-ai-proposal = 建议的更改
 
 # Worksheet rename and cell-note dialogs (#3794)
 sheet-tab-rename-title = Rename worksheet
@@ -1011,3 +1039,4 @@ sheet-note-offline = You are offline. The note was not saved.
 sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
+sheet-panel-back = 返回工作表

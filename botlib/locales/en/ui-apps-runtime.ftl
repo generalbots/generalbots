@@ -141,6 +141,19 @@ sheet-pivot-table = Pivot Table
 sheet-pivot-stale-sheet = This pivot belongs to another worksheet. Close and reopen the pivot.
 sheet-ai-stale-workbook = This AI request belongs to another workbook. Close and reopen the assistant.
 sheet-ai-assistant = AI Assistant
+sheet-ai-proposal = Proposed change
+sheet-ai-discard = Discard
+sheet-ai-refresh-proposal = Refresh proposal
+sheet-ai-empty-cell = (empty)
+sheet-ai-stale-preview = The cell changed while the proposal waited. Refresh it before applying.
+sheet-ai-applying = Applying the proposed change…
+sheet-ai-applied = Change applied.
+sheet-ai-apply-failed = The change was not saved. Try again.
+sheet-ai-undo-failed = The change could not be undone. Try again.
+sheet-ai-undone = Change undone.
+sheet-ai-discarded = Proposal discarded.
+sheet-ai-unsupported = The assistant proposed a change this dialog cannot apply.
+sheet-ai-invalid-proposal = The assistant's proposal could not be read.
 sheet-insert-chart = Insert Chart
 sheet-custom-format = Custom Number Format
 sheet-find-replace = Find & Replace
@@ -164,6 +177,7 @@ sheet-tab-rename-prompt = New worksheet name:
 sheet-invalid-value = Invalid value
 sheet-loading = Loading...
 sheet-panel-load-error = Error loading panel.
+sheet-panel-back = Back to sheet
 sheet-sidebar-load-error = Error loading sheets.
 sheet-sidebar-load-first = Load a spreadsheet first.
 sheet-my-sheets = My Sheets
@@ -906,6 +920,7 @@ campaigns-approval-rejected = Rejected
 campaigns-failed-request-review = Failed to request review: { $message }
 campaigns-failed-record-approval = Failed to record approval: { $message }
 
+slides-ai-stale-slide = The deck or slide changed. Check the selection and try again.
 slides-deck-prompt-label = Describe a deck
 slides-deck-prompt-placeholder = e.g. harbour logistics, 6 slides
 slides-deck-page-count-placeholder = Slides
@@ -923,6 +938,20 @@ slides-deck-refine-needed = Write the refinement command first.
 slides-deck-refining = Applying the refinement…
 slides-deck-refined = Refinement applied: {action}
 slides-deck-refine-error = The refinement was refused.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Review notes for slide {n}
+slides-ai-notes-preview = Proposed speaker notes
+slides-ai-notes-current = Current notes
+slides-ai-notes-empty = No current notes
+slides-ai-notes-apply = Apply
+slides-ai-notes-discard = Discard
+slides-ai-notes-undo = Undo
+slides-ai-notes-applying = Applying the proposed notes…
+slides-ai-notes-applied = Notes applied to slide {n}.
+slides-ai-notes-restoring = Restoring the previous notes…
+slides-ai-notes-undone = The previous notes were restored.
+slides-ai-notes-failed = The notes could not be saved. Try again.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Approve

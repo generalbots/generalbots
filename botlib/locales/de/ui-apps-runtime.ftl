@@ -702,6 +702,7 @@ campaigns-approval-rejected = Abgelehnt
 campaigns-failed-request-review = Überprüfung konnte nicht angefordert werden: { $message }
 campaigns-failed-record-approval = Genehmigung konnte nicht gespeichert werden: { $message }
 
+slides-ai-stale-slide = Die Präsentation oder die Folie hat sich geändert. Prüfen Sie die Auswahl und versuchen Sie es erneut.
 slides-deck-prompt-label = Deck beschreiben
 slides-deck-prompt-placeholder = z. B. Hafenlogistik, 6 Folien
 slides-deck-page-count-placeholder = Folien
@@ -719,6 +720,20 @@ slides-deck-refine-needed = Zuerst den Bearbeitungsbefehl schreiben.
 slides-deck-refining = Bearbeitung wird angewendet…
 slides-deck-refined = Bearbeitung angewendet: {action}
 slides-deck-refine-error = Die Bearbeitung wurde abgelehnt.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Notizen für Folie {n} prüfen
+slides-ai-notes-preview = Vorgeschlagene Sprechernotizen
+slides-ai-notes-current = Aktuelle Notizen
+slides-ai-notes-empty = Keine aktuellen Notizen
+slides-ai-notes-apply = Übernehmen
+slides-ai-notes-discard = Verwerfen
+slides-ai-notes-undo = Rückgängig
+slides-ai-notes-applying = Die vorgeschlagenen Notizen werden übernommen…
+slides-ai-notes-applied = Notizen auf Folie {n} übernommen.
+slides-ai-notes-restoring = Die vorherigen Notizen werden wiederhergestellt…
+slides-ai-notes-undone = Die vorherigen Notizen wurden wiederhergestellt.
+slides-ai-notes-failed = Die Notizen konnten nicht gespeichert werden. Versuchen Sie es erneut.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Genehmigen
@@ -991,6 +1006,19 @@ collab-undo-element-change = Element change
 sheet-open-failed-kept = Die vorherige Arbeitsmappe ist weiterhin geöffnet und unverändert. Versuchen Sie erneut, die angeforderte Datei zu öffnen.
 sheet-pivot-stale-sheet = Diese Pivot-Tabelle gehört zu einem anderen Arbeitsblatt. Schließen und öffnen Sie sie erneut.
 sheet-ai-stale-workbook = Diese KI-Anfrage gehört zu einer anderen Arbeitsmappe. Schließen und öffnen Sie den Assistenten erneut.
+sheet-ai-invalid-proposal = Der Vorschlag des Assistenten konnte nicht gelesen werden.
+sheet-ai-unsupported = Der Assistent hat eine Änderung vorgeschlagen, die dieser Dialog nicht anwenden kann.
+sheet-ai-discarded = Vorschlag verworfen.
+sheet-ai-undone = Änderung rückgängig gemacht.
+sheet-ai-undo-failed = Die Änderung konnte nicht rückgängig gemacht werden. Versuchen Sie es erneut.
+sheet-ai-apply-failed = Die Änderung wurde nicht gespeichert. Versuchen Sie es erneut.
+sheet-ai-applied = Änderung angewendet.
+sheet-ai-applying = Vorgeschlagene Änderung wird angewendet…
+sheet-ai-stale-preview = Die Zelle hat sich geändert, während der Vorschlag wartete. Aktualisieren Sie ihn vor dem Anwenden.
+sheet-ai-empty-cell = (leer)
+sheet-ai-refresh-proposal = Vorschlag aktualisieren
+sheet-ai-discard = Verwerfen
+sheet-ai-proposal = Vorgeschlagene Änderung
 
 # Worksheet rename and cell-note dialogs (#3794)
 sheet-tab-rename-title = Rename worksheet
@@ -1011,3 +1039,4 @@ sheet-note-offline = You are offline. The note was not saved.
 sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
+sheet-panel-back = Zurück zum Blatt

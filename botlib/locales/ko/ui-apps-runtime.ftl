@@ -818,6 +818,19 @@ project-task-not-found = 작업을 찾을 수 없습니다
 project-title = 프로젝트
 sheet-advanced-ranges = 고급 작업
 sheet-ai-assistant = AI 비서
+sheet-ai-proposal = 제안된 변경
+sheet-ai-discard = 취소
+sheet-ai-refresh-proposal = 제안 새로 고침
+sheet-ai-empty-cell = (비어 있음)
+sheet-ai-stale-preview = 제안을 기다리는 동안 셀이 변경되었습니다. 적용하기 전에 새로 고치세요.
+sheet-ai-applying = 제안된 변경을 적용하는 중…
+sheet-ai-applied = 변경이 적용되었습니다.
+sheet-ai-apply-failed = 변경이 저장되지 않았습니다. 다시 시도하세요.
+sheet-ai-undo-failed = 변경을 취소할 수 없습니다. 다시 시도하세요.
+sheet-ai-undone = 변경이 취소되었습니다.
+sheet-ai-discarded = 제안이 취소되었습니다.
+sheet-ai-unsupported = 도우미가 이 대화상자에서 적용할 수 없는 변경을 제안했습니다.
+sheet-ai-invalid-proposal = 도우미의 제안을 읽을 수 없습니다.
 sheet-array-formulas = 배열 수식
 sheet-bold = 굵게
 sheet-charts = 차트
@@ -838,6 +851,7 @@ sheet-named-ranges = 명명된 범위
 sheet-new = + 새로 만들기
 sheet-none = 아직 스프레드시트가 없습니다. 만들어 시작하세요.
 sheet-panel-load-error = 패널을 불러오는 중 오류가 발생했습니다.
+sheet-panel-back = 시트로 돌아가기
 sheet-pivot-table = 피벗 테이블
 sheet-pivot-stale-sheet = 이 피벗은 다른 워크시트에 속합니다. 피벗을 닫았다가 다시 여세요.
 sheet-ai-stale-workbook = 이 AI 요청은 다른 통합 문서에 속합니다. 도우미를 닫았다가 다시 여세요.
@@ -881,6 +895,7 @@ campaigns-approval-rejected = 거절됨
 campaigns-failed-request-review = 검토를 요청하지 못했습니다: { $message }
 campaigns-failed-record-approval = 승인을 기록하지 못했습니다: { $message }
 
+slides-ai-stale-slide = 프레젠테이션이나 슬라이드가 변경되었습니다. 선택 항목을 확인하고 다시 시도하세요.
 slides-deck-prompt-label = 덱 설명
 slides-deck-prompt-placeholder = 예: 항만 물류, 6장 슬라이드
 slides-deck-page-count-placeholder = 장 수
@@ -898,6 +913,20 @@ slides-deck-refine-needed = 먼저 수정 명령을 입력하세요.
 slides-deck-refining = 수정 적용 중…
 slides-deck-refined = 수정 적용됨: {action}
 slides-deck-refine-error = 수정이 거부되었습니다.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = 슬라이드 {n} 노트 검토
+slides-ai-notes-preview = 제안된 발표자 노트
+slides-ai-notes-current = 현재 노트
+slides-ai-notes-empty = 현재 노트 없음
+slides-ai-notes-apply = 적용
+slides-ai-notes-discard = 버리기
+slides-ai-notes-undo = 실행 취소
+slides-ai-notes-applying = 제안된 노트를 적용하는 중…
+slides-ai-notes-applied = 슬라이드 {n}에 노트를 적용했습니다.
+slides-ai-notes-restoring = 이전 노트를 복원하는 중…
+slides-ai-notes-undone = 이전 노트를 복원했습니다.
+slides-ai-notes-failed = 노트를 저장하지 못했습니다. 다시 시도하세요.
 
 # XRM quote/order approval (#3077)
 xrm-approve = 승인

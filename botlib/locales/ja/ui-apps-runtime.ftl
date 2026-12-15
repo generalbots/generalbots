@@ -702,6 +702,7 @@ campaigns-approval-rejected = 拒否済み
 campaigns-failed-request-review = レビューをリクエストできませんでした: { $message }
 campaigns-failed-record-approval = 承認を記録できませんでした: { $message }
 
+slides-ai-stale-slide = プレゼンテーションまたはスライドが変わりました。選択内容を確認して、もう一度お試しください。
 slides-deck-prompt-label = デッキを説明
 slides-deck-prompt-placeholder = 例 港湾物流、6枚のスライド
 slides-deck-page-count-placeholder = 枚数
@@ -719,6 +720,20 @@ slides-deck-refine-needed = まず修正コマンドを入力してください�
 slides-deck-refining = 修正を適用しています…
 slides-deck-refined = 修正を適用しました: {action}
 slides-deck-refine-error = 修正は拒否されました。
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = スライド {n} のノートを確認
+slides-ai-notes-preview = 提案された発表者ノート
+slides-ai-notes-current = 現在のノート
+slides-ai-notes-empty = 現在のノートはありません
+slides-ai-notes-apply = 適用
+slides-ai-notes-discard = 破棄
+slides-ai-notes-undo = 元に戻す
+slides-ai-notes-applying = 提案されたノートを適用しています…
+slides-ai-notes-applied = スライド {n} にノートを適用しました。
+slides-ai-notes-restoring = 以前のノートを復元しています…
+slides-ai-notes-undone = 以前のノートを復元しました。
+slides-ai-notes-failed = ノートを保存できませんでした。もう一度お試しください。
 
 # XRM quote/order approval (#3077)
 xrm-approve = 承認
@@ -991,6 +1006,19 @@ collab-undo-element-change = Element change
 sheet-open-failed-kept = 前のブックは開いたままで、変更されていません。要求したファイルを開くには再試行してください。
 sheet-pivot-stale-sheet = このピボットは別のワークシートに属しています。ピボットを閉じて開き直してください。
 sheet-ai-stale-workbook = この AI リクエストは別のブックのものです。アシスタントを閉じて開き直してください。
+sheet-ai-invalid-proposal = アシスタントの提案を読み取れませんでした。
+sheet-ai-unsupported = アシスタントはこのダイアログでは適用できない変更を提案しました。
+sheet-ai-discarded = 提案を破棄しました。
+sheet-ai-undone = 変更を元に戻しました。
+sheet-ai-undo-failed = 変更を元に戻せませんでした。もう一度お試しください。
+sheet-ai-apply-failed = 変更は保存されませんでした。もう一度お試しください。
+sheet-ai-applied = 変更を適用しました。
+sheet-ai-applying = 提案された変更を適用しています…
+sheet-ai-stale-preview = 提案の待機中にセルが変更されました。適用する前に更新してください。
+sheet-ai-empty-cell = （空）
+sheet-ai-refresh-proposal = 提案を更新
+sheet-ai-discard = 破棄
+sheet-ai-proposal = 変更案
 
 # Worksheet rename and cell-note dialogs (#3794)
 sheet-tab-rename-title = Rename worksheet
@@ -1011,3 +1039,4 @@ sheet-note-offline = You are offline. The note was not saved.
 sheet-note-prompt = Note text
 sheet-note-save = Save note
 sheet-note-dialog-title = Note on { $ref }
+sheet-panel-back = シートに戻る

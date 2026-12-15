@@ -140,6 +140,19 @@ sheet-pivot-table = Tabela Dinâmica
 sheet-pivot-stale-sheet = Esta tabela dinâmica pertence a outra planilha. Feche e reabra a tabela dinâmica.
 sheet-ai-stale-workbook = Esta solicitação de IA pertence a outra pasta de trabalho. Feche e reabra o assistente.
 sheet-ai-assistant = Assistente de IA
+sheet-ai-proposal = Mudança proposta
+sheet-ai-discard = Descartar
+sheet-ai-refresh-proposal = Atualizar proposta
+sheet-ai-empty-cell = (vazio)
+sheet-ai-stale-preview = A célula mudou enquanto a proposta aguardava. Atualize-a antes de aplicar.
+sheet-ai-applying = Aplicando a mudança proposta…
+sheet-ai-applied = Mudança aplicada.
+sheet-ai-apply-failed = A mudança não foi salva. Tente novamente.
+sheet-ai-undo-failed = Não foi possível desfazer a mudança. Tente novamente.
+sheet-ai-undone = Mudança desfeita.
+sheet-ai-discarded = Proposta descartada.
+sheet-ai-unsupported = O assistente propôs uma mudança que este diálogo não pode aplicar.
+sheet-ai-invalid-proposal = Não foi possível ler a proposta do assistente.
 sheet-insert-chart = Inserir Gráfico
 sheet-custom-format = Formato Numérico Personalizado
 sheet-find-replace = Localizar e Substituir
@@ -163,6 +176,7 @@ sheet-tab-rename-prompt = Novo nome da planilha:
 sheet-invalid-value = Valor inválido
 sheet-loading = Carregando...
 sheet-panel-load-error = Erro ao carregar o painel.
+sheet-panel-back = Voltar à planilha
 sheet-sidebar-load-error = Erro ao carregar planilhas.
 sheet-sidebar-load-first = Carregue uma planilha primeiro.
 sheet-my-sheets = Minhas Planilhas
@@ -905,6 +919,7 @@ campaigns-approval-rejected = Rejeitado
 campaigns-failed-request-review = Falha ao solicitar revisão: { $message }
 campaigns-failed-record-approval = Falha ao registrar aprovação: { $message }
 
+slides-ai-stale-slide = O slide mudou. Confira a seleção e tente novamente.
 slides-deck-prompt-label = Descreva um deck
 slides-deck-prompt-placeholder = ex. logística portuária, 6 slides
 slides-deck-page-count-placeholder = Slides
@@ -922,6 +937,20 @@ slides-deck-refine-needed = Escreva o comando de refinamento primeiro.
 slides-deck-refining = Aplicando o refinamento…
 slides-deck-refined = Refinamento aplicado: {action}
 slides-deck-refine-error = O refinamento foi recusado.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Revisar notas do slide {n}
+slides-ai-notes-preview = Notas do apresentador propostas
+slides-ai-notes-current = Notas atuais
+slides-ai-notes-empty = Sem notas atuais
+slides-ai-notes-apply = Aplicar
+slides-ai-notes-discard = Descartar
+slides-ai-notes-undo = Desfazer
+slides-ai-notes-applying = Aplicando as notas propostas…
+slides-ai-notes-applied = Notas aplicadas ao slide {n}.
+slides-ai-notes-restoring = Restaurando as notas anteriores…
+slides-ai-notes-undone = As notas anteriores foram restauradas.
+slides-ai-notes-failed = Não foi possível salvar as notas. Tente novamente.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Aprovar

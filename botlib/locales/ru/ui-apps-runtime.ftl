@@ -141,6 +141,19 @@ sheet-pivot-table = Таблица с поворотом
 sheet-pivot-stale-sheet = Эта сводная таблица относится к другому листу. Закройте и снова откройте её.
 sheet-ai-stale-workbook = Этот запрос ИИ относится к другой книге. Закройте и снова откройте помощника.
 sheet-ai-assistant = Помощник по вопросам МА
+sheet-ai-proposal = Предложенное изменение
+sheet-ai-discard = Отклонить
+sheet-ai-refresh-proposal = Обновить предложение
+sheet-ai-empty-cell = (пусто)
+sheet-ai-stale-preview = Ячейка изменилась, пока предложение ожидало. Обновите его перед применением.
+sheet-ai-applying = Применение предложенного изменения…
+sheet-ai-applied = Изменение применено.
+sheet-ai-apply-failed = Изменение не сохранено. Повторите попытку.
+sheet-ai-undo-failed = Не удалось отменить изменение. Повторите попытку.
+sheet-ai-undone = Изменение отменено.
+sheet-ai-discarded = Предложение отклонено.
+sheet-ai-unsupported = Ассистент предложил изменение, которое этот диалог не может применить.
+sheet-ai-invalid-proposal = Не удалось прочитать предложение ассистента.
 sheet-insert-chart = Вставить график
 sheet-custom-format = Формат конкретного номера
 sheet-find-replace = & Найти & заменить
@@ -164,6 +177,7 @@ sheet-tab-rename-prompt = Новое название рабочего лист�
 sheet-invalid-value = Неверное значение
 sheet-loading = Загрузка...
 sheet-panel-load-error = Ошибка загрузки.
+sheet-panel-back = Вернуться к листу
 sheet-sidebar-load-error = Погружающиеся листы.
 sheet-sidebar-load-first = Сначала загрузите таблицу.
 sheet-my-sheets = Мои листы
@@ -906,6 +920,7 @@ campaigns-approval-rejected = Отклонено
 campaigns-failed-request-review = Не удалось запросить проверку: { $message }
 campaigns-failed-record-approval = Не удалось записать согласование: { $message }
 
+slides-ai-stale-slide = Колода или слайд изменились. Проверьте выбранный слайд и повторите попытку.
 slides-deck-prompt-label = Опишите дек
 slides-deck-prompt-placeholder = напр. портовая логистика, 6 слайдов
 slides-deck-page-count-placeholder = Слайды
@@ -923,6 +938,20 @@ slides-deck-refine-needed = Сначала напишите команду из�
 slides-deck-refining = Применение изменения…
 slides-deck-refined = Изменение применено: {action}
 slides-deck-refine-error = Изменение отклонено.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Проверить заметки к слайду {n}
+slides-ai-notes-preview = Предложенные заметки докладчика
+slides-ai-notes-current = Текущие заметки
+slides-ai-notes-empty = Текущих заметок нет
+slides-ai-notes-apply = Применить
+slides-ai-notes-discard = Отклонить
+slides-ai-notes-undo = Отменить
+slides-ai-notes-applying = Применение предложенных заметок…
+slides-ai-notes-applied = Заметки применены к слайду {n}.
+slides-ai-notes-restoring = Восстановление предыдущих заметок…
+slides-ai-notes-undone = Предыдущие заметки восстановлены.
+slides-ai-notes-failed = Не удалось сохранить заметки. Повторите попытку.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Утвердить
