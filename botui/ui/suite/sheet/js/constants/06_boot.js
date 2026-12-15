@@ -563,10 +563,16 @@
           D.WORKSHEET_INDEX = savedIndex;
           if (inst) inst.worksheetIndex = savedIndex;
           try { sessionStorage.setItem("sheet_active_index", String(savedIndex)); } catch (_) { window.gbLogError ? gbLogError(_, "bootSheet") : console.error("bootSheet", _); }
-          var ws = loaded.worksheets[savedIndex];
-          if (ws.data) {
-            for (var cellRef in ws.data) {
-              grid.cells.set(cellRef, ws.data[cellRef]);
+          // #3701 — prime only the first viewport from the workbook model;
+          // scrolling reads bounded ranges instead of copying every cell.
+          if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
+            window.SheetOpenPipeline.prime(loaded, grid, { worksheetIndex: savedIndex, reset: true });
+          } else {
+            var ws = loaded.worksheets[savedIndex];
+            if (ws.data) {
+              for (var cellRef in ws.data) {
+                grid.cells.set(cellRef, ws.data[cellRef]);
+              }
             }
           }
           grid.requestSeq++;

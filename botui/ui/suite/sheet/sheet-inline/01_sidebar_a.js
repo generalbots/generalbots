@@ -324,7 +324,11 @@ function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
     host.innerHTML = '';
     var VG = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
     if (!VG) return;
-    VG.cells = new Map();
+    // #3701 — keep the bounded cell cache from #3702 and let the open pipeline
+    // prime only the cells the first viewport can actually show.
+    VG.cells = (window.SheetDefaults && window.SheetDefaults.createCellCache)
+        ? window.SheetDefaults.createCellCache()
+        : new Map();
     VG.pool = [];
     VG.usedCount = 0;
     VG.requestSeq = (VG.requestSeq || 0) + 1;
@@ -339,9 +343,16 @@ function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
     if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
     var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
     if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
-        var ws = loaded.worksheets[0];
-        if (ws.data) {
-            for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
+        // #3701 — do not walk every populated cell before the first paint.
+        // The open pipeline reads only the visible rectangle out of the model
+        // and marks those cells clean, so scrolling fetches bounded ranges.
+        if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
+            window.SheetOpenPipeline.prime(loaded, VG, { worksheetIndex: 0, reset: true });
+        } else {
+            var ws = loaded.worksheets[0];
+            if (ws.data) {
+                for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
+            }
         }
         VG.requestSeq++;
         VG.totalRows = Math.max(VG.totalRows, 50);
@@ -393,6 +404,20 @@ function loadSheet(id, cell) {
     document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
     var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
     if (host) host.innerHTML = '<div style="padding:20px;color:var(--sheet-muted, var(--id-gray-400));text-align:center;">' + _t('sheet-loading', 'Loading...') + '</div>';
+    // #3701 — paint the bounded first window while the whole-workbook read is
+    // still in flight, so a large model does not keep the canvas blank until
+    // every cell has crossed the wire. The pipeline ignores a superseded open.
+    if (host && window.SheetOpenPipeline && typeof window.SheetOpenPipeline.fetchFirstViewport === "function") {
+        try {
+            window.SheetOpenPipeline.fetchFirstViewport(id, {
+                host: host,
+                grid: liveGrid,
+                instance: ctx.inst,
+                worksheetIndex: 0,
+                ownsOpen: ownsOpen
+            });
+        } catch (_) { /* the full read below remains the source of truth */ }
+    }
     fetch('/api/sheet/load?id=' + encodeURIComponent(id)).then(function(r){
         return r.json().then(function(j) {
             if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));

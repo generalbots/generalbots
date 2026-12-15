@@ -83,8 +83,13 @@
     const idx = wsIndex();
     if (!sheet || !sheet.worksheets || !sheet.worksheets[idx]) return;
     const ws = sheet.worksheets[idx];
-    g.cells = D.createCellCache ? D.createCellCache() : new Map();
-    if (ws.data) {
+    var defaults = window.SheetDefaults || {};
+    g.cells = defaults.createCellCache ? defaults.createCellCache() : new Map();
+    // #3701 — a worksheet switch is an open too: prime the new viewport only
+    // instead of copying a large worksheet into the grid cache.
+    if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
+      window.SheetOpenPipeline.prime(sheet, g, { worksheetIndex: idx, reset: true });
+    } else if (ws.data) {
       if (g.cells.loadClean) g.cells.loadClean(ws.data);
       else for (const cellRef in ws.data) g.cells.set(cellRef, ws.data[cellRef]);
     }
