@@ -9,11 +9,15 @@
  *     websocket update), because it is keyed by session id in sessionStorage
  *     and no queue render path touches it.
  *   - Clearing the composer clears only the current thread's draft.
+ *   - #3978 — every text change bumps a per-thread revision. A confirmed reply
+ *     clears only the exact submitted version (thread + revision + text), so
+ *     text typed while the reply was in flight survives.
  */
 
 (function (window) {
     var DRAFT_PREFIX = "gb-attendant-draft:";
     var currentId = null;
+    var revisions = {};
 
     function store() {
         try {
@@ -37,12 +41,20 @@
         }
     }
 
+    function revisionFor(id) {
+        if (!id) return 0;
+        return revisions[id] || 0;
+    }
+
     function write(id, text) {
         var box = store();
         if (!box || !id) return;
         try {
-            if (text) box.setItem(DRAFT_PREFIX + id, text);
+            var next = text ? String(text) : "";
+            if (read(id) === next) return;
+            if (next) box.setItem(DRAFT_PREFIX + id, next);
             else box.removeItem(DRAFT_PREFIX + id);
+            revisions[id] = revisionFor(id) + 1;
         } catch (error) {
             /* private mode: the draft lives for this page only */
         }
@@ -78,11 +90,34 @@
         return currentId ? read(currentId) : "";
     }
 
-    function clear() {
+    // #3978 — what was submitted: the thread, its draft version and the text.
+    function snapshot() {
         var field = input();
+        return {
+            id: currentId,
+            revision: revisionFor(currentId),
+            text: field ? field.value : currentId ? read(currentId) : "",
+        };
+    }
+
+    /* #3978 — clear only the submitted version. With a snapshot from another
+       thread, drop that thread's draft only when nobody touched it since the
+       submit; the visible composer and any newer input are left alone. */
+    function clear(expected) {
+        var field = input();
+        if (expected) {
+            if (expected.id !== currentId) {
+                if (revisionFor(expected.id) !== expected.revision) return false;
+                if (read(expected.id) !== expected.text) return false;
+                write(expected.id, "");
+                return true;
+            }
+            if (revisionFor(currentId) !== expected.revision) return false;
+            if (field && field.value !== expected.text) return false;
+        }
         if (currentId) write(currentId, "");
         if (field) field.value = "";
-        return currentId;
+        return true;
     }
 
     function bind() {
@@ -100,6 +135,8 @@
         restore: restore,
         save: save,
         clear: clear,
+        snapshot: snapshot,
+        revision: revisionFor,
         draftFor: read,
         bind: bind,
     };
