@@ -28,14 +28,17 @@ from pilot_cohort import (  # noqa: E402
     DEFAULT_CONFIG,
     MAX_COHORT_ACCOUNTS,
     REHEARSAL_NOW,
+    PilotConfigError,
     Signals,
     admit,
     enabled_features,
     feature_decision,
     load_config,
     main,
+    moment,
     rehearsal_config,
     rollback_plan,
+    runtime_policy,
     self_test,
     validate,
 )
@@ -215,6 +218,133 @@ class AdmissionAndGateTests(unittest.TestCase):
         self.assertTrue(feature_decision(self.approved, "docs", self.signals(), REHEARSAL_NOW).allowed)
         self.assertFalse(feature_decision(self.approved, "slides", self.signals(), REHEARSAL_NOW).allowed)
         self.assertEqual(feature_decision(self.approved, "unknown", None, REHEARSAL_NOW).reason, "unknown-feature")
+
+
+class RuntimePolicyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.approved = rehearsal_config(load_config(DEFAULT_CONFIG))
+        cls.now = REHEARSAL_NOW
+
+    def state(self, **overrides: object) -> dict:
+        config = self.approved
+        accounts = {
+            config["cohort.accounts"][index]: f"00000000-0000-4000-8000-{index:012d}"
+            for index in range(config["cohort.admitted"])
+        }
+        values = {
+            "sha": config["build.sha"],
+            "image_digest": config["build.image_digest"],
+            "config_revision": config["build.config_revision"],
+            "observed_at": (self.now - timedelta(seconds=5)).isoformat(),
+            "within_limits": True,
+            "unresolved_integrity_incident": False,
+            "concurrent_sessions": 1,
+            "concurrent_editors": 1,
+            "ai_turns": 0,
+            "max_inflight_handlers_per_replica": 4,
+            "max_inflight_handlers_deployment": 8,
+            "accounts": accounts,
+            "routes": [
+                {"feature": "docs", "method": "GET", "path": "/api/docs/:id"},
+                {"feature": "slides", "method": "GET", "path": "/api/slides/:id"},
+                {"feature": "sheets", "method": "POST", "path": "/api/sheet/:id/save"},
+            ],
+        }
+        values.update(overrides)
+        return values
+
+    def assert_refused(self, **overrides: object) -> None:
+        with self.assertRaises(PilotConfigError):
+            runtime_policy(self.approved, self.state(**overrides), self.now)
+
+    def test_policy_is_short_lived_and_only_lists_enabled_features(self) -> None:
+        policy = runtime_policy(self.approved, self.state(), self.now)
+        self.assertEqual(policy["version"], 1)
+        self.assertEqual(policy["build"], self.approved["build.sha"])
+        self.assertEqual(policy["max_accounts"], 20)
+        self.assertEqual(
+            [(route["method"], route["path"]) for route in policy["routes"]],
+            [("GET", "/api/docs/:id"), ("POST", "/api/sheet/:id/save")],
+        )
+        issued = moment(policy["issued_at"])
+        expires = moment(policy["expires_at"])
+        self.assertIsNotNone(issued)
+        self.assertIsNotNone(expires)
+        self.assertTrue(0 < (expires - issued).total_seconds() <= 60)
+
+    def test_stale_or_unhealthy_sample_is_refused(self) -> None:
+        self.assert_refused(observed_at=(self.now - timedelta(minutes=5)).isoformat())
+        self.assert_refused(observed_at=(self.now + timedelta(seconds=1)).isoformat())
+        self.assert_refused(within_limits=False)
+        self.assert_refused(unresolved_integrity_incident=True)
+        self.assert_refused(concurrent_sessions=self.approved["cohort.max_concurrent_sessions"])
+        self.assert_refused(concurrent_editors=self.approved["cohort.max_concurrent_editors"])
+        self.assert_refused(ai_turns=self.approved["cohort.max_ai_turns"])
+
+    def test_deployment_must_match_the_decision(self) -> None:
+        self.assert_refused(sha="0" * 40)
+        self.assert_refused(image_digest="sha256:" + "0" * 64)
+        self.assert_refused(config_revision="other-revision")
+
+    def test_roster_must_be_exact_and_distinct(self) -> None:
+        accounts = dict(self.state()["accounts"])
+        accounts.pop(next(iter(accounts)))
+        self.assert_refused(accounts=accounts)
+        unknown = dict(self.state()["accounts"])
+        unknown["pilot-account-99"] = "00000000-0000-4000-8000-000000000099"
+        self.assert_refused(accounts=unknown)
+        duplicated = dict(self.state()["accounts"])
+        duplicated["pilot-account-05"] = duplicated["pilot-account-01"]
+        self.assert_refused(accounts=duplicated)
+        nil = dict(self.state()["accounts"])
+        nil["pilot-account-05"] = "00000000-0000-0000-0000-000000000000"
+        self.assert_refused(accounts=nil)
+        self.assert_refused(accounts={})
+
+    def test_handler_caps_are_bounded(self) -> None:
+        self.assert_refused(max_inflight_handlers_deployment=0)
+        self.assert_refused(max_inflight_handlers_deployment=129)
+        self.assert_refused(max_inflight_handlers_per_replica=9)
+
+    def test_route_matrix_is_exact_and_reviewed(self) -> None:
+        self.assert_refused(routes=[{"feature": "unknown", "method": "GET", "path": "/api/x"}])
+        self.assert_refused(routes=[{"feature": "docs", "method": "TRACE", "path": "/api/x"}])
+        self.assert_refused(routes=[{"feature": "docs", "method": "GET", "path": "/api/*"}])
+        self.assert_refused(
+            routes=[
+                {"feature": "docs", "method": "GET", "path": "/api/docs/:id"},
+                {"feature": "docs", "method": "GET", "path": "/api/docs/:id"},
+            ]
+        )
+
+    def test_enabled_feature_must_have_been_requested(self) -> None:
+        config = copy.deepcopy(self.approved)
+        config["feature.docs.requested"] = False
+        self.assertTrue(
+            any("without being requested" in problem for problem in validate(config, self.now))
+        )
+
+    def test_approval_must_still_be_current(self) -> None:
+        later = self.now + timedelta(hours=13)
+        state = self.state(observed_at=(later - timedelta(seconds=5)).isoformat())
+        with self.assertRaises(PilotConfigError):
+            runtime_policy(self.approved, state, later)
+
+    def test_cli_runtime_policy_rejects_a_clock_override(self) -> None:
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = main(
+                [
+                    "--now",
+                    "2026-12-14T23:00:00Z",
+                    "runtime-policy",
+                    "--state",
+                    str(ROOT / "ops" / "pilot-state.example.json"),
+                ]
+            )
+        self.assertEqual(code, 2)
+        self.assertIn("--now is not supported", stderr.getvalue())
 
 
 class RollbackTests(unittest.TestCase):

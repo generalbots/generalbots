@@ -318,6 +318,8 @@ def validate(
             problems.append(f"feature.{name}.lane must be `{lane}`")
         if enabled is not True:
             continue
+        if requested is not True:
+            problems.append(f"feature.{name} cannot be enabled without being requested")
         if status not in ("approved", "active"):
             problems.append(f"feature.{name} cannot be enabled while status is {status}")
         if _proof(config, lane, "state") != "pass":
@@ -763,6 +765,51 @@ def self_test() -> int:
     }
     if changed:
         problems.append(f"rollback is not idempotent: {sorted(changed)} still change state")
+
+    runtime = {
+        "sha": approved["build.sha"],
+        "image_digest": approved["build.image_digest"],
+        "config_revision": approved["build.config_revision"],
+        "observed_at": (now - timedelta(seconds=5)).isoformat(),
+        "within_limits": True,
+        "unresolved_integrity_incident": False,
+        "concurrent_sessions": 1,
+        "concurrent_editors": 1,
+        "ai_turns": 0,
+        "max_inflight_handlers_per_replica": 4,
+        "max_inflight_handlers_deployment": 8,
+        "accounts": {
+            approved["cohort.accounts"][index]: f"00000000-0000-4000-8000-{index:012d}"
+            for index in range(approved["cohort.admitted"])
+        },
+        "routes": [
+            {"feature": "docs", "method": "GET", "path": "/api/docs/:id"},
+            {"feature": "slides", "method": "GET", "path": "/api/slides/:id"},
+            {"feature": "sheets", "method": "POST", "path": "/api/sheet/:id/save"},
+        ],
+    }
+    try:
+        policy = runtime_policy(approved, runtime, now)
+    except PilotConfigError as error:
+        problems.append(f"synthetic runtime policy was refused: {error}")
+    else:
+        if [(route["method"], route["path"]) for route in policy["routes"]] != [
+            ("GET", "/api/docs/:id"),
+            ("POST", "/api/sheet/:id/save"),
+        ]:
+            problems.append("runtime policy admitted a disabled feature route")
+        issued = moment(policy["issued_at"])
+        expires = moment(policy["expires_at"])
+        if issued is None or expires is None or not 0 < (expires - issued).total_seconds() <= 60:
+            problems.append("runtime policy is not short-lived")
+        stale = dict(runtime)
+        stale["observed_at"] = (now - timedelta(minutes=5)).isoformat()
+        try:
+            runtime_policy(approved, stale, now)
+        except PilotConfigError:
+            pass
+        else:
+            problems.append("stale deployment sample produced a runtime policy")
 
     if problems:
         for problem in problems:
