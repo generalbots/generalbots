@@ -28,7 +28,13 @@ function initCollab() {
     app: "docs",
     collaboratorsEl: document.getElementById("collaborators"),
     typingEl: typingEl,
-    onConnect: function () {},
+    onConnect: function () {
+      // #3710 — a reconnect may have missed whole-body changes. The next save
+      // reads the revision once and merges before writing.
+      if (window.DocsConflictGuard && typeof window.DocsConflictGuard.markRemote === "function") {
+        window.DocsConflictGuard.markRemote(currentDocId);
+      }
+    },
     onDisconnect: function () {
       if (window.DocsPresence) window.DocsPresence.clearAll();
     },

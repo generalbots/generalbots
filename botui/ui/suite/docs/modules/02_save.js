@@ -105,9 +105,35 @@ function docsResolveContent(value) {
   try { return value(); } catch (error) { return null; }
 }
 
+// The conflict sender is a separate module so this queue stays focused. A
+// cached page or a Node harness that only loads this file keeps the historical
+// single-request behaviour instead of crashing on a missing global.
+function docsLegacySave(docId, entry, localBody, url) {
+  var payload = JSON.stringify({ id: docId, content: localBody, title: entry.title });
+  return docsWriteRequest(url, {
+    method: "POST",
+    keepalive: document.hidden && new Blob([payload]).size < 60000,
+    headers: { "Content-Type": "application/json" },
+    body: payload
+  }).then(function (response) {
+    if (response.status === 401 || response.status === 403) {
+      var denial = new Error("denied");
+      denial.denied = true;
+      throw denial;
+    }
+    if (!response.ok) throw new Error("http " + response.status);
+    return response.json();
+  }).then(function (saved) {
+    return { saved: saved, body: localBody, prepared: { expectedVersion: entry.baseVersion } };
+  });
+}
+
 function scheduleSaveArticle(article, title) {
   if (!article) return;
   var id = article.dataset ? article.dataset.docId : null;
+  // Resolve "current"/empty before binding the provider, so the flush compares
+  // against the real document id (resolveDocsSaveId may mint it here).
+  if (typeof resolveDocsSaveId === "function") id = resolveDocsSaveId(id);
   scheduleSave(id, docsArticleContent(article, id), title);
 }
 
@@ -150,32 +176,63 @@ function scheduleSave(id, content) {
   }
   setSaveStatus("Saving...", false);
   entry.next = function () {
-    var body = docsResolveContent(entry.content);
+    var localBody = docsResolveContent(entry.content);
     // A provider whose article left the DOM has nothing current to send; never
     // fall back to a stale synchronous capture from the typing path.
-    if (body === null || body === undefined) return Promise.resolve();
-    var payload = JSON.stringify({ id: docId, content: body, title: entry.title });
-    return docsWriteRequest(entry.title === undefined ? "/api/docs/autosave" : "/api/docs/save", {
-      method: "POST",
-      keepalive: document.hidden && new Blob([payload]).size < 60000,
-      headers: { "Content-Type": "application/json" },
-      body: payload
-    })
-      .then(function (r) {
-        if (r.status === 401 || r.status === 403) {
-          var denial = new Error("denied");
-          denial.denied = true;
-          throw denial;
-        }
-        if (!r.ok) throw new Error("http " + r.status);
-        return r.json();
-      })
-      .then(function (saved) {
+    if (localBody === null || localBody === undefined) return Promise.resolve();
+    var body = localBody;
+    if (typeof docsSeedConflictEntry === "function") docsSeedConflictEntry(entry, docId);
+    var guard = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
+    var sendSave = typeof docsSendSave === "function" ? docsSendSave : docsLegacySave;
+    return sendSave(
+      docId,
+      entry,
+      localBody,
+      entry.title === undefined ? "/api/docs/autosave" : "/api/docs/save"
+    )
+      .then(function (result) {
+        var saved = result.saved;
+        body = result.body;
         if (!saved || saved.success !== true || saved.id !== docId) throw new Error("Save refused");
         if (entry.next) return;
+        // #3710 — a conditional write would have refused a stale base. This
+        // server does not: the reply's previous_version is the only proof the
+        // edit landed on our base. A mismatch is reported, never painted green.
+        var observed = guard
+          ? guard.observe(docId, result.prepared.expectedVersion, saved)
+          : { mismatch: false };
+        if (guard) guard.accept(docId, entry, saved, body);
+        var savedArticle = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+        if (savedArticle && savedArticle.dataset &&
+            String(savedArticle.dataset.docId) === String(docId)) {
+          if (guard && guard.state(docId).baseVersion !== null) {
+            savedArticle.dataset.serverVersion = String(guard.state(docId).baseVersion);
+          }
+          savedArticle.dataset.serverBase = "1";
+        }
         if (entry.title !== undefined) {
           var savedView = document.getElementById("doc-view");
           if (savedView && savedView.dataset && active()) savedView.dataset.title = entry.title;
+        }
+        if (observed.mismatch) {
+          // Keep the local body until the user reviews the other revision; the
+          // server copy already changed, so this draft is the recovery path.
+          entry.sourceUnchanged = true;
+          if (window.GBOfflineDraft) {
+            var conflictMeta = {};
+            if (entry.title !== undefined) conflictMeta.title = entry.title;
+            if (entry.baseTitle !== undefined) conflictMeta.baseTitle = entry.baseTitle;
+            try { window.GBOfflineDraft.save(docDraftKey(docId), body, conflictMeta); }
+            catch (draftError) { console.debug("[gb-docs] Conflict draft write failed:", draftError); }
+          }
+          if (active()) {
+            setSaveStatus(
+              docsT("docs-save-version-warning",
+                "Another editor saved first — your draft is still kept"),
+              true
+            );
+          }
+          return;
         }
         if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
         // #3270 — the response names the file that was written and its
@@ -188,11 +245,14 @@ function scheduleSave(id, content) {
         if (window.GBOfficeOutcome) {
           degraded = degraded || window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
         }
+        var mergeStatus = guard ? guard.status(docId) : "";
         if (active()) setSaveStatus(
-          degraded
-            ? docsT("office-save-title-degraded", "Saved with a warning")
-            : docsT("docs-all-changes-saved", "All changes saved"),
-          false
+          mergeStatus
+            ? mergeStatus
+            : (degraded
+              ? docsT("office-save-title-degraded", "Saved with a warning")
+              : docsT("docs-all-changes-saved", "All changes saved")),
+          !!mergeStatus || degraded
         );
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");
         if (window.GBCollabActivity) {
@@ -231,7 +291,11 @@ function scheduleSave(id, content) {
           if (entry.title !== undefined) meta.title = entry.title;
           if (entry.baseTitle !== undefined) meta.baseTitle = entry.baseTitle;
           try {
-            kept = window.GBOfflineDraft.save(docDraftKey(docId), body, meta) === true;
+            kept = window.GBOfflineDraft.save(
+              docDraftKey(docId),
+              err && err.body !== undefined ? err.body : body,
+              meta
+            ) === true;
           } catch (saveError) {
             console.debug("[gb-docs] Draft write failed:", saveError);
             kept = false;
@@ -239,7 +303,12 @@ function scheduleSave(id, content) {
         }
         if (!active()) return;
         if (kept) {
-          setSaveStatus(docsT("docs-save-draft-kept", "Save failed — draft kept locally"), true);
+          var guardNow = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
+          var conflictStatus = err && err.conflict && guardNow ? guardNow.status(docId) : "";
+          setSaveStatus(
+            conflictStatus || docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
+            true
+          );
           window.GBOfflineDraft.showBanner(
             docsT("docs-offline-draft-saved", "You're offline — changes are saved locally")
           );
