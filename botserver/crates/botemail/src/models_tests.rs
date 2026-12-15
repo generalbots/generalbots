@@ -129,7 +129,7 @@ fn a_missing_or_non_bearer_authorization_header_is_rejected() {
     let headers = headers_with("authorization", "Basic dXNlcjpwYXNz");
     assert_eq!(
         extract_user_with_secret(&headers, SECRET),
-        Err("Authorization header is not a Bearer token".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 }
 

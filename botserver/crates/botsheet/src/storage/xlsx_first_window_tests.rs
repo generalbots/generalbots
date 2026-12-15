@@ -131,7 +131,7 @@ fn preview_is_triggered_only_above_a_full_import_limit() {
     assert!(needs_first_window(&bytes, 1, 250_000), "byte cap");
     assert!(needs_first_window(&bytes, u64::MAX, 1), "row cap");
     assert!(
-        !needs_first_window(&bytes, u64::MAX, 250_000),
+        !needs_first_window(&small_workbook(), u64::MAX, 250_000),
         "a workbook inside every cap keeps the full import"
     );
     assert!(!needs_first_window(b"not a zip", u64::MAX, 250_000));

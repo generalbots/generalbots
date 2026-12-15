@@ -285,7 +285,7 @@ async fn save_document_with_extras(
         }
     }
 
-    revoke_public_links(state, &meta_path).map_err(DocsSaveError::Failed)?;
+    revoke(state, &meta_path).map_err(DocsSaveError::Failed)?;
     state
         .drive
         .put_object(
