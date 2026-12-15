@@ -195,8 +195,17 @@ var PROJECT_IMPORT_DEFAULT_ACCEPT = '.xml,.csv,.json';
 function triggerImportPicker(accept) {
     const input = document.getElementById('project-import-input');
     if (!input) return;
-    input.setAttribute('accept', accept || PROJECT_IMPORT_DEFAULT_ACCEPT);
+    const target = accept || PROJECT_IMPORT_DEFAULT_ACCEPT;
+    input.setAttribute('accept', target);
+    if (target === '.mpp') input.setAttribute('data-allow-mpp', '1');
+    else input.removeAttribute('data-allow-mpp');
     input.click();
+}
+
+/* #3699 — native .mpp has its own menu entry so the default Open picker keeps
+ * listing only formats whose import never needs a version decision. */
+function triggerMppImportPicker() {
+    triggerImportPicker('.mpp');
 }
 
 function projectImportNotice() {
@@ -256,12 +265,33 @@ function showProjectImportNotice(message, actions, tone) {
     if (first && typeof first.focus === 'function') first.focus();
 }
 
-function showUnsupportedMppImportNotice() {
-    showProjectImportNotice(
-        projectT(
+function projectImportMppVersion(detail) {
+    const match = String(detail || '').match(/\bMPP\d+\b(?:\s*\([^)]*\))?/);
+    return match ? match[0] : '';
+}
+
+function showUnsupportedMppImportNotice(detail) {
+    const version = projectImportMppVersion(detail);
+    let message;
+    if (version) {
+        message = projectT(
+            'project-import-mpp-version-unsupported',
+            'This file is {version}. Only Microsoft Project 2010 and later can be read directly. In Microsoft Project, choose File > Save As > XML. No project was created.',
+            { version: version }
+        );
+    } else if (/password protected/i.test(String(detail || ''))) {
+        message = projectT(
+            'project-import-mpp-password',
+            'This Microsoft Project (.mpp) file is password protected, so its contents cannot be read. Remove the password in Microsoft Project, then try again or save it as XML. No project was created.'
+        );
+    } else {
+        message = projectT(
             'project-import-mpp-unsupported',
             'Native Microsoft Project (.mpp) files cannot be read here. In Microsoft Project, choose File > Save As > XML, then choose Open again. No project was created.'
-        ),
+        );
+    }
+    showProjectImportNotice(
+        message,
         [
             {
                 label: projectT('project-import-choose-xml', 'Choose XML'),
@@ -287,14 +317,14 @@ function projectImportIsNativeMpp(file) {
 }
 
 function projectImportLooksUnsupportedMpp(detail) {
-    return /\.mpp|mpp_unsupported|native microsoft project/i.test(String(detail || ''));
+    return /\.mpp|\bmpp\d|mpp_unsupported|microsoft project/i.test(String(detail || ''));
 }
 
 async function handleImportFile(input) {
     const file = input.files && input.files[0];
     if (!file) return;
 
-    if (projectImportIsNativeMpp(file)) {
+    if (projectImportIsNativeMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
         input.value = '';
         showUnsupportedMppImportNotice();
         return;
@@ -320,7 +350,7 @@ async function handleImportFile(input) {
             const err = await resp.json().catch(() => ({}));
             input.value = '';
             if (projectImportLooksUnsupportedMpp(err.error)) {
-                showUnsupportedMppImportNotice();
+                showUnsupportedMppImportNotice(err.error);
             } else {
                 showProjectImportNotice(
                     projectT('project-import-failed', 'Import failed: {error}', { error: err.error || resp.status }),
@@ -545,6 +575,15 @@ function clearProjectListBusy(request) {
     }
 }
 
+/* #3768 — exactly one live region may carry each result. The list container is
+ * the persistent polite region for loading, empty and rows; a failure is an
+ * assertive alert child, so the container is switched off first and the same
+ * text is never carried by two live regions (a structural double
+ * announcement). */
+function announceProjectListState(container, mode) {
+    container.setAttribute('aria-live', mode === 'alert' ? 'off' : 'polite');
+}
+
 function bindProjectListAction(request, selector, handler) {
     var button = request.container.querySelector(selector);
     if (button && typeof button.addEventListener === 'function') {
@@ -557,12 +596,14 @@ function bindProjectListAction(request, selector, handler) {
 }
 
 function renderProjectListLoading(container) {
-    container.innerHTML = '<div class="loading-placeholder" role="status">' +
+    announceProjectListState(container, 'status');
+    container.innerHTML = '<div class="loading-placeholder">' +
         projectListEsc(projectListText('project-loading-projects', 'Loading projects...')) + '</div>';
 }
 
 function renderProjectListEmpty(container) {
-    container.innerHTML = '<div class="empty-state-inline project-list-state" role="status">' +
+    announceProjectListState(container, 'status');
+    container.innerHTML = '<div class="empty-state-inline project-list-state">' +
         projectListEsc(projectListText('project-list-empty', 'No projects found')) + '</div>';
 }
 
@@ -572,9 +613,11 @@ function renderProjectListError(request, messageKey, fallback, unauthorized) {
         ? projectListText('project-list-sign-in', 'Sign in')
         : projectListText('project-list-retry', 'Retry');
     var actionClass = unauthorized ? 'project-list-sign-in' : 'project-list-retry';
+    announceProjectListState(container, 'alert');
     container.innerHTML =
         '<div class="empty-state-inline project-list-state project-list-error' +
-            (unauthorized ? ' project-list-unauthorized' : '') + '" role="alert">' +
+            (unauthorized ? ' project-list-unauthorized' : '') +
+            '" role="alert" aria-live="assertive" aria-atomic="true">' +
             '<p>' + projectListEsc(projectListText(messageKey, fallback)) + '</p>' +
             '<button type="button" class="btn-secondary ' + actionClass + '">' +
                 projectListEsc(label) + '</button>' +
@@ -589,6 +632,7 @@ function renderProjectListError(request, messageKey, fallback, unauthorized) {
 }
 
 function renderProjectListRows(container, projects) {
+    announceProjectListState(container, 'status');
     var html = '';
     for (const p of projects) {
         const id = projectListEsc(p.id);

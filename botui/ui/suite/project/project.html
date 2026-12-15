@@ -48,8 +48,12 @@
         </div>
 
         <nav class="sidebar-nav">
+            <!-- #3768 — the list is the one persistent live region. Loading,
+                 empty and rows are plain content so every result is announced
+                 once; a failure switches the region off and renders a single
+                 role="alert" child instead of nesting two live regions. -->
             <div id="project-list" aria-live="polite" aria-busy="true">
-                <div class="loading-placeholder" role="status" data-i18n="project-loading-projects">Loading projects...</div>
+                <div class="loading-placeholder" data-i18n="project-loading-projects">Loading projects...</div>
             </div>
         </nav>
     </aside>
@@ -193,7 +197,7 @@
                     class="btn-secondary"
                     id="project-import-btn"
                     onclick="triggerImportPicker()"
-                    title="Open an MS Project XML (.xml), CSV, or JSON file. Native .mpp files must be saved as XML first."
+                    title="Open an MS Project XML (.xml), CSV, or JSON file. Native .mpp files must be saved as XML first; no project is created from an unsupported .mpp."
                  >
                     <span data-icon="folderOpen" aria-hidden="true"></span> <span data-i18n="project-action-open">Open</span>
                 </button>
@@ -371,8 +375,9 @@
     <!-- Modal Container -->
     <div id="project-modal" class="modal-container" aria-live="polite"></div>
 
-    <!-- Hidden file input for project import (XML/CSV/JSON). A native .mpp
-         is explained inline with the XML alternative instead of uploaded. -->
+    <!-- Hidden file input for project import. MPP14 (Project 2010+) is read
+         directly; an older or protected .mpp is explained inline with the XML
+         alternative and never creates a project. -->
     <input
         type="file"
         id="project-import-input"
@@ -398,7 +403,7 @@
 <script src="/suite/project/project-gantt.js?v=3"></script>
 <script src="/suite/project/project-state_a.js?v=2"></script>
 <script src="/suite/project/project-state_b.js?v=2"></script>
-<script src="/suite/project/project-import.js?v=2"></script>
+<script src="/suite/project/project-import.js?v=4"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/project/project-status-panel.js?v=1"></script>
 <script src="/suite/project/project-mobile.js?v=1"></script>
