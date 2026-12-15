@@ -283,6 +283,45 @@
   color: var(--success, var(--id-success-text));
 }
 
+/* #3857 — in-place message editor; the composer keeps its unsent draft. */
+.gb-message-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.gb-message-editor-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid var(--id-accent);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  line-height: 1.5;
+}
+.gb-message-editor-input:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+.gb-message-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gb-message-edit-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-secondary, var(--id-muted));
+  font-size: var(--text-2xs);
+}
+
 
 /* #2342 (partial) — engineer status strip */
 .gb-chat-engineer-status {

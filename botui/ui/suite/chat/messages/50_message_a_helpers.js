@@ -99,28 +99,36 @@ function attachMessageActions(div, sender, content) {
 
   makeBtn("copy", gbChatText("chat-copy", "Copy"), function (btn) {
     var t = getChatMessageText(div) || text || "";
+    var idleLabel = btn.getAttribute("aria-label") || gbChatText("chat-copy", "Copy");
+    var idleTitle = btn.title || idleLabel;
     gbCopyText(t).then(function (ok) {
       if (ok) {
+        // #3859 — announce the copied state on the same button (no node
+        // replacement) so focus and the control's identity survive.
+        btn.setAttribute("data-copied", "1");
+        btn.setAttribute("aria-label", gbChatText("chat-copied", "Copied"));
+        btn.title = gbChatText("chat-copied", "Copied");
         chatNotice(gbChatText("chat-message-copied", "Message copied"), "success");
-        btn.dataset.copied = "1";
-        setTimeout(function(){ try{ delete btn.dataset.copied; }catch (e) { window.gbLogError ? gbLogError(e, "setTimeout") : console.error("setTimeout", e); } }, 1200);
+        setTimeout(function () {
+          try {
+            btn.removeAttribute("data-copied");
+            btn.setAttribute("aria-label", idleLabel);
+            btn.title = idleTitle;
+          } catch (e) { window.gbLogError ? gbLogError(e, "setTimeout") : console.error("setTimeout", e); }
+        }, 1200);
       } else {
         chatNotice(gbChatText("chat-copy-failed", "Copy failed"), "warning");
       }
     });
   });
 
-  makeBtn("edit", gbChatText("chat-edit", "Edit"), function () {
-    var t = getChatMessageText(div) || text || "";
-    if (!t) return;
-    var input = document.getElementById("messageInput");
-    if (input) {
-      input.value = t;
-      try { input.focus(); } catch (e) { window.gbLogError ? gbLogError(e, "makeBtn") : console.error("makeBtn", e); }
-      try { input.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) { window.gbLogError ? gbLogError(e, "makeBtn") : console.error("makeBtn", e); }
-      try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) { window.gbLogError ? gbLogError(e, "makeBtn") : console.error("makeBtn", e); }
+  makeBtn("edit", gbChatText("chat-edit", "Edit"), function (btn) {
+    // #3857 — edit the message itself; never move its text into the composer
+    // or dispatch an input event that could overwrite the saved draft.
+    if (window.GBChatMessageEdit && typeof window.GBChatMessageEdit.open === "function") {
+      window.GBChatMessageEdit.open(div, sender, btn);
     } else {
-      chatNotice(gbChatText("chat-edit-unavailable", "Composer unavailable"), "warning");
+      chatNotice(gbChatText("chat-edit-unavailable", "Editing is unavailable here"), "warning");
     }
   });
 
@@ -164,6 +172,48 @@ function attachMessageActions(div, sender, content) {
   var host = div.querySelector(".message-content") || div;
   host.appendChild(bar);
 }
+
+/* #3859 — finalizing a streamed turn replaces the streaming bubble with the
+   settled message. The action bar itself must keep focus, so remember which
+   action the keyboard user had focused and focus the same action on the
+   settled message once it is mounted. */
+function gbChatActionName(button) {
+  if (!button || !button.classList || !button.classList.contains("message-action-btn")) return "";
+  var names = String(button.className || "").split(/\s+/);
+  for (var i = 0; i < names.length; i++) {
+    var match = /^message-action-(.+)$/.exec(names[i]);
+    if (match && match[1] && match[1] !== "btn") return match[1];
+  }
+  return "";
+}
+
+function gbChatFocusedAction() {
+  var active = document.activeElement;
+  var action = gbChatActionName(active);
+  if (!action) return null;
+  var host = active.parentNode;
+  while (host && !(host.classList && host.classList.contains("message"))) host = host.parentNode;
+  if (!host) return null;
+  if (String(host.id || "").indexOf("streaming-") !== 0) return null;
+  return { action: action };
+}
+
+function gbChatRestoreActionFocus(token) {
+  if (!token || !token.action) return false;
+  var buttons = document.querySelectorAll(".message-action-" + token.action);
+  for (var i = buttons.length - 1; i >= 0; i--) {
+    var button = buttons[i];
+    if (!button || button.disabled || typeof button.focus !== "function") continue;
+    try {
+      button.focus({ preventScroll: true });
+    } catch (e) {
+      button.focus();
+    }
+    return true;
+  }
+  return false;
+}
+
 var GB_USER_COLLAPSE_CHARS = 600;
 var GB_USER_COLLAPSE_LINES = 8;
 
