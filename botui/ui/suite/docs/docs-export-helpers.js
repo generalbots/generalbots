@@ -24,7 +24,9 @@ function openDocComments() {
     if (!window.GBCollabComments) return;
     var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
-    var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
+    var title = typeof docsCurrentTitle === "function"
+        ? docsCurrentTitle()
+        : ((document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document");
     window.GBCollabComments.open({
         resourceType: "docs",
         resourceId: String(docId),
@@ -48,7 +50,9 @@ function openDocVersions() {
     if (!window.GBCollabVersions) return;
     var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
-    var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
+    var title = typeof docsCurrentTitle === "function"
+        ? docsCurrentTitle()
+        : ((document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document");
     window.GBCollabVersions.open({
         resourceType: "docs",
         resourceId: String(docId),
@@ -82,7 +86,9 @@ function openDocShare() {
         );
         return;
     }
-    var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
+    var title = typeof docsCurrentTitle === "function"
+        ? docsCurrentTitle()
+        : ((document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document");
     window.GBCollabShare.open({
         resourceType: "docs",
         resourceId: String(docId),
@@ -93,7 +99,9 @@ function openDocActivity() {
     if (!window.GBCollabActivity) return;
     var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
-    var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
+    var title = typeof docsCurrentTitle === "function"
+        ? docsCurrentTitle()
+        : ((document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document");
     window.GBCollabActivity.open({
         resourceType: "docs",
         resourceId: String(docId),

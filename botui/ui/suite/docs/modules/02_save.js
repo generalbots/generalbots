@@ -286,8 +286,13 @@ function scheduleSave(id, content) {
           savedArticle.dataset.serverBase = "1";
         }
         if (entry.title !== undefined) {
-          var savedView = document.getElementById("doc-view");
-          if (savedView && savedView.dataset && active()) savedView.dataset.title = entry.title;
+          // #4122 — a confirmed rename updates every title surface together.
+          if (typeof docsApplyDocumentTitle === "function") {
+            if (active()) docsApplyDocumentTitle(entry.title, docId);
+          } else {
+            var savedView = document.getElementById("doc-view");
+            if (savedView && savedView.dataset && active()) savedView.dataset.title = entry.title;
+          }
         }
         if (observed.mismatch) {
           // Keep the local body until the user reviews the other revision; the
@@ -473,6 +478,11 @@ function bindDocsClose(article) {
 }
 
 function applyDraftTitle(docId, title) {
+  // #4122 — a restored rename lands on the same title surfaces as a save.
+  if (typeof docsApplyDocumentTitle === "function") {
+    docsApplyDocumentTitle(title, docId);
+    return;
+  }
   var input = document.getElementById("docTitle");
   if (input) input.value = title;
   var view = document.getElementById("doc-view");

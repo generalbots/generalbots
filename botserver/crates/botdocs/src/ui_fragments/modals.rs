@@ -1,13 +1,69 @@
 use super::html_escape;
-use axum::{response::Html, Json};
+use crate::auth::DocUser;
+use crate::state::DocState;
+use axum::{extract::State, response::Html, Json};
 use botuifragments::ui_fragments::{form_field, modal_body, modal_shell, modal_shell_width};
+use std::sync::Arc;
 
-pub async fn handle_share_modal(Json(payload): Json<serde_json::Value>) -> Html<String> {
-    let title = payload
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Documento");
-    let escaped = html_escape(title);
+// #4122 — the article Share button posts only the document id, so the
+// intermediate dialog used to fall back to "Documento" while the toolbar and
+// the final Share dialog named the renamed file. Resolve the stored title from
+// the id instead of keeping a second, stale copy in the button payload.
+async fn share_title(
+    state: &DocState,
+    user: &DocUser,
+    doc_id: &str,
+    requested: Option<&str>,
+) -> String {
+    if let Some(title) = requested.map(str::trim).filter(|title| !title.is_empty()) {
+        return title.to_string();
+    }
+    if doc_id.is_empty() {
+        return "Documento".to_string();
+    }
+    let own = match crate::storage_drive::load_document_from_drive(state, user.id(), doc_id).await {
+        Ok(Some(doc)) => Some(doc.title),
+        Ok(None) => None,
+        Err(error) => {
+            log::warn!("docs: share title lookup failed for {doc_id}: {error}");
+            None
+        }
+    };
+    let shared = match own {
+        Some(title) => Some(title),
+        None => match crate::handlers_api::export::export_acl::shared_owner_namespace(
+            state, user, doc_id,
+        ) {
+            Some(owner_id) => {
+                match crate::storage_drive::load_document_from_drive(
+                    state,
+                    &owner_id,
+                    doc_id,
+                )
+                .await
+                {
+                    Ok(Some(doc)) => Some(doc.title),
+                    _ => None,
+                }
+            }
+            None => None,
+        },
+    };
+    match shared {
+        Some(title) if !title.trim().is_empty() => title,
+        _ => "Documento".to_string(),
+    }
+}
+
+pub async fn handle_share_modal(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Json(payload): Json<serde_json::Value>,
+) -> Html<String> {
+    let doc_id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+    let requested = payload.get("title").and_then(|v| v.as_str());
+    let title = share_title(&state, &user, doc_id, requested).await;
+    let escaped = html_escape(&title);
     let body = modal_body(
         "dc",
         r#" style="padding:16px;display:flex;flex-direction:column;gap:10px;""#,
