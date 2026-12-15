@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = Cronologia
+hr-timeline-title = Cronologia del dipendente
+hr-timeline-view = Vista della cronologia
+hr-timeline-view-employee = Dipendente
+hr-timeline-view-manager = Responsabile
+hr-timeline-employee-label = Dipendente
+hr-timeline-dept-label = Reparto
+hr-timeline-owner-filter = Responsabile
+hr-timeline-all = Tutti
+hr-timeline-private-note = Le note private del revisore e la cronologia di assunzione non fanno parte di questa cronologia.
+hr-timeline-empty = Nessun impegno corrisponde a questi filtri.
+hr-timeline-unavailable = La fonte della cronologia non è disponibile; nulla viene mostrato come completato.
+hr-timeline-derived = Le tappe sono proposte dalla data di inizio di ciascun dipendente; i record collegati non sono disponibili.
+hr-timeline-announce = {count} impegni mostrati.
+hr-timeline-overdue = In ritardo
+hr-timeline-due-soon = In scadenza
+hr-timeline-unassigned = Non assegnato
+hr-timeline-upcoming = Prossimo
+hr-timeline-completed = Completato
+hr-timeline-waiting = In attesa di una dipendenza
+hr-timeline-source-unavailable = Fonte collegata non disponibile — completamento non confermato
+hr-timeline-due = Scadenza
+hr-timeline-dependency = Dipende da {label}
+hr-timeline-completed-by = Completato da {name}
+hr-timeline-previous-owner = Precedentemente {name}
+hr-timeline-evidence = Prova: {label}
+hr-timeline-evidence-missing = Nessuna prova allegata
+hr-timeline-next-checkin = Prossimo incontro: {label} — {date} ({owner})
+hr-timeline-next-none = Nessun incontro concordato.
+hr-timeline-proposed = Proposto: {date}
+hr-timeline-milestone-first-week = Incontro della prima settimana
+hr-timeline-milestone-thirty-day = Incontro di 30 giorni
+hr-timeline-milestone-ninety-day = Valutazione di 90 giorni
+hr-timeline-milestone-review = Prima valutazione

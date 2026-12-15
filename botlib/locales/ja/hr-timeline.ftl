@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = タイムライン
+hr-timeline-title = 従業員タイムライン
+hr-timeline-view = タイムライン表示
+hr-timeline-view-employee = 従業員
+hr-timeline-view-manager = マネージャー
+hr-timeline-employee-label = 従業員
+hr-timeline-dept-label = 部署
+hr-timeline-owner-filter = 担当者
+hr-timeline-all = すべて
+hr-timeline-private-note = レビュアーの非公開メモと採用履歴はこのタイムラインに含まれません。
+hr-timeline-empty = このフィルターに一致する約束はありません。
+hr-timeline-unavailable = タイムラインのソースを利用できません。完了として表示されるものはありません。
+hr-timeline-derived = マイルストーンは各開始日から提案されています。リンクされた記録は利用できません。
+hr-timeline-announce = {count} 件の約束を表示しています。
+hr-timeline-overdue = 期限超過
+hr-timeline-due-soon = まもなく期限
+hr-timeline-unassigned = 未割り当て
+hr-timeline-upcoming = 今後の予定
+hr-timeline-completed = 完了
+hr-timeline-waiting = 依存関係を待機中
+hr-timeline-source-unavailable = リンク先のソースを利用できません — 完了は未確認です
+hr-timeline-due = 期限
+hr-timeline-dependency = {label} に依存
+hr-timeline-completed-by = {name} が完了
+hr-timeline-previous-owner = 以前は {name}
+hr-timeline-evidence = 証跡: {label}
+hr-timeline-evidence-missing = 証跡が添付されていません
+hr-timeline-next-checkin = 次の面談: {label} — {date} ({owner})
+hr-timeline-next-none = 合意された面談はありません。
+hr-timeline-proposed = 提案日: {date}
+hr-timeline-milestone-first-week = 初週面談
+hr-timeline-milestone-thirty-day = 30日面談
+hr-timeline-milestone-ninety-day = 90日レビュー
+hr-timeline-milestone-review = 初回レビュー

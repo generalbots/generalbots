@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = 时间线
+hr-timeline-title = 员工时间线
+hr-timeline-view = 时间线视图
+hr-timeline-view-employee = 员工
+hr-timeline-view-manager = 经理
+hr-timeline-employee-label = 员工
+hr-timeline-dept-label = 部门
+hr-timeline-owner-filter = 负责人
+hr-timeline-all = 全部
+hr-timeline-private-note = 审阅人的私人备注和招聘历史不属于此时间线。
+hr-timeline-empty = 没有符合这些筛选条件的承诺。
+hr-timeline-unavailable = 时间线来源不可用；不会将任何事项显示为已完成。
+hr-timeline-derived = 里程碑根据每位员工的开始日期提出；关联记录不可用。
+hr-timeline-announce = 显示 {count} 项承诺。
+hr-timeline-overdue = 已逾期
+hr-timeline-due-soon = 即将到期
+hr-timeline-unassigned = 未分配
+hr-timeline-upcoming = 即将到来
+hr-timeline-completed = 已完成
+hr-timeline-waiting = 等待依赖项
+hr-timeline-source-unavailable = 关联来源不可用 — 完成情况未确认
+hr-timeline-due = 到期
+hr-timeline-dependency = 依赖于 {label}
+hr-timeline-completed-by = 由 {name} 完成
+hr-timeline-previous-owner = 此前为 {name}
+hr-timeline-evidence = 证据：{label}
+hr-timeline-evidence-missing = 未附证据
+hr-timeline-next-checkin = 下次沟通：{label} — {date} ({owner})
+hr-timeline-next-none = 尚未约定沟通。
+hr-timeline-proposed = 建议日期：{date}
+hr-timeline-milestone-first-week = 第一周沟通
+hr-timeline-milestone-thirty-day = 30 天沟通
+hr-timeline-milestone-ninety-day = 90 天评估
+hr-timeline-milestone-review = 首次评估

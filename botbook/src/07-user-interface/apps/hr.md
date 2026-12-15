@@ -10,6 +10,14 @@
 
 HR is the human resources management module of General Bots Suite. Manage the employee lifecycle from recruitment to performance reviews, track attendance, handle time-off requests, and maintain a complete employee directory.
 
+## Shared window frame
+
+HR uses the same frame as the Assistant. The Employees, Recruitment,
+Attendance, Performance, Payroll, Benefits, Training, Reports and Timeline
+destinations sit in the left rail, while the review-cycle meta and the refresh
+command stay in the header. The rail collapses to 48px and remembers the
+choice; below 900px of frame width the same navigation becomes one select.
+
 ---
 
 ## Features
@@ -22,6 +30,8 @@ Maintain a searchable directory of all employees:
 - **Organizational Chart** — Visual reporting structure
 - **Search** — Find employees by name, department, or role
 - **Onboarding** — Track new hire onboarding progress
+- **Timeline** — Follow a new hire from the start date through the 7-, 30- and 90-day milestones to the first review. The Employee view lists shared commitments with owner, due date, dependency and evidence; the Manager view groups them as overdue, due soon and unassigned.
+- **Proposed dates** — Without server milestone records the timeline proposes the dates from the start date and marks nothing as completed; a changed start date or a manager handover only proposes moves for future, open milestones.
 
 **Employee Record Fields:**
 
@@ -81,7 +91,7 @@ Track daily attendance and time off:
 Manage employee reviews and goal tracking:
 
 - **Reviews** — Schedule and complete performance reviews
-- **Review cycles** — Start with the current quarter’s date range, then review and edit both dates before saving. Both dates are required and the end date may be the same as the start date.
+- **Review progress** — Open a cycle's roster by stage and a person-specific review with dated evidence. Employee input stays a private draft until it is shared; manager feedback is shared explicitly. Acknowledging receipt is recorded apart from agreeing, and agreed follow-ups carry an owner and a due date.
 - **Goals** — Set and track individual and team goals
 - **360 Feedback** — Collect feedback from peers and managers
 - **Rating Scale** — Consistent performance rating system

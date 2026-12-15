@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = Linha do tempo
+hr-timeline-title = Linha do tempo do colaborador
+hr-timeline-view = Modo de visualização da linha do tempo
+hr-timeline-view-employee = Colaborador
+hr-timeline-view-manager = Gestor
+hr-timeline-employee-label = Colaborador
+hr-timeline-dept-label = Departamento
+hr-timeline-owner-filter = Responsável
+hr-timeline-all = Todos
+hr-timeline-private-note = Observações privadas do avaliador e o histórico de recrutamento não fazem parte desta linha do tempo.
+hr-timeline-empty = Nenhum compromisso corresponde a estes filtros.
+hr-timeline-unavailable = A fonte da linha do tempo está indisponível; nada é exibido como concluído.
+hr-timeline-derived = Os marcos são propostos a partir da data de início de cada colaborador; os registros vinculados não estão disponíveis.
+hr-timeline-announce = {count} compromissos exibidos.
+hr-timeline-overdue = Atrasado
+hr-timeline-due-soon = Vence em breve
+hr-timeline-unassigned = Sem responsável
+hr-timeline-upcoming = Próximo
+hr-timeline-completed = Concluído
+hr-timeline-waiting = Aguardando uma dependência
+hr-timeline-source-unavailable = Fonte vinculada indisponível — conclusão não confirmada
+hr-timeline-due = Prazo
+hr-timeline-dependency = Depende de {label}
+hr-timeline-completed-by = Concluído por {name}
+hr-timeline-previous-owner = Anteriormente {name}
+hr-timeline-evidence = Evidência: {label}
+hr-timeline-evidence-missing = Nenhuma evidência anexada
+hr-timeline-next-checkin = Próximo acompanhamento: {label} — {date} ({owner})
+hr-timeline-next-none = Nenhum acompanhamento acordado.
+hr-timeline-proposed = Proposto: {date}
+hr-timeline-milestone-first-week = Acompanhamento da primeira semana
+hr-timeline-milestone-thirty-day = Acompanhamento de 30 dias
+hr-timeline-milestone-ninety-day = Avaliação de 90 dias
+hr-timeline-milestone-review = Primeira avaliação

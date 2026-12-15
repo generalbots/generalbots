@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = Zeitleiste
+hr-timeline-title = Zeitleiste der Mitarbeitenden
+hr-timeline-view = Ansicht der Zeitleiste
+hr-timeline-view-employee = Mitarbeitende
+hr-timeline-view-manager = Führungskraft
+hr-timeline-employee-label = Mitarbeitende
+hr-timeline-dept-label = Abteilung
+hr-timeline-owner-filter = Verantwortlich
+hr-timeline-all = Alle
+hr-timeline-private-note = Private Notizen der Prüfenden und die Einstellungshistorie sind nicht Teil dieser Zeitleiste.
+hr-timeline-empty = Keine Verpflichtung entspricht diesen Filtern.
+hr-timeline-unavailable = Die Quelle der Zeitleiste ist nicht verfügbar; nichts wird als abgeschlossen angezeigt.
+hr-timeline-derived = Meilensteine werden aus dem Startdatum vorgeschlagen; verknüpfte Datensätze sind nicht verfügbar.
+hr-timeline-announce = {count} Verpflichtungen angezeigt.
+hr-timeline-overdue = Überfällig
+hr-timeline-due-soon = Bald fällig
+hr-timeline-unassigned = Nicht zugewiesen
+hr-timeline-upcoming = Bevorstehend
+hr-timeline-completed = Abgeschlossen
+hr-timeline-waiting = Wartet auf eine Abhängigkeit
+hr-timeline-source-unavailable = Verknüpfte Quelle nicht verfügbar — Abschluss nicht bestätigt
+hr-timeline-due = Fällig
+hr-timeline-dependency = Hängt ab von {label}
+hr-timeline-completed-by = Abgeschlossen von {name}
+hr-timeline-previous-owner = Zuvor {name}
+hr-timeline-evidence = Nachweis: {label}
+hr-timeline-evidence-missing = Kein Nachweis angehängt
+hr-timeline-next-checkin = Nächster Termin: {label} — {date} ({owner})
+hr-timeline-next-none = Kein Termin vereinbart.
+hr-timeline-proposed = Vorgeschlagen: {date}
+hr-timeline-milestone-first-week = Termin der ersten Woche
+hr-timeline-milestone-thirty-day = Termin nach 30 Tagen
+hr-timeline-milestone-ninety-day = Bewertung nach 90 Tagen
+hr-timeline-milestone-review = Erste Bewertung

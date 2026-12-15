@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = Timeline
+hr-timeline-title = Employee timeline
+hr-timeline-view = Timeline view
+hr-timeline-view-employee = Employee
+hr-timeline-view-manager = Manager
+hr-timeline-employee-label = Employee
+hr-timeline-dept-label = Department
+hr-timeline-owner-filter = Owner
+hr-timeline-all = All
+hr-timeline-private-note = Private reviewer notes and recruiting history are not part of this timeline.
+hr-timeline-empty = No commitments match these filters.
+hr-timeline-unavailable = The timeline source is unavailable; nothing is shown as completed.
+hr-timeline-derived = Milestones are proposed from each start date; linked records are not available.
+hr-timeline-announce = {count} commitments shown.
+hr-timeline-overdue = Overdue
+hr-timeline-due-soon = Due soon
+hr-timeline-unassigned = Unassigned
+hr-timeline-upcoming = Upcoming
+hr-timeline-completed = Completed
+hr-timeline-waiting = Waiting on a dependency
+hr-timeline-source-unavailable = Linked source unavailable — completion not confirmed
+hr-timeline-due = Due
+hr-timeline-dependency = Depends on {label}
+hr-timeline-completed-by = Completed by {name}
+hr-timeline-previous-owner = Previously {name}
+hr-timeline-evidence = Evidence: {label}
+hr-timeline-evidence-missing = No evidence attached
+hr-timeline-next-checkin = Next check-in: {label} — {date} ({owner})
+hr-timeline-next-none = No check-in agreed.
+hr-timeline-proposed = Proposed: {date}
+hr-timeline-milestone-first-week = First week check-in
+hr-timeline-milestone-thirty-day = 30-day check-in
+hr-timeline-milestone-ninety-day = 90-day review
+hr-timeline-milestone-review = First review
