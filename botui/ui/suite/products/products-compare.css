@@ -30,8 +30,8 @@
 }
 
 .products-compare-close {
-    width: 32px;
-    height: 32px;
+    flex: 0 0 44px;
+    min-block-size: 44px;
     border: 0;
     border-radius: var(--id-radius-control);
     background: transparent;
@@ -50,7 +50,7 @@
 
 .products-compare-facts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
     gap: 6px 16px;
     padding: 10px 12px;
     border: 1px solid var(--border, var(--id-line));
@@ -63,6 +63,7 @@
     justify-content: space-between;
     gap: 8px;
     font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
 }
 
 .products-compare-fact-label { color: var(--id-muted); }
@@ -70,7 +71,7 @@
 
 .products-compare-controls {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
     gap: 10px 16px;
     margin-top: 12px;
 }
@@ -84,7 +85,20 @@
 }
 
 .products-compare-controls input,
-.products-compare-controls select { width: 100%; }
+.products-compare-controls select {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    width: 100%;
+}
+
+.products-compare button,
+.products-compare input,
+.products-compare select { min-block-size: 44px; }
+
+.products-compare :is(button, input, select):focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
 
 .products-compare-result {
     margin-top: 12px;
@@ -96,7 +110,7 @@
 
 .products-compare-result-rows {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
 }
 
@@ -107,6 +121,7 @@
     padding: 8px 10px;
     border-radius: var(--id-radius-sm);
     background: var(--id-fill);
+    overflow-wrap: anywhere;
 }
 
 .products-compare-result-label { color: var(--id-muted); }
@@ -142,7 +157,7 @@
 
 .products-compare-override-row input {
     flex: 1 1 160px;
-    min-width: 120px;
+    min-inline-size: min(100%, 120px);
 }
 
 .products-compare-preview {

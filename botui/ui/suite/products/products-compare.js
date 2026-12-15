@@ -1,6 +1,4 @@
-/* #3512 — compare two price lists for one product at a date. The preview is a
-   local calculation; only "Apply override" writes, and it writes the base price
-   through the existing product endpoint. No cost or unpublished field is shown. */
+/* #3512 — compare effective prices locally. A confirmed override writes only the base price. */
 (function () {
     "use strict";
 
@@ -10,12 +8,10 @@
         listsLoaded: false,
         listsFailed: false,
         listsRequest: null,
-        date: "",
-        pendingPrice: null,
-        busy: false,
-        trigger: null,
-        chatPanel: null
+        edit: { pendingPrice: null },
+        trigger: null
     };
+    const pendingSaves = new Set();
 
     function t(key, fallback, params) {
         const text = window.gbT?.(key, fallback, params) || fallback;
@@ -30,7 +26,7 @@
     function money(value, currency) {
         const amount = Number(value || 0);
         try {
-            return new Intl.NumberFormat(undefined, {
+            return new Intl.NumberFormat(document.documentElement?.lang || undefined, {
                 style: "currency",
                 currency: currency || "USD",
                 minimumFractionDigits: 2,
@@ -115,6 +111,14 @@
         return state.lists.find((list) => String(list.id) === String(id)) || null;
     }
 
+    function comparison() {
+        return {
+            date: document.getElementById("products-compare-date")?.value || today(),
+            listA: chooseList(document.getElementById("products-compare-list-a")?.value),
+            listB: chooseList(document.getElementById("products-compare-list-b")?.value)
+        };
+    }
+
     function populate(select, selected) {
         if (!select) return;
         select.replaceChildren();
@@ -127,6 +131,12 @@
             select.append(option);
         });
         select.value = selected || "";
+    }
+
+    function populateLists() {
+        const first = state.lists[0]?.id ?? "";
+        populate(document.getElementById("products-compare-list-a"), String(first));
+        populate(document.getElementById("products-compare-list-b"), String(state.lists[1]?.id ?? first));
     }
 
     function renderFacts() {
@@ -149,12 +159,8 @@
     function render() {
         if (!state.product) return;
         renderListError();
-        const dateInput = document.getElementById("products-compare-date");
-        const date = (dateInput && dateInput.value) || state.date || today();
-        state.date = date;
+        const { date, listA, listB } = comparison();
         const base = Number(state.product.price || 0);
-        const listA = chooseList(document.getElementById("products-compare-list-a")?.value);
-        const listB = chooseList(document.getElementById("products-compare-list-b")?.value);
         const a = effective(base, listA, date);
         const b = effective(base, listB, date);
         renderFacts();
@@ -207,8 +213,7 @@
         });
     }
 
-    /* #3464 — keep the base price usable when the price-list service fails; the
-       inline error retries the single request the review needs. */
+    /* #3464 — keep the base price usable if price lists fail to load. */
     function renderListError() {
         const node = document.getElementById("products-compare-list-error");
         if (!node) return;
@@ -217,7 +222,6 @@
         if (retry) retry.disabled = !!state.listsRequest;
     }
 
-    /* A loaded list is never fetched again; a retry already in flight is shared. */
     function loadLists() {
         if (state.listsLoaded) return Promise.resolve();
         if (!state.listsRequest) {
@@ -240,26 +244,41 @@
         return state.listsRequest;
     }
 
-    async function retryLists() {
-        if (!state.product || state.listsLoaded || state.listsRequest) return;
+    async function refreshReviewLists() {
+        if (!state.product || state.listsLoaded) return;
+        const host = panel();
+        const review = state.product;
         const pending = loadLists();
         render();
         await pending;
-        populate(document.getElementById("products-compare-list-a"), state.lists[0] ? String(state.lists[0].id) : "");
-        populate(document.getElementById("products-compare-list-b"), state.lists[1] ? String(state.lists[1].id) : (state.lists[0] ? String(state.lists[0].id) : ""));
+        if (panel() !== host || state.product !== review) return;
+        populateLists();
         render();
     }
 
     function cardFor(id) {
-        return document.querySelector('.product-card[data-id="' + id + '"]');
+        return Array.from(document.querySelectorAll(".product-card"))
+            .find((card) => card.dataset.id === id);
     }
 
-    async function openReview(id, trigger) {
+    function resetConfirmation() {
+        state.edit = { pendingPrice: null };
+        const apply = document.getElementById("products-compare-apply");
+        if (apply) apply.textContent = t("products-compare-apply", "Apply override");
+        setStatus("");
+    }
+
+    function syncApplyButton() {
+        const apply = document.getElementById("products-compare-apply");
+        if (apply) apply.disabled = !state.product || pendingSaves.has(state.product.id);
+    }
+
+    function openReview(id, trigger) {
         const host = panel();
         if (!host) return;
         const card = cardFor(id);
         if (!card) return;
-        state.product = {
+        const review = {
             id: card.dataset.id,
             name: card.dataset.name || "",
             sku: card.dataset.sku || "",
@@ -268,49 +287,42 @@
             currency: card.dataset.currency || "USD",
             unit: card.dataset.unit || ""
         };
+        state.product = review;
         state.trigger = trigger || document.activeElement;
-        state.pendingPrice = null;
-        state.busy = false;
-        await loadLists();
-        document.getElementById("products-compare-item").textContent = state.product.name;
+        resetConfirmation();
+        syncApplyButton();
+        document.getElementById("products-compare-item").textContent = review.name;
         const dateInput = document.getElementById("products-compare-date");
         if (dateInput) dateInput.value = today();
-        populate(document.getElementById("products-compare-list-a"), state.lists[0] ? String(state.lists[0].id) : "");
-        populate(document.getElementById("products-compare-list-b"), state.lists[1] ? String(state.lists[1].id) : (state.lists[0] ? String(state.lists[0].id) : ""));
+        populateLists();
         const override = document.getElementById("products-compare-override-value");
         if (override) override.value = "";
-        const apply = document.getElementById("products-compare-apply");
-        if (apply) apply.textContent = t("products-compare-apply", "Apply override");
         host.hidden = false;
-        setStatus("");
-        renderListError();
         render();
         host.scrollIntoView({ block: "nearest" });
         const close = document.getElementById("products-compare-close");
         if (close) close.focus({ preventScroll: true });
+        refreshReviewLists();
     }
 
     function closeReview() {
         const host = panel();
         if (host) host.hidden = true;
-        if (state.trigger && state.trigger.isConnected) state.trigger.focus({ preventScroll: true });
+        const trigger = state.trigger;
+        state.trigger = null;
+        state.product = null;
+        setStatus("");
+        if (trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
     }
 
     async function applyOverride() {
-        if (!state.product || state.busy) return;
+        const review = state.product;
+        if (!review || pendingSaves.has(review.id)) return;
         const input = document.getElementById("products-compare-override-value");
         const apply = document.getElementById("products-compare-apply");
         if (!input || !apply) return;
-        const dateInput = document.getElementById("products-compare-date");
-        const listA = chooseList(document.getElementById("products-compare-list-a")?.value);
-        const listB = chooseList(document.getElementById("products-compare-list-b")?.value);
-        const date = (dateInput && dateInput.value) || today();
-        if (listA && !dateInRange(listA, date)) {
-            setStatus(t("products-compare-invalid-period",
-                "The selected list is not active on this date. Choose another date or list."), "error");
-            return;
-        }
-        if (listB && !dateInRange(listB, date)) {
+        const { date, listA, listB } = comparison();
+        if ([listA, listB].some((list) => list && !dateInRange(list, date))) {
             setStatus(t("products-compare-invalid-period",
                 "The selected list is not active on this date. Choose another date or list."), "error");
             return;
@@ -321,20 +333,24 @@
             input.focus();
             return;
         }
-        if (state.pendingPrice !== value) {
-            state.pendingPrice = value;
+        const edit = state.edit;
+        if (edit.pendingPrice !== value) {
+            edit.pendingPrice = value;
             apply.textContent = t("products-compare-confirm", "Confirm override");
             setStatus(t("products-compare-confirm-preview",
                 "Preview only: {price}. Click again to save this as the base price.", {
-                    price: money(value, state.product.currency)
+                    price: money(value, review.currency)
                 }), "warn");
             return;
         }
-        state.busy = true;
-        apply.disabled = true;
+        const { id, currency } = review;
+        const host = panel();
+        const ownsEdit = () => panel() === host && state.product === review && state.edit === edit;
+        pendingSaves.add(id);
+        syncApplyButton();
         setStatus(t("products-compare-saving", "Saving the override…"));
         try {
-            const response = await fetch("/api/products/items/" + encodeURIComponent(state.product.id), {
+            const response = await fetch("/api/products/items/" + encodeURIComponent(id), {
                 method: "PUT",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
@@ -342,31 +358,33 @@
             });
             if (!response.ok) throw new Error("product " + response.status);
             const saved = await response.json();
-            state.product.price = String(saved.price ?? value);
-            const card = cardFor(state.product.id);
+            const price = String(saved.price ?? value);
+            const card = panel() === host ? cardFor(id) : null;
             if (card) {
-                card.dataset.price = state.product.price;
+                card.dataset.price = price;
                 const priceNode = card.querySelector(".product-price");
-                if (priceNode) priceNode.textContent = money(state.product.price, state.product.currency);
+                if (priceNode) priceNode.textContent = money(price, currency);
             }
-            state.pendingPrice = null;
-            apply.textContent = t("products-compare-apply", "Apply override");
-            input.value = "";
+            if (panel() !== host || state.product?.id !== id) return;
+            state.product.price = price;
+            const currentEdit = ownsEdit();
+            if (currentEdit) {
+                input.value = "";
+                resetConfirmation();
+            }
             render();
-            setStatus(t("products-compare-saved", "The new base price is saved. The catalog shows the refreshed price."), "success");
-            refreshCatalog();
+            if (currentEdit) {
+                setStatus(t("products-compare-saved", "The new base price is saved. The catalog shows the refreshed price."), "success");
+            }
         } catch (error) {
             window.console.error("price override failed", error);
-            setStatus(t("products-compare-save-failed", "The override was not saved. Your edits are still here."), "error");
+            if (ownsEdit()) {
+                setStatus(t("products-compare-save-failed", "The override was not saved. Your edits are still here."), "error");
+            }
         } finally {
-            state.busy = false;
-            apply.disabled = false;
+            pendingSaves.delete(id);
+            if (panel() === host && state.product?.id === id) syncApplyButton();
         }
-    }
-
-    function refreshCatalog() {
-        if (!window.htmx || typeof window.htmx.ajax !== "function") return;
-        window.htmx.ajax("GET", "/api/ui/products/items", { target: "#products-grid", swap: "innerHTML" });
     }
 
     function openChat() {
@@ -376,12 +394,10 @@
             setStatus(t("entity-chat-chat-unavailable", "Chat is not available here."), "error");
             return;
         }
-        const listA = chooseList(document.getElementById("products-compare-list-a")?.value);
-        const listB = chooseList(document.getElementById("products-compare-list-b")?.value);
-        const date = document.getElementById("products-compare-date")?.value || today();
+        const { date, listA, listB } = comparison();
         const productId = state.product.id;
         host.hidden = false;
-        state.chatPanel = window.GBEntityChat.attach(host, {
+        window.GBEntityChat.attach(host, {
             entity: { type: "product", id: state.product.id, name: state.product.name },
             context: t("products-chat-context",
                 "Product {name}; base {base}; currency {currency}; unit {unit}. Compare list {listA} and {listB} on {date}. Use only the displayed base price, list rules and effective range; do not include costs or unrelated records.", {
@@ -410,37 +426,24 @@
         openReview(button.dataset.compareProduct, button);
     });
 
-    ["products-compare-date", "products-compare-list-a", "products-compare-list-b"].forEach((id) => {
-        document.addEventListener("change", function (event) {
-            if (event.target && event.target.id === id) {
-                state.pendingPrice = null;
-                const apply = document.getElementById("products-compare-apply");
-                if (apply) apply.textContent = t("products-compare-apply", "Apply override");
-                render();
-            }
-        });
+    document.addEventListener("change", function (event) {
+        const controls = ["products-compare-date", "products-compare-list-a", "products-compare-list-b"];
+        if (!controls.includes(event.target?.id)) return;
+        resetConfirmation();
+        render();
     });
 
     document.addEventListener("input", function (event) {
-        if (event.target && event.target.id === "products-compare-override-value") {
-            state.pendingPrice = null;
-            const apply = document.getElementById("products-compare-apply");
-            if (apply) apply.textContent = t("products-compare-apply", "Apply override");
-            renderOverridePreview();
-        }
+        if (event.target?.id !== "products-compare-override-value") return;
+        resetConfirmation();
+        renderOverridePreview();
     });
 
     const init = function () {
-        const close = document.getElementById("products-compare-close");
-        if (close) close.addEventListener("click", closeReview);
-        const apply = document.getElementById("products-compare-apply");
-        if (apply) apply.addEventListener("click", applyOverride);
-        const chat = document.getElementById("products-compare-chat");
-        if (chat) chat.addEventListener("click", openChat);
-        const retry = document.getElementById("products-compare-retry");
-        if (retry) retry.addEventListener("click", retryLists);
-        const date = document.getElementById("products-compare-date");
-        if (date) date.value = today();
+        const actions = { close: closeReview, apply: applyOverride, chat: openChat, retry: refreshReviewLists };
+        for (const [action, handler] of Object.entries(actions)) {
+            document.getElementById("products-compare-" + action)?.addEventListener("click", handler);
+        }
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
     else init();
