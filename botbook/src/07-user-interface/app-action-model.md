@@ -195,6 +195,33 @@ that a session may run (see `botserver/src/core/bot/tool_context.rs`), not
 verbs. A tool can be unavailable while its app's verbs still work, and the
 reverse is also true.
 
+### Launcher view of the same grants
+
+The window shell needs the same answer before it issues a request.
+`botui/ui/suite/js/app-permissions.js` is the versioned map
+(`GBAppPermissions.VERSION`, currently `1`): every static registry id and every
+capability verb or API command resolves to one of `public`, `authenticated`,
+`role`, `inherited`, `context_required` or `inapplicable`, each with a reason.
+Host-only surfaces inherit instead of owning a grant — Minutes follows Meet and
+Preview follows the window that opened it. A share, bulk, export or AI verb the
+app does not offer is `inapplicable`, never an implied permission.
+
+The map is a preview, not an authority. When `GET /api/apps/catalog` publishes
+a command's `access_policy.default_route_rule`, that server rule decides
+(`source: "server_catalog"`); a command with no static REST binding is
+`context_required` and its handler still checks the record. The launcher, deep
+link, restored window, overflow menu, keyboard shortcut and contextual action
+all read `WindowManager.appAccessReason`, which delegates to this map.
+
+On a role or session refresh
+(`botui/ui/suite/js/app-permissions-session.js`) only the windows whose grant
+disappeared are closed, their launcher pins are dropped, and one localized
+explanation is announced through the shared live regions
+(`app-admin-only-title`/`app-admin-only-body` for a demotion,
+`error-permission-denied` for an expired session). Windows the new grants still
+allow keep their state. Closing or hiding a tile does not replace the server
+check: a revoked caller who replays the request still receives the 401/403.
+
 ## End-to-end example
 
 Request: *"export the Q3 report as PDF"* on the web channel.
