@@ -3,6 +3,8 @@
 //! [`crate::import`] — that round trip is the contract both sides share.
 use super::*;
 
+use chrono::Utc;
+
 use crate::import::{ImportFormat, ImportOptions, ProjectImportService};
 
 fn date(y: i32, m: u32, d: u32) -> NaiveDate {

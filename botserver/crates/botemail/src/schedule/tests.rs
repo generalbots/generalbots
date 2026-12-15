@@ -17,6 +17,7 @@ use super::*;
 
 struct MemoryJob {
     job: ScheduledJob,
+    scheduled_at: chrono::DateTime<chrono::Utc>,
     status: &'static str,
     claimed: bool,
     sent_at: Option<chrono::DateTime<chrono::Utc>>,
@@ -36,9 +37,10 @@ impl MemoryStore {
         }
     }
 
-    fn seed(&self, job: ScheduledJob) {
+    fn seed(&self, job: ScheduledJob, scheduled_at: chrono::DateTime<chrono::Utc>) {
         self.lock().push(MemoryJob {
             job,
+            scheduled_at,
             status: "pending",
             claimed: false,
             sent_at: None,
@@ -95,7 +97,7 @@ impl ScheduleStore for MemoryStore {
             if claimed.len() as i64 >= limit {
                 break;
             }
-            if row.status == "pending" && !row.claimed && row.job.scheduled_at <= now {
+            if row.status == "pending" && !row.claimed && row.scheduled_at <= now {
                 row.claimed = true;
                 row.job.attempts += 1;
                 claimed.push(row.job.clone());
@@ -172,8 +174,10 @@ impl ScheduleSender for CountingSender {
     }
 }
 
-fn job_due_at(instant: chrono::DateTime<chrono::Utc>) -> ScheduledJob {
-    ScheduledJob {
+fn job_due_at(
+    instant: chrono::DateTime<chrono::Utc>,
+) -> (ScheduledJob, chrono::DateTime<chrono::Utc>) {
+    let job = ScheduledJob {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         account_id: Uuid::new_v4(),
@@ -190,16 +194,17 @@ fn job_due_at(instant: chrono::DateTime<chrono::Utc>) -> ScheduledJob {
         tracking_disclosure: false,
         notify_opens: false,
         attempts: 0,
-    }
+    };
+    (job, instant)
 }
 
 #[tokio::test]
 async fn due_job_sends_once() {
     let now = chrono::Utc::now();
-    let job = job_due_at(now - Duration::seconds(5));
+    let (job, at) = job_due_at(now - Duration::seconds(5));
     let id = job.id;
     let store = Arc::new(MemoryStore::new());
-    store.seed(job);
+    store.seed(job, at);
     let sender = Arc::new(CountingSender::new());
 
     assert_eq!(run_due_once(&*store, &*sender, now, CLAIM_BATCH).await, Ok(1));
@@ -215,10 +220,10 @@ async fn due_job_sends_once() {
 #[tokio::test]
 async fn concurrent_claims_send_once() {
     let now = chrono::Utc::now();
-    let job = job_due_at(now - Duration::seconds(5));
+    let (job, at) = job_due_at(now - Duration::seconds(5));
     let id = job.id;
     let store = Arc::new(MemoryStore::new());
-    store.seed(job);
+    store.seed(job, at);
     let sender = Arc::new(CountingSender::new());
 
     let mut workers = Vec::new();
@@ -247,11 +252,11 @@ async fn concurrent_claims_send_once() {
 #[tokio::test]
 async fn cancel_prevents_send() {
     let now = chrono::Utc::now();
-    let job = job_due_at(now - Duration::seconds(5));
+    let (job, at) = job_due_at(now - Duration::seconds(5));
     let id = job.id;
     let user_id = job.user_id;
     let store = Arc::new(MemoryStore::new());
-    store.seed(job);
+    store.seed(job, at);
     let sender = Arc::new(CountingSender::new());
 
     assert_eq!(store.cancel(id, user_id), Ok(true));
@@ -265,10 +270,10 @@ async fn cancel_prevents_send() {
 #[tokio::test]
 async fn future_job_waits_for_its_instant() {
     let now = chrono::Utc::now();
-    let job = job_due_at(now + Duration::minutes(10));
+    let (job, at) = job_due_at(now + Duration::minutes(10));
     let id = job.id;
     let store = Arc::new(MemoryStore::new());
-    store.seed(job);
+    store.seed(job, at);
     let sender = Arc::new(CountingSender::new());
 
     assert_eq!(run_due_once(&*store, &*sender, now, CLAIM_BATCH).await, Ok(0));
@@ -298,10 +303,10 @@ impl ScheduleSender for FailingSender {
 #[tokio::test]
 async fn failed_send_is_recorded_with_attempt() {
     let now = chrono::Utc::now();
-    let job = job_due_at(now - Duration::seconds(5));
+    let (job, at) = job_due_at(now - Duration::seconds(5));
     let id = job.id;
     let store = Arc::new(MemoryStore::new());
-    store.seed(job);
+    store.seed(job, at);
     let sender = FailingSender;
 
     assert_eq!(

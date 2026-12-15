@@ -473,7 +473,7 @@ fn a_poster_exports_on_a_portrait_pdf_page() {
     let (width, height) = boxes[0];
     assert!(height > width, "the poster page is portrait");
     assert!(
-        (width / height - page.aspect_ratio()).abs() < 0.001,
+        (f64::from(width / height) - page.aspect_ratio()).abs() < 0.001,
         "the PDF page must keep the slide's width/height ratio"
     );
 }
@@ -491,7 +491,7 @@ fn a_landscape_slide_exports_as_one_landscape_page() {
     let (width, height) = boxes[0];
     assert!(width > height, "the deck page is landscape");
     assert!(
-        (width / height - page.aspect_ratio()).abs() < 0.001,
+        (f64::from(width / height) - page.aspect_ratio()).abs() < 0.001,
         "the PDF page must keep the slide's width/height ratio"
     );
 }
@@ -522,7 +522,7 @@ fn a_mixed_deck_gets_one_page_per_slide_in_each_own_size() {
             "page {index} follows its slide orientation"
         );
         assert!(
-            (*box_width / *box_height - page.aspect_ratio()).abs() < 0.001,
+            (f64::from(*box_width / *box_height) - page.aspect_ratio()).abs() < 0.001,
             "page {index} must keep the slide's width/height ratio"
         );
     }

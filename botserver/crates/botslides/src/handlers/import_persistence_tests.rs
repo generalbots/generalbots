@@ -150,6 +150,7 @@ async fn a_storage_failure_is_a_typed_sanitized_error() {
             vec!["ppt/vbaproject.bin".to_string()],
             1,
         )],
+        true,
     )
     .await;
     let (status, Json(body)) = match result {
