@@ -66,7 +66,7 @@ pub(super) async fn refresh(ctx: &JobCtx, impact: &RollbackImpact) -> Option<Val
     let permit = READERS.try_acquire().ok()?;
     let (source, destination) = credentials().await?;
     let cutover_at = DateTime::parse_from_rfc3339(&impact.cutover_at).ok()?.with_timezone(&Utc);
-    let revision = impact.cutover_revision.clone();
+    let revision = impact.ledger_revision.clone();
     let surfaces: BTreeSet<String> = impact.surfaces.iter().cloned().collect();
     if surfaces.is_empty() { return None; }
     let (job, org, branch) = (ctx.job_id, ctx.org_id, ctx.branch_id);
@@ -213,7 +213,8 @@ mod tests {
         let mut impact = RollbackImpact {
             cutover_at: (at - Duration::seconds(1)).to_rfc3339(),
             assessed_at: String::new(),
-            cutover_revision: "cutover".into(),
+            cutover_revision: "decision".into(),
+            ledger_revision: "cutover".into(),
             coverage: "unknown".into(),
             observation_id: None,
             surfaces: vec!["contacts".into()],

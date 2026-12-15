@@ -92,10 +92,22 @@ a cutover. Configure the Vault fields `rollback_source_dsn` and
 accounts. Use the source's ledger replica or export database. This view does
 not reopen the frozen migration source.
 
-Each connector publishes two views. Both are scoped by `job_id`, `org_id`,
+Install `ops/migration-rollback-ledger.sql` in each ledger database. It provides
+private append-only tables for the publisher and two views for the review
+reader. Grant the publisher `USAGE` on the private schema and `INSERT` on its
+three tables. Grant the reader `SELECT` on the two public views.
+
+Both views are scoped by `job_id`, `org_id`,
 `branch_id` (UUIDs), `cutover_at` (timestamptz), `cutover_revision` (text), and a
-coordinated `observation_id` (UUID). Publish observations on both sides with
-the same ID and `observed_at`.
+coordinated `observation_id` (UUID). Use the review's `ledger_revision` as
+`cutover_revision` when publishing. It stays fixed when verification changes
+the version used to confirm rollback. For cutovers recorded before that field
+existed, its value is the original switch timestamp.
+
+Publish observations on both sides with the same ID and `observed_at`. On each
+side insert the observation, surface headers and versions in one transaction.
+A missing or unconfirmed export must use an incomplete header or remain
+unpublished.
 
 | View | Fields in addition to the scope |
 | --- | --- |

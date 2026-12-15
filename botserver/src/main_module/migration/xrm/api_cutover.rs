@@ -268,11 +268,13 @@ pub async fn post_switch(
     require_gate(&doc, "switch")?;
     drop(conn);
     let surfaces = body.0.get("surfaces").cloned().unwrap_or_else(|| json!([]));
+    let ledger_revision = Uuid::new_v4();
     let doc = mutate_cutover(&state, &user, &ctx, |row| {
         row.switch = json!({
             "state": "done",
             "surfaces": &surfaces,
             "switched_at": chrono::Utc::now().to_rfc3339(),
+            "ledger_revision": ledger_revision,
         });
         row.state = "switched".to_string();
         Ok(())
@@ -282,7 +284,11 @@ pub async fn post_switch(
         &user,
         ctx.job_id,
         "migration.xrm.switch",
-        &json!({ "surfaces": surfaces }),
+        &json!({
+            "surfaces": surfaces,
+            "cutover_at": doc.switch.get("switched_at"),
+            "ledger_revision": ledger_revision,
+        }),
     );
     Ok(Json(doc))
 }

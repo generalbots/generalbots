@@ -82,7 +82,10 @@ pub struct CutoverDocument {
 pub struct RollbackImpact {
     pub cutover_at: String,
     pub assessed_at: String,
+    /// Optimistic version for the confirmation request.
     pub cutover_revision: String,
+    /// Stable identity for publishers, including after verification or approval.
+    pub ledger_revision: String,
     pub coverage: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub observation_id: Option<uuid::Uuid>,
@@ -130,6 +133,8 @@ pub(super) fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
         cutover_at: cutover_at.to_owned(),
         assessed_at: chrono::Utc::now().to_rfc3339(),
         cutover_revision: row.updated_at.to_rfc3339(),
+        ledger_revision: row.switch.get("ledger_revision").and_then(Value::as_str)
+            .unwrap_or(cutover_at).to_owned(),
         coverage: "unknown".into(),
         observation_id: None,
         counts: None,

@@ -64,7 +64,7 @@ pub(super) struct Counts {
 pub(super) fn enrich(impact: &mut RollbackImpact, report: serde_json::Value) {
     let Ok(ledger) = serde_json::from_value::<Ledger>(report) else { return; };
     let Ok(cutover) = DateTime::parse_from_rfc3339(&impact.cutover_at) else { return; };
-    if ledger.cutover_revision != impact.cutover_revision
+    if ledger.cutover_revision != impact.ledger_revision
         || ledger.observed_at < cutover.with_timezone(&Utc)
         || ledger.observed_at > Utc::now()
         || Utc::now() - ledger.observed_at > chrono::Duration::minutes(5)
