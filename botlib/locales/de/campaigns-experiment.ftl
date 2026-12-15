@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — de — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = A/B-Test mit Kontrollgruppe
+campaigns-experiment-hint = Die Gruppenzuordnung folgt der eingefrorenen Empfängerliste und einer versionierten Reihenfolge; ein erneutes Laden derselben Liste lässt jeden Kontakt im selben Feld.
+campaigns-experiment-enable = Kontrollierten A/B-Test planen
+campaigns-experiment-allocation = Verteilung (%)
+campaigns-experiment-weight-a = Variante A
+campaigns-experiment-weight-b = Variante B
+campaigns-experiment-weight-holdout = Kein Kontakt (Kontrollgruppe)
+campaigns-experiment-variant-b-subject = Betreff von Variante B
+campaigns-experiment-variant-b-body = Nachrichtentext von Variante B
+campaigns-experiment-metric = Conversion-Ereignis
+campaigns-experiment-window = Conversion-Zeitraum (Stunden)
+campaigns-experiment-refresh = Vorschau aktualisieren
+campaigns-experiment-version = Plan {version} · {a}/{b}/{holdout}-Aufteilung
+campaigns-experiment-metric-definition = Conversion: {event} innerhalb von {hours} h nach dem ersten Versand.
+campaigns-experiment-status-off = Aktiviere die Aufteilung, um Gruppen zu planen. Dieses Feld versendet nichts.
+campaigns-experiment-status-idle = Wähle eine gespeicherte Liste, um die Empfängermenge einzufrieren.
+campaigns-experiment-status-loading = Empfängermenge wird eingefroren…
+campaigns-experiment-status-weights = Die Prozentwerte müssen zusammen 100 ergeben, alle drei Gruppen über null.
+campaigns-experiment-status-variant = Füge den Inhalt von Variante B hinzu, bevor du das Experiment speicherst.
+campaigns-experiment-status-refresh = Aktualisiere die A/B-Vorschau vor dem Speichern.
+campaigns-experiment-status-stale = Eine Variante, Gewichtung oder Metrik wurde geändert. Aktualisiere die Vorschau, um neu zuzuteilen.
+campaigns-experiment-status-drift = Die eingefrorene Liste enthält {frozen} geeignete Kontakte, die Live-Vorschau {preview}. Aktualisiere die Liste vor der Zuteilung.
+campaigns-experiment-status-denied = Keine Berechtigung für diese Liste. Die Aufteilung bleibt gesperrt.
+campaigns-experiment-status-unavailable = Die Listenmitgliedschaft ist nicht verfügbar. Die Aufteilung bleibt gesperrt.
+campaigns-experiment-status-ready = {eligible} geeignete Kontakte auf A, B und die Kontrollgruppe verteilt; {excluded} wegen Einwilligung ausgeschlossen.
+campaigns-experiment-group-a = Gruppe A
+campaigns-experiment-group-b = Gruppe B
+campaigns-experiment-group-holdout = Kein Kontakt
+campaigns-experiment-table-caption = Geplante Aufteilung der eingefrorenen Empfängermenge
+campaigns-experiment-col-group = Gruppe
+campaigns-experiment-col-assigned = Zugeordnet
+campaigns-experiment-col-share = Anteil
+campaigns-experiment-col-sent = Versendet
+campaigns-experiment-col-conversions = Conversions
+campaigns-experiment-col-rate = Conversion-Rate
+campaigns-experiment-col-interval = 95%-Intervall
+campaigns-experiment-col-opens = Öffnungen
+campaigns-experiment-outcomes-title = Ergebnisse
+campaigns-experiment-outcomes-empty = Noch keine Ergebnisse. Der Vergleich erscheint nach Ablauf des Beobachtungszeitraums.
+campaigns-experiment-outcomes-caption = Conversions je Gruppe, zugeordnete Kontakte als Nenner
+campaigns-experiment-not-measurable = Ohne Versand nicht messbar
+campaigns-experiment-verdict-no-outcomes = Keine Ergebnisse geladen; kein Sieger kann benannt werden.
+campaigns-experiment-verdict-window = Beobachtungszeitraum unvollständig: {observed} von {required} h. Noch kein Sieger.
+campaigns-experiment-verdict-insufficient = Stichprobe zu klein: {deficit} zusätzliche Kontakte je Variante nötig. Noch kein Sieger.
+campaigns-experiment-verdict-b-wins = Variante B liegt {diff} Prozentpunkte vorn (95%-Intervall {low} bis {high}).
+campaigns-experiment-verdict-a-wins = Variante A liegt {diff} Prozentpunkte vorn (95%-Intervall {low} bis {high}).
+campaigns-experiment-verdict-no-difference = Der Unterschied liegt im Rauschen (95%-Intervall {low} bis {high}). Kein Sieger.
+campaigns-experiment-verdict-lift = Die Kontrollgruppe bestätigt {diff} Prozentpunkte inkrementellen Gewinn (95%-Intervall {low} bis {high}).
+campaigns-experiment-verdict-no-lift = Kein inkrementeller Gewinn gegenüber der Kontrollgruppe (95%-Intervall {low} bis {high}).
+campaigns-experiment-verdict-no-incremental = Kein inkrementeller Gewinn gegenüber der Kontrollgruppe, daher kann keine Variante als Sieger gelten (95%-Intervall {low} bis {high}).
+campaigns-experiment-stale = Dieser Plan hat sich seit der geprüften Version {version} geändert. Aktualisiere und prüfe ihn vor dem Veröffentlichen erneut.
+campaigns-experiment-roster-drift = Die Empfängermenge hat sich seit dem geprüften Plan verschoben. Ein gestarteter Plan behält seine eingefrorene Zuordnung; prüfe diese neue Version.
+campaigns-experiment-blocked-publish = Der A/B-Plan ist nicht aktuell. Aktualisiere die Vorschau und speichere die Kampagne vor dem Veröffentlichen.

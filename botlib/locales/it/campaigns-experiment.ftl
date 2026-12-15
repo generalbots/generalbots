@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — it — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = Suddivisione A/B con gruppo di controllo
+campaigns-experiment-hint = L’appartenenza ai gruppi deriva dall’elenco idoneo congelato e da un ordine versionato; aggiornare lo stesso elenco mantiene ogni contatto nel suo gruppo.
+campaigns-experiment-enable = Pianifica una suddivisione A/B controllata
+campaigns-experiment-allocation = Ripartizione (%)
+campaigns-experiment-weight-a = Variante A
+campaigns-experiment-weight-b = Variante B
+campaigns-experiment-weight-holdout = Nessun contatto (controllo)
+campaigns-experiment-variant-b-subject = Oggetto della variante B
+campaigns-experiment-variant-b-body = Corpo del messaggio della variante B
+campaigns-experiment-metric = Evento di conversione
+campaigns-experiment-window = Finestra di conversione (ore)
+campaigns-experiment-refresh = Aggiorna anteprima
+campaigns-experiment-version = Piano {version} · suddivisione {a}/{b}/{holdout}
+campaigns-experiment-metric-definition = Conversione: {event} entro {hours} h dal primo invio.
+campaigns-experiment-status-off = Attiva la suddivisione per pianificare i gruppi. Questo pannello non invia nulla.
+campaigns-experiment-status-idle = Scegli un elenco salvato per congelare l’insieme idoneo.
+campaigns-experiment-status-loading = Congelamento dell’insieme idoneo…
+campaigns-experiment-status-weights = Le percentuali devono sommare 100 con tutti e tre i gruppi sopra zero.
+campaigns-experiment-status-variant = Aggiungi il contenuto della variante B prima di salvare l’esperimento.
+campaigns-experiment-status-refresh = Aggiorna l’anteprima A/B prima di salvare.
+campaigns-experiment-status-stale = Una variante, un peso o una metrica sono cambiati. Aggiorna l’anteprima per riassegnare.
+campaigns-experiment-status-drift = L’elenco congelato ha {frozen} contatti idonei ma l’anteprima live ne ha {preview}. Aggiorna l’elenco prima di assegnare.
+campaigns-experiment-status-denied = Nessuna autorizzazione a leggere questo elenco. La suddivisione resta bloccata.
+campaigns-experiment-status-unavailable = L’appartenenza all’elenco non è disponibile. La suddivisione resta bloccata.
+campaigns-experiment-status-ready = {eligible} contatti idonei divisi tra A, B e il controllo; {excluded} esclusi per consenso.
+campaigns-experiment-group-a = Gruppo A
+campaigns-experiment-group-b = Gruppo B
+campaigns-experiment-group-holdout = Nessun contatto
+campaigns-experiment-table-caption = Suddivisione pianificata dell’insieme idoneo congelato
+campaigns-experiment-col-group = Gruppo
+campaigns-experiment-col-assigned = Assegnati
+campaigns-experiment-col-share = Quota
+campaigns-experiment-col-sent = Inviati
+campaigns-experiment-col-conversions = Conversioni
+campaigns-experiment-col-rate = Tasso di conversione
+campaigns-experiment-col-interval = Intervallo al 95%
+campaigns-experiment-col-opens = Aperture
+campaigns-experiment-outcomes-title = Risultati
+campaigns-experiment-outcomes-empty = Nessun risultato. Il confronto compare al termine della finestra di osservazione.
+campaigns-experiment-outcomes-caption = Conversioni per gruppo, contatti assegnati come denominatore
+campaigns-experiment-not-measurable = Non misurabile senza invio
+campaigns-experiment-verdict-no-outcomes = Nessun risultato caricato; nessun vincitore può essere dichiarato.
+campaigns-experiment-verdict-window = Finestra di osservazione incompleta: {observed} di {required} h. Ancora nessun vincitore.
+campaigns-experiment-verdict-insufficient = Campione insufficiente: mancano {deficit} contatti per braccio. Ancora nessun vincitore.
+campaigns-experiment-verdict-b-wins = La variante B è avanti di {diff} punti percentuali (intervallo al 95% da {low} a {high}).
+campaigns-experiment-verdict-a-wins = La variante A è avanti di {diff} punti percentuali (intervallo al 95% da {low} a {high}).
+campaigns-experiment-verdict-no-difference = La differenza è nel rumore (intervallo al 95% da {low} a {high}). Nessun vincitore.
+campaigns-experiment-verdict-lift = Il gruppo di controllo conferma {diff} punti percentuali di incremento (intervallo al 95% da {low} a {high}).
+campaigns-experiment-verdict-no-lift = Nessun incremento rispetto al gruppo di controllo (intervallo al 95% da {low} a {high}).
+campaigns-experiment-verdict-no-incremental = Nessun incremento rispetto al gruppo di controllo, quindi nessuna variante può essere dichiarata vincitrice (intervallo al 95% da {low} a {high}).
+campaigns-experiment-stale = Questo piano è cambiato dalla versione revisionata {version}. Aggiornalo e rivedilo prima di pubblicare.
+campaigns-experiment-roster-drift = L’insieme idoneo è cambiato dal piano revisionato. Un piano avviato mantiene l’appartenenza congelata; rivedi questa nuova versione.
+campaigns-experiment-blocked-publish = Il piano A/B non è aggiornato. Aggiorna l’anteprima e salva la campagna prima di pubblicare.
