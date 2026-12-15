@@ -48,12 +48,10 @@ SlidesInsertPlace.point = function (item, at) {
 
 SlidesInsertPlace.post = function (path, payload) {
   var headers = { "Content-Type": "application/json" };
-  try {
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-      window.localStorage.getItem("gb-access-token") ||
-      window.sessionStorage.getItem("gb-access-token");
-    if (token) headers.Authorization = "Bearer " + token;
-  } catch (e) {   }
+  var security = window.GBSecurity;
+  if (security && typeof security.buildAuthHeaders === "function") {
+    headers = security.buildAuthHeaders(headers);
+  }
   return fetch(path, {
     method: "POST",
     headers: headers,
@@ -202,11 +200,10 @@ SlidesInsertPlace.resolveDrive = function (path) {
   if (!path) return Promise.resolve("");
   if (/^https?:\/\//i.test(path)) return Promise.resolve(path);
   var headers = { "Content-Type": "application/json" };
-  try {
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-      window.localStorage.getItem("gb-access-token") || "";
-    if (token) headers.Authorization = "Bearer " + token;
-  } catch (e) {   }
+  var security = window.GBSecurity;
+  if (security && typeof security.buildAuthHeaders === "function") {
+    headers = security.buildAuthHeaders(headers);
+  }
   var scope = "user";
   try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) {   }
   return fetch("/api/files/share-link", {

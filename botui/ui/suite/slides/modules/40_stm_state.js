@@ -70,10 +70,10 @@
 
   STM.authHeaders = function (json) {
     var headers = { "Content-Type": "application/json" };
-    try {
-      var token = window.localStorage.getItem("gb-access-token") || "";
-      if (token) headers.Authorization = "Bearer " + token;
-    } catch (e) {   }
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
+    }
     return headers;
   };
   STM.postJson = function (path, payload) {

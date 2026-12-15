@@ -346,11 +346,11 @@ window.GBSlidesExport = function (event) {
   var format = formatSelect ? formatSelect.value : "pptx";
   var deck = (form.dataset && form.dataset.presentationId) ||
     window.__SLIDES_PRESENTATION_ID || "current";
-  var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-    window.localStorage.getItem("gb-access-token") ||
-    window.sessionStorage.getItem("gb-access-token") || "";
   var headers = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = "Bearer " + token;
+  var security = window.GBSecurity;
+  if (security && typeof security.buildAuthHeaders === "function") {
+    headers = security.buildAuthHeaders(headers);
+  }
 
   // #3410 — animation timing lives in the deck, not in any of the export
   // formats this server writes. Say so before handing over the file.
