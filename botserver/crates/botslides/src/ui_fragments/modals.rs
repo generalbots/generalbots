@@ -42,11 +42,11 @@ pub async fn handle_ai_modal(Json(payload): Json<serde_json::Value>) -> Html<Str
     }
     let values = html_escape(&values.to_string());
     Html(format!(
-        r##"<div class="sl-modal" id="ai-modal" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;">
+        r##"<div class="sl-modal" id="ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title" tabindex="-1" data-gb-keyboard-overlay="ai" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;">
 <div class="sl-modal-content" style="background:#1e293b;border:1px solid #4338ca;border-radius:8px;max-width:560px;width:90%;">
 <div class="sl-modal-header" style="padding:16px;border-bottom:1px solid #4338ca;display:flex;justify-content:space-between;align-items:center;">
-<h3 style="margin:0;color:#c7d2fe;">✨ Criar com IA</h3>
-<button onclick="this.closest('.sl-modal').remove()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:20px;">×</button>
+<h3 id="ai-modal-title" style="margin:0;color:#c7d2fe;">✨ Criar com IA</h3>
+<button type="button" data-slides-ai-close="1" onclick="this.closest('.sl-modal').remove()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:20px;">×</button>
 </div>
 <div class="sl-modal-body" hx-post="/suite/slides/forms/ai" hx-vals='{values}' hx-trigger="load" hx-swap="innerHTML"></div>
 <div id="ai-result" role="status" aria-live="polite" style="margin:0 16px 16px;padding:8px;background:#0f172a;border-radius:4px;min-height:80px;color:#cbd5e1;font-size:13px;"></div>
