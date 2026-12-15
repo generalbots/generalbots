@@ -30,6 +30,11 @@ pub enum ProjectStatus {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectSettings {
     pub working_days: Vec<Weekday>,
+    /// #3745 — exception dates the project calendar is closed on. Empty when
+    /// the plan only declares a working week; the client schedule and the
+    /// server CPM both skip these dates exactly like a weekend.
+    #[serde(default)]
+    pub holidays: Vec<NaiveDate>,
     pub hours_per_day: f32,
     pub default_task_duration_days: u32,
     pub auto_schedule: bool,
@@ -54,6 +59,7 @@ impl Default for ProjectSettings {
                 Weekday::Thursday,
                 Weekday::Friday,
             ],
+            holidays: Vec::new(),
             hours_per_day: 8.0,
             default_task_duration_days: 1,
             auto_schedule: true,
@@ -265,6 +271,8 @@ pub enum TimelineItemType {
 pub struct CriticalPathAnalysis {
     pub project_id: Uuid,
     pub critical_path_tasks: Vec<Uuid>,
+    /// #3745 — elapsed project span in civil days (first early start through
+    /// last early finish, inclusive), not the sum of critical task durations.
     pub total_duration_days: u32,
     pub float_analysis: Vec<TaskFloat>,
     pub calculated_at: DateTime<Utc>,

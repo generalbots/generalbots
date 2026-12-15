@@ -1,9 +1,11 @@
-use std::collections::{HashMap, HashSet};
 use chrono::{NaiveDate, Utc};
 use uuid::Uuid;
 
 use crate::types::*;
 use crate::service::ProjectService;
+
+mod schedule;
+use schedule::{build_critical_path_analysis, build_schedule};
 
 impl ProjectService {
     pub async fn get_gantt_chart_data(&self, project_id: Uuid) -> Option<GanttChartData> {
@@ -14,6 +16,11 @@ impl ProjectService {
         let tasks = self.get_tasks_for_project(project_id).await;
         let resources = self.resources.read().await;
         let assignments = self.assignments.read().await;
+
+        // #3745 — criticality and the project date range come from the same
+        // calendar-aware CPM the client renders, not from the stale stored bit.
+        let schedule = build_schedule(&tasks, &project.settings, project.start_date);
+        let critical_path = schedule.critical_path();
 
         let mut gantt_tasks = Vec::new();
         let mut milestones = Vec::new();
@@ -35,6 +42,12 @@ impl ProjectService {
                 .map(|r| r.name.clone())
                 .collect();
 
+            let is_critical = schedule
+                .tasks
+                .get(&task.id)
+                .map(|entry| entry.is_critical)
+                .unwrap_or(task.is_critical);
+
             if task.is_milestone {
                 milestones.push(GanttMilestone {
                     id: task.id,
@@ -49,12 +62,12 @@ impl ProjectService {
                     start_date: task.start_date,
                     end_date: task.end_date,
                     percent_complete: task.percent_complete,
-                    is_critical: task.is_critical,
+                    is_critical,
                     is_summary: task.is_summary,
                     outline_level: task.outline_level,
                     dependencies: task.dependencies.iter().map(|d| d.predecessor_id).collect(),
                     assigned_resources,
-                    bar_color: if task.is_critical {
+                    bar_color: if is_critical {
                         Some("#e53935".to_string())
                     } else {
                         None
@@ -62,8 +75,6 @@ impl ProjectService {
                 });
             }
         }
-
-        let critical_path = self.calculate_critical_path(&tasks);
 
         Some(GanttChartData {
             project,
@@ -128,133 +139,22 @@ impl ProjectService {
     }
 
     pub async fn calculate_critical_path_analysis(&self, project_id: Uuid) -> Option<CriticalPathAnalysis> {
+        let project = {
+            let projects = self.projects.read().await;
+            projects.get(&project_id)?.clone()
+        };
+
         let tasks = self.get_tasks_for_project(project_id).await;
         if tasks.is_empty() {
             return None;
         }
 
-        let critical_path = self.calculate_critical_path(&tasks);
-        let float_analysis = self.calculate_float(&tasks);
-
-        let total_duration = tasks
-            .iter()
-            .filter(|t| critical_path.contains(&t.id))
-            .map(|t| t.duration_days)
-            .sum();
-
-        Some(CriticalPathAnalysis {
+        Some(build_critical_path_analysis(
             project_id,
-            critical_path_tasks: critical_path,
-            total_duration_days: total_duration,
-            float_analysis,
-            calculated_at: Utc::now(),
-        })
-    }
-
-    fn calculate_critical_path(&self, tasks: &[ProjectTask]) -> Vec<Uuid> {
-        if tasks.is_empty() {
-            return Vec::new();
-        }
-
-        let task_map: HashMap<Uuid, &ProjectTask> = tasks.iter().map(|t| (t.id, t)).collect();
-        let mut in_degree: HashMap<Uuid, usize> = HashMap::new();
-        let mut successors: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
-
-        for task in tasks {
-            in_degree.entry(task.id).or_insert(0);
-            successors.entry(task.id).or_default();
-
-            for dep in &task.dependencies {
-                *in_degree.entry(task.id).or_insert(0) += 1;
-                successors.entry(dep.predecessor_id).or_default().push(task.id);
-            }
-        }
-
-        let mut early_start: HashMap<Uuid, i64> = HashMap::new();
-        let mut early_finish: HashMap<Uuid, i64> = HashMap::new();
-        let mut queue: Vec<Uuid> = in_degree
-            .iter()
-            .filter(|(_, &deg)| deg == 0)
-            .map(|(&id, _)| id)
-            .collect();
-
-        for &task_id in &queue {
-            early_start.insert(task_id, 0);
-            if let Some(task) = task_map.get(&task_id) {
-                early_finish.insert(task_id, task.duration_days as i64);
-            }
-        }
-
-        let mut processed = HashSet::new();
-        while let Some(task_id) = queue.pop() {
-            if processed.contains(&task_id) {
-                continue;
-            }
-            processed.insert(task_id);
-
-            let ef = *early_finish.get(&task_id).unwrap_or(&0);
-
-            if let Some(succs) = successors.get(&task_id) {
-                for &succ_id in succs {
-                    let current_es = *early_start.get(&succ_id).unwrap_or(&0);
-                    if ef > current_es {
-                        early_start.insert(succ_id, ef);
-                        if let Some(task) = task_map.get(&succ_id) {
-                            early_finish.insert(succ_id, ef + task.duration_days as i64);
-                        }
-                    }
-
-                    if let Some(deg) = in_degree.get_mut(&succ_id) {
-                        *deg = deg.saturating_sub(1);
-                        if *deg == 0 {
-                            queue.push(succ_id);
-                        }
-                    }
-                }
-            }
-        }
-
-        let project_duration = early_finish.values().max().copied().unwrap_or(0);
-
-        let mut late_finish: HashMap<Uuid, i64> = HashMap::new();
-        let mut late_start: HashMap<Uuid, i64> = HashMap::new();
-
-        for task in tasks {
-            late_finish.insert(task.id, project_duration);
-            late_start.insert(task.id, project_duration - task.duration_days as i64);
-        }
-
-        let mut critical_path = Vec::new();
-        for task in tasks {
-            let es = *early_start.get(&task.id).unwrap_or(&0);
-            let ls = *late_start.get(&task.id).unwrap_or(&0);
-            if es == ls {
-                critical_path.push(task.id);
-            }
-        }
-
-        critical_path
-    }
-
-    fn calculate_float(&self, tasks: &[ProjectTask]) -> Vec<TaskFloat> {
-        let critical_path = self.calculate_critical_path(tasks);
-
-        tasks
-            .iter()
-            .map(|task| {
-                let is_critical = critical_path.contains(&task.id);
-                TaskFloat {
-                    task_id: task.id,
-                    task_name: task.name.clone(),
-                    early_start: task.start_date,
-                    early_finish: task.end_date,
-                    late_start: task.start_date,
-                    late_finish: task.end_date,
-                    total_float_days: if is_critical { 0 } else { 5 },
-                    free_float_days: if is_critical { 0 } else { 3 },
-                    is_critical,
-                }
-            })
-            .collect()
+            &tasks,
+            &project.settings,
+            project.start_date,
+            Utc::now(),
+        ))
     }
 }
