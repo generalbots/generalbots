@@ -42,15 +42,16 @@ assert(social.includes("window.GBSocialInline.mount(host)"), "social.js mounts t
 assert(!social.includes("__socialAssistant"), "the old always-open assistant mount is gone");
 
 assert(inline.includes("DRAFT_PREFIX + (id || \"organization\")"), "drafts are keyed by destination");
-assert(inline.includes("JSON.stringify({"), "the draft stores more than plain text");
+assert(inline.includes("JSON.stringify(draft)"), "the draft stores more than plain text");
 assert(/text:\s*content\.value/.test(inline), "the draft stores the current text");
-assert(/audience:\s*audienceSelect\.value/.test(inline), "the draft stores the audience");
+assert(inline.includes('audience = audienceSelect.value || "community"'), "the draft stores the audience");
 assert(inline.includes("setAudience(saved.audience)"), "the audience is restored with the draft");
 assert(inline.includes("saveCurrent()"), "switching saves the outgoing draft");
 
 assert(inline.includes('body.set("visibility"'), "publish sends the chosen audience");
 assert(inline.includes('body.set("community_id"'), "publish sends the chosen destination");
-assert(inline.includes('storeSet(draftKey(current), "")'), "a successful publish clears only that draft");
+assert(inline.includes('readDraft(destination).revision !== sent.revision'), "a successful publish checks the stored revision");
+assert(inline.includes('storeSet(draftKey(destination), "")'), "a successful publish clears only its destination");
 assert(inline.includes("window.scrollTo(0, scrollTop)"), "a publish restores the reader scroll position");
 assert(inline.includes("Could not publish. Your text is still here."), "a failed publish keeps the text");
 assert(inline.includes("if (busy) return"), "a second click cannot post twice");
