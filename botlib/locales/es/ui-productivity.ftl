@@ -841,6 +841,7 @@ calendar-room-unavailable = No se pudo comprobar la sala. Tu borrador se conserv
 calendar-room-alt-room = {room} a la misma hora
 calendar-room-alt-time = {room} a las {time}
 calendar-room-candidate = Hora candidata con {room}. Confirma para reservar.
+calendar-room-alternatives = Alternativas más cercanas
 calendar-room-list-unavailable = No se pudo cargar la lista de salas. Los horarios siguen comprobando a los participantes.
 calendar-room-none = No hay una sala alternativa viable en este período.
 calendar-conflict-preview = Conflicto con {count} evento(s): {titles}

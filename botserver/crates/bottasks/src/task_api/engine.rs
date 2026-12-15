@@ -55,6 +55,7 @@ fn new_task_row(
     task_title: &str,
     task_description: Option<&str>,
     task_assignee_id: Option<Uuid>,
+    task_estimated_hours: Option<f64>,
 ) -> NewTask {
     NewTask {
         id: task_id,
@@ -67,6 +68,7 @@ fn new_task_row(
         due_date: None,
         completed_at: None,
         parent_id: None,
+        estimated_hours: task_estimated_hours,
     }
 }
 
@@ -86,6 +88,7 @@ impl TaskEngine {
         task_title: &str,
         task_description: Option<&str>,
         task_assignee_id: Option<Uuid>,
+        task_estimated_hours: Option<f64>,
     ) -> Result<Task, String> {
         use crate::schema::tasks::dsl::*;
 
@@ -101,6 +104,7 @@ impl TaskEngine {
             task_title,
             task_description,
             task_assignee_id,
+            task_estimated_hours,
         );
 
         diesel::insert_into(tasks)
@@ -256,6 +260,10 @@ impl TaskEngine {
             None => current.parent_id,
             Some(inner) => *inner,
         };
+        let new_estimated_hours = match &update.estimated_hours {
+            None => current.estimated_hours,
+            Some(inner) => *inner,
+        };
 
         diesel::update(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
             .set((
@@ -265,6 +273,7 @@ impl TaskEngine {
                 assignee_id.eq(new_assignee_id),
                 due_date.eq(new_due_date),
                 parent_id.eq(new_parent_id),
+                estimated_hours.eq(new_estimated_hours),
                 updated_at.eq(Utc::now()),
             ))
             .execute(&mut conn)

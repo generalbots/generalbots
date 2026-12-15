@@ -841,6 +841,7 @@ calendar-room-unavailable = Die Raumverfügbarkeit konnte nicht geprüft werden.
 calendar-room-alt-room = {room} zur selben Zeit
 calendar-room-alt-time = {room} um {time}
 calendar-room-candidate = Kandidatenzeit mit {room}. Zum Buchen bestätigen.
+calendar-room-alternatives = Nächste Alternativen
 calendar-room-list-unavailable = Die Raumliste konnte nicht geladen werden. Zeiten prüfen weiterhin die Teilnehmer.
 calendar-room-none = Kein geeigneter alternativer Raum in diesem Zeitraum.
 calendar-conflict-preview = Konflikt mit {count} Termin(en): {titles}

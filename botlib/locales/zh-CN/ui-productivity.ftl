@@ -841,6 +841,7 @@ calendar-room-unavailable = 无法检查会议室可用性。草稿已保留。
 calendar-room-alt-room = 同一时间的 {room}
 calendar-room-alt-time = {room} 在 {time}
 calendar-room-candidate = {room} 的候选时间。确认后预订。
+calendar-room-alternatives = 最近的替代方案
 calendar-room-list-unavailable = 无法加载会议室列表。时间仍会检查参与者。
 calendar-room-none = 此时间段没有可行的替代会议室。
 calendar-conflict-preview = 与 {count} 个日程冲突：{titles}

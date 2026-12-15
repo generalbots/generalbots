@@ -14,8 +14,8 @@
   var MAX_OPTIONS = 200;
   var state = { users: null, loading: null, error: null };
 
-  function T(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  function T(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params || {}) : fallback;
   }
 
   function byId(id) {
@@ -48,7 +48,7 @@
         return row && typeof row.id === "string" && row.id;
       })
       .map(function (row) {
-        return { id: row.id, label: personLabel(row) };
+        return { id: row.id, label: personLabel(row), email: row.email || "" };
       })
       .sort(function (a, b) {
         return a.label.localeCompare(b.label);
@@ -104,6 +104,19 @@
     select.innerHTML = parts.join("");
     select.value = currentId || "";
     select.disabled = users.length === 0 && state.error !== null;
+    mountCapacity(select, users);
+  }
+
+  // #4111 — the picker previews each person's remaining week before anything
+  // is saved. Mounting only reads and renders: it never issues an assignment.
+  function mountCapacity(select, users) {
+    if (!window.GBTasksCapacityView || !select) return;
+    var editing = typeof TasksState !== "undefined" ? TasksState.editingTaskId : null;
+    window.GBTasksCapacityView.mount(select, {
+      users: users || [],
+      kind: select.id === "task-edit-assignee" ? "edit" : "create",
+      taskId: select.id === "task-edit-assignee" ? editing : null,
+    });
   }
 
   function hint(text) {
@@ -133,6 +146,11 @@
     hint("");
     var select = byId("task-create-assignee");
     render(select, state.users || [], "");
+    if (window.GBTasksCapacityView) {
+      window.GBTasksCapacityView.invalidate();
+      window.GBTasksCapacityView.setEstimate("task-create-assignee", null);
+      window.GBTasksCapacityView.refresh("task-create-assignee");
+    }
     modal.style.display = "flex";
     if (title) title.focus();
     loadUsers().then(function (users) {
@@ -161,6 +179,10 @@
     var assignee = select ? select.value : "";
     var payload = { title: title };
     if (assignee) payload.assignee_id = assignee;
+    if (window.GBTasksCapacityView) {
+      var estimate = window.GBTasksCapacityView.estimateValue("task-create-assignee");
+      if (estimate !== null) payload.estimated_hours = estimate;
+    }
 
     if (button) button.disabled = true;
     fetch("/api/tasks", {
@@ -181,12 +203,14 @@
         }
         closeTaskCreate();
         toast(T("tasks-new-task-created", "Task created"), "success");
+        if (window.GBTasksCapacityView) window.GBTasksCapacityView.invalidate();
         if (typeof htmx !== "undefined" && htmx.trigger) {
           htmx.trigger(document.body, "taskCreated");
         }
         if (result.body && result.body.task && typeof selectTask === "function") {
           selectTask(result.body.task.id);
-        }      })
+        }
+      })
       .catch(function () {
         hint(T("tasks-new-task-failed", "Could not create the task"));
       })

@@ -841,6 +841,7 @@ calendar-room-unavailable = Impossible de vérifier la salle. Votre brouillon es
 calendar-room-alt-room = {room} à la même heure
 calendar-room-alt-time = {room} à {time}
 calendar-room-candidate = Horaire candidat avec {room}. Confirmez pour réserver.
+calendar-room-alternatives = Alternatives les plus proches
 calendar-room-list-unavailable = Impossible de charger la liste des salles. Les horaires vérifient toujours les participants.
 calendar-room-none = Aucune salle alternative viable dans cette période.
 calendar-conflict-preview = Conflit avec {count} événement(s) : {titles}

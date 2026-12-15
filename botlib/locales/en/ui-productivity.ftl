@@ -851,6 +851,7 @@ calendar-room-unavailable = Room availability could not be checked. Your draft i
 calendar-room-alt-room = {room} at the same time
 calendar-room-alt-time = {room} at {time}
 calendar-room-candidate = Candidate time with {room}. Confirm to book.
+calendar-room-alternatives = Closest alternatives
 calendar-room-list-unavailable = Room list could not be loaded. Times still check participants.
 calendar-room-none = No feasible room alternative in this window.
 calendar-conflict-preview = Conflicts with {count} event(s): {titles}

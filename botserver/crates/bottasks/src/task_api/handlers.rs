@@ -109,6 +109,7 @@ pub async fn handle_create_task(
         &payload.title,
         payload.description.as_deref(),
         assignee_id,
+        payload.estimated_hours,
     ) {
         Ok(task) => {
             let manifest = TaskManifest::new(&payload.title);

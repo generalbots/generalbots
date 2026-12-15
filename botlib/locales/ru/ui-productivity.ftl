@@ -851,6 +851,7 @@ calendar-room-unavailable = Не удалось проверить доступ�
 calendar-room-alt-room = {room} в то же время
 calendar-room-alt-time = {room} в {time}
 calendar-room-candidate = Время-кандидат с {room}. Подтвердите, чтобы забронировать.
+calendar-room-alternatives = Ближайшие варианты
 calendar-room-list-unavailable = Не удалось загрузить список залов. Время всё равно проверяет участников.
 calendar-room-none = В этом окне нет подходящей альтернативы зала.
 calendar-conflict-preview = Конфликт с {count} событием(ями): {titles}
