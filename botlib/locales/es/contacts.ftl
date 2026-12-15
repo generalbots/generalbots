@@ -503,6 +503,37 @@ people-history-coverage-retry = Reintentar
 people-history-coverage-unlinked = { $count } registros no se vincularon porque no tienen identidad explícita de la persona.
 people-history-due = Vence el { $date }
 people-history-count = { $count } eventos
+people-history-source-xrm = Actividades de CRM
+people-history-source-tickets = Casos de soporte
+people-history-source-calendar = Calendario
+people-history-source-marketing = Interacciones de marketing
 
 people-shared-address = Dirección de correo compartida
 people-existing-contact = Se abrió el contacto existente que coincide.
+
+# #4083 — comparar dos perfiles duplicados antes de combinarlos
+people-merge-title = Combinar perfiles duplicados
+people-merge-scope = Estos dos registros están en el alcance: { $survivor } (conservado) y { $duplicate } (eliminado).
+people-merge-pick-duplicate = Elige el duplicado que se combinará
+people-merge-kept-record = Registro conservado
+people-merge-deleted-record = Registro eliminado
+people-merge-record-id = Registro { $id }
+people-merge-conflict-intro = Los registros difieren. Elige qué conservar en cada campo en conflicto.
+people-merge-no-conflict = No hay campos en conflicto. Los valores exclusivos del registro eliminado se conservan.
+people-merge-choice-kept = Conservar { $value } (registro conservado)
+people-merge-choice-deleted = Conservar { $value } (registro eliminado)
+people-merge-choice-joined = Conservar ambas notas (unidas)
+people-merge-joined-preview = Vista previa de las notas unidas
+people-merge-result = Resultado final
+people-merge-pending = Sin elegir
+people-merge-tags = Etiquetas: { $tags }
+people-merge-no-tags = Sin etiquetas
+people-merge-delete-note = El registro eliminado solo se quita después de guardar el registro conservado con tus elecciones.
+people-merge-conflict-required = Elige un valor para cada campo en conflicto antes de combinar.
+people-merge-saving = Guardando el registro conservado…
+people-merge-removing = Eliminando el duplicado…
+people-merge-partial = El registro conservado se guardó, pero el duplicado aún existe. Reintentar elimina solo el duplicado.
+people-merge-retry = Reintentar eliminación
+people-merge-apply = Combinar registros
+people-merge-stale = Uno de estos registros cambió. Revisa la comparación actualizada antes de volver a combinar.
+people-merge-unverified = No se pudieron verificar los registros antes de combinar ({ $reason }). No se hizo ningún cambio.

@@ -503,6 +503,37 @@ people-history-coverage-retry = Повторить
 people-history-coverage-unlinked = { $count } записей не связаны: у них нет явной идентичности человека.
 people-history-due = Срок { $date }
 people-history-count = Событий: { $count }
+people-history-source-xrm = Активности CRM
+people-history-source-tickets = Обращения в поддержку
+people-history-source-calendar = Календарь
+people-history-source-marketing = Маркетинговые касания
 
 people-shared-address = Общий адрес электронной почты
 people-existing-contact = Открыт существующий совпадающий контакт.
+
+# #4083 — сравнение двух дублирующихся профилей перед объединением
+people-merge-title = Объединить дублирующиеся профили
+people-merge-scope = В области действия две записи: { $survivor } (сохраняется) и { $duplicate } (удаляется).
+people-merge-pick-duplicate = Выберите дубликат для объединения
+people-merge-kept-record = Сохраняемая запись
+people-merge-deleted-record = Удаляемая запись
+people-merge-record-id = Запись { $id }
+people-merge-conflict-intro = Записи различаются. Выберите, что сохранить для каждого конфликтующего поля.
+people-merge-no-conflict = Конфликтующих полей нет. Уникальные значения удаляемой записи будут перенесены.
+people-merge-choice-kept = Оставить { $value } (сохраняемая запись)
+people-merge-choice-deleted = Оставить { $value } (удаляемая запись)
+people-merge-choice-joined = Оставить обе заметки (объединённые)
+people-merge-joined-preview = Предпросмотр объединённых заметок
+people-merge-result = Итоговый результат
+people-merge-pending = Не выбрано
+people-merge-tags = Теги: { $tags }
+people-merge-no-tags = Нет тегов
+people-merge-delete-note = Удаляемая запись будет удалена только после сохранения сохраняемой записи с вашим выбором.
+people-merge-conflict-required = Выберите значение для каждого конфликтующего поля перед объединением.
+people-merge-saving = Сохранение сохраняемой записи…
+people-merge-removing = Удаление дубликата…
+people-merge-partial = Сохраняемая запись сохранена, но дубликат всё ещё существует. Повтор удалит только дубликат.
+people-merge-retry = Повторить удаление
+people-merge-apply = Объединить записи
+people-merge-stale = Одна из этих записей изменилась. Просмотрите обновлённое сравнение перед повторным объединением.
+people-merge-unverified = Не удалось проверить записи перед объединением ({ $reason }). Изменения не внесены.

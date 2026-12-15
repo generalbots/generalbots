@@ -1,0 +1,272 @@
+/* #4114 — person relationship history. Tokens only; 44 px targets and no
+   horizontal page scroll at 390 px. */
+
+.people-history {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+    min-width: 0;
+}
+
+.people-history-section {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.people-history-head h3 {
+    margin: 0 0 2px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.people-history-subtitle {
+    margin: 0 0 8px;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+}
+
+.people-history-summary {
+    margin: 0 0 2px;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+}
+
+.people-history-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+    margin: 10px 0 4px;
+    min-width: 0;
+}
+
+.people-history-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+}
+
+.people-history-filters select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.8125rem;
+}
+
+.people-history-filters .people-history-check {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.people-history-check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--id-accent);
+}
+
+.people-history-coverage {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--id-warn);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.people-history-retry,
+.people-history-more,
+.people-history-return {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+    color: var(--id-accent-text);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.people-history-more { margin-top: 10px; width: 100%; }
+.people-history-retry { margin-top: 4px; }
+
+.people-history-count {
+    margin: 8px 0 4px;
+    color: var(--text-tertiary);
+    font-size: 0.6875rem;
+}
+
+.people-history-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 48vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-width: 0;
+}
+
+.people-history-item {
+    min-width: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+}
+
+.people-history-item.is-outstanding {
+    box-shadow: inset 3px 0 0 var(--id-warn);
+}
+
+.people-history-item.is-confirmed {
+    box-shadow: inset 3px 0 0 var(--id-accent);
+}
+
+.people-history-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.people-history-entry:hover { background: var(--bg-tertiary); }
+
+.people-history-date {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.people-history-kind {
+    justify-self: end;
+    padding: 1px 8px;
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.people-history-subject {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.people-history-role {
+    grid-column: 1 / -1;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.people-history-flag {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 2px;
+    padding: 1px 8px;
+    border-radius: var(--id-radius-pill);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
+    color: var(--id-accent-text);
+    font-size: 0.6875rem;
+    font-weight: 600;
+}
+
+.people-history-detail {
+    padding: 0 12px 12px;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    min-width: 0;
+}
+
+.people-history-detail p { margin: 0 0 6px; }
+.people-history-due { font-weight: 600; }
+.people-history-conflict { color: var(--id-warn); }
+
+.people-history-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-right: 8px;
+    color: var(--id-accent-text);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.people-history-return { margin-top: 4px; }
+
+.people-history-empty,
+.people-history-loading {
+    margin: 8px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+}
+
+.people-history-entry:focus-visible,
+.people-history-retry:focus-visible,
+.people-history-more:focus-visible,
+.people-history-return:focus-visible,
+.people-history-link:focus-visible,
+.people-history-filters select:focus-visible,
+.people-history-check input:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+@media (max-width: 550px) {
+    .people-history-filters label { flex: 1 1 100%; }
+    .people-history-list { max-height: none; }
+    .people-history-entry { grid-template-columns: minmax(0, 1fr); }
+    .people-history-kind { justify-self: start; }
+}
+
+@media (max-width: 390px) {
+    .people-history { margin-top: 14px; padding-top: 12px; }
+    .people-history-entry { padding: 10px; }
+    .people-history-detail { padding: 0 10px 10px; }
+    .people-history-retry,
+    .people-history-more,
+    .people-history-return { width: 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .people-history * { scroll-behavior: auto; }
+}

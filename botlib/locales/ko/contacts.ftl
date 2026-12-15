@@ -503,6 +503,37 @@ people-history-coverage-retry = 다시 시도
 people-history-coverage-unlinked = 명시적인 사람 식별 정보가 없어 { $count }개 기록을 연결하지 않았습니다.
 people-history-due = 마감 { $date }
 people-history-count = 이벤트 { $count }개
+people-history-source-xrm = CRM 활동
+people-history-source-tickets = 지원 사례
+people-history-source-calendar = 캘린더
+people-history-source-marketing = 마케팅 접점
 
 people-shared-address = 공유 이메일 주소
 people-existing-contact = 일치하는 기존 연락처를 열었습니다.
+
+# #4083 — 중복 프로필을 병합하기 전에 비교
+people-merge-title = 중복 프로필 병합
+people-merge-scope = 적용 대상 두 레코드: { $survivor }(유지) 및 { $duplicate }(삭제).
+people-merge-pick-duplicate = 병합할 중복 선택
+people-merge-kept-record = 유지되는 레코드
+people-merge-deleted-record = 삭제되는 레코드
+people-merge-record-id = 레코드 { $id }
+people-merge-conflict-intro = 레코드가 다릅니다. 충돌하는 각 필드에서 유지할 값을 선택하세요.
+people-merge-no-conflict = 충돌하는 필드가 없습니다. 삭제되는 레코드의 고유 값은 그대로 이어집니다.
+people-merge-choice-kept = { $value } 유지(유지되는 레코드)
+people-merge-choice-deleted = { $value } 유지(삭제되는 레코드)
+people-merge-choice-joined = 두 메모 모두 유지(병합)
+people-merge-joined-preview = 병합된 메모 미리보기
+people-merge-result = 최종 결과
+people-merge-pending = 선택 안 함
+people-merge-tags = 태그: { $tags }
+people-merge-no-tags = 태그 없음
+people-merge-delete-note = 삭제되는 레코드는 선택한 값으로 유지되는 레코드를 저장한 후에만 제거됩니다.
+people-merge-conflict-required = 병합하기 전에 충돌하는 각 필드의 값을 선택하세요.
+people-merge-saving = 유지되는 레코드 저장 중…
+people-merge-removing = 중복 제거 중…
+people-merge-partial = 유지되는 레코드는 저장되었지만 중복이 아직 남아 있습니다. 다시 시도하면 중복만 제거됩니다.
+people-merge-retry = 제거 다시 시도
+people-merge-apply = 레코드 병합
+people-merge-stale = 레코드 중 하나가 변경되었습니다. 다시 병합하기 전에 업데이트된 비교를 검토하세요.
+people-merge-unverified = 병합 전에 레코드를 확인할 수 없습니다({ $reason }). 변경 사항이 없습니다.

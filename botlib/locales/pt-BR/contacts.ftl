@@ -503,6 +503,37 @@ people-history-coverage-retry = Tentar novamente
 people-history-coverage-unlinked = { $count } registros não foram vinculados por não terem identidade explícita da pessoa.
 people-history-due = Vence em { $date }
 people-history-count = { $count } eventos
+people-history-source-xrm = Atividades de CRM
+people-history-source-tickets = Casos de suporte
+people-history-source-calendar = Calendário
+people-history-source-marketing = Interações de marketing
 
 people-shared-address = Endereço de e-mail compartilhado
 people-existing-contact = O contato correspondente já existia e foi aberto.
+
+# #4083 — comparar dois perfis duplicados antes de mesclar
+people-merge-title = Mesclar perfis duplicados
+people-merge-scope = Estes dois registros estão no escopo: { $survivor } (mantido) e { $duplicate } (excluído).
+people-merge-pick-duplicate = Escolha o duplicado a mesclar
+people-merge-kept-record = Registro mantido
+people-merge-deleted-record = Registro excluído
+people-merge-record-id = Registro { $id }
+people-merge-conflict-intro = Os registros são diferentes. Escolha o que manter em cada campo em conflito.
+people-merge-no-conflict = Nenhum campo em conflito. Os valores exclusivos do registro excluído serão mantidos.
+people-merge-choice-kept = Manter { $value } (registro mantido)
+people-merge-choice-deleted = Manter { $value } (registro excluído)
+people-merge-choice-joined = Manter as duas notas (unidas)
+people-merge-joined-preview = Prévia das notas unidas
+people-merge-result = Resultado final
+people-merge-pending = Não escolhido
+people-merge-tags = Tags: { $tags }
+people-merge-no-tags = Sem tags
+people-merge-delete-note = O registro excluído só será removido depois que o registro mantido for salvo com suas escolhas.
+people-merge-conflict-required = Escolha um valor para cada campo em conflito antes de mesclar.
+people-merge-saving = Salvando o registro mantido…
+people-merge-removing = Removendo o duplicado…
+people-merge-partial = O registro mantido foi salvo, mas o duplicado ainda existe. Repetir remove apenas o duplicado.
+people-merge-retry = Repetir remoção
+people-merge-apply = Mesclar registros
+people-merge-stale = Um destes registros mudou. Revise a comparação atualizada antes de mesclar novamente.
+people-merge-unverified = Não foi possível verificar os registros antes de mesclar ({ $reason }). Nenhuma alteração foi feita.
