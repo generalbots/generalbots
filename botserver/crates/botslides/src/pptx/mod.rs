@@ -13,15 +13,16 @@
 mod alignment;
 mod chart;
 mod export;
+mod geometry;
 mod import;
 mod merge;
 mod model;
 mod notes_create;
 pub(crate) mod order;
+mod paint;
 mod planning;
 mod preserve;
 mod preserve_export;
-pub(crate) use preserve_export::export_pptx_with_original;
 mod shape_plan;
 mod source;
 mod static_parts;
@@ -61,6 +62,10 @@ mod notes_create_tests;
 #[cfg(test)]
 #[path = "import_tests.rs"]
 mod import_tests;
+
+#[cfg(test)]
+#[path = "issue_3812_tests.rs"]
+mod issue_3812_tests;
 
 #[cfg(test)]
 #[path = "test_support.rs"]

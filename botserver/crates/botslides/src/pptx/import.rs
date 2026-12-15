@@ -4,11 +4,13 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
-use crate::ooxml::plan::{extent_px, EMU_PER_PX};
 use crate::ooxml::{paragraph_texts, shape_blocks};
 use crate::types::{
     ElementContent, ElementStyle, Presentation, Slide, SlideBackground, SlideElement,
 };
+
+use super::geometry::shape_type_from_preset;
+use super::paint::{attr_value, frame, shape_fill, FillColor, ThemeColors};
 
 /// Default room for a text frame whose authored extent cannot hold type. These
 /// are defaults for text only: every other shape keeps the size the package
@@ -16,8 +18,9 @@ use crate::types::{
 pub(super) const TEXT_MIN_WIDTH_PX: f64 = 100.0;
 pub(super) const TEXT_MIN_HEIGHT_PX: f64 = 40.0;
 
-/// The fill of a shape whose package states no explicit RGB color (#3812).
-/// Only absent data gets this value; an authored fill is never replaced.
+/// The fill of a shape whose fill cannot be resolved (#3812). Only data the
+/// importer cannot express (a gradient, or a scheme colour with no theme part)
+/// gets this value; an authored solid fill is never replaced.
 const FALLBACK_FILL: &str = "#cccccc";
 
 /// Parse a `.pptx` into the internal model (text boxes, shapes and images).
@@ -45,6 +48,9 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     }
 
     let theme = crate::utils::create_default_theme();
+    // #3812 — a themed fill (`a:schemeClr`) is only a slot name; the colour
+    // lives in the deck's own theme part, so read it once for every slide.
+    let source_theme = ThemeColors::load(&mut archive);
     let mut slides = Vec::new();
     for name in slide_names {
         let mut content = String::new();
@@ -56,7 +62,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
                 .map_err(|e| format!("read {name}: {e}"))?;
         }
         let rels = slide_rels(&mut archive, &name);
-        slides.push(parse_slide_xml(&content, &mut archive, &rels));
+        slides.push(parse_slide_xml(&content, &mut archive, &rels, &source_theme));
     }
 
     Ok(Presentation {
@@ -80,12 +86,13 @@ fn parse_slide_xml(
     xml: &str,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     rels: &HashMap<String, String>,
+    theme: &ThemeColors,
 ) -> Slide {
     // One fragment per shape, from the same scan the preserving save uses, so
     // element order and paragraph order agree with the package (#2041).
     let mut elements: Vec<SlideElement> = shape_blocks(xml)
         .into_iter()
-        .filter_map(|(start, end)| parse_shape_element(&xml[start..end]))
+        .filter_map(|(start, end)| parse_shape_element(&xml[start..end], theme))
         .collect();
     // Pictures are a separate element type in OOXML (`p:pic`) and used to be
     // dropped entirely, so every imported photo became a grey rectangle
@@ -137,8 +144,8 @@ fn slide_notes(
     }
 }
 
-fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
-    let (x, y, w, h) = parse_xfrm(sp_xml);
+fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement> {
+    let frame = frame(sp_xml);
     let text = extract_drawing_text(sp_xml);
     let is_tx_box = sp_xml.contains("txBox=\"1\"");
     let id = uuid::Uuid::new_v4().to_string();
@@ -147,11 +154,12 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
         return Some(SlideElement {
             id,
             element_type: "text".to_string(),
-            x,
-            y,
-            width: w.max(TEXT_MIN_WIDTH_PX),
-            height: h.max(TEXT_MIN_HEIGHT_PX),
-            rotation: 0.0,
+            x: frame.x,
+            y: frame.y,
+            width: frame.width.max(TEXT_MIN_WIDTH_PX),
+            height: frame.height.max(TEXT_MIN_HEIGHT_PX),
+            // #3812 — a rotated text box keeps its authored angle too.
+            rotation: frame.rotation,
             content: ElementContent {
                 text: Some(text),
                 ..Default::default()
@@ -168,22 +176,37 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
     // every `p:sp` with a model shape, so an empty placeholder must carry the
     // alignment its source paragraph has or an untouched save would patch it.
     let mut style = text_style(sp_xml);
-    // #3812 — paint with the color the deck authored. The gray is a fallback
-    // for a shape that states no explicit RGB fill, never an override.
-    style.fill = shape_fill(sp_xml).or_else(|| Some(FALLBACK_FILL.to_string()));
+    // #3812 — paint with the colour the deck authored: an explicit `a:srgbClr`,
+    // a theme `a:schemeClr` resolved through the theme part, or a `p:style`
+    // `a:fillRef`. Gray is only for a fill the package states but this model
+    // cannot express, never an override for one it can.
+    let paint = shape_fill(sp_xml, theme);
+    style.fill = match paint.color {
+        FillColor::Solid(color) => Some(color),
+        FillColor::None => None,
+        FillColor::Unresolved => Some(FALLBACK_FILL.to_string()),
+    };
+    style.opacity = paint.opacity;
+    // #3812 — a `roundRect` accent is not a rectangle: keep the authored preset
+    // so the canvas and a rebuild draw the shape the author chose.
+    let shape_type = sp_xml
+        .find("<a:prstGeom")
+        .and_then(|start| attr_value(&sp_xml[start..], "prst"))
+        .map(|preset| shape_type_from_preset(&preset).to_string())
+        .unwrap_or_else(|| "rectangle".to_string());
     Some(SlideElement {
         id,
         element_type: "shape".to_string(),
-        x,
-        y,
+        x: frame.x,
+        y: frame.y,
         // #3812 — the authored frame, never a pointer-sized minimum: a 4.8 px
         // accent keeps its 45 720 EMU, and only a zero extent becomes a
         // hairline so a rule still paints.
-        width: w,
-        height: h,
-        rotation: 0.0,
+        width: frame.width,
+        height: frame.height,
+        rotation: frame.rotation,
         content: ElementContent {
-            shape_type: Some("rectangle".to_string()),
+            shape_type: Some(shape_type),
             ..Default::default()
         },
         style,
@@ -223,71 +246,6 @@ fn style_name(italic: bool) -> String {
     } else {
         "normal".to_string()
     }
-}
-
-/// The authored frame of one shape, in editor pixels (#3812).
-///
-/// A missing `a:off`/`a:ext` keeps the editor default (the package states no
-/// geometry); an extent that is present is converted from its true EMU and
-/// only a zero one is lifted to [`crate::ooxml::plan::MIN_EXTENT_PX`] so a rule
-/// still paints.
-fn parse_xfrm(sp_xml: &str) -> (f64, f64, f64, f64) {
-    let mut x = 0.0;
-    let mut y = 0.0;
-    let mut w = 400.0;
-    let mut h = 100.0;
-    if let Some(off_start) = sp_xml.find("<a:off ") {
-        if let Some(value) = attr_value(&sp_xml[off_start..], "x").and_then(|v| parse_emu(&v)) {
-            x = value as f64 / EMU_PER_PX;
-        }
-        if let Some(value) = attr_value(&sp_xml[off_start..], "y").and_then(|v| parse_emu(&v)) {
-            y = value as f64 / EMU_PER_PX;
-        }
-    }
-    if let Some(ext_start) = sp_xml.find("<a:ext ") {
-        if let Some(value) = attr_value(&sp_xml[ext_start..], "cx").and_then(|v| parse_emu(&v)) {
-            w = extent_px(value);
-        }
-        if let Some(value) = attr_value(&sp_xml[ext_start..], "cy").and_then(|v| parse_emu(&v)) {
-            h = extent_px(value);
-        }
-    }
-    (x, y, w, h)
-}
-
-fn parse_emu(value: &str) -> Option<i64> {
-    value.trim().parse::<i64>().ok()
-}
-
-/// The interior fill the source shape authors (#3812), as the canvas stores it
-/// (`#rrggbb`).
-///
-/// Only an explicit `a:srgbClr` inside the shape's own `p:spPr` counts. A line
-/// fill (`a:ln > a:solidFill`) paints the outline, not the interior, and a
-/// theme fill (`a:schemeClr`) needs the source theme part the editor does not
-/// model; both return `None` so the caller applies its own fallback instead of
-/// inventing a color.
-fn shape_fill(sp_xml: &str) -> Option<String> {
-    let properties = sp_xml.find("<p:spPr")?;
-    let body = &sp_xml[properties..];
-    let end = body.find("</p:spPr>")?;
-    let props = &body[..end];
-    let fill = props.find("<a:solidFill")?;
-    if props[..fill].contains("<a:ln") {
-        return None;
-    }
-    let rest = &props[fill..];
-    let solid = &rest[..rest.find("</a:solidFill>")?];
-    let color_start = solid.find("<a:srgbClr")?;
-    let color = attr_value(&solid[color_start..], "val")?;
-    crate::ooxml::format::normalize_color(&color).map(|hex| format!("#{hex}"))
-}
-
-fn attr_value(tag: &str, attr: &str) -> Option<String> {
-    let needle = format!("{attr}=\"");
-    let start = tag.find(&needle)? + needle.len();
-    let end = tag[start..].find('"')? + start;
-    Some(tag[start..end].to_string())
 }
 
 fn extract_drawing_text(xml: &str) -> String {
@@ -340,7 +298,7 @@ fn parse_pic_element(
     rels: &HashMap<String, String>,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
 ) -> Option<SlideElement> {
-    let (x, y, w, h) = parse_xfrm(pic_xml);
+    let frame = frame(pic_xml);
     let id = uuid::Uuid::new_v4().to_string();
 
     // r:embed="rId1" → the relationship id carrying the media part.
@@ -372,12 +330,12 @@ fn parse_pic_element(
     Some(SlideElement {
         id,
         element_type: "image".to_string(),
-        x,
-        y,
+        x: frame.x,
+        y: frame.y,
         // #3812 — an icon or hairline image keeps its authored extent too.
-        width: w,
-        height: h,
-        rotation: 0.0,
+        width: frame.width,
+        height: frame.height,
+        rotation: frame.rotation,
         content: ElementContent {
             src: Some(src),
             ..Default::default()

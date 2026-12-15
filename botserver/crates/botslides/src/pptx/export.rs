@@ -3,6 +3,7 @@ use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
 use super::chart::{self, ChartPart};
+use super::geometry::preset_from_shape_type;
 use super::static_parts::{self, ImagePart};
 use super::table;
 use crate::types::{ElementStyle, Presentation, Slide, SlideElement};
@@ -44,17 +45,47 @@ fn decode_data_uri(src: &str) -> Option<(String, Vec<u8>)> {
 
 pub(super) fn fill_xml(style: &ElementStyle, default: &str) -> String {
     let color = hex_color(style.fill.as_ref(), default);
-    format!("<a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>", color)
+    let alpha = style
+        .opacity
+        .filter(|value| value.is_finite())
+        .map(|value| value.clamp(0.0, 1.0))
+        .filter(|value| *value < 1.0)
+        .map(|value| format!("<a:alpha val=\"{}\"/>", (value * 100_000.0).round() as i64))
+        .unwrap_or_default();
+    if alpha.is_empty() {
+        format!("<a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill>")
+    } else {
+        // #3812 — the authored transparency travels with the colour, so a
+        // rebuilt deck does not turn a translucent accent opaque.
+        format!("<a:solidFill><a:srgbClr val=\"{color}\">{alpha}</a:srgbClr></a:solidFill>")
+    }
 }
 
 pub(super) fn xfrm_emu_xml(x: i64, y: i64, cx: i64, cy: i64) -> String {
+    xfrm_emu_xml_rot(x, y, cx, cy, "")
+}
+
+fn xfrm_emu_xml_rot(x: i64, y: i64, cx: i64, cy: i64, rot: &str) -> String {
     format!(
-        "<a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>",
+        "<a:xfrm{rot}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>",
         x, y, cx, cy
     )
 }
 
-pub(super) fn xfrm_xml(x: f64, y: f64, w: f64, h: f64) -> String {
+/// `a:xfrm/@rot` in 1/60 000 degree, or nothing for an unrotated frame.
+fn rotation_attr(rotation: f64) -> String {
+    if !rotation.is_finite() {
+        return String::new();
+    }
+    let units = (rotation * 60_000.0).round() as i64;
+    if units == 0 {
+        String::new()
+    } else {
+        format!(" rot=\"{units}\"")
+    }
+}
+
+pub(super) fn xfrm_xml(x: f64, y: f64, w: f64, h: f64, rotation: f64) -> String {
     // Untrusted JSON can carry NaN/∞ or enormous coordinates; clamp before
     // converting so the generated XML never contains invalid EMU values.
     let clamped = |value: f64, floor: f64| {
@@ -64,27 +95,24 @@ pub(super) fn xfrm_xml(x: f64, y: f64, w: f64, h: f64) -> String {
             floor
         }
     };
-    xfrm_emu_xml(
+    xfrm_emu_xml_rot(
         emu(clamped(x, -20_000.0)),
         emu(clamped(y, -20_000.0)),
         emu(clamped(w, 0.0)),
         emu(clamped(h, 0.0)),
+        &rotation_attr(rotation),
     )
-}
-
-fn prst_geom(shape_type: &str) -> &'static str {
-    match shape_type {
-        "circle" | "ellipse" => "ellipse",
-        "triangle" => "triangle",
-        "line" => "line",
-        "diamond" => "diamond",
-        _ => "rect",
-    }
 }
 
 fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart>) -> String {
     let name = format!("Shape {id}");
-    let xfrm = xfrm_xml(element.x, element.y, element.width, element.height);
+    let xfrm = xfrm_xml(
+        element.x,
+        element.y,
+        element.width,
+        element.height,
+        element.rotation,
+    );
 
     if element.element_type == "image" {
         let src = element.content.src.as_deref().unwrap_or("");
@@ -103,7 +131,7 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
 
     if element.element_type == "shape" {
         let shape_type = element.content.shape_type.as_deref().unwrap_or("rectangle");
-        let geom = prst_geom(shape_type);
+        let geom = preset_from_shape_type(shape_type);
         let fill = fill_xml(&element.style, "cccccc");
         return format!(
             "<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>\
