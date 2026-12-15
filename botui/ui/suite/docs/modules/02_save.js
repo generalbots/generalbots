@@ -26,6 +26,12 @@ function setSaveStatus(text, isError) {
 // because another editor moved first, that receipt is no longer the current
 // result and must be removed instead of stacked above the conflict warning.
 function docsSaveReceiptHost() {
+  // #4137 — Docs, Sheet and Slides share one desktop document, so the receipt
+  // must be resolved inside the Docs window instead of the first office window
+  // in document order.
+  if (window.GBOfficeSaveNotice && typeof window.GBOfficeSaveNotice.findHost === "function") {
+    return window.GBOfficeSaveNotice.findHost({ app: "docs" });
+  }
   var id = window.GBOfficeSaveNotice && window.GBOfficeSaveNotice.HOST_ID;
   return document.getElementById(id || "officeSaveStatus");
 }

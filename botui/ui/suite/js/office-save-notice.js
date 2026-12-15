@@ -16,6 +16,13 @@
  */
 (function () {
   var HOST_ID = "officeSaveStatus";
+  /* #4137 — Docs, Sheet and Slides are HTMX fragments inside the same desktop
+   * document, so every one of them ships the same `#officeSaveStatus` id. A
+   * document-wide lookup therefore resolved the first office window that was
+   * opened (usually Docs) and a workbook save painted its receipt there. The
+   * notice is now resolved inside the window that owns the save. */
+  var HOST_ATTR = "data-office-save-status";
+  var APP_ATTR = "data-gb-office-app";
   var STYLE_ID = "gb-office-save-style";
   var MAX_LISTED_WARNINGS = 4;
   var styleInjected = false;
@@ -170,10 +177,58 @@
     return null;
   }
 
+  /* #4137 — the desktop shell loads Docs, Sheet and Slides into one document.
+   * The window is the routing key: `window-body-<app>` when the id is stable,
+   * otherwise the last surface marked with the app identity. */
+  function safeAppId(app) {
+    return app && /^[a-z0-9_-]+$/i.test(String(app)) ? String(app) : null;
+  }
+
+  function windowRoot(app, hint) {
+    if (hint && hint.nodeType === 1) return hint;
+    var id = safeAppId(app);
+    if (!id || !document) return null;
+    var root = null;
+    if (typeof document.getElementById === "function") {
+      root = document.getElementById("window-body-" + id) || document.getElementById("window-" + id);
+    }
+    if (root) return root;
+    if (typeof document.querySelectorAll === "function") {
+      var marked = document.querySelectorAll("[data-gb-window-app=\"" + id + "\"]");
+      if (marked && marked.length) return marked[marked.length - 1];
+    }
+    return null;
+  }
+
+  function desktopShell() {
+    if (typeof window.WindowManager === "object" && window.WindowManager) return true;
+    return typeof document.getElementById === "function" && !!document.getElementById("desktop-content");
+  }
+
+  /* #4137 — find the host without creating one. Returns null when the app's
+   * window is gone (a delayed response must not land in another window). */
+  function findHost(opts) {
+    var options = opts || {};
+    if (options.host && options.host.nodeType === 1) return options.host;
+    var root = windowRoot(options.app, options.root);
+    if (root && typeof root.querySelector === "function") {
+      var id = options.hostId || HOST_ID;
+      var scoped = root.querySelector("#" + id + ", [" + HOST_ATTR + "]");
+      if (scoped) return scoped;
+      return null;
+    }
+    if (options.app && desktopShell()) return null;
+    return typeof document.getElementById === "function"
+      ? document.getElementById(options.hostId || HOST_ID)
+      : null;
+  }
+
   function render(host, state, opts) {
     if (!host) return null;
     var options = opts || {};
     host.setAttribute("role", "status");
+    host.setAttribute(HOST_ATTR, "1");
+    if (options.app && safeAppId(options.app)) host.setAttribute(APP_ATTR, String(options.app));
     host.setAttribute("aria-live", "polite");
     host.setAttribute("aria-atomic", "true");
     host.className = "gb-office-save " + (!state.ok ? "is-error" : outcome().isDegraded(state) ? "is-warn" : "is-ok");
@@ -292,23 +347,34 @@
 
   function resolveHost(opts) {
     var options = opts || {};
-    var host = document.getElementById(options.hostId || HOST_ID);
+    var host = findHost(options);
     if (host) return host;
+    /* #4137 — no document-wide fallback inside the desktop shell: if the app's
+     * window was closed while the save was in flight, the response is stale. */
+    var root = windowRoot(options.app, options.root);
+    if (!root && options.app && desktopShell()) return null;
+    var id = options.hostId || HOST_ID;
     host = document.createElement("div");
-    host.id = options.hostId || HOST_ID;
+    host.id = root && options.app && safeAppId(options.app) ? id + "-" + options.app : id;
+    host.setAttribute(HOST_ATTR, "1");
+    if (options.app && safeAppId(options.app)) host.setAttribute(APP_ATTR, String(options.app));
     host.className = "gb-office-save";
     host.setAttribute("role", "status");
     host.setAttribute("aria-live", "polite");
     host.hidden = true;
-    if (document.body) document.body.appendChild(host);
+    var target = root || document.body;
+    if (target) target.appendChild(host);
     return host;
   }
 
   function show(input, opts) {
     var options = opts || {};
     if (!outcome()) return null;
+    if (options.root && options.root.nodeType === 1 && options.root.isConnected === false) return null;
+    var host = resolveHost(options);
+    if (!host) return null;
     var state = outcome().normalize(input, options);
-    return render(resolveHost(options), state, options);
+    return render(host, state, options);
   }
 
   function fromXhr(xhr, opts) {
@@ -352,9 +418,15 @@
 
   window.GBOfficeSaveNotice = {
     HOST_ID: HOST_ID,
+    HOST_ATTR: HOST_ATTR,
+    APP_ATTR: APP_ATTR,
     show: show,
     fromXhr: fromXhr,
     fromHeaders: fromHeaders,
-    render: render
+    render: render,
+    /* #4137 — callers that must clear or inspect their own window's host
+     * (Docs' conflict receipt) resolve it through the same app routing. */
+    findHost: findHost,
+    windowRoot: windowRoot
   };
 })();
