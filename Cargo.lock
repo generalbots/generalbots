@@ -1315,6 +1315,7 @@ dependencies = [
  "botbasic_core",
  "botcore",
  "botlib",
+ "botsecurity-auth",
  "bottax",
  "chrono",
  "diesel",

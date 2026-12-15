@@ -71,7 +71,9 @@ mod tests {
 mod forbidden;
 mod get_timeline;
 mod export_project;
+mod labor;
 
 pub use forbidden::*;
 pub use get_timeline::*;
 pub use export_project::*;
+pub use labor::*;

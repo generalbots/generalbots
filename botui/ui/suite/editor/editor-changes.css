@@ -170,3 +170,64 @@
   .editor-conflict-cols { grid-template-columns: 1fr; }
   .editor-change-bar { gap: 4px; }
 }
+
+.editor-shared-pane:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.editor-shared-pane > .editor-file-textarea {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 10rem;
+}
+.editor-shared {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: var(--id-space-1) var(--id-space-2);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-surface-solid);
+  font: var(--id-text-xs) var(--id-font);
+  color: var(--id-ink);
+  overflow-wrap: anywhere;
+}
+.editor-shared-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+.editor-shared .btn, .editor-shared summary {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.editor-shared [hidden], .editor-shared-status:empty { display: none; }
+.editor-container:has(.editor-shared-pane:not([hidden]) .editor-shared[data-active="true"]) [data-editor-standard-history] {
+  display: none;
+}
+.editor-shared[data-active="true"] .editor-shared-tools > :first-child {
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
+}
+.editor-shared :is(button, summary, pre):focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+.editor-shared-status { color: var(--id-muted); }
+.editor-shared summary { align-content: center; cursor: pointer; }
+.editor-shared-people ul { margin: 0 0 var(--id-space-2); padding-inline-start: var(--id-space-4); }
+.editor-shared-review h4 { margin: var(--id-space-2) 0 var(--id-space-1); }
+.editor-shared-review pre {
+  max-height: 9rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  font: var(--id-text-xs) var(--id-font-mono);
+}

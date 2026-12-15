@@ -337,6 +337,14 @@
 
             <!-- Resource View -->
             <div id="resource-view" class="view-container">
+                <section id="project-labor-forecast" class="project-labor-forecast" aria-labelledby="project-labor-heading" hidden>
+                    <header class="project-labor-header">
+                        <h2 id="project-labor-heading" data-i18n="project-labor-title">Labor cost forecast</h2>
+                        <button type="button" class="btn-secondary" data-labor-refresh data-i18n="action-refresh">Refresh</button>
+                    </header>
+                    <p data-labor-status role="status" aria-live="polite"></p>
+                    <div data-labor-content></div>
+                </section>
                 <div id="resource-container" class="resource-container" aria-live="polite">
                     <div class="empty-state-inline" role="status" data-i18n="project-select-project-resources">Select a project to view resources</div>
                 </div>
@@ -393,6 +401,7 @@
 <link rel="stylesheet" href="/suite/project/project-status-panel.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-modals.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-mobile.css?v=1" />
+<link rel="stylesheet" href="/suite/project/project-labor.css?v=1" />
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/collab-audience.js"></script>
@@ -403,7 +412,8 @@
 <script src="/suite/project/project-schedule.js?v=2"></script>
 <script src="/suite/project/project-gantt.js?v=4"></script>
 <script src="/suite/project/project-analysis.js?v=1"></script>
-<script src="/suite/project/project-state_a.js?v=3"></script>
+<script src="/suite/project/project-labor.js?v=1"></script>
+<script src="/suite/project/project-state_a.js?v=4"></script>
 <script src="/suite/project/project-state_b.js?v=2"></script>
 <script src="/suite/project/project-import.js?v=5"></script>
 <script src="/suite/js/entity-chat.js"></script>

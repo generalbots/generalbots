@@ -125,6 +125,29 @@
 .banking-form-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:var(--text-2xs);color:var(--id-muted)}
 .banking-form-row input{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:9px 11px;color:var(--id-ink);font-size:var(--id-text-xs);outline:none}
 .banking-form-row input:focus{border-color:var(--id-accent);box-shadow:0 0 0 3px var(--id-accent-soft)}
+
+.banking-statement-panel{padding:var(--id-gutter);min-inline-size:0;container-type:inline-size}
+.banking-statement-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--id-space-3);margin-bottom:var(--id-space-3)}
+.banking-statement-toolbar h3{font-size:var(--id-text-sm);margin:0}
+.banking-statement-table-wrap{overflow:auto}
+.banking-statement-table-wrap table{table-layout:fixed;overflow-wrap:anywhere}
+.banking-statement-table-wrap td,.banking-statement-table-wrap th{padding:var(--id-space-2)}
+.banking-statement-label{display:none}
+.banking-statement-dialog{width:min(460px,calc(100% - var(--id-space-6)));color:var(--id-ink)}
+.banking-statement-dialog::backdrop{background:var(--id-overlay)}
+.banking-statement-dialog .banking-modal-footer{padding-inline:0;flex-wrap:wrap}
+.banking-statement-panel button,.banking-statement-dialog button,.banking-statement-dialog input,.banking-statement-dialog select{min-height:44px}
+.banking-statement-panel button,.banking-statement-dialog header button{min-width:44px}
+.banking-statement-panel button:focus-visible,.banking-statement-dialog :is(button,input,select):focus-visible{outline:none;box-shadow:var(--id-focus)}
+@container (max-width: 640px){
+    .banking-statement-table-wrap thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    .banking-statement-table-wrap :is(table,tbody){display:block}
+    .banking-statement-table-wrap table[hidden]{display:none}
+    .banking-statement-table-wrap tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:var(--id-space-3);border:1px solid var(--id-line);border-radius:var(--id-radius-card)}
+    .banking-statement-table-wrap td{display:flex;flex-direction:column;gap:var(--id-space-1)}
+    .banking-statement-table-wrap td:last-child{grid-column:1 / -1;border-bottom:0}
+    .banking-statement-label{display:block;font-weight:600;color:var(--id-muted)}
+}
 @media (prefers-reduced-motion: reduce) {
   .banking-container *, .banking-container *::before, .banking-container *::after,
   .banking-modal *, .banking-modal *::before, .banking-modal *::after {

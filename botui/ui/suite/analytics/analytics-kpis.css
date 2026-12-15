@@ -1,0 +1,80 @@
+.analytics-kpis {
+    margin-block-end: var(--id-space-4);
+    padding: var(--id-space-4);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface);
+    color: var(--id-text);
+    font-family: var(--id-font);
+}
+
+.analytics-kpis [hidden] { display: none !important; }
+
+.analytics-kpis :is(h3, h4, p, dl, dd) { margin: 0; }
+
+.analytics-kpis :is(h4, dd, p, summary) { overflow-wrap: anywhere; }
+
+.analytics-kpis-toolbar,
+.analytics-kpis-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.analytics-kpis-toolbar h3 { margin-inline-end: auto; }
+.analytics-kpis [data-kpi-status]:not(:empty),
+.analytics-kpis [data-kpi-preview]:not(:empty),
+.analytics-kpis [data-kpi-form],
+.analytics-kpis [data-kpi-unpinned],
+.analytics-kpis-list:not(:empty) { margin-block-start: var(--id-space-3); }
+
+.analytics-kpis :is(button, input, select, summary) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding: var(--id-space-2);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface);
+    color: inherit;
+    font: inherit;
+}
+
+.analytics-kpis :is(button, summary) { cursor: pointer; }
+.analytics-kpis :is(button, summary):hover { background: var(--id-hover-bg); }
+.analytics-kpis :is(button, input, select, summary):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.analytics-kpis button:disabled { opacity: var(--id-disabled-opacity); cursor: default; }
+.analytics-kpis [data-kpi-save] { background: var(--id-accent); color: var(--id-on-accent); }
+.analytics-kpis [data-kpi-save]:hover { background: var(--id-accent-hover); }
+
+.analytics-kpis-fields,
+.analytics-kpis-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--id-space-3);
+}
+
+.analytics-kpis-fields { margin-block-end: var(--id-space-3); }
+.analytics-kpis-fields label { display: grid; gap: var(--id-space-1); min-inline-size: 0; }
+.analytics-kpis-fields :is(input, select) { inline-size: 100%; box-sizing: border-box; }
+
+.analytics-kpi-card {
+    display: grid;
+    align-content: start;
+    gap: var(--id-space-2);
+    min-inline-size: 0;
+    padding: var(--id-space-3);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-card);
+}
+
+.analytics-kpis dl { display: grid; gap: var(--id-space-1); }
+.analytics-kpis dt { color: var(--id-text-muted); }
+.analytics-kpis dl div { display: flex; flex-wrap: wrap; gap: var(--id-space-1) var(--id-space-2); }
+.analytics-kpi-value { font-size: var(--id-text-xl); font-weight: 600; }
+.analytics-kpi-trace { display: grid; gap: var(--id-space-1); margin-block: var(--id-space-2); padding-inline-start: var(--id-space-4); }

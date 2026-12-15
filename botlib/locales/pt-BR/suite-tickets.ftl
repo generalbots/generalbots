@@ -1,6 +1,54 @@
 # General Bots - Support tickets app (#2087)
 # Keys asked for by suite/tickets/tickets.html and the new-case modal.
 
+# Resolution worksheet (#4113).
+tickets-resolution-title = Checklist de resolução
+tickets-resolution-article = Artigo publicado
+tickets-resolution-manual = Plano manual
+tickets-resolution-choose-article = Selecione um artigo
+tickets-resolution-use-article = Carregar etapas do artigo
+tickets-resolution-article-empty = Nenhum artigo publicado. Você pode escrever um plano manual.
+tickets-resolution-article-unavailable = Não foi possível carregar os artigos. Você pode escrever um plano manual.
+tickets-resolution-article-steps = Não foi possível extrair as etapas deste artigo. Escreva um plano manual.
+tickets-resolution-article-changed = O artigo mudou ou está indisponível. Mantenha estas etapas como plano manual.
+tickets-resolution-load-first = Remova as etapas existentes antes de carregar outro artigo.
+tickets-resolution-detach = Usar plano manual e manter etapas
+tickets-resolution-revision = Versão vigente
+tickets-resolution-step = Etapa de diagnóstico
+tickets-resolution-outcome = Resultado
+tickets-resolution-reason = Motivo ou resultado
+tickets-resolution-evidence = URL da evidência
+tickets-resolution-remove = Remover etapa
+tickets-resolution-add = Adicionar etapa
+tickets-resolution-pending = Pendente
+tickets-resolution-tried = Tentada
+tickets-resolution-worked = Funcionou
+tickets-resolution-failed = Falhou
+tickets-resolution-skipped = Ignorada
+tickets-resolution-summary = Resumo interno da resolução
+tickets-resolution-confirmed = O cliente confirmou o resultado
+tickets-resolution-unconfirmed = Aguardando confirmação do cliente
+tickets-resolution-reply = Explicação para compartilhar com o cliente
+tickets-resolution-insert = Inserir texto selecionado no rascunho da resposta
+tickets-resolution-select-reply = Selecione primeiro um trecho da explicação.
+tickets-resolution-history = Tentativas anteriores
+tickets-resolution-history-empty = Nenhuma tentativa registrada.
+tickets-resolution-history-unavailable = Não foi possível carregar as tentativas anteriores.
+tickets-resolution-loading = Carregando…
+tickets-resolution-review = Revisar decisão
+tickets-resolution-remaining = Etapas não resolvidas
+tickets-resolution-remaining-empty = Nenhuma etapa não resolvida.
+tickets-resolution-back = Voltar ao checklist
+tickets-resolution-record = Registrar e manter o status atual
+tickets-resolution-resolve = Resolver
+tickets-resolution-close = Fechar caso
+tickets-resolution-saved = Tentativa de resolução registrada.
+tickets-resolution-save-failed = Não foi possível salvar a tentativa. Tente novamente para manter o mesmo registro.
+tickets-resolution-case-changed = O status do caso mudou. Abra o caso novamente para ver o status atual.
+tickets-resolution-attempt-reused = Esta tentativa já existe. Consulte o registro em Tentativas anteriores.
+tickets-resolution-invalid-worksheet = Adicione um resumo ou etapas. Informe os motivos das etapas tentadas, com falha ou ignoradas e use URLs HTTP ou HTTPS para as evidências.
+tickets-resolution-retry = Tentar novamente
+
 tickets-new-case = Novo caso de suporte
 tickets-ai-assist = Assistente de IA
 tickets-ai-will-help = vai analisar seu problema e sugerir soluções

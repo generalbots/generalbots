@@ -63,6 +63,7 @@ pub(crate) async fn serve_project_file(
 pub(crate) async fn write_project_file(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
+    Extension(shared): Extension<editor_shared::SharedFiles>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(id): Path<Uuid>,
     Json(req): Json<WriteWorkspaceFileRequest>,
@@ -79,6 +80,16 @@ pub(crate) async fn write_project_file(
         Err(e) => return ws_err(Some(id), None, e),
     };
     let key = workspace_key(&project);
+    let Ok(shared) = shared.lock() else {
+        let mut result = ws_err(Some(id), None, "file write temporarily unavailable".into());
+        result.0 = StatusCode::SERVICE_UNAVAILABLE;
+        return result;
+    };
+    if shared.is_editing(&key, &req.path) {
+        let mut result = ws_err(Some(id), None, "file is in shared editing mode".into());
+        result.0 = StatusCode::CONFLICT;
+        return result;
+    }
     match harness::write_rel_file(&key, &req.path, req.content.as_bytes()) {
         Ok(()) => {
             let mut resp = ws_ok(id, key);

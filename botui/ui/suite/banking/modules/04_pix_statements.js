@@ -1,6 +1,28 @@
 
 (function (app) {
 'use strict';
+
+function t(key, fallback) {
+    return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+}
+
+function statementCell(column, label, value) {
+    const cell = document.createElement('td');
+    cell.setAttribute('headers', 'statement-head-' + column);
+    cell.setAttribute('role', 'cell');
+    const mobileLabel = document.createElement('span');
+    mobileLabel.className = 'banking-statement-label';
+    mobileLabel.setAttribute('aria-hidden', 'true');
+    mobileLabel.textContent = label;
+    cell.append(mobileLabel, value);
+    return cell;
+}
+
+function statementListStatus(message) {
+    const status = document.getElementById('bankingStatementListStatus');
+    if (status) status.textContent = message;
+}
+
 Object.assign(app, {
     async loadPix() {
         try { this.state.pix = await this.api('/api/banking/pix'); this.renderPix(); }
@@ -76,34 +98,62 @@ Object.assign(app, {
         } catch (e) { this.toast('Export failed: ' + e.message); }
     },
 
-    async loadStatements() {
-        try { this.state.statements = await this.api('/api/banking/statements'); this.renderStatements(); }
-        catch (e) {
-            const b = document.getElementById('statements-body');
-            if (b) b.innerHTML = '<tr><td colspan="7" class="loading-row">Failed to load statements</td></tr>';
+    async loadStatements(successMessage = '') {
+        const load = Symbol();
+        this.statementListRequest = load;
+        statementListStatus(t('xrm-loading', 'Loading…'));
+        try {
+            const statements = await this.api('/api/banking/statements');
+            if (this.statementListRequest !== load) return;
+            this.state.statements = statements;
+            this.renderStatements();
+            statementListStatus(successMessage || (this.state.statements.length ? ''
+                : t('banking-statement-empty', 'No statements generated.')));
+        } catch {
+            if (this.statementListRequest !== load) return;
+            this.state.statements = [];
+            this.renderStatements();
+            statementListStatus(t('banking-statement-load-failed', 'Could not load statements. Reopen Statements to retry.'));
         }
     },
 
     renderStatements() {
-        const b = document.getElementById('statements-body');
-        if (!b) return;
-        if (!this.state.statements.length) { b.innerHTML = '<tr><td colspan="7" class="loading-row">No statements generated.</td></tr>'; return; }
-        b.innerHTML = this.state.statements.map(s => `
-            <tr>
-                <td>${this.esc(s.period)}</td>
-                <td>${this.esc(s.account_label)}</td>
-                <td>${this.fmtBRL(parseFloat(s.opening)||0)}</td>
-                <td>${this.fmtBRL(parseFloat(s.closing)||0)}</td>
-                <td>${this.esc(this.fmtDate(s.generated_at))}</td>
-                <td>${this.esc((s.format || 'txt').toUpperCase())}</td>
-                <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.downloadStatement('${s.id}')">Download</button></td>
-            </tr>
-        `).join('');
+        const body = document.getElementById('statements-body');
+        const table = document.getElementById('bankingStatementTable');
+        if (!body || !table) return;
+        const rows = document.createDocumentFragment();
+        for (const statement of this.state.statements) {
+            const row = document.createElement('tr');
+            row.setAttribute('role', 'row');
+            const type = statement.kind === 'reconciled'
+                ? t('banking-statement-reconciled', 'Reconciled history')
+                : t('banking-statement-legacy-snapshot', 'Legacy balance snapshot');
+            const amount = value => statement.currency ? value + ' ' + statement.currency : value;
+            const download = document.createElement('button');
+            download.type = 'button';
+            download.className = 'btn-secondary';
+            download.textContent = t('action-download', 'Download');
+            download.addEventListener('click', () => this.downloadStatement(statement.id));
+            row.append(
+                statementCell('period', t('banking-statement-period', 'Statement period'), statement.period),
+                statementCell('account', t('banking-statement-account', 'Account'), statement.account_label),
+                statementCell('opening', t('banking-statement-opening', 'Opening balance'), amount(statement.opening)),
+                statementCell('closing', t('banking-statement-closing', 'Closing balance'), amount(statement.closing)),
+                statementCell('generated', t('banking-statement-generated', 'Generated'), this.fmtDate(statement.generated_at)),
+                statementCell('type', t('banking-statement-type', 'Type'), type),
+                statementCell('file', t('banking-statement-file', 'File'), download)
+            );
+            rows.appendChild(row);
+        }
+        body.replaceChildren(rows);
+        table.hidden = !this.state.statements.length;
     },
 
     async downloadStatement(id) {
         try {
-            const res = await fetch('/api/banking/statements/' + id + '/download', { headers: this.authHeaders() });
+            const locale = window.i18n?.getLocale?.();
+            const headers = this.authHeaders(locale ? { 'X-Locale': locale } : null);
+            const res = await fetch('/api/banking/statements/' + encodeURIComponent(id) + '/download', { headers });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const blob = await res.blob();
             const contentType = (res.headers.get('content-type') || '').toLowerCase();
@@ -118,56 +168,101 @@ Object.assign(app, {
             a.href = url; a.download = fileName;
             document.body.appendChild(a); a.click(); a.remove();
             URL.revokeObjectURL(url);
-        } catch (e) { this.toast('Download failed: ' + e.message); }
+            statementListStatus('');
+        } catch {
+            statementListStatus(t('banking-statement-download-failed', 'Could not download the statement. Try again.'));
+        }
     },
 
     async showNewStatement() {
         const modal = document.getElementById('bankingStatementModal');
         const select = document.getElementById('statementAccount');
+        const period = document.getElementById('statementPeriod');
         const status = document.getElementById('statementAccountStatus');
-        if (!modal || !select) return;
-        modal.style.display = 'flex';
+        const submit = document.getElementById('bankingCreateStatement');
+        if (!modal || modal.open || !select || !period || !status || !submit) return;
+        const load = Symbol();
+        this.statementAccountsRequest = load;
+        const now = new Date();
+        period.max = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)).toISOString().slice(0, 7);
         select.disabled = true;
-        if (status) status.textContent = 'Loading accounts…';
+        submit.disabled = true;
+        select.replaceChildren();
+        status.textContent = t('xrm-loading', 'Loading…');
+        modal.showModal();
         try {
             const accounts = await this.ensureAccounts();
+            if (!modal.open || this.statementAccountsRequest !== load) return;
             if (!accounts.length) {
-                select.innerHTML = '<option value="">No accounts available</option>';
-                if (status) status.textContent = 'No accounts found. Add an account before creating a statement.';
+                status.textContent = t('banking-statement-no-accounts', 'Add an account before creating a statement.');
                 return;
             }
-            select.innerHTML = '<option value="">Select an account</option>' + accounts.map(account => {
+            select.add(new Option(t('banking-statement-choose-account', 'Select an account'), ''));
+            for (const account of accounts) {
                 const label = [account.bank, account.agency, account.account_number].filter(Boolean).join(' · ');
-                return '<option value="' + this.esc(account.id) + '">' + this.esc(label || account.id) + '</option>';
-            }).join('');
+                select.add(new Option(label || account.id, account.id));
+            }
             select.disabled = false;
-            if (status) status.textContent = 'Choose the account and statement period.';
-            select.focus();
-        } catch (e) {
-            select.innerHTML = '<option value="">Accounts could not be loaded</option>';
-            if (status) status.textContent = 'Could not load accounts. Close and retry.';
+            submit.disabled = false;
+            status.textContent = t('banking-statement-closed-month', 'Choose a closed calendar month in UTC.');
+            if (document.activeElement === modal.querySelector('[autofocus]')) select.focus();
+        } catch {
+            if (modal.open && this.statementAccountsRequest === load) {
+                status.textContent = t('banking-statement-accounts-failed', 'Could not load accounts. Close and try again.');
+            }
         }
     },
 
-    closeStatementModal() { this.closeModal('bankingStatementModal'); },
+    closeStatementModal() { document.getElementById('bankingStatementModal')?.close(); },
 
-    submitStatement(event) {
+    async submitStatement(event) {
         event.preventDefault();
-        const accountId = document.getElementById('statementAccount').value;
-        const period = document.getElementById('statementPeriod').value.trim();
-        if (!accountId || !period) { this.toast('Select an account and enter a period'); return; }
-        const account = this.state.accounts.find(item => String(item.id) === String(accountId));
-        if (!account) { this.toast('That account is no longer available. Choose again.'); return; }
+        const select = document.getElementById('statementAccount');
+        const period = document.getElementById('statementPeriod');
         const status = document.getElementById('statementAccountStatus');
-        if (status) status.textContent = 'Creating statement for ' + [account.bank, account.account_number].filter(Boolean).join(' · ') + ' (' + period + ')…';
-        fetch('/api/banking/statements', {
-            method: 'POST',
-            headers: this.authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ account_id: accountId, period: period, format: 'txt' })
-        })
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(() => { this.closeStatementModal(); this.toast('Statement generated'); this.loadStatements(); })
-        .catch(err => this.toast('Failed: ' + err.message));
+        const submit = document.getElementById('bankingCreateStatement');
+        const open = document.getElementById('bankingNewStatement');
+        if (submit.disabled || !select.value) return;
+        if (!/^\d{4}-\d{2}$/.test(period.value)) {
+            status.textContent = t('banking-statement-invalid-period', 'Enter a closed UTC month in YYYY-MM format.');
+            period.focus();
+            return;
+        }
+        submit.disabled = true;
+        open.disabled = true;
+        status.textContent = t('banking-statement-creating', 'Creating statement…');
+        try {
+            const response = await fetch('/api/banking/statements', {
+                method: 'POST',
+                headers: this.authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ account_id: select.value, period: period.value, format: 'txt' })
+            });
+            if (response.ok) {
+                status.textContent = '';
+                open.disabled = false;
+                this.closeStatementModal();
+                if (open.offsetWidth) open.focus();
+                this.loadStatements(t('banking-statement-created', 'Statement generated.'));
+            } else if (response.status === 409) {
+                status.textContent = t('banking-statement-missing-history', 'This month has no complete bank history. Ask an administrator to import the bank’s monthly records, then try again.');
+            } else if (response.status === 404) {
+                this.state.accountsLoaded = false;
+                status.textContent = t('banking-statement-missing-account', 'The selected account is unavailable. Close and select an account again.');
+            } else if (response.status === 400) {
+                status.textContent = t('banking-statement-invalid-period', 'Enter a closed UTC month in YYYY-MM format.');
+                period.focus();
+            } else {
+                throw new Error(String(response.status));
+            }
+        } catch {
+            status.textContent = t('banking-statement-create-failed', 'Could not create the statement. Try again.');
+        } finally {
+            submit.disabled = false;
+            open.disabled = false;
+            if (!document.getElementById('bankingStatementModal')?.open && status.textContent) {
+                statementListStatus(status.textContent);
+            }
+        }
     }
 });
 })(window.BankingApp);

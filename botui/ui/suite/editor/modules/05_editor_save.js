@@ -47,6 +47,9 @@
                 body: JSON.stringify({ path: submittedPath, content: submittedValue })
             });
             if (!response.ok) throw new Error("HTTP " + response.status);
+            var result = await response.json();
+            if (!result || !result.success) throw new Error(t("editor-save-verify-failed",
+                "Could not verify the latest file version. No changes were written."));
             buffer.saved = submittedValue;
             buffer.server = submittedValue;
             E.hideConflict(buffer);
@@ -76,6 +79,10 @@
 
     function saveBuffer(buffer, force) {
         if (!buffer) return;
+        if (buffer.shared && buffer.shared.engaged()) {
+            buffer.shared.schedule(0);
+            return;
+        }
         if (buffer.savePromise) {
             buffer.saveQueued = true;
             buffer.queuedForce = buffer.queuedForce || !!force;

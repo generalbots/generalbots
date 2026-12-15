@@ -18,6 +18,12 @@
   if (window.GBTicketsPane) return;
 
   var pendingFocus = null;
+  var composers = new Map();
+
+  function composerState(id) {
+    if (!composers.has(id)) composers.set(id, { mode: "reply", reply: "", internal: "" });
+    return composers.get(id);
+  }
 
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -147,6 +153,12 @@
       return Promise.resolve(false);
     }
     var internal = checkbox.checked === true;
+    var mode = internal ? "internal" : "reply";
+    var draft = composerState(ticketId);
+    if (draft.sending) return Promise.resolve(false);
+    var submitted = textarea.value;
+    draft[mode] = submitted;
+    draft.sending = true;
     var submit = form.querySelector('button[type="submit"]');
     var bannerStatus = form.querySelector(".ticket-audience-text");
     if (submit) submit.disabled = true;
@@ -155,16 +167,24 @@
       (window.gbCurrentUser && window.gbCurrentUser.email) || "User");
     return fetch(request.url, request.options).then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
-      textarea.value = "";
-      pendingFocus = "#ticket-detail .comment-form textarea";
+      draft.sending = false;
+      if (draft[mode] === submitted) {
+        draft[mode] = "";
+        if (draft.mode === mode && textarea.value === submitted) textarea.value = "";
+      }
+      if (currentTicketId() === ticketId) pendingFocus = "#ticket-detail .comment-form textarea";
       refreshCase(ticketId);
       return true;
     }).catch(function (fetchError) {
-      if (submit) submit.disabled = false;
-      var banner = form.querySelector(".ticket-audience");
-      if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";
-      if (bannerStatus) {
-        bannerStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
+      draft.sending = false;
+      var active = document.querySelector("#ticket-detail .comment-form");
+      if (active && currentTicketId() === ticketId) {
+        var activeSubmit = active.querySelector('button[type="submit"]');
+        var activeStatus = active.querySelector(".ticket-audience-text");
+        if (activeSubmit) activeSubmit.disabled = false;
+        if (activeStatus && draft.mode === mode) {
+          activeStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
+        }
       }
       if (window.gbLogError) {
         window.gbLogError(fetchError, "submitTicketReply");
@@ -261,6 +281,9 @@
     var textarea = form.querySelector("textarea");
     var checkbox = form.querySelector('input[name="is_internal"]');
     if (!textarea || !checkbox) return;
+    var draft = composerState(currentTicketId());
+    checkbox.checked = draft.mode === "internal";
+    textarea.value = draft[draft.mode];
     var banner = document.createElement("div");
     banner.className = "ticket-audience";
     banner.dataset.mode = checkbox.checked ? "internal" : "reply";
@@ -285,22 +308,46 @@
         ? t("tickets-note-placeholder", "Write an internal note…")
         : t("tickets-reply-placeholder", "Write a reply to the requester…");
       var submit = form.querySelector('button[type="submit"]');
-      if (submit) submit.textContent = internal
-        ? t("tickets-save-note", "Save note")
-        : t("tickets-send-reply", "Send reply");
+      if (submit) {
+        submit.disabled = !!draft.sending;
+        submit.textContent = internal ? t("tickets-save-note", "Save note")
+          : t("tickets-send-reply", "Send reply");
+      }
       banner.querySelectorAll("[data-audience]").forEach(function (button) {
         button.setAttribute("aria-pressed", String((button.dataset.audience === "internal") === internal));
       });
     }
+    function changeAudience() {
+      var mode = checkbox.checked ? "internal" : "reply";
+      if (mode !== draft.mode) {
+        draft[draft.mode] = textarea.value;
+        draft.mode = mode;
+        textarea.value = draft[mode];
+      }
+      paint();
+    }
     banner.querySelectorAll("[data-audience]").forEach(function (button) {
       button.addEventListener("click", function () {
         checkbox.checked = button.dataset.audience === "internal";
-        paint();
+        changeAudience();
         textarea.focus();
       });
     });
-    checkbox.addEventListener("change", paint);
+    textarea.addEventListener("input", function () { draft[draft.mode] = textarea.value; });
+    checkbox.addEventListener("change", changeAudience);
     paint();
+  }
+
+  function insertPublicDraft(ticketId, text) {
+    if (currentTicketId() !== ticketId) return;
+    var form = document.querySelector("#ticket-detail .comment-form");
+    var textarea = form.querySelector("textarea");
+    var reply = form.querySelector('[data-audience="reply"]');
+    if (!textarea || !reply) return;
+    reply.click();
+    textarea.value += (textarea.value ? "\n\n" : "") + text;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    textarea.focus();
   }
 
   function safely(name, fn) {
@@ -332,6 +379,7 @@
       if (target.id === "ticket-detail") {
         safely("injectTicketPaneContext", injectContext);
         safely("injectTicketAudience", injectAudience);
+        if (window.GBTicketResolution) safely("mountTicketResolution", window.GBTicketResolution.mount);
       }
       if (swapOwnsFocus(target.id)) {
         safely("restoreTicketFocus", restoreFocus);
@@ -340,6 +388,7 @@
     if (document.querySelector("#ticket-detail .ticket-detail")) {
       safely("injectTicketPaneContext", injectContext);
       safely("injectTicketAudience", injectAudience);
+      if (window.GBTicketResolution) safely("mountTicketResolution", window.GBTicketResolution.mount);
     }
   }
 
@@ -348,6 +397,7 @@
     commentRequest: commentRequest,
     statusFromUrl: statusFromUrl,
     refreshCase: refreshCase,
-    submitComment: submitComment
+    submitComment: submitComment,
+    insertPublicDraft: insertPublicDraft
   };
 })(window);

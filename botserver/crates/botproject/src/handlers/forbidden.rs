@@ -104,6 +104,10 @@ pub async fn create_project(
     if user.user_id.is_nil() {
         return Err(forbidden());
     }
+    let mut settings = ProjectSettings::default();
+    if let Some(budget) = req.labor_budget {
+        set_labor_budget(&mut settings, budget)?;
+    }
 
     let project = Project {
         id: Uuid::new_v4(),
@@ -116,7 +120,7 @@ pub async fn create_project(
         owner_id: user.user_id,
         created_at: Utc::now(),
         updated_at: Utc::now(),
-        settings: ProjectSettings::default(),
+        settings,
     };
 
     let created = service.create_project(project).await;
@@ -179,6 +183,23 @@ pub async fn update_project(
     if let Some(status) = req.status {
         project.status = status;
     }
+    if let Some(budget) = req.labor_budget {
+        if !user.is_admin() && user.user_id != project.owner_id {
+            return Err(forbidden());
+        }
+        let currency = normalize_labor_currency(&budget.currency)
+            .ok_or_else(|| bad_request("A three-letter labor currency is required"))?;
+        if normalize_labor_currency(&project.settings.currency).as_deref() != Some(currency.as_str())
+            && service.get_resources_for_project(project_id).await.iter().any(|resource| {
+                resource.resource_type == ResourceType::Work && resource.rate_currency.is_none()
+                    && (resource.standard_rate.is_some() || resource.overtime_rate.is_some())
+            })
+        {
+            return Err(bad_request("Set currencies for existing labor rates before changing the project currency"));
+        }
+        project.settings.currency = currency;
+        project.settings.labor_budget_minor = budget.amount_minor;
+    }
     project.updated_at = Utc::now();
 
     service
@@ -186,6 +207,13 @@ pub async fn update_project(
         .await
         .map(Json)
         .ok_or_else(|| not_found("Project not found"))
+}
+
+fn set_labor_budget(settings: &mut ProjectSettings, budget: ProjectLaborBudget) -> Result<(), ApiError> {
+    settings.currency = normalize_labor_currency(&budget.currency)
+        .ok_or_else(|| bad_request("A three-letter labor currency is required"))?;
+    settings.labor_budget_minor = budget.amount_minor;
+    Ok(())
 }
 /// Single-purpose lifecycle transition endpoint (issue #873).
 pub async fn update_project_status(

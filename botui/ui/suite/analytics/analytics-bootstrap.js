@@ -50,6 +50,7 @@
       // still in the DOM.
       window.htmx.process(root);
       if (window.GBAnalyticsPeriods) window.GBAnalyticsPeriods.mount();
+      if (window.GBAnalyticsKpis) window.GBAnalyticsKpis.mount();
       state.processed = true;
     } catch (error) {
       console.error("analytics: htmx.process failed", error);

@@ -72,6 +72,7 @@
         if (!response.ok) {
           var body = await response.json().catch(function () { return {}; });
           var responseError = new Error(body.detail || body.error || "Generated audio is unavailable");
+          responseError.status = response.status;
           if (response.status < 500 || attempt === 2) throw responseError;
           lastError = responseError;
         } else {
@@ -79,7 +80,7 @@
         }
       } catch (error) {
         lastError = error;
-        if (attempt === 2) throw error;
+        if ((error.status && error.status < 500) || attempt === 2) throw error;
       }
       await new Promise(function (resolve) { setTimeout(resolve, 400 * (attempt + 1)); });
     }
@@ -142,6 +143,7 @@
       path: track.audio_path,
       title: String(track.title || (pending && pending.title) || ""),
       genre: pending.genre,
+      duration: Number.isFinite(track.duration) && track.duration > 0 ? track.duration : null,
       id: "track-" + requestId + "-" + String(sourceId || index || 0),
       meta: trackMeta(track)
     };

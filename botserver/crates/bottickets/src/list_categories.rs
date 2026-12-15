@@ -145,6 +145,7 @@ pub fn configure_tickets_routes() -> Router<Arc<TicketsState>> {
         .route("/api/tickets/:id/resolve", put(resolve_ticket))
         .route("/api/tickets/:id/close", put(close_ticket))
         .route("/api/tickets/:id/reopen", put(reopen_ticket))
+        .merge(crate::resolution::routes())
         .route(
             "/api/tickets/:id/comments",
             get(list_comments).post(add_comment),

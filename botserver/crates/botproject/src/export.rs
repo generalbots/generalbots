@@ -86,6 +86,9 @@ pub fn export_ms_project_xml(
     if let Some(end) = project.end_date {
         out.push_str(&format!("<FinishDate>{}</FinishDate>\n", ms_date(end)));
     }
+    if let Some(currency) = normalize_labor_currency(&project.settings.currency) {
+        out.push_str(&format!("<CurrencyCode>{currency}</CurrencyCode>\n"));
+    }
 
     // #3726 — working hours and the project calendar round-trip through the
     // same fields the importer reads.

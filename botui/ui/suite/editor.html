@@ -4,7 +4,7 @@
      (same bug class as the canvas app fix). -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/editor.css?v=3" />
-<link rel="stylesheet" href="/suite/editor/editor-changes.css?v=1" />
+<link rel="stylesheet" href="/suite/editor/editor-changes.css?v=2" />
 <link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
 
@@ -34,7 +34,7 @@
                     </button>
                 </div>
 
-                <div class="toolbar-group">
+                <div class="toolbar-group" data-editor-standard-history>
                     <button
                         class="btn btn-small"
                         hx-post="/api/editor/undo"
@@ -160,7 +160,9 @@
 <script src="/suite/editor/modules/03b_editor_diff.js?v=2"></script>
 <script src="/suite/editor/modules/03c_editor_nav.js?v=1"></script>
 <script src="/suite/js/offline-draft.js?v=2"></script>
-<script src="/suite/editor/modules/04_editor_changes.js?v=2"></script>
+<script src="/suite/editor/modules/04_editor_changes.js?v=3"></script>
 <script src="/suite/editor/modules/04b_editor_navigation.js?v=1"></script>
-<script src="/suite/editor/modules/05_editor_save.js?v=1"></script>
+<script src="/suite/editor/modules/05a_editor_shared_merge.js?v=1"></script>
+<script src="/suite/editor/modules/05b_editor_shared.js?v=1"></script>
+<script src="/suite/editor/modules/05_editor_save.js?v=2"></script>
 <script src="/suite/editor/editor-ask.js?v=1"></script>

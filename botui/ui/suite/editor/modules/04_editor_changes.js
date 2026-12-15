@@ -45,8 +45,8 @@
         return window.vibeProjectId || window.__EDITOR_VIBE_PROJECT__ || "";
     }
 
-    function draftKey(path) {
-        return "editor:" + encodeURIComponent(projectId()) + ":" + encodeURIComponent(path);
+    function draftKey(path, project) {
+        return "editor:" + encodeURIComponent(project || projectId()) + ":" + encodeURIComponent(path);
     }
 
     function draftPrefix() {
@@ -55,14 +55,14 @@
 
     function draftStore() { return window.GBOfflineDraft || null; }
 
-    function persistDraft(buffer) {
+    function persistDraft(buffer, immediate) {
         var store = draftStore();
-        if (!store || !buffer || !isDirty(buffer)) return;
+        if (!store || !buffer || !isDirty(buffer)) return false;
         if (draftTimers[buffer.path]) window.clearTimeout(draftTimers[buffer.path]);
-        draftTimers[buffer.path] = window.setTimeout(function () {
+        function write() {
             delete draftTimers[buffer.path];
-            store.save(draftKey(buffer.path), buffer.value, {
-                project: projectId(), path: buffer.path,
+            var kept = store.save(draftKey(buffer.path, buffer.project), buffer.value, {
+                project: buffer.project, path: buffer.path,
                 baseRevision: buffer.serverRevision || "",
                 baseContent: buffer.saved,
                 selectionStart: buffer.textarea.selectionStart || 0,
@@ -70,7 +70,11 @@
                 scrollTop: buffer.textarea.scrollTop || 0
             });
             renderRecoveryList();
-        }, 450);
+            return kept;
+        }
+        if (immediate) return write();
+        draftTimers[buffer.path] = window.setTimeout(write, 450);
+        return true;
     }
 
     function clearDraft(buffer) {
@@ -78,7 +82,7 @@
         if (!store || !buffer) return;
         if (draftTimers[buffer.path]) window.clearTimeout(draftTimers[buffer.path]);
         delete draftTimers[buffer.path];
-        store.clear(draftKey(buffer.path));
+        store.clear(draftKey(buffer.path, buffer.project));
         renderRecoveryList();
     }
 
@@ -198,6 +202,13 @@
         }
     }
 
+    function redraw(buffer) {
+        updateTab(buffer.path);
+        renderChangedList();
+        updateBar();
+        syncDirtyIndicator();
+    }
+
     function setActivePane(path) {
         var current = buffers[activePath];
         if (current && window.GBEditorChanges.rememberPosition) {
@@ -281,7 +292,7 @@
         textarea.setAttribute("aria-label", path);
         pane.appendChild(textarea);
         panesEl.appendChild(pane);
-        var buffer = { path: path, pane: pane, textarea: textarea, value: content, saved: content, server: content, editRevision: 0, savePromise: null, conflict: null };
+        var buffer = { path: path, project: projectId(), pane: pane, textarea: textarea, value: content, saved: content, server: content, editRevision: 0, savePromise: null, conflict: null };
         textarea.addEventListener("input", function () {
             buffer.value = textarea.value;
             buffer.editRevision += 1;
@@ -311,6 +322,7 @@
             }
         });
         buffers[path] = buffer;
+        if (window.GBEditorShared) buffer.shared = window.GBEditorShared.attach(window.GBEditorChanges, buffer);
         return buffer;
     }
 
@@ -324,6 +336,10 @@
     function restoreDraft(path, record) {
         var buffer = buffers[path];
         if (!buffer || !record || typeof record.c !== "string") return;
+        if (buffer.shared && buffer.shared.engaged()) {
+            showState(t("editor-shared-leave-recovery", "Leave shared editing before restoring a local draft."), true);
+            return;
+        }
         buffer.textarea.value = record.c;
         buffer.value = record.c;
         buffer.editRevision += 1;
@@ -414,6 +430,7 @@
             showState(t("editor-save-before-close", "Save or discard your changes before closing this file."), true);
             return;
         }
+        if (buffer.shared && buffer.shared.engaged()) buffer.shared.leave();
         buffer.pane.remove();
         if (draftTimers[path]) window.clearTimeout(draftTimers[path]);
         delete draftTimers[path];
@@ -665,6 +682,7 @@
         renderChangedList: renderChangedList,
         updateBar: updateBar,
         syncDirtyIndicator: syncDirtyIndicator,
+        redraw: redraw,
         toggleCompare: toggleCompare,
         persistDraft: persistDraft,
         clearDraft: clearDraft,

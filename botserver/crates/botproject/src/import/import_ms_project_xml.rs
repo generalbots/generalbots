@@ -1,4 +1,5 @@
 use super::*;
+use crate::types::normalize_labor_currency;
 
 use super::import_xml_fidelity::FidelityReport;
 use super::ms_project_calendar::CalendarSummary;
@@ -122,6 +123,8 @@ impl ProjectImportService {
             settings: ProjectSettings {
                 working_days: calendar.working_days.clone(),
                 hours_per_day,
+                currency: ms_project.currency_code.as_deref().and_then(normalize_labor_currency)
+                    .unwrap_or_else(|| ProjectSettings::default().currency),
                 source_calendar_uid: calendar.uid,
                 source_calendar_name: calendar.name.clone(),
                 ..ProjectSettings::default()
@@ -333,7 +336,8 @@ impl ProjectImportService {
                                 .standard_rate
                                 .unwrap_or(options.default_resource_rate),
                         ),
-                        overtime_rate: Some(ms_resource.overtime_rate.unwrap_or(0.0)),
+                        overtime_rate: ms_resource.overtime_rate,
+                        rate_currency: Some(project.settings.currency.clone()),
                         cost_per_use: Some(ms_resource.cost_per_use.unwrap_or(0.0)),
                         calendar_id: None,
                         created_at: Utc::now(),
@@ -388,6 +392,7 @@ impl ProjectImportService {
                                 start_date: assignment_start,
                                 end_date: assignment_end,
                                 cost: ms_assignment.cost.unwrap_or(0.0),
+                                labor: None,
                             };
 
                             if let Some(task) = tasks.iter_mut().find(|t| t.id == *tid) {

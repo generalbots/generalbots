@@ -74,6 +74,16 @@ diesel::table! {
     }
 }
 
+diesel::table! {
+    ticket_resolution_attempts (ticket_id, id) {
+        ticket_id -> Uuid,
+        id -> Uuid,
+        worksheet -> Jsonb,
+        source_title -> Nullable<Text>,
+        created_at -> Timestamptz,
+    }
+}
+
 
 diesel::table! {
     ticket_canned_responses (id) {

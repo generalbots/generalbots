@@ -1,6 +1,54 @@
 # General Bots - Support tickets app (#2087)
 # Keys asked for by suite/tickets/tickets.html and the new-case modal.
 
+# Resolution worksheet (#4113).
+tickets-resolution-title = 解决检查清单
+tickets-resolution-article = 已发布的文章
+tickets-resolution-manual = 手动方案
+tickets-resolution-choose-article = 选择文章
+tickets-resolution-use-article = 加载文章中的步骤
+tickets-resolution-article-empty = 没有已发布的文章。你可以编写手动方案。
+tickets-resolution-article-unavailable = 无法加载文章。你可以编写手动方案。
+tickets-resolution-article-steps = 无法从本文加载步骤。请编写手动方案。
+tickets-resolution-article-changed = 文章已更改或不可用。可将这些步骤保留在手动方案中。
+tickets-resolution-load-first = 加载其他文章前，请移除现有步骤。
+tickets-resolution-detach = 改用手动方案并保留步骤
+tickets-resolution-revision = 生效版本
+tickets-resolution-step = 故障排查步骤
+tickets-resolution-outcome = 结果
+tickets-resolution-reason = 原因或结果
+tickets-resolution-evidence = 证据网址
+tickets-resolution-remove = 移除步骤
+tickets-resolution-add = 添加步骤
+tickets-resolution-pending = 待处理
+tickets-resolution-tried = 已尝试
+tickets-resolution-worked = 成功
+tickets-resolution-failed = 失败
+tickets-resolution-skipped = 已跳过
+tickets-resolution-summary = 内部解决摘要
+tickets-resolution-confirmed = 客户已确认结果
+tickets-resolution-unconfirmed = 等待客户确认
+tickets-resolution-reply = 可向客户提供的说明
+tickets-resolution-insert = 将选中文本插入回复草稿
+tickets-resolution-select-reply = 请先选择说明中的文本。
+tickets-resolution-history = 以前的尝试
+tickets-resolution-history-empty = 尚无已记录的尝试。
+tickets-resolution-history-unavailable = 无法加载以前的尝试。
+tickets-resolution-loading = 加载中…
+tickets-resolution-review = 审查决定
+tickets-resolution-remaining = 未解决的步骤
+tickets-resolution-remaining-empty = 没有未解决的步骤。
+tickets-resolution-back = 返回检查清单
+tickets-resolution-record = 记录并保留当前状态
+tickets-resolution-resolve = 解决
+tickets-resolution-close = 关闭案例
+tickets-resolution-saved = 已记录本次解决尝试。
+tickets-resolution-save-failed = 无法保存此次尝试。请重试以保留同一条记录。
+tickets-resolution-case-changed = 案例状态已更改。请重新打开案例查看最新状态。
+tickets-resolution-attempt-reused = 此尝试已存在。请在“以前的尝试”中查看保存的详情。
+tickets-resolution-invalid-worksheet = 请添加摘要或步骤。已尝试、失败或跳过的步骤必须注明原因，证据应使用 HTTP 或 HTTPS 网址。
+tickets-resolution-retry = 重试
+
 tickets-new-case = 新建支持工单
 tickets-ai-assist = AI 助手
 tickets-ai-will-help = 将分析您的问题并提出解决方案

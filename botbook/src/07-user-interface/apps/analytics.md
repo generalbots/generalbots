@@ -64,6 +64,26 @@ records. The table lists each record's time, role, session,
 latency and model; message text stays encrypted at rest, so it is not rendered in
 the drill-down.
 
+### Personal KPIs
+
+In the Product tab, select **New KPI** to define a percentage for tickets
+created in the same reporting period. Choose a numerator such as resolved or
+closed tickets, or tickets originating from AI. The denominator is all tickets
+created within the same team filter and period. Select a named time zone and
+the number of complete days, and optionally set a target. Preview the counts
+and the last successful sample before saving.
+
+The percentage divides the sum of the numerator by the sum of the denominator.
+For example, daily counts of 9 out of 10 and 1 out of 2 give 10 out of 12, or
+83.33%. **Daily counts** shows the contributing groups. The reporting period
+ends before the current day in the selected time zone.
+
+Use **Edit** to rename or change the definition, **Duplicate** to edit a copy,
+and **Move up** or **Move down** to reorder pinned cards. **Unpin** moves a card
+to **Saved, unpinned KPIs**, where it can be edited or pinned again. Definitions
+are personal to the workspace. When the source is unavailable, the card keeps
+its definition and offers a fresh read through **Refresh**.
+
 ### Dashboard Overview
 
 Dashboards are collections of widgets that display your data visually.

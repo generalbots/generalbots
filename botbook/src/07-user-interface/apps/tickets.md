@@ -139,10 +139,23 @@ server form keeps a non-JavaScript fallback at
 `POST /api/ui/tickets/:id/comments`, which accepts the checkbox as a string and
 returns the same rendered case.
 
-Resolve, Close and Reopen return JSON and use `hx-swap="none"`. After a
-successful transition the pane reloads `GET /api/ui/tickets/:id`, the list
-reloads `GET /api/ui/tickets?status=…` into `#tickets-list-body`, and the SLA
-queue refreshes; focus returns to the action button that was used.
+**Resolve** and **Close case** open the resolution checklist. Choose a published
+article or write a manual plan. The checklist shows the article revision and
+keeps the recorded steps with the attempt. Record outcomes, reasons, evidence
+URLs and any customer confirmation. **Review decision** shows the internal
+summary and unresolved steps. Confirm the action to record the attempt and
+keep the current status, resolve the case or close it.
+
+The internal summary stays in the worksheet. To prepare a customer reply,
+select text from **Customer-safe explanation** and choose **Insert selected
+text into reply draft**. This adds the selected text to the reply composer for
+review. The reply and internal-note composers retain separate drafts while
+switching between cases in the open app.
+
+**Previous attempts** preserves the reviewed worksheet when a case reopens. A
+failed save keeps the worksheet available. Retrying the same submission uses
+the same attempt ID. An unavailable or changed article can be detached while
+keeping the steps in a manual plan.
 
 ---
 
@@ -157,6 +170,9 @@ queue refreshes; focus returns to the action button that was used.
 | `/api/tickets/:id/resolve` | PUT | Mark case as resolved |
 | `/api/tickets/:id/close` | PUT | Close case |
 | `/api/tickets/:id/reopen` | PUT | Reopen closed case |
+| `/api/tickets/:id/resolution-articles` | GET | List published articles and their effective revisions |
+| `/api/tickets/:id/resolution-attempts` | GET | Read the case's previous resolution attempts |
+| `/api/tickets/:id/resolution-attempts` | POST | Record a reviewed attempt and apply its selected case action |
 | `/api/tickets/:id/assign` | PUT | Assign to agent |
 | `/api/tickets/:id/activities` | GET | Get case activities |
 | `/api/tickets/:id/activities` | POST | Add activity to case |

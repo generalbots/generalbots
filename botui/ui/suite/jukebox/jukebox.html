@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=8" />
+<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=9" />
 
 <div class="jukebox-app gb-app" id="jukeboxApp" data-gb-app="jukebox">
     <header class="jukebox-titlebar">
@@ -77,23 +77,39 @@
             <div id="jukeboxAssistant"></div>
         </section>
 
-        <section class="jukebox-tape" aria-labelledby="jukeboxQueueTitle">
-            <div class="jukebox-tape-head">
-                <span id="jukeboxQueueTitle" data-i18n="jukebox-playlist-tape">PLAYLIST TAPE</span>
-                <span id="jukeboxQueueCount"></span>
+        <section class="jukebox-tape" data-i18n-aria-label="jukebox-playlist-tape" aria-label="Playlist tape">
+            <div class="jukebox-library-nav">
+                <button type="button" data-jukebox-view="queue" aria-pressed="true" aria-controls="jukeboxUpcoming" data-i18n="jukebox-library-up-next">Up next</button>
+                <button type="button" data-jukebox-view="recent" aria-pressed="false" aria-controls="jukeboxLibrary" data-i18n="jukebox-library-recent">Recently played</button>
+                <button type="button" data-jukebox-view="favorites" aria-pressed="false" aria-controls="jukeboxLibrary" data-i18n="jukebox-library-favorites">Favorites</button>
             </div>
-            <ol id="jukeboxQueue" class="jukebox-queue"></ol>
-            <div class="gb-state gb-state-empty"><span class="gb-state-msg" data-i18n="jukebox-queue-empty">Queue is empty — pick a station to start</span></div>
+            <div id="jukeboxUpcoming" class="jukebox-upcoming">
+                <div class="jukebox-tape-head"><span id="jukeboxQueueCount"></span></div>
+                <ol id="jukeboxQueue" class="jukebox-queue"></ol>
+                <div class="gb-state gb-state-empty"><span class="gb-state-msg" data-i18n="jukebox-queue-empty">Queue is empty — pick a station to start</span></div>
+            </div>
+            <div id="jukeboxLibrary" class="jukebox-library" hidden>
+                <div class="jukebox-library-actions">
+                    <button type="button" id="jukeboxClearHistory" data-i18n="jukebox-library-clear">Clear history</button>
+                    <button type="button" id="jukeboxUndoFavorite" data-i18n="jukebox-library-undo" hidden>Undo favorite removal</button>
+                </div>
+                <p id="jukeboxLibraryEmpty"></p>
+                <ol id="jukeboxLibraryList"></ol>
+            </div>
         </section>
 
+        <button type="button" class="jukebox-return-station" id="jukeboxReturnStation" data-i18n="jukebox-library-return" hidden>Return to station</button>
+        <p class="jukebox-library-status" id="jukeboxLibraryStatus" role="status" aria-live="polite" hidden></p>
         <div class="jukebox-message" id="jukeboxMessage" role="alert" hidden></div>
         <audio id="jukeboxAudio" preload="auto"></audio>
     </main>
 </div>
 
-<script src="/suite/jukebox/modules/01_helpers.js?v=2"></script>
+<script src="/suite/jukebox/modules/01_helpers.js?v=3"></script>
 <script src="/suite/jukebox/modules/02_station.js?v=1"></script>
 <script src="/suite/jukebox/modules/03_assistant.js?v=1"></script>
-<script src="/suite/jukebox/modules/04_playback.js?v=1"></script>
+<script src="/suite/jukebox/modules/04_replay.js?v=1"></script>
+<script src="/suite/jukebox/modules/04_playback.js?v=2"></script>
+<script src="/suite/jukebox/modules/05_library.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/jukebox/jukebox.js?v=8"></script>
+<script src="/suite/jukebox/jukebox.js?v=9"></script>

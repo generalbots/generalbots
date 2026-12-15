@@ -1,6 +1,54 @@
 # General Bots - Support tickets app (#2087)
 # Keys asked for by suite/tickets/tickets.html and the new-case modal.
 
+# Resolution worksheet (#4113).
+tickets-resolution-title = Lista di controllo per la risoluzione
+tickets-resolution-article = Articolo pubblicato
+tickets-resolution-manual = Piano manuale
+tickets-resolution-choose-article = Scegli un articolo
+tickets-resolution-use-article = Carica i passaggi dell’articolo
+tickets-resolution-article-empty = Nessun articolo pubblicato. Puoi scrivere un piano manuale.
+tickets-resolution-article-unavailable = Impossibile caricare gli articoli. Puoi scrivere un piano manuale.
+tickets-resolution-article-steps = Impossibile estrarre i passaggi di questo articolo. Scrivi un piano manuale.
+tickets-resolution-article-changed = L’articolo è cambiato o non è disponibile. Conserva questi passaggi come piano manuale.
+tickets-resolution-load-first = Rimuovi i passaggi esistenti prima di caricare un altro articolo.
+tickets-resolution-detach = Usa il piano manuale e mantieni i passaggi
+tickets-resolution-revision = Versione in vigore
+tickets-resolution-step = Passaggio di diagnosi
+tickets-resolution-outcome = Esito
+tickets-resolution-reason = Motivo o risultato
+tickets-resolution-evidence = URL della prova
+tickets-resolution-remove = Rimuovi passaggio
+tickets-resolution-add = Aggiungi passaggio
+tickets-resolution-pending = In sospeso
+tickets-resolution-tried = Tentato
+tickets-resolution-worked = Riuscito
+tickets-resolution-failed = Non riuscito
+tickets-resolution-skipped = Saltato
+tickets-resolution-summary = Riepilogo interno della risoluzione
+tickets-resolution-confirmed = Il cliente ha confermato l’esito
+tickets-resolution-unconfirmed = Conferma del cliente in sospeso
+tickets-resolution-reply = Spiegazione da condividere con il cliente
+tickets-resolution-insert = Inserisci il testo selezionato nella bozza di risposta
+tickets-resolution-select-reply = Prima seleziona del testo nella spiegazione.
+tickets-resolution-history = Tentativi precedenti
+tickets-resolution-history-empty = Non ci sono ancora tentativi registrati.
+tickets-resolution-history-unavailable = Impossibile caricare i tentativi precedenti.
+tickets-resolution-loading = Caricamento…
+tickets-resolution-review = Rivedi la decisione
+tickets-resolution-remaining = Passaggi irrisolti
+tickets-resolution-remaining-empty = Nessun passaggio irrisolto.
+tickets-resolution-back = Torna alla lista di controllo
+tickets-resolution-record = Registra e mantieni lo stato attuale
+tickets-resolution-resolve = Risolvi
+tickets-resolution-close = Chiudi caso
+tickets-resolution-saved = Tentativo di risoluzione registrato.
+tickets-resolution-save-failed = Impossibile salvare il tentativo. Riprova per mantenere lo stesso record.
+tickets-resolution-case-changed = Lo stato del caso è cambiato. Apri di nuovo il caso per controllare lo stato attuale.
+tickets-resolution-attempt-reused = Questo tentativo esiste già. Controlla i dettagli in Tentativi precedenti.
+tickets-resolution-invalid-worksheet = Aggiungi un riepilogo o dei passaggi. Indica il motivo dei passaggi tentati, non riusciti o saltati e usa URL HTTP o HTTPS per le prove.
+tickets-resolution-retry = Riprova
+
 tickets-new-case = Nuovo caso di supporto
 tickets-ai-assist = Assistente IA
 tickets-ai-will-help = analizzerà il tuo problema e suggerire soluzioni

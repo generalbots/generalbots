@@ -69,7 +69,7 @@ pub(super) fn render_ticket_row(ticket: &SupportTicket) -> String {
         <td class=\"ticket-assignee\">{assignee}</td>\
         <td class=\"ticket-created\">{created}</td>\
         <td class=\"ticket-actions\">\
-        <button class=\"btn-icon\" hx-put=\"/api/tickets/{id}/resolve\" hx-swap=\"none\" title=\"Resolve\">✓</button>\
+        <button type=\"button\" class=\"btn-icon\" data-resolution-action=\"resolve\" data-resolution-case=\"{id}\" data-i18n-title=\"tickets-resolution-resolve\" data-i18n-aria-label=\"tickets-resolution-resolve\">✓</button>\
         <button class=\"btn-icon\" hx-delete=\"/api/tickets/{id}\" hx-confirm=\"Delete this ticket?\" hx-swap=\"none\" title=\"Delete\">×</button>\
         </td>\
         </tr>",
@@ -119,7 +119,7 @@ pub(super) fn render_ticket_card(ticket: &SupportTicket) -> String {
         </div>\
         <div class=\"ticket-card-footer\">\
         <button class=\"btn-sm\" hx-get=\"/api/ui/tickets/{id}\" hx-target=\"{hash}ticket-detail\">View</button>\
-        <button class=\"btn-sm btn-success\" hx-put=\"/api/tickets/{id}/resolve\" hx-swap=\"none\">Resolve</button>\
+        <button type=\"button\" class=\"btn-sm btn-success\" data-resolution-action=\"resolve\" data-resolution-case=\"{id}\" data-i18n=\"tickets-resolution-resolve\"></button>\
         </div>\
         </div>",
         id = ticket.id,

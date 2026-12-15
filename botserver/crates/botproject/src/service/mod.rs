@@ -34,3 +34,4 @@ pub struct ProjectService {
 mod with_pool;
 mod add_dependency;
 mod project_service;
+mod labor;

@@ -154,25 +154,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.resolveTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/resolve", { method: "PUT" }).then(function() {
-            htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
-            refreshTicketsList();
-        })
-          .catch(function (fetchError) {
-            window.gbLogError ? gbLogError(fetchError, "resolveTicket")
-                                : console.error("resolveTicket", fetchError);
-          });
+        window.GBTicketResolution.open(ticketId, "resolve");
     };
 
     window.closeTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/close", { method: "PUT" }).then(function() {
-            htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
-            refreshTicketsList();
-        })
-          .catch(function (fetchError) {
-            window.gbLogError ? gbLogError(fetchError, "closeTicket")
-                                : console.error("closeTicket", fetchError);
-          });
+        window.GBTicketResolution.open(ticketId, "close");
     };
 
     window.reopenTicket = function (ticketId) {
