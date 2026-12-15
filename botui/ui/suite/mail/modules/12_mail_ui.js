@@ -85,12 +85,30 @@
     });
   }
 
+  /* #3814 — the off-canvas drawer is only a visual translation: while closed
+   * the <aside> must also leave the tab order and the accessibility tree, so
+   * a hidden folder can never receive focus. `inert` blocks Tab and
+   * programmatic focus alike; aria-hidden mirrors the state for assistive
+   * technology. On wide screens the rail stays visible and focusable. */
+  function setDrawerInert(inert) {
+    var sidebar = document.getElementById("mail-sidebar");
+    if (!sidebar) return;
+    if (inert) {
+      sidebar.setAttribute("inert", "");
+      sidebar.setAttribute("aria-hidden", "true");
+      return;
+    }
+    sidebar.removeAttribute("inert");
+    sidebar.removeAttribute("aria-hidden");
+  }
+
   function applyRail(collapsed) {
     var root = layout();
     if (!root) return;
     var phone = mobile();
     root.classList.toggle("is-rail-collapsed", phone ? false : !!collapsed);
     root.classList.toggle("is-rail-open", phone ? !collapsed : false);
+    setDrawerInert(phone && !!collapsed);
     markRailExpanded(!collapsed);
   }
 
@@ -250,12 +268,31 @@
     var root = layout();
     if (!root) return;
     if (mobile()) {
-      markRailExpanded(root.classList.toggle("is-rail-open"));
+      var open = root.classList.toggle("is-rail-open");
+      setDrawerInert(!open);
+      markRailExpanded(open);
+      if (!open) {
+        /* The pressed control is inside the drawer that just became inert;
+         * move focus to the visible toolbar toggle instead of losing it. */
+        var visibleToggle = document.getElementById("mail-drawer-toggle");
+        if (visibleToggle) visibleToggle.focus();
+      }
       return;
     }
     var next = !root.classList.contains("is-rail-collapsed");
     writePrefs({ rail: !next });
     applyRail(next);
+  }
+
+  var breakpointBound = false;
+  function bindBreakpoint() {
+    if (!window.matchMedia) return;
+    var query = window.matchMedia("(max-width: 720px)");
+    if (!query || typeof query.addEventListener !== "function") return;
+    query.addEventListener("change", function () {
+      var prefs = readPrefs();
+      applyRail(mobile() ? true : prefs.rail === false);
+    });
   }
 
   function bind() {
@@ -305,6 +342,10 @@
       handle.addEventListener("pointerup", savePaneSize);
       handle.addEventListener("keyup", savePaneSize);
       bindWideResize(handle);
+    }
+    if (!breakpointBound) {
+      breakpointBound = true;
+      bindBreakpoint();
     }
   }
 

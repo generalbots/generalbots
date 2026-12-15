@@ -93,6 +93,19 @@ function drawerWidth(viewport) {
   return Math.min(viewport * 0.84, 320);
 }
 
+const FOCUSABLE = "button, a[href], input, select, textarea, [tabindex]";
+
+/* A control is non-focusable when it or an ancestor is inert, exactly as a
+ * browser resolves focusability for Tab and for element.focus(). */
+function insideInert(node) {
+  let current = node;
+  while (current && current.nodeType === 1) {
+    if (current.hasAttribute("inert")) return true;
+    current = current.parentNode;
+  }
+  return false;
+}
+
 (async function main() {
   /* ── stylesheet contract ──────────────────────────────────────────── */
   check(/mail\/09_mail_rail\.css\?v=\d+/.test(MANIFEST), "the rail stylesheet is imported by the manifest");
@@ -193,6 +206,27 @@ function drawerWidth(viewport) {
       width + "px: the in-rail toggle agrees with the visible one");
     check(phoneDoc.getElementById("mail-sidebar") === phoneSidebar,
       width + "px: the drawer element is stable");
+    check(!phoneSidebar.contains(phoneToggle),
+      width + "px: the 44px toggle sits outside the drawer while it is closed");
+
+    /* Closed drawer: no descendant may stay in the tab order or accept
+     * programmatic focus. */
+    const drawerControls = phoneSidebar.querySelectorAll(FOCUSABLE);
+    check(drawerControls.length > 0,
+      width + "px: the drawer still ships its folder controls");
+    check(phoneSidebar.hasAttribute("inert"),
+      width + "px: the closed drawer is inert");
+    check(phoneSidebar.getAttribute("aria-hidden") === "true",
+      width + "px: the closed drawer is hidden from assistive technology");
+    check(drawerControls.filter((node) => !insideInert(node)).length === 0,
+      width + "px: every closed-drawer control is non-focusable");
+    railToggle.focus();
+    check(phoneDoc.activeElement !== railToggle &&
+      !phoneSidebar.contains(phoneDoc.activeElement),
+      width + "px: a hidden rail toggle cannot take programmatic focus");
+    drawerControls[0].focus();
+    check(!phoneSidebar.contains(phoneDoc.activeElement),
+      width + "px: no hidden drawer control can receive focus");
 
     phoneToggle.click();
     check(phoneRoot.classList.contains("is-rail-open"),
@@ -202,12 +236,32 @@ function drawerWidth(viewport) {
       width + "px: both toggles report the open state");
     check(!phoneRoot.classList.contains("is-rail-collapsed"),
       width + "px: opening never collapses the rail on a phone");
+    check(!phoneSidebar.hasAttribute("inert"),
+      width + "px: opening removes inert from the drawer");
+    check(phoneSidebar.getAttribute("aria-hidden") === null,
+      width + "px: opening restores the drawer to assistive technology");
+    check(drawerControls.filter((node) => !insideInert(node)).length === drawerControls.length,
+      width + "px: opening restores every drawer control to the tab order");
+    check(!phoneSidebar.contains(phoneToggle),
+      width + "px: the 44px toggle stays outside the open drawer");
+    railToggle.focus();
+    check(phoneDoc.activeElement === railToggle,
+      width + "px: the open drawer accepts focus again");
 
     railToggle.click();
     check(!phoneRoot.classList.contains("is-rail-open"),
       width + "px: the in-rail toggle still closes the drawer");
     check(phoneToggle.getAttribute("aria-expanded") === "false",
       width + "px: closing restores the collapsed state on both toggles");
+    check(phoneSidebar.hasAttribute("inert"),
+      width + "px: closing makes the drawer inert again");
+    check(phoneSidebar.getAttribute("aria-hidden") === "true",
+      width + "px: closing hides the drawer from assistive technology again");
+    check(phoneSidebar.querySelectorAll(FOCUSABLE)
+      .filter((node) => !insideInert(node)).length === 0,
+      width + "px: closing removes every drawer control from the tab order");
+    check(phoneDoc.activeElement === phoneToggle,
+      width + "px: focus returns to the visible toggle after closing");
   }
 
   /* ── wide frames keep the original in-rail behaviour ──────────────── */
@@ -216,13 +270,22 @@ function drawerWidth(viewport) {
   wide.sandbox.window.GBMailUI.bind();
   const wideRoot = wide.doc.querySelector(".mail-layout");
   const wideToggle = wide.doc.getElementById("mail-drawer-toggle");
+  const wideSidebar = wide.doc.getElementById("mail-sidebar");
+  const wideRailToggle = wide.doc.getElementById("mail-rail-toggle");
   check(!wideRoot.classList.contains("is-rail-collapsed"), "wide: the rail starts expanded");
   check(wideToggle.getAttribute("aria-expanded") === "true",
     "wide: the hidden toolbar toggle still mirrors the rail state");
+  check(!wideSidebar.hasAttribute("inert"),
+    "wide: the visible rail is never inert");
   wideToggle.click();
   check(wideRoot.classList.contains("is-rail-collapsed"), "wide: the toolbar toggle collapses the rail");
   check(wideRoot.classList.contains("is-rail-open") === false,
     "wide: collapsing does not mark the rail as an off-canvas drawer");
+  check(!wideSidebar.hasAttribute("inert"),
+    "wide: a collapsed rail stays focusable");
+  wideRailToggle.focus();
+  check(wide.doc.activeElement === wideRailToggle,
+    "wide: the in-rail toggle keeps focus while the rail is collapsed");
   wideToggle.click();
   check(!wideRoot.classList.contains("is-rail-collapsed"), "wide: a second press expands the rail again");
 

@@ -441,7 +441,17 @@ class MiniNode {
     this.dispatchEvent({ type: "click", target: this, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this._stopped = true; } });
   }
 
+  isInert() {
+    let current = this;
+    while (current && current.nodeType === 1) {
+      if (current.hasAttribute("inert")) return true;
+      current = current.parentNode;
+    }
+    return false;
+  }
   focus() {
+    /* Browsers refuse focus inside an inert subtree, including focus(). */
+    if (this.isInert()) return;
     if (this.ownerDocument) this.ownerDocument.activeElement = this;
     this.dispatchEvent({ type: "focus", target: this, preventDefault() {}, stopPropagation() {} });
   }
