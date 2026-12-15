@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = Хронология
+hr-timeline-title = Хронология сотрудника
+hr-timeline-view = Режим хронологии
+hr-timeline-view-employee = Сотрудник
+hr-timeline-view-manager = Руководитель
+hr-timeline-employee-label = Сотрудник
+hr-timeline-dept-label = Отдел
+hr-timeline-owner-filter = Ответственный
+hr-timeline-all = Все
+hr-timeline-private-note = Личные заметки проверяющего и история найма не входят в эту хронологию.
+hr-timeline-empty = Ни одно обязательство не соответствует этим фильтрам.
+hr-timeline-unavailable = Источник хронологии недоступен; ничего не показано как выполненное.
+hr-timeline-derived = Этапы предложены по дате начала каждого сотрудника; связанные записи недоступны.
+hr-timeline-announce = Показано обязательств: {count}.
+hr-timeline-overdue = Просрочено
+hr-timeline-due-soon = Скоро срок
+hr-timeline-unassigned = Без ответственного
+hr-timeline-upcoming = Предстоящее
+hr-timeline-completed = Выполнено
+hr-timeline-waiting = Ожидает зависимости
+hr-timeline-source-unavailable = Связанный источник недоступен — выполнение не подтверждено
+hr-timeline-due = Срок
+hr-timeline-dependency = Зависит от {label}
+hr-timeline-completed-by = Выполнил(а) {name}
+hr-timeline-previous-owner = Ранее {name}
+hr-timeline-evidence = Подтверждение: {label}
+hr-timeline-evidence-missing = Подтверждение не приложено
+hr-timeline-next-checkin = Следующая встреча: {label} — {date} ({owner})
+hr-timeline-next-none = Встреча не согласована.
+hr-timeline-proposed = Предложено: {date}
+hr-timeline-milestone-first-week = Встреча первой недели
+hr-timeline-milestone-thirty-day = Встреча через 30 дней
+hr-timeline-milestone-ninety-day = Оценка через 90 дней
+hr-timeline-milestone-review = Первая оценка

@@ -36,6 +36,7 @@ const addCourse = (...args) => app.addCourse(...args);
 const viewJob = (...args) => app.viewJob(...args);
 const loadAttendance = (...args) => app.loadAttendance(...args);
 const loadPerformance = (...args) => app.loadPerformance(...args);
+const loadTimeline = (...args) => app.loadTimeline(...args);
 
 function bootHr() {
 initTabs();
@@ -76,6 +77,11 @@ currentTab = tabName;
 loadTab(tabName);
 });
 });
+// #3658 — the frame's compact select and the rail share this one activation.
+window.openHrTab = function (name) {
+const target = moduleRoot.querySelector('.tab[data-tab="' + name + '"]');
+if (target) target.click();
+};
 }
 
 function initEvents() {
@@ -247,6 +253,7 @@ case 'payroll': await loadPayroll(); break;
 case 'benefits': await loadBenefits(); break;
 case 'training': await loadTraining(); break;
 case 'reports': await loadReports(); break;
+case 'timeline': await loadTimeline(); break;
 }
 } catch (e) {
 console.error('Failed to load ' + tab, e);
