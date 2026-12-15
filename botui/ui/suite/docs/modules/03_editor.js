@@ -195,11 +195,22 @@ function attachEditorHandlers(host) {
   article.addEventListener("input", function (e) {
     scheduleSave(article.dataset.docId, article.innerHTML);
     updatePageCount();
+    // #3855 — a whole-document replacement (translation) knows both its
+    // pre-image and its result, so it must travel as one complete replace
+    // transaction. Consume that intent before the caret/length fallback can
+    // turn it into a partial insertion or a no-op.
+    var replacement = article.__docsPendingReplace || null;
+    article.__docsPendingReplace = null;
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-      var edit = docsCollabEditPayload(article, pendingEdit, lastTextLength);
-      if (edit) {
-        window.GBCollab.debouncedTypingStart(edit.position);
-        window.GBCollab.sendEdit({ position: edit.position, content: edit.content, length: edit.content.length, removeLength: edit.removeLength });
+      if (replacement) {
+        window.GBCollab.debouncedTypingStart(replacement.position);
+        window.GBCollab.sendEdit({ position: replacement.position, content: replacement.content, length: replacement.content.length, removeLength: replacement.removeLength });
+      } else {
+        var edit = docsCollabEditPayload(article, pendingEdit, lastTextLength);
+        if (edit) {
+          window.GBCollab.debouncedTypingStart(edit.position);
+          window.GBCollab.sendEdit({ position: edit.position, content: edit.content, length: edit.content.length, removeLength: edit.removeLength });
+        }
       }
     }
     lastTextLength = getPlainTextLength(article);

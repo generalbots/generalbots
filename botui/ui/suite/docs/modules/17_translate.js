@@ -15,117 +15,510 @@ function activeDocIdTranslate() {
   return (article && article.dataset && article.dataset.docId) || "current";
 }
 
-async function translateDocument(lang) {
-  lang = lang || "English";
-  var article = getActiveArticle();
-  if (!article) return false;
-  var docId = activeDocIdTranslate();
-  var original = article.innerHTML;
+function docsTranslateT(key, fallback) {
+  return window.gbT ? window.gbT(key, fallback) : fallback;
+}
 
+function docsTranslateEscape(value) {
+  if (typeof docsEscapeHtml === "function") return docsEscapeHtml(value);
+  return String(value === null || value === undefined ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function docsTranslatePlain(html) {
+  if (document.createElement) {
+    try {
+      var holder = document.createElement("div");
+      holder.innerHTML = sanitizeTranslatedHtml(html);
+      return holder.textContent || "";
+    } catch (e) {
+      window.gbLogError ? gbLogError(e, "docsTranslatePlain") : console.error("docsTranslatePlain", e);
+    }
+  }
+  return String(html === null || html === undefined ? "" : html)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function docsTranslateStatus(message, isError) {
+  var status = document.getElementById("translate-status");
+  if (status) status.textContent = message;
+  if (typeof setSaveStatus === "function") setSaveStatus(message, !!isError);
+}
+
+// #3855 — a translation replaces the whole document between a known pre-image
+// and a known result, so it is one complete replace transaction. The editor's
+// input handler normally emits it; this fallback keeps the transaction intact
+// when that handler is not bound (for example a standalone translation host).
+function emitCompleteDocsReplace(replacement) {
+  var collab = window.GBCollab;
+  if (!collab || typeof collab.sendEdit !== "function") return false;
+  if (typeof collab.isConnected === "function" && !collab.isConnected()) return false;
+  try {
+    if (typeof collab.debouncedTypingStart === "function") collab.debouncedTypingStart(replacement.position);
+    collab.sendEdit({
+      position: replacement.position,
+      content: replacement.content,
+      length: replacement.content.length,
+      removeLength: replacement.removeLength
+    });
+    return true;
+  } catch (e) {
+    window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e);
+    return false;
+  }
+}
+
+// #3850 — one request owns the editor instance, document, revision and
+// selection it started from. A cancel, a newer request, a document swap or a
+// user edit makes the result stale: it may never mutate the article, emit a
+// collaboration event or autosave translated content.
+var DOCS_TRANSLATE_SEQ = 0;
+var docsTranslateCurrent = null;
+
+function docsTranslateSnapshot(article) {
+  var selection = null;
+  if (typeof getSelectionCharacterOffsets === "function") {
+    try {
+      selection = getSelectionCharacterOffsets(article);
+    } catch (e) {
+      window.gbLogError ? gbLogError(e, "docsTranslateSnapshot") : console.error("docsTranslateSnapshot", e);
+      selection = null;
+    }
+  }
+  return {
+    article: article,
+    docId: (article.dataset && article.dataset.docId) || activeDocIdTranslate(),
+    html: article.innerHTML,
+    revision: typeof article.__gbEditorRevision === "number" ? article.__gbEditorRevision : null,
+    selection: selection
+  };
+}
+
+function docsTranslateDiscard(op) {
+  if (!op || op.applied) return false;
+  if (!op.cancelled) {
+    op.cancelled = true;
+    if (op.controller && typeof op.controller.abort === "function") {
+      try { op.controller.abort(); } catch (e) {
+        window.gbLogError ? gbLogError(e, "docsTranslateDiscard") : console.error("docsTranslateDiscard", e);
+      }
+    }
+  }
+  op.proposal = null;
+  return true;
+}
+
+function docsTranslateBegin(lang, modal) {
+  var article = getActiveArticle();
+  if (!article) return null;
+  if (docsTranslateCurrent) docsTranslateDiscard(docsTranslateCurrent);
+  var snapshot = docsTranslateSnapshot(article);
+  DOCS_TRANSLATE_SEQ += 1;
+  var op = {
+    id: DOCS_TRANSLATE_SEQ,
+    lang: lang || "English",
+    modal: !!modal,
+    article: snapshot.article,
+    docId: snapshot.docId,
+    html: snapshot.html,
+    revision: snapshot.revision,
+    selection: snapshot.selection,
+    controller: typeof AbortController === "function" ? new AbortController() : null,
+    cancelled: false,
+    applied: false,
+    proposal: null
+  };
+  docsTranslateCurrent = op;
+  return op;
+}
+
+function docsTranslateIsCurrent(op) {
+  return !!op && docsTranslateCurrent === op && !op.cancelled && !op.applied;
+}
+
+function docsTranslateIsFresh(op) {
+  if (!docsTranslateIsCurrent(op)) return false;
+  var article = getActiveArticle();
+  if (!article || article !== op.article) return false;
+  if (typeof article.isConnected === "boolean" && !article.isConnected) return false;
+  if (activeDocIdTranslate() !== op.docId) return false;
+  if (article.innerHTML !== op.html) return false;
+  if (op.revision !== null && typeof article.__gbEditorRevision === "number" &&
+      article.__gbEditorRevision !== op.revision) return false;
+  return true;
+}
+
+function docsTranslateRestoreSelection(op) {
+  if (!op.selection || typeof op.selection.end !== "number") return;
+  if (typeof setCaretPosition !== "function" || !op.article) return;
+  var length = (op.article.textContent || "").length;
+  try { setCaretPosition(op.article, Math.max(0, Math.min(op.selection.end, length))); } catch (e) {
+    window.gbLogError ? gbLogError(e, "docsTranslateRestoreSelection") : console.error("docsTranslateRestoreSelection", e);
+  }
+}
+
+function docsTranslateRenderedHtml(translated) {
+  if (/<[a-z][\s\S]*>/i.test(translated)) return sanitizeTranslatedHtml(translated);
+  if (typeof docsRenderBlocks === "function") return sanitizeTranslatedHtml(docsRenderBlocks(translated));
+  return sanitizeTranslatedHtml(translated);
+}
+
+async function docsTranslateRequest(op) {
   try {
     await fetch("/api/docs/autosave", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ id: docId, content: original })
+      body: JSON.stringify({ id: op.docId, content: op.html })
     });
-  } catch (e) { window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e); }
+  } catch (e) {
+    window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e);
+  }
+  if (!docsTranslateIsCurrent(op)) return { ok: false, cancelled: true };
 
-  var translated = "";
   try {
-    var res = await fetch("/api/docs/ai/translate", {
+    var init = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({
-        document_id: docId,
+        document_id: op.docId,
         action: "translate",
-        prompt: lang,
-        selected_text: original,
-        translate_lang: lang
+        prompt: op.lang,
+        selected_text: op.html,
+        translate_lang: op.lang
       })
-    });
+    };
+    if (op.controller) init.signal = op.controller.signal;
+    var res = await fetch("/api/docs/ai/translate", init);
     if (!res.ok) throw new Error("http " + res.status);
-    var j = await res.json();
-    if (j && (j.result === "unavailable" || j.error)) throw new Error(j.error || "translation unavailable");
-    translated = (j && j.result === "success" && (j.content || j.response || j.text)) || "";
-    if (!translated) translated = (j && (j.content || j.response || j.text)) || "";
+    var payload = await res.json();
+    if (payload && (payload.result === "unavailable" || payload.error)) {
+      throw new Error(payload.error || "translation unavailable");
+    }
+    var translated = (payload && payload.result === "success" &&
+      (payload.content || payload.response || payload.text)) || "";
+    if (!translated) translated = (payload && (payload.content || payload.response || payload.text)) || "";
+    if (!translated) throw new Error("translation unavailable");
+    return { ok: true, html: docsTranslateRenderedHtml(translated) };
   } catch (e) {
-    translated = "";
+    if (!op.cancelled) {
+      window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e);
+    }
+    return { ok: false, cancelled: !!op.cancelled, error: e && e.message ? e.message : "translation unavailable" };
   }
+}
 
-  if (!translated) {
-    if (typeof setSaveStatus === "function") setSaveStatus("Translation unavailable", true);
-    return false;
+function docsTranslateApplyPendingReplace(article) {
+  try {
+    article.dispatchEvent(new Event("input", { bubbles: true }));
+  } catch (e) {
+    window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e);
   }
+  if (article.__docsPendingReplace) {
+    var replacement = article.__docsPendingReplace;
+    article.__docsPendingReplace = null;
+    emitCompleteDocsReplace(replacement);
+  }
+}
 
-  if (/<[a-z][\s\S]*>/i.test(translated)) {
-    article.innerHTML = sanitizeTranslatedHtml(translated);
-  } else if (typeof docsRenderBlocks === "function") {
-    article.innerHTML = sanitizeTranslatedHtml(docsRenderBlocks(translated));
-  } else {
-    article.innerHTML = sanitizeTranslatedHtml(translated);
-  }
-  article.dispatchEvent(new Event("input", { bubbles: true }));
+async function docsTranslateCommit(op) {
+  if (!docsTranslateIsFresh(op) || !op.proposal) return false;
+  op.applied = true;
+  var article = op.article;
+  var previousText = article.textContent || "";
+  article.innerHTML = op.proposal.html;
+  // #3855 — the whole document was replaced between two known texts. Queue the
+  // exact replacement so the editor's input handler emits one complete
+  // replace event instead of inferring a partial insertion/deletion from the
+  // caret and the length delta.
+  article.__docsPendingReplace = {
+    position: 0,
+    content: article.textContent || "",
+    removeLength: previousText.length
+  };
+  docsTranslateApplyPendingReplace(article);
+  docsTranslateRestoreSelection(op);
   if (typeof updatePageCount === "function") updatePageCount();
-
+  if (typeof setSaveStatus === "function") setSaveStatus("Translated to " + op.lang, false);
   try {
     await fetch("/api/docs/autosave", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ id: docId, content: article.innerHTML })
+      body: JSON.stringify({ id: op.docId, content: article.innerHTML })
     });
-  } catch (e) { window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e); }
-
-  if (typeof setSaveStatus === "function") setSaveStatus("Translated to " + lang, false);
+  } catch (e) {
+    window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e);
+  }
   if (window.GBCollabVersions && typeof window.GBCollabVersions.snapshot === "function") {
-    try { window.GBCollabVersions.snapshot({ resourceType: "docs", resourceId: String(docId), content: article.innerHTML }); } catch (e) { window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e); }
+    try {
+      window.GBCollabVersions.snapshot({
+        resourceType: "docs",
+        resourceId: String(op.docId),
+        content: article.innerHTML
+      });
+    } catch (e) {
+      window.gbLogError ? gbLogError(e, "translateDocument") : console.error("translateDocument", e);
+    }
   }
   return true;
 }
 
-function openTranslateModal() {
-  var host = document.getElementById("docs-modal-container");
-  if (!host) return;
-  host.innerHTML = [
-    '<div class="docs-modal" id="translate-modal" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
-    '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:360px;max-width:92vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:12px;">',
-    '<h3 style="margin:0;font-size: var(--id-text-base);">' + (window.gbT ? window.gbT("docs-translate-title", "Translate document") : "Translate document") + '</h3>',
-    '<label style="font-size: var(--id-text-xs);color:var(--id-muted);">' + (window.gbT ? window.gbT("docs-translate-target-language", "Target language") : "Target language"),
-    '<select id="translate-lang" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;">',
-    '<option value="English">' + (window.gbT ? window.gbT("docs-lang-lang-en", "English") : "English") + '</option>',
-    '<option value="Portuguese">' + (window.gbT ? window.gbT("docs-lang-lang-pt", "Portuguese") : "Portuguese") + '</option>',
-    '<option value="Spanish">' + (window.gbT ? window.gbT("docs-lang-lang-es", "Spanish") : "Spanish") + '</option>',
-    '<option value="French">' + (window.gbT ? window.gbT("docs-lang-lang-fr", "French") : "French") + '</option>',
-    '<option value="German">' + (window.gbT ? window.gbT("docs-lang-lang-de", "German") : "German") + '</option>',
-    '<option value="Italian">' + (window.gbT ? window.gbT("docs-lang-lang-it", "Italian") : "Italian") + '</option>',
-    '</select></label>',
-    '<div style="display:flex;gap:8px;justify-content:flex-end;">',
-    '<button type="button" onclick="closeTranslateModal()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' + (window.gbT ? window.gbT("action-cancel", "Cancel") : "Cancel") + '</button>',
-    '<button type="button" id="translate-apply" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' + (window.gbT ? window.gbT("docs-translate-action", "Translate") : "Translate") + '</button>',
-    '</div></div></div>'
-  ].join("");
-
-  var btn = document.getElementById("translate-apply");
-  if (btn) {
-    btn.onclick = async function () {
-      var sel = document.getElementById("translate-lang");
-      var lang = sel ? sel.value : "English";
-      btn.disabled = true;
-      btn.textContent = (typeof window.gbT === "function" ? window.gbT("docs-translating", "Translating...") : "Translating...");
-      await translateDocument(lang);
-      closeTranslateModal();
-    };
+async function translateDocument(lang) {
+  var op = docsTranslateBegin(lang || "English", false);
+  if (!op) return false;
+  var result = await docsTranslateRequest(op);
+  if (!result || !result.ok) {
+    if (docsTranslateCurrent === op) docsTranslateCurrent = null;
+    if (!result || !result.cancelled) {
+      if (typeof setSaveStatus === "function") setSaveStatus("Translation unavailable", true);
+    }
+    return false;
   }
+  if (!docsTranslateIsCurrent(op)) return false;
+  if (!docsTranslateIsFresh(op)) {
+    if (docsTranslateCurrent === op) docsTranslateCurrent = null;
+    docsTranslateStatus(docsTranslateT("docs-translate-stale", "The document changed. Generate a new translation."), true);
+    return false;
+  }
+  op.proposal = { html: result.html };
+  var applied = await docsTranslateCommit(op);
+  if (docsTranslateCurrent === op) docsTranslateCurrent = null;
+  return applied;
+}
+
+function docsTranslateModalHost() {
+  return document.getElementById("docs-modal-container");
+}
+
+function docsTranslateShell(title, body, buttons, status, op) {
+  var statusHtml = status
+    ? '<p id="translate-status" role="status" aria-live="polite" style="margin:0;font-size:var(--id-text-xs);color:var(--id-muted);">' +
+      docsTranslateEscape(status) + "</p>"
+    : '<p id="translate-status" role="status" aria-live="polite" style="margin:0;font-size:var(--id-text-xs);color:var(--id-muted);"></p>';
+  return [
+    '<div class="docs-modal" id="translate-modal" data-translate-op="' + op.id +
+      '" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
+    '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:420px;max-width:92vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:12px;">',
+    '<h3 style="margin:0;font-size: var(--id-text-base);">' + docsTranslateEscape(title) + "</h3>",
+    body,
+    '<div style="display:flex;gap:8px;justify-content:flex-end;">' + buttons + "</div>",
+    statusHtml,
+    "</div></div>"
+  ].join("");
+}
+
+function docsTranslateLanguageOptions(selected) {
+  var languages = [
+    ["English", "docs-lang-lang-en", "English"],
+    ["Portuguese", "docs-lang-lang-pt", "Portuguese"],
+    ["Spanish", "docs-lang-lang-es", "Spanish"],
+    ["French", "docs-lang-lang-fr", "French"],
+    ["German", "docs-lang-lang-de", "German"],
+    ["Italian", "docs-lang-lang-it", "Italian"]
+  ];
+  return languages.map(function (row) {
+    return '<option value="' + row[0] + '"' + (selected === row[0] ? " selected" : "") + ">" +
+      docsTranslateEscape(docsTranslateT(row[1], row[2])) + "</option>";
+  }).join("");
+}
+
+function docsTranslateFormBody(selected) {
+  return [
+    '<label style="font-size: var(--id-text-xs);color:var(--id-muted);">',
+    docsTranslateEscape(docsTranslateT("docs-translate-target-language", "Target language")),
+    '<select id="translate-lang" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;">',
+    docsTranslateLanguageOptions(selected),
+    "</select></label>"
+  ].join("");
+}
+
+function docsTranslateCancelButton() {
+  return '<button type="button" id="translate-cancel" onclick="closeTranslateModal()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' +
+    docsTranslateEscape(docsTranslateT("action-cancel", "Cancel")) + "</button>";
+}
+
+function docsTranslateStartButton(label) {
+  return '<button type="button" id="translate-start" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
+    docsTranslateEscape(label || docsTranslateT("docs-translate-action", "Translate")) + "</button>";
+}
+
+function docsTranslateWireStart(op) {
+  var button = document.getElementById("translate-start");
+  if (!button) return;
+  button.onclick = async function () {
+    var select = document.getElementById("translate-lang");
+    var lang = select && select.value ? select.value : op.lang;
+    button.disabled = true;
+    button.textContent = docsTranslateT("docs-translating", "Translating...");
+    await translateStart(lang);
+  };
+}
+
+function docsTranslateRenderForm(op, message, isError) {
+  var host = docsTranslateModalHost();
+  if (!host) return;
+  host.innerHTML = docsTranslateShell(
+    docsTranslateT("docs-translate-title", "Translate document"),
+    docsTranslateFormBody(op.lang),
+    docsTranslateCancelButton() + docsTranslateStartButton(),
+    message,
+    op
+  );
+  if (message) docsTranslateStatus(message, isError);
+  docsTranslateWireStart(op);
+}
+
+function docsTranslateRenderPending(op) {
+  var host = docsTranslateModalHost();
+  if (!host) return;
+  host.innerHTML = docsTranslateShell(
+    docsTranslateT("docs-translate-title", "Translate document"),
+    '<p style="margin:0;font-size:var(--id-text-sm);">' +
+      docsTranslateEscape(docsTranslateT("docs-translating", "Translating...")) + "</p>",
+    docsTranslateCancelButton() +
+      '<button type="button" id="translate-start" disabled style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:wait;font-weight:600;">' +
+      docsTranslateEscape(docsTranslateT("docs-translating", "Translating...")) + "</button>",
+    docsTranslateT("docs-translating", "Translating..."),
+    op
+  );
+  docsTranslateStatus(docsTranslateT("docs-translating", "Translating..."), false);
+}
+
+function docsTranslatePreview(label, id, html) {
+  return [
+    '<div class="docs-translate-preview-block" style="min-width:0;">',
+    '<div style="font-size:var(--id-text-xs);font-weight:600;color:var(--id-muted);">' +
+      docsTranslateEscape(label) + "</div>",
+    '<div id="' + id + '" style="margin-top:4px;max-height:140px;overflow:auto;white-space:pre-wrap;font-size:var(--id-text-xs);background:var(--id-paper);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:8px;">' +
+      docsTranslateEscape(docsTranslatePlain(html)) + "</div></div>"
+  ].join("");
+}
+
+function docsTranslateRenderReview(op) {
+  var host = docsTranslateModalHost();
+  if (!host) return;
+  host.innerHTML = docsTranslateShell(
+    docsTranslateT("docs-translate-review-title", "Review translation"),
+    '<div id="translate-review" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      docsTranslatePreview(docsTranslateT("docs-translate-original", "Original"), "translate-original", op.html) +
+      docsTranslatePreview(docsTranslateT("docs-translate-proposal", "Proposal"), "translate-proposal", op.proposal.html) +
+      "</div>",
+    '<button type="button" id="translate-discard" onclick="translateDiscard()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' +
+      docsTranslateEscape(docsTranslateT("docs-translate-discard", "Discard")) + "</button>" +
+      '<button type="button" id="translate-apply" onclick="translateApply()" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
+      docsTranslateEscape(docsTranslateT("docs-translate-apply", "Apply translation")) + "</button>",
+    docsTranslateT("docs-translate-ready", "Translation ready for review."),
+    op
+  );
+  docsTranslateStatus(docsTranslateT("docs-translate-ready", "Translation ready for review."), false);
+}
+
+function docsTranslateRenderStale(op) {
+  op.proposal = null;
+  docsTranslateRenderForm(
+    op,
+    docsTranslateT("docs-translate-stale", "The document changed. Generate a new translation."),
+    true
+  );
+}
+
+async function translateStart(lang) {
+  var op = docsTranslateBegin(lang || "English", true);
+  if (!op) return null;
+  docsTranslateRenderPending(op);
+  var result = await docsTranslateRequest(op);
+  if (!docsTranslateIsCurrent(op)) return null;
+  if (!result || !result.ok) {
+    docsTranslateRenderForm(op, "Translation unavailable", true);
+    return null;
+  }
+  if (!docsTranslateIsFresh(op)) {
+    docsTranslateRenderStale(op);
+    return null;
+  }
+  op.proposal = { html: result.html };
+  docsTranslateRenderReview(op);
+  return op.proposal;
+}
+
+async function translateApply() {
+  var op = docsTranslateCurrent;
+  if (!op || !op.proposal || op.applied) return false;
+  if (!docsTranslateIsFresh(op)) {
+    if (docsTranslateCurrent === op) docsTranslateRenderStale(op);
+    else docsTranslateStatus(docsTranslateT("docs-translate-stale", "The document changed. Generate a new translation."), true);
+    return false;
+  }
+  var applied = await docsTranslateCommit(op);
+  if (applied) {
+    if (docsTranslateCurrent === op) docsTranslateCurrent = null;
+    var host = docsTranslateModalHost();
+    if (host) host.innerHTML = "";
+  }
+  return applied;
+}
+
+function translateDiscard() {
+  return translateCancel();
+}
+
+function translateCancel() {
+  var op = docsTranslateCurrent;
+  var had = !!op;
+  if (op) docsTranslateDiscard(op);
+  docsTranslateCurrent = null;
+  var host = docsTranslateModalHost();
+  if (host) host.innerHTML = "";
+  if (had) {
+    docsTranslateStatus(docsTranslateT("docs-translate-cancelled", "Translation cancelled. Your text was kept."), false);
+  }
+  return had;
+}
+
+function openTranslateModal() {
+  var host = docsTranslateModalHost();
+  if (!host) return;
+  if (docsTranslateCurrent && docsTranslateCurrent.modal) docsTranslateDiscard(docsTranslateCurrent);
+  docsTranslateCurrent = null;
+  DOCS_TRANSLATE_SEQ += 1;
+  var op = {
+    id: DOCS_TRANSLATE_SEQ,
+    lang: "English",
+    modal: true,
+    proposal: null,
+    cancelled: false,
+    applied: false
+  };
+  docsTranslateCurrent = op;
+  docsTranslateRenderForm(op, "", false);
 }
 
 function closeTranslateModal() {
-  var host = document.getElementById("docs-modal-container");
+  var op = docsTranslateCurrent;
+  if (op && op.modal && !op.applied) {
+    translateCancel();
+    return;
+  }
+  var host = docsTranslateModalHost();
   if (host) host.innerHTML = "";
 }
 
 window.openTranslateModal = openTranslateModal;
 window.closeTranslateModal = closeTranslateModal;
+window.translateStart = translateStart;
+window.translateApply = translateApply;
+window.translateCancel = translateCancel;
+window.translateDiscard = translateDiscard;
 window.GBDocsTranslate = translateDocument;
+window.GBDocsTranslate.start = translateStart;
+window.GBDocsTranslate.cancel = translateCancel;
+window.GBDocsTranslate.apply = translateApply;
+window.GBDocsTranslate.discard = translateDiscard;
 window.translateDocument = translateDocument;
