@@ -287,12 +287,26 @@
   app.clearEntry = clearEntry;
 
   function bindToolbar(box) {
-    box.querySelectorAll(".gb-calc-tab").forEach(function (tab) {
+    var tabs = Array.from(box.querySelectorAll(".gb-calc-tab"));
+    tabs.forEach(function (tab, index) {
       tab.addEventListener("click", function () {
         app.state.tab = tab.getAttribute("data-tab");
         app.renderTabs();
         app.renderModeHint();
         if (app.state.tab === "convert") app.renderConverter();
+      });
+      tab.addEventListener("keydown", function (e) {
+        var next;
+        switch (e.key) {
+          case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+          case "ArrowRight": next = (index + 1) % tabs.length; break;
+          case "Home": next = 0; break;
+          case "End": next = tabs.length - 1; break;
+          default: return;
+        }
+        e.preventDefault();
+        tabs[next].click();
+        tabs[next].focus();
       });
     });
 
@@ -325,6 +339,9 @@
       histBtn.addEventListener("click", function () {
         app.state.historyOpen = !app.state.historyOpen;
         app.renderHistory();
+        if (app.state.historyOpen && app.state.tab === "scientific") {
+          box.querySelector("#gb-calc-history").scrollIntoView({ block: "nearest" });
+        }
       });
     }
 

@@ -36,23 +36,19 @@ window.GBCalc = window.GBCalc || {};
     [k("±", "±"), k("0"), k("."), k("=", "=", "equals")],
   ];
 
-  // #3679 — scientific mode replaces the standard pad, so it carries the
-  // complete number/entry row itself: 0, the decimal point, backspace and
-  // equals must never disappear when another function row is added.
+  // Keep the entry keys together in the compact Scientific keypad.
   app.SCI_KEYS = [
-    [k("sin(", "sin", "fn"), k("cos(", "cos", "fn"), k("tan(", "tan", "fn"), k("ln(", "ln", "fn"), k("log(", "log", "fn")],
-    [k("asin(", "sin⁻¹", "fn"), k("acos(", "cos⁻¹", "fn"), k("atan(", "tan⁻¹", "fn"), k("sqrt(", "√", "fn"), k("^2", "x²", "fn")],
     [k("C", "C", "warn"), k("⌫", "⌫", "warn"), k("%", "%", "op"), k("/", "÷", "op"), k("*", "×", "op")],
     [k("7"), k("8"), k("9"), k("-", "−", "op"), k("+", "+", "op")],
     [k("4"), k("5"), k("6"), k("±", "±"), k(".")],
     [k("1"), k("2"), k("3"), k("0"), k("=", "=", "equals")],
   ];
 
-  // #3679 — secondary functions live in an expandable bank so the entry row
-  // stays visible when the window is only tall enough for the core pad.
   app.SCI_MORE_KEYS = [
-    [k("e", "e", "fn"), k("abs(", "|x|", "fn"), k("exp(", "eˣ", "fn"), k("1/", "1/x", "fn"), k("!", "n!", "fn")],
-    [k("^", "xʸ", "op"), k("(", "(", "op"), k(")", ")", "op"), k("π", "π", "fn")],
+    [k("sin(", "sin", "fn"), k("cos(", "cos", "fn"), k("tan(", "tan", "fn"), k("(", "(", "op"), k(")", ")", "op")],
+    [k("asin(", "sin⁻¹", "fn"), k("acos(", "cos⁻¹", "fn"), k("atan(", "tan⁻¹", "fn"), k("ln(", "ln", "fn"), k("log(", "log", "fn")],
+    [k("sqrt(", "√", "fn"), k("^2", "x²", "fn"), k("^", "xʸ", "op"), k("π", "π", "fn"), k("!", "n!", "fn")],
+    [k("e", "e", "fn"), k("abs(", "|x|", "fn"), k("exp(", "eˣ", "fn"), k("1/", "1/x", "fn")],
   ];
 
   app.CONV_CATEGORIES = {
