@@ -378,5 +378,14 @@ test("44px touch targets are declared for the audience fields", function () {
     "checkbox row has no 44px min-height");
 });
 
+test("a panel redraw receives the dialog API, not the bare body element", function () {
+  const dialog = A.open.qa();
+  let seen = null;
+  A.redraw(dialog, function (api, state) { seen = { api: api, state: state }; });
+  check(seen && seen.api === dialog, "redraw passes the body element instead of the dialog API");
+  check(seen && seen.api && seen.api.body && seen.api.setStatus,
+    "the redraw target has no body/setStatus members");
+});
+
 console.log("\nTOTAL: " + (passed + failed) + " | PASS: " + passed + " | FAIL: " + failed);
 process.exitCode = failed > 0 ? 1 : 0;

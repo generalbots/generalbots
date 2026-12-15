@@ -29,7 +29,7 @@
 
   A.redraw = function (api, render) {
     api.body.textContent = "";
-    render(api.body, A.state);
+    render(api, A.state);
   };
 
   function menuButton(api, key, fallback, open) {
