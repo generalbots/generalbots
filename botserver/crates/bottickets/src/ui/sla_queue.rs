@@ -2,7 +2,7 @@ use super::*;
 use chrono::Duration;
 
 /// A case counts as at risk when its next deadline is within four hours.
-const AT_RISK_HOURS: i64 = 4;
+const AT_RISK_MINUTES: i64 = 240;
 
 /// #3515 — triage view of the open queue. A case is ordered by the first
 /// deadline it still has to meet: the first-response target while nobody has
@@ -107,7 +107,7 @@ fn queue_entry(
     // The deadline itself is due now. Only a strictly past target breaches.
     let state = if remaining < Duration::zero() {
         SlaState::Breached
-    } else if remaining <= Duration::hours(AT_RISK_HOURS) {
+    } else if remaining <= Duration::minutes(AT_RISK_MINUTES) {
         SlaState::AtRisk
     } else {
         SlaState::OnTrack
