@@ -27,7 +27,7 @@ function boot() {
     const sandbox = { document };
     sandbox.window = sandbox;
     const context = vm.createContext(sandbox);
-    for (const module of ["01_core", "02_queue_agents", "06_ownership_transfer"]) {
+    for (const module of ["01_core", "02_queue_agents", "06_ownership_transfer", "06a_reply_drafts"]) {
         const filename = path.join(__dirname, "../handoff/modules", module + ".js");
         vm.runInContext(fs.readFileSync(filename, "utf8"), context, { filename });
     }
@@ -40,9 +40,9 @@ function boot() {
     ];
     const pending = [];
     app.api = (url, options) => new Promise((resolve, reject) => {
-        pending.push({ url, method: options?.method || "GET", resolve, reject });
+        pending.push({ url, method: options?.method || "GET", body: options?.body, resolve, reject });
     });
-    return { app, panel, title, owner, thread, input, reply, resolve, status, pending };
+    return { app, panel, title, owner, thread, input, reply, resolve, status, pending, sandbox };
 }
 
 function response(label, role = 0) {
@@ -130,6 +130,35 @@ async function replyRefresh() {
     assert.match(thread.innerHTML, /Ben message/);
 }
 
+async function independentReplyDrafts() {
+    const { app, input, pending, sandbox } = boot();
+    app.state.queue[1].owned_by_me = true;
+    app.state.queue[1].user_name = app.state.queue[0].user_name;
+    const first = app.openConversation("a");
+    input.value = "First customer only";
+    const send = app.sendReply();
+    assert.match(pending[1].url, /queue\/a\/messages/);
+    assert.deepEqual(JSON.parse(pending[1].body), { text: "First customer only" });
+    const second = app.openConversation("b");
+    assert.equal(input.value, "");
+    input.value = "Second customer only";
+    const reopened = app.openConversation("a");
+    assert.equal(input.value, "First customer only");
+    input.value = "A newer draft";
+    pending[1].resolve(null);
+    await new Promise(resolve => setImmediate(resolve));
+    pending[4].resolve(response("Ana"));
+    await send;
+    assert.equal(input.value, "A newer draft");
+    const secondAgain = app.openConversation("b");
+    assert.equal(input.value, "Second customer only");
+    sandbox.__GB_SESSION__ = { user_id: "different-user" };
+    const newSession = app.openConversation("b");
+    assert.equal(input.value, "");
+    for (const index of [0, 2, 3, 5, 6]) pending[index].resolve(response("Done"));
+    await Promise.all([first, second, reopened, secondAgain, newSession]);
+}
+
 async function main() {
     await crossThread((request) => request.resolve(response("Ana")));
     await crossThread((request) => request.reject(new Error("Ana request failed")));
@@ -137,6 +166,7 @@ async function main() {
     await crossThread((request) => request.resolve({ messages: [] }));
     await reopenAndClose();
     await replyRefresh();
+    await independentReplyDrafts();
 }
 
 main().catch((error) => {

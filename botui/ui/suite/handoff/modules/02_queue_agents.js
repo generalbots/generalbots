@@ -256,28 +256,6 @@ Object.assign(app, {
         thread.scrollTop = thread.scrollHeight;
     },
 
-    async sendReply() {
-        const selection = this.state.conversationSelection;
-        const input = document.getElementById('conversation-reply');
-        if (!selection || !this._isCurrentConversation(selection) || !input) return;
-        const draft = input.value || '';
-        const text = draft.trim();
-        if (!text) return;
-        try {
-            await this.api('/api/handoff/queue/' + encodeURIComponent(selection.id) + '/messages', {
-                method: 'POST', body: JSON.stringify({ text: text })
-            });
-            if (!this._isCurrentConversation(selection)) return;
-            if (input.value === draft) input.value = '';
-            const status = document.getElementById('conversation-status');
-            if (status) status.textContent = t('handoff-reply-sent', 'Reply stored in the conversation');
-            await this._loadConversationThread(selection);
-        } catch (e) {
-            if (!this._isCurrentConversation(selection)) return;
-            this.showFeedback(t('handoff-reply-failed', 'Reply failed: {error}', { error: e.message }), 'error');
-        }
-    },
-
     _renderResolveForm() {
         const form = document.getElementById('conversation-resolve');
         const rating = document.getElementById('resolve-rating');
