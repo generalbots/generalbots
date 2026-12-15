@@ -11,29 +11,36 @@ function vibeScrubCredentialUrl() {
             });
         }
         removeTokenParam(url.searchParams);
-        if (url.hash.indexOf("?") !== -1) {
-            var parts = url.hash.split("?");
-            var hashQuery = new URLSearchParams(parts.slice(1).join("?"));
+        var hash = url.hash.slice(1);
+        var queryStart = hash.indexOf("?");
+        var isParameterHash = queryStart === -1 && /^[^=/?&]+=/.test(hash);
+        if (queryStart !== -1 || isParameterHash) {
+            var hashQuery = new URLSearchParams(hash.slice(queryStart + 1));
+            var original = hashQuery.toString();
             removeTokenParam(hashQuery);
-            url.hash = parts[0] + (hashQuery.toString() ? "?" + hashQuery.toString() : "");
+            var filtered = hashQuery.toString();
+            if (filtered !== original) {
+                var prefix = isParameterHash ? "" : hash.slice(0, queryStart);
+                url.hash = prefix + (filtered ? (isParameterHash ? "" : "?") + filtered : "");
+            }
         }
         if (changed && window.history && typeof window.history.replaceState === "function") {
             window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
         }
     } catch (error) {
-        if (window.gbLogError) window.gbLogError(error, "vibe.scrub-url");
+        // A failed URL rewrite must never turn the original URL into log data.
+        if (window.gbLog) window.gbLog.warn("Could not remove an obsolete Vibe URL parameter.");
     }
 }
 
 vibeScrubCredentialUrl();
 
 function vibeAuthFetch(path, options) {
-    var init = Object.assign({ credentials: "same-origin" }, options || {});
-    init.headers = Object.assign({}, init.headers || {});
-    if (window.GBSession && typeof window.GBSession.fetch === "function") {
-        return window.GBSession.fetch(path, init);
+    var session = window.GBSession;
+    if (!session || typeof session.fetchCookie !== "function") {
+        return Promise.reject(new Error("Vibe session transport is unavailable."));
     }
-    return window.fetch(path, init);
+    return session.fetchCookie(path, options);
 }
 
 function esc(text) {
