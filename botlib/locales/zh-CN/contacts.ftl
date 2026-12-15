@@ -463,3 +463,6 @@ people-ask-destination = 目标：Chat——关于已授权资料的助手帮助
 people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
 people-chat-profile-question = 此资料能告诉我此人的角色和组织信息吗？
 people-message-draft = 为 {name} 起草一条消息供我审阅。不要发送。
+
+people-shared-address = 共享电子邮件地址
+people-existing-contact = 已打开匹配的现有联系人。

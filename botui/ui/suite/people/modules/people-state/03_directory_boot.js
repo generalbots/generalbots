@@ -242,11 +242,15 @@
             el.innerHTML = items.map(function (p) {
                 var name = ((p.first_name || p.firstName || "") + " " + (p.last_name || p.lastName || "")).trim();
                 var id = p.id || p.contact_id || "";
-                var meta = [p.job_title || p.title || "", p.department || ""].filter(Boolean).join(" • ");
+                var meta = [p.job_title || p.title || "", p.department || "",
+                    p.sharedEmail ? p.phone || p.mobile : ""].filter(Boolean).join(" • ");
+                var shared = p.sharedEmail
+                    ? '<span class="shared-address-badge">' + escapeHtml(peopleT("people-shared-address", "Shared email address")) + '</span>'
+                    : "";
                 return '<div class="directory-item" role="option" tabindex="0" data-person-id="' +
                     escapeHtml(String(id)) + '">' +
                     '<div class="directory-name">' + escapeHtml(name) + "</div>" +
-                    '<div class="directory-meta">' + escapeHtml(meta) + "</div>" +
+                    '<div class="directory-meta">' + escapeHtml(meta) + "</div>" + shared +
                     '<button type="button" class="icon-btn small directory-chat" data-person-id="' +
                     escapeHtml(String(id)) + '" title="' + peopleT("people-chat", "Chat") + '">' + peopleT("people-chat", "Chat") + "</button>" +
                     "</div>";
@@ -265,8 +269,10 @@
                 // as the Contacts list (#3388).
                 var deduped = typeof scope.dedupeContacts === "function"
                     ? scope.dedupeContacts(people)
-                    : { items: people };
+                    : { items: people, index: new Map() };
+                state.secondaryDirectoryAll = people.filter(Boolean);
                 state.directory = deduped.items;
+                state.secondaryDuplicateIndex = deduped.index;
                 renderDirectory(deduped.items);
             } catch (e) {
                 el.innerHTML = '<div class="empty-state"><p>Unable to load directory</p></div>';

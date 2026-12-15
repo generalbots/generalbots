@@ -463,3 +463,6 @@ people-ask-destination = 대상: Chat — 승인된 프로필에 대한 도움�
 people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
 people-chat-profile-question = 이 프로필에서 그 사람의 역할과 조직에 대해 무엇을 알 수 있나요?
 people-message-draft = {name}에게 보낼 메시지를 검토용으로 작성하세요. 보내지 마세요.
+
+people-shared-address = 공유 이메일 주소
+people-existing-contact = 일치하는 기존 연락처를 열었습니다.

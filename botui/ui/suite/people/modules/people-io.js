@@ -85,20 +85,6 @@
             }
         }
 
-        // Stable identity for de-duplication: a normalized email first, then
-        // name + phone. A row without either key stays in review instead of
-        // being imported twice or vanishing silently.
-        function identityKeys(contact) {
-            const email = String(contact.email || "").trim().toLowerCase();
-            if (email) return ["email:" + email];
-            const name = [contact.firstName, contact.lastName]
-                .map((part) => String(part || "").trim().toLowerCase())
-                .filter(Boolean).join(" ");
-            const phone = String(contact.phone || contact.mobile || "")
-                .replace(/[^0-9+]/g, "");
-            return name && phone ? ["person:" + name + "|" + phone] : [];
-        }
-
         function renderImportReview(rows) {
             const host = document.getElementById("people-import-review");
             if (!host) return;
@@ -155,8 +141,9 @@
                 } catch (error) {
                     console.error("Directory preload for import de-duplication failed", error);
                 }
-                knownContacts.forEach((contact) => {
-                    identityKeys(contact).forEach((key) => known.add(key));
+                knownContacts.filter(Boolean).forEach((contact) => {
+                    const key = scope.contactIdentityKey(contact);
+                    if (key) known.add(key);
                 });
                 const review = [];
                 let imported = 0;
@@ -175,8 +162,8 @@
                         company: row["company"] || "",
                         title: row["title"] || row["job title"] || "",
                     };
-                    const keys = identityKeys(data);
-                    if (!keys.length) {
+                    const key = scope.contactIdentityKey(data);
+                    if (!key && !String(data.email).trim() && !/[0-9]/.test(data.phone)) {
                         review.push({
                             line: i + 1,
                             values: [data.firstName, data.lastName, data.email, data.phone, data.company]
@@ -184,17 +171,15 @@
                         });
                         continue;
                     }
-                    if (keys.some((key) => known.has(key))) {
+                    if (known.has(key)) {
                         duplicates++;
                         continue;
                     }
                     try {
-                        await apiFetch("", {
-                            method: "POST",
-                            body: JSON.stringify(toSnakeBody(data)),
-                        });
-                        keys.forEach((key) => known.add(key));
-                        imported++;
+                        const result = await scope.createDirectoryContact(toSnakeBody(data));
+                        if (result.status === 201) imported++;
+                        else duplicates++;
+                        if (key) known.add(key);
                     } catch (err) {
                         console.error("CSV import row failed", err);
                         review.push({

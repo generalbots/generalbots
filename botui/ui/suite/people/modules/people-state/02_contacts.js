@@ -15,18 +15,19 @@
             return window.gbT ? window.gbT(key, fallback, params) : fallback;
         }
 
+        let loadRevision = 0;
         async function loadContacts() {
+            const revision = ++loadRevision;
             const host = document.getElementById("contacts-list");
             if (host && window.gbStates) window.gbStates.skeleton(host, "list");
             try {
                 const params = scope.contactsQuery();
                 params.set("limit", "200");
                 const data = await apiFetch(`/api/people/directory?${params.toString()}`);
+                if (revision !== loadRevision) return;
                 const list = Array.isArray(data) ? data : data.items || data.contacts || [];
-                const normalized = list.map(normalizeContact);
-                // #3388 — one row per person: exact duplicates (same email, or
-                // same name + phone) are folded into the first record and
-                // surfaced as a merge candidate instead of appearing twice.
+                const normalized = list.map(normalizeContact).filter(Boolean);
+                // #4082 — a shared mailbox is not enough to group identities.
                 const deduped = typeof scope.dedupeContacts === "function"
                     ? scope.dedupeContacts(normalized)
                     : { items: normalized, index: new Map() };
@@ -35,8 +36,11 @@
                 state.contacts = deduped.items;
                 renderContacts(applyLetter(applyFilters(state.contacts)));
             } catch (error) {
+                if (revision !== loadRevision) return;
                 console.error("Failed to load contacts:", error);
                 state.contacts = [];
+                state.directoryAll = [];
+                state.duplicateIndex = new Map();
                 renderContactsError();
             }
         }
@@ -71,8 +75,8 @@
             const grouped = groupByLetter(contactsList);
             let html = "";
             for (const [letter, group] of Object.entries(grouped)) {
-                html += `<div class="contact-group" data-letter="${letter}">
-            <div class="group-header">${letter}</div>
+                html += `<div class="contact-group" data-letter="${escapeAttr(letter)}">
+            <div class="group-header">${escapeHtml(letter)}</div>
             <div class="group-contacts">`;
                 for (const contact of group) {
                     html += renderContactCard(contact);
@@ -97,6 +101,11 @@
                 ? `<span class="contact-kind-badge">${escapeHtml(kindLabel)}</span>`
                 : "";
             const subtitle = [contact.title, contact.company].filter(Boolean).join(" · ");
+            const sharedAddress = contact.sharedEmail
+                ? `<span class="shared-address-badge">${escapeHtml(peopleT("people-shared-address", "Shared email address"))}</span>`
+                : "";
+            const contactDetails = [contact.email, contact.sharedEmail || !contact.email ? contact.phone || contact.mobile : ""]
+                .filter(Boolean).join(" · ");
             const status = contact.status
                 ? `<span class="contact-status-mini">${escapeHtml(contact.status)}</span>`
                 : "";
@@ -104,14 +113,15 @@
             return `<div class="contact-card${state.lastContactId === contact.id ? " selected" : ""}" data-contact-id="${escapeAttr(contact.id)}">
         <button type="button" class="contact-open" data-open-contact="${escapeAttr(contact.id)}"
             aria-label="${escapeAttr(peopleT("people-open-profile", "Open profile") + ": " + name)}">
-            <span class="contact-avatar" style="background: ${getAvatarColor(name)}" aria-hidden="true">${initials}</span>
+            <span class="contact-avatar" style="background: ${getAvatarColor(name)}" aria-hidden="true">${escapeHtml(initials)}</span>
             <span class="contact-info">
                 <span class="contact-name">${escapeHtml(name)}</span>
-                <span class="contact-detail">${escapeHtml(contact.email || contact.phone || "")}</span>
+                <span class="contact-detail">${escapeHtml(contactDetails)}</span>
                 ${subtitle ? `<span class="contact-sub">${escapeHtml(subtitle)}</span>` : ""}
                 ${status}
                 ${kindBadge}
                 ${badge}
+                ${sharedAddress}
             </span>
         </button>
         <div class="contact-actions">

@@ -12,6 +12,10 @@ People is the contact management and directory module in General Bots Suite. Mai
 
 ---
 
+People keeps distinct contacts separate when they share an email address.
+The directory groups records for duplicate review only when the normalized
+name, email, and phone details agree. Import uses the same identity check.
+
 ## Features
 
 ### Contacts

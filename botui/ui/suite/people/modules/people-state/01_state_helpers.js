@@ -30,6 +30,7 @@
                 out[snakeToCamel(k)] = c[k];
             }
             if (out.jobTitle && !out.title) out.title = out.jobTitle;
+            if (out.id != null || out.contactId != null) out.id = String(out.id ?? out.contactId);
             return out;
         }
 
@@ -70,7 +71,7 @@
             return out;
         }
 
-        async function apiFetch(path, options = {}) {
+        async function apiFetch(path, options = {}, withStatus = false) {
             const url = path.startsWith("http") || path.startsWith("/api/") ? path : `${API_BASE}${path}`;
             const headerSet = () => authHeaders(Object.assign(
                 { "Content-Type": "application/json" },
@@ -90,10 +91,15 @@
                 throw new Error(`HTTP ${resp.status}: ${text || resp.statusText}`);
             }
             const ct = resp.headers.get("content-type") || "";
-            if (ct.includes("application/json")) {
-                return await resp.json();
-            }
-            return null;
+            const data = ct.includes("application/json") ? await resp.json() : null;
+            return withStatus ? { data, status: resp.status } : data;
+        }
+
+        function createDirectoryContact(payload) {
+            return apiFetch(API_BASE + "?dedupe=person", {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }, true);
         }
 
         async function openDeepLinkedContact(contactId) {
@@ -152,12 +158,14 @@
             });
         }
 
+        function contactLetter(contact) {
+            const name = String(contact.lastName || "").trim() || String(contact.firstName || "").trim();
+            return name ? name.charAt(0).toUpperCase() : "#";
+        }
+
         function applyLetter(list) {
             if (!state.activeLetter || state.activeLetter === "all") return list;
-            return (list || []).filter(function (c) {
-                var ch = (c.lastName || c.firstName || "#").charAt(0).toUpperCase();
-                return ch === state.activeLetter;
-            });
+            return (list || []).filter((contact) => contactLetter(contact) === state.activeLetter);
         }
 
         function escapeHtml(s) {
@@ -176,7 +184,7 @@
         function groupByLetter(contactsList) {
             const grouped = {};
             for (const contact of contactsList) {
-                const letter = (contact.lastName || contact.firstName || "#").charAt(0).toUpperCase();
+                const letter = contactLetter(contact);
                 if (!grouped[letter]) grouped[letter] = [];
                 grouped[letter].push(contact);
             }
@@ -187,8 +195,8 @@
         }
 
         function getInitials(firstName, lastName) {
-            const f = (firstName || "").charAt(0).toUpperCase();
-            const l = (lastName || "").charAt(0).toUpperCase();
+            const f = (firstName || "").trim().charAt(0).toUpperCase();
+            const l = (lastName || "").trim().charAt(0).toUpperCase();
             return f + l || "?";
         }
 
@@ -221,6 +229,7 @@
         window.__peopleScope = {
             state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
             toSnakeBody: toSnakeBody, normalizeContact: normalizeContact,
+            createDirectoryContact: createDirectoryContact,
             applyFilters: applyFilters, applyLetter: applyLetter,
             contactsQuery: contactsQuery,
             escapeHtml: escapeHtml, escapeAttr: escapeAttr,

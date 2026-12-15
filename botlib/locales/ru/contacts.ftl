@@ -463,3 +463,6 @@ people-ask-destination = Назначение: Чат — помощь по ав
 people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
 people-chat-profile-question = Что этот профиль говорит о роли и организации человека?
 people-message-draft = Подготовь сообщение для {name} на мою проверку. Не отправляй.
+
+people-shared-address = Общий адрес электронной почты
+people-existing-contact = Открыт существующий совпадающий контакт.

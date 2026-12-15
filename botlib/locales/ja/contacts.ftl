@@ -463,3 +463,6 @@ people-ask-destination = 宛先: Chat — 承認されたプロフィールに�
 people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
 people-chat-profile-question = このプロフィールから、その人の役割と組織について何が分かりますか？
 people-message-draft = {name} へのメッセージを確認用に作成してください。送信しないでください。
+
+people-shared-address = 共有メールアドレス
+people-existing-contact = 一致する既存の連絡先を開きました。

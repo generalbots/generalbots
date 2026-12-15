@@ -463,3 +463,6 @@ people-ask-destination = Destination: Chat — assistant help about this authori
 people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
 people-chat-profile-question = What does this profile tell me about the person's role and organization?
 people-message-draft = Draft a message to {name} for my review. Do not send it.
+
+people-shared-address = Shared email address
+people-existing-contact = Opened the existing matching contact.

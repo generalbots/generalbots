@@ -463,3 +463,6 @@ people-ask-destination = Destination : Chat — aide sur le profil autorisé, pa
 people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
 people-chat-profile-question = Que dit ce profil sur le rôle et l'organisation de la personne ?
 people-message-draft = Prépare un message pour {name} pour ma relecture. Ne l'envoie pas.
+
+people-shared-address = Adresse e-mail partagée
+people-existing-contact = Le contact existant correspondant a été ouvert.

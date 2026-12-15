@@ -26,11 +26,9 @@
         }
 
         function showContact(id) {
-            let contact = state.contacts.find((c) => c.id === id);
-            if (!contact && state.duplicateIndex && state.duplicateIndex.get(id)) {
-                contact = state.contacts.find((c) => c.id === state.duplicateIndex.get(id));
-            }
-            if (!contact) contact = (state.directoryAll || []).find((c) => c.id === id);
+            id = String(id);
+            const contact = state.contacts.concat(state.directory || [], state.directoryAll || [],
+                state.secondaryDirectoryAll || []).find((entry) => entry.id === id);
             if (!contact) return;
             state.currentContact = contact;
             state.lastContactId = id;
@@ -46,11 +44,12 @@
             const updatedAt = formatPeopleDate(contact.updatedAt);
             detail.innerHTML = `
                 <div class="contact-header">
-                    <div class="contact-avatar large" style="background: ${getAvatarColor(name)}" aria-hidden="true">${initials}</div>
+                    <div class="contact-avatar large" style="background: ${getAvatarColor(name)}" aria-hidden="true">${escapeHtml(initials)}</div>
                     <h2 id="contact-detail-name">${escapeHtml(name)}</h2>
                     <p class="contact-title">${escapeHtml(contact.title || "")}</p>
                     <p class="contact-company">${escapeHtml(contact.company || "")}</p>
                     ${contact.status ? `<span class="badge contact-status">${escapeHtml(contact.status)}</span>` : ""}
+                    ${contact.sharedEmail ? `<span class="shared-address-badge">${escapeHtml(peopleT("people-shared-address", "Shared email address"))}</span>` : ""}
                     ${typeof scope.contactKindLabel === "function"
                         ? `<span class="badge contact-kind-badge">${escapeHtml(scope.contactKindLabel(contact))}</span>`
                         : ""}
@@ -170,16 +169,16 @@
             try {
                 const payload = toSnakeBody(data);
                 let saved = null;
+                let reused = false;
                 if (editingId) {
                     saved = await apiFetch(`/${editingId}`, {
                         method: "PUT",
                         body: JSON.stringify(payload),
                     });
                 } else {
-                    saved = await apiFetch("", {
-                        method: "POST",
-                        body: JSON.stringify(payload),
-                    });
+                    const creation = await scope.createDirectoryContact(payload);
+                    saved = creation.data;
+                    reused = creation.status === 200;
                 }
                 closeModal();
                 await loadContacts();
@@ -193,6 +192,9 @@
                         showContact(current.id);
                     }
                     setPeopleStatus(peopleT("people-saved", "Contact saved."));
+                } else if (reused && updated) {
+                    showContact(updated.id);
+                    setPeopleStatus(peopleT("people-existing-contact", "Opened the existing matching contact."));
                 } else {
                     setPeopleStatus(peopleT("people-created", "Contact added."));
                 }
