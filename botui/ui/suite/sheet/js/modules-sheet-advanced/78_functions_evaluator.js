@@ -178,18 +178,40 @@
   }
 
   function evaluate(formula, options) {
+    var settings = settingsOf(options);
     var context = {
-      locale: (options && options.locale) || "en",
+      locale: (options && options.locale) || (settings && settings.locale) || "en",
       cells: (options && options.cells) || {},
       cache: (options && options.cache) || {},
       visiting: (options && options.visiting) || {},
-      settings: settingsOf(options),
+      settings: settings,
     };
-    var ast = P.parse(formula);
+    var prepared = P.prepareForEvaluation(formula, {
+      locale: context.locale, settings: context.settings,
+    });
+    if (prepared.detail) {
+      var invalid = E.err("#VALUE!");
+      invalid.detail = prepared.detail;
+      invalid.correction = prepared.correction || null;
+      return invalid;
+    }
+    var ast = P.parse(prepared.formula);
     if (!ast) return E.err("#VALUE!");
     var value = evalNode(ast, context);
     context.cache.__last = value;
     return value;
+  }
+
+  function evaluateInput(text, options) {
+    var normalized = P.normalizeInput(text, options);
+    if (normalized.status !== "ok") {
+      var invalid = E.err("#VALUE!");
+      invalid.detail = normalized.detail || "Invalid input.";
+      invalid.correction = normalized.correction || null;
+      invalid.ambiguous = normalized.status === "ambiguous";
+      return invalid;
+    }
+    return evaluate(normalized.formula, options);
   }
 
   function references(formula) {
@@ -218,6 +240,27 @@
     return Object.keys(cells).some(visit);
   }
 
+  function seedFor(ref, options) {
+    if (!options) return undefined;
+    var sources = [
+      options.initial, options.initialValues, options.seed, options.seeds,
+      options.previous, options.previousValues, options.cache,
+    ];
+    for (var i = 0; i < sources.length; i += 1) {
+      var source = sources[i];
+      if (source && Object.prototype.hasOwnProperty.call(source, ref)) {
+        var number = Number(source[ref]);
+        return Number.isFinite(number) ? number : 0;
+      }
+    }
+    return undefined;
+  }
+
+  // Iterative model: a cell starts at an explicit initial value, otherwise at
+  // the saved prior value from the previous calculation, otherwise at zero.
+  // Zero is a real seed, so a reciprocal recurrence still reports #DIV/0!;
+  // divergence is reported with converged=false after maxIterations and is
+  // never suppressed or replaced by an invented seed.
   function evaluateCircular(cells, options) {
     var settings = settingsOf(options) || { iterative: { enabled: false, maxIterations: 100, tolerance: 1e-7 } };
     var iterative = Boolean(settings.iterative && settings.iterative.enabled);
@@ -226,7 +269,12 @@
     }
     var refs = Object.keys(cells);
     var cache = {};
-    refs.forEach(function (ref) { cache[ref] = Number(cells[ref]) || 0; });
+    refs.forEach(function (ref) {
+      var seed = seedFor(ref, options);
+      if (seed !== undefined) cache[ref] = seed;
+      else if (typeof cells[ref] === "number" && Number.isFinite(cells[ref])) cache[ref] = cells[ref];
+      else cache[ref] = 0;
+    });
     var limit = Math.min(1000, Math.max(1, Math.floor(settings.iterative && settings.iterative.maxIterations || 100)));
     var tolerance = settings.iterative && Number.isFinite(Number(settings.iterative.tolerance))
       ? Math.abs(Number(settings.iterative.tolerance)) : 1e-7;
@@ -280,7 +328,7 @@
   }
 
   window.SheetFunctionsEvaluator = {
-    evaluate: evaluate, evaluateCircular: evaluateCircular,
+    evaluate: evaluate, evaluateInput: evaluateInput, evaluateCircular: evaluateCircular,
     evaluateExample: evaluateExample, format: format,
     IMPL: IMPL, hasCycle: hasCycle,
   };
