@@ -32,23 +32,27 @@ function getPlainTextLength(root) {
   return (root.textContent || "").length;
 }
 
-function getSelectionCharacterOffsets(element) {
+function getSelectionCharacterOffsets(element, target) {
   var doc = element.ownerDocument || document;
   var win = doc.defaultView || doc.parentWindow;
-  var result = { start: 0, end: 0 };
-  if (win && win.getSelection) {
+  var range = null;
+  var pre = null;
+  if (target && element.contains(target.startContainer) && element.contains(target.endContainer)) {
+    range = target;
+    pre = doc.createRange();
+  } else if (win && win.getSelection) {
     var sel = win.getSelection();
-    if (sel.rangeCount > 0) {
-      var range = sel.getRangeAt(0);
-      var pre = range.cloneRange();
-      pre.selectNodeContents(element);
-      pre.setEnd(range.startContainer, range.startOffset);
-      result.start = pre.toString().length;
-      pre.setEnd(range.endContainer, range.endOffset);
-      result.end = pre.toString().length;
+    if (sel && sel.rangeCount > 0) {
+      range = sel.getRangeAt(0);
+      pre = range.cloneRange();
     }
   }
-  return result;
+  if (!pre) return { start: 0, end: 0 };
+  pre.selectNodeContents(element);
+  pre.setEnd(range.startContainer, range.startOffset);
+  var start = pre.toString().length;
+  pre.setEnd(range.endContainer, range.endOffset);
+  return { start: start, end: pre.toString().length };
 }
 
 function applyDeltaEdit(article, position, content, removeLength) {

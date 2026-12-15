@@ -73,6 +73,7 @@ function bootEditor() {
   article.textContent = "abcdef";
   host.appendChild(article);
 
+  document.createRange = () => makeRange(article, { start: 0, end: 0 });
   const selectionState = { start: 0, end: 0 };
   const selection = {
     rangeCount: 1,
@@ -127,6 +128,26 @@ function applyPayload(text, payload) {
 }
 
 const CASES = [
+  {
+    name: "paste when beforeinput is unavailable",
+    old: "abcdef",
+    selection: { start: 3, end: 3 },
+    omitBeforeInput: true,
+    newText: "abcXYdef",
+    caret: 5,
+    expected: { position: 3, content: "XY", removeLength: 0 }
+  },
+  {
+    name: "IME replaces its target even when the selection is collapsed",
+    old: "abcdef",
+    selection: { start: 4, end: 4 },
+    target: { start: 2, end: 4 },
+    inputType: "insertCompositionText",
+    data: "日本",
+    newText: "ab日本ef",
+    caret: 4,
+    expected: { position: 2, content: "日本", removeLength: 2 }
+  },
   {
     name: "#3724 exact case: paste XY after abc",
     old: "abcdef",
@@ -287,12 +308,19 @@ function runCase(editor, testCase) {
   sent.length = 0;
   typingStarts.length = 0;
 
-  article.dispatchEvent({
-    type: "beforeinput",
-    inputType: testCase.inputType,
-    data: testCase.data,
-    getTargetRanges() { return []; }
-  });
+  if (!testCase.omitBeforeInput) {
+    article.dispatchEvent({
+      type: "beforeinput",
+      inputType: testCase.inputType,
+      data: testCase.data,
+      getTargetRanges() {
+        return testCase.target ? [{
+          startContainer: article, startOffset: testCase.target.start,
+          endContainer: article, endOffset: testCase.target.end
+        }] : [];
+      }
+    });
+  }
 
   /* The browser mutation: text changes and the caret lands where the browser
    * puts it AFTER the edit (the old bug read this post-edit caret). */

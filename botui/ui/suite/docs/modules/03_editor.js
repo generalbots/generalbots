@@ -283,13 +283,13 @@ function docsCollabEditPayload(article, pendingEdit, lastTextLength) {
     }
   }
 
-  // Programmatic fills, undo/redo and browsers without "beforeinput" have no
-  // pre-edit selection; keep the previous post-caret delta fallback.
+  // Some browsers omit beforeinput. For an insertion the new caret follows
+  // the inserted text, so the length delta extends backward from that caret.
   var pos = getCaretCharacterOffsetWithin(article);
   var delta = newLength - oldLength;
   if (delta > 0) {
-    var fallback = text.substring(pos, pos + delta);
-    return fallback.length > 0 ? { position: pos, content: fallback, removeLength: 0 } : null;
+    if (pos < delta) return null;
+    return { position: pos - delta, content: text.slice(pos - delta, pos), removeLength: 0 };
   }
   if (delta < 0) return { position: pos, content: "", removeLength: -delta };
   return null;
@@ -315,7 +315,9 @@ function attachEditorHandlers(host) {
     // where the real pre-edit selection is still readable. The old code read
     // the caret during "input" (after the browser moved it) and sliced forward,
     // which turned "paste XY at 3" into "insert de at 5" for peers.
-    var selection = getSelectionCharacterOffsets(article);
+    var targets = e.getTargetRanges ? e.getTargetRanges() : [];
+    // An IME or spellchecker can replace a span even when the caret is collapsed.
+    var selection = getSelectionCharacterOffsets(article, targets.length === 1 ? targets[0] : null);
     // A collaborator that connects mid-burst inherits a length the non-collab
     // keystrokes left stale; re-read once on that transition, never per key.
     var collabLive = !!(window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected());
@@ -323,8 +325,6 @@ function attachEditorHandlers(host) {
     article.__docsTextLengthTracked = collabLive;
     pendingEdit = {
       inputType: e.inputType,
-      data: e.data,
-      targetRanges: e.getTargetRanges ? e.getTargetRanges() : [],
       selectionStart: selection.start,
       selectionEnd: selection.end,
       textLength: docsCachedTextLength(article)
