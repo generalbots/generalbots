@@ -219,6 +219,44 @@ async function superseded() {
   assert.deepEqual(run.toasts, []);
 }
 
+async function nordWinsAndMicaRollsBack() {
+  const run = boot("carbon");
+  const carbon = run.active();
+  const original = run.saved();
+  const paper = run.api.set({ scheme: "light", accent: "paper" });
+  const late = run.staged("paper");
+  const nord = run.api.set({ scheme: "dark", accent: "nord" });
+  const winner = run.staged("nord");
+  assert.deepEqual(run.links, [carbon, winner]);
+  run.visible("carbon", "dark");
+  assert.deepEqual(run.saved(), original);
+  assert.equal(run.writes(), 0);
+
+  winner.onload();
+  assert.equal(await nord, true);
+  late.onload();
+  assert.equal(await paper, null);
+  const committed = run.saved();
+  assert.deepEqual(committed, { version: 1, scheme: "dark", accent: "nord", custom: null });
+  assert.deepEqual(run.links, [winner]);
+  assert.equal(run.writes(), 1);
+  run.visible("nord", "dark");
+
+  const mica = run.api.set({ scheme: "light", accent: "mica" });
+  const failed = run.staged("mica");
+  assert.deepEqual(run.links, [winner, failed]);
+  failed.onerror();
+  assert.equal(await mica, false);
+  assert.deepEqual(run.saved(), committed);
+  assert.equal(run.api.get().accent, "nord");
+  assert.equal(run.active(), winner);
+  assert.deepEqual(run.links, [winner]);
+  assert.equal(winner.media, "all");
+  assert.equal(run.writes(), 1);
+  assert.deepEqual(run.changes, ["nord"]);
+  run.visible("nord", "dark");
+}
+
 async function reselectActive() {
   const run = boot();
   const old = run.active();
@@ -250,6 +288,7 @@ async function main() {
   await failure("default");
   await superseded();
   await reselectActive();
+  await nordWinsAndMicaRollsBack();
   console.log("issue #3657 theme atomic switch — PASS");
   process.exitCode = 0;
 }

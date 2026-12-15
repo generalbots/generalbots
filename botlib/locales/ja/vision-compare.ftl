@@ -1,0 +1,10 @@
+vision-compare-history = スキャンを比較
+vision-compare-note = 保存された OCR テキストを比較します。元画像は検証しません。
+vision-compare-before = 変更前
+vision-compare-after = 変更後
+vision-compare-swap = 入れ替え
+vision-compare-prev = 前の差分
+vision-compare-next = 次の差分
+vision-compare-distinct = 異なる OCR 結果を 2 件選択してください。
+vision-compare-equal = 保存されたテキストに差分はありません。
+vision-compare-unavailable = OCR テキストを利用できません。

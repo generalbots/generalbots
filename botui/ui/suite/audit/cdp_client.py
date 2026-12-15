@@ -262,6 +262,22 @@ class Session:
         except (OSError, ValueError) as error:
             raise CdpError(f"CDP {method} failed: {error}") from error
 
+    def wait_event(self, method: str) -> dict[str, Any]:
+        """Read a CDP event within the session's socket timeout."""
+        for index, event in enumerate(self.events):
+            if event.get("method") == method:
+                return self.events.pop(index)
+        try:
+            while True:
+                event = json.loads(self._ws.recv_text())
+                if not isinstance(event, dict) or "method" not in event:
+                    continue
+                if event["method"] == method:
+                    return event
+                self.events.append(event)
+        except (OSError, ValueError) as error:
+            raise CdpError(f"CDP event {method} failed: {error}") from error
+
     def evaluate(self, expression: str, await_promise: bool = False) -> Any:
         """Evaluate JavaScript in the page and return the value (by value)."""
         result = self.call("Runtime.evaluate", {

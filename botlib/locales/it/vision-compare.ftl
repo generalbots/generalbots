@@ -1,0 +1,10 @@
+vision-compare-history = Confronta scansioni
+vision-compare-note = Confronto del testo OCR registrato senza verifica delle immagini originali.
+vision-compare-before = Prima
+vision-compare-after = Dopo
+vision-compare-swap = Inverti
+vision-compare-prev = Differenza precedente
+vision-compare-next = Differenza successiva
+vision-compare-distinct = Scegli due risultati OCR diversi.
+vision-compare-equal = Nessuna differenza nel testo registrato.
+vision-compare-unavailable = Testo OCR non disponibile.

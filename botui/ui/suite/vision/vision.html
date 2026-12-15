@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/vision/vision.css?v=8">
+<link rel="stylesheet" href="/suite/vision/vision.css?v=9">
 <link rel="stylesheet" href="/suite/vision/vision-table.css?v=1">
 <div class="gb-app" data-gb-app="vision">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="vision-loading">Loading vision…</span></div>
@@ -65,7 +65,26 @@
       <div class="history-header">
         <h3 id="visionHistoryHeading" data-i18n="vision-review-heading">Review</h3>
         <p class="review-hint" data-i18n="vision-review-hint">Select a run to see what was recorded.</p>
+        <button type="button" class="btn btn-sm" id="visionCompareOpen" aria-expanded="false" aria-controls="visionCompare" data-i18n="vision-compare-history" disabled></button>
       </div>
+      <section class="vision-compare" id="visionCompare" aria-labelledby="visionCompareOpen" hidden>
+        <p data-i18n="vision-compare-note"></p>
+        <div class="vision-compare-columns">
+          <label><span data-i18n="vision-compare-before"></span><select name="before"></select></label>
+          <label><span data-i18n="vision-compare-after"></span><select name="after"></select></label>
+        </div>
+        <div class="vision-compare-actions">
+          <button type="button" class="btn btn-sm" data-compare-swap data-i18n="vision-compare-swap"></button>
+          <button type="button" class="btn btn-sm" data-compare-prev data-i18n="vision-compare-prev" disabled></button>
+          <button type="button" class="btn btn-sm" data-compare-next data-i18n="vision-compare-next" disabled></button>
+          <button type="button" class="btn btn-sm" data-compare-close data-i18n="action-close"></button>
+        </div>
+        <p role="status" aria-live="polite"></p>
+        <div class="vision-compare-columns" data-compare-output hidden>
+          <section><h4 data-i18n="vision-compare-before"></h4><pre data-compare-before></pre></section>
+          <section><h4 data-i18n="vision-compare-after"></h4><pre data-compare-after></pre></section>
+        </div>
+      </section>
       <label class="vision-history-search">
         <span class="sr-only" data-i18n="vision-history-search-label">Find a scan</span>
         <input type="search" id="visionHistorySearch" autocomplete="off"
@@ -87,4 +106,5 @@
 <script src="/suite/vision/modules/21_vision_evidence.js?v=1"></script>
 <script src="/suite/vision/modules/22_table_review_core.js?v=1"></script>
 <script src="/suite/vision/modules/22_table_review.js?v=1"></script>
-<script src="/suite/vision/vision.js?v=8"></script>
+<script src="/suite/vision/modules/23_compare_scans.js?v=1"></script>
+<script src="/suite/vision/vision.js?v=9"></script>

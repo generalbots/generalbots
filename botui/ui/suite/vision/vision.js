@@ -585,6 +585,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   }
 
   function renderHistory(resetScroll) {
+    if (window.GBVisionCompare) window.GBVisionCompare.update(state.reviewItems, state.reviewId);
     if (!historyList) return;
     var active = document.activeElement;
     var hadFocus = historyList.contains(active);
