@@ -425,6 +425,16 @@
   }
 }
 [data-gb-app="vision"] .vision-history-search { display: block; margin: var(--id-space-2) 0; }
+[data-gb-app="vision"] .vision-compare { margin-block: var(--id-space-3); }
+[data-gb-app="vision"] .vision-compare-columns:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--id-space-3);
+}
+[data-gb-app="vision"] .vision-compare select { display: block; max-inline-size: 100%; min-block-size: 44px; }
+[data-gb-app="vision"] .vision-compare pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-gb-app="vision"] .vision-compare-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2); }
+[data-gb-app="vision"] .vision-compare-actions button { min-block-size: 44px; }
 [data-gb-app="vision"] .vision-history-search input {
   width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 var(--id-space-2);
   border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
