@@ -170,7 +170,7 @@ function boot() {
     var document = mini.createDocument();
     var sandbox = h.makeSandbox(document);
     var raw = sandbox.raw;
-    var state = { requests: [], books: {}, instance: null };
+    var state = { requests: [], books: {}, instance: null, result: null };
     var sheet = book();
     state.books[sheet.id] = sheet;
 
@@ -193,7 +193,7 @@ function boot() {
         var body = JSON.parse((options && options.body) || "{}");
         state.requests.push({ url: String(url), body: body });
         var agg = (body.values && body.values[0] && body.values[0].agg) || "SUM";
-        var result = pivotResult(agg);
+        var result = state.result || pivotResult(agg);
         return Promise.resolve({
             ok: true,
             status: 200,
@@ -354,6 +354,41 @@ h.test("the handler feeds observations to the accumulator, not finalized cells",
         aggregateSource.indexOf("Aggregation::Max => Some(self.max)") >= 0,
         "MAX comes from the source rows"
     );
+});
+
+h.test("a measured zero renders 0 and an empty numeric group renders blank", function () {
+    var app = boot();
+    var element = app.modal();
+    // Rows with no numeric value must not be shown as a measured zero.
+    app.state.result = {
+        rowKeys: ["A", "B"],
+        colKeys: ["East", "West"],
+        cells: {
+            "A\u0000East\u00000": 0,
+            "A\u0000West\u00000": null,
+        },
+        rowTotals: { A: null, B: 0 },
+        colTotals: { East: null, West: 0 },
+        grandTotal: null,
+    };
+    return app.run(element, "SUM").then(function () {
+        var box = element.querySelector("#pivot-result");
+        var table = box.querySelector("table");
+        check(!!table, "empty-group table rendered");
+        var rows = table.children.filter(function (node) {
+            return node.nodeType === 1 && node.tagName === "TR";
+        });
+        var cellsOf = function (index) {
+            return rows[index].children.filter(function (node) { return node.nodeType === 1; });
+        };
+        check(cellsOf(1)[1].textContent === "0", "measured zero cell renders 0");
+        check(cellsOf(1)[2].textContent === "", "empty numeric cell renders blank");
+        check(cellsOf(1)[3].textContent === "", "empty row total renders blank, not 0");
+        check(cellsOf(2)[3].textContent === "0", "measured zero row total renders 0");
+        check(cellsOf(3)[1].textContent === "", "empty column total renders blank, not 0");
+        check(cellsOf(3)[2].textContent === "0", "measured zero column total renders 0");
+        check(cellsOf(3)[3].textContent === "", "empty grand total renders blank, not 0");
+    });
 });
 
 h.finish();

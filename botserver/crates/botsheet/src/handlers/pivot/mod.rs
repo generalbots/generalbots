@@ -274,6 +274,23 @@ pub async fn handle_pivot(
     let pivot_ws = build_pivot_worksheet(&aggregated, &value_specs);
     {
         let mut sheet_w = session.sheet.write().await;
+        // #3788 — the tab can be renamed, removed or reordered between the
+        // read that fed these totals and this commit. Re-resolve the bound
+        // worksheet before appending: a changed source is never persisted.
+        let still_bound = sheet_w
+            .worksheets
+            .get(worksheet_index)
+            .map(|current| current.name.as_str() == worksheet.name.as_str())
+            .unwrap_or(false);
+        if !still_bound {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "pivot_source_changed",
+                    "code": "pivot_source_changed",
+                })),
+            ));
+        }
         let mut name = "Pivot".to_string();
         if sheet_w.worksheets.iter().any(|w| w.name == name) {
             name = format!("Pivot {}", sheet_w.worksheets.len() + 1);
@@ -313,6 +330,8 @@ pub async fn handle_pivot(
     Ok(Json(PivotResult { result }))
 }
 
+#[cfg(test)]
+mod save_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

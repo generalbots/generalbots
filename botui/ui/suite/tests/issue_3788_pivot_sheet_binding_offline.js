@@ -16,7 +16,11 @@
  *   3. a dialog opened while Plan is active binds index 0 (it is not stuck);
  *   4. submitting after the workbook was replaced refuses instead of pivoting
  *      a stale source (no request is issued);
- *   5. a worksheet removed/renamed under the dialog is refused as stale.
+ *   5. a worksheet removed/renamed under the dialog is refused as stale;
+ *   6. without a window instance the active tab still comes from the sheet
+ *      core index, never from a guessed worksheet 0;
+ *   7. with no tab signal at all the dialog refuses instead of pivoting the
+ *      first worksheet.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3788_pivot_sheet_binding_offline.js
@@ -260,6 +264,9 @@ function boot() {
         setWorkbook: setWorkbook,
         resolveNext: resolveNext,
         resultText: resultText,
+        setInstance: function (instance) {
+            raw.SheetDefaults.getActiveSheetInstance = function () { return instance; };
+        },
         sourceLabel: function (modal) {
             var node = modal.querySelector("#pivot-source");
             return node ? String(node.textContent) : "";
@@ -345,6 +352,38 @@ h.test("a removed or renamed source worksheet is refused", function () {
     } finally {
         BOOK.worksheets[1].name = "Actual";
     }
+});
+
+h.test("without a window instance the sheet core index selects the tab", function () {
+    var app = boot();
+    app.setInstance(null);
+    app.raw.SheetCore = {
+        wsIndex: function () {
+            return 1;
+        },
+    };
+    var modal = app.open();
+    check(app.sourceLabel(modal).indexOf("Actual") >= 0, "source label names Actual");
+    app.submit(modal);
+    check(app.state.requests.length === 1, "one pivot request was issued");
+    check(app.state.requests[0].body.worksheet_index === 1, "core index 1 is bound, not worksheet 0");
+    check(app.state.requests[0].body.worksheet_name === "Actual", "request names Actual");
+    return app.resolveNext().then(function () {
+        check(app.resultText(modal).indexOf("600") >= 0, "renders Actual's 600");
+    });
+});
+
+h.test("no tab signal refuses instead of pivoting the first worksheet", function () {
+    var app = boot();
+    app.setInstance(null);
+    app.raw.SheetCore = null;
+    app.raw.GBSheetPivotOpen();
+    check(!app.doc.getElementById("pivot-modal"), "no dialog is opened without a source");
+    check(app.state.requests.length === 0, "no pivot request was issued");
+    check(
+        app.state.notices.some(function (text) { return String(text).indexOf("spreadsheet") >= 0; }),
+        "the refusal explains that a spreadsheet is not loaded"
+    );
 });
 
 h.finish();

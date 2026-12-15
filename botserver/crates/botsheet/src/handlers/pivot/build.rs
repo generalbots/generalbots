@@ -167,3 +167,84 @@ pub(super) fn build_pivot_worksheet(
         pivots: None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! The saved Pivot tab must show the same totals as the API (#3789).
+
+    use super::build_pivot_worksheet;
+    use super::super::aggregate::{AggregatedPivot, Aggregation, PivotAggregator};
+    use crate::types::Worksheet;
+
+    /// The seven-row fixture from #3789: four groups of size 2, 1, 1 and 3.
+    const ROWS: [(&str, &str, f64); 7] = [
+        ("A", "East", 10.0),
+        ("A", "East", 20.0),
+        ("A", "West", 90.0),
+        ("B", "East", 50.0),
+        ("B", "West", 100.0),
+        ("B", "West", 200.0),
+        ("B", "West", 300.0),
+    ];
+
+    fn aggregated(aggregation: Aggregation) -> AggregatedPivot {
+        let mut aggregator = PivotAggregator::new(1);
+        for (row, col, amount) in ROWS {
+            aggregator.observe(row.to_string(), col.to_string(), &[Some(amount)]);
+        }
+        aggregator.finish(&[aggregation])
+    }
+
+    fn value_at(worksheet: &Worksheet, row: u32, col: u32) -> Option<f64> {
+        worksheet
+            .data
+            .get(&format!("{row},{col}"))
+            .and_then(|cell| cell.value.as_deref())
+            .and_then(|text| text.parse::<f64>().ok())
+    }
+
+    fn close(actual: Option<f64>, expected: f64) -> bool {
+        match actual {
+            Some(value) => (value - expected).abs() < 1e-9,
+            None => false,
+        }
+    }
+
+    #[test]
+    fn materialized_totals_recompute_from_source_rows() {
+        // header / A / B on rows 0..=2, totals on row 3; East, West, Total on columns 1..=3.
+        let expected = [
+            (Aggregation::Sum, 770.0, 120.0, 650.0, 80.0, 690.0),
+            (Aggregation::Count, 7.0, 3.0, 4.0, 3.0, 4.0),
+            (Aggregation::Average, 110.0, 40.0, 162.5, 80.0 / 3.0, 172.5),
+            (Aggregation::Min, 10.0, 10.0, 50.0, 10.0, 90.0),
+            (Aggregation::Max, 300.0, 90.0, 300.0, 50.0, 300.0),
+        ];
+
+        for (aggregation, grand, row_a, row_b, east, west) in expected {
+            let pivot = aggregated(aggregation);
+            let worksheet = build_pivot_worksheet(&pivot, &[(2u32, "Amount".to_string())]);
+
+            assert!(
+                close(value_at(&worksheet, 3, 3), grand),
+                "{aggregation:?} grand total"
+            );
+            assert!(
+                close(value_at(&worksheet, 1, 3), row_a),
+                "{aggregation:?} row A total"
+            );
+            assert!(
+                close(value_at(&worksheet, 2, 3), row_b),
+                "{aggregation:?} row B total"
+            );
+            assert!(
+                close(value_at(&worksheet, 3, 1), east),
+                "{aggregation:?} East total"
+            );
+            assert!(
+                close(value_at(&worksheet, 3, 2), west),
+                "{aggregation:?} West total"
+            );
+        }
+    }
+}

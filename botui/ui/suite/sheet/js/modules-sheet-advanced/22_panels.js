@@ -19,6 +19,8 @@
   }
 
   // #3788 — bind the pivot to the tab active when the dialog opens, not at Run.
+  // An unknown tab is never tab 0: no signal means the dialog must refuse
+  // instead of silently reading worksheet 1 (`null` index => no worksheet).
   function pivotContext() {
     var defaults = window.SheetDefaults, inst = null;
     try {
@@ -27,18 +29,22 @@
       window.gbLogError ? gbLogError(error, "pivotContext") : console.error("pivotContext", error);
     }
     var sheet = (inst && inst.loadedSheet) || window.__LOADED_SHEET || null;
-    var index = inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : 0;
-    var worksheet = sheet && sheet.worksheets ? sheet.worksheets[index] || null : null;
+    var index = inst && typeof inst.worksheetIndex === "number" ? Math.floor(inst.worksheetIndex) : null;
+    if (index === null && window.SheetCore && typeof window.SheetCore.wsIndex === "function") {
+      index = Math.floor(window.SheetCore.wsIndex());
+    }
+    if (!(index >= 0)) index = null;
+    var worksheet = sheet && sheet.worksheets && index !== null ? sheet.worksheets[index] || null : null;
     return {
       sheet: sheet, worksheet: worksheet,
-      worksheetIndex: index >= 0 ? Math.floor(index) : 0, worksheetName: worksheet ? worksheet.name : "",
+      worksheetIndex: worksheet ? index : null, worksheetName: worksheet ? worksheet.name : "",
       sheetId: (inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || liveSheetId(),
     };
   }
 
   function pivotContextStale(modal) {
     var bound = modal.__pivotSource;
-    if (!bound) return false;
+    if (!bound || bound.worksheetIndex === null) return true;
     var live = pivotContext(), ws = live.sheet && live.sheet.worksheets ? live.sheet.worksheets[bound.worksheetIndex] || null : null;
     return live.sheetId !== bound.sheetId || !ws || (!!bound.worksheetName && ws.name !== bound.worksheetName);
   }
@@ -280,14 +286,11 @@
       "</form>" +
       "</div>";
     host.appendChild(modal);
-    var form = modal.querySelector("#pivot-form");
+    var form = modal.querySelector("#pivot-form"), sourceBox = modal.querySelector("#pivot-source");
     if (form && form.elements.source_range) form.elements.source_range.value = defaultRange();
-    var sourceBox = modal.querySelector("#pivot-source");
     if (sourceBox) sourceBox.textContent = sourceLabel(source);
     modal.querySelectorAll("[data-pivot-close]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        modal.remove();
-      });
+      button.addEventListener("click", function () { modal.remove(); });
     });
     if (form) {
       form.addEventListener("submit", function (event) {
@@ -330,11 +333,8 @@
       container.textContent = label("pivot.empty", "No result.");
       return;
     }
-    var rowKeys = result.rowKeys || [];
-    var colKeys = result.colKeys || [];
-    var cells = result.cells || {};
-    var rowTotals = result.rowTotals || {};
-    var colTotals = result.colTotals || {};
+    var rowKeys = result.rowKeys || [], colKeys = result.colKeys || [];
+    var cells = result.cells || {}, rowTotals = result.rowTotals || {}, colTotals = result.colTotals || {};
     var shownRows = rowKeys.slice(0, CELL_LIMIT);
     var shownCols = colKeys.slice(0, CELL_LIMIT);
     var cellValue = function (rowKey, colKey) {
@@ -368,7 +368,7 @@
     shownCols.forEach(function (colKey) {
       html += '<td style="' + td + '">' + formatValue(colTotals[colKey]) + "</td>";
     });
-    html += '<td style="' + td + '">' + formatValue(result.grandTotal || 0) + "</td></tr>";
+    html += '<td style="' + td + '">' + formatValue(result.grandTotal) + "</td></tr>";
     html += "</table></div>";
     if (rowKeys.length > CELL_LIMIT || colKeys.length > CELL_LIMIT) {
       html +=
@@ -385,8 +385,8 @@
     var submit = form.querySelector('button[type="submit"]');
     // Use the source captured when the dialog opened. Never re-resolve the
     // active tab here: that is how a pivot started on "Actual" read "Plan".
-    var source = modal.__pivotSource || pivotContext();
-    if (pivotContextStale(modal)) {
+    var source = modal.__pivotSource;
+    if (!source || pivotContextStale(modal)) {
       resultBox.textContent = stalePivotMessage();
       return;
     }
