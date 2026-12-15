@@ -25,6 +25,7 @@ pub mod policy_snapshot;
 pub mod policy_watermark;
 pub mod print_report;
 pub mod print_scale;
+pub mod range_bounds;
 pub mod resize;
 pub mod save_report;
 pub mod save_status;

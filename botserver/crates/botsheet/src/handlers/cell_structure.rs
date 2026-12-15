@@ -1,5 +1,6 @@
 //! Cell-structure and range-read handlers (split from [`super::cell_ops`]).
 
+use super::range_bounds;
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::state::SheetState;
 use crate::types::{
@@ -290,23 +291,12 @@ pub async fn handle_get_range(
         }
     }
 
-    let total_rows: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').next().and_then(|r| r.parse().ok()))
-        .max()
-        .unwrap_or(0);
-    let total_cols: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').nth(1).and_then(|c| c.parse().ok()))
-        .max()
-        .unwrap_or(0);
+    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, worksheet);
 
     Ok(Json(RangeResponse {
         cells,
-        total_rows,
-        total_cols,
+        total_rows: bounds.total_rows,
+        total_cols: bounds.total_cols,
         range_start: format!("{},{}", req.start_row, req.start_col),
         range_end: format!("{},{}", req.end_row, req.end_col),
     }))
@@ -340,23 +330,11 @@ pub async fn handle_worksheet_meta(
     }
 
     let worksheet = &sheet.worksheets[req.worksheet_index];
-
-    let total_rows: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').next().and_then(|r| r.parse().ok()))
-        .max()
-        .unwrap_or(0);
-    let total_cols: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').nth(1).and_then(|c| c.parse().ok()))
-        .max()
-        .unwrap_or(0);
+    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, worksheet);
 
     Ok(Json(WorksheetMetaResponse {
-        total_rows,
-        total_cols,
+        total_rows: bounds.total_rows,
+        total_cols: bounds.total_cols,
         name: worksheet.name.clone(),
         frozen_rows: worksheet.frozen_rows.unwrap_or(0),
         frozen_cols: worksheet.frozen_cols.unwrap_or(0),

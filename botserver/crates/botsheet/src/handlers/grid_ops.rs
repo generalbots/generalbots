@@ -201,9 +201,14 @@ pub async fn handle_paste(
     }
 
     let recalc_outcome = {
-        // Refresh the cached dependency graph for every written cell and
-        // recalculate dependents in one topological pass (#784).
+        // Refresh the cached dependency graphs for every written cell and
+        // recalculate dependents in one topological pass (#784). The workbook
+        // graph prices later edits across worksheets, so it must see the same
+        // batch even though this pass stays worksheet-local (#3704).
         graphs[index].on_edit(&sheet.worksheets[index], &pasted_keys);
+        if let Some(graph) = workbook.as_mut() {
+            graph.on_edit(&sheet.worksheets, index, &pasted_keys);
+        }
         graphs[index].recalc_cascade_typed_many(
             &mut sheet.worksheets[index],
             &pasted_keys,
@@ -211,6 +216,8 @@ pub async fn handle_paste(
         )
     };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
+    // The workbook-graph guard is not Send; release it before awaiting.
+    drop(workbook);
     record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
     state.sessions.record(
