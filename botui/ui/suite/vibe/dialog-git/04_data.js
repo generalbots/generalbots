@@ -139,6 +139,12 @@
         var files = M.state.files
             .filter(function (f) { return M.state.staged[f.file] !== false; })
             .map(function (f) { return f.file; });
+        if (!files.length) {
+            commitInFlight = false;
+            if (M.updateSelectionCount) M.updateSelectionCount();
+            notifyGit(t("vibe-git-no-files-selected", "Select at least one file before committing."), "error");
+            return;
+        }
         D.api("/api/git/commit", {
             method: "POST",
             body: { message: msg.value.trim(), repo: M.repoName(), files: files },

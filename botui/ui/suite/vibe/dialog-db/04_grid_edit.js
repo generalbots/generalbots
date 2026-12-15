@@ -40,11 +40,12 @@
     }
 
     function tableContext() {
-        return { projectId: M.projectId(), env: M.state.env };
+        return { projectId: M.projectId(), env: M.state.env, page: M.state.page };
     }
 
     function sameContext(ctx) {
-        return M.projectId() === ctx.projectId && M.state.env === ctx.env;
+        return M.projectId() === ctx.projectId && M.state.env === ctx.env &&
+            (ctx.page == null || M.state.page === ctx.page);
     }
 
     function activeTable(name, ctx) {
@@ -68,7 +69,7 @@
         var pk = M.pkValue(row);
         var key = M.draftKey(tableName, ctx.env, ctx.projectId, pk, col);
         var draft = draftStore()[key];
-        var display = current == null ? "NULL" : String(current);
+        var display = current == null ? "" : String(current);
         input.value = draft === undefined ? display : draft;
         input.className = "vibe-input";
         input.style.width = "100%";
@@ -76,10 +77,14 @@
         input.dataset.col = col;
         input.dataset.pk = pk;
         input.dataset.orig = current == null ? "" : String(current);
+        input.dataset.origNull = current == null ? "1" : "0";
+        input.placeholder = current == null ? "NULL" : "";
         input.dataset.table = tableName;
         input.dataset.env = ctx.env;
         input.dataset.project = ctx.projectId;
         input.dataset.index = String(rowIndex);
+        input.dataset.page = String(ctx.page);
+        input.dataset.mode = "table";
         input.disabled = !M.state.ready || M.state.mode !== "table";
         return input;
     }
@@ -99,10 +104,14 @@
     function saveCell(input) {
         var tableName = input.dataset.table;
         var ctx = { projectId: input.dataset.project || "", env: input.dataset.env || "" };
+        ctx.page = parseInt(input.dataset.page, 10);
+        if (input.dataset.mode && input.dataset.mode !== "table") return;
         if (!tableName) return;
         var col = input.dataset.col;
         var pk = input.dataset.pk;
         var value = input.value;
+        var unchanged = input.dataset.origNull === "1" ? value === "" : value === input.dataset.orig;
+        if (unchanged) return;
         var key = M.draftKey(tableName, ctx.env, ctx.projectId, pk, col);
         if (!activeTable(tableName, ctx) || !M.state.ready) {
             if (value !== input.dataset.orig) draftStore()[key] = value;
@@ -139,8 +148,7 @@
                 draftStore()[key] = value;
                 if (!current) return;
                 input.disabled = false;
-                input.value = input.dataset.orig;
-                delete draftStore()[key];
+                input.value = value;
                 if (status) {
                     status.textContent = "save failed: " + ((data && data.error) || "error");
                     status.className = "vibe-status err";
@@ -151,8 +159,7 @@
             draftStore()[key] = value;
             if (!activeTable(tableName, ctx) || !M.state.ready) return;
             input.disabled = false;
-            input.value = input.dataset.orig;
-            delete draftStore()[key];
+            input.value = value;
             if (status) {
                 status.textContent = "save error: " + err;
                 status.className = "vibe-status err";

@@ -12,15 +12,22 @@
         msg.placeholder = "Commit message (Ctrl+Enter)";
         var commitBtn = D.el("button", "vibe-btn primary", "Commit");
         commitBtn.id = "vibeGitCommitBtn";
+        commitBtn.disabled = true;
         commitBtn.addEventListener("click", function () { M.commit(false); });
         var commitPushBtn = D.el("button", "vibe-btn", "Commit & Push");
         commitPushBtn.id = "vibeGitCommitPushBtn";
+        commitPushBtn.disabled = true;
         commitPushBtn.addEventListener("click", function () { M.commit(true); });
         commitBox.appendChild(msg);
         var btnRow = D.el("div", "vibe-git-btnrow");
         btnRow.appendChild(commitBtn);
         btnRow.appendChild(commitPushBtn);
         commitBox.appendChild(btnRow);
+        var selectionCount = D.el("span", "vibe-status info", "0 files selected");
+        selectionCount.id = "vibeGitSelectionCount";
+        selectionCount.setAttribute("role", "status");
+        selectionCount.setAttribute("aria-live", "polite");
+        commitBox.appendChild(selectionCount);
 
         var stageAll = D.el("button", "vibe-btn vibe-git-stageall", "Stage all");
         stageAll.addEventListener("click", function () {
@@ -44,6 +51,7 @@
         if (!list) return;
         if (!M.state.files.length) {
             list.innerHTML = '<div class="vibe-empty">Working tree clean.</div>';
+            if (M.updateSelectionCount) M.updateSelectionCount();
             return;
         }
         list.innerHTML = "";
@@ -54,6 +62,7 @@
             check.checked = M.state.staged[f.file] !== false;
             check.addEventListener("change", function () {
                 M.state.staged[f.file] = check.checked;
+                if (M.updateSelectionCount) M.updateSelectionCount();
             });
             var label = D.el("span", "vibe-git-file", f.file);
             var badge = D.el("span", M.badgeClass(M.statusLetter(f)), M.statusLetter(f));
@@ -68,8 +77,21 @@
             });
             list.appendChild(row);
         });
+        if (M.updateSelectionCount) M.updateSelectionCount();
+    }
+
+    function updateSelectionCount() {
+        var total = M.state.files.length;
+        var selected = M.state.files.filter(function (f) { return M.state.staged[f.file] !== false; }).length;
+        var label = document.getElementById("vibeGitSelectionCount");
+        if (label) label.textContent = selected + " of " + total + " files selected";
+        ["vibeGitCommitBtn", "vibeGitCommitPushBtn"].forEach(function (id) {
+            var button = document.getElementById(id);
+            if (button) button.disabled = selected === 0;
+        });
     }
 
     M.sidebar = sidebar;
     M.renderStagedList = renderStagedList;
+    M.updateSelectionCount = updateSelectionCount;
 })(window.VibeDialogs);

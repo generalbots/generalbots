@@ -4,7 +4,8 @@
     var D = window.VibeDialogs;
 
     function sameContext(ctx) {
-        return M.projectId() === ctx.projectId && M.state.env === ctx.env;
+        return M.projectId() === ctx.projectId && M.state.env === ctx.env &&
+            (ctx.page == null || M.state.page === ctx.page);
     }
 
     function activeLoad(req) {
@@ -89,20 +90,22 @@
                 var pk = M.pkValue(row);
                 var key = M.draftKey ? M.draftKey(tableName, ctx.env, ctx.projectId, pk, c) : "";
                 var draft = M.state.drafts ? M.state.drafts[key] : undefined;
-                var display = v == null ? "NULL" : String(v);
+                var display = v == null ? "" : String(v);
                 var value = draft === undefined ? display : draft;
                 var orig = v == null ? "" : String(v);
                 html += "<td><input class='vibe-input vibe-cell' data-col='" + D.esc(c) +
                     "' data-pk='" + D.esc(pk) +
                     "' data-orig='" + D.esc(orig).replace(/'/g, "&#39;") +
+                    "' data-orig-null='" + (v == null ? "1" : "0") +
                     "' data-table='" + D.esc(tableName) +
                     "' data-env='" + D.esc(ctx.env) +
                     "' data-project='" + D.esc(ctx.projectId) +
-                    "' value='" + D.esc(value).replace(/'/g, "&#39;") + "' " +
+                    "' data-page='" + D.esc(String(M.state.page)) +
+                    "' data-mode='table' value='" + D.esc(value).replace(/'/g, "&#39;") + "' " +
                     (canEdit ? "" : "disabled ") +
                     "style='width:100%;box-sizing:border-box;padding:3px 6px;font-size: var(--id-text-xs);background:var(--bg,#0e0e1a);color:" +
                     (v == null ? "#666" : "var(--text,#ddd)") + ";border:1px solid transparent;border-radius: var(--id-radius-sm);' " +
-                    "title='" + D.esc(display).replace(/'/g, "&#39;") + "'></td>";
+                    "placeholder='" + (v == null ? "NULL" : "") + "' title='" + D.esc(v == null ? "NULL" : display).replace(/'/g, "&#39;") + "'></td>";
             });
             if (!queryMode) {
                 html += "<td><button class='vibe-btn vibe-del-btn' title='Delete row' " + (canEdit ? "" : "disabled ") +
@@ -355,6 +358,7 @@
         if (!M.state.table || !M.state.cols.length) return;
         var tableName = M.state.table.name;
         var ctx = { projectId: M.projectId(), env: M.state.env };
+        var exportSeq = M.state.loadSeq;
         if (scope === "page") {
             downloadCsv(M.buildCsv(M.state.cols, M.state.rows), tableName + "-page-" + M.state.page + ".csv");
             return;
@@ -364,9 +368,12 @@
             return;
         }
         fetchAllRows(tableName, ctx, M.state.cols).then(function (result) {
+            if (M.state.mode !== "table" || !M.state.table || M.state.table.name !== tableName ||
+                !sameContext(ctx) || M.state.loadSeq !== exportSeq) return;
             downloadCsv(M.buildCsv(result.columns, result.rows), tableName + ".csv");
         }).catch(function (err) {
-            if (M.state.mode === "table" && M.state.table && M.state.table.name === tableName && sameContext(ctx)) {
+            if (M.state.mode === "table" && M.state.table && M.state.table.name === tableName &&
+                sameContext(ctx) && M.state.loadSeq === exportSeq) {
                 setStatus(M.envText("vibe-db-export-failed", "Export failed: {detail}", { detail: err && err.message ? err.message : String(err) }), "err");
             }
         });
