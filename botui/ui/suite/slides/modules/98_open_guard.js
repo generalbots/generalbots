@@ -41,11 +41,17 @@ function deckOpenHeaders(generation) {
   return headers;
 }
 
+// htmx.ajax() without an explicit source serializes every call on
+// document.body with queue:last. A rapid A -> B -> C open then lets C's
+// thumbnail replace C's queued view, so the canvas never asks for C. Each
+// request owns the element it will swap into: the view queue and the filmstrip
+// queue are independent, and neither can supersede the other.
 function requestDeckThumbnails(id, generation, extraQuery) {
   slidesOpenState.railDeckId = id;
   if (!window.htmx) return;
   htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' +
     encodeURIComponent(id) + (extraQuery || ''), {
+    source: '#sidebar-thumbs',
     target: '#sidebar-thumbs',
     swap: 'innerHTML',
     headers: deckOpenHeaders(generation)
@@ -56,6 +62,7 @@ function requestDeckView(id, generation, extraQuery) {
   if (!window.htmx) return;
   htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' +
     encodeURIComponent(id) + (extraQuery || ''), {
+    source: '#slides-content',
     target: '#slides-content',
     swap: 'innerHTML',
     headers: deckOpenHeaders(generation)

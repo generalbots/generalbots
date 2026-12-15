@@ -14,6 +14,9 @@
  *   3. A failed latest load and a closed owning window cannot retarget edits.
  *   4. A metadata-card fallback is a tracked user selection; an arbitrary
  *      untracked fragment is not.
+ *   5. htmx 1.9.10 queue:last on a shared source: A -> B -> C with the view and
+ *      the filmstrip delayed. Each open must still issue its view request, the
+ *      thumbnail queue must not replace it, and only C paints.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3774_slides_open_generation.js
@@ -77,6 +80,63 @@ async function reversed_three_deck_delivery_keeps_c() {
   check(app.sandbox.__SLIDES_PRESENTATION_ID === "C", "the collaboration binding stays on C");
   check(app.collab.length === baselineCollab, "a stale response does not rebind collaboration");
   check(app.sandbox.__gbSlidesOpenState.deckId === "C", "the accepted deck is still C");
+}
+
+async function rapid_three_deck_dispatch_keeps_the_view_and_filmstrip_queues_apart() {
+  var decks = {
+    A: { name: "QA Deck A", slides: 2 },
+    B: { name: "QA Deck B", slides: 3 },
+    C: { name: "QA Deck C", slides: 4 }
+  };
+  var app = boot(decks, { queueDispatch: true });
+  app.sandbox.loadDeckById("A");
+  await flush();
+  app.sandbox.loadDeckById("B");
+  await flush();
+  app.sandbox.loadDeckById("C");
+  await flush();
+
+  function requestsFor(list, kind, id) {
+    return list.filter(function (request) {
+      return request.url.indexOf("fragments/" + kind) !== -1 &&
+        request.url.indexOf("id=" + encodeURIComponent(id)) !== -1;
+    });
+  }
+  var queued = Array.from(app.queued.values());
+  check(requestsFor(app.calls, "presentation-view", "A").length === 1,
+    "A's view reaches htmx first");
+  check(requestsFor(app.calls, "presentation-view", "C").length === 0,
+    "C's view waits while A's view is still in flight");
+  check(requestsFor(queued, "presentation-view", "C").length === 1,
+    "C's view request is queued for the canvas, not replaced by its thumbnail");
+  check(requestsFor(queued, "slide-thumbnails", "C").length === 1,
+    "C's filmstrip is queued on the sidebar source");
+  check(requestsFor(app.calls, "slide-thumbnails", "A").length === 1,
+    "A's filmstrip has its own source and is not queued behind the view");
+  check(requestsFor(queued, "presentation-view", "B").length === 0 &&
+    requestsFor(queued, "slide-thumbnails", "B").length === 0,
+    "B is superseded by the newest open in both queues");
+
+  check(app.release("presentation-view", "A") === false,
+    "A's late view is dropped before the swap");
+  check(requestsFor(app.calls, "presentation-view", "C").length === 1,
+    "C's view is finally issued after A's view settles");
+  var cView = requestsFor(app.calls, "presentation-view", "C")[0];
+  check(cView.source.id === "slides-content", "the view request is queued on the canvas");
+  check(app.release("presentation-view", "C"), "C's view swaps");
+  check(shownDeck(app) === "C", "the canvas paints C");
+  check(showTitle(app) === "QA Deck C", "C's title is bound");
+
+  check(app.release("slide-thumbnails", "A") === false,
+    "A's late filmstrip is dropped");
+  var cThumb = requestsFor(app.calls, "slide-thumbnails", "C")[0];
+  check(cThumb.source.id === "sidebar-thumbs", "the filmstrip request is queued on the rail");
+  check(app.release("slide-thumbnails", "C"), "C's filmstrip swaps");
+  check(railDeck(app) === "C" && thumbCount(app) === 4, "the filmstrip shows C");
+  check(requestsFor(app.calls, "presentation-view", "B").length === 0 &&
+    requestsFor(app.calls, "slide-thumbnails", "B").length === 0,
+    "B never reaches the server");
+  check(app.sandbox.__gbSlidesOpenState.deckId === "C", "only C is accepted");
 }
 
 async function same_deck_id_second_open_still_guards_generations() {
@@ -234,6 +294,7 @@ async function fallback_is_tagged_but_arbitrary_fragments_are_not() {
 
 (async function run() {
   await reversed_three_deck_delivery_keeps_c();
+  await rapid_three_deck_dispatch_keeps_the_view_and_filmstrip_queues_apart();
   await same_deck_id_second_open_still_guards_generations();
   await failed_latest_load_keeps_the_edited_deck();
   await closed_owner_window_ignores_the_read();

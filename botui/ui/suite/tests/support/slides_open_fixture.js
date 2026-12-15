@@ -205,6 +205,33 @@ function boot(decks, options) {
   var calls = [];
   var pending = [];
   var collab = [];
+  // htmx 1.9.10 serializes a request on its source element (document.body when
+  // none is given) and applies queue:last. Optionally model that queue so a
+  // regression can prove the open view and the filmstrip do not share one.
+  var queueDispatch = !!options.queueDispatch;
+  var inFlight = new Map();
+  var queued = new Map();
+
+  function requestSource(config) {
+    if (!config || !config.source) return dom.document.body;
+    if (typeof config.source === "string") {
+      return dom.document.querySelector(config.source) || dom.document.body;
+    }
+    return config.source;
+  }
+
+  function settleRequest(request) {
+    if (!queueDispatch) return;
+    var source = request.source;
+    if (inFlight.get(source) === request) inFlight.delete(source);
+    var next = queued.get(source);
+    if (!next) return;
+    queued.delete(source);
+    next.queued = false;
+    inFlight.set(source, next);
+    calls.push(next);
+    pending.push(next);
+  }
 
   function deckJson(id) {
     var deck = decks[id];
@@ -279,6 +306,15 @@ function boot(decks, options) {
         released: false,
         canceled: false
       };
+      if (queueDispatch) {
+        request.source = requestSource(config);
+        if (inFlight.has(request.source)) {
+          queued.set(request.source, request);
+          request.queued = true;
+          return;
+        }
+        inFlight.set(request.source, request);
+      }
       calls.push(request);
       pending.push(request);
     }
@@ -312,6 +348,7 @@ function boot(decks, options) {
     dom.document.dispatch("htmx:beforeSwap", { detail: detail, target: request.target });
     if (!detail.shouldSwap) {
       request.canceled = true;
+      settleRequest(request);
       return false;
     }
     var deck = deckJson(id) || { slides: [] };
@@ -323,6 +360,7 @@ function boot(decks, options) {
       detail: { target: request.target },
       target: request.target
     });
+    settleRequest(request);
     return true;
   }
 
@@ -331,6 +369,8 @@ function boot(decks, options) {
     dom: dom,
     calls: calls,
     pending: pending,
+    queued: queued,
+    inFlight: inFlight,
     collab: collab,
     release: release
   };
