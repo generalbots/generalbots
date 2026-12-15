@@ -17,26 +17,26 @@
     nameField.className = "sm-inline-field";
     actions.appendChild(nameField);
     actions.appendChild(M.button("slides-masters-layout-add", "New layout", function () {
-      var name = nameField.control.value.trim();
+      var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
       M.addLayout(name);
       M.status(api, "slides-masters-status-layout-added", "Layout created");
       api.rebuild();
     }, "primary"));
     actions.appendChild(M.button("slides-masters-layout-duplicate", "Duplicate layout", function () {
-      M.duplicateLayout(picker.control.value);
+      M.duplicateLayout(picker.controlNode.value);
       M.status(api, "slides-masters-status-layout-dup", "Layout duplicated");
       api.rebuild();
     }));
     actions.appendChild(M.button("slides-masters-layout-rename", "Rename layout", function () {
-      var name = nameField.control.value.trim();
+      var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
-      M.renameLayout(picker.control.value, name);
+      M.renameLayout(picker.controlNode.value, name);
       M.status(api, "slides-masters-status-layout-renamed", "Layout renamed");
       api.rebuild();
     }));
     actions.appendChild(M.button("slides-masters-layout-delete", "Delete layout", function () {
-      var ok = M.deleteLayout(picker.control.value);
+      var ok = M.deleteLayout(picker.controlNode.value);
       M.status(api, ok ? "slides-masters-status-layout-deleted" : "slides-masters-status-layout-last",
         ok ? "Layout deleted" : "At least one layout is required");
       api.rebuild();
@@ -44,7 +44,7 @@
     box.appendChild(actions);
 
     var layout = null;
-    state.layouts.forEach(function (l) { if (l.id === picker.control.value) layout = l; });
+    state.layouts.forEach(function (l) { if (l.id === picker.controlNode.value) layout = l; });
     if (!layout) return box;
     var props = document.createElement("div");
     props.className = "sm-row";
@@ -61,8 +61,8 @@
     numLabel.insertBefore(num, numLabel.firstChild);
     box.appendChild(numLabel);
     box.appendChild(M.button("slides-masters-action-save", "Save", function () {
-      M.setLayoutField(layout.id, "background", bg.control.value);
-      M.setLayoutField(layout.id, "footer", footer.control.value);
+      M.setLayoutField(layout.id, "background", bg.controlNode.value);
+      M.setLayoutField(layout.id, "footer", footer.controlNode.value);
       M.setLayoutField(layout.id, "number", num.checked);
       M.status(api, "slides-masters-status-layout-saved", "Layout saved");
     }, "primary"));
@@ -118,11 +118,11 @@
     ], brand.mode);
     box.appendChild(mode);
     box.appendChild(M.button("slides-masters-action-save", "Save", function () {
-      brand.fonts = fonts.control.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-      brand.palette = palette.control.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-      brand.logoUrl = logo.control.value.trim();
+      brand.fonts = fonts.controlNode.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      brand.palette = palette.controlNode.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      brand.logoUrl = logo.controlNode.value.trim();
       brand.locked = lock.checked;
-      brand.mode = mode.control.value;
+      brand.mode = mode.controlNode.value;
       M.saveBrand(brand);
       M.status(api, "slides-masters-status-brand-saved", "Brand kit saved");
       api.rebuild();
@@ -136,7 +136,7 @@
     fontTest.className = "sm-inline-field"; colorTest.className = "sm-inline-field";
     test.appendChild(fontTest); test.appendChild(colorTest);
     test.appendChild(M.button("slides-masters-brand-test-run", "Check", function () {
-      var result = M.checkInsert(M.init(), { font: fontTest.control.value.trim(), color: colorTest.control.value.trim() });
+      var result = M.checkInsert(M.init(), { font: fontTest.controlNode.value.trim(), color: colorTest.controlNode.value.trim() });
       if (result.allowed && !result.reasons.length) {
         M.status(api, "slides-masters-brand-ok", "Insertion allowed");
         return;
@@ -164,7 +164,7 @@
     row.className = "sm-row";
     row.appendChild(nameField);
     row.appendChild(M.button("slides-masters-template-save", "Save template", function () {
-      var name = nameField.control.value.trim();
+      var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
       var entry = M.saveTemplate(name);
       M.status(api, "slides-masters-status-template-saved", "Template {name} saved", { name: entry.name });

@@ -13,6 +13,7 @@
         dialog.body.appendChild(M.buildApplyPanel(dialog, state));
         dialog.body.appendChild(M.buildLayoutPanel(dialog, state));
         dialog.body.appendChild(M.buildBrandPanel(dialog, state));
+        dialog.body.appendChild(M.buildReviewPanel(dialog, state));
         dialog.body.appendChild(M.buildTemplatesPanel(dialog, state));
       }
     });

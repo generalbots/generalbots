@@ -37,7 +37,7 @@
     input.value = value === undefined || value === null ? "" : String(value);
     if (placeholderKey) M.labelled(input, "data-i18n-placeholder", placeholderKey, placeholderFallback);
     wrap.appendChild(input);
-    wrap.control = input;
+    wrap.controlNode = input;
     return wrap;
   };
   M.selectField = function (key, fallback, options, selected) {
@@ -53,7 +53,7 @@
       select.appendChild(o);
     });
     wrap.appendChild(select);
-    wrap.control = select;
+    wrap.controlNode = select;
     return wrap;
   };
   M.localNote = function () {
@@ -116,7 +116,7 @@
       body: body,
       setStatus: function (text) { status.textContent = text; return api; },
       rebuild: function () {
-        body.innerHTML = "";
+        while (body.firstChild) body.removeChild(body.firstChild);
         if (typeof options.onBuild === "function") options.onBuild(api);
         var first = focusables(dialog);
         if (first.length) first[0].focus();

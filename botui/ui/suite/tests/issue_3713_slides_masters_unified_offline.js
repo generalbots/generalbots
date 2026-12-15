@@ -29,6 +29,7 @@ var vm = require("vm");
 var dom = require("./webtest-slides-outline/00_dom");
 
 var DOC = dom.document;
+var realCreateElement = DOC.createElement;
 var SUITE_DIR = path.resolve(__dirname, "..");
 var MODULES = path.resolve(SUITE_DIR, "slides", "modules");
 var MODULE_RELS = [
@@ -63,12 +64,39 @@ function read(rel) {
   return fs.readFileSync(path.join(SUITE_DIR, rel), "utf8");
 }
 
-function makeWorld() {
+// Firefox exposes HTMLLabelElement.control as a getter-only accessor: assigning
+// to it from strict-mode module code throws TypeError. The offline DOM stub is
+// made of plain objects, so the regression has to recreate that constraint;
+// otherwise a `wrap.control = input` write silently succeeds here and only the
+// live browser shows an empty dialog body.
+function installReadonlyLabelControl(tag) {
+  var label = realCreateElement(tag);
+  Object.defineProperty(label, "control", {
+    enumerable: true,
+    get: function () {
+      var found = null;
+      label.childNodes.forEach(function (child) {
+        if (!found && child.tagName && /^(INPUT|SELECT|TEXTAREA)$/.test(child.tagName)) found = child;
+      });
+      return found;
+    }
+  });
+  return label;
+}
+
+function makeWorld(options) {
+  options = options || {};
   DOC.body.textContent = "";
   DOC.activeElement = null;
   DOC.readyState = "complete";
   DOC.addEventListener = noop;
   DOC.removeEventListener = noop;
+  DOC.createElement = function (tag) {
+    if (options.readonlyLabelControl && String(tag).toLowerCase() === "label") {
+      return installReadonlyLabelControl(tag);
+    }
+    return realCreateElement(tag);
+  };
 
   var toolbar = DOC.createElement("div");
   toolbar.className = "slides-toolbar";
@@ -205,6 +233,32 @@ test("[#3713] one toolbar entry opens the unified master/layout/brand/review ins
     "a clean deck should not render issue rows");
   assert(dialog.textContent.indexOf("No layout, brand or slide content issues detected") >= 0,
     "the clean review state is not explained");
+
+  dialog.querySelector(".sm-dialog-close").click();
+  assert.strictEqual(DOC.querySelectorAll(".sm-overlay").length, 0, "dialog did not close");
+});
+
+test("[#3713] Firefox read-only label.control still builds every section incl. Review", function () {
+  var world = makeWorld({ readonlyLabelControl: true });
+  var M = world.masters;
+  M.state = M.fresh();
+  track(M.state, 0);
+  world.button.click();
+
+  var dialog = DOC.querySelector(".sm-dialog");
+  assert(dialog, "unified dialog missing");
+  var sections = dialog.querySelectorAll(".sm-section-title").map(function (node) {
+    return node.textContent;
+  });
+  ["Theme tokens", "Inheritance inspector", "Apply to slides", "Layouts",
+    "Brand kit", "Quality review", "Template library"].forEach(function (title) {
+    assert(sections.indexOf(title) >= 0, "missing inspector section: " + title);
+  });
+  assert(dialog.textContent.indexOf("No layout, brand or slide content issues detected") >= 0,
+    "Review did not mount its clean state");
+  assert(dialog.querySelector(".sm-local-note"), "local-only notice missing");
+  assert(dialog.querySelector(".sm-theme-select"), "theme select was not built");
+  assert(dialog.querySelector(".sm-layout-select"), "layout select was not built");
 
   dialog.querySelector(".sm-dialog-close").click();
   assert.strictEqual(DOC.querySelectorAll(".sm-overlay").length, 0, "dialog did not close");

@@ -35,7 +35,7 @@
   M.buildThemePanel = function (api, state) {
     var box = M.section("slides-masters-section-theme", "Theme tokens");
     var picker = M.selectField("slides-masters-theme-select", "Theme", themeOptions(state), state.master.defaultThemeId);
-    picker.control.className = "sm-theme-select";
+    picker.controlNode.className = "sm-theme-select";
     box.appendChild(picker);
     var actions = document.createElement("div");
     actions.className = "sm-row";
@@ -43,7 +43,7 @@
     nameField.className = "sm-inline-field";
     actions.appendChild(nameField);
     actions.appendChild(M.button("slides-masters-theme-add", "New theme", function () {
-      var name = nameField.control.value.trim();
+      var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
       var id = M.uid("theme");
       M.mutate(function (s) {
@@ -53,7 +53,7 @@
       api.rebuild();
     }, "primary"));
     actions.appendChild(M.button("slides-masters-theme-dup", "Duplicate theme", function () {
-      var id = picker.control.value;
+      var id = picker.controlNode.value;
       M.mutate(function (s) {
         var src = s.themes[id];
         var copyId = M.uid("theme");
@@ -67,7 +67,7 @@
     }));
     box.appendChild(actions);
 
-    var active = M.view(state.themes[picker.control.value] || state.themes[state.master.defaultThemeId]);
+    var active = M.view(state.themes[picker.controlNode.value] || state.themes[state.master.defaultThemeId]);
     var grid = document.createElement("div");
     grid.className = "sm-token-grid";
     M.TOKEN_KEYS.forEach(function (key) {
@@ -109,7 +109,7 @@
     var table = document.createElement("div");
     table.className = "sm-inherit-grid";
     M.TOKEN_KEYS.forEach(function (key) {
-      var res = M.resolve(state, picker.control.value, key);
+      var res = M.resolve(state, picker.controlNode.value, key);
       var row = document.createElement("div");
       row.className = "sm-inherit-row";
       row.appendChild(M.el("span", "sm-inherit-prop", M.tokenLabelKey(key), key));
@@ -129,16 +129,16 @@
       M.labelled(input, "data-i18n-aria-label", M.tokenLabelKey(key), key);
       row.appendChild(input);
       row.appendChild(M.button("slides-masters-inherit-set", "Set override", function () {
-        M.setOverride(picker.control.value, key, input.value);
+        M.setOverride(picker.controlNode.value, key, input.value);
         M.status(api, "slides-masters-status-override-set", "Override saved on slide {n}",
-          { n: Number(picker.control.value) + 1 });
+          { n: Number(picker.controlNode.value) + 1 });
         api.rebuild();
       }));
       if (res.explicit) {
         row.appendChild(M.button("slides-masters-inherit-clear", "Clear override", function () {
-          M.clearOverride(picker.control.value, key);
+          M.clearOverride(picker.controlNode.value, key);
           M.status(api, "slides-masters-status-override-cleared", "Override cleared on slide {n}",
-            { n: Number(picker.control.value) + 1 });
+            { n: Number(picker.controlNode.value) + 1 });
           api.rebuild();
         }));
       }
@@ -157,21 +157,21 @@
     box.appendChild(scope);
     var themePick = M.selectField("slides-masters-theme-select", "Theme", themeOptions(state), state.master.defaultThemeId);
     var layoutPick = M.selectField("slides-masters-layout-list", "Layouts", layoutOptions(state), state.layouts[0].id);
-    themePick.control.className = "sm-theme-select";
-    layoutPick.control.className = "sm-layout-select";
+    themePick.controlNode.className = "sm-theme-select";
+    layoutPick.controlNode.className = "sm-layout-select";
     box.appendChild(themePick);
     box.appendChild(layoutPick);
 
     function targets() {
       var all = Object.keys(state.slides);
-      if (scope.control.value === "all") return all;
+      if (scope.controlNode.value === "all") return all;
       var idx = String(currentIndex());
       return all.indexOf(idx) >= 0 ? [idx] : (all.length ? [all[0]] : []);
     }
     function refreshDiff() {
       diff.innerHTML = "";
       var rows = M.diffApply(M.init(), {
-        slideKeys: targets(), themeId: themePick.control.value, layoutId: layoutPick.control.value
+        slideKeys: targets(), themeId: themePick.controlNode.value, layoutId: layoutPick.controlNode.value
       });
       if (!rows.length) {
         diff.appendChild(M.el("p", "sm-hint", "slides-masters-apply-nochange", "No slides would change"));
@@ -196,20 +196,20 @@
     diff.className = "sm-diff";
     box.appendChild(M.el("h3", "sm-subtitle", "slides-masters-apply-preview", "Changes preview"));
     box.appendChild(diff);
-    scope.control.addEventListener("change", refreshDiff);
-    themePick.control.addEventListener("change", refreshDiff);
-    layoutPick.control.addEventListener("change", refreshDiff);
+    scope.controlNode.addEventListener("change", refreshDiff);
+    themePick.controlNode.addEventListener("change", refreshDiff);
+    layoutPick.controlNode.addEventListener("change", refreshDiff);
     refreshDiff();
 
     var buttons = document.createElement("div");
     buttons.className = "sm-row";
     buttons.appendChild(M.button("slides-masters-apply-theme", "Apply theme", function () {
-      var rows = M.applyTheme({ slideKeys: targets(), themeId: themePick.control.value });
+      var rows = M.applyTheme({ slideKeys: targets(), themeId: themePick.controlNode.value });
       M.status(api, "slides-masters-status-applied", "Applied to {n} slide(s)", { n: rows.length });
       api.rebuild();
     }, "primary"));
     buttons.appendChild(M.button("slides-masters-apply-layout", "Apply layout", function () {
-      var rows = M.applyLayout({ slideKeys: targets(), layoutId: layoutPick.control.value });
+      var rows = M.applyLayout({ slideKeys: targets(), layoutId: layoutPick.controlNode.value });
       M.status(api, "slides-masters-status-applied", "Applied to {n} slide(s)", { n: rows.length });
       api.rebuild();
     }));
