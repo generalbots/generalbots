@@ -110,10 +110,6 @@ tax-mode-label = 운송 방식
 minutes-title = 회의록
 
 # semantic i18n key (#2542)
-minutes-action-schedule = 회의 예약
-minutes-action-new = 새 조치
-minutes-action-attendance = 출석 기록
-minutes-action-create-document = 회의록 작성
 minutes-action-signature = 서명
 
 # semantic i18n key (#2542)
@@ -320,6 +316,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = 타임라인
+plan-gantt-render-failed = 타임라인을 그리지 못했습니다. 이전 보기가 유지됩니다.
+plan-gantt-retry = 다시 시도
+plan-gantt-bar-label = {task} · {start} ~ {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = 어시스턴트
 entity-chat-help-only = 도움만
@@ -360,7 +362,6 @@ vision-item-label = 결과 {index}
 vision-confidence-unavailable = n/a
 vision-region = 영역
 vision-retry = 분석 재시도
-vision-analyze-again = 다시 분석
 vision-analyzing = 이미지 분석 중…
 vision-read-failed = 이미지를 읽을 수 없습니다
 vision-analysis-failed = 분석 실패
@@ -504,7 +505,9 @@ social-publish-denied = 여기에 게시할 권한이 없습니다.
 social-content-required = 게시 전에 내용을 작성하세요.
 social-publishing = 게시 중…
 social-published = 게시됨.
+social-published-other = {community}에 게시했습니다. 현재 초안은 그대로입니다.
 social-publish-failed = 게시할 수 없습니다. 텍스트는 남아 있습니다.
+social-publish-failed-other = {community}에 게시하지 못했습니다. 현재 초안은 그대로입니다.
 social-publish = 게시
 social-preview = 미리보기
 social-assistant-question = 이 게시물 개선 도움
@@ -592,6 +595,11 @@ minutes-select-line = 먼저 실시간 노트에서 줄을 선택하세요.
 minutes-convert-unavailable = 여기서는 결정 양식을 사용할 수 없습니다.
 minutes-converted-decision = 선택 항목이 결정 초안에 복사되었습니다. 기록하기 전에 검토하세요.
 minutes-converted-followup = 선택 항목이 후속 조치 초안에 복사되었습니다. 할당하기 전에 담당자와 기한을 검토하세요.
+minutes-convert-replace-confirm = 이 양식에는 이미 초안이 있습니다. 선택한 텍스트로 바꿀까요? 취소를 선택하면 현재 초안을 계속 편집합니다.
+minutes-convert-kept = 초안을 유지했습니다. 선택 내용이 적용되지 않았습니다.
+minutes-convert-replaced = 초안을 선택 내용으로 바꿨습니다. 실행 취소하면 이전 값이 복원됩니다.
+minutes-convert-undone = 이전 초안을 복원했습니다.
+minutes-convert-undo = 실행 취소
 minutes-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 후속 조치 초안을 작성하세요.
 
 # --- #3520 JukeBox transport labels ---

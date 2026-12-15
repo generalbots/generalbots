@@ -110,10 +110,6 @@ tax-mode-label = Modalità
 minutes-title = Processo verbale della riunione
 
 # semantic i18n key (#2542)
-minutes-action-schedule = Pianifica riunione
-minutes-action-new = Nuova azione
-minutes-action-attendance = Registra presenza
-minutes-action-create-document = Crea verbale
 minutes-action-signature = Firma
 
 # semantic i18n key (#2542)
@@ -320,6 +316,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = Sequenza temporale
+plan-gantt-render-failed = Impossibile disegnare la sequenza temporale. La vista precedente resta visibile.
+plan-gantt-retry = Riprova
+plan-gantt-bar-label = {task} · {start} – {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = Assistente
 entity-chat-help-only = Solo aiuto
@@ -360,7 +362,6 @@ vision-item-label = Risultato {index}
 vision-confidence-unavailable = n/a
 vision-region = Regione
 vision-retry = Riprova analisi
-vision-analyze-again = Analizza di nuovo
 vision-analyzing = Analisi immagine…
 vision-read-failed = Impossibile leggere l'immagine
 vision-analysis-failed = Analisi fallita
@@ -504,7 +505,9 @@ social-publish-denied = Non hai più il permesso di pubblicare qui.
 social-content-required = Scrivi qualcosa prima di pubblicare.
 social-publishing = Pubblicazione…
 social-published = Pubblicato.
+social-published-other = Pubblicato in {community}. La bozza corrente non è stata toccata.
 social-publish-failed = Impossibile pubblicare. Il testo è ancora qui.
+social-publish-failed-other = Impossibile pubblicare in {community}. La bozza corrente non è stata toccata.
 social-publish = Pubblica
 social-preview = Anteprima
 social-assistant-question = Aiuta a migliorare questo post
@@ -592,6 +595,11 @@ minutes-select-line = Seleziona prima una riga nelle note dal vivo.
 minutes-convert-unavailable = Il modulo della decisione non è disponibile qui.
 minutes-converted-decision = Selezione copiata nella bozza di decisione. Rivedila prima di registrarla.
 minutes-converted-followup = Selezione copiata nella bozza di follow-up. Rivedi responsabile e scadenza prima di assegnare.
+minutes-convert-replace-confirm = Questo modulo contiene già una bozza. Sostituirla con il testo selezionato? Scegli Annulla per continuare a modificare la bozza corrente.
+minutes-convert-kept = Bozza mantenuta. La selezione non è stata applicata.
+minutes-convert-replaced = Bozza sostituita con la selezione. Annulla ripristina i valori precedenti.
+minutes-convert-undone = Bozza precedente ripristinata.
+minutes-convert-undo = Annulla
 minutes-chat-unavailable = Chat non è disponibile qui. Apri Chat dal desktop per redigere i follow-up.
 
 # --- #3520 JukeBox transport labels ---

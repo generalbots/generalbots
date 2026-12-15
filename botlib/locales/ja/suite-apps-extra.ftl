@@ -110,10 +110,6 @@ tax-mode-label = 輸送モード
 minutes-title = 議事録
 
 # semantic i18n key (#2542)
-minutes-action-schedule = 会議を予定する
-minutes-action-new = 新しいアクション
-minutes-action-attendance = 出席を記録する
-minutes-action-create-document = 議事録を作成する
 minutes-action-signature = 署名
 
 # semantic i18n key (#2542)
@@ -312,6 +308,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = タイムライン
+plan-gantt-render-failed = タイムラインを描画できませんでした。前の表示をそのまま残しています。
+plan-gantt-retry = 再試行
+plan-gantt-bar-label = {task} · {start} ～ {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = アシスタント
 entity-chat-help-only = ヘルプのみ
@@ -352,7 +354,6 @@ vision-item-label = 検出 {index}
 vision-confidence-unavailable = n/a
 vision-region = 領域
 vision-retry = 分析を再試行
-vision-analyze-again = もう一度分析
 vision-analyzing = 画像を分析中…
 vision-read-failed = 画像を読み取れませんでした
 vision-analysis-failed = 分析失敗
@@ -496,7 +497,9 @@ social-publish-denied = ここに投稿する権限がなくなりました。
 social-content-required = 投稿前に内容を入力してください。
 social-publishing = 投稿中…
 social-published = 投稿しました。
+social-published-other = {community} に投稿しました。現在の下書きはそのままです。
 social-publish-failed = 投稿できませんでした。テキストは残っています。
+social-publish-failed-other = {community} に投稿できませんでした。現在の下書きはそのままです。
 social-publish = 投稿
 social-preview = プレビュー
 social-assistant-question = この投稿の改善を手伝う
@@ -584,6 +587,11 @@ minutes-select-line = 先にライブノートの行を選択してください�
 minutes-convert-unavailable = ここでは決定事項フォームを利用できません。
 minutes-converted-decision = 選択範囲を決定事項の下書きにコピーしました。記録する前に確認してください。
 minutes-converted-followup = 選択範囲をフォローアップの下書きにコピーしました。割り当て前に担当者と期限を確認してください。
+minutes-convert-replace-confirm = このフォームには下書きがあります。選択したテキストで置き換えますか？現在の下書きを編集し続けるにはキャンセルを選んでください。
+minutes-convert-kept = 下書きを保持しました。選択内容は適用されていません。
+minutes-convert-replaced = 下書きを選択内容で置き換えました。元に戻すと以前の値が復元されます。
+minutes-convert-undone = 以前の下書きを復元しました。
+minutes-convert-undo = 元に戻す
 minutes-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてフォローアップを下書きしてください。
 
 # --- #3520 JukeBox transport labels ---

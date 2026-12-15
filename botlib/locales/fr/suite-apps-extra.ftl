@@ -110,10 +110,6 @@ tax-mode-label = Modalité
 minutes-title = Comptes rendus de réunion
 
 # semantic i18n key (#2542)
-minutes-action-schedule = Planifier une réunion
-minutes-action-new = Nouvelle action
-minutes-action-attendance = Enregistrer les présences
-minutes-action-create-document = Créer un compte rendu
 minutes-action-signature = Signature
 
 # semantic i18n key (#2542)
@@ -312,6 +308,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = Chronologie
+plan-gantt-render-failed = La chronologie n'a pas pu être dessinée. La vue précédente reste affichée.
+plan-gantt-retry = Réessayer
+plan-gantt-bar-label = {task} · {start} à {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = Assistant
 entity-chat-help-only = Aide seule
@@ -352,7 +354,6 @@ vision-item-label = Résultat {index}
 vision-confidence-unavailable = n/a
 vision-region = Région
 vision-retry = Relancer l'analyse
-vision-analyze-again = Analyser à nouveau
 vision-analyzing = Analyse de l'image…
 vision-read-failed = Impossible de lire l'image
 vision-analysis-failed = Échec de l'analyse
@@ -496,7 +497,9 @@ social-publish-denied = Vous n'avez plus l'autorisation de publier ici.
 social-content-required = Écrivez quelque chose avant de publier.
 social-publishing = Publication…
 social-published = Publié.
+social-published-other = Publié dans {community}. Le brouillon actuel est intact.
 social-publish-failed = Impossible de publier. Votre texte est toujours là.
+social-publish-failed-other = Impossible de publier dans {community}. Le brouillon actuel est intact.
 social-publish = Publier
 social-preview = Aperçu
 social-assistant-question = Aider à améliorer cette publication
@@ -584,6 +587,11 @@ minutes-select-line = Sélectionnez d’abord une ligne dans les notes en direct
 minutes-convert-unavailable = Le formulaire de décision n’est pas disponible ici.
 minutes-converted-decision = Sélection copiée dans le brouillon de décision. Vérifiez-la avant d’enregistrer.
 minutes-converted-followup = Sélection copiée dans le brouillon de suivi. Vérifiez le responsable et l’échéance avant d’assigner.
+minutes-convert-replace-confirm = Ce formulaire contient déjà un brouillon. Le remplacer par le texte sélectionné ? Choisissez Annuler pour continuer à modifier le brouillon actuel.
+minutes-convert-kept = Brouillon conservé. La sélection n’a pas été appliquée.
+minutes-convert-replaced = Brouillon remplacé par la sélection. Annuler restaure les valeurs précédentes.
+minutes-convert-undone = Brouillon précédent restauré.
+minutes-convert-undo = Annuler
 minutes-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour rédiger les suivis.
 
 # --- #3520 JukeBox transport labels ---

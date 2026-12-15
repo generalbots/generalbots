@@ -110,10 +110,6 @@ tax-mode-label = 运输方式
 minutes-title = 会议纪要
 
 # semantic i18n key (#2542)
-minutes-action-schedule = 安排会议
-minutes-action-new = 新建行动项
-minutes-action-attendance = 记录出勤
-minutes-action-create-document = 创建会议纪要
 minutes-action-signature = 签名
 
 # semantic i18n key (#2542)
@@ -312,6 +308,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = 时间线
+plan-gantt-render-failed = 无法绘制时间线。仍显示上一个视图。
+plan-gantt-retry = 重试
+plan-gantt-bar-label = {task} · {start} 至 {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = 助手
 entity-chat-help-only = 仅帮助
@@ -352,7 +354,6 @@ vision-item-label = 发现 {index}
 vision-confidence-unavailable = n/a
 vision-region = 区域
 vision-retry = 重试分析
-vision-analyze-again = 重新分析
 vision-analyzing = 正在分析图片…
 vision-read-failed = 无法读取图片
 vision-analysis-failed = 分析失败
@@ -496,7 +497,9 @@ social-publish-denied = 您已无权在此发布。
 social-content-required = 发布前请先写内容。
 social-publishing = 正在发布…
 social-published = 已发布。
+social-published-other = 已发布到 {community}。当前草稿保持不变。
 social-publish-failed = 无法发布。您的文字仍在。
+social-publish-failed-other = 无法发布到 {community}。当前草稿保持不变。
 social-publish = 发布
 social-preview = 预览
 social-assistant-question = 帮助改进此帖子
@@ -584,6 +587,11 @@ minutes-select-line = 请先在实时笔记中选择一行。
 minutes-convert-unavailable = 此处无法使用决策表单。
 minutes-converted-decision = 所选内容已复制到决策草稿。记录前请先审核。
 minutes-converted-followup = 所选内容已复制到后续事项草稿。分配前请审核负责人和截止日期。
+minutes-convert-replace-confirm = 此表单已有草稿。要用所选文本替换吗？选择“取消”可继续编辑当前草稿。
+minutes-convert-kept = 已保留草稿。所选内容未应用。
+minutes-convert-replaced = 已将草稿替换为所选内容。撤销可恢复之前的值。
+minutes-convert-undone = 已恢复之前的草稿。
+minutes-convert-undo = 撤销
 minutes-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天起草后续事项。
 
 # --- #3520 JukeBox transport labels ---

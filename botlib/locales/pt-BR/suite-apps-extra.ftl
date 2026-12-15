@@ -110,10 +110,6 @@ tax-mode-label = Modalidade
 minutes-title = Atas de reunião
 
 # semantic i18n key (#2542)
-minutes-action-schedule = Agendar reunião
-minutes-action-new = Nova ação
-minutes-action-attendance = Registrar presença
-minutes-action-create-document = Criar ata
 minutes-action-signature = Assinatura
 
 # semantic i18n key (#2542)
@@ -320,6 +316,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = Linha do tempo
+plan-gantt-render-failed = Não foi possível desenhar a linha do tempo. A vista anterior continua a ser exibida.
+plan-gantt-retry = Tentar novamente
+plan-gantt-bar-label = {task} · {start} a {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = Assistente
 entity-chat-help-only = Apenas ajuda
@@ -360,7 +362,6 @@ vision-item-label = Achado {index}
 vision-confidence-unavailable = n/a
 vision-region = Região
 vision-retry = Tentar análise novamente
-vision-analyze-again = Analisar novamente
 vision-analyzing = Analisando imagem…
 vision-read-failed = Não foi possível ler a imagem
 vision-analysis-failed = Falha na análise
@@ -504,7 +505,9 @@ social-publish-denied = Você não tem mais permissão para publicar aqui.
 social-content-required = Escreva algo antes de publicar.
 social-publishing = Publicando…
 social-published = Publicado.
+social-published-other = Publicado em {community}. O rascunho atual foi preservado.
 social-publish-failed = Não foi possível publicar. Seu texto continua aqui.
+social-publish-failed-other = Não foi possível publicar em {community}. O rascunho atual foi preservado.
 social-publish = Publicar
 social-preview = Prévia
 social-assistant-question = Ajude a refinar esta publicação
@@ -592,6 +595,11 @@ minutes-select-line = Selecione uma linha nas notas ao vivo primeiro.
 minutes-convert-unavailable = O formulário de decisão não está disponível aqui.
 minutes-converted-decision = Seleção copiada para o rascunho de decisão. Revise antes de registrar.
 minutes-converted-followup = Seleção copiada para o rascunho de follow-up. Revise responsável e prazo antes de atribuir.
+minutes-convert-replace-confirm = Este formulário já tem um rascunho. Substituí-lo pelo texto selecionado? Escolha Cancelar para continuar editando o rascunho atual.
+minutes-convert-kept = Rascunho mantido. A seleção não foi aplicada.
+minutes-convert-replaced = Rascunho substituído pela seleção. Desfazer restaura os valores anteriores.
+minutes-convert-undone = Rascunho anterior restaurado.
+minutes-convert-undo = Desfazer
 minutes-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para redigir follow-ups.
 
 # --- #3520 JukeBox transport labels ---

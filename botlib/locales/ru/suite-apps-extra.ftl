@@ -110,10 +110,6 @@ tax-mode-label = Режим
 minutes-title = Протоколы заседаний
 
 # semantic i18n key (#2542)
-minutes-action-schedule = Запланировать встречу
-minutes-action-new = Новое действие
-minutes-action-attendance = Записать присутствующих
-minutes-action-create-document = Создать протокол
 minutes-action-signature = Подписание
 
 # semantic i18n key (#2542)
@@ -320,6 +316,12 @@ plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
 plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.
 
+# #3992 — Gantt timeline headers, failure recovery and accessible bar labels
+plan-gantt-timeline = Временная шкала
+plan-gantt-render-failed = Не удалось построить временную шкалу. Предыдущий вид сохранён.
+plan-gantt-retry = Повторить
+plan-gantt-bar-label = {task} · {start} — {end} · {status}
+
 # --- #3515-#3522 entity review, triage, composer and evidence surfaces ---
 entity-chat-title = Ассистент
 entity-chat-help-only = Только помощь
@@ -360,7 +362,6 @@ vision-item-label = Результат {index}
 vision-confidence-unavailable = n/a
 vision-region = Область
 vision-retry = Повторить анализ
-vision-analyze-again = Анализировать снова
 vision-analyzing = Анализ изображения…
 vision-read-failed = Не удалось прочитать изображение
 vision-analysis-failed = Ошибка анализа
@@ -504,7 +505,9 @@ social-publish-denied = У вас больше нет права публико�
 social-content-required = Напишите что-нибудь перед публикацией.
 social-publishing = Публикация…
 social-published = Опубликовано.
+social-published-other = Опубликовано в сообществе {community}. Текущий черновик не изменён.
 social-publish-failed = Не удалось опубликовать. Ваш текст сохранён.
+social-publish-failed-other = Не удалось опубликовать в сообществе {community}. Текущий черновик не изменён.
 social-publish = Опубликовать
 social-preview = Предпросмотр
 social-assistant-question = Помочь улучшить этот пост
@@ -592,6 +595,11 @@ minutes-select-line = Сначала выделите строку в живых
 minutes-convert-unavailable = Форма решения здесь недоступна.
 minutes-converted-decision = Выделенное скопировано в черновик решения. Проверьте перед записью.
 minutes-converted-followup = Выделенное скопировано в черновик поручения. Проверьте исполнителя и срок перед назначением.
+minutes-convert-replace-confirm = В этой форме уже есть черновик. Заменить его выделенным текстом? Выберите «Отмена», чтобы продолжить редактирование текущего черновика.
+minutes-convert-kept = Черновик сохранён. Выделение не применено.
+minutes-convert-replaced = Черновик заменён выделением. «Отменить» восстановит предыдущие значения.
+minutes-convert-undone = Предыдущий черновик восстановлен.
+minutes-convert-undo = Отменить
 minutes-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы создать поручения.
 
 # --- #3520 JukeBox transport labels ---
