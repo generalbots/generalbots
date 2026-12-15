@@ -384,6 +384,14 @@
   color: var(--id-muted);
   font-size: var(--id-text-sm);
 }
+[data-gb-app="video"] .image-to-video-job-actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--id-space-2);
+  margin:0 var(--id-space-4) var(--id-space-3);
+}
+[data-gb-app="video"] .image-to-video-job-actions button{ min-block-size:44px; }
 [data-gb-app="video"] .image-to-video-result{
   margin: 0 var(--id-space-4) var(--id-space-4);
 }

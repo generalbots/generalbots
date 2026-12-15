@@ -12,21 +12,57 @@
         return text;
     }
 
+    function logicalLines(tab) {
+        var buffer = tab.term.buffer.active;
+        var lines = [];
+        var current = null;
+        for (var row = 0; row < buffer.length; row += 1) {
+            var line = buffer.getLine(row);
+            if (!line) continue;
+            if (!current || !line.isWrapped) {
+                current = { text: "", cells: [] };
+                lines.push(current);
+            }
+            var physical = line.translateToString(true);
+            var mapped = "";
+            for (var column = 0; column < line.length && mapped.length < physical.length; column += 1) {
+                var cell = typeof line.getCell === "function" ? line.getCell(column) : null;
+                var chars = cell && typeof cell.getChars === "function" ? cell.getChars() : "";
+                if (!chars) continue;
+                var remaining = physical.length - mapped.length;
+                var visibleChars = chars.slice(0, remaining);
+                mapped += visibleChars;
+                for (var offset = 0; offset < visibleChars.length; offset += 1) {
+                    current.text += visibleChars.charAt(offset);
+                    current.cells.push({ row: row, col: column });
+                }
+            }
+            if (mapped.length !== physical.length) {
+                // Older xterm adapters expose only translateToString(). Keep
+                // matching available there, with the physical column fallback.
+                current.text += physical.slice(mapped.length);
+                for (var fallback = mapped.length; fallback < physical.length; fallback += 1) {
+                    current.cells.push({ row: row, col: fallback });
+                }
+            }
+        }
+        return lines;
+    }
+
     function matches(app, tab, query) {
         var out = [];
         if (!query) return out;
-        var buffer = tab.term.buffer.active;
+        var lines = logicalLines(tab);
         var needle = query.toLowerCase();
-        for (var row = 0; row < buffer.length; row++) {
-            var line = buffer.getLine(row);
-            if (!line) continue;
-            var text = line.translateToString(true).toLowerCase();
+        lines.forEach(function (line) {
+            var text = line.text.toLowerCase();
             var index = text.indexOf(needle);
             while (index !== -1) {
-                out.push({ row: row, col: index, len: query.length });
-                index = text.indexOf(needle, index + needle.length);
+                var cell = line.cells[index] || { row: 0, col: 0 };
+                out.push({ row: cell.row, col: cell.col, len: query.length });
+                index = text.indexOf(needle, index + Math.max(1, needle.length));
             }
-        }
+        });
         return out;
     }
 

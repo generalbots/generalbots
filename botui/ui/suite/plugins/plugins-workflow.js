@@ -9,6 +9,8 @@
     var pendingName = "";
     var pendingVersion = "";
     var lastFocus = null;
+    var lastFocusName = "";
+    var pluginQuery = "";
 
     function t(key, fallback, params) {
         var text = fallback;
@@ -82,6 +84,35 @@
             if (cards[i].getAttribute('data-plugin-name') === name) return cards[i];
         }
         return null;
+    }
+
+    function applyPluginSearch() {
+        var list = el('plugin-list');
+        if (!list) return;
+        var query = pluginQuery.trim().toLowerCase();
+        var cards = list.querySelectorAll('.plugin-card');
+        var visible = 0;
+        Array.prototype.forEach.call(cards, function (card) {
+            var haystack = [
+                card.getAttribute('data-plugin-name') || '',
+                card.getAttribute('data-plugin-functions') || '',
+                card.textContent || ''
+            ].join(' ').toLowerCase();
+            var match = !query || haystack.indexOf(query) !== -1;
+            card.hidden = !match;
+            if (match) visible += 1;
+        });
+        var notice = list.querySelector('[data-plugin-search-empty]');
+        if (!notice) {
+            notice = document.createElement('div');
+            notice.className = 'empty-state';
+            notice.setAttribute('data-plugin-search-empty', 'true');
+            list.appendChild(notice);
+        }
+        notice.textContent = query && !visible
+            ? t('plugins-find-empty', 'No installed plugin or command matches this search.')
+            : '';
+        notice.hidden = !query || visible > 0;
     }
 
     function detailRow(key, fallback, value) {
@@ -209,6 +240,7 @@
         }
         if (window.htmx) htmx.process(document.body);
         syncSigningState();
+        applyPluginSearch();
         return root;
     }
 
@@ -295,6 +327,7 @@
         var drawer = el('plugin-detail');
         if (!body || !drawer) return;
         lastFocus = document.activeElement;
+        lastFocusName = card.getAttribute('data-plugin-name') || '';
         var activation = card.getAttribute('data-plugin-status') === 'enabled'
             ? t('plugins-status-enabled', 'Enabled')
             : t('plugins-status-disabled', 'Disabled');
@@ -325,7 +358,9 @@
     function closeDetails() {
         var drawer = el('plugin-detail');
         if (drawer) drawer.hidden = true;
-        if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+        var focusTarget = lastFocus && lastFocus.isConnected ? lastFocus : cardByName(lastFocusName);
+        if (focusTarget) focusTarget.focus();
+        else if (el('plugins-find')) el('plugins-find').focus();
     }
 
     function bindChat() {
@@ -356,6 +391,14 @@
     function boot() {
         var btn = el('pluginUploadBtn');
         var input = el('fileInput');
+        var search = el('plugins-find');
+        if (search) {
+            search.value = pluginQuery;
+            search.addEventListener('input', function () {
+                pluginQuery = search.value;
+                applyPluginSearch();
+            });
+        }
         if (btn && input) {
             btn.addEventListener('click', function () { input.click(); });
             input.addEventListener('change', function () {
@@ -378,8 +421,14 @@
             if (el('plugin-preview') && !el('plugin-preview').hidden) closePreview();
             else if (el('plugin-detail') && !el('plugin-detail').hidden) closeDetails();
         });
-        document.body.addEventListener('htmx:afterSwap', syncSigningState);
-        document.body.addEventListener('htmx:afterSettle', syncSigningState);
+        document.body.addEventListener('htmx:afterSwap', function () {
+            syncSigningState();
+            applyPluginSearch();
+        });
+        document.body.addEventListener('htmx:afterSettle', function () {
+            syncSigningState();
+            applyPluginSearch();
+        });
         document.body.addEventListener('htmx:responseError', function (event) {
             if (!event.target) return;
             var xhr = event.detail && event.detail.xhr;
@@ -403,6 +452,7 @@
         });
         bindChat();
         syncSigningState();
+        applyPluginSearch();
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

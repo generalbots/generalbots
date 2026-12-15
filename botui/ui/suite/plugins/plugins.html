@@ -27,6 +27,10 @@
             <input type="file" id="fileInput" class="file-input" accept=".json">
         </div>
         <div id="plugins-status" class="plugins-status" data-tour="plugins.status" role="status" aria-live="polite"></div>
+        <div class="plugins-search" role="search">
+            <label for="plugins-find" data-i18n="plugins-find-label">Find a plugin or command</label>
+            <input type="search" id="plugins-find" autocomplete="off" data-i18n-placeholder="plugins-find-placeholder" placeholder="Name or command">
+        </div>
         <div id="plugin-list" data-tour="plugins.list" hx-get="/api/ui/plugins" hx-trigger="load" hx-swap="outerHTML"
              data-gb-states="cards"
              data-gb-empty-icon="layout"

@@ -26,6 +26,9 @@
     paused: false,
     unread: 0,
     selected: null,
+    markedId: "",
+    markNotice: "",
+    markHidden: false,
     filter: "",
     started: false,
     status: "idle",
@@ -180,6 +183,7 @@
         var row = node("li", "events-event");
         row.dataset.eventId = event.id;
         if (state.selected && state.selected.id === event.id) row.classList.add("is-selected");
+        if (state.markedId && state.markedId === event.id) row.classList.add("is-marked");
         var button = node("button", "events-event-open");
         button.type = "button";
         button.setAttribute("aria-pressed", state.selected && state.selected.id === event.id ? "true" : "false");
@@ -188,6 +192,9 @@
         button.appendChild(node("span", "events-event-occurred",
           tr("events-occurred", "Occurred {time}", { time: when })));
         button.appendChild(node("span", "events-event-status", deliveryStatus(event)));
+        if (state.markedId && state.markedId === event.id) {
+          button.appendChild(node("span", "events-event-mark", tr("events-marked", "Marked")));
+        }
         button.addEventListener("click", function () { select(event); });
         row.appendChild(button);
         items.appendChild(row);
@@ -223,6 +230,56 @@
     fact(tr("events-col-key", "Idempotency key"), (deadLetterFor(event.id) || {}).idempotency_key, true);
     fact(tr("events-subscription", "Subscription"), event.subscription, true);
     host.appendChild(table);
+
+    var markActions = node("div", "events-mark-actions");
+    var markButton = node("button", "events-btn");
+    markButton.type = "button";
+    if (state.markedId === event.id) {
+      markButton.textContent = tr("events-clear-mark", "Clear mark");
+      markButton.addEventListener("click", function () {
+        state.markedId = "";
+        state.markNotice = "";
+        state.markHidden = false;
+        renderTimeline();
+        renderInspector();
+      });
+    } else {
+      markButton.textContent = tr("events-mark-review", "Mark for review");
+      markButton.addEventListener("click", function () {
+        state.markedId = event.id;
+        state.markNotice = "";
+        state.markHidden = false;
+        renderTimeline();
+        renderInspector();
+      });
+    }
+    markActions.appendChild(markButton);
+    if (state.markedId && state.markedId !== event.id) {
+      var returnButton = node("button", "events-btn");
+      returnButton.type = "button";
+      returnButton.textContent = tr("events-return-to-mark", "Return to mark");
+      returnButton.addEventListener("click", returnToMark);
+      markActions.appendChild(returnButton);
+    }
+    host.appendChild(markActions);
+    if (state.markNotice) {
+      var markStatus = node("p", "events-status", state.markNotice);
+      markStatus.setAttribute("role", "status");
+      host.appendChild(markStatus);
+      if (state.markHidden && state.markedId) {
+        var reveal = node("button", "events-btn");
+        reveal.type = "button";
+        reveal.textContent = tr("events-reveal-mark", "Reveal marked event");
+        reveal.addEventListener("click", function () {
+          state.filter = "";
+          state.markNotice = "";
+          state.markHidden = false;
+          renderFilter();
+          returnToMark();
+        });
+        host.appendChild(reveal);
+      }
+    }
 
     var letter = deadLetterFor(event.id);
     var scope = node("div", "events-replay-scope");
@@ -286,6 +343,29 @@
     if (NS.streamView) NS.streamView.focusTimelineEvent(event.id);
   }
 
+  function returnToMark() {
+    if (!state.markedId) return;
+    var event = state.events.filter(function (item) { return item.id === state.markedId; })[0];
+    if (!event) {
+      state.markHidden = false;
+      state.markNotice = tr("events-mark-evicted", "The marked event is no longer in the retained timeline.");
+      renderInspector();
+      return;
+    }
+    if (!matches(event)) {
+      state.markHidden = true;
+      state.markNotice = tr("events-mark-hidden", "The marked event is hidden by the current filter.");
+      renderInspector();
+      return;
+    }
+    state.markNotice = "";
+    state.markHidden = false;
+    state.selected = event;
+    renderTimeline();
+    renderInspector();
+    if (NS.streamView) NS.streamView.focusTimelineEvent(event.id);
+  }
+
   function onEnvelope(envelope) {
     if (!envelope || !envelope.event_type) return;
     if (state.seenTypes.indexOf(envelope.event_type) === -1) {
@@ -294,6 +374,7 @@
     }
     var event = normalize(envelope);
     if (!event.key) event.key = "local:" + (state.local += 1);
+    if (!event.id) event.id = event.key;
     var duplicate = null;
     for (var d = 0; d < state.events.length && !duplicate; d += 1) {
       if (state.events[d].key === event.key) duplicate = state.events[d];
@@ -318,6 +399,9 @@
     }
     state.events.splice(at, 0, event);
     if (state.events.length > MAX_EVENTS) state.events.length = MAX_EVENTS;
+    if (state.markedId && !state.events.some(function (item) { return item.id === state.markedId; })) {
+      state.markNotice = tr("events-mark-evicted", "The marked event is no longer in the retained timeline.");
+    }
     if (state.paused) {
       state.unread += 1;
       renderToolbar();

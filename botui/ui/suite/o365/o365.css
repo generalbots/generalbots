@@ -45,7 +45,7 @@
 .o365-badge.folder{background:var(--id-accent-soft);color:var(--id-accent-text)}
 .o365-badge.file{background:var(--id-fill);color:var(--id-text)}
 .o365-breadcrumb{display:flex;align-items:center;gap:4px;padding:8px 0;margin-bottom:12px;flex-wrap:wrap}
-.o365-breadcrumb-item{padding:4px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-pill);color:var(--id-muted);font-size:var(--text-2xs);cursor:pointer;transition:background var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease)}
+.o365-breadcrumb-item{padding:4px 10px;min-block-size:44px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-pill);color:var(--id-muted);font-size:var(--text-2xs);cursor:pointer;transition:background var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease)}
 .o365-breadcrumb-item:hover{background:var(--id-fill);border-color:var(--id-accent);color:var(--id-accent-text)}
 .o365-link-btn{padding:0;background:transparent;border:none;border-radius:var(--id-radius-sm);color:var(--id-accent-text);font:inherit;font-size:var(--text-2xs);cursor:pointer}
 .o365-link-btn:hover{text-decoration:underline}

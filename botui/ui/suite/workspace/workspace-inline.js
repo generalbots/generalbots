@@ -217,34 +217,60 @@
         });
     }
 
+    function setEditorBusy(busy) {
+        var content = document.getElementById("page-content");
+        var title = document.getElementById("page-title");
+        var favorite = document.getElementById("favorite-page-btn");
+        var blocks = document.getElementById("blocks-container");
+        if (content) content.setAttribute("aria-busy", busy ? "true" : "false");
+        if (title) title.disabled = busy;
+        if (favorite) favorite.disabled = busy;
+        if (!blocks) return;
+        blocks.setAttribute("aria-busy", busy ? "true" : "false");
+        blocks.querySelectorAll(".block").forEach(function (block) {
+            if (block.getAttribute("data-block-opaque") === "1") return;
+            block.setAttribute("contenteditable", busy ? "false" : "true");
+        });
+    }
+
+    function setActivePage(pageId) {
+        document.querySelectorAll(".page-title").forEach(function (link) {
+            link.classList.toggle("active", Boolean(pageId) && link.dataset.pageId === pageId);
+        });
+    }
+
     function openWorkspacePage(pageId) {
         if (!pageId) return;
-        currentPageId = pageId;
+        var previousPageId = currentPageId;
         var ticket = ++pageRequestSeq;
-        document.querySelectorAll(".page-title").forEach(function (link) {
-            link.classList.toggle("active", link.dataset.pageId === pageId);
-        });
-        fetch("/api/ui/pages/" + encodeURIComponent(pageId) + "/editor", {
-            credentials: "same-origin",
-            headers: { Accept: "application/json" },
-        })
-            .then(function (response) {
-                if (!response.ok) throw new Error(wsT("workspace-open-failed", "Could not open page"));
-                return response.json();
-            })
-            .then(function (page) {
-                if (ticket !== pageRequestSeq) return;
-                var title = document.getElementById("page-title");
-                if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
-                renderBlocks(page.blocks || []);
-                updateFavorite(Boolean(page.favorite));
-                status(wsT("workspace-opened", "Opened"));
-                refreshSidebar();
-            })
-            .catch(function () {
-                if (ticket !== pageRequestSeq) return;
-                status(wsT("workspace-open-failed", "Could not open page"));
+        setEditorBusy(true);
+        status(wsT("workspace-opening", "Opening page…"));
+        Promise.resolve(flushPendingSave()).then(function () {
+            return fetch("/api/ui/pages/" + encodeURIComponent(pageId) + "/editor", {
+                credentials: "same-origin",
+                headers: { Accept: "application/json" },
             });
+        }).then(function (response) {
+            if (!response.ok) throw new Error(wsT("workspace-open-failed", "Could not open page"));
+            return response.json();
+        }).then(function (page) {
+            if (ticket !== pageRequestSeq) return;
+            currentPageId = pageId;
+            setActivePage(pageId);
+            var title = document.getElementById("page-title");
+            if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
+            renderBlocks(page.blocks || []);
+            updateFavorite(Boolean(page.favorite));
+            setEditorBusy(false);
+            status(wsT("workspace-opened", "Opened"));
+            refreshSidebar();
+        }).catch(function () {
+            if (ticket !== pageRequestSeq) return;
+            currentPageId = previousPageId;
+            setActivePage(previousPageId);
+            setEditorBusy(false);
+            status(wsT("workspace-open-failed", "Could not open page"));
+        });
     }
 
     function savePage(payload, pageId) {
