@@ -7,6 +7,8 @@
 
 use std::fmt;
 
+use super::value::canonical_error_literal;
+
 /// A single lexical token with the span it occupied in the source.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Token {
@@ -25,6 +27,8 @@ pub enum TokenKind {
     Str(String),
     /// A boolean literal `TRUE` / `FALSE`.
     Bool(bool),
+    /// An error literal such as `#N/A` or `#DIV/0!` in canonical spelling.
+    Error(String),
     /// A cell reference such as `A1`, `$A$1` or a range `A1:B3`.
     Reference(String),
     /// A sheet-qualified name such as `Sheet2!A1` (kept whole).
@@ -50,6 +54,7 @@ impl fmt::Display for TokenKind {
             TokenKind::Number(n) => write!(f, "{n}"),
             TokenKind::Str(s) => write!(f, "\"{s}\""),
             TokenKind::Bool(b) => write!(f, "{b}"),
+            TokenKind::Error(e) => f.write_str(e),
             TokenKind::Reference(r) | TokenKind::SheetRef(r) | TokenKind::Ident(r) => {
                 f.write_str(r)
             }
@@ -125,6 +130,36 @@ pub fn lex(input: &str) -> LexResult<Vec<Token>> {
                 end: i,
             });
             continue;
+        }
+        // Error literal: a value token, not punctuation. Without this an
+        // `IFNA(#N/A, 9)` argument fell through the lexer and the whole
+        // formula degraded to a bare `#ERROR!`.
+        if c == b'#' {
+            let start = i;
+            i += 1;
+            while i < n
+                && (bytes[i].is_ascii_alphanumeric()
+                    || matches!(bytes[i], b'/' | b'?' | b'!' | b'_' | b'%'))
+            {
+                i += 1;
+            }
+            let raw = &input[start..i];
+            match canonical_error_literal(raw) {
+                Some(code) => {
+                    tokens.push(Token {
+                        kind: TokenKind::Error(code.to_string()),
+                        start,
+                        end: i,
+                    });
+                    continue;
+                }
+                None => {
+                    return Err(LexError {
+                        offset: start,
+                        message: format!("unknown error literal \"{raw}\""),
+                    });
+                }
+            }
         }
         // Number.
         if c.is_ascii_digit() || (c == b'.' && i + 1 < n && bytes[i + 1].is_ascii_digit()) {
@@ -353,6 +388,17 @@ mod tests {
             .collect();
         assert_eq!(kinds[0], TokenKind::Bool(true));
         assert_eq!(kinds[2], TokenKind::Bool(false));
+    }
+
+    #[test]
+    fn lexes_error_literals() {
+        let kinds: Vec<TokenKind> = lex("#n/a+#DIV/0!")
+            .expect("lex")
+            .into_iter()
+            .map(|t| t.kind)
+            .collect();
+        assert_eq!(kinds[0], TokenKind::Error("#N/A".to_string()));
+        assert_eq!(kinds[2], TokenKind::Error("#DIV/0!".to_string()));
     }
 
     #[test]

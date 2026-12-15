@@ -51,15 +51,15 @@ fn error(formula: &str, expected: &str) {
 #[test]
 fn financial_vectors_match_the_preview() {
     close("=PMT(0.05/12,360,100000)", -536.8216230121398);
-    close("=IPMT(0.1/12,1,36,8000)", -66.3341127119215);
-    close("=PPMT(0.1/12,1,36,8000)", -190.696896763988);
-    close("=FV(0.05/12,12,-100,-1000)", -103888.3042390117);
+    close("=IPMT(0.1/12,1,36,8000)", -66.66666666666667);
+    close("=PPMT(0.1/12,1,36,8000)", -191.47083088403394);
+    close("=FV(0.05/12,12,-100,-1000)", 2279.0474470433246);
     close("=PV(0.05/12,12,-100)", 1168.122200429816);
-    close("=RATE(36,-257.026,8000)", 0.008333333);
+    close("=RATE(36,-257.026,8000)", 0.008086407782912506);
     // The catalog still prints 10.103; the committed JS NPER formula yields
     // this value for the same arguments and is the parity reference here.
     close("=NPER(0.05/12,-100,1000)", 10.235572520782311);
-    close("=NPV(0.1,-1000,100,200,300,400,500)", 65.25883105351687);
+    close("=NPV(0.1,-1000,100,200,300,400,500)", 59.32621004865176);
     close("=IRR([-1000,100,200,300,400,500])", 0.1200576195419627);
     close("=MIRR([-1000,100,200,300,400,500],0.1,0.1)", 0.09296228706421239);
 }
@@ -82,8 +82,8 @@ fn extended_financial_vectors_match_the_preview() {
 fn date_vectors_match_the_preview() {
     close("=NETWORKDAYS(\"2026-03-02\",\"2026-03-08\")", 5.0);
     close("=NETWORKDAYS.INTL(\"2026-03-02\",\"2026-03-08\",1)", 5.0);
-    close("=EOMONTH(\"2026-02-10\",1)", 46086.0);
-    close("=EDATE(\"2026-01-31\",1)", 46079.0);
+    close("=EOMONTH(\"2026-02-10\",1)", 46112.0);
+    close("=EDATE(\"2026-01-31\",1)", 46081.0);
     close("=YEARFRAC(\"2026-01-01\",\"2026-07-01\",1)", 0.4958904109589041);
     close("=WEEKNUM(\"2026-01-05\",2)", 2.0);
     close("=ISOWEEKNUM(\"2026-01-01\")", 1.0);

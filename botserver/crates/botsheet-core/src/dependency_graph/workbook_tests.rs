@@ -250,7 +250,7 @@ fn formula_count_is_maintained_without_rescanning_cells() {
                 ("0,2", literal_cell("9")),
             ],
         ),
-        ws("Sheet2", &[("0,0", formula_cell("=Sheet1!A1"))]),
+        ws("Sheet2", &[("0,0", formula_cell("=Sheet1!B1"))]),
     ];
     let mut graph = WorkbookDepGraph::build(&sheets);
     assert_eq!(graph.formula_count(), 3);
@@ -262,7 +262,7 @@ fn formula_count_is_maintained_without_rescanning_cells() {
     assert_eq!(
         graph.reachable_dependent_count(&sheets, 0, &[(0, 0)]),
         0,
-        "the stale B1 edge is gone, so D1-style dependents do not survive"
+        "the stale B1 edge is gone, so its dependents do not survive"
     );
 }
 

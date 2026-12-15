@@ -103,21 +103,81 @@ pub fn evaluate_valuetotext(expr: &str, worksheet: &Worksheet) -> Option<String>
     if v.parse::<f64>().is_ok() { Some(v) } else { Some(format!("\"{}\"", v)) }
 }
 
+/// True for the canonical numeric text NUMBERVALUE accepts: an optional sign,
+/// digits, an optional fraction and an optional exponent. Kept explicit so
+/// `"NaN"`/`"Infinity"` (which `f64::parse` accepts) are rejected like Excel.
+fn is_decimal_literal(text: &str) -> bool {
+    let mut chars = text.chars().peekable();
+    if matches!(chars.peek().copied(), Some('-' | '+')) {
+        chars.next();
+    }
+    let mut digits = 0usize;
+    while chars.peek().is_some_and(|c| c.is_ascii_digit()) {
+        chars.next();
+        digits += 1;
+    }
+    if digits == 0 {
+        return false;
+    }
+    if chars.peek() == Some(&'.') {
+        chars.next();
+        let mut fraction = 0usize;
+        while chars.peek().is_some_and(|c| c.is_ascii_digit()) {
+            chars.next();
+            fraction += 1;
+        }
+        if fraction == 0 {
+            return false;
+        }
+    }
+    if matches!(chars.peek().copied(), Some('e' | 'E')) {
+        chars.next();
+        if matches!(chars.peek().copied(), Some('+' | '-')) {
+            chars.next();
+        }
+        let mut exponent = 0usize;
+        while chars.peek().is_some_and(|c| c.is_ascii_digit()) {
+            chars.next();
+            exponent += 1;
+        }
+        if exponent == 0 {
+            return false;
+        }
+    }
+    chars.next().is_none()
+}
+
 pub fn evaluate_numbervalue(expr: &str, _worksheet: &Worksheet) -> Option<String> {
     if !expr.starts_with("NUMBERVALUE(") || !expr.ends_with(')') {
         return None;
     }
     let inner = &expr[12..expr.len() - 1];
     let parts = split_args(inner);
-    if parts.is_empty() {
+    let Some(first) = parts.first() else {
         return Some("#ERROR!".to_string());
+    };
+    let text = first.trim().trim_matches('"');
+    // The preview reads only the first character of each separator argument
+    // and defaults to the English marks when the argument is absent.
+    let separator = |index: usize, default: char| -> Option<char> {
+        match parts.get(index) {
+            Some(raw) => raw.trim().trim_matches('"').chars().next(),
+            None => Some(default),
+        }
+    };
+    let (Some(decimal), Some(group)) = (separator(1, '.'), separator(2, ',')) else {
+        return Some("#VALUE!".to_string());
+    };
+    if decimal == group {
+        return Some("#VALUE!".to_string());
     }
-    let text = parts[0].trim().trim_matches('"').replace(',', ".");
-    let dec_sep = parts.get(1).map(|s| s.trim().trim_matches('"')).unwrap_or(".");
-    let clean = text.replace(dec_sep, ".");
-    let cleaned: String = clean.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == '-' || *c == 'e' || *c == 'E').collect();
+    let cleaned = text.replace(group, "").replace(decimal, ".");
+    let cleaned = cleaned.strip_prefix('+').unwrap_or(cleaned.as_str());
+    if !is_decimal_literal(cleaned) {
+        return Some("#VALUE!".to_string());
+    }
     match cleaned.parse::<f64>() {
-        Ok(v) => Some(format_number(v)),
+        Ok(value) => Some(format_number(value)),
         Err(_) => Some("#VALUE!".to_string()),
     }
 }

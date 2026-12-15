@@ -153,6 +153,7 @@ impl<'a> Parser<'a> {
             TokenKind::Number(n) => Ok(Expr::Literal(CellValue::Number(n))),
             TokenKind::Str(s) => Ok(Expr::Literal(CellValue::Text(s))),
             TokenKind::Bool(b) => Ok(Expr::Literal(CellValue::Bool(b))),
+            TokenKind::Error(code) => Ok(Expr::Literal(CellValue::Error(code))),
             TokenKind::Reference(r) => {
                 let first = Reference::parse(&r).ok_or_else(|| format!("bad reference {r}"))?;
                 // Range?

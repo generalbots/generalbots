@@ -1,6 +1,6 @@
 use crate::types::Worksheet;
 
-use super::{format_number, resolve_cell_value, split_args};
+use super::{format_number, helpers::numeric_argument, resolve_cell_value, split_args};
 
 pub fn evaluate_sum(expr: &str, worksheet: &Worksheet) -> Option<String> {
     if !expr.starts_with("SUM(") || !expr.ends_with(')') {
@@ -75,9 +75,7 @@ pub fn evaluate_round(expr: &str, worksheet: &Worksheet) -> Option<String> {
     if parts.is_empty() {
         return None;
     }
-    let num: f64 = resolve_cell_value(parts[0].trim(), worksheet)
-        .parse()
-        .ok()?;
+    let num = numeric_argument(parts[0].trim(), worksheet)?;
     let decimals: i32 = if parts.len() > 1 {
         parts[1].trim().parse().unwrap_or(0)
     } else {
@@ -96,9 +94,7 @@ pub fn evaluate_roundup(expr: &str, worksheet: &Worksheet) -> Option<String> {
     if parts.is_empty() {
         return None;
     }
-    let num: f64 = resolve_cell_value(parts[0].trim(), worksheet)
-        .parse()
-        .ok()?;
+    let num = numeric_argument(parts[0].trim(), worksheet)?;
     let decimals: i32 = if parts.len() > 1 {
         parts[1].trim().parse().unwrap_or(0)
     } else {
@@ -117,9 +113,7 @@ pub fn evaluate_rounddown(expr: &str, worksheet: &Worksheet) -> Option<String> {
     if parts.is_empty() {
         return None;
     }
-    let num: f64 = resolve_cell_value(parts[0].trim(), worksheet)
-        .parse()
-        .ok()?;
+    let num = numeric_argument(parts[0].trim(), worksheet)?;
     let decimals: i32 = if parts.len() > 1 {
         parts[1].trim().parse().unwrap_or(0)
     } else {
