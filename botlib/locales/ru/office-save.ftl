@@ -60,3 +60,6 @@ office-save-more-warnings = и ещё {count} предупреждений
 
 office-save-dismiss = Закрыть уведомление о сохранении
 office-save-no-report = Сервер не сообщил результат сохранения.
+
+office-save-classification-export = Классификация: {label}
+office-save-classification-downgrade = Классификация: {label} — водяной знак не применён к этому экспорту.

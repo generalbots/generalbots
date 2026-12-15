@@ -76,6 +76,26 @@ function renderDrivePageActions(content, options) {
     content.appendChild(box);
 }
 
+function driveClassificationAttributes(file) {
+    // #3718 — a listing that carries the source classification emits the same
+    // dataset the shared policy decorates. No classification means no
+    // attribute: the thumbnail stays unlabeled, never an implicit default.
+    var source = file && file.classification;
+    if (!source) return "";
+    var level = typeof source === "string"
+        ? source
+        : (source.level || source.classificationLevel || source.sensitivity || "");
+    if (!level) return "";
+    var attrs = ' data-classification="' + escapeHtml(level) + '"';
+    if (typeof source === "object") {
+        var label = source.label || source.classificationLabel || source.sensitivityLabel || "";
+        if (label) attrs += ' data-classification-label="' + escapeHtml(label) + '"';
+        var watermark = source.watermark || source.watermarkText || "";
+        if (watermark) attrs += ' data-watermark="' + escapeHtml(watermark) + '"';
+    }
+    return attrs;
+}
+
 function renderFileCard(file) {
     var iconClass = file.is_dir ? "folder" : getFileTypeClass(file.name);
     var iconSvg = file.is_dir ? getFolderIcon() : getFileIcon(file.name);
@@ -87,7 +107,7 @@ function renderFileCard(file) {
     var checked = selectedFiles.has(file.path) ? "checked" : "";
     var selected = selectedFiles.has(file.path) ? "selected" : "";
     var kbTag = file.is_kb ? '<span class="kb-tag ' + (file.is_public ? "public" : "private") + '" title="' + (file.is_public ? "Public KB" : "Restricted KB") + '">KB</span>' : "";
-    return '<div class="file-card ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"><input type="checkbox" class="file-checkbox" ' + checked + ' onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')"><div class="file-card-preview ' + iconClass + '">' + iconSvg + kbTag + '</div><div class="file-card-info"><div class="file-card-name" title="' + escapeHtml(file.name) + '">' + escapeHtml(file.name) + '</div><div class="file-card-meta">' + metaText + '</div></div></div>';
+    return '<div class="file-card ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"' + driveClassificationAttributes(file) + '><input type="checkbox" class="file-checkbox" ' + checked + ' onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')"><div class="file-card-preview ' + iconClass + '">' + iconSvg + kbTag + '</div><div class="file-card-info"><div class="file-card-name" title="' + escapeHtml(file.name) + '">' + escapeHtml(file.name) + '</div><div class="file-card-meta">' + metaText + '</div></div></div>';
 }
 
 function renderFileRow(file) {
@@ -113,7 +133,7 @@ function renderFileRow(file) {
         ' onclick="event.stopPropagation(); DriveModule.toggleStarFromButton(this)">' +
         (starred ? "\u2605" : "\u2606") + '</button>';
     var kbTag = file.is_kb ? '<span class="kb-tag ' + (file.is_public ? "public" : "private") + '" title="' + (file.is_public ? "Public KB" : "Restricted KB") + '">' + (file.is_public ? "\uD83D\uDD13" : "\uD83D\uDD12") + ' KB</span>' : '';
-    return '<div class="drive-file-item ' + (file.is_dir ? "folder" : "") + ' ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"><div class="file-col file-name-col"><input type="checkbox" class="file-checkbox" ' + checked + ' onclick="event.stopPropagation()" onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')">' + iconSvg + '<span>' + escapeHtml(file.name) + '</span>' + kbTag + '</div><div class="file-col file-modified-col">' + modifiedText + '</div><div class="file-col file-size-col">' + sizeText + '</div><div class="file-col file-actions-col">' + starBtn + downloadBtn + '<button class="btn-icon-sm" title="More" onclick="event.stopPropagation(); DriveModule.showContextMenuFor(event, \'' + escapeJs(file.path) + '\')">' + moreIcon + '</button></div></div>';
+    return '<div class="drive-file-item ' + (file.is_dir ? "folder" : "") + ' ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"' + driveClassificationAttributes(file) + '><div class="file-col file-name-col"><input type="checkbox" class="file-checkbox" ' + checked + ' onclick="event.stopPropagation()" onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')">' + iconSvg + '<span>' + escapeHtml(file.name) + '</span>' + kbTag + '</div><div class="file-col file-modified-col">' + modifiedText + '</div><div class="file-col file-size-col">' + sizeText + '</div><div class="file-col file-actions-col">' + starBtn + downloadBtn + '<button class="btn-icon-sm" title="More" onclick="event.stopPropagation(); DriveModule.showContextMenuFor(event, \'' + escapeJs(file.path) + '\')">' + moreIcon + '</button></div></div>';
 }
 
 function bindFileEvents() {

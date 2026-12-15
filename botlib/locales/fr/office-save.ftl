@@ -60,3 +60,6 @@ office-save-more-warnings = et {count} autre(s) avertissement(s)
 
 office-save-dismiss = Fermer l'avis d'enregistrement
 office-save-no-report = Le serveur n'a pas indiqué le résultat de l'enregistrement.
+
+office-save-classification-export = Classification : {label}
+office-save-classification-downgrade = Classification : {label} — le filigrane n'a pas été appliqué à cette exportation.

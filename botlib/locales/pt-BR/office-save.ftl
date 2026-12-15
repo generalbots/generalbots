@@ -60,3 +60,6 @@ office-save-more-warnings = e mais {count} aviso(s)
 
 office-save-dismiss = Fechar aviso de salvamento
 office-save-no-report = O servidor não informou o resultado do salvamento.
+
+office-save-classification-export = Classificação: {label}
+office-save-classification-downgrade = Classificação: {label} — a marca d'água não foi aplicada a esta exportação.

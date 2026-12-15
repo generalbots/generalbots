@@ -58,7 +58,7 @@ pub fn preview_html_with_classification(
     let sanitized = sanitize_html_fragment(&body, ConversionSurface::Preview);
     receipt.merge(&sanitized.receipt);
     Ok(format!(
-        r#"<div class="gb-office-preview" data-classification="{level}" data-artifact="{artifact}">
+        r#"<div class="gb-office-preview" data-classification="{level}" data-artifact="{artifact}"{classification_attrs}>
 <style>
 .gb-office-preview{{position:relative;background:#fff;color:#111827;border-radius:8px;padding:24px;max-height:70vh;overflow:auto;width:100%;font-family:Georgia,serif;line-height:1.6;font-size:14px;}}
 .gb-office-preview .gb-classification-banner{{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-8px 0 18px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font:600 12px/1.4 sans-serif;color:#334155;}}
@@ -95,6 +95,7 @@ pub fn preview_html_with_classification(
 </div>"#,
         level = metadata.classification.as_str(),
         artifact = metadata.artifact,
+        classification_attrs = classification_attrs(metadata),
         banner = classification_banner(metadata),
         name = crate::ui_fragments::html_escape(file_name),
         receipt = receipt_note(&receipt),
@@ -116,6 +117,28 @@ fn receipt_note(receipt: &ConversionReceipt) -> String {
         receipt.unsupported,
         receipt.refused
     )
+}
+
+/// Classifier attributes the Drive UI reads to label the modal and thumbnail.
+/// Both values were already approved and are escaped; an absent watermark emits
+/// no attribute, so a thumbnail is never labelled with a control the policy
+/// does not require.
+fn classification_attrs(metadata: &ArtifactMetadata) -> String {
+    let mut attrs = format!(
+        r#" data-classification-label="{}""#,
+        crate::ui_fragments::html_escape(&metadata.label)
+    );
+    if let Some(watermark) = metadata
+        .watermark
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
+        attrs.push_str(&format!(
+            r#" data-watermark="{}""#,
+            crate::ui_fragments::html_escape(watermark)
+        ));
+    }
+    attrs
 }
 
 /// The visible label and, when one is required, the watermark. Only values the

@@ -60,3 +60,6 @@ office-save-more-warnings = 외 {count}개의 경고
 
 office-save-dismiss = 저장 알림 닫기
 office-save-no-report = 서버가 저장 결과를 보고하지 않았습니다.
+
+office-save-classification-export = 분류: {label}
+office-save-classification-downgrade = 분류: {label} — 이 내보내기에 워터마크가 적용되지 않았습니다.

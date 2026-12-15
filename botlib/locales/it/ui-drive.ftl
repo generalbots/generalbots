@@ -132,6 +132,24 @@ drive-share-link-title = Link di condivisione
 drive-load-more = Carica altri
 
 # #3718 — derived Office artifact classification
-artifact-classification-downgrade = Label shown; the full watermark applies to the preview and export.
-artifact-classification-missing = The source document has no classification; the preview is unavailable.
-artifact-classification-expired = This hosted preview has expired. Reopen the source document for a fresh preview.
+artifact-classification-downgrade = Etichetta visualizzata; la filigrana completa si applica all'anteprima e all'esportazione.
+artifact-classification-missing = Il documento di origine non ha una classificazione; l'anteprima non è disponibile.
+artifact-classification-expired = Questa anteprima ospitata è scaduta. Riapri il documento di origine per una nuova anteprima.
+artifact-classification-level-public = Pubblico
+artifact-classification-level-internal = Interno
+artifact-classification-level-confidential = Riservato
+artifact-classification-level-restricted = Limitato
+artifact-classification-unknown = La classificazione di origine non è riconosciuta; l'artefatto non è stato prodotto.
+artifact-classification-view-denied = Non hai il permesso di visualizzare questo documento.
+artifact-classification-expiry-missing = Un'esportazione temporanea richiede un criterio di scadenza prima di poter essere prodotta.
+artifact-classification-label-missing = Manca l'etichetta di classificazione di origine; l'artefatto non è stato prodotto.
+artifact-classification-label-missing-alt = Chiedi al proprietario del documento di impostare l'etichetta di classificazione, quindi riprova.
+artifact-classification-search-excerpt = Un estratto di ricerca rimuoverebbe l'etichetta e la filigrana richieste.
+artifact-classification-search-excerpt-alt = Apri l'anteprima etichettata invece di indicizzare un estratto.
+artifact-classification-reshare-policy = Il criterio di origine non consente di ricondividere questo derivato.
+artifact-classification-reshare-audience = Il criterio di origine non registra un pubblico approvato per questo derivato.
+artifact-classification-print-denied = La stampa è un permesso separato dalla visualizzazione o dall'esportazione.
+artifact-classification-download-denied = Una copia durevole richiede un permesso di download esplicito.
+artifact-classification-export-denied = L'esportazione è un permesso separato dalla visualizzazione, dalla stampa o dalla ricondivisione.
+artifact-classification-export-policy = Il criterio di classificazione di origine non autorizza l'esportazione.
+artifact-classification-export-policy-alt = Chiedi al proprietario del documento una copia approvata per l'esportazione.

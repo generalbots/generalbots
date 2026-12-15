@@ -26,6 +26,27 @@
     confidential: "Confidential",
     restricted: "Restricted"
   };
+  // Stable refusal -> catalog key plus the English fallback. The explanation
+  // and its approved alternative are user-visible, so every one is translated.
+  var TEXTS = {
+    classification_missing: ["artifact-classification-missing", "The source document has no classification; the artifact was not produced."],
+    classification_unknown: ["artifact-classification-unknown", "The source classification is not recognised; the artifact was not produced."],
+    artifact_view_denied: ["artifact-classification-view-denied", "You do not have permission to view this document."],
+    artifact_preview_expired: ["artifact-classification-expired", "This hosted preview has expired. Reopen the source document for a fresh preview."],
+    artifact_expiry_missing: ["artifact-classification-expiry-missing", "A temporary export needs an expiry policy before it can be produced."],
+    classification_label_missing: ["artifact-classification-label-missing", "The source classification label is missing; the artifact was not produced."],
+    artifact_search_excerpt_denied: ["artifact-classification-search-excerpt", "A search excerpt would strip the required label and watermark."],
+    artifact_reshare_denied: ["artifact-classification-reshare-policy", "The source policy does not allow resharing this derivative."],
+    artifact_print_denied: ["artifact-classification-print-denied", "Printing is a separate permission from viewing or exporting."],
+    artifact_download_denied: ["artifact-classification-download-denied", "A durable copy requires explicit download permission."],
+    artifact_export_denied: ["artifact-classification-export-denied", "Export is a separate permission from viewing, printing or resharing."],
+    artifact_export_policy_denied: ["artifact-classification-export-policy", "The source classification policy does not authorize export."]
+  };
+  var ALTERNATIVES = {
+    classification_label_missing: ["artifact-classification-label-missing-alt", "Ask the document owner to set the classification label, then retry."],
+    artifact_search_excerpt_denied: ["artifact-classification-search-excerpt-alt", "Open the labeled preview instead of indexing an excerpt."],
+    artifact_export_policy_denied: ["artifact-classification-export-policy-alt", "Ask the document owner for an export-approved copy."]
+  };
   var HOSTED = ["thumbnail", "preview", "pdf", "presentation_preview"];
   var DURABLE = ["attachment", "version", "export"];
   var LABELLED = [
@@ -49,8 +70,43 @@
     return LEVELS.indexOf(normalised) === -1 ? null : normalised;
   }
 
+  function t(key, fallback, params) {
+    var text = fallback;
+    try {
+      if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
+    } catch (error) {
+      text = fallback;
+    }
+    if (!text || text === key) text = fallback;
+    if (!params) return String(text);
+    return String(text).replace(/\{\s*\$?(\w+)\s*\}/g, function (all, name) {
+      return params[name] === undefined || params[name] === null ? all : String(params[name]);
+    });
+  }
+
   function labelFor(level) {
-    return LABELS[level] || String(level || "");
+    return t("artifact-classification-level-" + level, LABELS[level] || String(level || ""));
+  }
+
+  function coded(key, code, fallback, alternativeKey, alternativeFallback) {
+    return {
+      outcome: "deny",
+      code: code,
+      explanation: t(key, fallback),
+      alternative: alternativeKey ? t(alternativeKey, alternativeFallback) : null
+    };
+  }
+
+  /** Localized explanation for a refusal code returned by the service. */
+  function messageForCode(code) {
+    var entry = TEXTS[code];
+    return entry ? t(entry[0], entry[1]) : null;
+  }
+
+  /** Localized approved alternative for a refusal code, when one exists. */
+  function alternativeForCode(code) {
+    var entry = ALTERNATIVES[code];
+    return entry ? t(entry[0], entry[1]) : null;
   }
 
   function text(value) {
@@ -76,7 +132,8 @@
       return { missing: true, code: "classification_missing" };
     }
     var source = typeof input === "string" ? input : input;
-    if (source && typeof source === "object" && source.classification) {
+    if (source && typeof source === "object" && source.classification &&
+        typeof source.classification === "object") {
       source = source.classification;
     }
     if (typeof source === "string") {
@@ -87,7 +144,7 @@
       return {
         missing: false,
         level: direct,
-        label: LABELS[direct],
+        label: labelFor(direct),
         watermark: null,
         exportAuthorized: false,
         shareable: false,
@@ -102,7 +159,8 @@
       return { missing: true, code: "classification_missing" };
     }
     var rawLevel = text(source.level) || text(source.classificationLevel) ||
-      text(source.sensitivity) || text(source.sensitivityLevel) || text(source.label);
+      text(source.sensitivity) || text(source.sensitivityLevel) ||
+      text(source.classification) || text(source.label);
     var level = parseLevel(rawLevel);
     if (!level) {
       return {
@@ -116,7 +174,7 @@
     // public/internal source may display the level label by default.
     var authoredLabel = text(source.label) || text(source.displayName) ||
       text(source.classificationLabel) || text(source.sensitivityLabel);
-    if (!authoredLabel && RANK[level] < RANK.confidential) authoredLabel = LABELS[level];
+    if (!authoredLabel && RANK[level] < RANK.confidential) authoredLabel = labelFor(level);
     var exportAuthorized = bool(source.exportAuthorized) || bool(source.export_authorized);
     if (!exportAuthorized && typeof source.exportPolicy === "string") {
       exportAuthorized = source.exportPolicy.toLowerCase() === "allow";
@@ -140,13 +198,16 @@
     };
   }
 
-  function deny(code, explanation, alternative) {
-    return {
-      outcome: "deny",
-      code: code,
-      explanation: explanation,
-      alternative: alternative || null
-    };
+  function denyCode(code) {
+    var entry = TEXTS[code];
+    var alternative = ALTERNATIVES[code];
+    return coded(
+      entry[0],
+      code,
+      entry[1],
+      alternative ? alternative[0] : null,
+      alternative ? alternative[1] : null
+    );
   }
 
   function metadataFor(artifact, classification, downgraded) {
@@ -179,61 +240,47 @@
     var now = opts.now || new Date();
     var classification = opts.classification;
     if (!classification || classification.missing) {
-      return deny("classification_missing",
-        "The source document has no classification; the artifact was not produced.");
+      return denyCode("classification_missing");
     }
     if (classification.code === "classification_unknown") {
-      return deny("classification_unknown",
-        "The source classification is not recognised; the artifact was not produced.");
+      return denyCode("classification_unknown");
     }
     if (!grant.view) {
-      return deny("artifact_view_denied", "You do not have permission to view this document.");
+      return denyCode("artifact_view_denied");
     }
     if (HOSTED.indexOf(artifact) !== -1 && expired(classification, now)) {
-      return deny("artifact_preview_expired",
-        "This hosted preview has expired. Reopen the source document for a fresh preview.");
+      return denyCode("artifact_preview_expired");
     }
     if (artifact === "temporary_export" && !classification.expiresAt) {
-      return deny("artifact_expiry_missing",
-        "A temporary export needs an expiry policy before it can be produced.");
+      return denyCode("artifact_expiry_missing");
     }
     if (LABELLED.indexOf(artifact) !== -1 &&
         RANK[classification.level] >= RANK.confidential &&
         !text(classification.label)) {
-      return deny("classification_label_missing",
-        "The source classification label is missing; the artifact was not produced.",
-        "Ask the document owner to set the classification label, then retry.");
+      return denyCode("classification_label_missing");
     }
     if (artifact === "search_excerpt" && RANK[classification.level] >= RANK.confidential) {
-      return deny("artifact_search_excerpt_denied",
-        "A search excerpt would strip the required label and watermark.",
-        "Open the labeled preview instead of indexing an excerpt.");
+      return denyCode("artifact_search_excerpt_denied");
     }
     if (artifact === "reshare" && (!grant.reshare || !classification.shareable)) {
-      return deny("artifact_reshare_denied",
-        "The source policy does not allow resharing this derivative.");
+      return denyCode("artifact_reshare_denied");
     }
     if (artifact === "reshare" && !(classification.audience || []).length) {
-      return deny("artifact_reshare_denied",
+      return coded("artifact-classification-reshare-audience", "artifact_reshare_denied",
         "The source policy records no approved audience for this derivative.");
     }
     if (artifact === "pdf" && !grant.print) {
-      return deny("artifact_print_denied",
-        "Printing is a separate permission from viewing or exporting.");
+      return denyCode("artifact_print_denied");
     }
     if ((artifact === "attachment" || artifact === "version") && !grant.download) {
-      return deny("artifact_download_denied",
-        "A durable copy requires explicit download permission.");
+      return denyCode("artifact_download_denied");
     }
     if (artifact === "export" || artifact === "temporary_export") {
       if (!grant.export) {
-        return deny("artifact_export_denied",
-          "Export is a separate permission from viewing, printing or resharing.");
+        return denyCode("artifact_export_denied");
       }
       if (!classification.exportAuthorized) {
-        return deny("artifact_export_policy_denied",
-          "The source classification policy does not authorize export.",
-          "Ask the document owner for an export-approved copy.");
+        return denyCode("artifact_export_policy_denied");
       }
     }
     if (artifact === "thumbnail" && RANK[classification.level] >= RANK.confidential &&
@@ -270,6 +317,7 @@
         escapeHtml(downgradeText) + "</span>"
       : "";
     return '<div class="gb-artifact-classification" role="status" aria-live="polite"' +
+      ' data-artifact-classified="1"' +
       ' data-classification="' + escapeHtml(metadata.classification) + '"' +
       ' data-artifact="' + escapeHtml(metadata.artifact) + '">' +
       '<span class="gb-artifact-classification-badge">' + escapeHtml(metadata.label) + "</span>" +
@@ -321,6 +369,47 @@
     }
   }
 
+  /** Raw classifier metadata from an export response, for the save notice. */
+  function metadataFromResponse(response) {
+    if (!response || !response.headers || typeof response.headers.get !== "function") {
+      return null;
+    }
+    var raw = response.headers.get("x-gb-artifact-metadata");
+    if (!raw) return null;
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function decodeAttribute(value) {
+    return String(value === null || value === undefined ? "" : value)
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+  }
+
+  /**
+   * Read the banner attributes out of a rendered Office preview fragment. A
+   * server preview only emits them when the source policy exists; a fragment
+   * without them stays unclassified and is never decorated with a default.
+   */
+  function classificationFromHtml(html) {
+    var source = String(html === null || html === undefined ? "" : html);
+    var level = /data-classification="([^"]*)"/.exec(source);
+    if (!level) return null;
+    var label = /data-classification-label="([^"]*)"/.exec(source);
+    var watermark = /data-watermark="([^"]*)"/.exec(source);
+    var classification = normalize({
+      level: decodeAttribute(level[1]),
+      label: label ? decodeAttribute(label[1]) : null,
+      watermark: watermark ? decodeAttribute(watermark[1]) : null
+    });
+    return classification && classification.level ? classification : null;
+  }
+
   var api = {
     LEVELS: LEVELS,
     parseLevel: parseLevel,
@@ -329,7 +418,11 @@
     evaluate: evaluateOptions,
     bannerHtml: bannerHtml,
     decorateThumbnails: decorateThumbnails,
-    readResponse: readResponse
+    readResponse: readResponse,
+    metadataFromResponse: metadataFromResponse,
+    classificationFromHtml: classificationFromHtml,
+    messageForCode: messageForCode,
+    alternativeForCode: alternativeForCode
   };
   window.GBArtifactClassification = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

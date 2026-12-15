@@ -60,3 +60,6 @@ office-save-more-warnings = 以及另外 {count} 条警告
 
 office-save-dismiss = 关闭保存通知
 office-save-no-report = 服务器未报告保存结果。
+
+office-save-classification-export = 分类：{label}
+office-save-classification-downgrade = 分类：{label} — 此导出未应用水印。

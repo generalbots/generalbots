@@ -132,6 +132,24 @@ drive-share-link-title = Freigabelink
 drive-load-more = Mehr laden
 
 # #3718 — derived Office artifact classification
-artifact-classification-downgrade = Label shown; the full watermark applies to the preview and export.
-artifact-classification-missing = The source document has no classification; the preview is unavailable.
-artifact-classification-expired = This hosted preview has expired. Reopen the source document for a fresh preview.
+artifact-classification-downgrade = Label angezeigt; das vollständige Wasserzeichen gilt für Vorschau und Export.
+artifact-classification-missing = Das Quelldokument hat keine Klassifizierung; die Vorschau ist nicht verfügbar.
+artifact-classification-expired = Diese gehostete Vorschau ist abgelaufen. Öffnen Sie das Quelldokument erneut für eine neue Vorschau.
+artifact-classification-level-public = Öffentlich
+artifact-classification-level-internal = Intern
+artifact-classification-level-confidential = Vertraulich
+artifact-classification-level-restricted = Eingeschränkt
+artifact-classification-unknown = Die Quellklassifizierung ist nicht erkannt; das Artefakt wurde nicht erzeugt.
+artifact-classification-view-denied = Sie haben keine Berechtigung, dieses Dokument anzuzeigen.
+artifact-classification-expiry-missing = Ein temporärer Export benötigt eine Ablaufrichtlinie, bevor er erzeugt werden kann.
+artifact-classification-label-missing = Die Klassifizierungsbezeichnung der Quelle fehlt; das Artefakt wurde nicht erzeugt.
+artifact-classification-label-missing-alt = Bitten Sie den Dokumenteigentümer, die Klassifizierungsbezeichnung festzulegen, und versuchen Sie es erneut.
+artifact-classification-search-excerpt = Ein Suchauszug würde die erforderliche Bezeichnung und das Wasserzeichen entfernen.
+artifact-classification-search-excerpt-alt = Öffnen Sie die gekennzeichnete Vorschau, statt einen Auszug zu indexieren.
+artifact-classification-reshare-policy = Die Quellrichtlinie erlaubt kein erneutes Teilen dieses Derivats.
+artifact-classification-reshare-audience = Die Quellrichtlinie verzeichnet kein genehmigtes Publikum für dieses Derivat.
+artifact-classification-print-denied = Drucken ist eine separate Berechtigung vom Anzeigen oder Exportieren.
+artifact-classification-download-denied = Eine dauerhafte Kopie erfordert eine ausdrückliche Download-Berechtigung.
+artifact-classification-export-denied = Exportieren ist eine separate Berechtigung vom Anzeigen, Drucken oder erneuten Teilen.
+artifact-classification-export-policy = Die Quellklassifizierungsrichtlinie autorisiert keinen Export.
+artifact-classification-export-policy-alt = Bitten Sie den Dokumenteigentümer um eine exportgenehmigte Kopie.

@@ -132,6 +132,24 @@ drive-share-link-title = Enlace para compartir
 drive-load-more = Cargar más
 
 # #3718 — derived Office artifact classification
-artifact-classification-downgrade = Label shown; the full watermark applies to the preview and export.
-artifact-classification-missing = The source document has no classification; the preview is unavailable.
-artifact-classification-expired = This hosted preview has expired. Reopen the source document for a fresh preview.
+artifact-classification-downgrade = Etiqueta mostrada; la marca de agua completa se aplica a la vista previa y a la exportación.
+artifact-classification-missing = El documento de origen no tiene clasificación; la vista previa no está disponible.
+artifact-classification-expired = Esta vista previa alojada ha caducado. Vuelva a abrir el documento de origen para obtener una nueva.
+artifact-classification-level-public = Público
+artifact-classification-level-internal = Interno
+artifact-classification-level-confidential = Confidencial
+artifact-classification-level-restricted = Restringido
+artifact-classification-unknown = La clasificación de origen no se reconoce; el artefacto no se produjo.
+artifact-classification-view-denied = No tiene permiso para ver este documento.
+artifact-classification-expiry-missing = Una exportación temporal necesita una política de caducidad antes de generarse.
+artifact-classification-label-missing = Falta la etiqueta de clasificación de origen; el artefacto no se produjo.
+artifact-classification-label-missing-alt = Pida al propietario del documento que establezca la etiqueta de clasificación y vuelva a intentarlo.
+artifact-classification-search-excerpt = Un extracto de búsqueda eliminaría la etiqueta y la marca de agua obligatorias.
+artifact-classification-search-excerpt-alt = Abra la vista previa etiquetada en lugar de indexar un extracto.
+artifact-classification-reshare-policy = La política de origen no permite volver a compartir este derivado.
+artifact-classification-reshare-audience = La política de origen no registra una audiencia aprobada para este derivado.
+artifact-classification-print-denied = Imprimir es un permiso independiente de ver o exportar.
+artifact-classification-download-denied = Una copia duradera requiere permiso explícito de descarga.
+artifact-classification-export-denied = Exportar es un permiso independiente de ver, imprimir o volver a compartir.
+artifact-classification-export-policy = La política de clasificación de origen no autoriza la exportación.
+artifact-classification-export-policy-alt = Pida al propietario del documento una copia aprobada para exportación.
