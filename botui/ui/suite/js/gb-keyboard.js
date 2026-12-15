@@ -20,6 +20,12 @@
  *   options.dialog  the handler belongs to the topmost dialog (or an overlay);
  *   options.editor  the handler intentionally runs inside a text editor.
  * Without the matching option the current layer keeps the key.
+ *
+ * #3862 — a fragment that renders its own overlay outside <dialog> can call
+ * GBKeyboard.registerOverlay(element) to become the keyboard scope; the last
+ * visible registration is the topmost layer. It must call unregisterOverlay()
+ * when it closes, so the shell shortcuts come back. The DOM dialog scan stays
+ * as the fallback for markup that already carries aria-modal.
  */
 (function (win, doc) {
   "use strict";
@@ -38,6 +44,7 @@
   var lastCompositionEnd = 0;
   var armedEnter = false;
   var graceTimer = null;
+  var overlays = [];
 
   function now() {
     return Date.now ? Date.now() : new Date().getTime();
@@ -70,7 +77,54 @@
     return true;
   }
 
+  function isAttached(el) {
+    if (!el) return false;
+    if (typeof el.isConnected === "boolean") return el.isConnected;
+    if (doc.documentElement && typeof doc.documentElement.contains === "function") {
+      return doc.documentElement.contains(el);
+    }
+    return true;
+  }
+
+  function topOverlay() {
+    for (var i = overlays.length - 1; i >= 0; i--) {
+      var el = overlays[i];
+      if (!el || !isAttached(el)) {
+        overlays.splice(i, 1);
+        continue;
+      }
+      if (isVisible(el)) return el;
+    }
+    return null;
+  }
+
+  function registerOverlay(el) {
+    if (!el || el.nodeType !== 1) return false;
+    unregisterOverlay(el);
+    overlays.push(el);
+    return true;
+  }
+
+  function unregisterOverlay(el) {
+    for (var i = overlays.length - 1; i >= 0; i--) {
+      if (overlays[i] === el) {
+        overlays.splice(i, 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isOverlayRegistered(el) {
+    for (var i = 0; i < overlays.length; i++) {
+      if (overlays[i] === el) return true;
+    }
+    return false;
+  }
+
   function topDialog() {
+    var overlay = topOverlay();
+    if (overlay) return overlay;
     if (!doc.querySelectorAll) return null;
     var list;
     try {
@@ -210,6 +264,9 @@
     topDialog: topDialog,
     classify: classify,
     commandAllowed: commandAllowed,
+    registerOverlay: registerOverlay,
+    unregisterOverlay: unregisterOverlay,
+    isOverlayRegistered: isOverlayRegistered,
     reset: reset
   };
 })(window, document);
