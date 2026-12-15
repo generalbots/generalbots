@@ -89,6 +89,8 @@
                 const state = scope().state;
                 return { allowed: !!(state && state.currentContact && state.currentContact.id === contact.id) };
             },
+            draftKey: `gb-chat-draft:person-profile:${contact.id}`,
+            draftStore: (function () { try { return window.sessionStorage || null; } catch (error) { return null; } })(),
             id: contact.id
         });
         const textarea = host.querySelector("textarea");
