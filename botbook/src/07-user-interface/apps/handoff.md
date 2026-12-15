@@ -38,6 +38,12 @@ transcript. A workspace with no agents shows a **Join as an agent** call to
 action instead of an empty table, and a missing or expired session is reported
 as a sign-in requirement rather than an empty console.
 
+The **Transfer** dialog keeps its reason and internal note with the conversation
+they were typed for: opening another conversation shows that conversation's own
+draft or the default fields, and a successful transfer clears only its draft.
+A workspace change discards the drafts, and the conversation thread shows the
+transfer reason without the internal note.
+
 ### Analytics
 
 Track handoff performance metrics:
@@ -88,9 +94,18 @@ Measure satisfaction after handoff resolution:
 are read from `message_history` and decrypted with the per-bot scope key; a
 message that cannot be decrypted is shown as unreadable instead of failing the
 whole view. **Send reply** stores an agent message in the same conversation.
+An unsent reply stays with the conversation that showed it: switching customers
+restores that customer's own draft, or an empty box when the reply form is not
+available to the signed-in agent. A reply is only stored for the conversation
+visible in the composer, and a late confirmation never clears a newer draft.
 **Resolve** asks for an outcome, an optional 1–5 rating and notes, writes the
 transcript (customer, agent, channel, duration, first-response time, message
 count, outcome and a message snapshot), records the rating and closes the row.
+
+Only the conversation selected last fills the view: a response for a customer
+the agent already left — late messages, an empty transcript, a missing chat
+session or an error — is discarded instead of replacing the visible thread, its
+history events or its scroll position.
 
 ### Transcripts
 
