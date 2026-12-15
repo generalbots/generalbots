@@ -5,16 +5,13 @@
 //! read failure, treated it as "no such workbook", materialised a blank
 //! document under the same id and persisted it — so a transient Drive failure
 //! emptied the file. These tests pin the distinction the handlers must keep:
-//!
 //! * a read that failed aborts the write with a retryable error and leaves the
 //!   stored workbook byte-for-byte intact;
 //! * only a genuinely absent workbook may become a fresh draft (#3052).
-//!
 //! `FailingReadDrive` is an in-memory `DriveOps`, so no server, database or
 //! Drive is involved.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -26,6 +23,7 @@ use chrono::Utc;
 use crate::auth::SheetUser;
 use crate::handlers::cell_ops::handle_update_cell;
 use crate::handlers::crud::{handle_load_sheet, handle_save_sheet};
+use crate::handlers::save_report::SaveReply;
 use crate::state::{DriveOps, SheetState};
 use botsheet_core::sessions::SessionStore;
 use botsheet_core::types::{
@@ -39,7 +37,7 @@ const SHEET_ID: &str = "4b6f4c1e-0000-4000-8000-000000003731";
 /// seeded, while writes keep working (that is the dangerous combination).
 struct FailingReadDrive {
     objects: Mutex<HashMap<String, Vec<u8>>>,
-    reads_fail: AtomicBool,
+    read_error: Mutex<Option<String>>,
     writes: Mutex<usize>,
 }
 
@@ -47,7 +45,7 @@ impl Default for FailingReadDrive {
     fn default() -> Self {
         Self {
             objects: Mutex::new(HashMap::new()),
-            reads_fail: AtomicBool::new(false),
+            read_error: Mutex::new(None),
             writes: Mutex::new(0),
         }
     }
@@ -69,7 +67,17 @@ impl FailingReadDrive {
     }
 
     fn fail_reads(&self, fail: bool) {
-        self.reads_fail.store(fail, Ordering::SeqCst);
+        if fail {
+            self.fail_reads_with("S3 GET failed with status 503 Service Unavailable");
+        } else if let Ok(mut error) = self.read_error.lock() {
+            *error = None;
+        }
+    }
+
+    fn fail_reads_with(&self, error: &str) {
+        if let Ok(mut slot) = self.read_error.lock() {
+            *slot = Some(error.to_string());
+        }
     }
 
     fn stored(&self, key: &str) -> Option<Vec<u8>> {
@@ -94,10 +102,12 @@ impl DriveOps for FailingReadDrive {
     }
 
     async fn get_object(&self, _bucket: &str, key: &str) -> Result<Vec<u8>, String> {
-        if self.reads_fail.load(Ordering::SeqCst) {
-            return Err(format!(
-                "S3 GET failed with status 503 Service Unavailable for gbo/{key}"
-            ));
+        let error = match self.read_error.lock() {
+            Ok(slot) => slot.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if let Some(error) = error {
+            return Err(error);
         }
         self.stored(key)
             .ok_or_else(|| format!("404 no such object {key}"))
@@ -338,6 +348,49 @@ async fn failed_read_on_full_snapshot_keeps_the_existing_workbook() {
         "a full save after a failed read must not replace the workbook"
     );
     assert_eq!(stored_cell_value(&drive).as_deref(), Some("keep me"));
+}
+
+/// Posts the empty-snapshot save a grid bound to an unloaded workbook sends.
+fn snapshot_save(sheet_state: Arc<SheetState>) -> impl std::future::Future<Output = SaveReply> {
+    handle_save_sheet(
+        State(sheet_state),
+        Some(Extension(alice())),
+        Json(SaveRequest {
+            id: Some(SHEET_ID.to_string()),
+            name: Some("Budget".to_string()),
+            worksheets: vec![Worksheet::default()],
+            action: None,
+        }),
+    )
+}
+
+#[tokio::test]
+async fn failed_read_timeout_keeps_the_existing_workbook() {
+    let drive = Arc::new(FailingReadDrive::default());
+    seed(&drive);
+    // A timeout carries no absence marker, so it must refuse like any 5xx.
+    drive.fail_reads_with("request timed out after 8s");
+    let result = snapshot_save(state(&drive)).await;
+
+    assert_retryable_refusal(result);
+    assert_eq!(drive.write_count(), 0, "a timed-out read must not write");
+    assert_eq!(stored_cell_value(&drive).as_deref(), Some("keep me"));
+}
+
+#[tokio::test]
+async fn invalid_stored_json_is_not_an_absent_workbook() {
+    let drive = Arc::new(FailingReadDrive::default());
+    let corrupted = b"{ this is not a workbook".to_vec();
+    drive.lock_objects().insert(workbook_key(SHEET_ID), corrupted.clone());
+    let result = snapshot_save(state(&drive)).await;
+
+    assert_retryable_refusal(result);
+    assert_eq!(drive.write_count(), 0, "undecodable data must not replace the workbook");
+    assert_eq!(
+        drive.stored(&workbook_key(SHEET_ID)),
+        Some(corrupted),
+        "the invalid stored bytes are left untouched"
+    );
 }
 
 #[tokio::test]

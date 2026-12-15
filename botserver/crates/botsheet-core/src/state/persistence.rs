@@ -195,13 +195,18 @@ pub async fn load_sheet_by_id(
                 get_user_sheets_path(&access.owner_id),
                 sheet_id
             );
-            let bytes = drive
-                .get_object("gbo", &shared_path)
-                .await
-                .map_err(|error| {
-                    log::warn!("shared sheet load of {shared_path} failed: {error}");
+            // #3731 — only a genuine absence may become a fresh draft on the
+            // caller's next save. A timeout or 5xx while reading the shared
+            // workbook must stay a failure; collapsing it into "Sheet not
+            // found" let a save materialise an empty copy under the shared id.
+            let bytes = drive.get_object("gbo", &shared_path).await.map_err(|error| {
+                if drive_error_is_not_found(&error) {
                     "Sheet not found".to_string()
-                })?;
+                } else {
+                    log::warn!("shared sheet load of {shared_path} failed: {error}");
+                    "Failed to load sheet".to_string()
+                }
+            })?;
             return decode_loaded_sheet(&bytes, sheet_id, user_id, Some(&access));
         }
     };

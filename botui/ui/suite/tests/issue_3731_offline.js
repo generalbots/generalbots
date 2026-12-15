@@ -15,7 +15,10 @@
  *
  * A second case starts from the unsaved "current" scratch workbook: a failed
  * open must clear that binding (never leave the failed id active) and show the
- * same error. No server, browser, database or cargo.
+ * same error. A genuinely empty workbook (a 2xx reply with no cells) is a
+ * document, not a failure: it binds and stays savable. Save is refused while
+ * the window records a load failure, so no snapshot can overwrite the file.
+ * No server, browser, database or cargo.
  *
  * Run: node botui/ui/suite/tests/issue_3731_offline.js
  */
@@ -48,11 +51,14 @@ function boot(options) {
     var sandbox = makeSandbox(doc);
     var ctx = sandbox.context;
     var calls = [];
+    var initialSheet = options.loaded !== undefined
+        ? options.loaded
+        : (options.previous ? PREVIOUS : null);
     var inst = {
         windowId: "sheet-1",
         body: null,
-        sheetId: options.locked ? "current" : (options.previous ? PREVIOUS.id : "current"),
-        loadedSheet: options.previous ? PREVIOUS : null,
+        sheetId: options.locked ? "current" : (initialSheet ? initialSheet.id : "current"),
+        loadedSheet: initialSheet,
         loadError: null,
         worksheetIndex: 0,
     };
@@ -76,8 +82,7 @@ function boot(options) {
 
     ctx.sessionStorage = { getItem: function () { return null; }, setItem: function () {} };
     ctx.encodeURIComponent = encodeURIComponent;
-    ctx.fetch = function (url) {
-        calls.push(String(url));
+    var responder = options.respond || function () {
         return Promise.resolve({
             ok: false,
             status: 503,
@@ -89,6 +94,10 @@ function boot(options) {
                 });
             },
         });
+    };
+    ctx.fetch = function (url) {
+        calls.push(String(url));
+        return responder(String(url));
     };
 
     function bindSheet(target, sheetId, loadedSheet) {
@@ -134,6 +143,9 @@ function boot(options) {
     };
 
     load("sheet/sheet-inline/01_sidebar_a.js", sandbox);
+    // The save path is in 01_sidebar_b.js; load it so the guard that refuses a
+    // snapshot after a failed read is exercised, not just the open path.
+    load("sheet/sheet-inline/01_sidebar_b.js", sandbox);
 
     return {
         ctx: ctx,
@@ -142,7 +154,9 @@ function boot(options) {
         host: host,
         grid: grid,
         calls: calls,
+        setFetch: function (next) { responder = next; },
         loadSheet: function (id) { ctx.loadSheet(id); return settle(); },
+        save: function () { return ctx.saveSheet({ body: doc.body }); },
     };
 }
 
@@ -242,6 +256,83 @@ test("the boot path records the error instead of opening a blank scratch workboo
             "the reader must not fall back to the scratch workbook after a failed read"
         );
         assert(ctx.__SHEET_INITIAL_ID === null, "no workbook id is bound after a failed open");
+    });
+});
+
+test("a genuinely empty workbook loads as a document, not a read failure", function () {
+    var empty = {
+        id: "empty-id",
+        name: "Empty",
+        owner_id: "u-alice",
+        worksheets: [{ name: "Sheet1", data: {} }],
+    };
+    var app = boot({
+        respond: function () {
+            return Promise.resolve({
+                ok: true,
+                status: 200,
+                json: function () { return Promise.resolve(empty); },
+            });
+        },
+    });
+    return app.loadSheet("empty-id").then(function () {
+        var inst = app.inst();
+        assert(inst.sheetId === "empty-id", "the empty workbook is bound; got " + inst.sheetId);
+        assert(inst.loadedSheet && inst.loadedSheet.id === "empty-id", "the empty workbook is loaded");
+        assert(inst.loadedSheet.worksheets.length === 1, "its worksheet is present even with no cells");
+        assert(inst.loadError === null, "an empty document is not a load failure");
+        assert(!errorBox(app.host), "no failure notice is shown for a genuine empty workbook");
+    });
+});
+
+test("Save after a failed read is refused and posts no snapshot", function () {
+    var app = boot({ previous: false });
+    return app.loadSheet("target-id").then(function () {
+        assert(app.inst().loadError, "the window records the failed read");
+        return app.save();
+    }).then(function (saved) {
+        assert(saved === undefined, "saveSheet aborts before reporting a save");
+        var posts = app.calls.filter(function (url) { return url.indexOf("/api/sheet/save") >= 0; });
+        assert(posts.length === 0, "no snapshot is posted while the workbook never loaded; calls=" + app.calls.join(","));
+        var toast = app.doc.body.children.filter(function (node) {
+            return String(node.textContent || "").indexOf("Not saved") >= 0;
+        });
+        assert(toast.length > 0, "the refusal is reported to the user");
+    });
+});
+
+test("Save of the genuinely empty workbook is still allowed", function () {
+    var empty = {
+        id: "empty-id",
+        name: "Empty",
+        owner_id: "u-alice",
+        worksheets: [{ name: "Sheet1", data: {} }],
+    };
+    var app = boot({
+        loaded: empty,
+        respond: function (url) {
+            if (url.indexOf("/api/sheet/save") >= 0) {
+                return Promise.resolve({
+                    ok: true,
+                    status: 200,
+                    json: function () {
+                        return Promise.resolve({ success: true, id: "empty-id", name: "Empty" });
+                    },
+                });
+            }
+            return Promise.resolve({
+                ok: false,
+                status: 503,
+                json: function () {
+                    return Promise.resolve({ error: "not expected on the save path" });
+                },
+            });
+        },
+    });
+    return app.save().then(function (saved) {
+        assert(saved === true, "an empty workbook can still be saved");
+        var posts = app.calls.filter(function (url) { return url.indexOf("/api/sheet/save") >= 0; });
+        assert(posts.length === 1, "exactly one save request is posted");
     });
 });
 
