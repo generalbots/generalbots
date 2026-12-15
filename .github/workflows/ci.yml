@@ -1483,6 +1483,14 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/issue_3738_undo_isolation_offline.js
 
+      # #4124 — a collaborator read belongs to the item that requested it: a
+      # late list, link list, error or empty hint for A never replaces Beta's
+      # rows after A → B, A → B → A or a close while the read is in flight.
+      - name: "Guard: share dialog item-bound collaborator reads (#4124)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_4124_collab_share_stale_read_offline.js
+
       # #3710 — five editors on one Docs body: the client merges independent
       # blocks and retries; the server refuses a stale expected_version with
       # 409 carrying the current revision/body, and old callers stay accepted.
@@ -1607,6 +1615,10 @@ jobs:
           # #3814 — at 360/390 the mailbox drawer toggle lives in the visible
           # toolbar (44px), outside the off-canvas rail.
           node botui/ui/suite/mail/tests/3814_mail_drawer_toggle_test.js
+          # #4141 — a new-message draft always exposes a 44px Close in the
+          # composer header (1366x768 and 1024x768), Escape asks before
+          # discarding unsent content, and Keep editing preserves it.
+          node botui/ui/suite/mail/tests/4141_compose_close_test.js
           # #3746 — sender/folder/attachment/date/unread chips are independent
           # request parameters, survive reload and continue past 50 rows.
           node botui/ui/suite/tests/issue_3746_mail_search_offline.js

@@ -322,6 +322,11 @@ mail-schedule-unavailable = La programmazione non è disponibile. Il messaggio r
 mail-schedule-created = Programmato per { $when }
 mail-draft-kept = Bozza conservata su questo dispositivo
 mail-draft-restored = Bozza ripristinata
+
+mail-compose-discard-title = Scartare questa bozza?
+mail-compose-discard-message = La finestra si chiude e rimuove destinatari, oggetto, testo e allegati non inviati, compresa la copia conservata su questo dispositivo.
+mail-compose-discard-confirm = Scarta bozza
+mail-compose-discard-cancel = Continua a scrivere
 mail-draft-unsent = È disponibile una bozza non inviata.
 mail-draft-restore-action = Ripristina bozza
 mail-draft-replace-title = Sostituire la risposta che stai scrivendo?

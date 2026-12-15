@@ -322,6 +322,11 @@ mail-schedule-unavailable = Scheduling is unavailable. The message stays in Draf
 mail-schedule-created = Scheduled for { $when }
 mail-draft-kept = Draft kept on this device
 mail-draft-restored = Draft restored
+
+mail-compose-discard-title = Discard this draft?
+mail-compose-discard-message = This closes the composer and removes the recipient, subject, text and attachments you have not sent, including the copy kept on this device.
+mail-compose-discard-confirm = Discard draft
+mail-compose-discard-cancel = Keep editing
 mail-draft-unsent = An unsent draft is available.
 mail-draft-restore-action = Restore draft
 mail-draft-replace-title = Replace the reply you are writing?

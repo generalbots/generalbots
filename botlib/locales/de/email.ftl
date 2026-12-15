@@ -322,6 +322,11 @@ mail-schedule-unavailable = Planung ist nicht verfügbar. Die Nachricht bleibt i
 mail-schedule-created = Geplant für { $when }
 mail-draft-kept = Entwurf auf diesem Gerät gespeichert
 mail-draft-restored = Entwurf wiederhergestellt
+
+mail-compose-discard-title = Diesen Entwurf verwerfen?
+mail-compose-discard-message = Das Fenster wird geschlossen und entfernt Empfänger, Betreff, Text und nicht gesendete Anhänge, einschließlich der auf diesem Gerät gespeicherten Kopie.
+mail-compose-discard-confirm = Entwurf verwerfen
+mail-compose-discard-cancel = Weiter schreiben
 mail-draft-unsent = Ein nicht gesendeter Entwurf ist verfügbar.
 mail-draft-restore-action = Entwurf wiederherstellen
 mail-draft-replace-title = Die Antwort, die Sie schreiben, ersetzen?

@@ -304,6 +304,87 @@
     return false;
   }
 
+  // #4141 — closing is an explicit decision. The header Close button and
+  // Escape ask before dropping work; the autosaved local copy is removed only
+  // when the reader confirms. Send, Minimize and Discard keep using
+  // closeCompose() directly, so a durable save is never questioned again.
+  var composeClosePending = false;
+
+  function composeTr(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
+  function requestCloseCompose() {
+    if (composeClosePending) return;
+    var restore = window.GBMailDraftRestore;
+    var hasWork = !!(restore && typeof restore.inProgress === "function" && restore.inProgress());
+    if (!hasWork) {
+      closeCompose();
+      return;
+    }
+    var modal = window.GBModal;
+    if (!modal || typeof modal.confirm !== "function") {
+      closeCompose();
+      return;
+    }
+    composeClosePending = true;
+    Promise.resolve(modal.confirm(
+      composeTr(
+        "mail-compose-discard-message",
+        "This closes the composer and removes the recipient, subject, text and attachments you have not sent, including the copy kept on this device."
+      ),
+      {
+        title: composeTr("mail-compose-discard-title", "Discard this draft?"),
+        confirmLabel: composeTr("mail-compose-discard-confirm", "Discard draft"),
+        cancelLabel: composeTr("mail-compose-discard-cancel", "Keep editing"),
+        destructive: true
+      }
+    )).then(function (confirmed) {
+      composeClosePending = false;
+      if (!confirmed) return;
+      if (window.GBMailDrafts && typeof window.GBMailDrafts.discard === "function") {
+        window.GBMailDrafts.discard();
+        return;
+      }
+      closeCompose();
+    }, function () {
+      composeClosePending = false;
+    });
+  }
+
+  function composeNestedDismissalOpen() {
+    // #3830/#3819 — an inner form or recipient move menu owns Escape while it
+    // is open; that layer closes itself and the composer must stay put.
+    return !!(document.getElementById("mail-insert-dialog") ||
+      document.querySelector(".recipient-move-menu"));
+  }
+
+  function bindComposeDismiss() {
+    var modal = document.getElementById("compose-modal");
+    if (!modal || modal.getAttribute("data-dismiss-bound") === "1") return;
+    modal.setAttribute("data-dismiss-bound", "1");
+    // Escape reaches a native <dialog> as `cancel`. Ask first, then close.
+    modal.addEventListener("cancel", function (event) {
+      if (composeNestedDismissalOpen()) return;
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+      requestCloseCompose();
+    });
+    // Focus returns to the button that opened the composer.
+    modal.addEventListener("close", function () {
+      var opener = window.__mailComposeOpener;
+      window.__mailComposeOpener = null;
+      if (opener && typeof opener.focus === "function" && document.contains(opener)) {
+        opener.focus();
+      }
+    });
+  }
+
+  window.requestCloseCompose = requestCloseCompose;
+
+  document.addEventListener("DOMContentLoaded", bindComposeDismiss);
+  document.addEventListener("htmx:afterSwap", bindComposeDismiss);
+  if (document.readyState !== "loading") bindComposeDismiss();
+
   function saveDraft() {
     if (window.GBMailDrafts && typeof window.GBMailDrafts.save === "function") {
       return window.GBMailDrafts.save(true);

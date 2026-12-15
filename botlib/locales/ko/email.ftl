@@ -322,6 +322,11 @@ mail-schedule-unavailable = 예약 전송을 사용할 수 없습니다. 메시�
 mail-schedule-created = { $when }에 예약됨
 mail-draft-kept = 이 기기에 임시 보관됨
 mail-draft-restored = 임시 보관 복원됨
+
+mail-compose-discard-title = 이 임시 보관을 삭제할까요?
+mail-compose-discard-message = 작성 창을 닫고 보내지 않은 받는 사람, 제목, 본문, 첨부 파일과 이 기기에 보관된 사본을 삭제합니다.
+mail-compose-discard-confirm = 임시 보관 삭제
+mail-compose-discard-cancel = 계속 편집
 mail-draft-unsent = 보내지 않은 임시 보관이 있습니다.
 mail-draft-restore-action = 임시 보관 복원
 mail-draft-replace-title = 작성 중인 답장을 바꾸시겠습니까?

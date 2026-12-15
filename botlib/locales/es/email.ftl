@@ -322,6 +322,11 @@ mail-schedule-unavailable = La programación no está disponible. El mensaje per
 mail-schedule-created = Programado para { $when }
 mail-draft-kept = Borrador guardado en este dispositivo
 mail-draft-restored = Borrador restaurado
+
+mail-compose-discard-title = ¿Descartar este borrador?
+mail-compose-discard-message = Se cerrará el editor y se eliminarán los destinatarios, el asunto, el texto y los archivos adjuntos sin enviar, incluida la copia guardada en este dispositivo.
+mail-compose-discard-confirm = Descartar borrador
+mail-compose-discard-cancel = Seguir editando
 mail-draft-unsent = Hay un borrador sin enviar disponible.
 mail-draft-restore-action = Restaurar borrador
 mail-draft-replace-title = ¿Reemplazar la respuesta que estás escribiendo?

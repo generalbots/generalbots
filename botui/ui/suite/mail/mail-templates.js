@@ -50,13 +50,22 @@
   }
 
   var composeForm = [
+    // #4141 — the close action lives in a header outside the scrolling form,
+    // so a tall draft can never push it out of the viewport.
+    '<div class="compose-header">',
+    '  <h2 class="compose-title" id="compose-title" data-i18n="mail-new-message">New Message</h2>',
+    '  <button type="button" class="icon-btn compose-close" onclick="requestCloseCompose()" title="Close" aria-label="Close"',
+    '          data-i18n-title="action-close" data-i18n-aria-label="action-close">',
+    '    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    '  </button>',
+    '</div>',
     '<form id="compose-form" class="compose-form" data-draft-id="" novalidate>',
     '  <select id="compose-account" name="account_id" class="compose-input"',
     '          aria-label="Account" data-i18n-aria-label="mail-dialog-account-name"></select>',
     '  <div class="compose-row">',
     '    <div class="recipient-field">',
     '      <div class="recipient-chips" id="compose-to-chips" role="list" aria-label="To" data-i18n-aria-label="mail-to"></div>',
-    '      <input type="text" name="to" id="compose-to" class="compose-input" placeholder="To" data-i18n-placeholder="mail-placeholder-recipients" autocomplete="off" required />',
+    '      <input type="text" name="to" id="compose-to" class="compose-input" placeholder="To" data-i18n-placeholder="mail-placeholder-recipients" autocomplete="off" autofocus required />',
     '    </div>',
     '    <button type="button" class="btn-link" onclick="toggleCcBcc()" data-i18n="mail-cc-bcc">Cc/Bcc</button>',
     '  </div>',

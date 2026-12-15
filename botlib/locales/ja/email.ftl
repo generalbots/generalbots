@@ -322,6 +322,11 @@ mail-schedule-unavailable = 予約送信は利用できません。メッセー�
 mail-schedule-created = { $when } に予約しました
 mail-draft-kept = 下書きをこの端末に保存しました
 mail-draft-restored = 下書きを復元しました
+
+mail-compose-discard-title = この下書きを破棄しますか？
+mail-compose-discard-message = 編集画面を閉じ、未送信の宛先、件名、本文、添付ファイルを削除します。この端末に保存されたコピーも削除されます。
+mail-compose-discard-confirm = 下書きを破棄
+mail-compose-discard-cancel = 編集を続ける
 mail-draft-unsent = 未送信の下書きがあります。
 mail-draft-restore-action = 下書きを復元
 mail-draft-replace-title = 作成中の返信を置き換えますか？

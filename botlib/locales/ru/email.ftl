@@ -322,6 +322,11 @@ mail-schedule-unavailable = Планирование недоступно. Со�
 mail-schedule-created = Запланировано на { $when }
 mail-draft-kept = Черновик сохранён на этом устройстве
 mail-draft-restored = Черновик восстановлен
+
+mail-compose-discard-title = Удалить этот черновик?
+mail-compose-discard-message = Окно закроется и удалит получателей, тему, текст и неотправленные вложения, включая копию на этом устройстве.
+mail-compose-discard-confirm = Удалить черновик
+mail-compose-discard-cancel = Продолжить редактирование
 mail-draft-unsent = Есть неотправленный черновик.
 mail-draft-restore-action = Восстановить черновик
 mail-draft-replace-title = Заменить ответ, который вы пишете?

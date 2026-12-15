@@ -182,9 +182,9 @@ function geometry(height) {
 });
 
 /* 6. The page ships the new short-viewport rules, not a cached sheet. */
-assert(/mail\/05_compose_status\.css\?v=3/.test(MANIFEST),
+assert(/mail\/05_compose_status\.css\?v=4/.test(MANIFEST),
   "the mail manifest busts the compose-status cache");
-assert(/mail\.css\?v=7/.test(PAGE),
+assert(/mail\.css\?v=9/.test(PAGE),
   "the mail page loads the refreshed manifest");
 
 console.log("issue_3820_mail_short_compose_offline: all checks passed");

@@ -322,6 +322,11 @@ mail-schedule-unavailable = 定时发送不可用。邮件将保留在草稿中�
 mail-schedule-created = 已安排在 { $when }
 mail-draft-kept = 草稿已保存在此设备上
 mail-draft-restored = 草稿已恢复
+
+mail-compose-discard-title = 要丢弃这封草稿吗？
+mail-compose-discard-message = 将关闭编辑窗口，并删除尚未发送的收件人、主题、正文和附件，包括保存在此设备上的副本。
+mail-compose-discard-confirm = 丢弃草稿
+mail-compose-discard-cancel = 继续编辑
 mail-draft-unsent = 有未发送的草稿可用。
 mail-draft-restore-action = 恢复草稿
 mail-draft-replace-title = 替换正在撰写的回复？

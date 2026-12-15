@@ -14,6 +14,7 @@
   }
   function openCompose() {
     composeSendAttempt = null;
+    window.__mailComposeOpener = document.activeElement;
     setComposeSending(false);
     var modal = document.getElementById("compose-modal");
     if (modal && modal.showModal) {

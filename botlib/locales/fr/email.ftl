@@ -322,6 +322,11 @@ mail-schedule-unavailable = La programmation n'est pas disponible. Le message re
 mail-schedule-created = Programmé pour { $when }
 mail-draft-kept = Brouillon conservé sur cet appareil
 mail-draft-restored = Brouillon restauré
+
+mail-compose-discard-title = Abandonner ce brouillon ?
+mail-compose-discard-message = La fenêtre se ferme et supprime les destinataires, l'objet, le texte et les pièces jointes non envoyés, y compris la copie conservée sur cet appareil.
+mail-compose-discard-confirm = Abandonner le brouillon
+mail-compose-discard-cancel = Continuer la rédaction
 mail-draft-unsent = Un brouillon non envoyé est disponible.
 mail-draft-restore-action = Restaurer le brouillon
 mail-draft-replace-title = Remplacer la réponse en cours de rédaction ?

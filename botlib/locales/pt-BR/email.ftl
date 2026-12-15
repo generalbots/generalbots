@@ -322,6 +322,11 @@ mail-schedule-unavailable = O agendamento não está disponível. A mensagem con
 mail-schedule-created = Agendado para { $when }
 mail-draft-kept = Rascunho guardado neste dispositivo
 mail-draft-restored = Rascunho restaurado
+
+mail-compose-discard-title = Descartar este rascunho?
+mail-compose-discard-message = A janela será fechada e removerá destinatários, assunto, texto e anexos não enviados, incluindo a cópia guardada neste dispositivo.
+mail-compose-discard-confirm = Descartar rascunho
+mail-compose-discard-cancel = Continuar editando
 mail-draft-unsent = Há um rascunho não enviado disponível.
 mail-draft-restore-action = Restaurar rascunho
 mail-draft-replace-title = Substituir a resposta que você está escrevendo?

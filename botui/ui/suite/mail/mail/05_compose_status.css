@@ -7,6 +7,80 @@
     font-size: var(--id-text-sm);
 }
 
+/* #4141 — the composer owns a visible header (title + 44px Close) and a
+ * sticky action row. The header sits outside the scrolling form, so a tall
+ * draft can never push the way out of a desktop viewport; the form is the one
+ * vertical scroll owner and the footer stays in view while it scrolls. */
+#compose-modal[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    max-height: calc(100dvh - 16px);
+}
+#compose-modal #mailTplSlot2 {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+#compose-modal .compose-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    flex: 0 0 auto;
+    padding: var(--id-space-2) var(--id-space-2) var(--id-space-2) var(--id-space-4);
+    border-bottom: 1px solid var(--id-border);
+    background: var(--id-surface-solid);
+}
+#compose-modal .compose-title {
+    margin: 0;
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-lg);
+    font-weight: 600;
+    color: var(--id-text);
+}
+#compose-modal .compose-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--id-radius-control);
+    background: transparent;
+    color: var(--id-muted);
+    cursor: pointer;
+}
+#compose-modal .compose-close:hover {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+#compose-modal .compose-close:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+#compose-modal .compose-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--id-space-4) var(--id-space-4) 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+#compose-modal .compose-actions {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    justify-content: flex-end;
+    padding: var(--id-space-2) 0 var(--id-space-3);
+    border-top: 1px solid var(--id-border);
+    background: var(--id-surface-solid);
+}
+
 /* #3298 — the outbox strip: a queued message says how long it has waited. */
 .mail-queue-status {
     margin: var(--id-space-2) var(--id-space-3) 0;
@@ -231,6 +305,7 @@
         min-height: 0;
         gap: var(--id-space-1);
         padding: var(--id-space-2);
+        overflow-y: visible;
     }
 
     #compose-modal .compose-form > .compose-body {
