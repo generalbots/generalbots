@@ -74,7 +74,6 @@ slides-insert-video-url-placeholder = https://example.com/video.mp4
 slides-insert-video-description-label = 说明
 slides-insert-video-description-placeholder = 为屏幕阅读器描述该视频
 slides-insert-video-unsupported = 此链接不是受支持的视频。请使用 MP4、WebM 或 MOV。
-slides-insert-drive-required = 请从 Drive 中选择文件。
 slides-insert-shape-rectangle = 矩形
 slides-insert-shape-rounded = 圆角矩形
 slides-insert-shape-circle = 椭圆

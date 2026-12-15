@@ -74,7 +74,6 @@ slides-insert-video-url-placeholder = https://example.com/video.mp4
 slides-insert-video-description-label = Description
 slides-insert-video-description-placeholder = Décrivez la vidéo pour les lecteurs d'écran
 slides-insert-video-unsupported = Ce lien n'est pas une vidéo prise en charge. Utilisez MP4, WebM ou MOV.
-slides-insert-drive-required = Choisissez un fichier dans Drive.
 slides-insert-shape-rectangle = Rectangle
 slides-insert-shape-rounded = Rectangle arrondi
 slides-insert-shape-circle = Ellipse

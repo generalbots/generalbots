@@ -74,7 +74,6 @@ slides-insert-video-url-placeholder = https://example.com/video.mp4
 slides-insert-video-description-label = Описание
 slides-insert-video-description-placeholder = Опишите видео для экранных дикторов
 slides-insert-video-unsupported = Эта ссылка не является поддерживаемым видео. Используйте MP4, WebM или MOV.
-slides-insert-drive-required = Выберите файл на Диске.
 slides-insert-shape-rectangle = Ректактный
 slides-insert-shape-rounded = Округленный прямоугольник
 slides-insert-shape-circle = Эллипс

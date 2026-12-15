@@ -74,7 +74,6 @@ slides-insert-video-url-placeholder = https://example.com/video.mp4
 slides-insert-video-description-label = 설명
 slides-insert-video-description-placeholder = 화면 읽기 프로그램을 위해 동영상을 설명하세요
 slides-insert-video-unsupported = 이 링크는 지원되는 동영상이 아닙니다. MP4, WebM 또는 MOV를 사용하세요.
-slides-insert-drive-required = Drive에서 파일을 선택하세요.
 slides-insert-shape-rectangle = 사각형
 slides-insert-shape-rounded = 둥근 사각형
 slides-insert-shape-circle = 타원

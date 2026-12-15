@@ -74,7 +74,6 @@ slides-insert-video-url-placeholder = https://example.com/video.mp4
 slides-insert-video-description-label = 説明
 slides-insert-video-description-placeholder = スクリーンリーダー向けに動画を説明
 slides-insert-video-unsupported = このリンクは対応している動画ではありません。MP4、WebM、MOV を使用してください。
-slides-insert-drive-required = Drive からファイルを選択してください。
 slides-insert-shape-rectangle = 長方形
 slides-insert-shape-rounded = 角丸長方形
 slides-insert-shape-circle = 楕円
