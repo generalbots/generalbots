@@ -14,11 +14,19 @@
  * name (server metadata, or a file too large for the snapshot), the chip is
  * rendered as unavailable and a durable placeholder stays in the pending list:
  * Send refuses it by name instead of mailing a message whose visible chip was
- * never attached. */
+ * never attached.
+ *
+ * #3826 — every composer lifetime owns one attachment collection. Files are
+ * stamped with the session and the conversation they were selected for, so a
+ * minimized draft can never hand its document to a reply for someone else.
+ * A collection from an older session is dropped (with an explicit status)
+ * before it can reach the outgoing payload. */
 
 (function () {
     var MAX_ATTACHMENT_BYTES = 1024 * 1024;
     var UNAVAILABLE_ATTRIBUTE = "data-mail-attachment-unavailable";
+    var SESSION_GLOBAL = "__mailAttachmentSession";
+    var sessionCounter = 0;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -31,14 +39,143 @@
         region.dataset.kind = kind || "";
     }
 
+    /* The status lives in two places: the draft line is durable (a draft save
+     * does not overwrite it) and the send line is what the reader sees while
+     * the composer is open. */
+    function announce(message) {
+        status(message, "warning");
+        var region = document.getElementById("compose-status");
+        if (region) region.textContent = message;
+        // A successful send clears the composer status; the notification keeps
+        // the explanation visible after the file has been dropped.
+        if (typeof window.showNotification === "function") {
+            window.showNotification(message, "warning");
+        }
+    }
+
+    function newSessionId() {
+        sessionCounter += 1;
+        return "compose-" + Date.now().toString(36) + "-" + sessionCounter;
+    }
+
+    function conversationId() {
+        var thread = document.getElementById("compose-in-reply-to");
+        return thread ? String(thread.value || "").trim() : "";
+    }
+
+    function dropMessage(names) {
+        var name = names && names.length ? String(names[0] || "") : "";
+        return name
+            ? mailT(
+                "mail-draft-attachment-other-conversation-name",
+                "A file from another conversation was not added. Reattach {name} if this message needs it.",
+                { name: name }
+            )
+            : mailT(
+                "mail-draft-attachment-other-conversation",
+                "A file from another conversation was not added. Reattach the files this message needs."
+            );
+    }
+
+    function makeSession(existing) {
+        var session = {
+            id: newSessionId(),
+            conversation: conversationId(),
+            files: Array.isArray(existing) ? existing : []
+        };
+        window[SESSION_GLOBAL] = session;
+        window.__mailPendingAttachments = session.files;
+        return session;
+    }
+
     /* The composer owns one list. A caller that reads or restores before
      * 02_panels_compose has initialised it must get the same array, never a
-     * detached copy (#3779). */
-    function files() {
-        if (!Array.isArray(window.__mailPendingAttachments)) {
-            window.__mailPendingAttachments = [];
+     * detached copy (#3779). A global array replaced after this session began
+     * is not adopted: those entries belong to another lifetime. */
+    function activeSession() {
+        var session = window[SESSION_GLOBAL];
+        if (!session || typeof session !== "object" || !Array.isArray(session.files)) {
+            session = makeSession(
+                Array.isArray(window.__mailPendingAttachments)
+                    ? window.__mailPendingAttachments
+                    : []
+            );
         }
-        return window.__mailPendingAttachments;
+        if (window.__mailPendingAttachments !== session.files) {
+            if (Array.isArray(window.__mailPendingAttachments) &&
+                window.__mailPendingAttachments.length === 0) {
+                // An explicit reset outside this module starts a fresh list.
+                session = makeSession(window.__mailPendingAttachments);
+            } else {
+                window.__mailPendingAttachments = session.files;
+            }
+        }
+        return session;
+    }
+
+    function files() {
+        return activeSession().files;
+    }
+
+    function stamp(file, session, conversation) {
+        if (!file) return file;
+        file.__mailAttachmentSession = session.id;
+        file.__mailConversation = conversation == null
+            ? conversationId()
+            : String(conversation);
+        return file;
+    }
+
+    function removeChip(file) {
+        if (file && file.__mailChip && typeof file.__mailChip.remove === "function") {
+            file.__mailChip.remove();
+        }
+    }
+
+    /* Returns only the files this composer may send. A stamped file from a
+     * different session or conversation is removed from both the collection and
+     * the chip list, and the reader is told why. */
+    function claim() {
+        var session = activeSession();
+        var conversation = conversationId();
+        var kept = [];
+        var dropped = [];
+        session.files.forEach(function (file) {
+            if (!file) return;
+            var owner = file.__mailAttachmentSession;
+            var source = file.__mailConversation;
+            if (owner && owner !== session.id) {
+                dropped.push(file);
+                return;
+            }
+            if (source !== undefined && String(source) !== conversation) {
+                dropped.push(file);
+                return;
+            }
+            kept.push(file);
+        });
+        if (dropped.length) {
+            session.files.length = 0;
+            kept.forEach(function (file) { session.files.push(file); });
+            dropped.forEach(removeChip);
+            announce(dropMessage(dropped.map(function (file) {
+                return file && file.name;
+            })));
+        }
+        return session.files.slice();
+    }
+
+    function add(items) {
+        var session = activeSession();
+        var conversation = conversationId();
+        session.conversation = conversation;
+        (items || []).forEach(function (file) {
+            if (!file) return;
+            stamp(file, session, conversation);
+            session.files.push(file);
+            renderAttachmentChip(file);
+        });
+        return session.files;
     }
 
     function readDataUrl(file) {
@@ -73,12 +210,24 @@
     }
 
     function attachmentMeta() {
-        return Promise.all(files().map(readDataUrl));
+        var session = activeSession();
+        return Promise.all(claim().map(function (file) {
+            return readDataUrl(file).then(function (item) {
+                // The snapshot remembers which conversation selected the file;
+                // a later restore can refuse to carry it somewhere else.
+                item.conversation = file.__mailConversation !== undefined
+                    ? String(file.__mailConversation)
+                    : conversationId();
+                item.session = file.__mailAttachmentSession || session.id;
+                return item;
+            });
+        }));
     }
 
     function renderAttachmentChip(file) {
         if (typeof window.mailAddAttachmentChip === "function") {
-            window.mailAddAttachmentChip(file);
+            var chip = window.mailAddAttachmentChip(file);
+            if (chip) file.__mailChip = chip;
         }
     }
 
@@ -201,10 +350,11 @@
     }
 
     function markUnavailable(item) {
-        var pending = files();
+        var session = activeSession();
+        var pending = session.files;
         var index = pendingIndex(pending, item);
         if (index < 0) {
-            pending.push(unavailablePlaceholder(item));
+            pending.push(stamp(unavailablePlaceholder(item), session));
         } else if (!pending[index].__unavailable) {
             // Real bytes are already pending: they win over name-only metadata.
             return;
@@ -218,15 +368,26 @@
     }
 
     function restore(items) {
-        var pending = files();
+        var session = activeSession();
+        var pending = session.files;
+        var conversation = conversationId();
+        var dropped = [];
         (items || []).forEach(function (item) {
             if (!item || !item.name) return;
+            // A draft saved for another conversation never contributes its
+            // files here. Only an explicit restore of the matching draft (or a
+            // server row without conversation metadata) may rehydrate bytes.
+            if (item.conversation !== undefined &&
+                String(item.conversation) !== conversation) {
+                dropped.push(String(item.name));
+                return;
+            }
             var index = pendingIndex(pending, item);
             if (index >= 0) {
                 if (pending[index].__unavailable && item.dataUrl) {
                     var upgraded = fileFromItem(item);
                     if (upgraded) {
-                        pending[index] = upgraded;
+                        pending[index] = stamp(upgraded, session, conversation);
                         removeUnavailableChip(item.name);
                         renderAttachmentChip(upgraded);
                     }
@@ -238,26 +399,35 @@
                 markUnavailable(item);
                 return;
             }
-            pending.push(file);
+            pending.push(stamp(file, session, conversation));
             renderAttachmentChip(file);
         });
+        if (dropped.length) announce(dropMessage(dropped));
+        return { dropped: dropped };
     }
 
     /* A draft being restored replaces the composer it lands in: stale pending
-     * files from the abandoned draft must not travel with it. */
+     * files from the abandoned draft must not travel with it. The new session
+     * id makes late reads from the previous composer harmless. */
     function resetAttachments() {
-        window.__mailPendingAttachments = [];
+        makeSession([]);
         var container = document.getElementById("compose-attachments");
         if (container && typeof container.replaceChildren === "function") {
             container.replaceChildren();
         } else if (container) {
             while (container.firstChild) container.removeChild(container.firstChild);
         }
+        return window[SESSION_GLOBAL].id;
     }
 
     window.GBMailDraftAttachments = {
         meta: attachmentMeta,
         restore: restore,
-        reset: resetAttachments
+        reset: resetAttachments,
+        add: add,
+        files: files,
+        claim: claim,
+        sessionId: function () { return activeSession().id; },
+        conversation: conversationId
     };
 })();

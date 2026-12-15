@@ -489,9 +489,15 @@
   // volume, revoked permission). Name it so the composer can explain which
   // attachment blocked the message instead of dropping every attachment.
   function pendingAttachmentPayload() {
-    var files = Array.isArray(window.__mailPendingAttachments)
-      ? window.__mailPendingAttachments.slice()
-      : [];
+    // #3826 — serialize only the files the active composer instance still
+    // owns. A collection left behind by a minimized draft is dropped (and
+    // named in the status) instead of travelling to another conversation.
+    var files = window.GBMailDraftAttachments &&
+      typeof window.GBMailDraftAttachments.claim === "function"
+      ? window.GBMailDraftAttachments.claim()
+      : Array.isArray(window.__mailPendingAttachments)
+        ? window.__mailPendingAttachments.slice()
+        : [];
     return Promise.all(files.map(function (file) {
       return fileToBase64(file).then(function (content) {
         var payload = {

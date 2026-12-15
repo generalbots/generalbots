@@ -176,6 +176,11 @@
   }
 
   function pendingAttachments() {
+    // #3826 — the picker may only add to the active composer's collection.
+    if (window.GBMailDraftAttachments &&
+        typeof window.GBMailDraftAttachments.files === "function") {
+      return window.GBMailDraftAttachments.files();
+    }
     if (!Array.isArray(window.__mailPendingAttachments)) {
       window.__mailPendingAttachments = [];
     }
@@ -253,6 +258,9 @@
     }
     chip.appendChild(remove);
     container.appendChild(chip);
+    // #3826 — keep the chip with its file so a dropped session can remove both.
+    if (file) file.__mailChip = chip;
+    return chip;
   }
 
   window.mailAddAttachmentChip = addAttachmentChip;
@@ -263,6 +271,13 @@
     input.multiple = true;
     input.onchange = function (e) {
       var files = Array.from(e.target.files || []);
+      // #3826 — stamp each selection with this composer instance and the
+      // conversation it belongs to before it can be serialized.
+      if (window.GBMailDraftAttachments &&
+          typeof window.GBMailDraftAttachments.add === "function") {
+        window.GBMailDraftAttachments.add(files);
+        return;
+      }
       var pending = pendingAttachments();
       files.forEach(function (file) {
         pending.push(file);
