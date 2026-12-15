@@ -48,7 +48,7 @@
   // the window after a late reply.
   function resolveDeck(payload) {
     var explicit = payload && payload.file;
-    if (realDeck(explicit)) return realDeck(explicit);
+    if (explicit !== undefined && explicit !== null) return realDeck(explicit);
     var active = realDeck(window.__SLIDES_PRESENTATION_ID);
     if (active) return active;
     var minted = typeof window.getSlidesPresentationId === "function"
@@ -107,6 +107,9 @@
       slidesTotal: 0,
       slidesSaved: 0,
       failedItems: [],
+      deferredItems: [],
+      retryTask: null,
+      lastSlideOperation: null,
       lastError: null,
       refreshed: false,
       lastPosition: undefined,
@@ -144,10 +147,12 @@
       operation_id: item.operationId
     };
     if (item.position !== null && item.position !== undefined) body.position = item.position;
+    else if (ctx.lastSlideOperation) body.after_operation_id = ctx.lastSlideOperation;
     if (item.title) body.title = item.title;
     if (item.body) body.body = item.body;
     return request("/api/slides/slide/add", body).then(function (saved) {
       ctx.slidesSaved += 1;
+      ctx.lastSlideOperation = item.operationId;
       if (item.position !== null && item.position !== undefined) {
         ctx.lastPosition = item.position;
         if (stillOnDeck(ctx.deckId) && window.SlidesAnchors) {
@@ -193,13 +198,19 @@
     return commitSlide(ctx, item);
   }
 
-  function enqueue(ctx, item) {
-    ctx.chain = ctx.chain.then(function () {
-      if (ctx.cancelled) return null;
-      return commit(ctx, item).catch(function (error) {
-        noteFailure(ctx, item, error);
-      });
+  function commitInOrder(ctx, item) {
+    if (ctx.cancelled) return null;
+    if (ctx.failedItems.length) {
+      ctx.deferredItems.push(item);
+      return null;
+    }
+    return commit(ctx, item).catch(function (error) {
+      noteFailure(ctx, item, error);
     });
+  }
+
+  function enqueue(ctx, item) {
+    ctx.chain = ctx.chain.then(function () { return commitInOrder(ctx, item); });
     return ctx.chain;
   }
 
@@ -284,26 +295,22 @@
 
   function retry(batchId) {
     var ctx = batches[batchId];
-    if (!ctx || ctx.cancelled || !ctx.failedItems.length) return Promise.resolve(ctx);
-    var items = ctx.failedItems.slice();
-    ctx.failedItems = [];
-    ctx.lastError = null;
-    // A recovery commits slides after the first finalize already refreshed the
-    // partial deck, so let the retry's finalize repaint once more.
-    ctx.refreshed = false;
-    var chain = Promise.resolve();
-    items.forEach(function (item) {
-      chain = chain.then(function () {
-        if (ctx.cancelled) return null;
-        return commit(ctx, item).catch(function (error) {
-          noteFailure(ctx, item, error);
-        });
-      });
-    });
-    return chain.then(function () {
+    if (!ctx || ctx.cancelled) return Promise.resolve(ctx);
+    if (ctx.retryTask) return ctx.retryTask;
+    ctx.retryTask = ctx.chain.then(async function () {
+      if (ctx.cancelled || !ctx.failedItems.length) return ctx;
+      var items = ctx.failedItems.concat(ctx.deferredItems);
+      ctx.failedItems = [];
+      ctx.deferredItems = [];
+      ctx.lastError = null;
+      ctx.refreshed = false;
+      for (var item of items) {
+        await commitInOrder(ctx, item);
+      }
       if (!ctx.cancelled) finalize(ctx);
       return ctx;
-    });
+    }).finally(function () { ctx.retryTask = null; });
+    return ctx.retryTask;
   }
 
   function apply(payload) {
@@ -352,7 +359,7 @@
       return Promise.resolve(ctx);
     }
     var item = itemFromOp(op);
-    return commit(ctx, item).then(function () {
+    ctx.chain = commit(ctx, item).then(function () {
       refresh(ctx);
       return ctx;
     }, function (error) {
@@ -360,6 +367,7 @@
       toast(failureMessage(ctx), "error");
       return ctx;
     });
+    return ctx.chain;
   }
 
   window.SlidesEditor = window.SlidesEditor || {};

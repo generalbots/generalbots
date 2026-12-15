@@ -20,8 +20,23 @@
     body.querySelectorAll("[data-scope]").forEach(function (button) {
       button.setAttribute("aria-pressed", String(button.dataset.scope === currentScope));
     });
+    var hasVisible = false;
     body.querySelectorAll(".sla-queue-item").forEach(function (item) {
       item.hidden = currentScope !== "all" && item.dataset.state !== currentScope;
+      if (!item.hidden) hasVisible = true;
+    });
+    var empty = body.querySelector(".sla-queue-empty");
+    if (empty) empty.hidden = hasVisible;
+  }
+
+  function formatDeadlines(body) {
+    if (!body || typeof window.gbFormatDateTime !== "function") return;
+    body.querySelectorAll(".sla-queue-meta time[datetime]").forEach(function (deadline) {
+      var label = window.gbFormatDateTime(deadline.dateTime, {
+        year: "numeric", month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+      });
+      if (label) deadline.textContent = label;
     });
   }
 
@@ -69,6 +84,11 @@
     if (!target || target.id !== "sla-queue-body") return;
     applyFilter(currentScope);
     if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
+    formatDeadlines(target);
+  });
+
+  window.addEventListener("localeChanged", function () {
+    formatDeadlines(queueBody());
   });
 
   window.GBTicketsQueue = {

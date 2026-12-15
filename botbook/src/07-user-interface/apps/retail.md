@@ -12,7 +12,7 @@ Retail is the operations view for shops that hold stock in more than one place: 
 | Capability | Detail |
 |---|---|
 | **Branches** | Store branches with their own identifiers (for example `BR-01`) and performance figures |
-| **Stock alerts** | Items that need attention, surfaced rather than searched for |
+| **Stock alerts** | Confirmed low stock and items whose readings need verification. Select an alert to open its inventory row. |
 | **Top products** | Best-performing items by branch |
 | **Promotions** | Active promotions and the pricing rules behind them |
 | **Suppliers** | Supplier records associated with the branch |

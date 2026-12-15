@@ -238,6 +238,8 @@
 }
 
 .settings-preview-pending {
+  min-block-size: 1.5em;
+  overflow-wrap: anywhere;
   color: var(--id-ink);
   font-size: var(--id-text-sm);
   font-weight: 600;
@@ -263,7 +265,10 @@
 }
 
 .settings-preview-actions button {
-  min-height: 36px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Contextual chat panel shared by settings, About and Vibe. */
@@ -397,7 +402,6 @@
 
   .settings-preview-actions button {
     flex: 1 1 30%;
-    min-width: 0;
-    padding: 0 8px;
+    padding-inline: var(--id-space-2);
   }
 }

@@ -110,6 +110,24 @@ async function runPayroll() {
   } catch (e) { console.error('Run payroll failed', e); showFeedback('Payroll run failed', 'error'); }
 }
 
+function reviewQuarter(now) {
+  let year = now.getFullYear();
+  let month = now.getMonth();
+  try {
+    const timeZone = window.localStorage.getItem('gb-timezone');
+    if (timeZone) {
+      const parts = new Intl.DateTimeFormat('en', {
+        timeZone, calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: 'numeric',
+      }).formatToParts(now);
+      year = Number(parts.find(part => part.type === 'year').value);
+      month = Number(parts.find(part => part.type === 'month').value) - 1;
+    }
+  } catch {
+    // A blocked preference store or an obsolete timezone uses the browser date.
+  }
+  return { year, month: Math.floor(month / 3) * 3 };
+}
+
 const boundCycleForms = new WeakSet();
 
 function startReview(event) {
@@ -157,21 +175,22 @@ function startReview(event) {
       } catch (error) {
         status.textContent = error.status === 400
           ? gbT('hr-review-cycle-invalid', 'Enter a name and a valid date range.')
-          : gbT('hr-review-failed', 'Could not save the review.');
+          : gbT('hr-review-cycle-start-failed', 'Failed to start review');
         return;
       } finally {
         controls.forEach(control => { control.disabled = false; });
       }
       close();
-      showFeedback(gbT('hr-review-saved', 'Review saved.'), 'success');
+      showFeedback(gbT('hr-review-cycle-started', 'Review cycle started'), 'success');
       loadStats();
       loadPerformance().catch(error => console.error('Review cycle refresh failed', error));
     });
   }
   if (form.hidden) {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = Math.floor(today.getMonth() / 3) * 3;
+    const { year, month } = reviewQuarter(new Date());
+    nameField.value = gbT('hr-review-cycle-suggested-name', 'Q{quarter} {year} review', {
+      quarter: month / 3 + 1, year
+    });
     const dateOnly = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
       .map((part, index) => String(part).padStart(index ? 2 : 4, '0')).join('-');
     startField.value = dateOnly(new Date(year, month, 1));

@@ -147,6 +147,7 @@
 .handoff-reply{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
 .handoff-reply textarea{font-family:inherit;font-size:var(--id-text-xs);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:9px 11px;background:var(--id-surface-solid);color:var(--id-ink);resize:vertical}
 .handoff-resolve{display:grid;gap:8px;border-top:1px solid var(--id-line);padding-top:12px}
+.handoff-reply[hidden],.handoff-resolve[hidden]{display:none}
 .handoff-resolve h3{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
 .handoff-resolve label{display:flex;flex-direction:column;gap:4px;font-size:var(--text-2xs);color:var(--id-muted)}
 .handoff-resolve select,.handoff-resolve textarea{border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:8px 10px;background:var(--id-surface-solid);color:var(--id-ink);font-family:inherit;font-size:var(--id-text-xs)}

@@ -11,14 +11,11 @@
   var snapshot = null;
   var dirty = {};
   var appliedTimer = null;
+  var applying = false;
 
   function t(key, fallback, params) {
-    var value = window.gbT ? window.gbT(key, fallback) : fallback;
-    if (!params) return value;
-    Object.keys(params).forEach(function (name) {
-      value = value.split("{" + name + "}").join(String(params[name]));
-    });
-    return value;
+    if (window.gbT) return window.gbT(key, fallback, params);
+    return params ? fallback.replace("{count}", String(params.count)) : fallback;
   }
 
   function read(key) {
@@ -123,9 +120,22 @@
     var count = Object.keys(dirty).length;
     var pending = document.getElementById("settings-preview-pending");
     if (pending) {
-      pending.textContent = count
-        ? t("settings-preview-pending", "{count} pending change(s)", { count: count })
-        : t("settings-preview-clean", "No pending changes");
+      var key = "settings-preview-clean";
+      var fallback = "No pending changes";
+      if (count === 1) {
+        key = "settings-preview-pending-one";
+        fallback = "{count} pending change";
+      } else if (count > 1) {
+        key = "settings-preview-pending";
+        fallback = "{count} pending changes";
+      }
+      // Preserve the live count if a full-page translation runs while dirty.
+      var params = count ? { count: count } : null;
+      pending.setAttribute("data-i18n", key);
+      if (params) pending.setAttribute("data-i18n-params", JSON.stringify(params));
+      else pending.removeAttribute("data-i18n-params");
+      var label = t(key, fallback, params);
+      if (pending.textContent !== label) pending.textContent = label;
     }
     var apply = document.getElementById("settings-preview-apply");
     var revert = document.getElementById("settings-preview-revert");
@@ -152,15 +162,22 @@
   function apply() {
     if (!hasDirty()) return;
     var values = { compact: read("compact"), textsize: read("textsize") };
+    applying = true;
     try {
       Object.keys(dirty).forEach(function (key) {
         if (key !== "theme") persist(key, values[key]);
       });
-      if (dirty.theme && !window.GBThemeState.commit()) return;
+      if (dirty.theme && !window.GBThemeState.commit()) {
+        status(t("settings-preview-theme-not-ready",
+          "The theme preview is still loading. Wait for it to finish and apply again."), true);
+        return;
+      }
     } catch (error) {
       status(t("settings-preview-denied",
         "This browser refused to save the change. Your edit stays on screen; allow site storage or contact your administrator, then try again."), true);
       return;
+    } finally {
+      applying = false;
     }
     snapshot = values;
     dirty = {};
@@ -218,7 +235,9 @@
     }, false);
     window.addEventListener("gb-compact-mode-changed", function () { mark("compact"); });
     window.addEventListener("gb:themechange", function () { mark("theme"); });
-    window.addEventListener("gb:appearance-saved", function () { mark("theme"); });
+    window.addEventListener("gb:appearance-saved", function () {
+      if (!applying) mark("theme");
+    });
   }
 
   function bindFooter() {

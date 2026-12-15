@@ -37,6 +37,7 @@
     display: inline-flex;
     align-items: baseline;
     gap: var(--id-space-1);
+    min-block-size: 44px;
     padding: var(--id-space-1) var(--id-space-3);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-pill);
@@ -44,6 +45,11 @@
     color: var(--id-muted);
     font-size: var(--id-text-xs);
     cursor: pointer;
+}
+
+[data-gb-app="tickets"] .sla-queue-filters button:focus-visible{
+    box-shadow: var(--id-focus);
+    outline: none;
 }
 
 [data-gb-app="tickets"] .sla-queue-filters button strong{
@@ -101,6 +107,8 @@
     flex-direction: column;
     gap: 2px;
     width: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
     padding: var(--id-space-2) var(--id-space-3);
     border: 0;
     border-radius: var(--id-radius-sm);
@@ -118,9 +126,14 @@
 
 [data-gb-app="tickets"] .sla-queue-top{
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--id-space-2);
     font-size: var(--id-text-xs);
+}
+
+[data-gb-app="tickets"] .sla-queue-meta time{
+    overflow-wrap: anywhere;
 }
 
 [data-gb-app="tickets"] .sla-queue-wait{

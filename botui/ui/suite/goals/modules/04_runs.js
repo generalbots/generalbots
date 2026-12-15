@@ -119,15 +119,11 @@
     const payload = await response.json().catch(() => null);
     // #3373 — a 200 with an error body must fail the load; falling back to an
     // empty array would render the empty-runs state and hide the failure.
-    if (Array.isArray(payload)) {
-      state.objectives = payload;
-      return state.objectives;
-    }
+    if (Array.isArray(payload)) return payload;
     if (!payload || !Array.isArray(payload.objectives)) {
       throw new Error("Unexpected objectives payload");
     }
-    state.objectives = payload.objectives;
-    return state.objectives;
+    return payload.objectives;
   }
 
   async function loadGoalRuns() {

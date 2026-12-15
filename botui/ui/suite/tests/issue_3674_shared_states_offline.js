@@ -24,8 +24,9 @@ function src(relative) {
     return fs.readFileSync(path.join(SUITE, relative), "utf8");
 }
 
-function t(key, fallback) {
-    return fallback === undefined || fallback === null ? String(key || "") : String(fallback);
+function t(key, fallback, params) {
+    const text = fallback === undefined || fallback === null ? String(key || "") : String(fallback);
+    return text.replace(/\{(\w+)\}/g, (placeholder, name) => params?.[name] ?? placeholder);
 }
 
 function esc(value) {
@@ -121,6 +122,7 @@ function bootRetail(routes, calls) {
     });
     const context = sandboxFor(document, routes, calls);
     vm.runInContext(src("js/gb-states.js"), context, { filename: "js/gb-states.js" });
+    vm.runInContext(src("retail/retail-metrics.js"), context, { filename: "retail/retail-metrics.js" });
     vm.runInContext(src("retail/retail-states.js"), context, { filename: "retail/retail-states.js" });
     vm.runInContext(src("retail/retail-dashboard.js"), context, { filename: "retail/retail-dashboard.js" });
     vm.runInContext(src("retail/retail.js"), context, { filename: "retail/retail.js" });
@@ -272,6 +274,54 @@ test("retail paints loading, empty, filtered and denied through gbStates", async
     await flush();
     empty(stock, RETAIL_EMPTY);
     assert(deniedCalls() === beforeDenied + 2, "retry did not issue the original stock request again");
+});
+
+test("#4091 reports known low and unverified stock for the current inventory scope", async function () {
+    const routes = new Map();
+    const b1 = { id: "b1", name: "Branch One" };
+    const b2 = { id: "b2", name: "Branch Two" };
+    routes.set("/api/retail/branches", { ok: true, status: 200, data: [b1, b2] });
+    routes.set("/api/retail/stock", { ok: true, status: 200, data: [
+        { sku: "A", branch_id: b1.id, available: null, min: 5 },
+    ] });
+    const boot = bootRetail(routes, []);
+    await flush();
+    const app = boot.app;
+    const dashboard = boot.document.getElementById("stock-alerts");
+    const stock = boot.document.getElementById("stock-tbody");
+    const metrics = boot.context.GBRetailMetrics;
+    assert(dashboard.textContent.includes("No SKUs could be assessed"), "all unknown stock must be explicit");
+    assert(!dashboard.textContent.includes("All stock OK"), "unknown stock must not show success");
+    assert(metrics.statValues(app.state)["stat-low-stock"] === "—", "no comparable readings produce no count");
+    const warning = dashboard.querySelector("[data-retail-stock-link]");
+    assert(warning.getAttribute("data-retail-stock-link") === "A" &&
+        warning.getAttribute("data-retail-stock-branch") === b1.id, "unknown warning identifies SKU and branch");
+    assert(stock.textContent.includes("Verify reading"), "the inventory row uses the same classifier");
+
+    routes.set("/api/retail/stock", { ok: true, status: 200, data: [
+        { sku: "A", branch_id: b1.id, available: 9, min: 5 },
+        { sku: "B", branch_id: b2.id, available: 0, min: 5 },
+        { sku: "A", branch_id: b2.id, available: " ", min: 5 },
+    ] });
+    await app.loadStock();
+    const links = dashboard.querySelectorAll("[data-retail-stock-link]");
+    assert(links.length === 2, "only low and unverified rows link to inventory");
+    assert(dashboard.textContent.includes("Known low stock: 1") &&
+        dashboard.textContent.includes("Need verification: 1"), "both totals are visible");
+    assert(links[0].getAttribute("data-retail-stock-link") === "B" &&
+        links[1].getAttribute("data-retail-stock-branch") === b2.id, "links use the correct branch for duplicate SKUs");
+
+    const stale = deferred();
+    routes.set("/api/retail/stock?branch_id=b2&period=today", () => stale.promise);
+    app.filterBranch(b2.id);
+    app.filterBranch(b1.id);
+    await flush();
+    stale.release({ ok: true, status: 200, data: [
+        { sku: "A", branch_id: b2.id, min: 5 },
+    ] });
+    await flush();
+    assert(dashboard.textContent.includes("All stock OK"), "only the new branch's healthy readings are shown");
+    assert(!dashboard.querySelector("[data-retail-stock-link]"), "late warnings from the other branch stay hidden");
 });
 
 /* --------------------------------------------------------------- pricing */

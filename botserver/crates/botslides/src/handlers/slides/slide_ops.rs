@@ -11,14 +11,21 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 use uuid::Uuid;
 
-static SLIDE_INSERT_LOCKS: LazyLock<[tokio::sync::Mutex<()>; 64]> =
-    LazyLock::new(|| std::array::from_fn(|_| tokio::sync::Mutex::new(())));
-
+fn generated_slide_id(owner: &str, deck: &str, key: Option<&str>)
+    -> Result<Option<String>, (StatusCode, Json<serde_json::Value>)>
+{
+    let Some(key) = key else { return Ok(None); };
+    if key.is_empty() || key.len() > 256 || key.chars().any(char::is_control) {
+        return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({
+            "error": "Invalid slide operation identifier",
+        }))));
+    }
+    let identity = serde_json::json!(["gb.slides.generated-insert", owner, deck, key]);
+    Ok(Some(Uuid::new_v5(&Uuid::NAMESPACE_OID, identity.to_string().as_bytes()).to_string()))
+}
 
 pub async fn handle_add_slide<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
@@ -26,25 +33,15 @@ pub async fn handle_add_slide<D: DriveOps>(
     Json(req): Json<AddSlideRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
-    let generated_id = match req.operation_id.as_deref() {
-        Some(key) if key.is_empty() || key.len() > 256 || key.chars().any(char::is_control) => {
-            return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({
-                "error": "Invalid slide operation identifier",
-            }))));
-        }
-        Some(key) => {
-            let identity = serde_json::json!([
-                "gb.slides.generated-insert", user_id, req.presentation_id, key
-            ]);
-            Some(Uuid::new_v5(&Uuid::NAMESPACE_OID, identity.to_string().as_bytes()).to_string())
-        }
-        None => None,
-    };
+    let generated_id = generated_slide_id(&user_id, &req.presentation_id, req.operation_id.as_deref())?;
+    let anchor = generated_slide_id(&user_id, &req.presentation_id, req.after_operation_id.as_deref())?;
+    if anchor.is_some() && (generated_id.is_none() || req.position.is_some() || anchor == generated_id) {
+        return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({
+            "error": "Invalid generated slide predecessor",
+        }))));
+    }
 
-    let mut hasher = DefaultHasher::new();
-    (user_id.as_str(), req.presentation_id.as_str()).hash(&mut hasher);
-    let slot = hasher.finish() as usize % SLIDE_INSERT_LOCKS.len();
-    let _insert = SLIDE_INSERT_LOCKS[slot].lock().await;
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if generated_id.as_ref().is_some_and(|id| presentation.slides.iter().any(|slide| &slide.id == id)) {
@@ -64,15 +61,16 @@ pub async fn handle_add_slide<D: DriveOps>(
     };
     apply_slide_input(&mut new_slide, &input);
 
-    if let Some(position) = req.position {
-        if position <= presentation.slides.len() {
-            presentation.slides.insert(position, new_slide);
-        } else {
-            presentation.slides.push(new_slide);
-        }
-    } else {
-        presentation.slides.push(new_slide);
-    }
+    let position = match anchor {
+        Some(anchor) => presentation.slides.iter().position(|slide| slide.id == anchor)
+            .map(|index| index + 1)
+            .ok_or_else(|| (StatusCode::CONFLICT, Json(serde_json::json!({
+                "code": "slides_predecessor_changed",
+                "error": "The preceding generated slide is missing. Review the deck before retrying.",
+            }))))?,
+        None => req.position.unwrap_or(presentation.slides.len()).min(presentation.slides.len()),
+    };
+    presentation.slides.insert(position, new_slide);
 
     presentation.updated_at = Utc::now();
     save_pres!(state, &user_id, &presentation);
@@ -90,6 +88,7 @@ pub async fn handle_delete_slide<D: DriveOps>(
     Json(req): Json<DeleteSlideRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if req.slide_index >= presentation.slides.len() {
@@ -116,6 +115,7 @@ pub async fn handle_duplicate_slide<D: DriveOps>(
     Json(req): Json<DuplicateSlideRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if req.slide_index >= presentation.slides.len() {
@@ -144,6 +144,7 @@ pub async fn handle_reorder_slides<D: DriveOps>(
     Json(req): Json<ReorderSlidesRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if req.slide_order.len() != presentation.slides.len() {
@@ -176,6 +177,7 @@ pub async fn handle_update_slide_notes<D: DriveOps>(
     Json(req): Json<UpdateSlideNotesRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if req.slide_index >= presentation.slides.len() {

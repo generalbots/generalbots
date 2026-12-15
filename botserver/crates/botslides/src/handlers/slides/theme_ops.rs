@@ -19,6 +19,7 @@ pub async fn handle_apply_theme<D: DriveOps>(
     Json(req): Json<ApplyThemeRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     // The master picker posts to the same route; it changes each slide's
@@ -61,6 +62,7 @@ pub async fn handle_set_transition<D: DriveOps>(
     Json(req): Json<SetTransitionRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if req.slide_index >= presentation.slides.len() {
@@ -96,6 +98,7 @@ pub async fn handle_apply_transition_to_all<D: DriveOps>(
     Json(req): Json<ApplyTransitionToAllRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     for slide in presentation.slides.iter_mut() {
@@ -117,6 +120,7 @@ pub async fn handle_remove_transition<D: DriveOps>(
     Json(req): Json<RemoveTransitionRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
+    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if req.slide_index >= presentation.slides.len() {

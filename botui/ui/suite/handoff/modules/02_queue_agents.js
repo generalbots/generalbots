@@ -173,41 +173,64 @@ Object.assign(app, {
     },
 
     async openConversation(id) {
-        this.state.current = (this.state.queue || []).find(q => q.id === id) || null;
         const panel = document.getElementById('handoffConversation');
-        if (!panel) return;
+        const item = (this.state.queue || []).find(q => q.id === id);
+        if (!panel || !item) return false;
+        const selection = { id, panel, read: 0 };
+        this.state.conversationSelection = selection;
+        this.state.current = item;
+        this.state.currentEvents = [];
         panel.classList.remove('hidden');
         const title = document.getElementById('conversation-title');
         if (title) {
-            title.textContent = this.state.current
-                ? (this.state.current.user_name || t('handoff-conversation', 'Conversation')) + ' · ' + (this.state.current.channel || 'chat')
-                : t('handoff-conversation', 'Conversation');
+            title.textContent = (item.user_name || t('handoff-conversation', 'Conversation')) + ' · ' + (item.channel || 'chat');
         }
         const resolve = document.getElementById('conversation-resolve');
         if (resolve) resolve.dataset.queueId = id;
         this._renderResolveForm();
-        this.state.currentEvents = [];
+        if (this.renderConversationContext) this.renderConversationContext(this.state.current);
         const thread = document.getElementById('conversation-thread');
         if (thread) thread.innerHTML = '<div class="loading-row">' + this.esc(t('xrm-loading', 'Loading…')) + '</div>';
         const status = document.getElementById('conversation-status');
         if (status) status.textContent = '';
+        return this._loadConversationThread(selection);
+    },
+
+    _isCurrentConversation(selection) {
+        return this.state.conversationSelection === selection &&
+            this.state.current?.id === selection.id &&
+            document.getElementById('handoffConversation') === selection.panel &&
+            !selection.panel.classList.contains('hidden');
+    },
+
+    async _loadConversationThread(selection) {
+        if (!this._isCurrentConversation(selection)) return false;
+        const read = ++selection.read;
+        const canRender = () => this._isCurrentConversation(selection) && read === selection.read;
         try {
-            const data = await this.api('/api/handoff/queue/' + encodeURIComponent(id) + '/messages');
+            const data = await this.api('/api/handoff/queue/' + encodeURIComponent(selection.id) + '/messages');
+            if (!canRender()) return false;
             this._renderThread(data);
             this.state.currentEvents = Array.isArray(data && data.events) ? data.events : [];
-            if (typeof this.appendConversationEvents === 'function') {
-                this.appendConversationEvents(this.state.currentEvents);
-            }
+            if (this.appendConversationEvents) this.appendConversationEvents(this.state.currentEvents);
         } catch (e) {
+            if (!canRender()) return false;
+            this.state.currentEvents = [];
+            const thread = document.getElementById('conversation-thread');
             if (thread) thread.innerHTML = '<div class="empty-state" role="alert"><p>' +
                 this.esc(t('handoff-conversation-error', 'The conversation could not be loaded: {error}', { error: e.message })) + '</p></div>';
         }
+        return true;
     },
 
     closeConversation() {
+        this.state.conversationSelection = null;
+        this.state.current = null;
+        this.state.currentEvents = [];
         const panel = document.getElementById('handoffConversation');
         if (panel) panel.classList.add('hidden');
-        this.state.current = null;
+        const thread = document.getElementById('conversation-thread');
+        if (thread) thread.textContent = '';
     },
 
     _renderThread(data) {
@@ -234,21 +257,23 @@ Object.assign(app, {
     },
 
     async sendReply() {
-        const id = this.state.current && this.state.current.id;
+        const selection = this.state.conversationSelection;
         const input = document.getElementById('conversation-reply');
-        if (!id || !input) return;
-        const text = (input.value || '').trim();
+        if (!selection || !this._isCurrentConversation(selection) || !input) return;
+        const draft = input.value || '';
+        const text = draft.trim();
         if (!text) return;
         try {
-            await this.api('/api/handoff/queue/' + encodeURIComponent(id) + '/messages', {
+            await this.api('/api/handoff/queue/' + encodeURIComponent(selection.id) + '/messages', {
                 method: 'POST', body: JSON.stringify({ text: text })
             });
-            input.value = '';
+            if (!this._isCurrentConversation(selection)) return;
+            if (input.value === draft) input.value = '';
             const status = document.getElementById('conversation-status');
             if (status) status.textContent = t('handoff-reply-sent', 'Reply stored in the conversation');
-            const data = await this.api('/api/handoff/queue/' + encodeURIComponent(id) + '/messages');
-            this._renderThread(data);
+            await this._loadConversationThread(selection);
         } catch (e) {
+            if (!this._isCurrentConversation(selection)) return;
             this.showFeedback(t('handoff-reply-failed', 'Reply failed: {error}', { error: e.message }), 'error');
         }
     },
@@ -266,8 +291,9 @@ Object.assign(app, {
 
     async resolveCurrent() {
         const form = document.getElementById('conversation-resolve');
+        const selection = this.state.conversationSelection;
         const id = form && form.dataset.queueId;
-        if (!id) return;
+        if (!selection || !this._isCurrentConversation(selection) || id !== selection.id) return;
         const outcomeField = document.getElementById('resolve-outcome');
         const notesField = document.getElementById('resolve-notes');
         const ratingField = document.getElementById('resolve-rating');
@@ -285,7 +311,7 @@ Object.assign(app, {
             this.showFeedback(transcript
                 ? t('handoff-resolved-transcript', 'Resolved — transcript {id} stored', { id: String(transcript.id).slice(0, 8) })
                 : t('handoff-resolved', 'Conversation resolved'), 'success');
-            this.closeConversation();
+            if (this._isCurrentConversation(selection)) this.closeConversation();
             await Promise.all([this.loadQueue(), this.loadTranscripts(), this.loadSLA(), this.loadAgents()]);
         } catch (e) {
             this.showFeedback(t('handoff-resolve-failed', 'Resolve failed: {error}', { error: e.message }), 'error');
@@ -411,9 +437,12 @@ Object.assign(app, {
             const resolveId = read('data-handoff-resolve');
             if (resolveId) {
                 event.preventDefault();
-                this.openConversation(resolveId).then(() => {
+                const opening = this.openConversation(resolveId);
+                const selection = this.state.conversationSelection;
+                opening.then((current) => {
+                    if (!current || !this._isCurrentConversation(selection)) return;
                     const form = document.getElementById('conversation-resolve');
-                    if (form) form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    if (form && !form.hidden) form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 });
                 return;
             }

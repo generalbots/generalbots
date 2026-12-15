@@ -543,6 +543,10 @@ hr-col-hours = 工时
 hr-department-summary = 部门汇总
 
 # semantic i18n key (#2542)
+hr-review-cycle-suggested-name = { $year } 年第 { $quarter } 季度评估
+hr-review-cycle-name-prompt = 评估周期名称：
+hr-review-cycle-started = 评估周期已启动
+hr-review-cycle-start-failed = 无法启动评估周期
 hr-review-cycles = 评审周期
 
 # semantic i18n key (#2542)

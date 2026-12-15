@@ -5,42 +5,72 @@
   const { state, t, escapeHtml, formatDate, humanizeText, openGoalsPanel } = app;
 
 
-  // #3251 — the request carries the header filters (level, period, status); the
-  // search stays client-side.
+  let objectiveLoadSequence = 0;
+  let objectiveLoadFailed = false;
+
+  function objectivesUrl() {
+    return typeof app.objectivesQuery === "function" ? app.objectivesQuery() : "/api/goals/objectives";
+  }
+
+  function clearStaleSelection() {
+    if (!state.selectedObjective || state.objectives.some(item => item.id === state.selectedObjective.id)) return;
+    state.selectedObjective = null;
+    if (typeof app.closeGoalsPanel === "function") app.closeGoalsPanel();
+  }
+
+  // Period, level and status come from one query. Only the current response
+  // can update any objective surface or notify its dependent components.
   async function loadObjectives() {
+    const sequence = ++objectiveLoadSequence;
+    const url = objectivesUrl();
+    const root = document.querySelector(".goals-app");
+    const current = () => sequence === objectiveLoadSequence && url === objectivesUrl()
+      && (!root || document.querySelector(".goals-app") === root);
     try {
-      const url = typeof app.objectivesQuery === "function"
-        ? app.objectivesQuery()
-        : "/api/goals/objectives";
       const response = await fetch(url);
+      if (!current()) return;
       if (!response.ok) {
         renderObjectivesLoadFailed();
         return;
       }
       const data = await response.json();
-      state.objectives = Array.isArray(data) ? data : (data.objectives || []);
-      document.dispatchEvent(new CustomEvent("goals:objectives-loaded"));
-      const appEl = document.querySelector(".goals-app");
-      if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
+      if (!current()) return;
+      const objectives = Array.isArray(data) ? data : data?.objectives;
+      if (!Array.isArray(objectives)) {
+        renderObjectivesLoadFailed();
+        return;
+      }
+      objectiveLoadFailed = false;
+      state.objectives = objectives;
+      clearStaleSelection();
+      if (root) root.classList.toggle("has-objectives", objectives.length > 0);
       renderObjectives();
       renderListTable();
       renderDashboardCards();
-    } catch (e) {
+      document.dispatchEvent(new CustomEvent("goals:objectives-loaded"));
+    } catch (error) {
+      if (!current()) return;
       renderObjectivesLoadFailed();
-      console.error("Failed to load objectives:", e);
+      console.error("Failed to load objectives:", error);
     }
   }
 
-  // No objectives are invented to fill the grid: a failed read says so in the
-  // three surfaces the objectives appear in.
-  function renderObjectivesLoadFailed() {
+  function renderFailure(container) {
     const message = t("goals-objectives-load-failed", "Objectives could not be loaded.");
-    const sidebar = document.getElementById("objectives-list");
-    if (sidebar) sidebar.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
-    const grid = document.querySelector(".goals-app .objectives-grid");
-    if (grid) grid.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
-    const body = document.getElementById("objectives-table-body");
-    if (body) body.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
+    container.removeAttribute("role");
+    container.innerHTML = `<div class="empty-message"><p role="status" aria-live="polite">${escapeHtml(message)}</p>
+      <button class="btn-secondary" type="button" data-goals-load-retry>${escapeHtml(t("action-retry", "Retry"))}</button></div>`;
+  }
+
+  function renderObjectivesLoadFailed() {
+    objectiveLoadFailed = true;
+    state.objectives = [];
+    clearStaleSelection();
+    const root = document.querySelector(".goals-app");
+    if (root) root.classList.remove("has-objectives");
+    renderObjectives();
+    renderDashboardCards();
+    renderListTable();
   }
 
   function progressPercent(objective) {
@@ -62,6 +92,7 @@
   function renderObjectives() {
     const container = document.getElementById("objectives-list");
     if (!container) return;
+    if (objectiveLoadFailed) return renderFailure(container);
 
     const objectives = visibleObjectives();
 
@@ -151,6 +182,7 @@
     if (!grid) return;
     grid.removeAttribute("hx-get");
     grid.removeAttribute("hx-trigger");
+    if (objectiveLoadFailed) return renderFailure(grid);
     const objectives = visibleObjectives();
     if (objectives.length === 0) {
       grid.innerHTML = `<p class="empty-message">${escapeHtml(
@@ -168,6 +200,7 @@
   function renderListTable() {
     const body = document.getElementById("objectives-table-body");
     if (!body) return;
+    if (objectiveLoadFailed) return renderFailure(body);
 
     const objectives = visibleObjectives();
     if (objectives.length === 0) {
@@ -239,6 +272,7 @@
       if (typeof app.loadRunsFor === "function") {
         await app.loadRunsFor(objective.id);
       }
+      if (state.selectedObjective !== objective) return;
       if (typeof app.bindForObjective === "function") app.bindForObjective(objective);
       const list = document.getElementById("key-results-list");
       if (list) list.innerHTML = renderKeyResults(objective.key_results);
@@ -382,6 +416,12 @@
 
   // #3254 — the list view's row action opens the same panel as a card click.
   document.addEventListener("click", function (event) {
+    const retry = event.target.closest && event.target.closest("[data-goals-load-retry]");
+    if (retry) {
+      retry.disabled = true;
+      loadObjectives();
+      return;
+    }
     const trigger = event.target.closest && event.target.closest("[data-goal-open]");
     if (trigger) selectObjective(trigger.getAttribute("data-goal-open"));
   });

@@ -152,7 +152,20 @@ test("retail does not turn a missing row value into zero", function () {
     });
     assert(values["stat-revenue"] === "—", "missing revenue is unavailable");
     assert(values["stat-orders"] === "—", "missing orders is unavailable");
-    assert(values["stat-low-stock"] === "0", "missing threshold cannot claim low stock");
+    assert(values["stat-low-stock"] === "—", "missing thresholds cannot produce a low-stock count");
+});
+
+test("#4091 ignores blank and invalid numbers while preserving zero and threshold equality", function () {
+    const stockMetrics = metrics();
+    const rows = [
+        { available: null, min: 5 }, { min: 5 }, { available: " ", min: 5 },
+        { available: "n/a", min: 5 }, { available: false, min: 5 },
+        { available: 0, min: 5 }, { available: "5", min: 5 }, { available: 8, min: "" },
+    ];
+    const results = stockMetrics.stockSummary(rows, true);
+    assert(results.low === 2 && results.unverified === 6, "zero and equality are low, incomplete rows unverified");
+    assert(results.readings[5].available === 0, "valid zero is preserved");
+    assert(stockMetrics.stockSummary(rows, false).low === null, "unloaded readings never contribute a count");
 });
 
 function banking() {

@@ -15,6 +15,8 @@ use crate::slides::storage::DriveOps;
 pub struct DriveOpsAdapter(pub Arc<dyn DriveRepository>);
 
 impl DriveOps for DriveOpsAdapter {
+    fn uses_shared_deck_storage(&self) -> bool { true }
+
     fn put_object(
         &self,
         bucket: &str,
