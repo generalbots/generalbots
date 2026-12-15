@@ -292,6 +292,7 @@ function boot(decks, options) {
   };
   sandbox.window = sandbox;
   var context = vm.createContext(sandbox);
+  vm.runInContext(readSuite("slides/modules/98_open_guard.js"), context, { filename: "98_open_guard.js" });
   vm.runInContext(readSuite("slides/modules/99_init.js"), context, { filename: "99_init.js" });
   vm.runInContext(readSuite("slides/modules/04_events.js"), context, { filename: "04_events.js" });
   // A blank deck was already on screen before the Files selection.
@@ -349,7 +350,18 @@ async function the_afterSwap_fallback_heals_a_direct_card_swap() {
     fetch: function () { return Promise.reject(new Error("no fetch on the direct swap path")); }
   });
   // The metadata card's hx-post swaps only #slides-content; afterSwap must
-  // adopt the rendered deck and refresh the rail/title itself.
+  // adopt the rendered deck and refresh the rail/title itself. The request is
+  // a tracked user selection (#3774), so tag its generation before the swap.
+  var requestConfig = {
+    path: "/suite/slides/fragments/view",
+    headers: {},
+    parameters: { id: "file-deck", action: "load" }
+  };
+  app.dom.document.dispatch("htmx:configRequest", { detail: requestConfig });
+  app.dom.document.dispatch("htmx:beforeSwap", {
+    detail: { target: app.dom.content, requestConfig: requestConfig, shouldSwap: true },
+    target: app.dom.content
+  });
   app.dom.content.clear();
   app.dom.content.appendChild(makeView("file-deck", "File Deck", 2));
   app.dom.document.dispatch("htmx:afterSwap", {

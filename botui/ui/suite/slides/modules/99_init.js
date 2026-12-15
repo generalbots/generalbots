@@ -15,28 +15,6 @@ function isDriveOfficePath(value) {
   return /\.(pptx|ppt|odp|key|pdf)$/i.test(value);
 }
 
-var slidesOpenState = window.__gbSlidesOpenState || (window.__gbSlidesOpenState = {
-  generation: 0,
-  deckId: '',
-  viewDeckId: '',
-  railDeckId: '',
-  // Set only while an explicit open is in flight. A late blank-deck response
-  // is then recognisable and can never replace the deck the user selected.
-  pendingId: '',
-  // The deck we just navigated away from. A response for it that arrives after
-  // the new view has settled is still stale and must not take over (#3756).
-  supersededId: ''
-});
-
-function beginDeckOpen() {
-  slidesOpenState.generation += 1;
-  return slidesOpenState.generation;
-}
-
-function deckOpenIsCurrent(generation) {
-  return generation === slidesOpenState.generation;
-}
-
 function deckFileStem(file) {
   var base = String(file || '').split('/').pop() || '';
   return base.replace(/\.(pptx|ppt|odp|key|pdf)$/i, '');
@@ -77,19 +55,6 @@ function bindDeckTitle(id, name, scope) {
   if (window.htmx && typeof htmx.process === 'function') htmx.process(titleEl);
 }
 
-function requestDeckThumbnails(id) {
-  slidesOpenState.railDeckId = id;
-  if (!window.htmx) return;
-  htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' + encodeURIComponent(id),
-    { target: '#sidebar-thumbs', swap: 'innerHTML' });
-}
-
-function requestDeckView(id) {
-  if (!window.htmx) return;
-  htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
-    { target: '#slides-content', swap: 'innerHTML' });
-}
-
 function openedDeckStatus(text, scope) {
   var el = (scope || slidesScope()).querySelector('#saveStatus') ||
     (scope || slidesScope()).querySelector('#slides-tools-status');
@@ -101,10 +66,11 @@ function openedDeckStatus(text, scope) {
 /// for both the canvas and the filmstrip for the same id (#3756).
 function applyOpenedDeck(presentation, id, options) {
   options = options || {};
+  var generation = options.generation === undefined
+    ? slidesOpenState.generation
+    : options.generation;
+  if (!deckOpenIsCurrent(generation)) return false;
   var scope = slidesScope();
-  if (slidesOpenState.deckId && slidesOpenState.deckId !== id) {
-    slidesOpenState.supersededId = slidesOpenState.deckId;
-  }
   slidesOpenState.deckId = id;
   slidesOpenState.viewDeckId = id;
   slidesOpenState.railDeckId = id;
@@ -118,17 +84,36 @@ function applyOpenedDeck(presentation, id, options) {
     }
   }
   openedDeckStatus(options.status || 'Opened deck', scope);
-  requestDeckView(id);
-  requestDeckThumbnails(id);
+  requestDeckView(id, generation);
+  requestDeckThumbnails(id, generation);
+  return true;
 }
 
 /// Adopt a view fragment that htmx already swapped (the metadata-card fallback
 /// when the click handler was not installed). Keeps the title field, save
 /// target and filmstrip in step with the rendered deck (#3756).
-function syncOpenedDeckView(view) {
+function syncOpenedDeckView(view, requestGeneration) {
   if (!view || !view.dataset) return false;
   var adopted = view.dataset.presentationId;
   if (!adopted || adopted === 'current' || adopted === 'new') return false;
+  var token = (requestGeneration === undefined || requestGeneration === null)
+    ? slidesSwapGeneration(view)
+    : Number(requestGeneration);
+  if (token !== null) {
+    // Consume the request marker: a later arbitrary fragment must not inherit
+    // the generation of the swap that happened before it.
+    var swapHost = view.closest ? view.closest('#slides-content') : null;
+    if (swapHost && swapHost.dataset) delete swapHost.dataset.gbSlidesOpenGeneration;
+  }
+  if (token !== null && !deckOpenIsCurrent(token)) return false;
+  if (token === null && slidesOpenState.deckId &&
+      adopted !== slidesOpenState.deckId) {
+    // An untracked fragment is not a new user selection. Put the deck that is
+    // actually open back instead of retargeting edits at this response.
+    requestDeckView(slidesOpenState.deckId);
+    requestDeckThumbnails(slidesOpenState.deckId);
+    return false;
+  }
   if (slidesOpenState.pendingId && adopted !== slidesOpenState.pendingId) {
     // A stale response for the previous/blank deck finished after an explicit
     // open. Put the requested deck back instead of showing the wrong rail.
@@ -136,23 +121,10 @@ function syncOpenedDeckView(view) {
     requestDeckThumbnails(slidesOpenState.pendingId);
     return false;
   }
-  if (slidesOpenState.deckId && adopted !== slidesOpenState.deckId &&
-      adopted === slidesOpenState.supersededId) {
-    // The explicit view already settled; this late response belongs to the
-    // deck we navigated away from.
-    slidesOpenState.pendingId = slidesOpenState.deckId;
-    requestDeckView(slidesOpenState.deckId);
-    requestDeckThumbnails(slidesOpenState.deckId);
-    return false;
-  }
   if (slidesOpenState.pendingId === adopted) slidesOpenState.pendingId = '';
-  // A direct server swap is user-driven and therefore authoritative.
-  if (!slidesOpenState.pendingId) {
-    if (slidesOpenState.deckId && slidesOpenState.deckId !== adopted) {
-      slidesOpenState.supersededId = slidesOpenState.deckId;
-    }
-    slidesOpenState.deckId = adopted;
-  }
+  // A tracked request or the current deck's own view is user-driven and
+  // therefore authoritative.
+  if (!slidesOpenState.pendingId) slidesOpenState.deckId = adopted;
   var scope = slidesScope();
   var titleEl = scope.querySelector('#presTitle');
   var heading = view.querySelector && view.querySelector('.sl-view-header h2');
@@ -246,7 +218,7 @@ function loadDeckById(id) {
       // #3734 — a re-open points at the new deck only after it was read, so a
       // failed re-open never retargets saves away from the edited deck.
       if (hasRenderedDeck) pointDeckAt(id);
-      applyOpenedDeck(presentation, id, { status: 'Opened deck' });
+      applyOpenedDeck(presentation, id, { status: 'Opened deck', generation: generation });
     })
     .catch(function (err) {
       if (!deckOpenIsCurrent(generation)) return;
@@ -262,10 +234,8 @@ function loadDeckById(id) {
       var titleEl = scope.querySelector('#presTitle');
       if (titleEl) titleEl.value = 'Deck not found';
       if (window.htmx) {
-        htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
-          { target: '#slides-content', swap: 'innerHTML' });
-        htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' + encodeURIComponent(id),
-          { target: '#sidebar-thumbs', swap: 'innerHTML' });
+        requestDeckView(id, generation);
+        requestDeckThumbnails(id, generation);
       }
     });
 }
@@ -274,7 +244,7 @@ function loadNewBlankDeck() {
   var id = (window.crypto && typeof window.crypto.randomUUID === "function")
     ? window.crypto.randomUUID()
     : "deck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
-  beginDeckOpen();
+  var generation = beginDeckOpen();
   slidesOpenState.deckId = id;
   slidesOpenState.viewDeckId = id;
   slidesOpenState.railDeckId = id;
@@ -283,12 +253,8 @@ function loadNewBlankDeck() {
   slidesOpenState.pendingId = '';
   pointDeckAt(id);
   if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
-  if (!window.htmx) return;
-  var qs = 'id=' + encodeURIComponent(id) + '&new=1';
-  htmx.ajax('GET', '/suite/slides/fragments/presentation-view?' + qs,
-    { target: '#slides-content', swap: 'innerHTML' });
-  htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?' + qs,
-    { target: '#sidebar-thumbs', swap: 'innerHTML' });
+  requestDeckView(id, generation, '&new=1');
+  requestDeckThumbnails(id, generation, '&new=1');
 }
 
 function loadDrivePresentationIntoApp(linkParams) {
@@ -337,7 +303,8 @@ function loadDrivePresentationIntoApp(linkParams) {
       if (!id) throw new Error('import returned no id');
       applyOpenedDeck(presentation, id, {
         fallbackFile: file,
-        status: 'Opened from Drive'
+        status: 'Opened from Drive',
+        generation: generation
       });
     })
     .catch(function (err) {

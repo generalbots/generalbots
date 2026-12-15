@@ -95,6 +95,7 @@ function boot(scope, fetchImpl, locationSearch) {
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext(readSuite("slides/modules/98_open_guard.js"), sandbox, { filename: "98_open_guard.js" });
   vm.runInContext(readSuite("slides/modules/99_init.js"), sandbox, { filename: "99_init.js" });
   return { sandbox, scope, swaps };
 }

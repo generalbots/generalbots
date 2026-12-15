@@ -175,7 +175,7 @@ test("#2515 REGRESSION: Slides fit and gestures install after the late canvas-ho
     "gestures bind to the stable .slides-main host");
   assert(read("slides/slides.html").indexOf("sl-canvas-scroll") < 0,
     "the fragment still has no host at script time");
-  has("slides/modules/99_init.js", "presentation-view", "a later htmx swap populates #slides-content");
+  has("slides/modules/98_open_guard.js", "presentation-view", "a later htmx swap populates #slides-content");
   var fragment = h.readRepo("botserver/crates/botslides/src/ui_fragments/sidebars.rs");
   assert(fragment.indexOf("sl-canvas-container") >= 0,
     "the server fragment uses sl-canvas-container");

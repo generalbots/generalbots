@@ -4,12 +4,13 @@ var H = require("./00_harness");
 var M = require("./01_matrix");
 
 var INIT = "botui/ui/suite/slides/modules/99_init.js";
+var GUARD = "botui/ui/suite/slides/modules/98_open_guard.js";
 
 function anchor(rel, pattern) { return H.findLine(rel, pattern); }
 
 H.matrixCell("Slides", "windowed_reads", "GAP", function () {
   H.assert(anchor(INIT, "fetch\\('/api/slides/").line > 0);
-  H.assert(anchor(INIT, "presentation-view").line > 0);
+  H.assert(anchor(GUARD, "presentation-view").line > 0);
   H.equal(M.scanAppJs(H, "Slides", M.PATTERNS.serverWindow), 0,
     "no windowed/range deck read in slides JS");
 }, anchor(INIT, "fetch\\('/api/slides/"),
@@ -25,8 +26,8 @@ H.matrixCell("Slides", "progress_cancel", "GAP", function () {
 H.matrixCell("Slides", "virtualized_render", "GAP", function () {
   H.equal(M.scanAppJs(H, "Slides", M.PATTERNS.virtualization), 0,
     "no virtual grid / render window / overscan in slides JS");
-  H.assert(anchor(INIT, "slide-thumbnails").line > 0);
-}, anchor(INIT, "slide-thumbnails"),
+  H.assert(anchor(GUARD, "slide-thumbnails").line > 0);
+}, anchor(GUARD, "slide-thumbnails"),
   "presentation-view + slide-thumbnails fragments render the full deck and every thumbnail; no viewport windowing");
 
 H.matrixCell("Slides", "memory_caps", "PASS", function () {
