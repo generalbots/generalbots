@@ -54,6 +54,8 @@ for windows where every selected calendar is free:
 | Calendar list | Which calendars must be free; shared calendars are tagged |
 | Duration | Minimum length of the offered window, in minutes |
 | Earliest / Latest | Daily working window, in the caller's clock |
+| Rooms | Resource calendars the booking may use; a room must fit the people and the turnaround |
+| Room turnaround (minutes) | Buffer the room needs before or after the booking |
 
 The result lists the free windows; choosing one opens the quick-create popover
 at that start time with the requested duration. Changing the calendars,
@@ -63,6 +65,25 @@ calendar before saving. If that time has become busy, change the time in the
 same draft and save again. The search posts to
 `/api/calendar/free-slots`, which reads the caller's calendars and excludes
 cancelled events and those marked free (transparent).
+
+### Checking a room with the participants
+
+When the deployment exposes resource calendars, the dialog also lists **Rooms**.
+A room is a calendar with a stable identifier, a capacity and a turnaround.
+Selecting one checks the room in the same `/api/calendar/free-slots` request as
+the participant calendars, so one answer covers both. Rooms that are too small,
+shorter than the requested duration or unable to meet the turnaround are
+excluded before the search.
+
+A free window is a candidate, not a reservation: the dialog reports the room as
+free without claiming it. The quick-create save keeps the room identifier and
+rechecks the room before writing the event. If the room has been taken, the
+draft — title, agenda, participants, duration and buffer — stays in the dialog
+and the closest free rooms or windows are listed as alternatives. A failed or
+partial lookup is shown as unavailable data, never as free, and a repeated
+confirmation for the same room, time and participants creates one reservation.
+A deployment without resource calendars labels the room area as unsupported and
+continues to check participants only.
 
 ### Before invitations are sent
 
