@@ -117,6 +117,10 @@ function makeEl(id) {
       if (sel.indexOf("[data-match-open]") !== -1) return this._children.filter((c) => c.dataset.matchOpen);
       if (sel.indexOf("[data-action-for]") !== -1) return this._children.filter((c) => c.dataset.actionFor);
       if (sel.indexOf(".store-cat") !== -1) return this._children.filter((c) => c.dataset.cat);
+      if (sel.indexOf("data-detail=") !== -1) {
+        const m = sel.match(/data-detail="([^"]+)"/);
+        return this._children.filter((c) => c.dataset.detail === (m ? m[1] : ""));
+      }
       if (sel.indexOf("[data-detail]") !== -1) return this._children.filter((c) => c.dataset.detail);
       return [];
     },
@@ -139,11 +143,13 @@ function parseButtons(owner, html) {
     const actionFor = get("data-action-for");
     const detail = get("data-detail");
     const cat = get("data-cat");
-    if (matchOpen || actionFor || detail || cat) {
+    const elId = get("id");
+    if (matchOpen || actionFor || detail || cat || elId) {
       const child = makeEl("");
       child.tagName = isButton ? "BUTTON" : "DIV";
       child.className = cls;
       child._doc = owner._doc;
+      if (elId) { child.id = elId; if (owner._doc) owner._doc._ids[elId] = child; }
       if (matchOpen) child.dataset.matchOpen = matchOpen;
       if (actionFor) child.dataset.actionFor = actionFor;
       if (detail) child.dataset.detail = detail;
@@ -275,6 +281,7 @@ async function main() {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   loadOpenability(sandbox);
+  vm.runInContext(read("botui/ui/suite/store/store-nav.js"), sandbox, { filename: "store-nav.js" });
   vm.runInContext(read("botui/ui/suite/store/store-search.js"), sandbox, { filename: "store-search.js" });
   vm.runInContext(storeSrc, sandbox, { filename: "store.js" });
   await flush();

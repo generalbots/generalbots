@@ -232,50 +232,44 @@
 
   function renderCats() {
     const nav = document.getElementById("storeCats");
-    if (!nav) return;
-    const cats = { all: "All" };
-    catalog.forEach(function (a) {
-      if (!cats[a.category]) cats[a.category] = a.category;
-    });
-    nav.innerHTML = Object.keys(cats)
-      .map(function (key) {
-        return '<button class="store-cat" data-cat="' + key + '">' + cats[key] + "</button>";
-      })
-      .join("");
-    Array.from(nav.querySelectorAll(".store-cat")).forEach(function (btn) {
-      safeToggleClass(btn, "active", btn.dataset.cat === activeCat);
-      btn.addEventListener("click", function () {
-        activeCat = btn.dataset.cat;
+    if (nav && window.GBStoreNav) {
+      window.GBStoreNav.render(nav, catalog, activeCat, function (cat) {
+        activeCat = cat;
         renderCats();
         render();
       });
-    });
+    }
   }
 
   function render() {
     const grid = document.getElementById("storeGrid");
     if (!grid) return;
     const q = query.toLowerCase();
-    const list = catalog.filter(function (a) {
-      if (activeCat !== "all" && a.category !== activeCat) return false;
-      if (!q) return true;
-      return (a.title + " " + a.description + " " + a.keywords).toLowerCase().indexOf(q) !== -1;
-    });
-    if (!list.length) {
-      grid.innerHTML = '<div class="store-empty">No apps match your search.</div>';
+    const search = window.GBStoreSearch;
+    const entries = search
+      ? search.filter(catalog, activeCat, query)
+      : catalog.filter(function (a) {
+          if (activeCat !== "all" && a.category !== activeCat) return false;
+          if (!q) return true;
+          return (a.title + " " + a.description + " " + a.keywords).toLowerCase().indexOf(q) !== -1;
+        }).map(function (a) { return { app: a, match: null }; });
+    if (!entries.length) {
+      grid.innerHTML = '<div class="store-empty">' + escapeHtml(t("store-empty-search", "No apps match your search.")) + "</div>";
       return;
     }
-    grid.innerHTML = list
-      .map(function (a) {
+    grid.innerHTML = entries
+      .map(function (entry) {
+        const a = entry.app;
         const action = actionFor(a);
         const verdict = openVerdict(a);
         const count = serverInstalls[a.id] || 0;
         const iconColor = a.color || "var(--id-accent)";
+        const matched = search ? search.renderMatch(a, entry.match, verdict, blockerLabel) : "";
         return (
           '<div class="store-card" data-detail="' + escapeHtml(a.id) + '">' +
           '<div class="store-card-top">' +
           '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + "</svg></div>" +
-          '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div></div>" +
+          '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div>" + matched + "</div>" +
           "</div>" +
           '<div class="store-app-desc">' + escapeHtml(a.description || "") + "</div>" +
           (verdict.openable ? "" : '<div class="store-app-blocked">' + escapeHtml(blockerLabel(a, verdict)) + "</div>") +
@@ -295,11 +289,18 @@
         if (app) runAction(app);
       });
     });
+    Array.from(grid.querySelectorAll("[data-match-open]")).forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const app = catalog.find(function (a) { return a.id === btn.dataset.matchOpen; });
+        if (app && openVerdict(app).openable) launch(app);
+      });
+    });
     Array.from(grid.querySelectorAll(".store-card, [data-detail]")).forEach(function (node) {
       node.addEventListener("click", function () {
         const id = node.dataset.detail;
         const app = catalog.find(function (a) { return a.id === id; });
-        if (app) openDetail(app);
+        if (app) renderDetail(app);
       });
     });
     if (selectedId) {
@@ -429,6 +430,9 @@
       search.addEventListener("input", function () {
         query = search.value.trim();
         render();
+      });
+      search.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") event.preventDefault();
       });
     }
     loadCatalog();
