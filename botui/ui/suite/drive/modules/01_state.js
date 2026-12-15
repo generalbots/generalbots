@@ -31,7 +31,6 @@ let userInfo = { is_anonymous: true, roles: [] };
 let isAdmin = false;
 let currentGborgBucket = null;
 let currentGborgBranch = null;
-let bucketLayoutResolved = false;
 
 let currentTab = "myfiles";
 let sharedCache = [];

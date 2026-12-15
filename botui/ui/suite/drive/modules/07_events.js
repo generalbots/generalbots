@@ -15,6 +15,9 @@ function bindTopTabs() {
             document.querySelectorAll(".top-tab").forEach(function(t) { t.classList.remove("active"); });
             this.classList.add("active");
             currentTab = this.dataset.tab;
+            beginDriveListingRequest();
+            const content = document.getElementById("drive-content");
+            if (content) content.removeAttribute("aria-busy");
             revealActiveTopTab();
             sessionStorage.setItem("drive-tab", currentTab);
             selectedFiles.clear();
@@ -25,7 +28,6 @@ function bindTopTabs() {
                 currentBucket = "";
                 currentGborgBucket = null;
                 currentGborgBranch = null;
-                bucketLayoutResolved = false;
                 currentBackend = "otterio";
             }
             updateSelectionBar();
@@ -71,17 +73,8 @@ function bindTopTabs() {
             }
         });
     });
-    var savedTab = sessionStorage.getItem("drive-tab") || TAB_MYFILES;
-    if (["branchdrive", "bots", "root", "desktop", "external"].indexOf(savedTab) !== -1) {
-        savedTab = TAB_MYFILES;
-        sessionStorage.setItem("drive-tab", savedTab);
-    }
-    if (savedTab === TAB_HOME && !isDesktopLocal()) {
-        savedTab = TAB_MYFILES;
-        sessionStorage.setItem("drive-tab", savedTab);
-    }
     document.querySelectorAll(".top-tab").forEach(function(t) {
-        t.classList.toggle("active", t.dataset.tab === savedTab);
+        t.classList.toggle("active", t.dataset.tab === currentTab);
     });
     revealActiveTopTab();
 }

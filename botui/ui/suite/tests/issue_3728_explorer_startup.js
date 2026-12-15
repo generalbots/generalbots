@@ -27,108 +27,101 @@ function read(rel) {
 const loaderSource = read(DRIVE + "/drive-module-loader.js");
 const base = "https://suite.test/suite/drive/drive.html";
 
-function loaderSandbox(options) {
+function loaderSandbox() {
   const scripts = [];
+  const elements = new Map();
   const content = {
     innerHTML: "",
-    querySelector: function () {
-      return { addEventListener: function () {} };
+    removeAttribute() {},
+    querySelector(selector) {
+      if (!elements.has(selector)) elements.set(selector, { addEventListener() {} });
+      return elements.get(selector);
     },
   };
   const document = {
     baseURI: base,
-    body: { appendChild: function (script) { scripts.push(script); } },
-    createElement: function () { return {}; },
-    getElementById: function (id) {
-      return id === "drive-content" ? content : null;
-    },
-    querySelector: function (selector) {
+    body: { appendChild(script) { scripts.push(script); } },
+    createElement() { return { remove() {} }; },
+    getElementById(id) { return id === "drive-content" ? content : null; },
+    querySelector(selector) {
       return selector === 'meta[name="gb-version"]' ? { content: "7.7.7" } : null;
     },
   };
   const sandbox = {
     window: {
-      location: { reload: function () { sandbox.reloaded = true; } },
-      gbT: function (key, fallback) { return fallback || key; },
+      location: { reload() {} },
+      gbT(key, fallback) { return fallback || key; },
     },
     document,
     URL,
-    console,
-    Date,
   };
-  Object.assign(sandbox, options || {});
-  sandbox.window = Object.assign(sandbox.window, (options && options.window) || {});
   vm.createContext(sandbox);
   return { sandbox, scripts, content };
 }
 
-/* ── Loader: one ordered wave, build version instead of Date.now ─────── */
-{
-  const run = loaderSandbox();
-  vm.runInContext(loaderSource, run.sandbox, { filename: "drive-module-loader.js" });
-
-  const declared = Array.from(loaderSource.matchAll(/'(\/suite\/[^']+)'/g), (m) => m[1]);
-  check(declared.length === 39, "the loader declares 39 classic scripts");
-  check(run.scripts.length === declared.length,
-    "all modules are appended before the first onload resolves");
-  check(run.scripts[0].src.indexOf("/suite/drive/modules/01_state.js") >= 0,
-    "01_state.js is still first");
-  check(run.scripts[run.scripts.length - 1].src.indexOf("/suite/drive/modules/99_init.js") >= 0,
-    "99_init.js is still last");
-  check(run.sandbox.window.__GB_DRIVE_MODULES_LOADING__ === true,
-    "the mount guard stays active while the wave is pending");
-
-  const before = run.scripts.length;
-  vm.runInContext(loaderSource, run.sandbox, { filename: "drive-module-loader.js" });
-  check(run.scripts.length === before, "re-entering the loader during the wave does not duplicate scripts");
-
-  run.scripts.forEach(function (script) {
-    check(script.async === false, "script keeps async=false so execution order matches insertion order");
-    check(script.src.indexOf("_=") === -1, "no per-module Date.now cache buster: " + script.src);
-    check(script.src.indexOf("v=") !== -1, "script carries a stable build version: " + script.src);
-  });
-
-  const listingModule = run.scripts.filter(function (script) {
-    return script.src.indexOf("05_files.js") >= 0;
-  })[0];
-  check(/[?&]v=2(?:&|$)/.test(listingModule.src),
-    "an existing ?v=2 is preserved instead of overwritten");
-
-  const names = run.scripts.map(function (script) { return script.src; });
-  check(names.findIndex(function (s) { return s.indexOf("04_discover.js") >= 0; }) <
-    names.findIndex(function (s) { return s.indexOf("05_files.js") >= 0; }),
-    "discovery still executes before the first listing");
-  check(names.findIndex(function (s) { return s.indexOf("06_render.js") >= 0; }) <
-    names.findIndex(function (s) { return s.indexOf("07_events.js") >= 0; }),
-    "render is available before event binding");
-
-  run.scripts.forEach(function (script) { script.onload(); });
-  check(run.sandbox.window.__GB_DRIVE_MODULES_LOADING__ === false,
-    "the loading flag clears after the wave settles");
-  check(run.sandbox.window.__GB_DRIVE_MODULES_LOADED__ === true,
-    "the loaded flag is set after the wave settles");
-  const settled = run.scripts.length;
-  vm.runInContext(loaderSource, run.sandbox, { filename: "drive-module-loader.js" });
-  check(run.scripts.length === settled, "reopening after load does not remount the modules");
+function flushLoader() {
+  return new Promise(resolve => setImmediate(resolve));
 }
 
-/* ── Loader failure: visible retry, no silent empty pane ─────────────── */
-{
+async function checkModuleWaves() {
   const run = loaderSandbox();
-  vm.runInContext(loaderSource, run.sandbox, { filename: "drive-module-loader.js" });
-  run.scripts[0].onerror();
-  for (let i = 1; i < run.scripts.length; i += 1) run.scripts[i].onload();
-  check(run.content.innerHTML.indexOf("Retry") >= 0,
-    "a failed essential script shows a visible retry instead of a blank pane");
-  check(run.content.innerHTML.indexOf('role="alert"') >= 0,
-    "the load failure is announced as an alert");
+  vm.runInContext(loaderSource, run.sandbox);
+  const core = run.scripts.slice();
+  const names = core.map(script => script.src);
+  check(names.some(src => src.includes("06_render.js")), "the renderer starts in the core wave");
+  check(names.every(src => !/08_preview|09_ai|14_quick_open|99_init/.test(src)),
+    "preview, AI, Quick Open and initialization stay out of the core wave");
+  check(core.every(script => script.async === false), "classic scripts execute in insertion order");
+  check(core.every(script => !new URL(script.src).searchParams.has("_")), "no timestamp cache keys");
+  const listAsset = new URL(names.find(src => src.includes("05_files.js")));
+  check(listAsset.searchParams.get("v") === "2", "the existing version parameter is preserved");
+  check(listAsset.searchParams.get("rev") === "7.7.7", "the existing query still carries the build revision");
+  check(new URL(names[0]).searchParams.get("v") === "7.7.7", "the core uses a stable revision");
+
+  vm.runInContext(loaderSource, run.sandbox);
+  check(run.scripts.length === core.length, "reentry while loading does not duplicate core scripts");
+
+  core.forEach(script => script.onload());
+  await flushLoader();
+  const init = run.scripts.at(-1);
+  check(init.src.includes("99_init.js"), "initialization starts after every essential dependency");
+  init.onload();
+  await flushLoader();
+  check(run.sandbox.window.__GB_DRIVE_MODULES_LOADED__, "successful initialization sets the loaded guard");
+
+  const optional = run.sandbox.window.loadDriveFeature("preview");
+  const preview = run.scripts.slice(core.length + 1);
+  check(preview.length === 3 && preview.every(script => script.async === false),
+    "requesting preview starts its own ordered wave");
+  vm.runInContext(loaderSource, run.sandbox);
+  check(run.scripts.length === core.length + 1 + preview.length,
+    "reopening with preview pending does not repeat initialization");
+  preview.forEach(script => script.onload());
+  await optional;
+
+  const failure = loaderSandbox();
+  vm.runInContext(loaderSource, failure.sandbox);
+  failure.scripts[0].onerror();
+  check(failure.content.querySelector("button").textContent === "Retry",
+    "an essential failure exposes Retry while the remaining scripts are pending");
+  check(failure.content.innerHTML.includes('role="status"'), "failure has a live status");
+  failure.scripts.slice(1).forEach(script => script.onload());
+  await flushLoader();
+  check(!failure.scripts.some(script => script.src.includes("99_init.js")),
+    "a partial core wave cannot start initialization");
 }
 
 /* ── Root navigation: probe rows are reused, so /list is called once ─── */
-async function rootNavigation(page) {
+async function rootNavigation(page, bucket, status = 200) {
   const calls = [];
   const rendered = [];
-  const content = { innerHTML: "" };
+  const content = {
+    attributes: new Map(),
+    innerHTML: "",
+    setAttribute(key, value) { this.attributes.set(key, value); },
+    removeAttribute(key) { this.attributes.delete(key); },
+    querySelector() { return {}; },
+  };
   const sandbox = {
     window: {
       __INITIAL_BOT_NAME__: "acme",
@@ -151,8 +144,8 @@ async function rootNavigation(page) {
     fetch: async function (url) {
       calls.push(url);
       return {
-        ok: true,
-        status: 200,
+        ok: status === 200,
+        status,
         statusText: "OK",
         json: async function () { return page; },
       };
@@ -181,11 +174,14 @@ async function rootNavigation(page) {
     vm.runInContext(read(rel), sandbox, { filename: rel });
   });
 
+  vm.runInContext('currentTab = TAB_BRANCHDRIVE', sandbox);
+  if (bucket) vm.runInContext('userInfo.bucket = ' + JSON.stringify(bucket), sandbox);
   await sandbox.loadBranchDriveTab();
-  return { calls, rendered, content };
+  return { calls, rendered, content, refresh: () => sandbox.loadFiles() };
 }
 
 (async function () {
+  await checkModuleWaves();
   const folder = { name: "Reports", path: "acme.gbai/acme.gbdrive/Reports", is_dir: true };
   const first = await rootNavigation([folder]);
   const listCalls = first.calls.filter(function (url) {
@@ -210,6 +206,27 @@ async function rootNavigation(page) {
   check(emptyListCalls.length === 1, "an empty Root still issues one /list request");
   check(empty.rendered.length === 1 && empty.rendered[0].length === 0,
     "an empty folder renders the empty state, not a request failure");
+
+  check(!empty.content.attributes.has("aria-busy"), "a successful empty page clears busy");
+
+  await first.refresh();
+  check(first.calls.filter(url => url.startsWith("/api/files/list?")).length === 2,
+    "Refresh reads a new first page instead of replaying the discovery page");
+
+  const known = await rootNavigation({ items: [folder], next_cursor: "next" }, "acme.gborg");
+  check(known.calls.length === 1, "a known org bucket lists Root directly");
+  check(known.rendered.length === 1 && known.rendered[0][0].name === "Reports",
+    "a known org bucket paints the Root folder");
+
+  const failure = await rootNavigation({ message: "Drive unavailable" }, "acme.gborg", 503);
+  check(failure.rendered.length === 0 && failure.content.innerHTML.includes('role="alert"'),
+    "a failed listing reports an error instead of rendering empty");
+  check(!failure.content.attributes.has("aria-busy"), "an error clears busy");
+
+  const probeFailure = await rootNavigation({ message: "Drive unavailable" }, null, 503);
+  check(probeFailure.calls.length === 1 && probeFailure.content.innerHTML.includes('role="alert"'),
+    "a failed organization probe surfaces an error without guessing a legacy bucket");
+  check(!probeFailure.content.attributes.has("aria-busy"), "a probe error clears busy");
 
   console.log("issue_3728_explorer_startup: " + passed + " checks passed");
 })().catch(function (error) {

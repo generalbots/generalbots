@@ -34,7 +34,7 @@ async function apiRequest(endpoint, options = {}) {
     }
 }
 
-async function fetchUserInfo() {
+async function fetchUserInfo(mount) {
     if (window.__BOT_IS_PUBLIC__) {
         userInfo = { is_anonymous: true, name: "Local User", roles: ["user"] };
         isAdmin = false;
@@ -46,13 +46,17 @@ async function fetchUserInfo() {
         if (token) headers["Authorization"] = "Bearer " + token;
         const res = await fetch("/api/auth/me", { headers });
         if (res.ok) {
-            userInfo = await res.json();
+            const profile = await res.json();
+            if (mount && !driveRootIsCurrent(mount)) return;
+            userInfo = profile;
             isAdmin = userInfo.roles && userInfo.roles.some(function(r) { return r.toLowerCase() === "admin" || r.toLowerCase() === "superadmin"; });
         } else {
+            if (mount && !driveRootIsCurrent(mount)) return;
             userInfo = { is_anonymous: true, name: "Guest", roles: [] };
             isAdmin = false;
         }
     } catch (e) {
+        if (mount && !driveRootIsCurrent(mount)) return;
         console.warn("Failed to fetch user info:", e);
         userInfo = { is_anonymous: true, name: "Guest", roles: [] };
         isAdmin = false;
@@ -134,7 +138,11 @@ async function previewFile(path, bucket) {
         var fileName = path.split("/").pop() || "preview";
         var ext = getFileExt(path);
         var previewBucket = bucket || getEffectiveBucket();
+        const previewScope = currentScope;
+        const mountGeneration = driveMountGeneration;
         showNotification("Loading preview...", "info");
+        if (window.loadDriveFeature) await window.loadDriveFeature("preview");
+        if (mountGeneration !== driveMountGeneration) return;
         const headers = { "Content-Type": "application/json" };
         const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
         if (token) headers["Authorization"] = "Bearer " + token;
@@ -145,19 +153,20 @@ async function previewFile(path, bucket) {
                 { headers: token ? { "Authorization": "Bearer " + token } : {} }
             );
             if (!office.ok) throw new Error("HTTP " + office.status);
-            showOfficePreviewModal(fileName, await office.text());
+            const html = await office.text();
+            if (mountGeneration === driveMountGeneration) showOfficePreviewModal(fileName, html);
             return;
         }
         const response = await fetch(API_BASE + "/download-inline", {
             method: "POST",
             headers: headers,
-            body: JSON.stringify({ bucket: previewBucket, path: path, scope: currentScope }),
+            body: JSON.stringify({ bucket: previewBucket, path: path, scope: previewScope }),
         });
         if (!response.ok) throw new Error("HTTP " + response.status);
         const blob = await response.blob();
-        showPreviewModal(fileName, ext, blob, path);
+        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path);
     } catch (err) {
-        showNotification("Preview failed: " + err.message, "error");
+        if (typeof gbT === "function") showNotification(gbT("drive-preview-error", "Preview failed"), "error");
     }
 }
 

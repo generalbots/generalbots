@@ -273,6 +273,22 @@
     padding: 6px 20px 28px;
 }
 
+.drive-container .drive-content .loading-state {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3);
+    color: var(--id-muted);
+    min-inline-size: 0;
+}
+
+.drive-container .drive-content .loading-state .spinner {
+    inline-size: var(--id-space-4);
+    block-size: var(--id-space-4);
+    margin: 0;
+    flex: none;
+}
+
 :root .file-list-header {
     padding: 10px 12px;
     border-bottom: 1px solid var(--border);

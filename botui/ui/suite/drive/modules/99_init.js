@@ -125,10 +125,7 @@ function bindDriveControls() {
     if (window.DriveExternal && DriveExternal.bind) DriveExternal.bind();
 }
 
-async function loadDriveInitialView(mount) {
-    var rootTab = document.getElementById("tab-root");
-    if (rootTab) rootTab.style.display = isAdmin ? "flex" : "none";
-
+function initialDriveTab() {
     var savedTab = sessionStorage.getItem("drive-tab") || TAB_BRANCHDRIVE;
     if (["bots", "root", "desktop", "external"].indexOf(savedTab) !== -1) {
         savedTab = TAB_BRANCHDRIVE;
@@ -138,13 +135,19 @@ async function loadDriveInitialView(mount) {
         savedTab = TAB_MYFILES;
         sessionStorage.setItem("drive-tab", savedTab);
     }
+    return savedTab;
+}
+
+async function loadDriveInitialView(mount, savedTab, navigationId) {
     /*
      * #3760 — resolve the bucket before any tab builds its path. The tab
      * helpers build their path first and only then call discoverBuckets, so a
      * freshly reset mount would otherwise list the bare bucket root.
      */
-    if (savedTab !== TAB_HOME && !currentBucket) await discoverBuckets();
-    if (!driveRootIsCurrent(mount)) return;
+    if (savedTab !== TAB_HOME && savedTab !== TAB_BRANCHDRIVE && !currentBucket) {
+        await discoverBuckets();
+    }
+    if (!driveRootIsCurrent(mount) || navigationId !== driveListingGeneration) return;
     switch (savedTab) {
         case TAB_BRANCHDRIVE:
             await loadBranchDriveTab();
@@ -189,6 +192,8 @@ async function loadDriveInitialView(mount) {
     loadStarredPathSet();
 }
 
+let driveControlsRoot = null;
+
 async function init() {
     /*
      * An explicit init() (for example the Retry button's retryWithBackoff)
@@ -199,15 +204,31 @@ async function init() {
     if (liveRoot && driveMountRoot === liveRoot) disposeDriveMount();
     var mount = beginDriveMount();
     if (!mount) return;
-    bindDriveControls();
+    const content = mount.root.querySelector("#drive-content");
+    if (content) showDriveListingLoading(content);
+    currentTab = initialDriveTab();
+    const savedTab = currentTab;
+    const navigationId = driveListingGeneration;
+    // Rebinding controls on an explicit retry would duplicate click handlers.
+    if (liveRoot !== driveControlsRoot) {
+        driveControlsRoot = liveRoot;
+        bindDriveControls();
+    }
 
     try {
-        await fetchUserInfo();
+        await fetchUserInfo(mount);
     } catch (e) {
         console.warn("[drive] user lookup failed; continuing with the cached user:", e);
     }
     if (!driveRootIsCurrent(mount)) return;
-    await loadDriveInitialView(mount);
+    const rootTab = mount.root.querySelector("#tab-root");
+    if (rootTab) rootTab.style.display = isAdmin ? "flex" : "none";
+    if (navigationId !== driveListingGeneration) return;
+    try {
+        await loadDriveInitialView(mount, savedTab, navigationId);
+    } finally {
+        if (content && navigationId === driveListingGeneration) content.removeAttribute("aria-busy");
+    }
 }
 
 window.DriveModule = {
@@ -333,13 +354,11 @@ function restartDriveApp() {
 }
 window.addEventListener("storage", function (e) {
     if (e.key === "gb-access-token" && e.newValue && !e.oldValue) {
-        bucketLayoutResolved = false;
         currentBucket = "";
         restartDriveApp();
     }
 });
 window.addEventListener("gb:auth:login", function () {
-    bucketLayoutResolved = false;
     currentBucket = "";
     restartDriveApp();
 });

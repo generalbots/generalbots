@@ -2,7 +2,22 @@
 
 let driveSelectionLocation = null;
 
-async function loadFiles(path, bucket) {
+function readDriveListingPage(payload) {
+    if (!Array.isArray(payload) && !Array.isArray(payload && payload.items)) {
+        throw new Error(typeof gbT === "function"
+            ? gbT("drive-list-error-title", "This list could not be loaded") : "This list could not be loaded");
+    }
+    return drivePagePayload(payload);
+}
+
+function showDriveListingLoading(content) {
+    content.setAttribute("aria-busy", "true");
+    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><p data-i18n="drive-loading-files"></p></div>';
+    content.querySelector("p").textContent = typeof gbT === "function"
+        ? gbT("drive-loading-files", "Loading files...") : "Loading files...";
+}
+
+async function loadFiles(path, bucket, firstPage) {
     if (path !== undefined) currentPath = path;
     if (bucket !== undefined) currentBucket = bucket;
 
@@ -13,7 +28,11 @@ async function loadFiles(path, bucket) {
         driveSelectionLocation = selectionLocation;
     }
 
+    const useFirstPage = firstPage && firstPage.navigationId === driveListingGeneration;
     var generation = beginDriveListingRequest();
+    const content = document.getElementById("drive-content") || document.getElementById("file-grid");
+    if (!content) return;
+    showDriveListingLoading(content);
 
     const localRoot = parseLocalBucket(currentBucket);
     if (localRoot) {
@@ -21,7 +40,7 @@ async function loadFiles(path, bucket) {
         currentLocalRoot = localRoot;
     } else {
         currentBackend = "otterio";
-        await discoverBuckets();
+        if (!currentBucket) await discoverBuckets();
         if (generation !== driveListingGeneration) return;
     }
 
@@ -29,9 +48,6 @@ async function loadFiles(path, bucket) {
 
     var target = currentDriveListingTarget(generation);
 
-    const content = document.getElementById("drive-content") || document.getElementById("file-grid");
-    if (!content) return;
-    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p data-i18n="drive-state-loading-files"></p></div>';
     updateBreadcrumb();
 
     try {
@@ -45,21 +61,12 @@ async function loadFiles(path, bucket) {
             localRoot: currentLocalRoot,
         });
 
-        var files = null;
-        var nextCursor = null;
-        if (currentBackend !== "local" && typeof takeDriveProbeListing === "function") {
-            var probe = takeDriveProbeListing(getEffectiveBucket(), currentPath, currentScope);
-            if (probe) {
-                files = probe.items;
-                nextCursor = probe.nextCursor;
-            }
-        }
-        if (!files) {
-            var payload = await apiRequest("/list?" + params.toString());
-            var page = drivePagePayload(payload);
-            files = page.items;
-            nextCursor = page.nextCursor;
-        }
+        const matchingPage = useFirstPage && target.backend === "otterio" &&
+            firstPage.bucket === target.bucket && firstPage.path === target.path &&
+            firstPage.scope === target.scope;
+        const page = matchingPage ? firstPage.page :
+            readDriveListingPage(await apiRequest("/list?" + params.toString()));
+        const { items: files, nextCursor } = page;
 
         if (!isDriveListingCurrent(target)) return;
         drivePageState.items = files.slice();
@@ -69,29 +76,27 @@ async function loadFiles(path, bucket) {
     } catch (err) {
         if (!isDriveListingCurrent(target)) return;
         var msg = err.message || '';
-        if (msg.indexOf('NoSuchBucket') !== -1 || msg.indexOf('bucket does not exist') !== -1) {
+        if (currentTab !== TAB_BRANCHDRIVE &&
+            (msg.indexOf('NoSuchBucket') !== -1 || msg.indexOf('bucket does not exist') !== -1)) {
             content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg><h3 style="color:var(--id-muted);" data-i18n="drive-state-welcome-to-your-drive"></h3><p style="color:var(--id-muted);">Drag files here or click Upload to get started.</p></div>';
         } else if (currentBackend === "local") {
             content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-read-this-folder"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles(\'' + escapeJs(currentPath || "") + '\', \'' + escapeJs(localBucket(currentLocalRoot)) + '\')">Try again</button></div>';
         } else {
             var retryLabel = typeof gbT === "function" ? gbT("action-retry", "Retry") : "Retry";
             var failureHtml = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-load-files"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">' + escapeHtml(retryLabel) + '</button></div>';
-            if (window.DriveOfflineSync) {
-                DriveOfflineSync.getCachedListing(getEffectiveBucket(), currentPath).then(function (cached) {
-                    if (!isDriveListingCurrent(target)) return;
-                    if (cached && cached.files) {
-                        renderFiles(cached.files);
-                        showNotification("Showing cached files (offline)", "info");
-                    } else {
-                        content.innerHTML = failureHtml;
-                    }
-                }).catch(function () {
-                    if (isDriveListingCurrent(target)) content.innerHTML = failureHtml;
-                });
-                return;
-            }
             content.innerHTML = failureHtml;
+            content.removeAttribute("aria-busy");
+            if (window.DriveOfflineSync) {
+                const cached = await DriveOfflineSync.getCachedListing(getEffectiveBucket(), currentPath).catch(function () { return null; });
+                if (!isDriveListingCurrent(target)) return;
+                if (cached && cached.files) {
+                    renderFiles(cached.files);
+                    showNotification("Showing cached files (offline)", "info");
+                }
+            }
         }
+    } finally {
+        if (generation === driveListingGeneration) content.removeAttribute("aria-busy");
     }
 }
 

@@ -1,66 +1,23 @@
 "use strict";
 
-/*
- * #3728 — the layout probe already returns the first Root page. Keep that
- * page until the navigation that asked for it lists the same bucket, path and
- * scope, then hand it to loadFiles once instead of issuing the same /list
- * request a second time. A different location discards it.
- */
-const DRIVE_PROBE_TTL_MS = 30000;
-let driveProbeListing = null;
-let driveNavigationId = 0;
+let driveDiscovery = null;
 
-/*
- * #3760 — a reopened window starts a new discovery wave. Drop the cached
- * layout probe and let discoverBuckets resolve the bucket again instead of
- * keeping the removed window's answer or an unfinished probe.
- */
 function resetDriveDiscovery() {
-    driveNavigationId += 1;
-    driveProbeListing = null;
-    bucketLayoutResolved = false;
+    driveDiscovery = null;
 }
 
-async function probeLayout(bucket, path, scope) {
-    var probeScope = scope || "bot";
-    var navigationId = ++driveNavigationId;
-    driveProbeListing = null;
-    try {
-        const params = driveListPageParams({
-            backend: "otterio",
-            bucket: bucket,
-            path: path,
-            scope: probeScope,
-        });
-        const payload = await apiRequest("/list?" + params.toString());
-        var page = drivePagePayload(payload);
-        driveProbeListing = {
-            navigationId: navigationId,
-            bucket: bucket,
-            path: path,
-            scope: probeScope,
-            files: page.items,
-            nextCursor: page.nextCursor,
-            at: Date.now(),
-        };
-        return page.items.length > 0 ? "content" : "empty";
-    } catch (err) {
-        console.warn("Drive layout probe failed for " + bucket + "/" + path + ":", err);
-        return "error";
-    }
+function discoverBuckets(navigationId) {
+    if (currentBucket) return Promise.resolve(null);
+    if (driveDiscovery) return driveDiscovery.then(function () { return null; });
+
+    const pending = resolveDriveBucket(navigationId, driveMountGeneration);
+    driveDiscovery = pending;
+    return pending.finally(function () {
+        if (driveDiscovery === pending) driveDiscovery = null;
+    });
 }
 
-function takeDriveProbeListing(bucket, path, scope) {
-    var probe = driveProbeListing;
-    driveProbeListing = null;
-    if (!probe) return null;
-    if (probe.navigationId !== driveNavigationId) return null;
-    if (probe.bucket !== bucket || probe.path !== path || probe.scope !== scope) return null;
-    if (Date.now() - probe.at > DRIVE_PROBE_TTL_MS) return null;
-    return { items: probe.files, nextCursor: probe.nextCursor || null };
-}
-
-async function discoverBuckets() {
+async function resolveDriveBucket(navigationId, mountGeneration) {
     try {
         if (userInfo && userInfo.bucket) {
             var bucketName = userInfo.bucket;
@@ -78,24 +35,29 @@ async function discoverBuckets() {
 
         var botName = window.__INITIAL_BOT_NAME__ || window.location.pathname.split('/').filter(Boolean)[0] || '';
         if (botName) {
-            currentGborgBranch = botName;
-            if (bucketLayoutResolved) return;
-            bucketLayoutResolved = true;
-            var orgBucket = botName + ".gborg";
-            var ownBucket = botName + ".gbai";
-            if (await probeLayout(orgBucket, botName + ".gbai/" + botName + ".gbdrive") === "error") {
-                currentBucket = ownBucket;
-                currentGborgBucket = null;
-            } else {
-                currentBucket = orgBucket;
-                currentGborgBucket = orgBucket;
+            const orgBucket = botName + ".gborg";
+            const path = botName + ".gbai/" + botName + ".gbdrive";
+            const scope = "bot";
+            const params = driveListPageParams({ bucket: orgBucket, path: path, scope: scope });
+            let page;
+            try {
+                page = readDriveListingPage(await apiRequest("/list?" + params.toString()));
+            } catch (err) {
+                console.warn("Drive organization bucket probe failed:", err);
+                const legacyLayout = err.status === 403 || err.status === 404 ||
+                    /nosuchbucket|no such bucket|bucket does not exist/i.test(err.message);
+                if (navigationId !== undefined && !legacyLayout) return { failed: true };
             }
-            return;
+            if (mountGeneration !== driveMountGeneration || currentBucket) return null;
+            currentGborgBranch = botName;
+            currentGborgBucket = page ? orgBucket : null;
+            currentBucket = currentGborgBucket || botName + ".gbai";
+            return page ? { navigationId, bucket: orgBucket, path, scope, page } : null;
         }
 
         try {
-            var url = botName ? '/buckets?bot=' + encodeURIComponent(botName) : '/buckets';
-            const buckets = await apiRequest(url);
+            const buckets = await apiRequest("/buckets");
+            if (mountGeneration !== driveMountGeneration) return null;
             availableBuckets = buckets || [];
             retryCount = 0;
 
@@ -116,6 +78,7 @@ async function discoverBuckets() {
                 currentBucket = availableBuckets[0].name;
             }
         } catch (apiErr) {
+            if (mountGeneration !== driveMountGeneration) return null;
             console.warn("Failed to list buckets via API (admin only):", apiErr);
             if (!currentBucket) {
                 var sessionBot = window.__INITIAL_BOT_NAME__ || 'default';
@@ -126,6 +89,7 @@ async function discoverBuckets() {
         }
 
     } catch (err) {
+        if (mountGeneration !== driveMountGeneration) return null;
         console.error("Failed to discover buckets:", err);
         const content = document.getElementById("drive-content") || document.getElementById("file-grid");
         if (content) {
