@@ -32,12 +32,22 @@ function render() {
     var list = document.getElementById("vdi-session-list");
     var count = document.getElementById("vdi-sessions-count");
     if (!section || !list) return;
+    var query = typeof VDI.dashboardQuery === "function" ? VDI.dashboardQuery() : "";
+    var runningOnly = typeof VDI.dashboardRunningOnly === "function" && VDI.dashboardRunningOnly();
     var rows = [];
-    sessions.forEach(function (session) { rows.push(session); });
-    section.hidden = rows.length === 0;
+    sessions.forEach(function (session) {
+        var haystack = [session.name, session.host, session.protocol, session.state].join(" ").toLocaleLowerCase();
+        var running = session.connected === true || session.state === "ready";
+        if (query && haystack.indexOf(query) === -1) return;
+        if (runningOnly && !running) return;
+        rows.push(session);
+    });
+    section.hidden = sessions.size === 0;
     if (count) count.textContent = String(rows.length);
     if (!rows.length) {
-        list.innerHTML = "";
+        list.innerHTML = sessions.size
+            ? '<div class="vdi-empty-state" role="status">' + esc(t("vdi-no-matches", "No matching desktops or sessions.")) + "</div>"
+            : "";
         return;
     }
     list.innerHTML = rows.map(function (session) {

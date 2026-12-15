@@ -49,9 +49,10 @@ function teardownTransport(session) {
     session.connected = false;
 }
 
-async function startSession(host, port, protocol, password) {
+async function startSession(host, port, protocol, password, displayName) {
     protocol = protocol || "vnc";
-    var payload = { name: "Desktop", host: host, port: port, protocol: protocol, auth_type: "none" };
+    displayName = displayName || "Desktop";
+    var payload = { name: displayName, host: host, port: port, protocol: protocol, auth_type: "none" };
     if (password) {
         payload.auth_type = "password";
         payload.password = password;
@@ -66,7 +67,7 @@ async function startSession(host, port, protocol, password) {
         var regData = await reg.json();
         var sessionId = (regData.data && regData.data.id) || (regData.data && regData.data.connection_id) || regData.id;
         if (!sessionId) throw new Error("no session id returned");
-        startSessionWithId(host, port, sessionId, protocol, { name: "Desktop" });
+        startSessionWithId(host, port, sessionId, protocol, { name: displayName });
     } catch (e) {
         toast(t("vdi-connect-failed", "Could not connect: {error}", { error: e.message }), "error");
     }

@@ -18,6 +18,16 @@
     </header>
 
     <div class="vdi-body" id="vdi-body">
+        <div class="vdi-discovery-tools vdi-dashboard-tools" role="search" aria-label="Desktop search" data-i18n-aria-label="vdi-search-label">
+            <input id="vdi-session-search" type="search" autocomplete="off"
+                   data-i18n-placeholder="vdi-search-label" placeholder="Search desktops and sessions"
+                   aria-label="Search desktops and sessions" data-i18n-aria-label="vdi-search-label">
+            <label for="vdi-session-filter" data-i18n="vdi-filter-label">Status</label>
+            <select id="vdi-session-filter" aria-label="Status" data-i18n-aria-label="vdi-filter-label">
+                <option value="all" data-i18n="vdi-filter-all">All</option>
+                <option value="running" data-i18n="vdi-filter-running">Running</option>
+            </select>
+        </div>
         <!-- Managed desktops (#3434) -->
         <section class="vdi-dashboard" id="vdi-dashboard">
             <div class="vdi-managed-header">

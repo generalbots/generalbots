@@ -293,16 +293,16 @@
     }
 
     function api(path, opts) {
-        opts = opts || {};
+        opts = Object.assign({}, opts || {});
         opts.headers = Object.assign({}, opts.headers || {});
-        var token =
-            (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-            localStorage.getItem("token") ||
-            localStorage.getItem("id_token") ||
-            localStorage.getItem("gb-access-token") ||
-            sessionStorage.getItem("gb-access-token") ||
-            "";
-        if (token) opts.headers.Authorization = "Bearer " + token;
+        if (window.GBSession && typeof window.GBSession.fetch === "function") {
+            return window.GBSession.fetch(path, opts).then(function (r) {
+                return r.json().catch(function () {
+                    return { success: false, error: "HTTP " + r.status };
+                });
+            });
+        }
+        opts.credentials = "same-origin";
         return fetch(path, opts).then(function (r) {
             return r.json().catch(function () {
                 return { success: false, error: "HTTP " + r.status };

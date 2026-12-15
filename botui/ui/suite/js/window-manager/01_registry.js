@@ -300,6 +300,9 @@ function rebuildAppsRegistry() {
   if (productTerminalAvailable === false) {
     merged = merged.filter(function (app) { return app.id !== "terminal"; });
   }
+  merged = merged.filter(function (app) {
+    return app.admin !== true || canSeeAdminApps();
+  });
   var noSecurityBuild = !!(window.productConfig && window.productConfig.no_security === true);
   var authenticated = false;
   try {

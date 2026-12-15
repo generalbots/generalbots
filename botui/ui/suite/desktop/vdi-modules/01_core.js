@@ -4,6 +4,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vdi");
 var VDI = window.VDI = window.VDI || {};
 
     var CONNECTIONS = [];
+    var searchInput = document.getElementById("vdi-session-search");
+    var sessionFilter = document.getElementById("vdi-session-filter");
+    var savedSection = document.getElementById("vdi-saved-section");
+
+    function queryText() {
+        return searchInput ? searchInput.value.trim().toLocaleLowerCase() : "";
+    }
+
+    function filterRunning() {
+        return !!(sessionFilter && sessionFilter.value === "running");
+    }
 
     function esc(s) {
         var d = document.createElement("div");
@@ -52,10 +63,12 @@ var VDI = window.VDI = window.VDI || {};
     function switchView(view) {
         var sections = document.querySelectorAll(".vdi-dashboard");
         var canvas = document.getElementById("vdi-canvas");
+        var tools = document.querySelector(".vdi-dashboard-tools");
         for (var i = 0; i < sections.length; i += 1) {
             sections[i].classList.toggle("hidden", view === "canvas");
         }
         if (canvas) canvas.classList.toggle("hidden", view !== "canvas");
+        if (tools) tools.classList.toggle("hidden", view === "canvas");
     }
 
     function renderConnectionsError(detail) {
@@ -99,6 +112,18 @@ var VDI = window.VDI = window.VDI || {};
         var grid = document.getElementById("connections-grid");
         if (!grid) return;
         updateConnectionCount();
+        if (savedSection) savedSection.hidden = filterRunning();
+        var query = queryText();
+        var matches = CONNECTIONS.filter(function (connection) {
+            if (!query) return true;
+            var haystack = [connection.name, connection.host, connection.target_host,
+                connection.protocol, connection.port].join(" ").toLocaleLowerCase();
+            return haystack.indexOf(query) !== -1;
+        });
+        if (!matches.length && CONNECTIONS.length) {
+            grid.innerHTML = '<div class="vdi-empty-state" role="status">' + esc(t("vdi-no-matches", "No matching desktops or sessions.")) + "</div>";
+            return;
+        }
         if (!CONNECTIONS.length) {
             grid.innerHTML =
                 '<div class="vdi-empty-state">' +
@@ -108,7 +133,7 @@ var VDI = window.VDI = window.VDI || {};
                 "</div>";
             return;
         }
-        grid.innerHTML = CONNECTIONS.map(function (c) {
+        grid.innerHTML = matches.map(function (c) {
             var host = c.host || c.target_host || "";
             var port = c.port || c.target_port || 5900;
             var name = c.name || "Desktop";
@@ -132,6 +157,15 @@ var VDI = window.VDI = window.VDI || {};
             );
         }).join("");
     }
+
+    if (searchInput) searchInput.addEventListener("input", function () {
+        renderConnections();
+        if (typeof VDI.renderSessions === "function") VDI.renderSessions();
+    });
+    if (sessionFilter) sessionFilter.addEventListener("change", function () {
+        renderConnections();
+        if (typeof VDI.renderSessions === "function") VDI.renderSessions();
+    });
 
     function canvasColor(name) {
         var style = getComputedStyle(document.documentElement);
@@ -168,6 +202,8 @@ var VDI = window.VDI = window.VDI || {};
     VDI.drawStatusScreen = drawStatusScreen;
     VDI.loadConnections = loadConnections;
     VDI.renderConnections = renderConnections;
+    VDI.dashboardQuery = queryText;
+    VDI.dashboardRunningOnly = filterRunning;
     VDI.getConnections = function () { return CONNECTIONS; };
     VDI.removeConnection = function (id) {
         CONNECTIONS = CONNECTIONS.filter(function (c) { return c.id !== id; });

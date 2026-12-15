@@ -1,34 +1,39 @@
-function vibeUrlToken() {
+function vibeScrubCredentialUrl() {
     try {
-        var raw = (window.location.hash || "") + "&" + (window.location.search || "");
-        var m = /[?&]token=([^&]+)/.exec(raw);
-        return m ? decodeURIComponent(m[1]) : "";
-    } catch (e) {
-        return "";
+        var url = new URL(window.location.href);
+        var changed = false;
+        function removeTokenParam(params) {
+            Array.from(params.keys()).forEach(function (key) {
+                if (key.toLowerCase() === "token") {
+                    params.delete(key);
+                    changed = true;
+                }
+            });
+        }
+        removeTokenParam(url.searchParams);
+        if (url.hash.indexOf("?") !== -1) {
+            var parts = url.hash.split("?");
+            var hashQuery = new URLSearchParams(parts.slice(1).join("?"));
+            removeTokenParam(hashQuery);
+            url.hash = parts[0] + (hashQuery.toString() ? "?" + hashQuery.toString() : "");
+        }
+        if (changed && window.history && typeof window.history.replaceState === "function") {
+            window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        }
+    } catch (error) {
+        if (window.gbLogError) window.gbLogError(error, "vibe.scrub-url");
     }
 }
 
-function vibeAccessToken() {
-    var stored =
-        (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-        localStorage.getItem("token") ||
-        localStorage.getItem("id_token") ||
-        localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        localStorage.getItem("management_token") ||
-        "";
-    if (stored) return stored;
-    /* #SSO — the HttpOnly cookie is the credential. A token in the URL is
-     * consumed in memory for the current request only; never persist it. */
-    return vibeUrlToken();
-}
+vibeScrubCredentialUrl();
 
 function vibeAuthFetch(path, options) {
-    options = options || {};
-    options.headers = Object.assign({}, options.headers || {});
-    var token = vibeAccessToken();
-    if (token) options.headers.Authorization = "Bearer " + token;
-    return fetch(path, options);
+    var init = Object.assign({ credentials: "same-origin" }, options || {});
+    init.headers = Object.assign({}, init.headers || {});
+    if (window.GBSession && typeof window.GBSession.fetch === "function") {
+        return window.GBSession.fetch(path, init);
+    }
+    return window.fetch(path, init);
 }
 
 function esc(text) {

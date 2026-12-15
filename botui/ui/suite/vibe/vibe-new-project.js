@@ -346,12 +346,9 @@
             state.cloneUrl = "";
             state.frameworkNotice = "";
             close();
-            npStatus("PROJECT " + name.toUpperCase() + " CREATED — SEEDING…", "running");
+            npStatus("PROJECT " + name.toUpperCase() + " CREATED", "running");
             if (typeof currentProject !== "undefined") currentProject = name;
             if (typeof currentProjectId !== "undefined") currentProjectId = project.id;
-            if (source.id === "internal") {
-                seedProjectDraw(project.id, name, kind.project_type || kind.id);
-            }
             document.dispatchEvent(new CustomEvent("gb:vibe-project", {
                 detail: { project: name, id: project.id }
             }));
@@ -362,7 +359,7 @@
                 vibeAddMsg("system", "Project '" + name + "' (" + kind.name + ", " + tier + ") created.");
             }
             npStatus("STARTING RUN FOR " + name.toUpperCase() + "…", "running");
-            if (window.VibeRun && typeof window.VibeRun.start === "function") {
+            if (source.id === "internal" && window.VibeRun && typeof window.VibeRun.start === "function") {
                 window.VibeRun.start(intent).then(function () {
                     npStatus("RUN STARTED — " + name.toUpperCase(), "running");
                 }).catch(function () {
@@ -388,49 +385,7 @@
         }
     }
 
-    function seedProjectDraw(pid, name, projectType) {
-        var draw = {
-            kind: "vibe-design",
-            version: 2,
-            elements: [],
-            connectors: [],
-            generated: {
-                version: 1,
-                generatedAt: new Date().toISOString(),
-                source: "project-creation",
-                title: name,
-                svg: buildSeedSvg(name, projectType)
-            }
-        };
-        vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(pid) + "/files", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ path: "project.draw", content: JSON.stringify(draw) })
-        }).catch(function (e) {
-            console.warn("seed project.draw failed (canvas will generate on open):", e);
-        });
-    }
 
-    function buildSeedSvg(name, projectType) {
-        var title = String(name || "project");
-        var kind = String(projectType || "website");
-        function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
-        return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 920 520\" aria-label=\"Generated project design\">" +
-            "<defs><linearGradient id=\"vbSeedGrad\" x1=\"0\" x2=\"1\"><stop stop-color=\"#dbeafe\"/><stop offset=\"1\" stop-color=\"#dcfce7\"/></linearGradient></defs>" +
-            "<rect x=\"36\" y=\"40\" width=\"848\" height=\"440\" rx=\"18\" fill=\"url(#vbSeedGrad)\" stroke=\"#93c5fd\" stroke-width=\"2\"/>" +
-            "<rect x=\"76\" y=\"88\" width=\"230\" height=\"320\" rx=\"12\" fill=\"#fff\" stroke=\"#60a5fa\"/>" +
-            "<text x=\"142\" y=\"134\" font-family=\"system-ui\" font-size=\"18\" font-weight=\"700\" fill=\"#0f172a\">" + esc(title) + "</text>" +
-            "<text x=\"100\" y=\"184\" font-family=\"system-ui\" font-size=\"13\" fill=\"#475569\">" + esc(kind) + " application</text>" +
-            "<rect x=\"336\" y=\"88\" width=\"508\" height=\"74\" rx=\"12\" fill=\"#fff\" stroke=\"#86efac\"/>" +
-            "<text x=\"356\" y=\"118\" font-family=\"system-ui\" font-size=\"14\" font-weight=\"700\" fill=\"#15803d\">Frontend</text>" +
-            "<rect x=\"336\" y=\"188\" width=\"242\" height=\"220\" rx=\"12\" fill=\"#fff\" stroke=\"#c4b5fd\"/>" +
-            "<text x=\"356\" y=\"218\" font-family=\"system-ui\" font-size=\"14\" font-weight=\"700\" fill=\"#7c3aed\">Backend</text>" +
-            "<rect x=\"602\" y=\"188\" width=\"242\" height=\"220\" rx=\"12\" fill=\"#fff\" stroke=\"#fdba74\"/>" +
-            "<text x=\"622\" y=\"218\" font-family=\"system-ui\" font-size=\"14\" font-weight=\"700\" fill=\"#c2410c\">Data</text>" +
-            "<path d=\"M306 248H336M578 298H602\" stroke=\"#64748b\" stroke-width=\"3\" stroke-dasharray=\"7 7\"/>" +
-            "<text x=\"100\" y=\"360\" font-family=\"system-ui\" font-size=\"12\" fill=\"#64748b\">Architecture seeded at project creation</text>" +
-            "</svg>";
-    }
 
     function close() {
         var el = document.getElementById("vibeNewProjectModal");

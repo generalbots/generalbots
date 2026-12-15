@@ -227,3 +227,25 @@ select.input {
     scroll-behavior: auto !important;
   }
 }
+
+
+.vdi-discovery-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2);
+    margin-block: var(--id-space-3);
+}
+.vdi-discovery-tools input {
+    flex: 1 1 16rem;
+    min-inline-size: min(100%, 12rem);
+    min-block-size: 44px;
+}
+.vdi-discovery-tools select {
+    min-inline-size: 8rem;
+    min-block-size: 44px;
+}
+.vdi-discovery-tools :is(input, select):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}

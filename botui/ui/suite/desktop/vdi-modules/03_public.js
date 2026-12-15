@@ -171,7 +171,7 @@ var startSessionWithId = VDI.startSessionWithId;
             toast("Connection not found", "error");
             return;
         }
-        startSession(c.host, c.port, c.protocol || "vnc", null);
+        startSession(c.host, c.port, c.protocol || "vnc", null, c.name || "Desktop");
     }
 
     async function deleteSaved(id) {
