@@ -57,10 +57,10 @@
     if (go) go.addEventListener("click", function () { api.go(q("browser-url") ? q("browser-url").value.trim() : ""); });
     var screenshot = q("btn-screenshot");
     if (screenshot) screenshot.addEventListener("click", function () { api.screenshot(); });
+    var find = q("btn-find");
+    if (find) find.addEventListener("click", function () { if (api.openFind) api.openFind(); });
     var bookmark = q("btn-bookmark");
     if (bookmark) bookmark.addEventListener("click", function () { api.bookmark(); });
-    var find = q("btn-find");
-    if (find) find.addEventListener("click", function () { api.openFind(); });
     var collections = q("btn-collections");
     if (collections) collections.addEventListener("click", function () { api.openCollections(); });
 
@@ -100,8 +100,8 @@
         if (alt && key === "ArrowRight") { event.preventDefault(); api.forward(); return; }
         if (alt && key === "Home") { event.preventDefault(); api.home(); return; }
         if (command && lower === "r") { event.preventDefault(); api.reload(); return; }
+        if (command && lower === "f") { event.preventDefault(); if (api.openFind) api.openFind(); return; }
         if (command && lower === "l") { event.preventDefault(); api.focusAddress(); return; }
-        if (command && lower === "f") { event.preventDefault(); api.openFind(); return; }
         if (command && lower === "t") { event.preventDefault(); api.addTab(); return; }
         if (command && lower === "w") {
             if (api.tabCount() > 1) { event.preventDefault(); api.closeTab(api.activeTab()); }
@@ -127,6 +127,11 @@
             if (!api.__hasAssist) return;
             event.preventDefault();
             api.openAssist();
+            return;
+        }
+        if (key === "Escape" && api.findVisible && api.findVisible()) {
+            event.preventDefault();
+            api.closeFind();
             return;
         }
         if (key === "Escape" && api.isLoading && api.isLoading()) {

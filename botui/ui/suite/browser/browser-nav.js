@@ -53,6 +53,7 @@
 
         function cancelPage(page) {
             if (!page) return;
+            if (ctx.onPageCancelled) ctx.onPageCancelled(page);
             page.loadToken = (page.loadToken || 0) + 1;
             if (page.timer) { clearTimeout(page.timer); page.timer = null; }
             if (page.abort) {

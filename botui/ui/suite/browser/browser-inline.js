@@ -59,7 +59,7 @@
     function onActivated(page) {
         core.renderActivePage(page);
         nav.syncHistory();
-        syncFindBar();
+        if (api && api.syncFind) api.syncFind();
     }
 
     var BOOKMARK_KEY = "gb-browser-bookmarks";
@@ -289,6 +289,7 @@
         if (note) note.value = "";
         renderCollections();
         core.setBrowserStatus(t("browser-collection-saved", "Collection saved"), "success");
+
     }
 
     function isOwned() {
@@ -321,7 +322,8 @@
         core: core,
         apiBase: API_BASE,
         timeoutMs: LOAD_TIMEOUT_MS,
-        updateTabs: updateTabs
+        updateTabs: updateTabs,
+        onPageCancelled: function (page) { if (api && api.clearFindForPage) api.clearFindForPage(page); }
     }) : null;
     if (!core || !nav) return;
 
@@ -348,6 +350,7 @@
         switchTab: function (index, options) { if (tabs) tabs.switchTab(index, options); },
         tabCount: function () { return state.pages.length; },
         activeTab: function () { return state.activePage; },
+        pageAt: function (index) { return state.pages[index] || null; },
         isLoading: function () { var page = activePage(); return !!(page && page.loading); },
         screenshot: function () {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
@@ -487,14 +490,6 @@
     if (bookmarkCopy) bookmarkCopy.addEventListener("click", function () {
         if (state.bookmarkFailureUrl) copyAddress(state.bookmarkFailureUrl);
     });
-    var findInput = q("browser-find-input");
-    if (findInput) findInput.addEventListener("input", function () { findInPage(false); });
-    var findPrev = q("browser-find-prev");
-    if (findPrev) findPrev.addEventListener("click", function () { findInPage(true); });
-    var findNext = q("browser-find-next");
-    if (findNext) findNext.addEventListener("click", function () { findInPage(false); });
-    var findClose = q("browser-find-close");
-    if (findClose) findClose.addEventListener("click", closeFind);
     var collectionClose = q("browser-collections-close");
     if (collectionClose) collectionClose.addEventListener("click", closeCollections);
     var collectionSave = q("browser-collection-save");

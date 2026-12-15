@@ -42,6 +42,11 @@
         </div>
         <div class="browser-toolbar-right" role="group"
              aria-label="Browser actions" data-i18n-aria-label="browser-actions-group">
+            <button class="browser-nav-btn" id="btn-find" type="button" aria-label="Find in page"
+                    data-i18n-aria-label="browser-find-label" aria-keyshortcuts="Control+F">
+                <span aria-hidden="true">&#128269;</span>
+                <span class="browser-tool-text" data-i18n="browser-find-label">Find in page</span>
+            </button>
             <button class="browser-nav-btn" id="btn-screenshot" title="Screenshot"
                     data-i18n-title="browser-action-screenshot" aria-label="Screenshot"
                     data-i18n-aria-label="browser-action-screenshot">
@@ -117,6 +122,7 @@
             <button type="button" id="browser-collection-save" data-i18n="browser-collection-save">Save selected tabs</button>
         </div>
         <div id="browser-collections-list" class="browser-collections-list" aria-live="polite"></div>
+
     </div>
 
     <div class="browser-vm-tabs" id="browser-vm-tabs" style="display:none">
@@ -215,6 +221,7 @@
 <script src="/suite/browser/browser-core.js?v=1"></script>
 <script src="/suite/browser/browser-nav.js?v=1"></script>
 <script src="/suite/browser/browser-inline.js?v=3"></script>
+<script src="/suite/browser/browser-find.js?v=1"></script>
 <script src="/suite/browser/browser-controls.js?v=1"></script>
 <script src="/suite/browser/browser-assist.js?v=1"></script>
 <script src="/suite/browser/vm-tabs.js?v=1"></script>
