@@ -352,9 +352,11 @@ const chartSource = read("analytics/analytics-brush-chart.js");
 assert(/pushState/.test(historySource) && /replaceState/.test(historySource));
 assert(/addEventListener\("popstate"/.test(historySource), "popstate is handled");
 assert(/htmx:historyRestore/.test(historySource), "htmx history restore is handled");
-assert(/mergeHistoryState\(history\.state/.test(historySource), "history state is merged, not replaced");
-assert(/GBBrushHistory\.capture\(push\)/.test(brush) &&
-    /captureHistory\(true\)/.test(brush) && /captureHistory\(false\)/.test(brush),
+assert(/mergeHistoryState\(/.test(historySource) &&
+    /Object\.assign\(\{\}, history\.state/.test(historySource),
+    "history state is merged, not replaced");
+assert(/GBBrushHistory\.capture\(push/.test(brush) &&
+    /captureHistory\(true, model\)/.test(brush) && /captureHistory\(false, model\)/.test(brush),
     "committed gestures push, live drags replace");
 assert(/history\.wire/.test(brush) && /history\.restore/.test(brush));
 assert(/analytics-brush-no-denominator/.test(chartSource), "explicit no-denominator label exists");
