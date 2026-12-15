@@ -39,55 +39,71 @@
     }
   }
 
+  function commit(turn, record, focusId, restored) {
+    if (!A.navigation.settle(turn)) return null;
+    A.state.selectedId = record.id;
+    A.state.record = record;
+    A.rememberSelection(record.id);
+    A.render.renderAll();
+    announce(record);
+    if (A.revision) A.revision.load(record);
+    if (A.review) A.review.load(record, restored ? { restored: true } : undefined);
+    var opened = focusId && document.querySelector('[data-action="view"][data-id="' + focusId + '"]');
+    if (opened) opened.focus({ preventScroll: true });
+    return record;
+  }
+
   function refresh() {
+    var turn = A.navigation.begin();
     return beforeLeave().then(function (ok) {
-      if (!ok) return null;
-      return refreshNow();
+      if (!ok || !A.navigation.isCurrent(turn)) {
+        if (A.navigation.settle(turn)) A.render.renderActions(A.state.record);
+        return null;
+      }
+      return refreshNow(turn);
     });
   }
 
-  function refreshNow() {
+  function refreshNow(turn) {
     var recovering = A.state.listState === "denied" || A.state.listState === "unavailable";
     setListState("loading");
     if (recovering) A.setStatus("", false);
     return api.listApprovals().then(function (payload) {
+      if (!A.navigation.isCurrent(turn)) return null;
       A.state.listState = "ready";
       A.state.records = payload.approvals || [];
       var keep = A.state.selectedId || A.recallSelection();
       var found = keep && A.state.records.some(function (r) { return r.id === keep; });
       var target = found ? keep : (A.state.records.length ? A.state.records[0].id : null);
       if (!target) {
-        A.state.selectedId = null;
-        A.state.record = null;
+        A.navigation.settle(turn);
+        A.state.selectedId = null; A.state.record = null;
         A.forgetSelection();
         A.render.renderAll();
         return null;
       }
       return api.getApproval(target).then(function (detail) {
-        A.state.selectedId = target;
-        A.state.record = detail.approval;
-        A.rememberSelection(target);
-        A.render.renderAll();
-        announce(detail.approval);
-        if (A.revision) A.revision.load(detail.approval);
-        if (A.review) A.review.load(detail.approval, { restored: true });
-        return detail.approval;
+        if (!A.navigation.isCurrent(turn)) return null;
+        if (!detail || !detail.approval) { A.navigation.settle(turn); return null; }
+        return commit(turn, detail.approval, null, true);
       }).catch(function (err) {
         // The list answered; only the detail read failed. Keep the list usable
         // and say why the selected approval could not be opened.
-        A.state.selectedId = null;
-        A.state.record = null;
+        if (!A.navigation.isCurrent(turn)) return null;
+        A.navigation.settle(turn);
+        A.state.selectedId = null; A.state.record = null;
         A.render.renderAll();
         A.setStatus(err.message, true);
         return null;
       });
     }, function (err) {
+      if (!A.navigation.isCurrent(turn)) return null;
+      A.navigation.settle(turn);
       var status = err && err.status;
       var denied = status === 401 || status === 403;
       A.state.listState = denied ? "denied" : "unavailable";
       A.state.records = [];
-      A.state.selectedId = null;
-      A.state.record = null;
+      A.state.selectedId = null; A.state.record = null;
       A.render.renderAll();
       A.setStatus(denied
         ? t("error-permission-denied", "You don't have permission to perform this action.")
@@ -97,23 +113,30 @@
   }
 
   function select(id) {
+    var turn = A.navigation.begin();
+    A.render.renderActions(A.state.record);
     return beforeLeave().then(function (ok) {
-      if (!ok) return null;
+      if (!ok || !A.navigation.isCurrent(turn)) {
+        if (A.navigation.settle(turn)) A.render.renderActions(A.state.record);
+        return null;
+      }
       // #3612 — never leave the previous case's private text on screen while
       // the next case is loading.
       if (A.review) A.review.load(null);
       return api.getApproval(id).then(function (payload) {
-        A.state.selectedId = id;
-        A.state.record = payload.approval;
-        A.rememberSelection(id);
-        A.render.renderAll();
-        announce(payload.approval);
-        if (A.revision) A.revision.load(payload.approval);
-        if (A.review) A.review.load(payload.approval);
-        var opened = document.querySelector('[data-action="view"][data-id="' + id + '"]');
-        if (opened) opened.focus({ preventScroll: true });
-        return payload.approval;
-      }).catch(function (err) { A.setStatus(err.message, true); return null; });
+        if (!A.navigation.isCurrent(turn)) return null;
+        if (!payload || !payload.approval || payload.approval.id !== id) {
+          A.navigation.settle(turn); A.render.renderActions(A.state.record);
+          return null;
+        }
+        return commit(turn, payload.approval, id, false);
+      }).catch(function (err) {
+        // A failure from the case the reviewer already left must stay silent.
+        if (!A.navigation.isCurrent(turn)) return null;
+        A.navigation.settle(turn); A.render.renderActions(A.state.record);
+        A.setStatus(err.message, true);
+        return null;
+      });
     });
   }
 
@@ -339,37 +362,12 @@
     }).catch(function (err) { A.setStatus(err.message, true); });
   }
 
-  function futureTime() {
-    return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  }
-
-  function breach() {
-    var record = A.state.record;
-    if (!record) return Promise.resolve(null);
-    return api.checkSla(record.id, { at: futureTime() }).then(function (payload) {
-      A.setStatus(A.format("approvals-status-breach", { count: payload.events.length }));
-    }).catch(function (err) { A.setStatus(err.message, true); });
-  }
-
-  function sweep() {
-    return api.slaSweep({ at: futureTime() }).then(function (payload) {
-      A.setStatus(A.format("approvals-status-breach", { count: payload.events.length }));
-      return refresh();
-    }).catch(function (err) { A.setStatus(err.message, true); });
-  }
-
-  function edit() {
-    var record = A.state.record;
-    if (!record) return Promise.resolve(null);
-    return api.updateContent(record.id, {
-      content: value("apprContent") || record.version_hash + "-edited"
-    }).then(function (payload) {
-      if (payload.approval.status === "invalidated") A.setStatus(t("approvals-msg-invalidated"));
-      return refresh();
-    }).catch(function (err) {
-      A.setStatus(A.format("approvals-status-decision-error", { error: err.message }), true);
-      return null;
-    });
+  // #3975 — Edit content opens the dedicated editor bound to the selected
+  // record and revision. Nothing is submitted until the editor saves, so the
+  // New approval draft and a generated hash can never reach update-content.
+  function edit(button) {
+    if (A.edit && typeof A.edit.open === "function") return A.edit.open(button);
+    return Promise.resolve(null);
   }
 
   function delegate(event) {
@@ -420,8 +418,8 @@
     if (action === "sign") return sign(target);
     if (action === "publish") return publish();
     if (action === "verify") return verify();
-    if (action === "breach") return breach();
-    if (action === "edit") return edit();
+    if (action === "breach") return A.sla ? A.sla.breach(A.state.record) : null;
+    if (action === "edit") return edit(target);
     return null;
   }
 
@@ -434,7 +432,9 @@
     var refreshBtn = document.getElementById("apprRefresh");
     if (refreshBtn) refreshBtn.addEventListener("click", refresh);
     var sweepBtn = document.getElementById("apprSlaSweep");
-    if (sweepBtn) sweepBtn.addEventListener("click", sweep);
+    if (sweepBtn) sweepBtn.addEventListener("click", function (event) {
+      return A.sla ? A.sla.sweep(event && event.target, refresh) : Promise.resolve(null);
+    });
   }
 
   A.events = { bind: bind, refresh: refresh, select: select };

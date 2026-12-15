@@ -94,6 +94,25 @@
       </form>
     </section>
   </div>
+
+  <dialog id="apprEditDialog" class="gb-appr-edit-dialog" aria-labelledby="apprEditTitle" aria-describedby="apprEditImpact">
+    <form id="apprEditForm" autocomplete="off">
+      <header class="gb-appr-edit-head">
+        <h2 id="apprEditTitle" data-i18n="approvals-edit-title"></h2>
+        <span id="apprEditRevision" class="gb-appr-mono"></span>
+      </header>
+      <p id="apprEditRecord" class="gb-appr-edit-record"></p>
+      <p id="apprEditImpact" class="gb-appr-rev-warning"></p>
+      <label for="apprEditContent" data-i18n="approvals-edit-label"></label>
+      <textarea id="apprEditContent" rows="12" spellcheck="false"></textarea>
+      <p id="apprEditSource" class="gb-appr-rev-note"></p>
+      <div id="apprEditStatus" class="gb-appr-status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="gb-appr-edit-actions">
+        <button type="button" class="gb-appr-btn" id="apprEditCancel" data-i18n="approvals-edit-cancel"></button>
+        <button type="submit" class="gb-appr-btn gb-appr-btn-primary" id="apprEditSave" data-i18n="approvals-edit-save"></button>
+      </div>
+    </form>
+  </dialog>
 </div>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/review-queue.js"></script>
@@ -101,9 +120,11 @@
 <script src="/suite/approvals/modules/02_api.js"></script>
 <script src="/suite/approvals/modules/03_render.js"></script>
 <script src="/suite/approvals/modules/04_events.js"></script>
+<script src="/suite/approvals/modules/04b_sla.js"></script>
 <script src="/suite/approvals/modules/05_revision.js"></script>
 <script src="/suite/approvals/modules/06_chat.js"></script>
 <script src="/suite/approvals/modules/07_review.js"></script>
 <script src="/suite/approvals/modules/07b_review_render.js"></script>
 <script src="/suite/approvals/modules/08_route.js"></script>
+<script src="/suite/approvals/modules/09_edit.js"></script>
 <script src="/suite/approvals/modules/99_init.js"></script>

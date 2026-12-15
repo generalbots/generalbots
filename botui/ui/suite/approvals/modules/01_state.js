@@ -61,7 +61,6 @@ window.GBApprovals = (function () {
     "approvals-step-reviewers": "Parallel reviewers",
     "approvals-step-approver": "Authorized approver",
     "approvals-step-signature": "Electronic signature",
-    "approvals-status-breach": "SLA sweep produced {count} event(s).",
     "approvals-status-verified": "Decision trail verified: {value}",
     "approvals-decision-approve": "approved",
     "approvals-decision-reject": "rejected",
@@ -199,7 +198,26 @@ window.GBApprovals = (function () {
     }
   }
 
-  var state = { records: [], selectedId: recallSelection(), record: null, listState: "loading" };
+  var state = { records: [], selectedId: recallSelection(), record: null, listState: "loading",
+    navigationPending: false };
+
+  // #3976 — View and Refresh share one navigation generation. A late detail
+  // response from an earlier click must not take selection, focus, the
+  // remembered ID or the child loads back to the case the reviewer left.
+  var navigation = {
+    turn: 0,
+    begin: function () {
+      navigation.turn += 1;
+      state.navigationPending = true;
+      return navigation.turn;
+    },
+    isCurrent: function (turn) { return turn === navigation.turn; },
+    settle: function (turn) {
+      if (turn !== navigation.turn) return false;
+      state.navigationPending = false;
+      return true;
+    }
+  };
 
   function setStatus(message, isError) {
     var el = document.getElementById("apprStatus");
@@ -229,6 +247,7 @@ window.GBApprovals = (function () {
     esc: esc,
     format: format,
     state: state,
+    navigation: navigation,
     setStatus: setStatus,
     statusLabel: statusLabel,
     rememberSelection: rememberSelection,

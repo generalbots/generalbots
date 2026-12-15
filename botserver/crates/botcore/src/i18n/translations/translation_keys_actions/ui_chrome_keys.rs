@@ -279,7 +279,6 @@ pub(super) const KEYS: &[&str] = &[
     "approvals-step-reviewers",
     "approvals-step-approver",
     "approvals-step-signature",
-    "approvals-status-breach",
     "approvals-status-verified",
     "approvals-decision-approve",
     "approvals-decision-reject",
