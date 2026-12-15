@@ -8,12 +8,15 @@
  * This runs the shipped tab renderer and the shipped modal in a tiny DOM:
  *   1. clicking × opens exactly one confirmation and sends no request;
  *   2. a second × while the question is open still sends no request;
- *   3. Cancel sends nothing and keeps both tabs;
- *   4. Escape and a backdrop dismissal send nothing and reopen the gate, so a
- *      later × can still ask and send exactly one request;
- *   5. confirming twice rapidly sends exactly one delete for the captured
+ *   3. Cancel, Escape and a backdrop dismissal send nothing; Escape and the
+ *      backdrop reopen the gate, so a later × can still ask and send once;
+ *   4. confirming twice rapidly sends exactly one delete for the captured
  *      worksheet, and the tab disappears only after the response succeeds;
- *   6. a failed response keeps the tab and does not reload the workbook.
+ *   5. a failed response keeps the tab, does not reload the workbook, and
+ *      says why: 500 retries, 409 asks for a reload, offline removed nothing;
+ *   6. the question names the worksheet, says cells/notes/formatting are
+ *      removed permanently and the other worksheets stay, labels the
+ *      destructive action and keeps Cancel as the focused default.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3793_sheet_delete_confirm_offline.js
@@ -125,6 +128,24 @@ function boot() {
         }).length;
     }
 
+    // The shipped modal reports a non-confirmation message as an alertdialog.
+    function notices() {
+        return doc.body.children.filter(function (child) {
+            return child.getAttribute("data-gb-modal") === "alert";
+        });
+    }
+
+    function notice() {
+        var open = notices();
+        assert(open.length === 1, "expected one message, got " + open.length);
+        return open[0].innerHTML;
+    }
+
+    function dismissNotice() {
+        notice();
+        notices()[0].querySelector("[data-gb-modal-accept]").click();
+    }
+
     function reply(result) {
         var job = pending.shift();
         assert(job, "no delete request is pending");
@@ -165,11 +186,23 @@ function boot() {
         tabCount: tabCount,
         dialog: dialog,
         confirmations: confirmations,
+        notice: notice,
+        notices: notices,
+        dismissNotice: dismissNotice,
         reply: reply,
         pressEscape: pressEscape,
         dismissBackdrop: dismissBackdrop,
         loads: function () { return loads; },
     };
+}
+
+// #3793 — confirm once, then answer with the given API outcome.
+function confirmAndReply(env, result) {
+    env.deleteButton(0).click();
+    return settle().then(function () {
+        env.dialog().querySelector("[data-gb-modal-accept]").click();
+        return settle();
+    }).then(function () { env.reply(result); return settle(); });
 }
 
 test("× opens one confirmation and sends nothing; a second × cannot race it", function () {
@@ -186,6 +219,23 @@ test("× opens one confirmation and sends nothing; a second × cannot race it", 
         assert(env.deletes.length === 0, "a second activation dispatched a delete");
         assert(env.confirmations() === 1, "a second activation opened another confirmation");
         assert(env.tabCount() === 2, "a second activation changed the tabs");
+    });
+});
+
+test("the question explains what is removed and keeps the other worksheets", function () {
+    var env = boot();
+    env.deleteButton(0).click();
+    return settle().then(function () {
+        var html = env.dialog().innerHTML;
+        assert(html.indexOf("Alpha") >= 0, "the question does not name the worksheet");
+        assert(html.indexOf("cells, notes and formatting") >= 0, "the question does not say what is removed");
+        assert(html.indexOf("cannot be undone") >= 0, "the question does not warn the delete is permanent");
+        assert(html.indexOf("other worksheets") >= 0, "the question does not say the other worksheets stay");
+        assert(html.indexOf(">Delete worksheet<") >= 0, "the confirm action is not named");
+        assert(html.indexOf("primary danger") >= 0, "the confirm action is not marked destructive");
+        assert(html.indexOf(">Cancel<") >= 0, "Cancel lost its plain safe label");
+        assert(env.doc.activeElement === env.dialog().querySelector("[data-gb-modal-cancel]"), "Cancel is not focused");
+        assert(env.deletes.length === 0, "opening the question dispatched a delete");
     });
 });
 
@@ -299,23 +349,61 @@ test("a rapid double confirm sends exactly one delete to the captured worksheet"
 
 test("a failed response keeps the tab and its anchors", function () {
     var env = boot();
-    env.deleteButton(0).click();
-    return settle().then(function () {
-        env.dialog().querySelector("[data-gb-modal-accept]").click();
-        return settle();
-    }).then(function () {
-        assert(env.deletes.length === 1, "confirm sent no delete");
-        env.reply({ ok: false, status: 500, error: "worksheet delete failed" });
-        return settle();
-    }).then(function () {
+    return confirmAndReply(env, { ok: false, status: 500, error: "worksheet delete failed" }).then(function () {
         assert(env.tabCount() === 2, "a failed delete removed the tab");
         assert(env.ctx.__LOADED_SHEET.worksheets.length === 2, "a failed delete changed the workbook");
         assert(env.loads() === 0, "a failed delete reloaded the workbook");
         assert(env.deletes.length === 1, "a failed delete retried silently");
+        assert(env.notice().indexOf("could not be deleted") >= 0, "a failed delete does not explain the failure");
+        env.dismissNotice();
+        return settle();
+    }).then(function () {
+        assert(env.notices().length === 0, "the failure message did not close");
         env.deleteButton(0).click();
         return settle();
     }).then(function () {
         assert(env.confirmations() === 1, "the delete gate stayed closed after failure");
+    });
+});
+
+test("a stale worksheet (409) keeps the tab and asks for a reload", function () {
+    var env = boot();
+    return confirmAndReply(env, { ok: false, status: 409, error: "worksheet changed" }).then(function () {
+        assert(env.tabCount() === 2, "a 409 removed the tab");
+        assert(env.ctx.__LOADED_SHEET.worksheets.length === 2, "a 409 changed the workbook");
+        assert(env.loads() === 0, "a 409 reloaded the workbook");
+        assert(env.deletes.length === 1, "a 409 retried silently");
+        assert(env.confirmations() === 0, "a 409 reopened the question");
+        var message = env.notice();
+        assert(message.indexOf("changed in another tab") >= 0, "a 409 does not explain the conflict");
+        assert(message.indexOf("Reload") >= 0, "a 409 does not ask for a reload");
+        env.dismissNotice();
+        return settle();
+    }).then(function () {
+        assert(env.notices().length === 0, "the 409 message did not close");
+        env.deleteButton(0).click();
+        return settle();
+    }).then(function () {
+        assert(env.confirmations() === 1, "the delete gate stayed closed after a 409");
+        env.dialog().querySelector("[data-gb-modal-cancel]").click();
+        return settle();
+    });
+});
+
+test("an offline delete keeps the tab and says nothing was removed", function () {
+    var env = boot();
+    return confirmAndReply(env, { ok: false, offline: true, status: 0 }).then(function () {
+        assert(env.deletes.length === 1, "confirm sent no delete");
+        assert(env.tabCount() === 2, "an offline delete removed the tab");
+        assert(env.ctx.__LOADED_SHEET.worksheets.length === 2, "an offline delete changed the workbook");
+        assert(env.loads() === 0, "an offline delete reloaded the workbook");
+        var message = env.notice();
+        assert(message.indexOf("offline") >= 0, "an offline delete does not name the lost connection");
+        assert(message.indexOf("not deleted") >= 0, "an offline delete does not say nothing was removed");
+        env.dismissNotice();
+        return settle();
+    }).then(function () {
+        assert(env.notices().length === 0, "the offline message did not close");
     });
 });
 

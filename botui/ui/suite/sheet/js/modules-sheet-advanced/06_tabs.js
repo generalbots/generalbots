@@ -187,13 +187,21 @@
     if (!target) return;
     deleteInFlight = target;
 
-    const message = t("sheet-tab-confirm-delete", "Delete worksheet {name}?", { name: target.name });
+    // #3793 — the question names what disappears (cells, notes, formatting),
+    // states that the other worksheets stay, and labels the confirm with the
+    // destructive verb so the user answers an informed question. Cancel keeps
+    // the plain modal label and stays the focused default (destructive: true).
+    const message = t(
+      "sheet-tab-delete-message",
+      "Delete “{name}”? Its cells, notes and formatting are removed permanently, and this cannot be undone. The other worksheets in this spreadsheet stay.",
+      { name: target.name },
+    );
     let confirmed = false;
     try {
       if (window.GBModal && typeof window.GBModal.confirm === "function") {
         confirmed = (await window.GBModal.confirm(message, {
           title: t("sheet-tab-delete", "Delete worksheet"),
-          confirmLabel: t("sheet-tab-delete", "Delete worksheet"),
+          confirmLabel: t("sheet-tab-delete-action", "Delete worksheet"),
           cancelLabel: t("modal-cancel", "Cancel"),
           destructive: true,
         })) === true;
@@ -217,6 +225,10 @@
       const result = await api().deleteWorksheet(target.index, target.instance);
       if (!result || result.ok !== true) {
         renderTabBar();
+        await showMessage(
+          deleteFailureMessage(result),
+          t("sheet-tab-delete", "Delete worksheet"),
+        );
         return;
       }
       shiftAnchors("deleteSpace", target.index);
@@ -251,13 +263,29 @@
   function showMessage(message, title) {
     try {
       if (window.GBModal && typeof window.GBModal.alert === "function") {
-        window.GBModal.alert(message, title);
-        return;
+        return window.GBModal.alert(message, title);
       }
     } catch (_) { /* fall through to the native alert */ }
     try {
       if (typeof window.alert === "function") window.alert(message);
     } catch (_) { /* nothing else can report the failure */ }
+    return null;
+  }
+
+  // #3793 — a delete that did not happen says why: a stale tab (409, the
+  // worksheet moved under the question) needs a reload, a lost connection is
+  // not a server refusal, and anything else is retryable.
+  function deleteFailureMessage(result) {
+    if (result && result.offline) {
+      return t("sheet-tab-delete-offline", "You are offline. The worksheet was not deleted.");
+    }
+    if (result && result.status === 409) {
+      return t(
+        "sheet-tab-delete-conflict",
+        "This worksheet changed in another tab. Reload the spreadsheet, then try again.",
+      );
+    }
+    return t("sheet-tab-delete-error", "The worksheet could not be deleted. Try again.");
   }
 
   async function askName(message, value, options) {

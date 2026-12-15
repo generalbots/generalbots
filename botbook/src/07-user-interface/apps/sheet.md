@@ -404,6 +404,10 @@ If a workbook opened from Drive loses its currency/date display, the cell may pr
 
 All worksheets are reachable through the tab bar (add/switch/delete/rename). If the tab bar does not render, reload the page; old cached pages predate it.
 
+### Deleting a worksheet
+
+The × on a worksheet tab asks before deleting. The question names the worksheet, states that its cells, notes and formatting are removed permanently and that the other worksheets stay, and labels the destructive action **Delete worksheet**; Cancel keeps its plain label and is the focused default. A delete that fails keeps the worksheet and says what happened: a stale tab asks for a reload, a lost connection reports that nothing was deleted, and any other failure asks to try again (`botui/ui/suite/sheet/js/modules-sheet-advanced/06_tabs.js`, keys `sheet-tab-delete-*` in `botlib/locales/<locale>/sheet-delete.ftl`).
+
 ### Import lost part of the file
 
 See the import table above for exactly what is dropped. Pivot tables import into the worksheet model. Preserve-and-passthrough save-back retains the original pivot parts. Regenerated packages can omit them. Rich-text runs import into the model.
