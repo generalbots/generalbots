@@ -1,12 +1,20 @@
 # UAT — User Acceptance Test Script (chat + suite apps)
 
-This is the acceptance script for the chat experience and the apps it drives. It
-answers one question: **does a real person, typing a normal sentence, get the
-result they asked for, in an app they can then use?**
+This is the acceptance script for the chat experience, the apps it drives, and
+the multi-user collaboration surfaces. It answers two questions: **does a real
+person, typing a normal sentence, get the result they asked for, in an app they
+can then use?** and **can two or more people work on the same object without
+losing each other's work?**
 
-- **100 scenarios**, ten per vertical. Every phrase is written the way a user
-  types it (Portuguese and English mixed, typos included where they are part of
-  the phrase).
+- **Part I — 100 chat scenarios**, ten per vertical. Every phrase is written the
+  way a user types it (Portuguese and English mixed, typos included where they
+  are part of the phrase).
+- **Part II — collaboration UAT** (Docs, Sheet, Slides, Canvas, Plan, Tasks,
+  Notes, notifications, desktop standalone, peer network, accessibility). Part II
+  covers **only behaviour implemented on `dev2`**; every vertical cites the
+  modules that make it real. Features with no implementation are listed in
+  [II.9 Out of scope](#ii9-out-of-scope--no-implementation-on-dev2) and must not
+  be filed as failures.
 - Each step ends in an explicit **OK** condition. A step is `PASS` only when the
   condition is observed; anything else is a failure with evidence.
 - Where a scenario is **known to fail today**, it carries a `Reported` line with
@@ -47,6 +55,19 @@ result they asked for, in an app they can then use?**
 | 8 | Research and news | Research, Browser |
 | 9 | Code and automation | Terminal, Vibe, Browser, Editor |
 | 10 | Business | Mail, CRM, Tickets, Billing, Tax, Compliance, HR, KYC, POS, Store |
+
+### Part II index
+
+| # | Vertical | Apps / surface exercised |
+|---|----------|--------------------------|
+| C1 | Docs collaboration | Docs, Drive |
+| C2 | Sheet collaboration | Sheet, Drive |
+| C3 | Slides collaboration | Slides, shared viewer |
+| C4 | Canvas, Plan, Tasks and Notes | Canvas, Plan, Tasks, Notes |
+| C5 | Notifications | Desktop bell, deep links |
+| C6 | Desktop standalone | Tauri app, first-run wizard, network mode |
+| C7 | Peer network (P2P) | `/api/peer/*`, share-link viability |
+| C8 | Collaboration accessibility and responsive layout | All collaboration panels |
 
 ---
 
@@ -753,6 +774,613 @@ Same as SHEET-01 in English; **OK** the column headers are English and the chart
 1. Send the phrase. — **OK** the product shows the promo price and the end date.
 2. The public store page reflects the same price while the promo lasts. — **OK**
 3. After the end date the original price returns (check the scheduled job). — **OK**
+
+---
+
+# Part II — Collaboration UAT (multi-user)
+
+**Scope rule.** This part is an acceptance script, not a wish list. Every
+scenario exercises code that exists on `dev2`; the modules that implement the
+behaviour are cited under each vertical. Behaviour the product does not
+implement is listed in [II.9 Out of scope](#ii9-out-of-scope--no-implementation-on-dev2)
+and is **not** a test — do not open a UAT issue asking for it.
+
+**Lab setup (per run).**
+
+- Two independent browser profiles: **User1** (owner) and **User2**
+  (collaborator). A third profile may act as viewer/commenter; a standalone
+  desktop instance may act as a second collaborator. Scenarios never record
+  real names; the collaborator account is always **User2**.
+- The chat window is opened at the suite desktop (`/`), then the app route
+  (`/docs`, `/sheet`, `/slides`), never the raw HTML fragment.
+- Synthetic fixtures only, named `GB-COLLAB-DOCS-001`, `GB-COLLAB-SHEET-001`,
+  `GB-COLLAB-SLIDES-001`, `GB-COLLAB-TASKS-001`, `GB-COLLAB-NOTES-001`,
+  `GB-COLLAB-P2P-001`. Do not delete pre-existing files.
+- Each scenario passes only when observed in **both** clients. Screenshot each
+  client at `/tmp/`; record the object, roles, operation and outcome.
+- Record a row per criterion: `criterion | observed | PASS/FAIL`.
+
+## C1 — Docs collaboration — 11 scenarios
+
+**Evidence of implementation:** `botui/ui/suite/js/collab.js`,
+`collab-socket.js`, `collab-share.js`, `collab-comments/`,
+`collab-versions.js`, `collab-activity.js`, `collab-conflict.js`,
+`collab-follow.js`, `collab-a11y.js`, `docs/modules/05_collab.js`,
+`07_presence.js`, `docs/docs-export-helpers.js`,
+`botserver/crates/botdocs/src/collaboration/` and `collab_state/`.
+
+### COL-DOC-01 · Share a document with an editor
+
+**App:** Docs / Drive
+**Preconditions:** User1 owns `GB-COLLAB-DOCS-001` with two paragraphs; User2
+is signed in on a second profile.
+
+1. User1 opens the document and presses **Share**.
+2. Invites User2's synthetic address with role **Editor**; presses **Add**.
+3. User2 opens the share notification in the bell and clicks it.
+4. User2 types `BETA-1` in the last paragraph and saves.
+5. User1 reloads the document.
+
+**OK:** the grant list shows User2 with the editor role; the notification
+deep-links to the same document (same title and content); User2's edit persists
+after User1 reloads; the owner and role are visible; no duplicate document is
+created.
+
+### COL-DOC-02 · Roles and the read-only shared link
+
+**App:** Docs / Drive
+**Preconditions:** The document from COL-DOC-01 is saved.
+
+1. Share with User2 as **Viewer**; open the document in User2's profile and try to
+   type or format.
+2. Switch User2 to **Commenter**; retry editing; add a comment.
+3. User1 creates a **viewer link**; open it in a private window.
+4. Revoke the link; reopen it.
+
+**OK:** the Viewer's save is refused with the permission message (the document
+stays unchanged); the Commenter can post comments but not save edits; the link
+opens the document read-only with the shared badge and no editing controls; the
+revoked link reports that it is no longer available. On localhost the Share
+dialog shows the "Shared links are not reachable yet" warning instead of minting
+a dead link.
+
+### COL-DOC-03 · Presence, avatars and typing
+
+**App:** Docs
+
+1. Both open the same document; User1 types in paragraph 1, User2 in
+   paragraph 2.
+2. User2 stops typing and waits five seconds.
+3. User2 closes the document.
+
+**OK:** each client shows the other participant's avatar (initials and colour)
+without a reload; the typing indicator appears for the other participant and
+clears after inactivity; closing removes the avatar from the other client.
+
+### COL-DOC-04 · Remote cursor, selection and name tag
+
+**App:** Docs
+
+1. User1 places the caret at the start of paragraph 1; User2 at the end of
+   paragraph 3.
+2. User2 selects a full sentence.
+3. User2 moves the caret into a table cell, then into a list item.
+4. User2 leaves the document.
+
+**OK:** each client renders the other's caret with the participant colour and a
+name tag; the selection is highlighted in the same colour with a tag; the
+position follows text edits, scroll and resize without moving the local caret;
+the caret/selection disappears when the participant leaves; no caret is drawn in
+another document.
+
+### COL-DOC-05 · Simultaneous editing in different paragraphs
+
+**App:** Docs
+
+1. Create ten paragraphs. User1 edits paragraph 1; User2 paragraph 10; type
+   for at least 30 seconds.
+2. Both save (Ctrl+S and autosave).
+3. Close and reopen the document in both clients.
+
+**OK:** both clients converge on identical text; both edits survive the reopen;
+no paragraph is duplicated or reordered; the save notice names the saved object,
+not a different one.
+
+### COL-DOC-06 · Simultaneous editing in the same paragraph
+
+**App:** Docs
+
+For each pair — insert+insert, insert+delete, delete+delete, replace+replace,
+paste+typing:
+
+1. Start from the known paragraph `ALPHA BETA GAMMA`.
+2. Both edit the same sentence at the same time.
+3. Both save and reload.
+
+**OK:** both clients reach the same final text; no participant's insertion is
+silently lost; no character is duplicated; no HTML is corrupted; the result is
+deterministic (repeat the run once and compare).
+
+### COL-DOC-07 · Save status tells the truth
+
+**App:** Docs
+
+1. User1 saves while User2 keeps typing.
+2. Force a save failure (disconnect the network briefly during a save).
+3. Restore the network and save again.
+
+**OK:** the status region shows the real state (saving → saved / saved locally /
+failed → retry); it never shows a green "saved" while the write failed; a
+degraded save shows a warning naming the written object; the editor stays usable
+while saving.
+
+### COL-DOC-08 · Comments, replies, reactions and mentions
+
+**App:** Docs
+
+1. User1 selects a sentence; the comment chip appears; add
+   `Please review ALPHA`.
+2. User2 opens **Comments**, replies and adds a reaction.
+3. User1 types `@` in a comment and picks User2; post it.
+4. Resolve the thread; switch the **Open/Resolved** filter; reopen it.
+5. Check the comments badge and unread count.
+
+**OK:** the comment is bound to the selected range; the reply nests under the
+thread; the reaction toggles; the mention autocomplete lists participants and the
+mention is highlighted; resolve/reopen changes the filter result; the badge
+reflects unread comments; the panel shows viewing/typing presence.
+
+### COL-DOC-09 · Review status is server-owned and role-gated
+
+**App:** Docs
+
+1. User1 moves **Draft → In review**.
+2. User2 (in a role that grants **Review**) moves **In review → Changes
+   requested**, then back to **In review**.
+3. User2 moves **In review → Approved**; then attempts an illegal transition
+   (Approved → Draft).
+4. User1 signs off.
+5. Reload both clients.
+
+**OK:** every legal transition appears in both clients after reload; the illegal
+transition is refused with a clear message and the status does not change;
+sign-off requires the sign-off capability; the permissions matrix persists on the
+server.
+
+### COL-DOC-10 · Versions, activity, conflict and follow
+
+**App:** Docs
+
+1. Save twice with different content.
+2. Open **Version history**; name a version; restore the previous one.
+3. Open **Activity**.
+4. Create a concurrent-operation conflict (two clients submit the same document
+   version through the collab ops API); open the conflict banner.
+5. Press **Follow** for User2, then scroll in User2's client.
+
+**OK:** history lists both snapshots with author and time; restore applies and
+reports the save result; activity lists the edit events; the conflict banner
+names the other actor and offers "keep server" / "keep mine"; resolving clears
+it; Follow scrolls the local view to the collaborator's caret and can be stopped
+immediately.
+
+### COL-DOC-11 · Reconnect and offline draft
+
+**App:** Docs
+
+1. Open the document in both clients; take User2's client offline (devtools or
+   interface down).
+2. User2 keeps typing; User1 keeps editing.
+3. Restore User2's network.
+4. Close and reopen User2's client before reconnecting.
+
+**OK:** User2 sees the collaboration unavailable/retry state instead of a silent
+dead socket; User2's edits are kept as a local draft with a visible banner; after
+reconnect the draft is restored; both clients converge or the conflict is
+surfaced explicitly; no draft is cleared before the save is confirmed.
+
+## C2 — Sheet collaboration — 7 scenarios
+
+**Evidence of implementation:** `sheet/js/constants/06_boot.js`,
+`06a_offline_replay.js`, `04b_collab_version.js`,
+`sheet/js/modules-sheet-advanced/21_presence.js`, `04_undo.js`,
+`04a_undo_keys.js`, `04b_undo_preview.js`, `js/collab-undo.js`,
+`js/collab-anchors.js`,
+`botserver/crates/botsheet/src/collaboration/{merge,undo,anchors,offline}.rs`.
+
+### COL-SHEET-01 · Presence, active cell and typing
+
+**App:** Sheet
+
+1. Both open the same saved workbook.
+2. User1 selects A1; User2 selects C3; each types.
+3. User2 stops typing; User2 closes the workbook.
+
+**OK:** each client draws the other's active cell with a coloured border and name
+tag; typing shows "is typing…" near the cell; the collaborator area shows both
+users; the indicator disappears when the peer stops typing or leaves; a cell
+indicator does not survive the peer disconnecting.
+
+### COL-SHEET-02 · Concurrent writes to different cells
+
+**App:** Sheet
+
+1. User1 writes `ALPHA` to A1; User2 writes `BETA` to B1 at the same time.
+2. Reload both clients.
+
+**OK:** both cells keep their values in both clients; neither write overwrites
+the other; row and column rendering is unchanged.
+
+### COL-SHEET-03 · Concurrent write to the same cell
+
+**App:** Sheet
+
+1. User1 and User2 both type into A1 at the same time with different values.
+2. Save both.
+3. Inspect the losing client.
+
+**OK:** the winner is deterministic (server sequence/actor/op id); the loser sees
+"Another author saved this cell first — showing their value"; both clients show
+the winning value after reload; no silent local overwrite.
+
+### COL-SHEET-04 · Per-user undo and redo
+
+**App:** Sheet
+
+1. User1 sets A1=`ALPHA`; User2 sets B1=`BETA`.
+2. User1 presses Ctrl+Z, then Ctrl+Y.
+3. User2 presses Ctrl+Z.
+4. User2 overwrites A1; User1 then undoes the older A1 edit.
+
+**OK:** User1's undo reverts only A1 and leaves BETA intact; redo reapplies
+only the caller's step; User2's undo reverts only B1; an undo whose target was
+overwritten is refused with the "skipped/partial" message and does not erase the
+peer's value; both clients converge.
+
+### COL-SHEET-05 · Anchors follow structural shifts
+
+**App:** Sheet
+
+1. Create an undo step that targets C5.
+2. Insert a row above it and a column to its left.
+3. Delete the anchored row.
+
+**OK:** the undo anchor resolves to the shifted coordinates after the insert; the
+undo target follows the cell; deleting the anchored cell reports "that cell is no
+longer on the sheet — nothing was undone" rather than writing to another cell.
+(Cell comments use a fixed `sheetId:worksheet:cell` key; re-anchoring is not part
+of this scenario.)
+
+### COL-SHEET-06 · Offline replay
+
+**App:** Sheet
+
+1. Disconnect User2; User2 edits A1, B2 and a formula cell.
+2. User1 edits A1 and C3 while online.
+3. Reconnect User2.
+
+**OK:** User2's offline edits are replayed as one merged batch; the toast reports
+the number of merged edits; User1's newer A1 wins or the conflict is
+surfaced; both clients converge after reload; no offline intent is lost.
+
+### COL-SHEET-07 · Comments and sharing
+
+**App:** Sheet / Drive
+
+1. Select a cell; open comments; add, reply and resolve.
+2. Share the workbook with User2 as editor; open it from **Drive → Shared**.
+
+**OK:** the cell thread persists; resolve/reopen works; the shared workbook opens
+for User2 and remains editable; a non-owner trying to share is refused by the
+owner-only rule.
+
+## C3 — Slides collaboration — 6 scenarios
+
+**Evidence of implementation:** `slides/modules/03_canvas.js`, `04_events.js`,
+`05_presence.js`, `06_comments.js`, `07_presenter.js`, `slides-collab.js`,
+`slides/slides-shared.js`, `botserver/crates/botslides/src/{collab,presenter,shared_link}.rs`.
+
+### COL-SLIDES-01 · Presence and object selection
+
+**App:** Slides
+
+1. Both open the same deck and slide; select different objects; type in a text
+   box.
+2. User2 moves to slide 3.
+
+**OK:** the remote selection draws an outline and name tag on the object; a
+typing pill appears on the element; collaborator avatars are shown; moving
+slides clears the old outline and shows the peer's current slide.
+
+### COL-SLIDES-02 · Object edits synchronise
+
+**App:** Slides
+
+1. User1 moves an element; User2 edits its text; both change another slide's
+   background.
+2. Reload both clients.
+
+**OK:** both clients receive the element/slide updates; no element jumps to
+another slide or duplicates; after reload both decks match.
+
+### COL-SLIDES-03 · Per-user undo, redo and offline draft
+
+**App:** Slides
+
+1. User1 changes an element; User2 changes another; each presses undo/redo.
+2. Disconnect User2; edit; reconnect.
+
+**OK:** undo reverts only the caller's change; the other author's change stays;
+redo reapplies only the caller's step; the offline draft is stored per deck and
+published as a version snapshot on reconnect with the merged-count toast.
+
+### COL-SLIDES-04 · Comments, versions, activity, share and conflict
+
+**App:** Slides
+
+1. Add a comment to an element; reply; resolve.
+2. Save twice; open versions; restore.
+3. Open activity.
+4. Share with User2; create a viewer link; open the link.
+
+**OK:** the comment is keyed to the presentation (plus element context when
+opened from the element); versions list snapshots and restore writes the deck
+with a save notice; activity lists edits; the shared link opens
+`/suite/slides/shared.html?link=…` read-only; the conflict banner appears for
+concurrent ops.
+
+### COL-SLIDES-05 · Presenter mode
+
+**App:** Slides
+
+1. Start presenting; enable the laser; move the pointer.
+2. The audience asks a question; upvote it; the presenter answers.
+3. The audience navigates remotely; the presenter takes/releases control.
+
+**OK:** the laser dot is broadcast to the audience; the question shows its
+upvote count and can be answered; remote navigation changes the presented slide;
+take/assign/release updates the presenter badge on both sides.
+
+### COL-SLIDES-06 · Shared viewer and revoked link
+
+**App:** Slides
+
+1. Create a viewer link; open it in a private window.
+2. Revoke it; reopen it.
+
+**OK:** the viewer renders the deck read-only with no editing controls; the
+revoked link reports unavailable and the shared-link guard stops polling.
+
+## C4 — Canvas, Plan, Tasks and Notes — 4 scenarios
+
+**Evidence of implementation:** `canvas/modules/04_canvas_export_api.js`
+(`GBCollab` connect and full element-state sync, `/api/canvas/collaborators`),
+`plan/modules/03_editor_actions.js`, `tasks/tasks-collab.js`,
+`notes/modules/12_actions.js`.
+
+### COL-CANVAS-01 · Collaborators and live canvas state
+
+**App:** Canvas
+
+1. Save `GB-COLLAB-P2P-001` as a `.draw` canvas; open it in both clients.
+2. Add and move an element as User1; observe it as User2.
+3. Open the collaborator list; share the canvas.
+
+**OK:** User2 receives the updated element list and redraws; the collaborator
+list is populated from `/api/canvas/collaborators`; sharing requires a saved
+canvas and reports the collaborator count and link; an unsaved canvas is not
+presented as shareable.
+
+### COL-PLAN-01 · Concurrent task updates
+
+**App:** Plan
+
+1. Both open the same plan.
+2. User1 changes a task title; User2 changes the same task's status; User1
+   changes another task.
+
+**OK:** edits arrive as plan updates; no task is duplicated; after reload both
+clients show the same task fields.
+
+### COL-TASKS-01 · Task comments and sharing
+
+**App:** Tasks
+
+1. Select a task; open comments; add, reply and resolve.
+2. Share the task.
+
+**OK:** the thread is keyed to the task id and persists; the share dialog opens
+for the task resource; granting a role adds the person to the task grant list.
+
+### COL-NOTES-01 · Note sharing
+
+**App:** Notes
+
+1. Open a sticky note; **Share**; grant viewer.
+2. Open the note in the second profile.
+
+**OK:** the share dialog opens for the note; the second profile can view it
+read-only; owner-only actions remain hidden or refused.
+
+## C5 — Notifications — 2 scenarios
+
+**Evidence of implementation:** `botserver/src/main_module/routes/collab_routes/notifications.rs`,
+`share_notify.rs`, `botui/ui/suite/js/gb-notifications-sync.js` and
+`gb-notification-center.js`.
+
+### COL-NOTIF-01 · Share notification and deep link
+
+**App:** Desktop shell / Drive
+
+1. User1 shares a document with User2.
+2. In User2's client, open the bell; observe the new item; click it.
+3. Mark it read/unread; clear read items.
+
+**OK:** exactly one notification per grant (no duplicate); the badge increments;
+the item opens the exact document (deep link), not the desktop shell; read,
+unread and clear update the badge; the notification survives a reload because it
+is server-backed.
+
+### COL-NOTIF-02 · Mention and comment activity
+
+**App:** Docs / notifications
+
+1. User1 posts a comment mentioning User2.
+2. In User2's client, observe the mention notification/toast and open the comment.
+
+**OK:** the mention renders highlighted; it is discoverable from the mentions
+list in the comments panel; opening it lands on the comment thread; the same
+mention does not produce a duplicate toast after polling.
+
+## C6 — Desktop standalone — 4 scenarios
+
+**Evidence of implementation:** `botapp/` (Tauri app plus first-run wizard),
+`botserver/.product.desktop-local`, `settings/partials/09_network.html` and
+`settings/settings-network.js`.
+
+### COL-DESK-01 · First run
+
+1. Install the standalone build on a clean profile and launch it.
+2. Complete language, administrator and network-mode steps.
+3. Finish and open the desktop.
+
+**OK:** the wizard validates fields and persists the administrator; the desktop
+loads the product app list; `/api/product` matches the launcher; no download is
+attempted when the installers are cached; a restart keeps the identity.
+
+### COL-DESK-02 · Offline product surface
+
+1. With the network disconnected, launch the app and open Chat and Drive.
+2. Open Docs, edit and save.
+
+**OK:** the app opens offline; Chat and Drive render; the save reports local or
+offline state honestly; the desktop still enforces authentication (no anonymous
+workspace) and the signed-in local owner reaches the product surface; a later
+reconnect does not silently duplicate or overwrite the local draft.
+
+### COL-DESK-03 · Network mode
+
+1. **Settings → Network**: switch Offline → P2P; **Apply**.
+2. Restart and check the badge/mode.
+3. Switch back to Offline.
+
+**OK:** the mode persists across restart (`GB_NETWORK_MODE` in the stack `.env`
+plus the local preference); the badge reflects the saved mode; peer surfaces are
+disabled in Offline and available in P2P.
+
+### COL-DESK-04 · Standalone joins a browser session
+
+1. Open the same document in the standalone app and in a browser profile.
+2. Check presence, caret and typing; edit from each side.
+3. Save both.
+
+**OK:** both clients see each other and converge; the standalone participates as
+a normal server session; one user in one client does not appear as two
+participants.
+
+## C7 — Peer network (P2P) — 4 scenarios
+
+**Evidence of implementation:** `botserver/src/core/peer_network.rs`,
+`peer_network_types.rs`, `main_module/routes/peer_network.rs`,
+`botapp/src/desktop/wizard/handoff.rs`, `settings/settings-network.js`.
+
+**What this is:** node identity, an in-memory registration/heartbeat table,
+encrypted peer payloads, a signed home site and an enable/disable switch. **What
+it is not:** model sharing or distributed inference (see II.9).
+
+### COL-P2P-01 · Fail closed
+
+1. With `GB_PEER_NETWORK` unset or no `GB_PEER_TOKEN`, call
+   `GET /api/peer/status`, `POST /api/peer/register` and
+   `GET /api/peer/home-site`.
+
+**OK:** machine routes return unconfigured/503; no node identity is disclosed;
+enabling requires an administrator or the single local desktop owner.
+
+### COL-P2P-02 · Status, registration and heartbeat
+
+1. Enable the node with a token; read the status.
+2. Register a synthetic peer; heartbeat it; wait past the TTL.
+
+**OK:** status returns this node's stable id/name and the peer table; register
+adds the peer; heartbeat refreshes it; the peer expires after the TTL; the node
+id is stable across restarts.
+
+### COL-P2P-03 · Payloads and signed home site
+
+1. Enqueue a synthetic encrypted payload for the peer; list payloads for the
+   recipient.
+2. Fetch the signed home site.
+
+**OK:** the payload is listed only for its recipient; the home site is returned
+only while P2P is enabled and carries a signature; disabling P2P stops both
+surfaces.
+
+### COL-P2P-04 · Shared-link viability guard
+
+1. On localhost, open **Share → Create link**.
+2. Configure a reachable shared-links base URL (or a non-loopback host) and
+   retry.
+
+**OK:** on localhost the dialog shows the "Shared links are not reachable yet"
+warning with actions to open Shared Links/Network and does not mint a dead link;
+with a reachable base URL the link is created and opens the read-only viewer.
+This tests the existing guard only; it does not assert delivery through a relay.
+
+## C8 — Collaboration accessibility and responsive layout — 3 scenarios
+
+**Evidence of implementation:** `botui/ui/suite/js/collab-a11y.js`, the shared
+share/comments/versions dialogs, and the identity tokens in
+`botui/ui/suite/identity/tokens.css`.
+
+### COL-A11Y-01 · Keyboard and focus
+
+1. Open Share, Comments and Versions using only the keyboard.
+2. Tab through; press Escape.
+3. Trigger an error (invalid email).
+
+**OK:** focus enters the dialog; the Tab order is logical; Escape closes it and
+returns focus to the invoking button; the error is announced via
+`role=status`/`aria-live`; focus does not escape the dialog while open.
+
+### COL-A11Y-02 · Screen-reader announcements
+
+1. With a screen reader, join/leave the document, post and resolve a comment, and
+   cause a conflict.
+2. Type continuously in both clients.
+
+**OK:** join/leave, comment added/resolved and conflict are announced once
+through the polite live region; typing does not produce a stream of
+announcements; collaboration state is not conveyed by colour alone.
+
+### COL-A11Y-03 · Narrow viewports
+
+1. Open Docs, the Sheet comments panel and the Share dialog at 550 px and at
+   390 px.
+2. Open a remote caret/selection and the comments panel.
+
+**OK:** no horizontal overflow; the comments panel fits (max 92vw) and does not
+cover its close control; share fields and buttons remain reachable; name tags
+stay inside the viewport; touch targets are at least 44 px; the document/table
+still scrolls while the panel is open.
+
+## II.9 Out of scope — no implementation on dev2
+
+These items come from the audit brief but have **no implementation** in the
+codebase. They are not acceptance criteria and must not be filed as UAT
+failures; a product request belongs in a separate feature issue.
+
+| Audit item | Why it is out of scope |
+|---|---|
+| P2P LLM model sharing / distributed inference | `peer_network.rs` implements node identity, registration/heartbeat, encrypted payloads and a signed home site only. There is no model catalog, provider dispatch, queue or remote-inference path. |
+| Shared track-changes / redlines between users | Docs review **status** is server-owned (`collab_state/review.rs`), but redlines/changes are stored per browser (`DocsReview`, localStorage prefix `docs2425:`). |
+| Comment re-anchoring after text edits | Selection comments are keyed by `docs:range` plus `docId:start-end` (`docs/modules/08_comments.js`); Docs comments have no anchor re-resolution. |
+| Remote cursors on Canvas | Canvas connects `GBCollab` for full element-state sync and exposes `/api/canvas/collaborators`; it does not render remote carets or selections. |
+| Cross-app "follow collaborator" | Follow is implemented for Docs and Slides (`DocsPresence.follow`, `SlidesPresence.follow`); Sheet, Canvas and Plan have no follow surface. |
+| Per-user undo in Docs | The per-author undo engine (`js/collab-undo.js`, `botsheet/src/collaboration/undo.rs`) is consumed by Sheet and Slides; Docs uses its own history. |
+| Sheet structural conflict merge | `botsheet/src/collaboration/merge.rs` states that structural conflicts (row deletion, merged ranges) and text runs are outside the modelled slice; only cell values converge. |
+| Native mobile apps / OS integrations / ISO | The repo ships a Tauri desktop app and responsive layouts; there is no General Bots OS/ISO image or native iOS/Android app to acceptance-test. |
+| Multi-device handoff/continuity layer | There is server persistence and responsive web, but no handoff/continuity protocol to test. |
 
 ---
 
