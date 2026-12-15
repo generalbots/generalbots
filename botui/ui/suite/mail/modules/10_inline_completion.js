@@ -188,6 +188,10 @@
   window.GBMailInlineCompletion = { bind: bind, clear: clear, accept: accept, position: position };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
+  // The shipped forms are injected after load: mail-templates.js fills
+  // #mailTplSlot2 on the mail page, and the desktop fragment swaps in
+  // partials/04_compose_modal.html. Re-bind once the swap settles.
+  document.addEventListener("htmx:afterSettle", bind);
   document.addEventListener("click", function (event) {
     if (event.target && event.target.closest && event.target.closest("#compose-modal")) bind();
   });

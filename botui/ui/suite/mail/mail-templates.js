@@ -123,6 +123,7 @@
     '    <label class="option-checkbox"><input type="checkbox" name="track_opens" id="compose-track-opens" disabled /> <span data-i18n="mail-track-opens-optional">Track possible opens (optional)</span></label>',
     '    <label class="option-checkbox"><input type="checkbox" name="tracking_disclosure" id="compose-tracking-disclosure" disabled /> <span data-i18n="mail-tracking-disclosure">I understand an image load is only an estimate and may be blocked.</span></label>',
     '    <label class="option-checkbox"><input type="checkbox" name="notify_opens" id="compose-notify-opens" disabled /> <span data-i18n="mail-notify-opens">Notify me about a possible open</span></label>',
+    '    <label class="option-checkbox"><input type="checkbox" id="compose-inline-completion" /> <span data-i18n="mail-inline-completion">Suggest next words</span></label>',
     '  </div>',
     '  <div class="compose-actions">',
     '    <button type="submit" class="btn-primary" onclick="prepareSubmit()" data-i18n="mail-send">Send</button>',

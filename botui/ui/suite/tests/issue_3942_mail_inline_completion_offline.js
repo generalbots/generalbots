@@ -283,7 +283,6 @@ function makeWorld() {
     const context = vm.createContext(sandbox);
     vm.runInContext(read(MODULE), context, { filename: MODULE });
     assert(sandbox.GBMailInlineCompletion, "the module exposes GBMailInlineCompletion");
-
     return { doc, sandbox, modal, editor, checkbox, status, state };
 }
 function setCaret(world, offset) {
@@ -329,7 +328,6 @@ async function openSuggestion(world, text) {
     await settle();
     return findClass(world.modal, "gb-mail-inline-ghost");
 }
-
 async function renderAndAccept() {
     const world = makeWorld();
     const ghost = await openSuggestion(world);
@@ -348,7 +346,6 @@ async function renderAndAccept() {
     const button = findClass(world.modal, "gb-mail-inline-insert");
     assert(button, "the touch/keyboard Insert suggestion action renders in the composer");
     assert.strictEqual(button.parentNode, world.modal, "the action also lives in the top layer");
-
     const expected = "Conforme combinamos, envio o resumo da reunião.";
     const tab = keyEvent("Tab");
     fire(world.doc, world.editor, tab);
@@ -357,14 +354,12 @@ async function renderAndAccept() {
     assert.strictEqual(countOccurrences(world.editor.textContent, "resumo da reunião"), 1,
         "the accepted text appears once");
     assert.strictEqual(findClass(world.modal, "gb-mail-inline-ghost"), null, "accept removes the ghost");
-
     const again = keyEvent("Tab");
     fire(world.doc, world.editor, again);
     assert.strictEqual(world.editor.textContent, expected, "a second Tab before the next response inserts nothing");
     assert.strictEqual(again.defaultPrevented, false, "Tab navigates normally once the suggestion is gone");
     console.log("[PASS] render in the compose top layer, one Tab accept, one insertion");
 }
-
 async function escapeDismiss() {
     const world = makeWorld();
     const ghost = await openSuggestion(world, "Hello");
@@ -376,7 +371,6 @@ async function escapeDismiss() {
     assert.strictEqual(world.editor.textContent, "Hello", "Escape leaves the draft untouched");
     console.log("[PASS] Escape dismisses without inserting");
 }
-
 async function staleCaret() {
     const world = makeWorld();
     const ghost = await openSuggestion(world);
@@ -392,7 +386,6 @@ async function staleCaret() {
     assert.strictEqual(tab.defaultPrevented, false, "Tab keeps navigating when no completion applies");
     console.log("[PASS] a moved caret refuses the stale suggestion");
 }
-
 async function staleSelectionChange() {
     const world = makeWorld();
     const ghost = await openSuggestion(world);
@@ -403,7 +396,6 @@ async function staleSelectionChange() {
         "moving the caret inside the editor dismisses the ghost");
     console.log("[PASS] selectionchange clears a caret-bound ghost");
 }
-
 async function staleText() {
     const world = makeWorld();
     const ghost = await openSuggestion(world);
@@ -418,8 +410,24 @@ async function staleText() {
     assert.strictEqual(tab.defaultPrevented, false, "Tab keeps navigating after a draft change");
     console.log("[PASS] changed text refuses the stale suggestion");
 }
-
+function assertShippedWiring() {
+    const page = read("botui/ui/suite/mail/mail.html");
+    const templates = read("botui/ui/suite/mail/mail-templates.js");
+    const modal = read("botui/ui/suite/mail/partials/04_compose_modal.html");
+    const desktop = read("botui/ui/suite/partials/mail.html");
+    const tag = /10_inline_completion\.js\?v=(\d+)/.exec(page);
+    assert(tag && /mail-templates\.js\?v=\d+/.test(page),
+        "mail.html loads the compose form builder and the module");
+    assert(desktop.includes("10_inline_completion.js?v=" + tag[1]),
+        "the desktop fragment loads the same module version");
+    assert(/id="compose-inline-completion"/.test(templates) &&
+        /getElementById\("compose-inline-completion"\)/.test(read(MODULE)),
+        "the shipped compose form mounts the id the module reads");
+    assert(/id="compose-inline-completion"/.test(modal),
+        "the compose partial mounts the opt-in toggle");
+}
 async function main() {
+    assertShippedWiring();
     const css = read(CSS);
     const ghostRule = /\.gb-mail-inline-ghost\s*\{([^}]*)\}/.exec(css);
     assert(ghostRule, "the shipped CSS styles the ghost");
@@ -428,16 +436,13 @@ async function main() {
     const tokens = read(TOKENS);
     assert.strictEqual((tokens.match(/--id-muted:/g) || []).length, 2,
         "--id-muted is defined for both light and dark themes");
-
     await renderAndAccept();
     await escapeDismiss();
     await staleCaret();
     await staleSelectionChange();
     await staleText();
-
     console.log("issue #3942 offline: PASS (ghost render, Tab once, Escape, stale gate)");
 }
-
 main().catch((error) => {
     console.error(error && error.stack ? error.stack : error);
     process.exitCode = 1;
