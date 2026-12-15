@@ -14,6 +14,9 @@ Weather shows current conditions for a city you search for, or for your own loca
 | **Search by city** | Type a city name to see its conditions |
 | **Current conditions** | Temperature and conditions for the selected place |
 | **My location** | Use the browser's location instead of typing a city |
+| **Hourly forecast** | Expand a day to compare temperature, precipitation chance and wind in the forecast location's time zone |
+
+Select an hour and choose **Copy** to get a summary with the place, date, local interval, units and forecast retrieval time. If clipboard access is unavailable, Weather offers selectable text.
 
 ## Why it is in a business suite
 
@@ -35,6 +38,10 @@ Open-Meteo, returning the payload to the browser. Proxying keeps the app
 working on dual-stack networks where the browser picks an unreachable IPv6
 geocoding host, and avoids any CORS dependency in the UI. If the proxy is
 unavailable, the app falls back to calling Open-Meteo directly.
+
+Hourly readings load when you expand a forecast day. The weekly forecast stays
+visible if hourly readings are unavailable, and cached readings show when they
+were fetched.
 
 ## Limits
 

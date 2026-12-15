@@ -1,0 +1,10 @@
+weather-hourly-choose = Выберите часовой интервал
+weather-hourly-unavailable = Почасовой прогноз на этот день недоступен.
+weather-hourly-updated = Прогноз получен { $time }
+weather-hourly-unknown = Неизвестно
+weather-hourly-temperature = Температура { $value }
+weather-hourly-rain = Вероятность осадков { $value }
+weather-hourly-wind = Ветер { $value }
+weather-hourly-summary = Сводка прогноза
+weather-hourly-copied = Сводка прогноза скопирована.
+weather-hourly-copy-manual = Скопируйте выбранную сводку прогноза вручную.

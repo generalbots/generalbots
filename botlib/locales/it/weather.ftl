@@ -1,0 +1,10 @@
+weather-hourly-choose = Scegli una fascia di un’ora
+weather-hourly-unavailable = Previsioni orarie non disponibili per questo giorno.
+weather-hourly-updated = Previsioni recuperate il { $time }
+weather-hourly-unknown = Sconosciuto
+weather-hourly-temperature = Temperatura { $value }
+weather-hourly-rain = Probabilità di precipitazioni { $value }
+weather-hourly-wind = Vento { $value }
+weather-hourly-summary = Riepilogo delle previsioni
+weather-hourly-copied = Riepilogo delle previsioni copiato.
+weather-hourly-copy-manual = Copia manualmente il riepilogo delle previsioni selezionato.

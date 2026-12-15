@@ -65,6 +65,7 @@
       humidity: safeNum(data.humidity),
       wind: safeNum(data.wind),
       updated: safeNum(data.updated),
+      hourlySource: data.hourlySource || null,
       daily: daily,
     };
   }
@@ -219,10 +220,12 @@
     return "🌡";
   }
 
-  function mapForecast(wx, cityLabel) {
+  function mapForecast(wx, cityLabel, coordinates) {
     if (!wx || !wx.current) throw new Error("no data");
+    const location = coordinates || wx.forecast_location || { lat: wx.latitude, lon: wx.longitude };
     return normalize({
       city: cityLabel,
+      hourlySource: { lat: location.lat, lon: location.lon, timeZone: wx.timezone },
       temp: wx.current.temperature_2m,
       desc: t("weather-conditions-fallback", "Current conditions"),
       emoji: emojiFor(wx.current.weather_code),
@@ -249,7 +252,7 @@
       "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=" + FORECAST_DAYS;
     return fetch(wxUrl)
       .then(function (r) { return r.json(); })
-      .then(function (wx) { return mapForecast(wx, cityLabel); });
+      .then(function (wx) { return mapForecast(wx, cityLabel, { lat: lat, lon: lon }); });
   }
 
   function fetchForecastProxy(params) {
@@ -266,7 +269,7 @@
         const label = byCoords
           ? t("weather-current-location", "Current location")
           : (wx.city || params.city || t("weather-current-location", "Current location"));
-        return mapForecast(wx, label);
+        return mapForecast(wx, label, byCoords ? params : null);
       });
   }
 
@@ -437,7 +440,7 @@
     } catch (e) {
       debugLog("could not store the unit preference", e);
     }
-    if (lastData) GBWeatherRender.render(lastData);
+    GBWeatherRender.refreshUnits();
   }
 
   function escapeHtml(s) {

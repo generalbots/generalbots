@@ -22,6 +22,7 @@ pub struct WeatherQuery {
     pub city: Option<String>,
     pub lat: Option<f64>,
     pub lon: Option<f64>,
+    pub hourly: Option<bool>,
 }
 
 fn unavailable(message: &str) -> (StatusCode, Json<Value>) {
@@ -74,11 +75,16 @@ async fn forecast(
     client: &reqwest::Client,
     latitude: f64,
     longitude: f64,
+    hourly: bool,
 ) -> Result<Value, (StatusCode, Json<Value>)> {
+    let fields = if hourly {
+        // Fetch UTC instants with padding for the first and last local dates.
+        "&hourly=temperature_2m,precipitation_probability,wind_speed_10m&timezone=GMT&timeformat=unixtime&past_days=1&forecast_days=8"
+    } else {
+        "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7"
+    };
     let url = format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}\
-         &current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m\
-         &daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7"
+        "https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}{fields}"
     );
     let response = client
         .get(&url)
@@ -110,6 +116,13 @@ pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
         {
             (latitude, longitude, "My location".to_string())
         }
+        _ if query.hourly == Some(true) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "coordinates_required" })),
+            )
+                .into_response();
+        }
         _ => {
             let city = query.city.map(|value| value.trim().to_string()).map_or_else(Default::default, |v| v);
             if city.is_empty() || city.len() > 120 {
@@ -126,10 +139,14 @@ pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
         }
     };
 
-    match forecast(&client, latitude, longitude).await {
+    let hourly = query.hourly.unwrap_or(false);
+    match forecast(&client, latitude, longitude, hourly).await {
         Ok(mut payload) => {
             if let Some(object) = payload.as_object_mut() {
-                object.insert("city".to_string(), Value::String(label));
+                if !hourly {
+                    object.insert("city".to_string(), Value::String(label));
+                    object.insert("forecast_location".to_string(), json!({ "lat": latitude, "lon": longitude }));
+                }
             }
             (StatusCode::OK, Json(payload)).into_response()
         }

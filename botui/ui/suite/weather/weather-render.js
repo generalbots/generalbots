@@ -67,7 +67,7 @@
     return out;
   }
 
-  function weekRows(daily) {
+  function weekRows(daily, openDays) {
     var days = daily || [];
     if (!days.length) {
       return '<div class="weather-empty">' + escapeHtml(text("weather-week-empty", "No week forecast available.")) + "</div>";
@@ -79,14 +79,19 @@
           var label = d.day || text("weather-day-fallback", "Day {day}", { day: i + 1 });
           var accessibleDay = d.accessibleDay || label;
           var dateAttr = d.date ? ' datetime="' + escapeHtml(d.date) + '"' : "";
-          return (
-            '<div class="weather-week-row">' +
+          var disclosure = d.date && window.GBWeatherHourly;
+          var row = (
+            (disclosure ? '<summary class="weather-week-row">' : '<div class="weather-week-row">') +
             '<time class="ww-day"' + dateAttr + ' aria-label="' + escapeHtml(accessibleDay) + '">' + escapeHtml(label) + "</time>" +
             '<span class="ww-icon" aria-hidden="true">' + conditionIcon(d.emoji, 16) + "</span>" +
             '<span class="ww-min">' + temp(d.min) + "</span>" +
             '<span class="ww-max">' + temp(d.max) + "</span>" +
-            "</div>"
+            (disclosure ? '<span class="weather-day-chevron" aria-hidden="true"></span></summary>' : "</div>")
           );
+          return disclosure
+            ? '<details class="weather-day" data-day-index="' + i + '"' +
+              (openDays.has(i) ? " open" : "") + ">" + row + '<div class="weather-hourly"></div></details>'
+            : row;
         })
         .join("") +
       "</div>"
@@ -183,13 +188,38 @@
     return [hit.name, region, country].filter(Boolean).join(", ");
   }
 
+  var renderedData = new WeakMap();
+
   function render(d) {
     var current = document.getElementById("weatherCurrent");
     var forecast = document.getElementById("weatherForecast");
     if (!current) return;
     current.innerHTML = currentBlock(d);
-    if (forecast) forecast.innerHTML = weekRows(d.daily);
+    if (forecast) {
+      var openDays = new Set();
+      if (renderedData.get(current) === d && window.GBWeatherHourly) {
+        forecast.querySelectorAll(".weather-day[open]").forEach(function (day) {
+          openDays.add(Number(day.dataset.dayIndex));
+        });
+      }
+      forecast.innerHTML = weekRows(d.daily, openDays);
+      if (window.GBWeatherHourly) {
+        forecast.querySelectorAll(".weather-day").forEach(function (day) {
+          window.GBWeatherHourly.bind(day, d, d.daily[Number(day.dataset.dayIndex)]);
+        });
+      }
+    }
+    renderedData.set(current, d);
     renderMeta(d);
+  }
+
+  function refreshUnits() {
+    var current = document.getElementById("weatherCurrent");
+    var data = current && renderedData.get(current);
+    if (!data) return;
+    var staleNotice = current.querySelector(".weather-stale");
+    render(data);
+    if (staleNotice) current.appendChild(staleNotice);
   }
 
   function clearStatus() {
@@ -232,6 +262,7 @@
     var current = document.getElementById("weatherCurrent");
     var forecast = document.getElementById("weatherForecast");
     if (!current) return;
+    renderedData.delete(current);
     current.innerHTML = "";
     var box = document.createElement("div");
     box.className = "weather-empty weather-offline";
@@ -254,6 +285,7 @@
 
   window.GBWeatherRender = {
     render: render,
+    refreshUnits: refreshUnits,
     renderStale: renderStale,
     renderOffline: renderOffline,
     renderMatches: renderMatches,
