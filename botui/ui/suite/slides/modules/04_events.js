@@ -38,10 +38,100 @@ document.addEventListener("htmx:afterSwap", function (event) {
   position.value = String(current + 1);
 });
 
+// #3840 — "Criar com IA" used to submit the seed prompt baked into hx-vals
+// instead of the text the user typed. The fragment now keeps only the deck
+// identity in hx-vals; read the live control again here so a cached fragment
+// cannot resurrect the seed, trim it once, refuse an empty instruction and
+// stamp each request so a late reply cannot overwrite a newer generation.
+var slidesAiRequestSeq = 0;
+
+function slidesAiResultNode() {
+  var host = document.getElementById("slides-modal-container");
+  return host && host.querySelector ? host.querySelector("#ai-result") : null;
+}
+
+function slidesAiSay(message) {
+  var target = slidesAiResultNode();
+  if (target) target.textContent = message;
+}
+
+function slidesAiPromptField(form) {
+  return form && form.querySelector
+    ? form.querySelector('textarea[name="prompt"], input[name="prompt"]')
+    : null;
+}
+
+function slidesAiRefuseEmpty(field) {
+  if (field && field.focus) field.focus();
+  slidesAiSay(window.gbT ? window.gbT(
+    "slides-ai-prompt-required",
+    "Descreva a apresentação antes de continuar."
+  ) : "Descreva a apresentação antes de continuar.");
+}
+
+// `required` stops the browser's submit event for an empty control, so the
+// configRequest handler alone could not explain why nothing happened. Catch
+// the button too; whitespace-only text still reaches this path.
+document.addEventListener("click", function (event) {
+  var button = event.target && event.target.closest
+    ? event.target.closest('button[type="submit"]')
+    : null;
+  if (!button) return;
+  var form = button.closest ? button.closest("form") : null;
+  if (!form || form.getAttribute("hx-post") !== "/api/slides/ai") return;
+  var field = slidesAiPromptField(form);
+  if (!field || String(field.value || "").trim()) return;
+  if (event.preventDefault) event.preventDefault();
+  slidesAiRefuseEmpty(field);
+});
+
+document.addEventListener("htmx:configRequest", function (event) {
+  var detail = event.detail || {};
+  var path = detail.path || (detail.pathInfo && detail.pathInfo.requestPath) || "";
+  if (path !== "/api/slides/ai") return;
+  var form = detail.elt || event.target;
+  var field = slidesAiPromptField(form);
+  var parameters = detail.parameters || (detail.parameters = {});
+  var prompt = field && typeof field.value === "string" ? field.value.trim() : "";
+  if (!prompt) {
+    if (event.preventDefault) event.preventDefault();
+    delete parameters.prompt;
+    delete parameters.command;
+    slidesAiRefuseEmpty(field);
+    return;
+  }
+  // The textarea is the sole instruction: overwrite the value htmx merged
+  // from hx-vals and send the edited text exactly once.
+  parameters.prompt = prompt;
+  delete parameters.command;
+  var target = slidesAiResultNode();
+  var token = (slidesAiRequestSeq += 1);
+  if (target) target.__gbSlidesAiToken = token;
+  detail.__gbSlidesAiToken = token;
+  detail.__gbSlidesAiResult = target;
+  slidesAiSay(window.gbT ? window.gbT("slides-ai-generating", "Gerando slides…") : "Gerando slides…");
+});
+
 document.addEventListener("htmx:afterRequest", function (event) {
   var detail = event.detail || {};
-  var path = (detail.pathInfo && detail.pathInfo.requestPath) || "";
-  if (path !== "/api/slides/ai" || !detail.successful) return;
+  var path = (detail.pathInfo && detail.pathInfo.requestPath) || detail.path || "";
+  if (path !== "/api/slides/ai") return;
+  var requestConfig = detail.requestConfig || detail;
+  var token = requestConfig.__gbSlidesAiToken;
+  var pending = requestConfig.__gbSlidesAiResult;
+  var target = slidesAiResultNode();
+  if (!target) return;
+  // A newer submit replaced the generation, or the dialog was closed and
+  // reopened. Either way this reply belongs to a surface that no longer owns
+  // the panel, so discard it instead of showing an obsolete prompt's output.
+  if (token !== undefined && (!pending || pending !== target || target.__gbSlidesAiToken !== token)) return;
+  if (!detail.successful || !detail.xhr) {
+    target.textContent = window.gbT ? window.gbT(
+      "slides-ai-failed",
+      "Não foi possível gerar os slides. Tente novamente."
+    ) : "Não foi possível gerar os slides. Tente novamente.";
+    return;
+  }
   var text = "";
   try {
     var data = JSON.parse(detail.xhr.responseText);
@@ -49,9 +139,18 @@ document.addEventListener("htmx:afterRequest", function (event) {
   } catch (error) {
     text = detail.xhr.responseText;
   }
-  var host = document.getElementById("slides-modal-container");
-  var target = host ? host.querySelector("#ai-result") : null;
-  if (target) target.textContent = text;
+  // #3845 — keep a typed notes proposal inert and let the review surface show
+  // its preview, Apply and Undo controls. Plain answers keep the old path.
+  if (window.GBSlidesAiResult) {
+    var canvas = document.getElementById("slide-canvas");
+    var index = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
+    window.GBSlidesAiResult.render(target, data || { response: text }, {
+      deckId: getSlidesPresentationId(),
+      slideIndex: isFinite(index) && index >= 0 ? index : null
+    });
+  } else {
+    target.textContent = text;
+  }
 });
 
 function releaseSlidesPresenter() {
