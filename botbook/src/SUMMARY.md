@@ -645,6 +645,7 @@
    - [Production Penetration Test — Results (2026-11-06)](./09-security/production-pentest-results.md)
    - [Compliance Requirements](./09-security/compliance-requirements.md)
    - [Office Accessibility Conformance Baseline (VPAT-style)](./09-security/office-a11y-conformance.md)
+   - [Office Active Content and External References](./09-security/office-active-content.md)
    - [RBAC Overview](./09-security/rbac-overview.md)
    - [RBAC Configuration Guide](./09-security/rbac-configuration.md)
    - [Organization Multi-Tenancy](./09-security/organizations.md)

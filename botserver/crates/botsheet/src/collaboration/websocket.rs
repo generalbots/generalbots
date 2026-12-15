@@ -1,6 +1,6 @@
 use super::{
     ensure_sweep_started, get_collab_channels, get_presence, get_random_color, get_selections,
-    get_typing, UserPresence,
+    get_typing, scrub_presence, sheet_audience, PresenceAudience, UserPresence,
 };
 use crate::state::SheetState;
 use crate::types::CollabMessage;
@@ -71,6 +71,27 @@ pub async fn handle_sheet_connection(
     let (user_id, user_name) = identity;
     let user_id_for_send = user_id.clone();
     let user_color = get_random_color();
+    let audience = sheet_audience(&sheet_id);
+    let (public_id, public_name, public_color) = if audience.presence == PresenceAudience::Full {
+        (user_id.clone(), user_name.clone(), user_color.clone())
+    } else {
+        let safe = scrub_presence(
+            audience,
+            &[UserPresence {
+                user_id: user_id.clone(),
+                user_name: user_name.clone(),
+                user_color: user_color.clone(),
+                current_cell: None,
+                current_worksheet: None,
+                last_active: Utc::now(),
+                status: "active".to_string(),
+            }],
+        );
+        match safe.into_iter().next() {
+            Some(member) => (member.user_id, member.user_name, member.user_color),
+            None => (user_id.clone(), user_name.clone(), user_color.clone()),
+        }
+    };
 
     {
         let mut presence = get_presence().write().await;
@@ -92,9 +113,9 @@ pub async fn handle_sheet_connection(
     let join_msg = CollabMessage {
         msg_type: "join".to_string(),
         sheet_id: sheet_id.clone(),
-        user_id: user_id.clone(),
-        user_name: user_name.clone(),
-        user_color: user_color.clone(),
+        user_id: public_id.clone(),
+        user_name: public_name.clone(),
+        user_color: public_color.clone(),
         row: None,
         col: None,
         value: None,
@@ -116,25 +137,27 @@ pub async fn handle_sheet_connection(
     {
         let presence = get_presence().read().await;
         if let Some(users) = presence.get(&sheet_id) {
-            for member in users.iter().filter(|member| member.user_id != user_id) {
-                let snapshot = CollabMessage {
-                    msg_type: "join".to_string(),
-                    sheet_id: sheet_id.clone(),
-                    user_id: member.user_id.clone(),
-                    user_name: member.user_name.clone(),
-                    user_color: member.user_color.clone(),
-                    row: None,
-                    col: None,
-                    value: None,
-                    content: None,
-                    worksheet_index: None,
-                    seq: None,
-                    target_user_id: None,
-                    timestamp: Utc::now(),
-                };
-                if let Ok(text) = serde_json::to_string(&snapshot) {
-                    if sender.send(Message::Text(text)).await.is_err() {
-                        break;
+            for raw in users.iter().filter(|member| member.user_id != user_id) {
+                for member in scrub_presence(audience, std::slice::from_ref(raw)) {
+                    let snapshot = CollabMessage {
+                        msg_type: "join".to_string(),
+                        sheet_id: sheet_id.clone(),
+                        user_id: member.user_id,
+                        user_name: member.user_name,
+                        user_color: member.user_color,
+                        row: None,
+                        col: None,
+                        value: None,
+                        content: None,
+                        worksheet_index: None,
+                        seq: None,
+                        target_user_id: None,
+                        timestamp: Utc::now(),
+                    };
+                    if let Ok(text) = serde_json::to_string(&snapshot) {
+                        if sender.send(Message::Text(text)).await.is_err() {
+                            break;
+                        }
                     }
                 }
             }
@@ -226,6 +249,7 @@ pub async fn handle_sheet_connection(
         }
     });
 
+    let public_id_for_send = public_id.clone();
     let send_task = tokio::spawn(async move {
         loop {
             tokio::select! {
@@ -239,7 +263,7 @@ pub async fn handle_sheet_connection(
                 }
                 msg = broadcast_rx.recv() => {
                     let Ok(msg) = msg else { break };
-                    if msg.user_id == user_id_for_send {
+                    if msg.user_id == user_id_for_send || msg.user_id == public_id_for_send {
                         continue;
                     }
                     if let Ok(json) = serde_json::to_string(&msg) {
@@ -258,9 +282,9 @@ pub async fn handle_sheet_connection(
     let leave_msg = CollabMessage {
         msg_type: "leave".to_string(),
         sheet_id: sheet_id.clone(),
-        user_id: user_id.clone(),
-        user_name,
-        user_color,
+        user_id: public_id,
+        user_name: public_name,
+        user_color: public_color,
         row: None,
         col: None,
         value: None,

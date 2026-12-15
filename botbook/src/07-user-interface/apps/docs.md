@@ -101,6 +101,18 @@ editor window earlier in the desktop DOM.
 | Citations & References | Source management inside the document |
 | AI Assistant | Ask for edits and improvements in natural language. When the deployment has no LLM configured the panel says the document was not changed and points at the matching control — it never returns a fake rewrite, translation or summary. Summarize falls back to an honest excerpt of the selection. |
 
+Before selected text is sent, the assistant shows the endpoint the server will
+really call: host, provider, the configured region when one is recorded, the
+document classification and the size of the passage. The send waits for an
+explicit consent; editing the passage clears that consent. A destination that
+is disallowed for the classification, or that cannot be confirmed, leaves the
+text in the editor. The destination comes from the same `ModelSettings` read as
+the AI request (`botserver/crates/botdocs/src/handlers_api/ai.rs`), the form
+carries it (`botserver/crates/botdocs/src/ui_fragments/toolbar.rs`), and the
+policy and notice live in
+`botui/ui/suite/docs/modules/04d_ai_destination_policy.js` and
+`04d_ai_destination_notice.js`.
+
 Localisation ships with `en` and `pt-BR`.
 
 ## Translation workspace

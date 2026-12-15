@@ -144,6 +144,16 @@ pub fn llm_provider() -> String {
     ModelSettings::load().provider
 }
 
+/// Optional deployment region recorded next to the model (`gbo/llm.region`).
+/// Empty when the provider has no regional selection. The Docs AI consent
+/// notice reports it when present (#3720).
+pub fn llm_region() -> String {
+    read_vault_value_cached(LLM_VAULT_PATH, "region")
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_default()
+}
+
 /// Embedding key used by the knowledge-base pipeline (`gbo/llm.embedding_key`).
 pub fn embedding_key() -> String {
     ModelSettings::load().embedding_key

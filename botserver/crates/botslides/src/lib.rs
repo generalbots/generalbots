@@ -42,6 +42,10 @@ mod create_tests;
 mod insert_slide_tests;
 
 #[cfg(test)]
+#[path = "legacy_insert_tests.rs"]
+mod legacy_insert_tests;
+
+#[cfg(test)]
 #[path = "route_contract_tests.rs"]
 mod route_contract_tests;
 

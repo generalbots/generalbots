@@ -17,6 +17,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::Json;
 
 use super::html_escape;
+use botsecurity_core::artifact_classification::Classification;
 use crate::auth::{SlidesUnauthorized, SlidesUser};
 use crate::storage::{DriveOps, PRESENTATION_NOT_FOUND};
 use crate::types::Presentation;
@@ -135,6 +136,12 @@ pub(crate) fn blank_presentation(owner_id: &str, id: &str) -> Presentation {
         updated_at: chrono::Utc::now(),
         source_bucket: None,
         source_path: None,
+        classification: Some(serde_json::json!({
+            "level": "internal",
+            "label": "Internal",
+            "exportAuthorized": true,
+            "shareable": false
+        })),
     }
 }
 
@@ -213,7 +220,7 @@ fn thumbnail_html(pres: &Presentation, index: usize, total: usize) -> String {
         slide.id.clone()
     };
     format!(
-        r#"<div class="sl-thumb" data-index="{index}" data-slide="{index}" data-thumb-key="{key}" data-thumb-total="{total}" style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px;cursor:pointer;">
+        r#"<div class="sl-thumb" data-index="{index}" data-slide="{index}" data-thumb-key="{key}" data-thumb-total="{total}"{classification} style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px;cursor:pointer;">
 <div style="position:absolute;top:4px;right:4px;display:flex;gap:2px;z-index:2;">
 <button type="button" title="Duplicate slide" onclick="event.stopPropagation()" hx-post="/api/slides/slide/duplicate" hx-vals='{{"presentation_id":"{id}","slide_index":{index}}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) refreshSlideView()" style="background:#1e3a8a;color:#bfdbfe;border:1px solid #1d4ed8;border-radius:3px;cursor:pointer;font-size:11px;line-height:1;padding:2px 4px;">⧉</button>
 {delete}
@@ -227,7 +234,25 @@ fn thumbnail_html(pres: &Presentation, index: usize, total: usize) -> String {
         preview = super::sidebars::render_slide(slide),
         id = html_escape(&pres.id),
         key = html_escape(&key),
+        classification = classification_attrs(pres),
         delete = delete_button
+    )
+}
+
+/// #3718 — the rail carries the source label so the client can render the same
+/// banner as a preview/export. An unclassified deck gets no attribute; the
+/// server never substitutes an implicit Internal label.
+fn classification_attrs(pres: &Presentation) -> String {
+    let Some(value) = pres.classification.as_ref() else {
+        return String::new();
+    };
+    let Ok(classification) = Classification::from_metadata(value) else {
+        return " data-classification=\"unknown\"".to_string();
+    };
+    format!(
+        " data-classification=\"{}\" data-classification-label=\"{}\"",
+        classification.level.as_str(),
+        html_escape(classification.visible_label())
     )
 }
 

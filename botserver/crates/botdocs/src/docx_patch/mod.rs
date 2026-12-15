@@ -232,6 +232,14 @@ pub(crate) fn patch_document_xml(
             report.preserved += 1;
             continue;
         }
+        // A manual line break (`w:br`) or a tab has no `w:t` text, so the raw run
+        // text cannot match the editor model, which holds them as whitespace.
+        // The visible text is the same key without them: an untouched paragraph
+        // keeps its bytes instead of being re-emitted (#3811).
+        if normalise(&visible_texts[slot]) == normalise(new_text) {
+            report.preserved += 1;
+            continue;
+        }
         match paragraph_splices(xml, &spans, *index, new_text) {
             Some(found) => {
                 splices.extend(found);

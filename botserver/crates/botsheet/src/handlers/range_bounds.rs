@@ -63,6 +63,21 @@ fn cached_used_bounds(
     worksheet_index: usize,
     data: &HashMap<String, CellData>,
 ) -> UsedBounds {
+    cached_used_bounds_with(session_id, revision, worksheet_index, data, scan_used_bounds)
+}
+
+/// Cache lookup with an injectable scanner, so tests can count how many times
+/// a viewport request actually walks the worksheet.
+fn cached_used_bounds_with<F>(
+    session_id: usize,
+    revision: u64,
+    worksheet_index: usize,
+    data: &HashMap<String, CellData>,
+    scan: F,
+) -> UsedBounds
+where
+    F: FnOnce(&HashMap<String, CellData>) -> UsedBounds,
+{
     let key = (session_id, worksheet_index);
     let cells = data.len();
     {
@@ -74,7 +89,7 @@ fn cached_used_bounds(
         }
     }
 
-    let bounds = scan_used_bounds(data);
+    let bounds = scan(data);
 
     let mut cache = lock_cache();
     if cache.len() >= MAX_ENTRIES && !cache.contains_key(&key) {
@@ -88,8 +103,16 @@ fn cached_used_bounds(
 /// so a cell at `0,100` still reports `total_rows = 0` and
 /// `total_cols = 100`, exactly what the two former scans produced.
 fn scan_used_bounds(data: &HashMap<String, CellData>) -> UsedBounds {
-    let mut bounds = UsedBounds::default();
-    for key in data.keys() {
+    scan_bounds_from(data.keys())
+}
+
+/// Single fold over a key stream; split out so a test can hand it a counting
+/// iterator and prove every worksheet key is pulled exactly once.
+fn scan_bounds_from<'a, I>(keys: I) -> UsedBounds
+where
+    I: Iterator<Item = &'a String>,
+{
+    keys.fold(UsedBounds::default(), |mut bounds, key| {
         let mut parts = key.split(',');
         if let Some(row) = parts.next().and_then(|row| row.parse::<u32>().ok()) {
             bounds.total_rows = bounds.total_rows.max(row);
@@ -97,8 +120,8 @@ fn scan_used_bounds(data: &HashMap<String, CellData>) -> UsedBounds {
         if let Some(col) = parts.next().and_then(|col| col.parse::<u32>().ok()) {
             bounds.total_cols = bounds.total_cols.max(col);
         }
-    }
-    bounds
+        bounds
+    })
 }
 
 #[cfg(test)]
@@ -114,6 +137,59 @@ mod tests {
             data,
             ..Default::default()
         }
+    }
+
+    /// Iterator spy: counts how many keys the scan actually pulls.
+    struct SpyKeys<'a> {
+        inner: std::collections::hash_map::Keys<'a, String, CellData>,
+        visits: &'a std::cell::Cell<usize>,
+    }
+
+    impl<'a> Iterator for SpyKeys<'a> {
+        type Item = &'a String;
+
+        fn next(&mut self) -> Option<Self::Item> {
+            match self.inner.next() {
+                Some(key) => {
+                    self.visits.set(self.visits.get() + 1);
+                    Some(key)
+                }
+                None => None,
+            }
+        }
+    }
+
+    fn counting_scan(
+        scans: &std::cell::Cell<usize>,
+    ) -> impl Fn(&HashMap<String, CellData>) -> UsedBounds + '_ {
+        move |data| {
+            scans.set(scans.get() + 1);
+            scan_used_bounds(data)
+        }
+    }
+
+    #[test]
+    fn scan_pulls_each_worksheet_key_exactly_once() {
+        let sheet = worksheet(&["0,0", "4,2", "9,1", "2,9"]);
+        let visits = std::cell::Cell::new(0);
+
+        let bounds = scan_bounds_from(SpyKeys {
+            inner: sheet.data.keys(),
+            visits: &visits,
+        });
+
+        assert_eq!(
+            bounds,
+            UsedBounds {
+                total_rows: 9,
+                total_cols: 9,
+            }
+        );
+        assert_eq!(
+            visits.get(),
+            sheet.data.len(),
+            "dimension calculation must pull each key once, not once per axis"
+        );
     }
 
     #[test]
@@ -196,6 +272,23 @@ mod tests {
         assert_eq!(cached_used_bounds(9_002, 1, 0, &sheet.data).total_cols, 0);
         sheet.data.insert("0,20".to_string(), CellData::default());
         assert_eq!(cached_used_bounds(9_002, 1, 0, &sheet.data).total_cols, 20);
+    }
+
+    #[test]
+    fn cached_lookup_walks_the_worksheet_once_then_serves_from_cache() {
+        let sheet = worksheet(&["3,3", "8,1"]);
+        let scans = std::cell::Cell::new(0);
+
+        let first = cached_used_bounds_with(9_005, 1, 0, &sheet.data, counting_scan(&scans));
+        assert_eq!(scans.get(), 1, "a cold viewport pays one dimension scan");
+
+        let second = cached_used_bounds_with(9_005, 1, 0, &sheet.data, counting_scan(&scans));
+        assert_eq!(first, second);
+        assert_eq!(scans.get(), 1, "an unchanged revision must not rescan");
+
+        let third = cached_used_bounds_with(9_005, 2, 0, &sheet.data, counting_scan(&scans));
+        assert_eq!(third, second);
+        assert_eq!(scans.get(), 2, "a new revision pays exactly one more scan");
     }
 
     #[test]

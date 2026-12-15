@@ -140,6 +140,7 @@ mod tests {
             updated_at: chrono::Utc::now(),
             source_bucket: None,
             source_path: None,
+            classification: None,
         }
     }
 

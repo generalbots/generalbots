@@ -25,6 +25,32 @@ pub async fn handle_save_sheet(
     );
     let action = req.action.as_deref().unwrap_or("save");
 
+    // #3701 — a first-viewport preview is not the whole workbook. Refuse any
+    // save against it instead of persisting a truncated snapshot; the retained
+    // source stays untouched until the full import completes.
+    #[cfg(feature = "xlsx")]
+    if let Some(requested_id) = req.id.as_deref() {
+        if let Ok(session) = state
+            .sessions
+            .get_or_load(&state, &user_id, requested_id)
+            .await
+        {
+            let is_preview = {
+                let sheet = session.sheet.read().await;
+                crate::storage::xlsx_first_window::is_preview_sheet(&sheet)
+            };
+            if is_preview {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({
+                        "error": "This sheet is still a first-viewport preview; wait for the full workbook before saving.",
+                        "code": "sheet_preview_incomplete",
+                    })),
+                ));
+            }
+        }
+    }
+
     if action == "rename" {
         let sheet_id = req.id.as_deref().ok_or_else(|| {
             (
@@ -285,6 +311,8 @@ pub async fn handle_get_sheet_by_id(
         // #3731 — keep a failed read distinct from an absent workbook.
         .map_err(crate::handlers::sheet_load_error)?;
     let mut sheet = session.sheet.read().await.clone();
+    #[cfg(feature = "xlsx")]
+    crate::storage::xlsx_first_window::strip_preview_details(&mut sheet);
     botsheet_core::engine::formats::apply_formats_to_sheet_locale(
         &mut sheet,
         Lang::from_headers(&headers).number_locale(),

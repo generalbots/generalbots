@@ -13,12 +13,22 @@ Project is the comprehensive project management module in General Bots Suite. Pl
 ### Import
 
 **Open** accepts Microsoft Project XML (`.xml`), CSV and JSON files. Native
-Microsoft Project (`.mpp`) files are a binary container the importer cannot
-read yet, so they are refused before anything is stored: the app explains the
-XML alternative inline with **Choose XML** and **Cancel**, and the project you
-already have open keeps its selection and tasks. To import a plan from
-Microsoft Project, choose **File > Save As > XML** there first, then open the
-saved `.xml` file here.
+Microsoft Project (`.mpp`) files written by Project 2010 and later (the MPP14
+binary generation) are read directly from the separate **Microsoft Project
+(.mpp)** menu entry. Project 2007 and earlier write MPP12, MPP9 or MPP8: open
+those in Microsoft Project and choose **File > Save As > XML**, then import the
+saved `.xml` file here. Password-protected plans and damaged or truncated
+containers are refused inline with **Choose XML** and **Cancel**; the project
+you already have open keeps its selection and tasks, and no project is created.
+
+The supported-version matrix is: **MPP14** (Project 2010 and later) read
+directly; **MPP12** (Project 2007), **MPP9** (Project 2000–2003) and **MPP8**
+(Project 98) recognised by name and refused with the XML alternative. A binary
+import reports source UIDs, the summary hierarchy, dependency type and lag,
+resources and allocation units. Fields the project model cannot store —
+baselines, calendar exceptions, additional or resource calendars, custom
+fields, time-phased data, priority, cost and work hours — are listed as import
+warnings rather than applied silently.
 
 The XML importer keeps the project's working hours per day and its working week.
 A task's exact duration in working minutes and a dependency's exact lag in

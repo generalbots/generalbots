@@ -1,0 +1,169 @@
+//! #3701 — the first-viewport reader must stay bounded and describe its stop.
+
+use super::*;
+
+const ROWS: u32 = 4_000;
+const COLS: u32 = 50;
+
+/// A dense workbook (200,000 cells) whose first 60 rows carry distinguishable
+/// text and whose last cell is a sentinel no preview window may touch.
+fn large_workbook() -> Vec<u8> {
+    let mut workbook = rust_xlsxwriter::Workbook::new();
+    let worksheet = workbook.add_worksheet();
+    worksheet.set_name("Data").expect("sheet name");
+    for row in 0..ROWS {
+        for col in 0..COLS {
+            let column = col as u16;
+            if row < 60 && col < 8 {
+                worksheet
+                    .write_string(row, column, format!("cell {row}-{col}"))
+                    .expect("text cell");
+            } else {
+                worksheet
+                    .write_number(row, column, f64::from(row * 100 + col))
+                    .expect("number cell");
+            }
+        }
+    }
+    worksheet
+        .write_string(ROWS - 1, (COLS - 1) as u16, "sentinel-beyond-window")
+        .expect("sentinel");
+    workbook.save_to_buffer().expect("xlsx bytes")
+}
+
+fn small_workbook() -> Vec<u8> {
+    let mut workbook = rust_xlsxwriter::Workbook::new();
+    let worksheet = workbook.add_worksheet();
+    for row in 0..3 {
+        for col in 0..3 {
+            worksheet
+                .write_number(row, col as u16, f64::from(row * 10 + col))
+                .expect("cell");
+        }
+    }
+    workbook.save_to_buffer().expect("xlsx bytes")
+}
+
+#[test]
+fn reads_only_the_requested_window_and_marks_continuation() {
+    let bytes = large_workbook();
+    let range = XlsxWindowRange::bounded(0, 0, 59, 7).expect("valid range");
+    let window = read_first_window(&bytes, 0, range).expect("window");
+
+    assert_eq!(window.worksheet_name, "Data");
+    assert_eq!(
+        window.cells.get("0,0").and_then(|cell| cell.value.clone()),
+        Some("cell 0-0".to_string())
+    );
+    assert_eq!(
+        window.cells.get("59,7").and_then(|cell| cell.value.clone()),
+        Some("cell 59-7".to_string())
+    );
+    assert!(!window.cells.contains_key("60,0"), "row past the window");
+    assert!(!window.cells.contains_key("0,8"), "column past the window");
+    assert!(!window.cells.contains_key("3999,49"), "sentinel not read");
+    assert!(window.truncated, "the workbook continues after the window");
+    assert!(!window.complete());
+    assert_eq!(window.continuation.next_row, Some(60));
+    assert_eq!(window.continuation.next_col, Some(8));
+    assert!(window.rows_examined <= 61, "rows read: {}", window.rows_examined);
+    assert!(
+        window.cells_examined < 10_000,
+        "cells inspected: {}",
+        window.cells_examined
+    );
+    assert!(window.cells.len() <= 60 * 8, "window cells: {}", window.cells.len());
+    assert!(
+        window.shared_strings_examined <= 60 * 8,
+        "shared strings read: {}",
+        window.shared_strings_examined
+    );
+    assert!(
+        window.cells.len() < (ROWS * COLS) as usize / 10,
+        "the preview never materialised the workbook"
+    );
+}
+
+#[test]
+fn a_middle_viewport_skips_earlier_rows_without_building_them() {
+    let bytes = large_workbook();
+    let range = XlsxWindowRange::bounded(2_000, 0, 2_059, 3).expect("valid range");
+    let window = read_first_window(&bytes, 0, range).expect("window");
+
+    assert_eq!(
+        window.cells.get("2000,0").and_then(|cell| cell.value.clone()),
+        Some("200000".to_string())
+    );
+    assert_eq!(
+        window.cells.get("2059,3").and_then(|cell| cell.value.clone()),
+        Some("205903".to_string())
+    );
+    assert!(!window.cells.contains_key("0,0"), "earlier rows not materialised");
+    assert!(window.truncated);
+    assert_eq!(window.continuation.next_row, Some(2_060));
+    assert_eq!(window.continuation.next_col, Some(4));
+    assert!(window.rows_examined <= 2_061);
+    assert!(
+        window.cells_examined < ROWS * COLS,
+        "the scan stopped before the last row; inspected {} of {}",
+        window.cells_examined,
+        ROWS * COLS
+    );
+}
+
+#[test]
+fn reports_complete_when_the_window_reaches_the_end() {
+    let bytes = small_workbook();
+    let range = XlsxWindowRange::bounded(0, 0, 9, 9).expect("valid range");
+    let window = read_first_window(&bytes, 0, range).expect("window");
+
+    assert!(!window.truncated);
+    assert!(window.complete());
+    assert_eq!(window.continuation.next_row, None);
+    assert_eq!(window.continuation.next_col, None);
+    assert_eq!(window.rows_examined, 3);
+    assert_eq!(window.cells.len(), 9);
+}
+
+#[test]
+fn preview_is_triggered_only_above_a_full_import_limit() {
+    let bytes = large_workbook();
+    assert!(needs_first_window(&bytes, 1, 250_000), "byte cap");
+    assert!(needs_first_window(&bytes, u64::MAX, 1), "row cap");
+    assert!(
+        !needs_first_window(&bytes, u64::MAX, 250_000),
+        "a workbook inside every cap keeps the full import"
+    );
+    assert!(!needs_first_window(b"not a zip", u64::MAX, 250_000));
+}
+
+#[test]
+fn window_ranges_are_capped_before_any_scan() {
+    assert!(XlsxWindowRange::bounded(0, 0, MAX_WINDOW_ROWS, 0).is_none());
+    assert!(XlsxWindowRange::bounded(0, 0, 0, MAX_WINDOW_COLS).is_none());
+    assert!(XlsxWindowRange::bounded(2, 0, 1, 0).is_none());
+    assert!(XlsxWindowRange::bounded(0, 0, 59, 31).is_some());
+}
+
+#[test]
+fn preview_marker_is_server_only() {
+    let mut sheet = Spreadsheet {
+        id: "sheet".to_string(),
+        name: "Preview".to_string(),
+        owner_id: "user".to_string(),
+        worksheets: vec![Worksheet::default()],
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+        named_ranges: None,
+        external_links: None,
+        source_bucket: Some("gbo".to_string()),
+        source_path: Some("users/user/a.xlsx".to_string()),
+        source_bytes: Some(vec![1, 2, 3]),
+        acl: HashMap::new(),
+    };
+    mark_preview(&mut sheet);
+    assert!(is_preview_sheet(&sheet));
+    strip_preview_details(&mut sheet);
+    assert!(!is_preview_sheet(&sheet));
+    assert!(sheet.source_bytes.is_none());
+}

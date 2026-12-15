@@ -1,0 +1,117 @@
+//! Shared-string lookup for the first-viewport reader (#3701).
+//!
+//! Only the entries the kept cells reference are read; the table is not
+//! materialised as a whole.
+
+use super::book::open_archive;
+use super::scan::push_limited;
+use super::xml::local_name;
+use crate::types::CellData;
+use botsheet_core::engine::value::CellValue;
+use quick_xml::events::Event;
+use quick_xml::Reader;
+use std::collections::{HashMap, HashSet};
+use std::io::BufReader;
+
+pub(super) fn fill_shared_strings(
+    bytes: &[u8],
+    cells: &mut HashMap<String, CellData>,
+    refs: &[(String, usize)],
+) -> Result<usize, String> {
+    if refs.is_empty() {
+        return Ok(0);
+    }
+    let needed: HashSet<usize> = refs.iter().map(|(_, index)| *index).collect();
+    let max_needed = needed.iter().copied().max().unwrap_or(0);
+    let mut archive = open_archive(bytes)?;
+    let Some(entry) = archive.by_name("xl/sharedStrings.xml").ok() else {
+        for (key, _) in refs {
+            cells.remove(key);
+        }
+        return Ok(0);
+    };
+
+    let mut reader = Reader::from_reader(BufReader::new(entry));
+    let mut buf = Vec::new();
+    let mut index = 0usize;
+    let mut in_si = false;
+    let mut in_text = false;
+    let mut text = String::new();
+    let mut found: HashMap<usize, String> = HashMap::new();
+
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref e)) => match local_name(e.name().as_ref()) {
+                b"si" => {
+                    in_si = true;
+                    text.clear();
+                }
+                b"t" => in_text = true,
+                _ => {}
+            },
+            Ok(Event::Empty(ref e)) => {
+                if local_name(e.name().as_ref()) == b"si" {
+                    if needed.contains(&index) {
+                        found.insert(index, String::new());
+                    }
+                    index = index.saturating_add(1);
+                    if index > max_needed {
+                        break;
+                    }
+                }
+            }
+            Ok(Event::Text(ref value)) => {
+                if in_si && in_text {
+                    let mut ignore = false;
+                    push_limited(&mut text, &value.xml10_content(), &mut ignore);
+                }
+            }
+            Ok(Event::GeneralRef(ref reference)) => {
+                if in_si && in_text {
+                    let raw = format!("&{};", reference.as_ref());
+                    if let Ok(decoded) = quick_xml::escape::unescape(&raw) {
+                        text.push_str(&decoded);
+                    }
+                }
+            }
+            Ok(Event::CData(ref value)) => {
+                if in_si && in_text {
+                    text.push_str(&value.xml10_content());
+                }
+            }
+            Ok(Event::End(ref e)) => match local_name(e.name().as_ref()) {
+                b"t" => in_text = false,
+                b"si" => {
+                    if needed.contains(&index) {
+                        found.insert(index, text.clone());
+                    }
+                    index = index.saturating_add(1);
+                    in_si = false;
+                    if index > max_needed {
+                        break;
+                    }
+                }
+                _ => {}
+            },
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+
+    for (key, value_index) in refs {
+        match found.get(value_index) {
+            Some(value) if !value.is_empty() => {
+                if let Some(cell) = cells.get_mut(key) {
+                    cell.value = Some(value.clone());
+                    cell.typed = Some(CellValue::Text(value.clone()));
+                }
+            }
+            _ => {
+                cells.remove(key);
+            }
+        }
+    }
+    Ok(index)
+}
+

@@ -269,16 +269,21 @@ pub async fn handle_print_preview_form(
     let mut params = query;
     merge_json_body(&mut params, body);
     let sheet_id = params.get("id").cloned().unwrap_or_else(String::new);
+    // #3807 — the caption names the orientation the writer will actually use.
+    // The writer defaults to portrait, so the form starts there instead of
+    // claiming landscape while the PDF renders portrait.
+    let portrait_caption = html_escape(&t(lang, "form.print.caption.portrait"));
+    let landscape_caption = html_escape(&t(lang, "form.print.caption.landscape"));
     Html(format!(
         r##"<form class="ss-form" id="print-form" hx-post="/api/sheet/print-preview" hx-vals='{{"id":"{id}","format":"pdf"}}' hx-target="#print-preview-modal" hx-swap="outerHTML" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <div class="print-preview-frame" style="background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;padding:24px;min-height:300px;">
 <h3 style="color:var(--sheet-fg, #f8fafc);margin-top:0;">{title}</h3>
-<p style="color:var(--sheet-muted, #94a3b8);">{description}</p>
+<p id="print-orientation-caption" role="status" aria-live="polite" style="color:var(--sheet-muted, #94a3b8);">{portrait_caption}</p>
 </div>
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{orientation}
-<select name="orientation" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;">
-<option value="portrait">{portrait}</option>
-<option value="landscape" selected>{landscape}</option>
+<select name="orientation" data-caption-portrait="{portrait_caption}" data-caption-landscape="{landscape_caption}" onchange="var caption=document.getElementById('print-orientation-caption');if(caption){{caption.textContent=this.value==='landscape'?this.getAttribute('data-caption-landscape'):this.getAttribute('data-caption-portrait');}}" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;">
+<option value="portrait" selected>{portrait}</option>
+<option value="landscape">{landscape}</option>
 </select>
 </label>
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{scale}
@@ -287,7 +292,6 @@ pub async fn handle_print_preview_form(
 <button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{submit}</button>
 </form>"##,
         title = t(lang, "form.print.title"),
-        description = t(lang, "form.print.description"),
         orientation = t(lang, "form.print.orientation"),
         portrait = t(lang, "form.print.portrait"),
         landscape = t(lang, "form.print.landscape"),

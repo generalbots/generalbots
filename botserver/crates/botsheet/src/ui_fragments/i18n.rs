@@ -152,8 +152,12 @@ const EN: &[(&str, &str)] = &[
     ("form.img.submit", "Insert Image"),
     ("form.print.title", "Print Preview"),
     (
-        "form.print.description",
-        "The sheet will be rendered in landscape A4 with 2cm margins.",
+        "form.print.caption.portrait",
+        "The sheet will be rendered in portrait A4.",
+    ),
+    (
+        "form.print.caption.landscape",
+        "The sheet will be rendered in landscape A4.",
     ),
     ("form.print.orientation", "Orientation"),
     ("form.print.portrait", "Portrait"),
@@ -299,8 +303,12 @@ const PT: &[(&str, &str)] = &[
     ("form.img.submit", "Inserir Imagem"),
     ("form.print.title", "Pré-visualização de Impressão"),
     (
-        "form.print.description",
-        "A planilha será renderizada no formato paisagem A4 com margens de 2cm.",
+        "form.print.caption.portrait",
+        "A planilha será renderizada em A4 no formato retrato.",
+    ),
+    (
+        "form.print.caption.landscape",
+        "A planilha será renderizada em A4 no formato paisagem.",
     ),
     ("form.print.orientation", "Orientação"),
     ("form.print.portrait", "Retrato"),

@@ -381,6 +381,10 @@ pub fn deny_export(sheet_id: &str, format: &str) -> Option<SheetError> {
 
 pub use super::policy_watermark::{audits_exports, export_watermark, record_export, stamp_text_export};
 
+#[path = "policy_artifact.rs"]
+mod policy_artifact;
+pub use policy_artifact::{artifact_metadata, insert_headers as insert_artifact_headers};
+
 /// Refuses a share grant the external-share rule forbids. `external` is derived
 /// by the server from the request shape: an e-mail-only grantee is external
 /// until the platform resolves it to an account id.

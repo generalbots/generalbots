@@ -124,6 +124,7 @@ fn presentation(
         updated_at: now,
         source_bucket: None,
         source_path: None,
+        classification: None,
     }
 }
 

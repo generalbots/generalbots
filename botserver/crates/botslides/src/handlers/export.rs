@@ -1,5 +1,9 @@
 use crate::auth::SlidesUser;
 use crate::storage::{load_presentation_by_id, DriveOps};
+use botsecurity_core::artifact_classification::{
+    evaluate, read_ooxml_classification, stamp_ooxml_classification, ArtifactDecision,
+    ArtifactGrant, ArtifactKind, ArtifactMetadata, Classification,
+};
 use crate::types::ExportRequest;
 use crate::ui::{
     export_slide_index_to_png, export_to_html, export_to_json, export_to_markdown, export_to_odp,
@@ -38,6 +42,44 @@ pub async fn handle_export_presentation<D: DriveOps>(
             Json(serde_json::json!({ "error": "No slides to export" })),
         ));
     }
+
+    // #3718 — a deck export is a durable artifact. The model carries the label
+    // read from the source package; a legacy deck without one is refused
+    // instead of being exported with an implicit public classification.
+    let classification = match resolve_classification(drive, &presentation).await {
+        Ok(classification) => classification,
+        Err((status, code)) => {
+            return Err((
+                status,
+                Json(serde_json::json!({
+                    "error": "The deck has no usable classification; the export was not produced.",
+                    "code": code,
+                })),
+            ))
+        }
+    };
+    let grant = ArtifactGrant {
+        view: true,
+        edit: true,
+        download: true,
+        print: true,
+        export: true,
+        reshare: false,
+    };
+    let metadata = match evaluate(ArtifactKind::Export, &classification, &grant, chrono::Utc::now())
+    {
+        ArtifactDecision::Allow(metadata) | ArtifactDecision::Downgrade(metadata) => metadata,
+        ArtifactDecision::Deny(denial) => {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({
+                    "error": denial.explanation,
+                    "code": denial.code,
+                    "alternative": denial.alternative,
+                })),
+            ))
+        }
+    };
 
     // #2041/#3270 — tells the client whether the PPTX was written back into
     // the preserved original package or regenerated for a structural edit, and
@@ -101,9 +143,22 @@ pub async fn handle_export_presentation<D: DriveOps>(
             // #3268 — the export headers mirror the patch counters, so a client
             // that only sees the downloaded file still knows what happened.
             patch = Some(exported.patch);
+            // #3718 — carry the source label in the exported package custom
+            // properties, not only in the response headers.
+            let bytes = stamp_ooxml_classification(&exported.bytes, &classification).map_err(
+                |error| {
+                    (
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        Json(serde_json::json!({
+                            "error": error.to_string(),
+                            "code": error.code(),
+                        })),
+                    )
+                },
+            )?;
             (
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                axum::body::Body::from(exported.bytes),
+                axum::body::Body::from(bytes),
             )
         }
         "pdf" => {
@@ -165,6 +220,7 @@ pub async fn handle_export_presentation<D: DriveOps>(
             axum::http::HeaderValue::from_static(fidelity_reason.unwrap_or("none")),
         );
     }
+    insert_headers(&mut headers, &metadata);
     if let Some(patch) = patch {
         headers.insert("x-gb-pptx-preserved", header_number(patch.preserved));
         headers.insert("x-gb-pptx-re-emitted", header_number(patch.re_emitted));
@@ -180,6 +236,49 @@ pub async fn handle_export_presentation<D: DriveOps>(
         );
     }
     Ok((headers, body))
+}
+
+/// #3718 — prefer the label stored with the model; fall back to the source
+/// package when a legacy JSON deck predates the field. No implicit level.
+async fn resolve_classification<D: DriveOps>(
+    drive: &D,
+    presentation: &crate::types::Presentation,
+) -> Result<Classification, (StatusCode, &'static str)> {
+    if let Some(value) = presentation.classification.as_ref() {
+        return Classification::from_metadata(value)
+            .map_err(|_| (StatusCode::UNPROCESSABLE_ENTITY, "classification_invalid"));
+    }
+    if let (Some(bucket), Some(path)) =
+        (presentation.source_bucket.as_ref(), presentation.source_path.as_ref())
+    {
+        if let Ok(bytes) = drive.get_object(bucket, path).await {
+            if let Ok(classification) = read_ooxml_classification(&bytes) {
+                return Ok(classification);
+            }
+        }
+    }
+    Err((StatusCode::UNPROCESSABLE_ENTITY, "classification_missing"))
+}
+
+/// Add the classifier headers to the PPTX download.
+fn insert_headers(headers: &mut axum::http::HeaderMap, metadata: &ArtifactMetadata) {
+    headers.insert(
+        "x-gb-classification-level",
+        axum::http::HeaderValue::from_static(metadata.classification.as_str()),
+    );
+    if let Ok(label) = axum::http::HeaderValue::from_str(&metadata.label) {
+        headers.insert("x-gb-classification-label", label);
+    }
+    if let Some(watermark) = metadata.watermark.as_deref() {
+        if let Ok(value) = axum::http::HeaderValue::from_str(watermark) {
+            headers.insert("x-gb-classification-watermark", value);
+        }
+    }
+    if let Ok(json) = serde_json::to_string(metadata) {
+        if let Ok(value) = axum::http::HeaderValue::from_str(&json) {
+            headers.insert("x-gb-artifact-metadata", value);
+        }
+    }
 }
 
 /// A header value from a machine code/count; an invalid one degrades to `none`

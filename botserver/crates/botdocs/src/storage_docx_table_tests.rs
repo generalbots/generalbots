@@ -164,3 +164,107 @@ fn an_edited_cell_paragraph_round_trips_without_merging() -> Result<(), String> 
     );
     Ok(())
 }
+
+/// Opening a DOCX for editing goes through `load_docx_preserving`, not through
+/// the converter used by preview/upload. The three paragraphs of one résumé cell
+/// must stay three model paragraphs on that path too, and an untouched save must
+/// leave the package byte-identical.
+#[test]
+fn production_open_path_keeps_three_cell_paragraphs() -> Result<(), String> {
+    let original = cell_docx(&[
+        "Principal AI Architect",
+        "HELIX DYNAMICS 2021 - PRESENT",
+        "Led the platform team",
+    ]);
+    let opened =
+        crate::ooxml::load_docx_preserving(&original).map_err(|error| format!("open: {error}"))?;
+    let inline: Vec<String> = opened.paragraphs.iter().map(|p| p.html.clone()).collect();
+    let html = crate::storage_core::paragraphs_inner_html_to_html(&inline);
+    let model = crate::storage_core::html_to_paragraphs(&html);
+
+    assert_eq!(
+        model,
+        vec![
+            "Experience".to_string(),
+            "Principal AI Architect".to_string(),
+            "HELIX DYNAMICS 2021 - PRESENT".to_string(),
+            "Led the platform team".to_string(),
+            "Education".to_string(),
+        ],
+        "the editor model keeps one paragraph per `w:p`, cell included: {html}"
+    );
+
+    let outcome = crate::docx_patch::patch_docx(&original, &model)
+        .map_err(|error| error.code().to_string())?;
+    assert_eq!(
+        (outcome.report.preserved, outcome.report.re_emitted),
+        (5, 0),
+        "opening and saving without an edit rewrites nothing"
+    );
+    assert_eq!(
+        outcome.bytes.as_deref(),
+        Some(original.as_slice()),
+        "an untouched open/save hands back the original package"
+    );
+    Ok(())
+}
+
+/// A `<w:br/>` inside a cell paragraph has no `w:t` text. The open path used to
+/// concatenate the words around it ("Line oneLine two") and the save then saw a
+/// changed paragraph. It must stay one paragraph that keeps its line break.
+#[test]
+fn production_open_path_keeps_a_cell_line_break() -> Result<(), String> {
+    let cell = TableCell::new().add_paragraph(
+        Paragraph::new().add_run(
+            Run::new()
+                .add_text("Line one")
+                .add_break(BreakType::TextWrapping)
+                .add_text("Line two"),
+        ),
+    );
+    let table = Table::new(vec![TableRow::new(vec![cell])]);
+    let original = pack(
+        Docx::new()
+            .add_paragraph(body_paragraph("Experience"))
+            .add_table(table)
+            .add_paragraph(body_paragraph("Education")),
+    );
+
+    let opened =
+        crate::ooxml::load_docx_preserving(&original).map_err(|error| format!("open: {error}"))?;
+    let cell_paragraph = opened
+        .paragraphs
+        .iter()
+        .find(|paragraph| paragraph.html.contains("Line one"))
+        .ok_or_else(|| "the cell paragraph is imported".to_string())?;
+    assert_eq!(
+        cell_paragraph.html, "Line one<br>Line two",
+        "the explicit line break keeps its place inside the paragraph"
+    );
+
+    let inline: Vec<String> = opened.paragraphs.iter().map(|p| p.html.clone()).collect();
+    let model = crate::storage_core::html_to_paragraphs(
+        &crate::storage_core::paragraphs_inner_html_to_html(&inline),
+    );
+    assert!(
+        model.iter().any(|text| text == "Line one\nLine two"),
+        "the break is one paragraph, not two: {model:?}"
+    );
+    assert!(
+        !model.iter().any(|text| text.contains("Line oneLine two")),
+        "the words around the break are not concatenated: {model:?}"
+    );
+
+    let outcome = crate::docx_patch::patch_docx(&original, &model)
+        .map_err(|error| error.code().to_string())?;
+    assert_eq!(
+        outcome.report.re_emitted, 0,
+        "a paragraph with a line break is not treated as dirty"
+    );
+    assert_eq!(
+        outcome.bytes.as_deref(),
+        Some(original.as_slice()),
+        "the untouched package is returned byte for byte"
+    );
+    Ok(())
+}

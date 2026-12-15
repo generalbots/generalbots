@@ -6,6 +6,74 @@ use std::sync::Arc;
 
 use crate::state::DocState;
 
+/// Where selected document text is processed. This is the same endpoint
+/// `llm_complete` calls, so the consent notice can never advertise a different
+/// destination from the one the text actually reaches (#3720).
+///
+/// Only the host is reported: never the path, the query or a credential.
+pub fn processing_destination() -> serde_json::Value {
+    let settings = botcore::config::ModelSettings::load();
+    let (host, scope) = describe_processing_endpoint(&settings.url);
+    serde_json::json!({
+        "host": host,
+        "scope": scope,
+        "provider": settings.provider,
+        "region": botcore::config::llm_region(),
+        "model": settings.model,
+    })
+}
+
+fn scope_of_ip(ip: std::net::IpAddr) -> &'static str {
+    match ip {
+        std::net::IpAddr::V4(v4) if v4.is_loopback() || v4.is_unspecified() => "machine",
+        std::net::IpAddr::V4(v4) if v4.is_private() || v4.is_link_local() => "network",
+        std::net::IpAddr::V6(v6) if v6.is_loopback() || v6.is_unspecified() => "machine",
+        std::net::IpAddr::V6(v6)
+            if (v6.segments()[0] & 0xfe00) == 0xfc00
+                || (v6.segments()[0] & 0xffc0) == 0xfe80 =>
+        {
+            "network"
+        }
+        std::net::IpAddr::V4(_) | std::net::IpAddr::V6(_) => "external",
+    }
+}
+
+fn scope_of_host(host: &str) -> &'static str {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = bare.parse::<std::net::IpAddr>() {
+        return scope_of_ip(ip);
+    }
+    let name = bare.trim_end_matches('.').to_ascii_lowercase();
+    if name == "localhost" || name.ends_with(".localhost") {
+        return "machine";
+    }
+    let private_suffix = [".local", ".lan", ".internal", ".intranet", ".home.arpa"]
+        .iter()
+        .any(|suffix| name.ends_with(suffix));
+    if !name.contains('.') || private_suffix {
+        return "network";
+    }
+    "external"
+}
+
+/// Host and scope of the model endpoint, for the Docs AI consent notice.
+pub fn describe_processing_endpoint(endpoint: &str) -> (Option<String>, &'static str) {
+    let trimmed = endpoint.trim();
+    if trimmed.is_empty() {
+        return (None, "unknown");
+    }
+    match reqwest::Url::parse(trimmed) {
+        Ok(url) => match url.host_str() {
+            Some(host) => (Some(host.to_string()), scope_of_host(host)),
+            None => (None, "unknown"),
+        },
+        Err(error) => {
+            log::debug!("Docs AI endpoint is not a URL: {error}");
+            (None, "unknown")
+        }
+    }
+}
+
 /// Calls the model chosen in **Settings → Model** with a system + user prompt
 /// and returns the assistant text. Returns `Err(None)` when no model is
 /// configured so callers can fall back to local logic. The `LLM_URL`,

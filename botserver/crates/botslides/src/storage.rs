@@ -326,6 +326,13 @@ pub fn create_new_presentation(owner_id: &str) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        // A deck created in the app starts at the explicit Internal default.
+        classification: Some(serde_json::json!({
+            "level": "internal",
+            "label": "Internal",
+            "exportAuthorized": true,
+            "shareable": false
+        })),
     }
 }
 

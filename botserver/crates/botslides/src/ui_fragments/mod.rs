@@ -1,4 +1,5 @@
 pub mod get_bridge;
+pub mod legacy_insert;
 pub mod modals;
 pub mod panels;
 pub mod sidebars;
@@ -18,6 +19,7 @@ use crate::auth::{SlidesUnauthorized, SlidesUser};
 use crate::storage::DriveOps;
 use crate::types::PresentationMetadata;
 
+use legacy_insert::handle_legacy_insert;
 use modals::{
     handle_add_chart_modal, handle_add_image_modal, handle_add_shape_modal, handle_add_table_modal,
     handle_add_text_modal, handle_ai_modal, handle_animation_modal, handle_background_modal,
@@ -178,6 +180,10 @@ pub fn configure<D: crate::storage::DriveOps + Send + Sync + 'static>(
         .route(
             "/suite/slides/forms/insert-element",
             post(handle_insert_element_form),
+        )
+        .route(
+            "/suite/slides/forms/insert-apply",
+            post(handle_legacy_insert::<D>),
         )
         .route("/suite/slides/forms/add-text", post(handle_add_text_form))
         .route("/suite/slides/forms/add-image", post(handle_add_image_form))

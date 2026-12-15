@@ -94,7 +94,7 @@ mod settings_source;
 
 pub use settings_source::{
     aws_region, botmodels_base_url, botmodels_port, data_dir, embedding_key, llm_key, llm_model,
-    llm_provider, llm_url, stack_path, vectordb_api_key, vectordb_url, ModelSettings,
+    llm_provider, llm_region, llm_url, stack_path, vectordb_api_key, vectordb_url, ModelSettings,
 };
 
 use is_placeholder_value::*;

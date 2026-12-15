@@ -3,10 +3,13 @@ use crate::handlers_api::admission::admit;
 use crate::state::DocState;
 use crate::storage::{
     create_document_with, create_new_document, delete_document_from_drive,
-    load_document_from_drive, save_document_to_drive, save_with_write_back,
-    DocxRegenerate, SaveBackRequest,
+    load_document_from_drive, save_with_write_back, DocxRegenerate, SaveBackRequest,
 };
 use crate::types::{CreateDocumentRequest, DocsSaveRequest, DocsSaveResponse, Document};
+
+#[path = "crud_classification.rs"]
+pub mod crud_classification;
+pub use crud_classification::{handle_set_classification, SetClassificationRequest};
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
@@ -124,6 +127,21 @@ pub async fn handle_docs_save(
     // #1138: archive the previous version before overwriting it.
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
 
+    // #3718 — validate the classification before the body is written so a bad
+    // classifier cannot leave a saved body with a rejected metadata update.
+    if let Some(value) = req.classification.as_ref() {
+        botsecurity_core::artifact_classification::Classification::from_metadata(value).map_err(
+            |error| {
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({
+                        "error": error.to_string(),
+                        "code": error.code(),
+                    })),
+                )
+            },
+        )?;
+    }
     // #3267 — the save always writes the Docs copy; a document opened from
     // Drive also writes the opened object back in place, and the response names
     // exactly which of the two changed.
@@ -137,9 +155,28 @@ pub async fn handle_docs_save(
             overwrite: req.overwrite,
             requested: req.drive_source.as_ref(),
             regenerate: DocxRegenerate::from(req.allow_regenerate),
+            // #3710 — absent keeps the historical unconditional write.
+            expected_version: req.expected_version,
         },
     )
     .await?;
+    if let Some(value) = req.classification.as_ref() {
+        crate::storage::set_document_classification(&state, &namespace, &doc_id, value)
+            .await
+            .map_err(|error| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({
+                        "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
+                            &error,
+                            "botdocs::crud::classification",
+                            None
+                        ),
+                        "code": "docs_classification_not_persisted",
+                    })),
+                )
+            })?;
+    }
     state.project_to_kb(&namespace, &doc_id, &title, &content);
 
     Ok(Json(response))
@@ -207,9 +244,9 @@ pub async fn handle_create_document(
     log::debug!("docs create admitted: {}", permit.class().as_str());
     let doc = create_document_with(&user_id, req.title.as_deref(), req.content.as_deref());
 
-    if let Err(e) =
-        save_document_to_drive(&state, &user_id, &doc.id, &doc.title, &doc.content).await
-    {
+    // #3718 — persist the whole document, not just title/body, so the
+    // classification created with it reaches the sidecar.
+    if let Err(e) = crate::storage::save_document(&state, &user_id, &doc).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -309,6 +346,8 @@ pub async fn handle_save_document(
             overwrite: req.overwrite,
             requested: req.drive_source.as_ref(),
             regenerate: DocxRegenerate::from(req.allow_regenerate),
+            // #3710 — absent keeps the historical unconditional write.
+            expected_version: req.expected_version,
         },
     )
     .await?;

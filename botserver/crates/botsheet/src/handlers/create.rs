@@ -354,7 +354,14 @@ pub async fn handle_set_cells(
                 *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
             }
             let index = req.worksheet_index;
+            // The block write changes formulas, so the cached workbook graph
+            // must apply the same keys or the next cross-sheet edit prices a
+            // stale topology (#3704).
+            let mut workbook = session.lock_workbook_graph(&sheet.worksheets);
             graphs[index].on_edit(&sheet.worksheets[index], &written_keys);
+            if let Some(graph) = workbook.as_mut() {
+                graph.on_edit(&sheet.worksheets, index, &written_keys);
+            }
             graphs[index].recalc_cascade_typed_many(
                 &mut sheet.worksheets[index],
                 &written_keys,

@@ -16,6 +16,10 @@ use crate::types::{
 pub(super) const TEXT_MIN_WIDTH_PX: f64 = 100.0;
 pub(super) const TEXT_MIN_HEIGHT_PX: f64 = 40.0;
 
+/// The fill of a shape whose package states no explicit RGB color (#3812).
+/// Only absent data gets this value; an authored fill is never replaced.
+const FALLBACK_FILL: &str = "#cccccc";
+
 /// Parse a `.pptx` into the internal model (text boxes, shapes and images).
 ///
 /// The model has to line up with the package: slides come in presentation
@@ -65,6 +69,10 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         updated_at: chrono::Utc::now(),
         source_bucket: None,
         source_path: None,
+        // #3718 — keep the source package label with the model.
+        classification: botsecurity_core::artifact_classification::read_ooxml_classification(bytes)
+            .ok()
+            .and_then(|classification| serde_json::to_value(classification).ok()),
     })
 }
 
@@ -160,7 +168,9 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
     // every `p:sp` with a model shape, so an empty placeholder must carry the
     // alignment its source paragraph has or an untouched save would patch it.
     let mut style = text_style(sp_xml);
-    style.fill = Some("#cccccc".to_string());
+    // #3812 — paint with the color the deck authored. The gray is a fallback
+    // for a shape that states no explicit RGB fill, never an override.
+    style.fill = shape_fill(sp_xml).or_else(|| Some(FALLBACK_FILL.to_string()));
     Some(SlideElement {
         id,
         element_type: "shape".to_string(),
@@ -247,6 +257,30 @@ fn parse_xfrm(sp_xml: &str) -> (f64, f64, f64, f64) {
 
 fn parse_emu(value: &str) -> Option<i64> {
     value.trim().parse::<i64>().ok()
+}
+
+/// The interior fill the source shape authors (#3812), as the canvas stores it
+/// (`#rrggbb`).
+///
+/// Only an explicit `a:srgbClr` inside the shape's own `p:spPr` counts. A line
+/// fill (`a:ln > a:solidFill`) paints the outline, not the interior, and a
+/// theme fill (`a:schemeClr`) needs the source theme part the editor does not
+/// model; both return `None` so the caller applies its own fallback instead of
+/// inventing a color.
+fn shape_fill(sp_xml: &str) -> Option<String> {
+    let properties = sp_xml.find("<p:spPr")?;
+    let body = &sp_xml[properties..];
+    let end = body.find("</p:spPr>")?;
+    let props = &body[..end];
+    let fill = props.find("<a:solidFill")?;
+    if props[..fill].contains("<a:ln") {
+        return None;
+    }
+    let rest = &props[fill..];
+    let solid = &rest[..rest.find("</a:solidFill>")?];
+    let color_start = solid.find("<a:srgbClr")?;
+    let color = attr_value(&solid[color_start..], "val")?;
+    crate::ooxml::format::normalize_color(&color).map(|hex| format!("#{hex}"))
 }
 
 fn attr_value(tag: &str, attr: &str) -> Option<String> {

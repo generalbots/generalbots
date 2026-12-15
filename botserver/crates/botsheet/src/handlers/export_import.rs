@@ -1,7 +1,6 @@
 //! Export and import handlers (split from [`super::crud`]).
 
 use crate::auth::{resolve_user_id, SheetUser};
-use crate::export::export_to_pdf_data_with;
 use crate::handlers::admission::{admit, sheet_payload_bytes};
 use crate::state::{save_sheet_to_drive, SheetState};
 use crate::storage::import::import_spreadsheet_bytes_with_report;
@@ -9,10 +8,8 @@ use crate::types::ExportRequest;
 use axum::{
     extract::{Extension, State},
     http::StatusCode,
-    response::Html,
     Json,
 };
-use base64::Engine;
 use botcore::WorkClass;
 use botdrive::document_import::{DocumentImportKind, ImportGuard};
 use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
@@ -20,6 +17,10 @@ use botsecurity_core::upload_policy::{self, UploadClass};
 use std::sync::Arc;
 
 use super::import_hardening::audit_hostile_upload;
+
+#[path = "export_print.rs"]
+mod export_print;
+pub use export_print::handle_print_preview;
 
 pub async fn handle_export_sheet(
     State(state): State<Arc<SheetState>>,
@@ -67,6 +68,14 @@ async fn export_sheet_inner(
     if let Some(error) = super::policy::deny_export(&sheet_id, &req.format) {
         return Err(error);
     }
+    // #3718 — a download is a durable artifact. The same policy that allowed
+    // the export now supplies the label/watermark it must carry; a source
+    // whose classification cannot represent the required control is refused.
+    let metadata = super::policy::artifact_metadata(
+        &sheet_id,
+        botsecurity_core::artifact_classification::ArtifactKind::Export,
+    )
+    .map_err(artifact_refusal)?;
     if super::policy::audits_exports(&sheet_id) {
         super::policy::record_export(&sheet_id, &user_name, &req.format)?;
         super::policy::persist_policy(&state, &user_id, &session).await?;
@@ -86,6 +95,7 @@ async fn export_sheet_inner(
     // renderer only turns the model into bytes.
     let (mut headers, body) =
         super::export_render::render_export(&sheet, &req, watermark.as_deref())?;
+    super::policy::insert_artifact_headers(&mut headers, &metadata);
     if let Some(watermark) = watermark.as_deref() {
         if let Ok(value) = axum::http::HeaderValue::from_str(watermark) {
             headers.insert("x-gb-sheet-watermark", value);
@@ -96,66 +106,18 @@ async fn export_sheet_inner(
     Ok((headers, body))
 }
 
-/// Print preview as an HTML modal with the PDF embedded as a data URL: the
-/// export endpoint streams bytes, which htmx cannot render into a modal.
-pub async fn handle_print_preview(
-    State(state): State<Arc<SheetState>>,
-    user: Option<Extension<SheetUser>>,
-    Json(req): Json<ExportRequest>,
-) -> Result<Html<String>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = resolve_user_id(user.as_deref())?;
-    let user_name = crate::auth::resolve_user_name(user.as_deref())?;
-    let session = state
-        .sessions
-        .get_or_load(&state, &user_id, &req.id)
-        .await
-        .map_err(|error| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": error })),
-            )
-        })?;
-    // #3197 — a print preview renders the whole workbook, so it is an export:
-    // the same classification, watermark and audit rules apply.
-    let sheet_id = session.sheet.read().await.id.clone();
-    if let Some(error) = super::policy::deny_export(&sheet_id, &req.format) {
-        return Err(error);
-    }
-    if super::policy::audits_exports(&sheet_id) {
-        super::policy::record_export(&sheet_id, &user_name, &req.format)?;
-        super::policy::persist_policy(&state, &user_id, &session).await?;
-    }
-    let sheet = session.sheet.read().await.clone();
-    // #2530 — the print preview renders a full PDF; gate it like any export.
-    let permit = admit(
-        WorkClass::OfficeExport,
-        sheet_payload_bytes(&sheet),
-        Some(&user_id),
+/// Maps a #3718 artifact refusal onto the existing JSON policy error shape.
+fn artifact_refusal(
+    denial: botsecurity_core::artifact_classification::ArtifactDenial,
+) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        Json(serde_json::json!({
+            "error": denial.explanation,
+            "code": denial.code,
+            "alternative": denial.alternative,
+        })),
     )
-    .await?;
-    log::debug!(
-        "sheet print preview admitted: class={}",
-        permit.class().as_str()
-    );
-    let landscape = req
-        .orientation
-        .as_deref()
-        .map(|value| value.eq_ignore_ascii_case("landscape") || value == "horizontal")
-        .unwrap_or(false);
-    // #3807 — the dialog sends a percentage; the writer takes a fraction.
-    // Never forward the percentage itself (10 would become a 200% factor).
-    let scale = super::print_scale::from_request(req.scale.as_deref())?;
-    let watermark = super::policy::export_watermark(&sheet.id);
-    let pdf = export_to_pdf_data_with(&sheet, landscape, scale, watermark.as_deref()).map_err(|error| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, "botsheet::handlers::export_import", None)})),
-        )
-    })?;
-    let encoded = base64::engine::general_purpose::STANDARD.encode(&pdf);
-    Ok(Html(format!(
-        r##"<div class="ss-modal" id="print-preview-modal" style="position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;display:flex;align-items:center;justify-content:center;"><div style="background:#1e293b;border:1px solid #334155;border-radius:8px;width:92%;max-width:1100px;height:88vh;display:flex;flex-direction:column;"><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #334155;"><h3 style="margin:0;color:#f8fafc;font-size:15px;">Print preview</h3><button onclick="this.closest('.ss-modal').remove()" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">×</button></div><iframe title="Print preview" src="data:application/pdf;base64,{encoded}" style="flex:1;width:100%;border:0;border-radius:0 0 8px 8px;"></iframe></div></div>"##
-    )))
 }
 
 /// JSON branch of `POST /api/sheet/import`; no bucket, the server resolves it (#3174).

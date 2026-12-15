@@ -309,6 +309,12 @@ pub async fn handle_import_presentation<D: DriveOps>(
         updated_at: Utc::now(),
         source_bucket: Some(source_bucket.clone()).filter(|value| !value.is_empty()),
         source_path: Some(source_path.clone()).filter(|value| !value.is_empty()),
+        // #3718 — the imported package keeps its own label.
+        classification: pptx_bytes
+            .and_then(|bytes| {
+                botsecurity_core::artifact_classification::read_ooxml_classification(bytes).ok()
+            })
+            .and_then(|classification| serde_json::to_value(classification).ok()),
     };
 
     if let (Some(id), Some(drive)) = (source_id.as_ref(), state.drive.as_ref()) {

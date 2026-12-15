@@ -22,8 +22,20 @@ pub async fn handle_ai_form(Json(payload): Json<serde_json::Value>) -> Html<Stri
         _ => "Improve",
     };
     let text = payload.get("text").and_then(|v| v.as_str()).unwrap_or("");
+    // #3720 — the notice must describe the endpoint this deployment actually
+    // calls. The server decides it; the browser only presents and enforces it.
+    let destination = crate::handlers_api::processing_destination();
+    let destination_attr = html_escape(&destination.to_string());
+    let classification = payload
+        .get("classification")
+        .and_then(|v| v.as_str())
+        .unwrap_or("internal");
+    let classification = match classification {
+        "public" | "internal" | "confidential" | "restricted" => classification,
+        _ => "internal",
+    };
     Html(format!(
-        r##"<form class="dc-form" data-docs-ai-form data-docs-ai-selected="{action}" hx-post="/api/docs/ai/{action}" hx-target="#ai-result-modal" hx-swap="none" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="dc-form" data-docs-ai-form data-docs-ai-selected="{action}" data-docs-ai-destination="{destination}" data-docs-ai-classification="{classification}" hx-post="/api/docs/ai/{action}" hx-target="#ai-result-modal" hx-swap="none" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <input type="hidden" name="document_id" value="{id}" />
 <input type="hidden" name="action" value="{action}" data-docs-ai-action-field />
 <input type="hidden" name="prompt" value="{action}" data-docs-ai-prompt-field />
@@ -37,7 +49,9 @@ pub async fn handle_ai_form(Json(payload): Json<serde_json::Value>) -> Html<Stri
         id = html_escape(id),
         action = html_escape(action),
         action_label = action_label,
-        text = html_escape(text)
+        text = html_escape(text),
+        destination = destination_attr,
+        classification = html_escape(classification)
     ))
 }
 

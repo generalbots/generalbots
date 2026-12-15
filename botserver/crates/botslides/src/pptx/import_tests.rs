@@ -130,3 +130,52 @@ fn an_untouched_thin_rule_saves_without_a_rebuild() {
         other => panic!("an untouched thin rule must not be rewritten: {other:?}"),
     }
 }
+
+/// #3812 — a 4.8 px accent with a brand color: import keeps the authored
+/// extent, its inset and its fill, and a rebuild writes the color back instead
+/// of the old gray override. This is the divider regression as reported.
+#[test]
+fn a_thin_colored_divider_round_trips_extent_and_fill() {
+    let height = emu_of(4.8);
+    let body = rule(height).replace("cccccc", "4F81BD");
+    let deck = full_deck(&[body.as_str()], &[None]);
+
+    let imported = load_pptx(&deck).expect("import must parse");
+    let element = imported.slides[0]
+        .elements
+        .first()
+        .expect("the slide holds its rule");
+    assert_eq!(element.element_type, "shape");
+    assert_eq!(
+        element.style.fill.as_deref(),
+        Some("#4f81bd"),
+        "the authored fill must survive import, never become the gray override"
+    );
+    let expected_px = height as f64 / EMU_PER_PX;
+    assert!(
+        (element.height - expected_px).abs() <= TOLERANCE_PX,
+        "the 4.8 px accent must keep its extent, got {} px (expected {expected_px} px)",
+        element.height
+    );
+    assert!(
+        element.height < 20.0,
+        "the accent must not be floored to the old 20 px minimum, got {} px",
+        element.height
+    );
+    assert!(
+        (element.y - 1_905_000.0 / EMU_PER_PX).abs() <= TOLERANCE_PX,
+        "the authored inset must survive, got y={} px",
+        element.y
+    );
+
+    let exported = export_to_pptx(&imported).expect("export must build a package");
+    let slide = part(&exported, "ppt/slides/slide1.xml");
+    assert!(
+        slide.contains(format!("cy=\"{height}\"").as_str()),
+        "the rebuilt rule must carry the authored height, got: {slide}"
+    );
+    assert!(
+        slide.contains("<a:srgbClr val=\"4f81bd\"/>"),
+        "the rebuilt rule must keep its fill color, got: {slide}"
+    );
+}

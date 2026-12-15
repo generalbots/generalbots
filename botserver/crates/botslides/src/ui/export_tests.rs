@@ -38,6 +38,7 @@ fn presentation(name: &str, slides: Vec<Slide>) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        classification: None,
     }
 }
 

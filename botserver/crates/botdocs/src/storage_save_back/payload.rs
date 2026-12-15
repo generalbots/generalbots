@@ -11,8 +11,9 @@ use super::write::SourceSaveBack;
 use crate::docx_patch::DocxPatchReport;
 use crate::state::DocState;
 use crate::storage_docx_source::DocxPackage;
-use crate::storage_drive::{DriveSaveReport, save_document_with_report_and_policy};
+use crate::storage_drive::{DriveSaveReport, save_document_with_report_and_policy_at};
 use crate::storage_save_back_error::SaveBackError;
+use crate::storage_save_version::DocsSaveError;
 use crate::types_core::{DocsSaveResponse, SaveTargetInfo};
 
 /// Result of a completed in-place write.
@@ -209,27 +210,31 @@ pub async fn save_with_write_back(
         }
     };
 
-    let report = save_document_with_report_and_policy(
+    let report = save_document_with_report_and_policy_at(
         state,
         user_id,
         doc_id,
         request.title,
         request.content,
         regenerate,
+        request.expected_version,
     )
     .await
-        .map_err(|error| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({
-                    "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
-                        &error,
-                        "botdocs::save_back",
-                        None
-                    )
-                })),
-            )
-        })?;
+    .map_err(|error| match error {
+        // #3710 — a stale base never touches the Docs copy or the opened
+        // Drive object; the 409 names the current revision and body.
+        DocsSaveError::VersionConflict(conflict) => (*conflict).into_response(),
+        DocsSaveError::Failed(message) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
+                    &message,
+                    "botdocs::save_back",
+                    None
+                )
+            })),
+        ),
+    })?;
 
     let mut response = DocsSaveResponse {
         id: doc_id.to_string(),

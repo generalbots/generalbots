@@ -163,6 +163,10 @@ pub struct SaveBackRequest<'a> {
     /// #3264 — whether this caller permits rebuilding the package from the
     /// flattened model when it cannot be patched. Defaults to `Refuse`.
     pub regenerate: DocxRegenerate,
+    /// #3710 — the sidecar version the caller loaded. `None` keeps the
+    /// historical unconditional write; `Some` makes the Docs copy a conditional
+    /// write that refuses a stale body with `409`.
+    pub expected_version: Option<u64>,
 }
 
 /// Tenant gate and link revocation, injected so the contract is testable
