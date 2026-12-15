@@ -4,22 +4,13 @@
 /*
  * #3702 — the virtual grid kept every viewport cell forever and a failed range
  * request was silently turned into a blank viewport that never retried.
- *
- * This offline Node/VM regression runs the shipped cell cache + grid geometry +
- * API adapter and proves:
- *   1. an explicit count/byte budget exists and clean cells are LRU-evicted;
- *   2. a locally written (dirty) cell is pinned and survives 1,000 disjoint
- *      viewport jumps plus a second pass;
- *   3. clean entries plateau at the budget instead of growing without bound;
- *   4. a failed range shows one retryable in-grid failure, does not re-request
- *      on its own, and Retry succeeds at the same scroll position;
- *   5. a genuinely empty successful tile is a success, not a failure;
- *   6. switching worksheet drops the previous scope, and invalidating a cell
- *      forces the next request instead of a dedup;
- *   7. an older overlapping response cannot restore stale values;
- *   8. a 4K/zoomed-out viewport tile (3,900+ cells) that is larger than both
- *      budgets is kept whole — a clean tile is never blanked by its own
- *      insertion — and the next normal tile evicts it back to the budget.
+ * Offline Node/VM regression over the shipped cell cache, grid geometry and
+ * API adapter: explicit count/byte budgets with LRU clean eviction; pinned
+ * dirty edits surviving 1,000 disjoint viewport jumps and a second pass; a
+ * clean plateau at budget; a retryable in-grid failure that does not re-request
+ * by itself and succeeds at the same scroll position; empty successful tiles;
+ * worksheet scope reset and explicit invalidation; stale overlapping replies;
+ * and a 4K tile larger than both budgets kept whole until the next normal tile.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js
@@ -237,6 +228,7 @@ async function main() {
   const firstKey = grid.lastSuccessRange;
   check(grid.cells.size > 0, "first viewport populated the cell cache", String(grid.cells.size));
   const firstViewportCells = grid.cells.size;
+  check(firstViewportCells === 468, "the default 720x1152 viewport populates 468 cells", String(firstViewportCells));
 
   // The 1,000-jump sweep uses a smaller but still overscanned viewport so the
   // regression stays fast; the 468-cell reproduction above already established
