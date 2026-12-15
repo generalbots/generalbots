@@ -1,6 +1,8 @@
 /* #3942 — opt-in inline writing completion for the actual compose editor.
  * The ghost is an overlay, never a child of compose-body, so draft snapshots,
- * hidden serialization and outgoing payloads cannot contain unaccepted text. */
+ * hidden serialization and outgoing payloads cannot contain unaccepted text.
+ * It lives inside #compose-modal: a modal <dialog> is in the browser top
+ * layer, so an overlay appended to <body> can never paint above it. */
 "use strict";
 
 (function (window, document) {
@@ -20,7 +22,15 @@
   function text(value) {
     return String(value == null ? "" : value).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ");
   }
-  function prefix() {
+  function ownerDialog(editor) {
+    for (var node = editor; node && node.nodeType === 1; node = node.parentNode) {
+      if (String(node.tagName || "").toLowerCase() === "dialog") return node;
+    }
+    return document.getElementById("compose-modal") || document.body;
+  }
+  // One snapshot binds the request to the draft, the caret and the text at
+  // that moment; a later place/accept is refused when any of them moved.
+  function snapshot() {
     var editor = body();
     var selection = window.getSelection && window.getSelection();
     if (!editor || !selection || !selection.rangeCount || !editor.contains(selection.anchorNode)) return null;
@@ -31,7 +41,18 @@
     before.setEnd(range.startContainer, range.startOffset);
     var value = text(before.toString()).replace(/\s+/g, " ").trim();
     if (!value) return null;
-    return { value: value.slice(-240), range: range.cloneRange(), rect: range.getBoundingClientRect() };
+    return {
+      prefix: value.slice(-240),
+      content: String(editor.textContent || ""),
+      range: range.cloneRange()
+    };
+  }
+  function sameCaret(expected, current) {
+    return !!expected && !!current &&
+      expected.range.startContainer === current.range.startContainer &&
+      expected.range.startOffset === current.range.startOffset &&
+      expected.prefix === current.prefix &&
+      expected.content === current.content;
   }
   function clear() {
     if (timer) { clearTimeout(timer); timer = null; }
@@ -39,10 +60,6 @@
     active = null;
     if (ghost) { ghost.remove(); ghost = null; }
     if (insertButton) { insertButton.remove(); insertButton = null; }
-  }
-  function announce(message) {
-    var region = document.getElementById("compose-status");
-    if (region && message) region.textContent = message;
   }
   function provider(input) {
     if (typeof window.GBMailInlineCompletionProvider === "function") {
@@ -66,21 +83,34 @@
       return result && Array.isArray(result.suggestions) ? result.suggestions[0] : "";
     });
   }
-  function normalize(value) {
+  function normalize(value, prefixValue) {
     var result = text(value).replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim();
     if (!result || result.length > 180 || /[<>]/.test(result)) return "";
+    // The issue's example keeps the separator space ("…envio" + " o resumo…").
+    if (prefixValue && !/\s$/.test(prefixValue) && !/^[,.;:!?]/.test(result)) result = " " + result;
     return result;
   }
+  function position() {
+    if (!active || !ghost) return;
+    var range = active.range;
+    var rect = range && range.getBoundingClientRect ? range.getBoundingClientRect() : null;
+    if (!rect) return;
+    ghost.style.left = Math.max(4, rect.left) + "px";
+    ghost.style.top = Math.max(4, rect.bottom + 2) + "px";
+    if (insertButton) {
+      insertButton.style.left = Math.max(4, rect.left) + "px";
+      insertButton.style.top = Math.max(4, rect.bottom + 26) + "px";
+    }
+  }
   function place(value, info, seq) {
-    if (!value || seq !== requestSeq || !info || !body() || !body().contains(info.range.startContainer)) return;
+    var current = snapshot();
+    if (!value || seq !== requestSeq || !sameCaret(info, current)) return;
+    var host = ownerDialog(body());
     ghost = document.createElement("span");
     ghost.className = "gb-mail-inline-ghost";
     ghost.setAttribute("aria-hidden", "true");
     ghost.textContent = value;
-    var rect = info.rect;
-    ghost.style.left = Math.max(4, rect.left) + "px";
-    ghost.style.top = Math.max(4, rect.bottom + 2) + "px";
-    document.body.appendChild(ghost);
+    host.appendChild(ghost);
     insertButton = document.createElement("button");
     insertButton.type = "button";
     insertButton.className = "gb-mail-inline-insert";
@@ -89,35 +119,41 @@
     insertButton.setAttribute("aria-label", insertLabel);
     insertButton.addEventListener("mousedown", function (event) { event.preventDefault(); });
     insertButton.addEventListener("click", accept);
-    insertButton.style.left = Math.max(4, rect.left) + "px";
-    insertButton.style.top = Math.max(4, rect.bottom + 26) + "px";
-    document.body.appendChild(insertButton);
-    active = { value: value, range: info.range, seq: seq };
+    host.appendChild(insertButton);
+    active = { value: value, range: info.range, seq: seq, prefix: info.prefix, content: info.content };
+    position();
   }
   function accept() {
-    if (!active || active.seq !== requestSeq) return;
+    var suggestion = active;
+    if (!suggestion || suggestion.seq !== requestSeq) return false;
+    var current = snapshot();
+    if (!sameCaret(suggestion, current)) { clear(); return false; }
+    // One insertion per suggestion: a repeated Tab before the next response
+    // finds active === null and leaves the editor untouched.
+    active = null;
     var editor = body();
-    if (!editor || !editor.contains(active.range.startContainer)) { clear(); return; }
+    if (!editor || !editor.contains(suggestion.range.startContainer)) { clear(); return false; }
+    suggestion.range.deleteContents();
+    var node = document.createTextNode(suggestion.value);
+    suggestion.range.insertNode(node);
+    suggestion.range.setStartAfter(node);
+    suggestion.range.collapse(true);
     var selection = window.getSelection && window.getSelection();
-    active.range.deleteContents();
-    var node = document.createTextNode(active.value);
-    active.range.insertNode(node);
-    active.range.setStartAfter(node); active.range.collapse(true);
-    if (selection) { selection.removeAllRanges(); selection.addRange(active.range); }
+    if (selection) { selection.removeAllRanges(); selection.addRange(suggestion.range); }
     clear();
     editor.dispatchEvent(new Event("input", { bubbles: true }));
-    announce("Suggestion inserted");
+    return true;
   }
   function schedule() {
     clear();
     if (!enabled() || composing) return;
-    var info = prefix();
+    var info = snapshot();
     if (!info) return;
     var seq = requestSeq;
     timer = setTimeout(function () {
       timer = null;
-      provider({ prefix: info.value, revision: seq, locale: document.documentElement.lang || "en" })
-        .then(function (value) { place(normalize(value), info, seq); })
+      provider({ prefix: info.prefix, revision: seq, locale: document.documentElement.lang || "en" })
+        .then(function (value) { place(normalize(value, info.prefix), info, seq); })
         .catch(function () { /* A completion failure never blocks typing or save. */ });
     }, 500);
   }
@@ -137,15 +173,19 @@
     editor.addEventListener("input", schedule);
     editor.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && active) { event.preventDefault(); clear(); return; }
-      if (event.key === "Tab" && active) { event.preventDefault(); accept(); }
+      // Only consume Tab when the suggestion is still valid for this caret;
+      // otherwise normal focus navigation keeps working.
+      if (event.key === "Tab" && active && accept()) event.preventDefault();
     });
     document.addEventListener("selectionchange", function () {
-      var selection = window.getSelection && window.getSelection();
-      if (!selection || !selection.anchorNode || !editor.contains(selection.anchorNode)) clear();
+      if (!active) return;
+      if (!sameCaret(active, snapshot())) clear();
     });
+    document.addEventListener("scroll", position, true);
+    window.addEventListener("resize", position);
     document.addEventListener("visibilitychange", function () { if (document.hidden) clear(); });
   }
-  window.GBMailInlineCompletion = { bind: bind, clear: clear, accept: accept };
+  window.GBMailInlineCompletion = { bind: bind, clear: clear, accept: accept, position: position };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
   document.addEventListener("click", function (event) {
