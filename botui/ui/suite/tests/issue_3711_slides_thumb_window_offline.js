@@ -107,6 +107,9 @@ test("[RUNTIME] a 120-slide rail mounts a bounded set, not the full deck", funct
   var fx = fixture(120);
   var state = W.ensure(fx.host, CONFIG);
   assert(state && state.active, "rail should be windowed");
+  assert(typeof W.active === "function" && W.active(fx.host),
+    "sorter/outline/filmstrip ask NS.active(host) before the windowed path");
+  assert(!W.active(DOC.createElement("div")), "a host without a window is not active");
   var mounted = fx.rail.querySelectorAll(".sl-thumb");
   assert(mounted.length > 0, "some thumbnails are mounted");
   assert(mounted.length <= 12, "mounted thumbnails must stay bounded, got " + mounted.length);
@@ -162,6 +165,26 @@ test("[RUNTIME] update of an identical preview does not touch the record node", 
   equal(result.changed, false, "identical fingerprint is a no-op");
   equal(result.reused, true, "identical fingerprint is reused");
   equal(W.nodes(fx.host, ".sl-thumb")[55], node, "record node survives the no-op");
+});
+
+test("[RUNTIME] an htmx swap reconciles the fresh render instead of re-mounting old nodes", function () {
+  var fx = fixture(120);
+  W.ensure(fx.host, CONFIG);
+  var before = W.nodes(fx.host, ".sl-thumb").slice();
+  fx.rail.textContent = "";
+  for (var i = 0; i < 120; i += 1) {
+    fx.rail.appendChild(thumb(i, i === 55 ? "edited-preview-55" : ("preview-" + i)));
+  }
+  DOC.dispatchEvent({ type: "htmx:afterSwap", detail: { target: fx.host } });
+  var state = W.stateOf(fx.host);
+  assert(state && state.active, "window survives the swap");
+  equal(state.records.length, 120, "swap keeps the whole deck as records");
+  var after = W.nodes(fx.host, ".sl-thumb");
+  equal(after[54], before[54], "swap reuses the unchanged node");
+  assert(after[55] !== before[55], "swap takes the edited preview");
+  equal(after[55].querySelector(".sl-thumb-preview").textContent, "edited-preview-55",
+    "the edited preview is shown after the swap");
+  assert(fx.rail.querySelectorAll(".sl-thumb").length <= 12, "swap keeps the mount bounded");
 });
 
 test("[RUNTIME] the multi-column sorter shares the same bounded window", function () {
