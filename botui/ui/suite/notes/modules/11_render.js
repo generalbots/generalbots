@@ -43,16 +43,63 @@
     return !!note && typeof note.x === "number" && typeof note.y === "number";
   }
 
+  function countLabel(visible, total) {
+    if (visible !== total) {
+      return t("notes-count-filtered", "{visible} of {total} notes", { visible: visible, total: total });
+    }
+    return total === 1
+      ? t("notes-count-one", "1 note")
+      : t("notes-count", "{count} notes", { count: total });
+  }
+
+  function clearBoard(board) {
+    board.style.position = "";
+    board.style.minHeight = "";
+    pendingFocusKey = null;
+  }
+
+  // A filter with no cards is not an empty board: offer a way back to All.
+  function groupEmpty(board) {
+    clearBoard(board);
+    if (window.gbStates && typeof window.gbStates.empty === "function") {
+      window.gbStates.empty(board, {
+        icon: "note",
+        titleKey: "notes-groups-empty-title",
+        titleFallback: "No notes in this group",
+        descKey: "notes-groups-empty-desc",
+        descFallback: "Move a note here from its Move to group menu, or create a new one.",
+        actionKey: "notes-groups-empty-action",
+        actionFallback: "Show all notes",
+        onAction: function () { window.GBNotesGroups.setSelected("all"); },
+      });
+      return;
+    }
+    board.innerHTML = "";
+    var empty = document.createElement("div");
+    empty.className = "notes-empty";
+    empty.setAttribute("role", "status");
+    empty.setAttribute("aria-live", "polite");
+    empty.textContent = t("notes-groups-empty-title", "No notes in this group");
+    board.appendChild(empty);
+    var action = document.createElement("button");
+    action.type = "button";
+    action.className = "notes-groups-action";
+    action.textContent = t("notes-groups-empty-action", "Show all notes");
+    action.addEventListener("click", function () { window.GBNotesGroups.setSelected("all"); });
+    board.appendChild(action);
+  }
+
   function render() {
     var board = boardElement();
     if (!board) return;
-    var items = window.GBNotes.list();
+    var all = window.GBNotes.list();
+    // Filtering hides cards, never re-arranges them: placement is computed for
+    // the whole board so every note keeps its coordinates across group switches.
+    var items = window.GBNotesGroups ? window.GBNotesGroups.filter(all) : all;
     var count = document.getElementById("notesCount");
-    if (count) count.textContent = items.length + " note" + (items.length === 1 ? "" : "s");
-    if (!items.length) {
-      board.style.position = "";
-      board.style.minHeight = "";
-      pendingFocusKey = null;
+    if (count) count.textContent = countLabel(items.length, all.length);
+    if (!all.length) {
+      clearBoard(board);
       if (window.gbStates) {
         window.gbStates.empty(board, {
           icon: "note",
@@ -75,13 +122,20 @@
       }
       return;
     }
+    if (!items.length) {
+      groupEmpty(board);
+      if (window.GBNotesGroups) window.GBNotesGroups.refresh();
+      return;
+    }
 
+    var order = {};
+    all.forEach(function (n, i) { order[window.GBNotes.keyOf(n)] = i; });
     var listView = !!(window.GBNotesView && window.GBNotesView.isList());
     var placement = !listView && window.GBNotesPlacement
-      ? window.GBNotesPlacement.assign(board, items)
+      ? window.GBNotesPlacement.assign(board, all)
       : null;
     var positions = placement ? placement.positions : null;
-    var positioned = !listView && (positions ? true : items.some(hasCoords));
+    var positioned = !listView && (positions ? true : all.some(hasCoords));
     var serverMode = typeof core().isServer === "function" ? core().isServer() : false;
     var defaults = palette();
     board.style.position = positioned ? "relative" : "";
@@ -92,7 +146,8 @@
         var editable = window.GBNotes.canEdit(n);
         var slot = positions ? positions[key] : (hasCoords(n) ? { x: n.x, y: n.y } : null);
         // Newest note first: it must stay on top of identical/overlapping cards.
-        var zIndex = 10 + (items.length - i);
+        var rank = order[key] === undefined ? i : order[key];
+        var zIndex = 10 + (all.length - rank);
         var posStyle = "";
         if (!listView && slot) {
           posStyle = "position:absolute;left:" + slot.x + "px;top:" + slot.y + "px;width:220px;z-index:" + zIndex + ";" + (editable ? "cursor:grab;" : "");
@@ -114,6 +169,12 @@
         var shareBtn = serverMode && n.mine && window.GBCollabShare
           ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="Share" aria-label="Share note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("arrowUpRight", 14) : "") + '</button>'
           : "";
+        // Personal project membership, chosen from a labelled select so moving
+        // a card is keyboard-only and never depends on dragging (#4030).
+        var groupSelect = window.GBNotesGroups
+          ? window.GBNotesGroups.selectMarkup(key, t("notes-groups-move-note",
+            "Move note to group: {title}", { title: notePreview || t("notes-reminder-untitled", "Untitled note") }))
+          : "";
         return (
           '<div class="note-card" style="background:' + escapeHtml(n.color || defaults[0]) + ";" + posStyle + '"' + keyAttr +
           (reminderDue ? ' data-remind-due="1"' : "") + '>' +
@@ -125,6 +186,7 @@
           '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
           (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
           "</div>" +
+          groupSelect +
           "</div>"
         );
       })
@@ -134,6 +196,14 @@
       ta.addEventListener("input", function () { window.GBNotes.textChanged(ta.dataset.key, ta.value); });
       ta.addEventListener("blur", function () { window.GBNotes.flushText(ta.dataset.key); });
     });
+
+    if (window.GBNotesGroups) {
+      Array.from(board.querySelectorAll("[data-group-key]")).forEach(function (select) {
+        select.addEventListener("change", function () {
+          window.GBNotesGroups.move(select.dataset.groupKey, select.value || null);
+        });
+      });
+    }
 
     Array.from(board.querySelectorAll("[data-del-key]")).forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -148,6 +218,7 @@
     if (window.GBNotesActions) window.GBNotesActions.bind(board);
     if (window.GBNotesArrange) window.GBNotesArrange.attach(board);
     if (window.GBNotesReminders) window.GBNotesReminders.refreshBanner();
+    if (window.GBNotesGroups) window.GBNotesGroups.refresh();
 
     if (pendingFocusKey) {
       focusCard(board, pendingFocusKey);

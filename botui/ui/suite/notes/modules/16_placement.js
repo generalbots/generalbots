@@ -88,7 +88,19 @@
     if (!board) return { x: PAD, y: PAD };
     var bounds = boardBounds(board);
     var size = { w: CARD_W, h: CARD_H };
-    var occupied = cardRects(board).filter(function (rect) {
+    var rects = cardRects(board);
+    // A group filter hides cards without moving them, so the saved coordinates
+    // of the hidden notes still reserve their cells (#4030).
+    var onScreen = {};
+    rects.forEach(function (rect) { onScreen[rect.key] = true; });
+    (window.GBNotes && typeof window.GBNotes.list === "function" ? window.GBNotes.list() : [])
+      .forEach(function (note) {
+        if (!hasCoords(note)) return;
+        var key = String(window.GBNotes.keyOf(note));
+        if (onScreen[key]) return;
+        rects.push({ key: key, x: round(note.x), y: round(note.y), w: size.w, h: size.h });
+      });
+    var occupied = rects.filter(function (rect) {
       return skipKey === undefined || skipKey === null || rect.key !== String(skipKey);
     });
     return findSlot(bounds, occupied, size);

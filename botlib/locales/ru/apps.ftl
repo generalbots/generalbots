@@ -224,12 +224,6 @@ weather-current-location = Текущее местоположение
 goals-loading-objectives = Загрузка целей...
 
 # semantic i18n key (#2542)
-plan-default-title = План без названия
-plan-new-task = Новая задача
-plan-empty-title = В этом плане нет задач.
-plan-add-samples = Добавить примеры задач
-plan-read-error = Не удалось прочитать сохранённый план. Повторите попытку или скачайте файл для восстановления.
-plan-download-recovery = Скачать сохранённый файл
 plan-status-all-saved = Все сохранены
 
 # semantic i18n key (#2542)
@@ -1970,6 +1964,16 @@ notes-board-view = Доска
 notes-undo-ready = Изменение применено. Отмена доступна.
 notes-undo-done = Изменение отменено.
 notes-undo-empty = Нечего отменять.
+notes-find = Найти заметки
+notes-find-label = Найти заметку
+notes-find-placeholder = Поиск по тексту заметки
+notes-find-count = Совпадение {current} из {total}
+notes-find-none = Совпадений нет.
+notes-find-prev = Предыдущий результат
+notes-find-next = Следующий результат
+notes-find-close = Закрыть поиск
+notes-find-results = Подходящие заметки
+notes-find-hidden = Покажите доску, чтобы увидеть результаты поиска.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2076,3 +2080,39 @@ notes-reminder-recovered = Напоминание восстановлено. З
 notes-reminder-dismissed = Напоминание скрыто. Заметка остаётся на доске.
 notes-reminder-cleared = Напоминание очищено. Заметка остаётся на доске.
 notes-reminder-snoozed = Напоминание отложено до {time}.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} заметок
+notes-count-one = 1 заметка
+notes-count-filtered = {visible} из {total} заметок
+notes-groups-filter = Группа
+notes-groups-all = Все
+notes-groups-ungrouped = Без группы
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} заметок
+notes-groups-count-one = 1 заметка
+notes-groups-manage = Группы
+notes-groups-panel = Группы
+notes-groups-new = Название новой группы
+notes-groups-create = Создать группу
+notes-groups-rename = Переименовать
+notes-groups-rename-name = Переименовать {name}
+notes-groups-rename-title = Переименовать группу
+notes-groups-save = Сохранить
+notes-groups-cancel = Отмена
+notes-groups-dissolve = Расформировать
+notes-groups-dissolve-name = Расформировать {name}
+notes-groups-dissolve-confirm = Расформировать "{name}"? Заметки вернутся в «Без группы».
+notes-groups-empty-title = В этой группе нет заметок
+notes-groups-empty-desc = Переместите заметку сюда из меню «Переместить в группу» или создайте новую.
+notes-groups-empty-action = Показать все заметки
+notes-groups-none-yet = Пока нет групп.
+notes-groups-invalid = Дайте группе название.
+notes-groups-duplicate = Группа с таким названием уже существует.
+notes-groups-created = Группа создана.
+notes-groups-renamed = Группа переименована.
+notes-groups-dissolved = Группа расформирована. Её заметки — «Без группы».
+notes-groups-moved = Заметка перемещена в {name}.
+notes-groups-failed = Не удалось сохранить группу в этом браузере.
+notes-groups-retry = Повторить
+notes-groups-move-note = Переместить заметку в группу: {title}

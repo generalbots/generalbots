@@ -224,12 +224,6 @@ weather-current-location = Posizione attuale
 goals-loading-objectives = Caricamento obiettivi...
 
 # semantic i18n key (#2542)
-plan-default-title = Piano senza titolo
-plan-new-task = Nuova attività
-plan-empty-title = Questo piano non contiene attività.
-plan-add-samples = Aggiungi attività di esempio
-plan-read-error = Impossibile leggere il piano salvato. Riprova o scarica il file per il recupero.
-plan-download-recovery = Scarica il file salvato
 plan-status-all-saved = Tutto salvato
 
 # semantic i18n key (#2542)
@@ -1970,6 +1964,16 @@ notes-board-view = Vista bacheca
 notes-undo-ready = Modifica applicata. Annulla disponibile.
 notes-undo-done = Modifica annullata.
 notes-undo-empty = Nulla da annullare.
+notes-find = Trova note
+notes-find-label = Trova una nota
+notes-find-placeholder = Cerca nel testo della nota
+notes-find-count = Risultato {current} di {total}
+notes-find-none = Nessuna nota corrisponde.
+notes-find-prev = Risultato precedente
+notes-find-next = Risultato successivo
+notes-find-close = Chiudi ricerca
+notes-find-results = Note corrispondenti
+notes-find-hidden = Mostra la bacheca per vedere i risultati.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2076,3 +2080,39 @@ notes-reminder-recovered = Promemoria recuperato. La nota è sulla lavagna.
 notes-reminder-dismissed = Promemoria ignorato. La nota resta sulla lavagna.
 notes-reminder-cleared = Promemoria cancellato. La nota resta sulla lavagna.
 notes-reminder-snoozed = Promemoria rimandato a {time}.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} note
+notes-count-one = 1 nota
+notes-count-filtered = {visible} di {total} note
+notes-groups-filter = Gruppo
+notes-groups-all = Tutte
+notes-groups-ungrouped = Senza gruppo
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} note
+notes-groups-count-one = 1 nota
+notes-groups-manage = Gruppi
+notes-groups-panel = Gruppi
+notes-groups-new = Nome del nuovo gruppo
+notes-groups-create = Crea gruppo
+notes-groups-rename = Rinomina
+notes-groups-rename-name = Rinomina {name}
+notes-groups-rename-title = Rinomina gruppo
+notes-groups-save = Salva
+notes-groups-cancel = Annulla
+notes-groups-dissolve = Sciogli
+notes-groups-dissolve-name = Sciogli {name}
+notes-groups-dissolve-confirm = Sciogliere "{name}"? Le note tornano in Senza gruppo.
+notes-groups-empty-title = Nessuna nota in questo gruppo
+notes-groups-empty-desc = Sposta una nota qui dal menu Sposta nel gruppo oppure creane una nuova.
+notes-groups-empty-action = Mostra tutte le note
+notes-groups-none-yet = Ancora nessun gruppo.
+notes-groups-invalid = Assegna un nome al gruppo.
+notes-groups-duplicate = Esiste già un gruppo con quel nome.
+notes-groups-created = Gruppo creato.
+notes-groups-renamed = Gruppo rinominato.
+notes-groups-dissolved = Gruppo sciolto. Le sue note sono in Senza gruppo.
+notes-groups-moved = Nota spostata in {name}.
+notes-groups-failed = Impossibile salvare il gruppo in questo browser.
+notes-groups-retry = Riprova
+notes-groups-move-note = Sposta nota nel gruppo: {title}

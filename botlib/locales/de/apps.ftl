@@ -224,12 +224,6 @@ weather-current-location = Aktueller Standort
 goals-loading-objectives = Ziele werden geladen...
 
 # semantic i18n key (#2542)
-plan-default-title = Plan ohne Titel
-plan-new-task = Neue Aufgabe
-plan-empty-title = Dieser Plan enthält keine Aufgaben.
-plan-add-samples = Beispielaufgaben hinzufügen
-plan-read-error = Der gespeicherte Plan konnte nicht gelesen werden. Erneut versuchen oder die Datei zur Wiederherstellung herunterladen.
-plan-download-recovery = Gespeicherte Datei herunterladen
 plan-status-all-saved = Alles gespeichert
 
 # semantic i18n key (#2542)
@@ -1967,6 +1961,16 @@ notes-board-view = Pinnwandansicht
 notes-undo-ready = Änderung übernommen. Rückgängig verfügbar.
 notes-undo-done = Änderung rückgängig gemacht.
 notes-undo-empty = Nichts rückgängig zu machen.
+notes-find = Notizen suchen
+notes-find-label = Notiz suchen
+notes-find-placeholder = Notiztext durchsuchen
+notes-find-count = Treffer {current} von {total}
+notes-find-none = Keine Notiz passt.
+notes-find-prev = Vorheriger Treffer
+notes-find-next = Nächster Treffer
+notes-find-close = Suche schließen
+notes-find-results = Passende Notizen
+notes-find-hidden = Zeigen Sie die Pinnwand an, um Treffer zu sehen.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2073,3 +2077,39 @@ notes-reminder-recovered = Erinnerung wiederhergestellt. Die Notiz ist auf dem B
 notes-reminder-dismissed = Erinnerung verworfen. Die Notiz bleibt auf dem Brett.
 notes-reminder-cleared = Erinnerung gelöscht. Die Notiz bleibt auf dem Brett.
 notes-reminder-snoozed = Erinnerung auf {time} verschoben.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} Notizen
+notes-count-one = 1 Notiz
+notes-count-filtered = {visible} von {total} Notizen
+notes-groups-filter = Gruppe
+notes-groups-all = Alle
+notes-groups-ungrouped = Ohne Gruppe
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} Notizen
+notes-groups-count-one = 1 Notiz
+notes-groups-manage = Gruppen
+notes-groups-panel = Gruppen
+notes-groups-new = Name der neuen Gruppe
+notes-groups-create = Gruppe erstellen
+notes-groups-rename = Umbenennen
+notes-groups-rename-name = {name} umbenennen
+notes-groups-rename-title = Gruppe umbenennen
+notes-groups-save = Speichern
+notes-groups-cancel = Abbrechen
+notes-groups-dissolve = Auflösen
+notes-groups-dissolve-name = {name} auflösen
+notes-groups-dissolve-confirm = "{name}" auflösen? Die Notizen wechseln zu Ohne Gruppe.
+notes-groups-empty-title = Keine Notizen in dieser Gruppe
+notes-groups-empty-desc = Verschiebe eine Notiz über ihr Menü In Gruppe verschieben hierher oder erstelle eine neue.
+notes-groups-empty-action = Alle Notizen anzeigen
+notes-groups-none-yet = Noch keine Gruppen.
+notes-groups-invalid = Gib der Gruppe einen Namen.
+notes-groups-duplicate = Eine Gruppe mit diesem Namen existiert bereits.
+notes-groups-created = Gruppe erstellt.
+notes-groups-renamed = Gruppe umbenannt.
+notes-groups-dissolved = Gruppe aufgelöst. Ihre Notizen sind unter Ohne Gruppe.
+notes-groups-moved = Notiz nach {name} verschoben.
+notes-groups-failed = Die Gruppe konnte in diesem Browser nicht gespeichert werden.
+notes-groups-retry = Erneut versuchen
+notes-groups-move-note = Notiz in Gruppe verschieben: {title}
