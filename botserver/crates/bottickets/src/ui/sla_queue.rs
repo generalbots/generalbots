@@ -2,7 +2,7 @@ use super::*;
 use chrono::Duration;
 
 /// A case counts as at risk when its next deadline is within four hours.
-const AT_RISK_MINUTES: i64 = 240;
+const AT_RISK_HOURS: i64 = 4;
 
 /// #3515 — triage view of the open queue. A case is ordered by the first
 /// deadline it still has to meet: the first-response target while nobody has
@@ -13,7 +13,7 @@ pub struct SlaQueueQuery {
     pub scope: Option<String>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SlaState {
     Breached,
     AtRisk,
@@ -41,7 +41,7 @@ struct QueueEntry {
     deadline: chrono::DateTime<ChronoUtc>,
     kind: &'static str,
     state: SlaState,
-    remaining_minutes: i64,
+    remaining: Duration,
 }
 
 /// SLA targets by priority when no policy row exists for the branch.
@@ -103,10 +103,11 @@ fn queue_entry(
     } else {
         (resolution_deadline, "resolution")
     };
-    let remaining_minutes = (deadline - now).num_minutes();
-    let state = if remaining_minutes <= 0 {
+    let remaining = deadline - now;
+    // The deadline itself is due now. Only a strictly past target breaches.
+    let state = if remaining < Duration::zero() {
         SlaState::Breached
-    } else if remaining_minutes <= AT_RISK_MINUTES {
+    } else if remaining <= Duration::hours(AT_RISK_HOURS) {
         SlaState::AtRisk
     } else {
         SlaState::OnTrack
@@ -122,8 +123,21 @@ fn queue_entry(
         deadline,
         kind,
         state,
-        remaining_minutes,
+        remaining,
     }
+}
+
+fn ordered_entries(
+    tickets: &[SupportTicket],
+    policies: &[crate::TicketSlaPolicy],
+    now: chrono::DateTime<ChronoUtc>,
+) -> Vec<QueueEntry> {
+    let mut entries: Vec<_> = tickets
+        .iter()
+        .map(|ticket| queue_entry(ticket, policies, now))
+        .collect();
+    entries.sort_by_key(|entry| entry.deadline);
+    entries
 }
 
 fn state_badge(state: SlaState) -> &'static str {
@@ -140,7 +154,22 @@ fn state_badge(state: SlaState) -> &'static str {
     }
 }
 
-fn render_entry(entry: &QueueEntry) -> String {
+fn render_remaining(remaining: Duration) -> String {
+    let minutes = remaining.num_minutes();
+    if remaining == Duration::zero() {
+        return "<span data-i18n=\"tickets-queue-due-now\">Due now</span>".into();
+    }
+    match minutes {
+        0 if remaining < Duration::zero() =>
+            "<span data-i18n=\"tickets-queue-under-minute-late\">Less than 1 minute overdue</span>".into(),
+        0 =>
+            "<span data-i18n=\"tickets-queue-under-minute-left\">Less than 1 minute left</span>".into(),
+        minutes if minutes < 0 => format!("\u{2212}{}", format_minutes(-minutes)),
+        minutes => format_minutes(minutes),
+    }
+}
+
+fn render_entry(entry: &QueueEntry, visible: bool) -> String {
     let kind = if entry.kind == "response" {
         "<span data-i18n=\"tickets-queue-response-due\">Response due</span>"
     } else {
@@ -151,16 +180,11 @@ fn render_entry(entry: &QueueEntry) -> String {
     } else {
         "<span data-i18n=\"tickets-context-unassigned\">Unassigned</span>"
     };
-    let wait = if entry.remaining_minutes <= 0 {
-        format!("\u{2212}{}", format_minutes(-entry.remaining_minutes))
-    } else {
-        format_minutes(entry.remaining_minutes)
-    };
     let assignee_state = if entry.assigned { "assigned" } else { "unassigned" };
     format!(
         "<li class=\"sla-queue-item\" data-id=\"{id}\" data-state=\"{state}\" \
         data-priority=\"{priority}\" data-status=\"{status}\" data-due=\"{due}\" \
-        data-assignee=\"{assignee_state}\">\
+        data-assignee=\"{assignee_state}\"{hidden}>\
         <button type=\"button\" class=\"sla-queue-open\" data-ticket-id=\"{id}\">\
         <span class=\"sla-queue-top\">\
         <span class=\"ticket-number\">{number}</span>\
@@ -168,7 +192,7 @@ fn render_entry(entry: &QueueEntry) -> String {
         <span class=\"sla-queue-wait\">{wait}</span>\
         </span>\
         <span class=\"sla-queue-subject\">{subject}</span>\
-        <span class=\"sla-queue-meta\">{kind} \u{00b7} {owner}</span>\
+        <span class=\"sla-queue-meta\">{kind} <time datetime=\"{deadline}\">{deadline_text}</time> \u{00b7} {owner}</span>\
         </button>\
         </li>",
         id = entry.id,
@@ -181,7 +205,10 @@ fn render_entry(entry: &QueueEntry) -> String {
             .unwrap_or_default(),
         number = html_escape(&entry.number),
         badge = state_badge(entry.state),
-        wait = wait,
+        wait = render_remaining(entry.remaining),
+        deadline = entry.deadline.to_rfc3339(),
+        deadline_text = entry.deadline.format("%Y-%m-%d %H:%M:%S UTC"),
+        hidden = if visible { "" } else { " hidden" },
         subject = html_escape(&entry.subject),
         kind = kind,
         owner = owner,
@@ -227,23 +254,19 @@ fn render_queue(entries: &[QueueEntry], scope: &str) -> String {
         on_track = on_track,
     );
 
-    let visible: Vec<&QueueEntry> = entries
+    let has_visible = entries
         .iter()
-        .filter(|entry| scope == "all" || entry.state.key() == scope)
-        .collect();
-
-    if visible.is_empty() {
-        html.push_str(
-            "<p class=\"sla-queue-empty\" data-i18n=\"tickets-queue-empty\">Nothing in this queue</p>",
-        );
-    } else {
-        html.push_str("<ol class=\"sla-queue-list\">");
-        for entry in visible {
-            html.push_str(&render_entry(entry));
-        }
-        html.push_str("</ol>");
+        .any(|entry| scope == "all" || entry.state.key() == scope);
+    let empty_attr = if has_visible { " hidden" } else { "" };
+    html.push_str(&format!(
+        "<p class=\"sla-queue-empty\" role=\"status\" aria-live=\"polite\" \
+        data-i18n=\"tickets-queue-empty\"{empty_attr}>Nothing in this queue</p>",
+    ));
+    html.push_str("<ol class=\"sla-queue-list\">");
+    for entry in entries {
+        html.push_str(&render_entry(entry, scope == "all" || entry.state.key() == scope));
     }
-
+    html.push_str("</ol>");
     html.push_str("</div>");
     html
 }
@@ -291,12 +314,7 @@ pub(super) async fn handle_sla_queue(
         }
     };
 
-    let now = ChronoUtc::now();
-    let mut entries: Vec<QueueEntry> = tickets
-        .iter()
-        .map(|ticket| queue_entry(ticket, &policies, now))
-        .collect();
-    entries.sort_by_key(|entry| entry.deadline);
+    let entries = ordered_entries(&tickets, &policies, ChronoUtc::now());
 
     let scope = match query.scope.as_deref() {
         Some("breached") => "breached",
@@ -307,3 +325,7 @@ pub(super) async fn handle_sla_queue(
 
     Html(render_queue(&entries, scope))
 }
+
+#[cfg(test)]
+#[path = "sla_queue_tests.rs"]
+mod tests;
