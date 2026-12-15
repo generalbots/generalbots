@@ -85,6 +85,7 @@ const css = [
     readCss(path.join(PROJECT, "project-layout.css")),
     readCss(path.join(PROJECT, "project-views.css")),
     readCss(path.join(PROJECT, "project-modals.css")),
+    readCss(path.join(PROJECT, "project-mobile.css")),
 ].join("\n");
 
 const markup = (() => {
@@ -100,6 +101,8 @@ function fixtureHtml() {
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
   body { font-family: var(--id-font-sans, sans-serif); font-size: 16px; }
+  /* Geometry is measured at rest, not mid-transition. */
+  *, *::before, *::after { transition: none !important; animation: none !important; }
   ${css}
 </style></head><body>
 ${markup}
@@ -118,6 +121,9 @@ ${markup}
       list.innerHTML = '<table class="task-list-table"><thead><tr><th>Name</th><th>Status</th><th>Assignee</th><th>Progress</th><th></th></tr></thead><tbody>' +
         '<tr><td>Design review</td><td><span class="status-badge status-in-progress">In Progress</span></td>' +
         '<td>Ana</td><td>40%</td><td>c</td></tr></tbody></table>';
+      document.querySelectorAll(".view-container").forEach(function (view) {
+        view.classList.toggle("active", view.id === "list-view");
+      });
     }
     /* Simulate a loaded project so the Export menu item is enabled. */
     var exportBtn = document.getElementById("project-export-btn");
@@ -298,6 +304,11 @@ async function runDesktop(browser) {
     const page = await browser.newPage({ viewport: { width, height } });
     try {
         await page.setContent(fixtureHtml(), { waitUntil: "load" });
+        /* The real app expands this column when a task is selected. */
+        await page.evaluate(() => {
+            const panel = document.getElementById("details-panel");
+            if (panel) panel.classList.remove("collapsed");
+        });
         const state = await measure(page);
         check(state.bar.display === "none", label + " hides the phone bar", state.bar);
         check(state.sidebar.position !== "absolute", label + " keeps the sidebar in the layout", state.sidebar);
@@ -318,10 +329,14 @@ async function runDesktop(browser) {
     }
 }
 
-(async () => {
+async function runAll() {
     const browser = await firefox.launch({
         headless: true,
         executablePath: findFirefox(),
+        firefoxUserPrefs: {
+            "browser.sessionstore.resume_from_crash": false,
+            "datareporting.policy.dataSubmissionEnabled": false,
+        },
     });
     try {
         await runPhone(browser, 360, 740);
@@ -329,7 +344,30 @@ async function runDesktop(browser) {
         await runPhone(browser, 768, 1024);
         await runDesktop(browser);
     } finally {
-        await browser.close();
+        try {
+            await browser.close();
+        } catch (error) {
+            /* the crash path is already reported by the failing call */
+        }
+    }
+}
+
+function browserCrashed(error) {
+    return /browser has been closed|Target page, context or browser|NS_ERROR|crash/i
+        .test(String(error && error.message ? error.message : error));
+}
+
+(async () => {
+    try {
+        await runAll();
+    } catch (error) {
+        /* Headless Firefox can be OOM-killed when the host is busy; one clean
+         * relaunch distinguishes that from a layout regression. */
+        if (!browserCrashed(error)) throw error;
+        console.error("WARN: Firefox closed mid-run, retrying once:", error.message);
+        passed = 0;
+        failed = 0;
+        await runAll();
     }
     console.log("issue_3749_project_mobile_geometry: " + passed + " passed, " + failed + " failed");
     process.exit(failed === 0 ? 0 : 1);

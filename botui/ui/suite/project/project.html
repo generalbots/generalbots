@@ -193,7 +193,7 @@
                     class="btn-secondary"
                     id="project-import-btn"
                     onclick="triggerImportPicker()"
-                    title="Open an MS Project (.xml/.mpp), CSV, or JSON file"
+                    title="Open an MS Project XML (.xml), CSV, or JSON file. Native .mpp files must be saved as XML first."
                  >
                     <span data-icon="folderOpen" aria-hidden="true"></span> <span data-i18n="project-action-open">Open</span>
                 </button>
@@ -216,6 +216,16 @@
                 </button>
             </div>
         </header>
+
+        <!-- #3698 — inline import refusal/alternative, never a blocking modal. -->
+        <div
+            id="project-import-notice"
+            class="project-import-notice"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            hidden
+        ></div>
 
         <!-- View Containers -->
         <div class="project-views">
@@ -348,7 +358,7 @@
     <!-- Details Panel -->
     <div class="project-drawer-backdrop project-details-backdrop" id="project-details-backdrop" hidden></div>
     <aside class="details-panel collapsed" id="details-panel" aria-label="Task details" data-i18n-aria-label="project-action-details">
-        <button class="panel-toggle" id="project-details-close" type="button" aria-controls="details-panel" aria-expanded="false" title="Close" data-i18n-title="action-close" aria-label="Close" data-i18n-aria-label="action-close">
+        <button class="panel-toggle" id="project-details-close" type="button" aria-controls="details-panel" aria-expanded="false" title="Details" data-i18n-title="project-action-details" aria-label="Details" data-i18n-aria-label="project-action-details">
             <span aria-hidden="true">&#x2139;&#xFE0F;</span>
         </button>
         <div class="panel-content">
@@ -361,11 +371,12 @@
     <!-- Modal Container -->
     <div id="project-modal" class="modal-container" aria-live="polite"></div>
 
-    <!-- Hidden file input for project import (MPP/XML/CSV/JSON) -->
+    <!-- Hidden file input for project import (XML/CSV/JSON). A native .mpp
+         is explained inline with the XML alternative instead of uploaded. -->
     <input
         type="file"
         id="project-import-input"
-        accept=".xml,.mpp,.csv,.json"
+        accept=".xml,.csv,.json"
         style="display: none"
         onchange="handleImportFile(this)"
     />
@@ -375,7 +386,8 @@
 <link rel="stylesheet" href="/suite/project/project-layout.css?v=2" />
 <link rel="stylesheet" href="/suite/project/project-views.css?v=2" />
 <link rel="stylesheet" href="/suite/project/project-status-panel.css?v=1" />
-<link rel="stylesheet" href="/suite/project/project-modals.css?v=2" />
+<link rel="stylesheet" href="/suite/project/project-modals.css?v=1" />
+<link rel="stylesheet" href="/suite/project/project-mobile.css?v=1" />
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/collab-comments/01_helpers.js"></script>

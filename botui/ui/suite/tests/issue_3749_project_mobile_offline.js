@@ -115,7 +115,7 @@ const html = read("botui/ui/suite/project/project.html");
 const layoutCss = read("botui/ui/suite/project/project-layout-project.css");
 const viewsCss = read("botui/ui/suite/project/project-views.css");
 const timelineCss = read("botui/ui/suite/project/project-views-timeline.css");
-const modalsCss = read("botui/ui/suite/project/project-modals.css");
+const mobileCss = read("botui/ui/suite/project/project-mobile.css");
 const mobileJs = read("botui/ui/suite/project/project-mobile.js");
 const packageJson = JSON.parse(read("botui/package.json"));
 const smoke = read("issues/app-contracts/app-smoke.toml");
@@ -156,8 +156,10 @@ check(html.indexOf("/suite/project/project-mobile.js?v=1") !== -1,
     "the mobile behaviour module ships with a cache-busting version");
 
 /* ── 2. the narrow block: phone layout, 44px targets, no clipping ─────── */
-const mobile = blockAt(modalsCss, "@media (max-width: 768px)", 2);
-check(mobile !== null, "project-modals.css ships a dedicated <=768px block");
+const mobile = blockAt(mobileCss, "@media (max-width: 768px)");
+check(mobile !== null, "project-mobile.css ships the <=768px block");
+check(html.indexOf("/suite/project/project-mobile.css?v=1") !== -1,
+    "project.html loads the phone stylesheet after the desktop ones");
 const bar = blockAt(mobile, ".project-mobile-bar {");
 const barIcon = blockAt(mobile, ".project-mobile-bar .btn-icon {");
 const drawer = blockAt(mobile, ".project-sidebar {");
@@ -180,6 +182,8 @@ check(/min-width\s*:\s*44px/.test(barIcon || "") && /min-height\s*:\s*44px/.test
     "mobile-bar toggles are 44x44 targets");
 check((px(declaration(menuItem, "min-height")) || 0) >= 44, "More menu items are 44px targets");
 check((px(declaration(listItem, "min-height")) || 0) >= 44, "project rows are 44px targets");
+check((px(declaration(blockAt(mobile, ".task-list-table tbody td {"), "height")) || 0) >= 44,
+    "list task cells pin the row to 44px in Firefox");
 check((px(declaration(panelToggle, "min-height")) || 0) >= 44 &&
     (px(declaration(panelToggle, "min-width")) || 0) >= 44, "the sheet close control is 44x44");
 check((px(declaration(pickerSelect, "min-height")) || 0) >= 44, "the view picker is a 44px target");
@@ -210,6 +214,10 @@ check(/visibility\s*:\s*hidden/.test(sheetClosed || "") && /pointer-events\s*:\s
     "the collapsed sheet is not hit-testable");
 check(/overflow-y\s*:\s*auto/.test(blockAt(mobile, ".details-panel .panel-content {") || ""),
     "the sheet content owns the vertical scroll");
+check((px(declaration(blockAt(mobile, ".details-panel .form-input,"), "min-height")) || 0) >= 44,
+    "dependency selects and inputs are 44px targets");
+check((px(declaration(blockAt(mobile, ".gantt-table-row .row-comment-btn,"), "min-height")) || 0) >= 44,
+    "row comment/remove controls are 44px targets");
 
 /* Touch sizes and overflow at 360 / 390. */
 [360, 390].forEach((width) => {
@@ -276,14 +284,20 @@ function runMobile(mobileMatches, onView) {
     const sidebar = doc.getElementById("project-sidebar");
     const sidebarBackdrop = doc.getElementById("project-sidebar-backdrop");
     const sidebarToggle = doc.getElementById("project-sidebar-toggle");
+    check(sidebar.getAttribute("aria-hidden") === "true" && sidebar.hasAttribute("inert"),
+        "at " + width + "px the closed drawer leaves the tab order");
     api.toggleSidebar();
     check(sidebar.classList.contains("open"), "at " + width + "px the picker toggle opens the drawer");
+    check(sidebar.hasAttribute("aria-hidden") === false && sidebar.hasAttribute("inert") === false,
+        "at " + width + "px the open drawer is exposed to assistive tech");
     check(sidebarBackdrop.hasAttribute("hidden") === false, "at " + width + "px the drawer shows its scrim");
     check(sidebarToggle.getAttribute("aria-expanded") === "true",
         "at " + width + "px the picker toggle reports expanded");
     api.toggleSidebar();
     check(!sidebar.classList.contains("open") && sidebarBackdrop.hasAttribute("hidden"),
         "at " + width + "px the picker toggle closes the drawer again");
+    check(sidebar.getAttribute("aria-hidden") === "true" && sidebar.hasAttribute("inert"),
+        "at " + width + "px closing the drawer hides it from the tab order again");
 
     const panel = doc.getElementById("details-panel");
     const detailsBackdrop = doc.getElementById("project-details-backdrop");
@@ -335,9 +349,9 @@ check(!desktop.doc.getElementById("project-sidebar").classList.contains("open"),
     "leaving the phone breakpoint closes every overlay");
 
 /* ── 4. i18n: every new label exists in all ten catalogs ──────────────── */
-const KEYS = ["project-more-actions", "project-action-details", "project-view-label",
-    "project-view-gantt", "project-view-timeline", "project-view-list",
-    "project-view-board", "project-view-resources"];
+const KEYS = ["project-more-actions", "project-mobile-actions", "project-action-details",
+    "project-view-label", "project-view-gantt", "project-view-timeline",
+    "project-view-list", "project-view-board", "project-view-resources"];
 ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"].forEach((locale) => {
     const catalog = read("botlib/locales/" + locale + "/ui-apps-runtime.ftl");
     KEYS.forEach((key) => check(new RegExp("^" + key + "\\s*=", "m").test(catalog),
