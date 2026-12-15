@@ -2,6 +2,9 @@
 
 var SIDEBAR_TAB_KEY = "docs_sidebar_tab";
 var SAVE_DEBOUNCE_MS = 1500;
+// #3725 — reading scrollHeight/getBoundingClientRect forces layout. Coalesce a
+// typing burst into one measurement after the keys settle, never per keystroke.
+var DOCS_MEASURE_DEBOUNCE_MS = 140;
 var TITLE_BG = "var(--id-paper)";
 var TITLE_COLOR = "var(--id-ink)";
 var TITLE_BORDER = "var(--id-line)";

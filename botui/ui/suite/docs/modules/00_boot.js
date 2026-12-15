@@ -101,12 +101,14 @@
         return response.text();
       })
       .catch(function () {
+        if (typeof capturePendingSaves === "function") capturePendingSaves();
         host.innerHTML = localViewHtml(doc);
         bindLocalView(host);
         return null;
       })
       .then(function (html) {
         if (html !== null && html !== undefined) {
+          if (typeof capturePendingSaves === "function") capturePendingSaves();
           host.innerHTML = viewHtml().decodeFragment(html);
           processHtmx(host);
         }
@@ -235,6 +237,7 @@
   function startBlank() {
     var host = document.getElementById("docs-content");
     if (!host) return;
+    if (typeof capturePendingSaves === "function") capturePendingSaves();
     host.innerHTML = "";
     var article = typeof ensureDocArticle === "function" ? ensureDocArticle() : null;
     if (article && typeof docsEnsureArticleDocId === "function") docsEnsureArticleDocId(article);
@@ -253,6 +256,7 @@
 
   function openSharedLink(token) {
     var host = document.getElementById("docs-content");
+    if (host && typeof capturePendingSaves === "function") capturePendingSaves();
     if (host) host.innerHTML = "";
     status(docsT("docs-shared-loading", "Loading shared document…"), false);
     fetch("/api/docs/shared/" + encodeURIComponent(token))

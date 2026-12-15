@@ -122,6 +122,47 @@ function updatePageCount() {
   );
 }
 
+// #3725 — one coalesced measurement per typing burst. The input handler only
+// schedules; the timer, and then an idle slot when the browser has one, performs
+// the scrollHeight/getBoundingClientRect reads. Reads never move the caret.
+var docsMeasureTimer = null;
+function docsMeasureNow() {
+  docsMeasureTimer = null;
+  var article = getActiveArticle();
+  if (!article) return;
+  updatePageCount();
+  if (typeof window.docsMeasurePageLayout === "function") {
+    window.docsMeasurePageLayout(article);
+  }
+}
+function scheduleDocsMeasure() {
+  if (typeof setTimeout !== "function") return;
+  if (docsMeasureTimer !== null) clearTimeout(docsMeasureTimer);
+  docsMeasureTimer = setTimeout(function () {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(docsMeasureNow, { timeout: 300 });
+    } else if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(docsMeasureNow);
+    } else {
+      docsMeasureNow();
+    }
+  }, typeof DOCS_MEASURE_DEBOUNCE_MS === "number" ? DOCS_MEASURE_DEBOUNCE_MS : 140);
+}
+window.scheduleDocsMeasure = scheduleDocsMeasure;
+
+// The input listener may be exercised in stripped harnesses that provide only
+// scheduleSave; the provider still keeps the innerHTML read out of the keystroke.
+function docsQueueArticleSave(article) {
+  if (!article) return;
+  if (typeof scheduleSaveArticle === "function") {
+    scheduleSaveArticle(article);
+    return;
+  }
+  scheduleSave(article.dataset ? article.dataset.docId : null, function () {
+    return article.innerHTML;
+  });
+}
+
 function docsCollabEditPayload(article, pendingEdit, lastTextLength) {
   var text = article.textContent || "";
   var newLength = text.length;
@@ -193,8 +234,8 @@ function attachEditorHandlers(host) {
     };
   });
   article.addEventListener("input", function (e) {
-    scheduleSave(article.dataset.docId, article.innerHTML);
-    updatePageCount();
+    docsQueueArticleSave(article);
+    scheduleDocsMeasure();
     // #3855 — a whole-document replacement (translation) knows both its
     // pre-image and its result, so it must travel as one complete replace
     // transaction. Consume that intent before the caret/length fallback can

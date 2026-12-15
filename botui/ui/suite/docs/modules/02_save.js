@@ -87,6 +87,41 @@ function docsServerTitle(docId) {
   return typeof view.dataset.title === "string" ? view.dataset.title : undefined;
 }
 
+// #3725 — the keystroke path must not stringify the whole article. Callers that
+// already hold a body pass a string; the editor passes a provider that is read
+// once at flush time, after the 1.5 s debounce (or on blur/close).
+function docsArticleContent(article, docId) {
+  return function () {
+    if (!article) return null;
+    if (article.isConnected === false) return null;
+    var current = article.dataset ? article.dataset.docId : null;
+    if (docId && current && String(current) !== String(docId)) return null;
+    return article.innerHTML;
+  };
+}
+
+function docsResolveContent(value) {
+  if (typeof value !== "function") return value;
+  try { return value(); } catch (error) { return null; }
+}
+
+function scheduleSaveArticle(article, title) {
+  if (!article) return;
+  var id = article.dataset ? article.dataset.docId : null;
+  scheduleSave(id, docsArticleContent(article, id), title);
+}
+
+// A document switch replaces the article before the provider is read. Capture
+// the pending body while the old DOM is still connected so the debounced write
+// keeps the old document's edits.
+function capturePendingSaves() {
+  docsWrites.forEach(function (entry) {
+    if (!entry || !entry.next || typeof entry.content !== "function") return;
+    var captured = docsResolveContent(entry.content);
+    if (captured !== null && captured !== undefined) entry.content = captured;
+  });
+}
+
 function scheduleSave(id, content) {
   // The static/perf contract keeps this two-argument declaration; the rename
   // path passes the pending title as the third argument.
@@ -107,6 +142,7 @@ function scheduleSave(id, content) {
     entry.title = title;
   }
   entry.failed = false;
+  entry.content = content;
   clearTimeout(entry.timer);
   function active() {
     var article = typeof getActiveArticle === "function" && getActiveArticle();
@@ -114,7 +150,11 @@ function scheduleSave(id, content) {
   }
   setSaveStatus("Saving...", false);
   entry.next = function () {
-    var payload = JSON.stringify({ id: docId, content: content, title: entry.title });
+    var body = docsResolveContent(entry.content);
+    // A provider whose article left the DOM has nothing current to send; never
+    // fall back to a stale synchronous capture from the typing path.
+    if (body === null || body === undefined) return Promise.resolve();
+    var payload = JSON.stringify({ id: docId, content: body, title: entry.title });
     return docsWriteRequest(entry.title === undefined ? "/api/docs/autosave" : "/api/docs/save", {
       method: "POST",
       keepalive: document.hidden && new Blob([payload]).size < 60000,
@@ -169,7 +209,7 @@ function scheduleSave(id, content) {
           window.GBCollabVersions.snapshot({
             resourceType: "docs",
             resourceId: String(docId),
-            content: content
+            content: body
           }).catch(function (err) {
             console.debug("[gb-docs] Collab snapshot failed:", err);
           });
@@ -191,7 +231,7 @@ function scheduleSave(id, content) {
           if (entry.title !== undefined) meta.title = entry.title;
           if (entry.baseTitle !== undefined) meta.baseTitle = entry.baseTitle;
           try {
-            kept = window.GBOfflineDraft.save(docDraftKey(docId), content, meta) === true;
+            kept = window.GBOfflineDraft.save(docDraftKey(docId), body, meta) === true;
           } catch (saveError) {
             console.debug("[gb-docs] Draft write failed:", saveError);
             kept = false;
@@ -209,7 +249,7 @@ function scheduleSave(id, content) {
           window.GBOfflineDraft
             ? docsT("docs-save-draft-lost", "Save failed — draft not kept")
             : docsT("docs-save-failed", "Save failed"),
-          function () { scheduleSave(docId, content, entry.title); }
+          function () { scheduleSave(docId, entry.content, entry.title); }
         );
       });
   };

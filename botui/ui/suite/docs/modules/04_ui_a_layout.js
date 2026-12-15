@@ -141,18 +141,29 @@ function fitPageToWidth(article) {
 }
 window.fitPageToWidth = fitPageToWidth;
 
+// #3725 — the shared measurement tick (03_editor.js) owns the deferral, so page
+// guides and the page counter read layout once per burst, not once per keystroke.
+window.docsMeasurePageLayout = function (article) {
+  if (!article) return;
+  if (typeof fitPageToWidth === "function") fitPageToWidth(article);
+  else if (typeof renderPageGuides === "function") renderPageGuides(article);
+};
+
 function watchPageGuides() {
   if (window.__docsPageGuideBound) return;
   window.__docsPageGuideBound = true;
   var timer = null;
   var schedule = function () {
+    if (typeof scheduleDocsMeasure === "function") {
+      scheduleDocsMeasure();
+      return;
+    }
     clearTimeout(timer);
     timer = setTimeout(function () {
       var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
-      if (article) {
-        fitPageToWidth(article);
-        renderPageGuides(article);
-      }
+      if (!article) return;
+      if (typeof fitPageToWidth === "function") fitPageToWidth(article);
+      else if (typeof renderPageGuides === "function") renderPageGuides(article);
     }, 150);
   };
   document.addEventListener("input", schedule, true);
