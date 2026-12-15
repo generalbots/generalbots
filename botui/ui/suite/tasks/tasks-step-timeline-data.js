@@ -13,15 +13,9 @@
   }
 
   function headers() {
-    if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
-      return window.GBShared.auth.headers({ "Content-Type": "application/json" });
-    }
-    var out = { "Content-Type": "application/json" };
-    try {
-      var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-      if (token) out.Authorization = "Bearer " + token;
-    } catch (error) { /* cookie-only session */ }
-    return out;
+    var defaults = { "Content-Type": "application/json" };
+    var session = window.GBSessionCompat;
+    return session ? session.headers(defaults) : defaults;
   }
 
   function request(url, options) {

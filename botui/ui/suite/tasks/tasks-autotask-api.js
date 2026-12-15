@@ -1,16 +1,8 @@
 "use strict";
 (function () {
-  var TOKEN = null;
-
   function authHeaders() {
-    if (window.GBShared && window.GBShared.auth) return window.GBShared.auth.headers(null, { management: true });
-    var token =
-      (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-      localStorage.getItem("gb-access-token") ||
-      localStorage.getItem("management_token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      "";
-    return token ? { Authorization: "Bearer " + token } : {};
+    var session = window.GBSessionCompat;
+    return session ? session.headers(null, { management: true }) : {};
   }
 
   function esc(s) {
