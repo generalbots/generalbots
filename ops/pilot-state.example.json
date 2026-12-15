@@ -1,0 +1,33 @@
+{
+  "_comment": "Synthetic rehearsal input for scripts/pilot_cohort.py rollback --dry-run (#3775). It contains no customer data.",
+  "admissions_open": true,
+  "features": {
+    "docs": true,
+    "sheets": true
+  },
+  "active_sessions": [
+    {
+      "id": "rehearsal-session-1",
+      "accepted_sequence": 41
+    },
+    {
+      "id": "rehearsal-session-2",
+      "accepted_sequence": 42
+    }
+  ],
+  "accepted_writes": [
+    {
+      "id": "rehearsal-write-1",
+      "sequence": 40,
+      "durable": true,
+      "document": "rehearsal-doc-a"
+    },
+    {
+      "id": "rehearsal-write-2",
+      "sequence": 42,
+      "durable": true,
+      "document": "rehearsal-doc-b"
+    }
+  ],
+  "build_sha": "54575a8e3f535003b74deb7e6c8b3eebfeee35c4"
+}

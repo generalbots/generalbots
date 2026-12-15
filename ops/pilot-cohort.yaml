@@ -1,0 +1,135 @@
+# ops/pilot-cohort.yaml — January 2027 pilot decision record (#3775)
+#
+# This is the declarative half of the pilot admission gate. It records the
+# build that may be piloted, the capped cohort, the feature/capability matrix,
+# the named owners and the rollback target. It is deliberately fail-closed:
+# while `status` is `proposed`, no admission is open and no feature gate is on.
+#
+# Consumers:
+#   scripts/pilot_cohort.py validate
+#   scripts/pilot_cohort.py admit --build <sha> --fresh --within-limits
+#   scripts/pilot_cohort.py gate --feature docs --build <sha>
+#   scripts/pilot_cohort.py rollback --dry-run --state <state.json>
+#
+# Shape: flat dotted keys parsed by scripts/slo_common.py, so the gate has no
+# YAML dependency. Proof lane names follow the January 1 pilot lanes; a feature
+# stays off until its lane proof is PASS on the exact build. Evidence
+# references are opaque and must start with `private:` or `restricted:`.
+#
+# The 20-account ceiling is a proposal, not a capacity result. The separate
+# concurrency ceilings below are intentionally lower and must be replaced with
+# measured values before the first admission.
+
+version: 1
+issue: 3775
+status: proposed
+pilot: january-2027
+owner: platform-oncall
+decision_maker: product-lead
+technical_owner: platform-lead
+on_call_backup: platform-oncall-backup
+approved_at: 2026-12-14T12:00:00Z
+expires_at: 2027-01-31T23:59:59Z
+observation_window_hours: 72
+approval_interval_hours: 24
+
+build.sha: 54575a8e3f535003b74deb7e6c8b3eebfeee35c4
+build.image_digest: sha256:723583d31c2b332bfd37e5bf6a81a657ac7515c7c0cb3897b80675b8bda3a9de
+build.config_revision: pilot-cohort-r1
+
+# Up to 20 nominated accounts, and a separate (lower) concurrency ceiling.
+cohort.max_accounts: 20
+cohort.max_concurrent_sessions: 20
+cohort.max_concurrent_editors: 5
+cohort.max_ai_turns: 2
+cohort.admitted: 0
+cohort.admissions_open: false
+cohort.accounts:
+  - pilot-account-01
+  - pilot-account-02
+  - pilot-account-03
+  - pilot-account-04
+  - pilot-account-05
+  - pilot-account-06
+  - pilot-account-07
+  - pilot-account-08
+  - pilot-account-09
+  - pilot-account-10
+  - pilot-account-11
+  - pilot-account-12
+  - pilot-account-13
+  - pilot-account-14
+  - pilot-account-15
+  - pilot-account-16
+  - pilot-account-17
+  - pilot-account-18
+  - pilot-account-19
+  - pilot-account-20
+
+# Mandatory proof lanes. Missing evidence blocks the lane and every feature
+# that depends on it. A PASS must name the same build and a restricted,
+# opaque evidence reference.
+proof.writes_recovery.state: missing
+proof.writes_recovery.owner: security-lead
+proof.writes_recovery.build: 54575a8e3f535003b74deb7e6c8b3eebfeee35c4
+proof.drive_desktop.state: missing
+proof.drive_desktop.owner: desktop-lead
+proof.drive_desktop.build: 54575a8e3f535003b74deb7e6c8b3eebfeee35c4
+proof.office.state: missing
+proof.office.owner: office-lead
+proof.office.build: 54575a8e3f535003b74deb7e6c8b3eebfeee35c4
+proof.mobile.state: missing
+proof.mobile.owner: mobile-lead
+proof.mobile.build: 54575a8e3f535003b74deb7e6c8b3eebfeee35c4
+proof.enterprise_ops.state: missing
+proof.enterprise_ops.owner: platform-oncall
+proof.enterprise_ops.build: 54575a8e3f535003b74deb7e6c8b3eebfeee35c4
+proof.security.state: missing
+proof.security.owner: security-lead
+proof.security.build: 54575a8e3f535003b74deb7e6c8b3eebfeee35c4
+
+# Capability matrix. `requested` records intent; `enabled` is what admission
+# actually allows. Enabled is impossible while the lane proof is missing.
+feature.docs.requested: true
+feature.docs.enabled: false
+feature.docs.lane: office
+feature.sheets.requested: true
+feature.sheets.enabled: false
+feature.sheets.lane: office
+feature.slides.requested: true
+feature.slides.enabled: false
+feature.slides.lane: office
+feature.project.requested: true
+feature.project.enabled: false
+feature.project.lane: office
+feature.mail.requested: false
+feature.mail.enabled: false
+feature.mail.lane: office
+feature.drive.requested: true
+feature.drive.enabled: false
+feature.drive.lane: drive_desktop
+feature.desktop.requested: true
+feature.desktop.enabled: false
+feature.desktop.lane: drive_desktop
+feature.mobile_android.requested: false
+feature.mobile_android.enabled: false
+feature.mobile_android.lane: mobile
+feature.mobile_ios.requested: false
+feature.mobile_ios.enabled: false
+feature.mobile_ios.lane: mobile
+feature.xrm.requested: true
+feature.xrm.enabled: false
+feature.xrm.lane: enterprise_ops
+
+# Rollback is rehearsed offline and must stay recent. The dry-run command
+# proves admissions stop, sessions drain, acknowledged writes reconcile and the
+# build returns to the last known compatible application build without
+# deleting or overwriting accepted work.
+rollback.last_known_good_sha: 56987d2a916fe6b47a4daec35232d304d91d2a2a
+rollback.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
+rollback.drain_runbook: botbook/src/10-configuration-deployment/operations/runbook-disable-tenant.md
+rollback.rehearsal_command: python3 scripts/pilot_cohort.py rollback --dry-run --json --state ops/pilot-state.example.json
+rollback.rehearsed_at: 2026-12-14T20:00:00Z
+rollback.rehearsal_window_days: 30
+rollback.rehearsal_state: pass
+rollback.rehearsal_evidence: private:pilot/rehearsals/rollback-2026-12-14
