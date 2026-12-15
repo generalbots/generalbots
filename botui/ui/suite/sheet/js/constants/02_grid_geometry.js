@@ -17,6 +17,10 @@
   }
   D.markSheetRecalc = markSheetRecalc;
 
+  function makeCellCache() {
+    return typeof D.createCellCache === "function" ? D.createCellCache() : new Map();
+  }
+
   function freshGridState() {
     return {
       totalRows: D.DEFAULT_TOTAL_ROWS,
@@ -25,7 +29,7 @@
       scrollLeft: 0,
       viewportHeight: 0,
       viewportWidth: 0,
-      cells: new Map(),
+      cells: makeCellCache(),
       pool: [],
       usedCount: 0,
       root: null,
@@ -34,6 +38,13 @@
       body: null,
       requestSeq: 0,
       lastRenderedRange: null,
+      rangeInFlight: null,
+      lastSuccessRange: null,
+      failedRange: null,
+      rangeFailureNode: null,
+      rangeFailureText: null,
+      rangeFailureButton: null,
+      __cacheScope: null,
       selectedRow: 0,
       selectedCol: 0,
       editingCell: null,
@@ -192,18 +203,121 @@
   }
   D.boundSheetId = boundSheetId;
 
-  VirtualGrid.requestRange = function (afterApply) {
+  VirtualGrid.currentCacheScope = function () {
+    var inst = this.instance || null;
+    var ws = inst && typeof inst.worksheetIndex === "number"
+      ? inst.worksheetIndex
+      : (typeof D.WORKSHEET_INDEX === "number" ? D.WORKSHEET_INDEX : 0);
+    return boundSheetId(inst) + "|" + ws;
+  };
+
+  // Switching workbook or worksheet is a new scope: no cell from the previous
+  // scope can be trusted, and a pending local value must not leak across it.
+  VirtualGrid.resetCellCache = function () {
+    this.requestSeq++;
+    this.cells = makeCellCache();
+    this.rangeInFlight = null;
+    this.lastSuccessRange = null;
+    this.failedRange = null;
+    this.lastRenderedRange = null;
+    this.hideRangeFailure();
+  };
+
+  // A remote edit, structural change or explicit clear invalidates the affected
+  // clean tiles. The next requestRange re-fetches instead of deduplicating.
+  VirtualGrid.invalidateCell = function (row, col) {
+    this.requestSeq++;
+    var key = String(row) + "," + String(col);
+    if (this.cells && typeof this.cells.delete === "function") this.cells.delete(key);
+    this.lastSuccessRange = null;
+    this.lastRenderedRange = null;
+  };
+
+  VirtualGrid.invalidateAllCells = function () {
+    this.requestSeq++;
+    if (this.cells && typeof this.cells.clear === "function") this.cells.clear();
+    this.rangeInFlight = null;
+    this.lastSuccessRange = null;
+    this.failedRange = null;
+    this.lastRenderedRange = null;
+    this.hideRangeFailure();
+  };
+
+  VirtualGrid.showRangeFailure = function (message) {
+    var label = message || D.a11yT("gb-state-error-title", "Could not load this content");
+    this.rangeFailureMessage = label;
+    var host = this.root || this.body;
+    if (!host || typeof document === "undefined" || typeof document.createElement !== "function") return;
+    if (!this.rangeFailureNode) {
+      var node = document.createElement("div");
+      node.className = "vg-range-failure";
+      node.setAttribute("role", "status");
+      node.setAttribute("aria-live", "polite");
+      node.style.cssText = "position:absolute;left:var(--id-space-2,8px);top:var(--id-space-2,8px);right:var(--id-space-2,8px);z-index:20;display:flex;align-items:center;gap:var(--id-space-2,8px);padding:var(--id-space-2,8px) var(--id-space-3,12px);border-radius:var(--id-radius-panel,6px);background:var(--id-surface,var(--sheet-bg));color:var(--sheet-fg);border:1px solid var(--sheet-border);font-size:var(--id-text-xs);";
+      var text = document.createElement("span");
+      text.className = "vg-range-failure-text";
+      node.appendChild(text);
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "vg-range-failure-retry";
+      button.style.cssText = "margin-left:auto;padding:var(--id-space-1,4px) var(--id-space-3,12px);border-radius:var(--id-radius-sm,4px);border:1px solid var(--id-accent,var(--sheet-border));background:transparent;color:var(--id-accent,var(--sheet-fg));cursor:pointer;";
+      button.addEventListener("click", this.retryFailedRange.bind(this));
+      node.appendChild(button);
+      host.appendChild(node);
+      this.rangeFailureNode = node;
+      this.rangeFailureText = text;
+      this.rangeFailureButton = button;
+    }
+    if (this.rangeFailureText) this.rangeFailureText.textContent = label;
+    if (this.rangeFailureButton) this.rangeFailureButton.textContent = D.a11yT("action-retry", "Retry");
+    this.rangeFailureNode.style.display = "flex";
+  };
+
+  VirtualGrid.hideRangeFailure = function () {
+    if (this.rangeFailureNode) this.rangeFailureNode.style.display = "none";
+  };
+
+  // Retry the viewport currently on screen without requiring a scroll that
+  // changes the visible range. A failed request never stays deduplicated.
+  VirtualGrid.retryFailedRange = function () {
+    if (!this.failedRange) return false;
+    this.failedRange = null;
+    this.hideRangeFailure();
+    this.lastSuccessRange = null;
+    this.lastRenderedRange = null;
+    this.requestRange(null, { force: true });
+    return true;
+  };
+
+  VirtualGrid.requestRange = function (afterApply, options) {
     if (this.skipFirstRange) {
       this.skipFirstRange = false;
       return;
     }
     if (!this.viewportHeight) return;
     if (D.isSheetOpenPending && D.isSheetOpenPending(this.instance)) return;
+    var force = options === true || !!(options && options.force);
+    if (typeof this.currentCacheScope === "function") {
+      var scope = this.currentCacheScope();
+      if (this.__cacheScope !== scope) {
+        this.resetCellCache();
+        this.__cacheScope = scope;
+      }
+    }
     const range = this.visibleRowRange();
     const cols = this.visibleColRange();
     const rangeKey = range.start + ":" + range.end + "|" + cols.start + ":" + cols.end;
-    if (this.lastRenderedRange === rangeKey) return;
+    if (!force) {
+      if (this.rangeInFlight === rangeKey) return;
+      if (this.lastSuccessRange === rangeKey) { this.lastRenderedRange = rangeKey; return; }
+      if (this.failedRange && this.failedRange.key === rangeKey) {
+        if (typeof this.showRangeFailure === "function") this.showRangeFailure();
+        return;
+      }
+      if (this.lastRenderedRange === rangeKey) return;
+    }
     this.lastRenderedRange = rangeKey;
+    this.rangeInFlight = rangeKey;
 
     this.renderRowHeaders(range);
 
@@ -219,17 +333,34 @@
           var active = D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
           if (active && boundSheetId(active) !== issuedId) return;
         }
-        if (data.cells) {
+        if (self.rangeInFlight === rangeKey) self.rangeInFlight = null;
+        self.lastSuccessRange = rangeKey;
+        self.failedRange = null;
+        if (typeof self.hideRangeFailure === "function") self.hideRangeFailure();
+        if (data && data.cells) {
           for (var k in data.cells) {
-            self.cells.set(k, data.cells[k]);
+            if (self.cells && typeof self.cells.applyServer === "function") {
+              self.cells.applyServer(k, data.cells[k]);
+            } else if (self.cells && typeof self.cells.set === "function") {
+              self.cells.set(k, data.cells[k]);
+            }
           }
         }
-        if (data.total_rows) self.totalRows = Math.max(self.totalRows, data.total_rows);
-        if (data.total_cols) self.totalCols = Math.max(self.totalCols, data.total_cols);
+        if (data && data.total_rows) self.totalRows = Math.max(self.totalRows, data.total_rows);
+        if (data && data.total_cols) self.totalCols = Math.max(self.totalCols, data.total_cols);
         self.render();
         if (typeof afterApply === "function") afterApply();
       })
       .catch(function (err) {
+        if (seq !== self.requestSeq) return;
+        if (inst && boundSheetId(inst) !== issuedId) return;
+        // Clear only this request's reservation: an older successful window
+        // stays valid and a newer in-flight window keeps its own key.
+        if (self.rangeInFlight === rangeKey) self.rangeInFlight = null;
+        if (self.lastRenderedRange === rangeKey) self.lastRenderedRange = null;
+        if (self.lastSuccessRange === rangeKey) self.lastSuccessRange = null;
+        self.failedRange = { key: rangeKey, range: range, cols: cols, error: err };
+        if (typeof self.showRangeFailure === "function") self.showRangeFailure();
         console.debug("[gb-sheet] Range fetch failed:", err);
       });
   };

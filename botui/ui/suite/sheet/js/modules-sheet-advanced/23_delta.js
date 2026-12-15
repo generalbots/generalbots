@@ -11,13 +11,22 @@
           var r = start + i;
           (row || []).forEach(function (val, c) {
             var key = r + "," + c;
-            if (VG.cells) VG.cells.set(key, Object.assign({}, VG.cells.get(key) || {}, { value: val == null ? "" : String(val) }));
+            var next = Object.assign({}, VG.cells.get(key) || {}, { value: val == null ? "" : String(val) });
+            if (VG.cells.applyServer) VG.cells.applyServer(key, next);
+            else VG.cells.set(key, next);
           });
         });
-        if (VG.lastRenderedRange != null) VG.lastRenderedRange = null;
+        if (VG.lastRenderedRange != null || VG.lastSuccessRange != null) {
+          VG.lastRenderedRange = null;
+          VG.lastSuccessRange = null;
+        }
         if (typeof VG.requestRange === "function") VG.requestRange();
       }
-      if (op.op === "clear_rows" && VG && VG.cells) { VG.cells.clear(); if (typeof VG.requestRange === "function") VG.requestRange(); }
+      if (op.op === "clear_rows" && VG && VG.cells) {
+        if (typeof VG.invalidateAllCells === "function") VG.invalidateAllCells();
+        else VG.cells.clear();
+        if (typeof VG.requestRange === "function") VG.requestRange();
+      }
       if (op.op === "set_col_widths" && Array.isArray(op.widths) && window.SheetCore && window.SheetCore.refreshWidths) {
         var w = window.__LOADED_SHEET;
         if (w && w.worksheets && w.worksheets[0]) w.worksheets[0].column_widths = op.widths;

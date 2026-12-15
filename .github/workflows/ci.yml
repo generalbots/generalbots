@@ -1357,6 +1357,9 @@ jobs:
           # #3693 — the standalone analytics route loads htmx + htmx-auth itself
           # and processes its hx-get panels; the desktop shell path stays intact.
           node botui/ui/suite/tests/issue_3693_analytics_htmx_offline.js
+          # #3702 — the virtual grid cell cache is bounded and a failed viewport
+          # offers one Retry at the same scroll position.
+          node botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
           node botui/ui/suite/tests/webtest-mail-queue-status.js

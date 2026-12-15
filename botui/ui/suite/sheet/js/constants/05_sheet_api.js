@@ -156,7 +156,24 @@
           end_row: endRow,
           end_col: endCol
         })
-      }).then(function (r) { return r.json(); }).catch(function () { return { cells: {} }; });
+      }).then(function (r) {
+        // #3702 — a failed request is a failure, not a blank range. Only a
+        // successful response may be applied; the grid offers Retry instead.
+        if (!r || r.ok === false) {
+          var error = new Error("sheet range request failed");
+          error.status = r && r.status ? r.status : 0;
+          throw error;
+        }
+        return r.json();
+      }).then(function (data) {
+        if (!data || typeof data !== "object") {
+          throw new Error("sheet range response was not an object");
+        }
+        // A genuinely empty successful tile still carries `cells: {}`; accept
+        // an omitted map as an empty tile without turning it into a failure.
+        if (!data.cells || typeof data.cells !== "object") data.cells = {};
+        return data;
+      });
     },
 
     load: function (id) {

@@ -81,9 +81,9 @@ test("[BASELINE-OBSERVE] grid viewport windowing is shipped (row + column + requ
   containsAll(GEOMETRY, [
     "VirtualGrid.visibleRowRange = function ()",
     "VirtualGrid.visibleColRange = function ()",
-    "VirtualGrid.requestRange = function ()",
+    "VirtualGrid.requestRange = function (afterApply, options)",
     "D.SheetAPI.getRange(range.start, cols.start, range.end - 1, cols.end - 1",
-    "if (this.lastRenderedRange === rangeKey) return;",
+    "if (this.lastSuccessRange === rangeKey) { this.lastRenderedRange = rangeKey; return; }",
   ]);
   assert(countMatches(src(GEOMETRY), /OVERSCAN/g) >= 1, "overscan constant missing");
 });

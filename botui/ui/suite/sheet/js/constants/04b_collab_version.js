@@ -87,7 +87,11 @@
     var existing = grid.cells.get(key) || {};
     var merged = Object.assign({}, existing, { value: cell.value });
     if (cell.seq) merged.__seq = cell.seq;
-    grid.cells.set(key, merged);
+    if (grid.cells && typeof grid.cells.applyServer === "function") {
+      grid.cells.applyServer(key, merged);
+    } else {
+      grid.cells.set(key, merged);
+    }
     if (cell.seq) markApplied(docId, key, cell.seq);
     observe(docId, cell.seq);
     paint(grid, cell.row, cell.col, cell.value);

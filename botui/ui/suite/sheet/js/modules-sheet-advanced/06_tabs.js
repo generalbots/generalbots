@@ -83,14 +83,17 @@
     const idx = wsIndex();
     if (!sheet || !sheet.worksheets || !sheet.worksheets[idx]) return;
     const ws = sheet.worksheets[idx];
-    g.cells = new Map();
+    g.cells = D.createCellCache ? D.createCellCache() : new Map();
     if (ws.data) {
-      for (const cellRef in ws.data) {
-        g.cells.set(cellRef, ws.data[cellRef]);
-      }
+      if (g.cells.loadClean) g.cells.loadClean(ws.data);
+      else for (const cellRef in ws.data) g.cells.set(cellRef, ws.data[cellRef]);
     }
     g.requestSeq++;
     g.lastRenderedRange = null;
+    g.rangeInFlight = null;
+    g.lastSuccessRange = null;
+    g.failedRange = null;
+    if (typeof g.currentCacheScope === "function") g.__cacheScope = g.currentCacheScope();
     g.requestRange();
     if (window.SheetAdvanced && window.SheetAdvanced.setRange) {
       window.SheetAdvanced.setRange(0, 0, 0, 0);

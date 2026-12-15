@@ -14,6 +14,7 @@ const ROOT = path.join(__dirname, "..");
 const HTMX_EXTENSION = path.join(ROOT, "ui", "suite", "js", "vendor", "htmx-json-enc.js");
 const MINIMAL_EXTENSION = path.join(ROOT, "ui", "minimal", "js", "vendor", "htmx-json-enc.js");
 const SHEET_CONSTANTS = path.join(ROOT, "ui", "suite", "sheet", "js", "constants", "01_constants.js");
+const SHEET_CACHE = path.join(ROOT, "ui", "suite", "sheet", "js", "constants", "01b_cell_cache.js");
 const SHEET_GEOMETRY = path.join(ROOT, "ui", "suite", "sheet", "js", "constants", "02_grid_geometry.js");
 
 let passed = 0;
@@ -185,6 +186,7 @@ function loadSheetGeometry() {
   sandbox.globalThis = sandbox;
   const context = vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(SHEET_CONSTANTS, "utf8"), context, { filename: "01_constants.js" });
+  vm.runInContext(fs.readFileSync(SHEET_CACHE, "utf8"), context, { filename: "01b_cell_cache.js" });
   vm.runInContext(fs.readFileSync(SHEET_GEOMETRY, "utf8"), context, { filename: "02_grid_geometry.js" });
   return sandbox.window.SheetDefaults;
 }
