@@ -3,6 +3,7 @@
 (function () {
     'use strict';
     var returnSearch = '';
+    var returnFocus = null;
 
     function api() { return window._retail || {}; }
 
@@ -12,10 +13,11 @@
     }
 
     window.GBRetailWorkflow = {
-        drill: function (sku, branch) {
+        drill: function (sku, branch, rowIndex, opener) {
             var app = api();
             var search = document.getElementById('stock-search');
             returnSearch = search ? search.value : '';
+            returnFocus = opener || null;
             if (typeof app.switchTab === 'function') {
                 app.switchTab('stock', document.getElementById('retail-tab-stock'));
             }
@@ -26,10 +28,12 @@
             }
             var rows = Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr'));
             var row = rows.filter(function (tr) {
-                var key = tr.getAttribute('data-retail-key') || tr.getAttribute('data-retail-sku') ||
-                    tr.getAttribute('data-retail-product') || '';
+                var key = tr.getAttribute('data-retail-key') ?? (tr.getAttribute('data-retail-sku') ||
+                    tr.getAttribute('data-retail-product') || '');
                 var rowBranch = tr.getAttribute('data-retail-branch') || '';
-                return key === String(sku || '') && (!branch || !rowBranch || rowBranch === String(branch));
+                var exactIndex = rowIndex != null && tr.getAttribute('data-retail-stock-index') === String(rowIndex);
+                return (rowIndex == null || exactIndex) && key === String(sku || '') &&
+                    (!branch || rowBranch === String(branch));
             })[0];
             if (!row) {
                 var note = document.getElementById('retail-stock-scope');
@@ -56,9 +60,11 @@
                 if (typeof app.searchStock === 'function') app.searchStock(search.value);
             }
             if (back) back.hidden = true;
-            if (typeof app.switchTab === 'function') {
-                app.switchTab('dashboard', document.getElementById('retail-tab-dashboard'));
-            }
+            var tab = document.getElementById('retail-tab-dashboard');
+            if (typeof app.switchTab === 'function') app.switchTab('dashboard', tab);
+            var target = returnFocus && returnFocus.isConnected ? returnFocus : tab;
+            if (target && typeof target.focus === 'function') target.focus();
+            returnFocus = null;
         }
     };
 })();

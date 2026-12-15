@@ -316,6 +316,13 @@ hr-chat-suggest-2 = What information can I request?
 hr-chat-note = Only the active review stage is shared. Résumés, identities, compensation, evaluations and protected attributes are excluded.
 
 retail-no-alerts = All stock OK
+retail-stock-none-assessed = 재고를 평가할 수 있는 SKU가 없습니다.
+retail-stock-known-low = 확인된 재고 부족: { $count }
+retail-stock-unverified-count = 확인 필요: { $count }
+retail-stock-verify = 측정값 확인
+retail-stock-out = 재고 없음
+retail-stock-low = 재고 부족
+retail-stock-in = 재고 있음
 retail-left-suffix = left
 retail-no-stock = No stock entries for this branch and period.
 retail-no-top-products = No top products for this branch and period.

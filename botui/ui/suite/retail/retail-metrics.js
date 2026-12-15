@@ -7,7 +7,7 @@
     var DASH = "—";
 
     function finite(value) {
-        if (value === null || value === undefined || value === "") return null;
+        if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
         var number = Number(value);
         return Number.isFinite(number) ? number : null;
     }
@@ -48,13 +48,34 @@
         return values.reduce(function (total, value) { return total + value; }, 0);
     }
 
+    function stockReading(row) {
+        var available = finite(row && row.available);
+        var minimum = finite(row && row.min);
+        var status = "unknown";
+        if (available !== null && minimum !== null) {
+            status = available <= minimum ? "low" : "ok";
+        }
+        return { row: row || {}, available: available, minimum: minimum, status: status };
+    }
+
+    function stockSummary(stock, loaded) {
+        var readings = loaded && Array.isArray(stock) ? stock.map(stockReading) : [];
+        var low = 0;
+        var unverified = 0;
+        readings.forEach(function (reading, index) {
+            reading.index = index;
+            if (reading.status === "low") low += 1;
+            if (reading.status === "unknown") unverified += 1;
+        });
+        return {
+            readings: readings,
+            low: !loaded || (unverified > 0 && unverified === readings.length) ? null : low,
+            unverified: unverified,
+        };
+    }
+
     function lowStock(stock, loaded) {
-        if (!loaded) return null;
-        return (Array.isArray(stock) ? stock : []).filter(function (row) {
-            var available = finite(row && row.available);
-            var minimum = finite(row && row.min);
-            return available !== null && minimum !== null && available <= minimum;
-        }).length;
+        return stockSummary(stock, loaded).low;
     }
 
     function activePromos(promos, loaded, branch) {
@@ -66,12 +87,12 @@
         }).length;
     }
 
-    function statValues(state) {
+    function statValues(state, inventory) {
         var source = state || {};
         var products = Array.isArray(source.topProducts) ? source.topProducts : [];
         var revenueValue = revenue(products, source.topProductsLoaded === true);
         var orderValue = orders(products, source.topProductsLoaded === true);
-        var lowValue = lowStock(source.stock, source.stockLoaded === true);
+        var lowValue = inventory ? inventory.low : lowStock(source.stock, source.stockLoaded === true);
         var promoValue = activePromos(source.promos, source.promosLoaded === true, source.currentBranch);
         return {
             "stat-revenue": revenueValue === null ? DASH : money(revenueValue),
@@ -89,6 +110,7 @@
         revenue: revenue,
         orders: orders,
         lowStock: lowStock,
+        stockSummary: stockSummary,
         activePromos: activePromos,
         statValues: statValues
     };

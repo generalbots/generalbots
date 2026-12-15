@@ -316,6 +316,13 @@ hr-chat-suggest-2 = What information can I request?
 hr-chat-note = Only the active review stage is shared. Résumés, identities, compensation, evaluations and protected attributes are excluded.
 
 retail-no-alerts = All stock OK
+retail-stock-none-assessed = Aucun SKU n’a pu être évalué.
+retail-stock-known-low = Stocks faibles confirmés : { $count }
+retail-stock-unverified-count = À vérifier : { $count }
+retail-stock-verify = Vérifier le relevé
+retail-stock-out = Rupture de stock
+retail-stock-low = Stock faible
+retail-stock-in = En stock
 retail-left-suffix = left
 retail-no-stock = No stock entries for this branch and period.
 retail-no-top-products = No top products for this branch and period.
