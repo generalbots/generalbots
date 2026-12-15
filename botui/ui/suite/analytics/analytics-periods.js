@@ -16,7 +16,7 @@
     "24h": ["analytics-last-24h", "Last 24 Hours"],
     "7d": ["analytics-last-7d", "Last 7 Days"],
     "30d": ["analytics-last-30d", "Last 30 Days"],
-    "90d": ["analytics-docs-last-quarter", "Last Quarter"],
+    "90d": ["analytics-docs-last-quarter", "Last 90 days"],
   };
   const states = new WeakMap();
   const requests = new WeakMap();

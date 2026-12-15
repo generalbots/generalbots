@@ -134,3 +134,43 @@ assert.deepEqual(requests.slice(-2).map((item) => item.range), ["1h", "1h"]);
 for (const forward of listeners.get("popstate")) forward({ state: entries[1] });
 assert.equal(first.select.value, "30d");
 assert(requests.every((item) => item.panel !== first.untouched && item.panel !== second.untouched));
+
+/* The page must keep the controller wired: one refresh event per panel, the
+ * scoped period on every read, and the status/retry region under each chart. */
+const page = fs.readFileSync(path.join(__dirname, "../analytics/analytics.html"), "utf8");
+const panels = page.match(/data-period-panel/g) || [];
+assert.equal(panels.length, 2, "both timeseries charts participate");
+assert.equal((page.match(/hx-trigger="analytics-refresh, every 60s"/g) || []).length, 2);
+assert.equal((page.match(/hx-sync="this:replace"/g) || []).length, 2);
+assert.equal((page.match(/data-period-status/g) || []).length, 2);
+assert.equal((page.match(/data-period-retry/g) || []).length, 2);
+assert.ok(/data-analytics-range/.test(page), "the selector is scoped");
+assert.ok(/data-analytics-refresh/.test(page), "the refresh button uses the named event");
+assert.ok(page.indexOf("analytics-periods.js") > page.indexOf("analytics-brush-history.js"),
+  "the controller loads after history so mount can restore the saved period");
+assert.ok(!/data-period-panel[\s\S]{0,300}?hx-trigger="load/.test(page),
+  "the period charts no longer fire an unscoped plain load");
+
+const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+const keys = [
+  "analytics-period-label",
+  "analytics-period-showing",
+  "analytics-period-failed-previous",
+  "analytics-period-failed",
+  "analytics-period-empty",
+  "analytics-brush-records-reduce-range",
+];
+for (const locale of locales) {
+  const catalog = fs.readFileSync(
+    path.resolve(__dirname, "../../../../botlib/locales", locale, "analytics.ftl"), "utf8");
+  for (const key of keys) {
+    assert.ok(new RegExp("^" + key + " = .+", "m").test(catalog),
+      locale + " catalogs " + key);
+  }
+}
+const ptBR = fs.readFileSync(
+  path.resolve(__dirname, "../../../../botlib/locales/pt-BR/analytics.ftl"), "utf8");
+assert.ok(/analytics-period-showing = Dados exibidos: \{ \$period \}\./.test(ptBR),
+  "pt-BR keeps a long label around the period placeholder");
+
+console.log("issue 4093 period refresh: " + requests.length + " requests, all guards passed");
