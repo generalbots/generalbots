@@ -151,16 +151,22 @@
                 });
             }
             var copy = pre.querySelector(".gb-code-copy");
-            copy.addEventListener("click", function () {
-                var src = this.parentElement.nextElementSibling.textContent;
-                var btn = this;
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(src).then(function () {
-                        btn.textContent = copiedLabel;
-                        setTimeout(function () { btn.textContent = copyLabel; }, 1500);
-                    }, function () {});
-                }
-            });
+            /* #3858 — copy the text captured before `pre.innerHTML` replaced
+             * the block. `text` is the parsed source (a text node serialisation:
+             * it keeps `&quot;`/`&amp;` exactly as written) and never passes
+             * through innerHTML or an entity decoder on the way to the
+             * clipboard. Read per iteration so each block keeps its own source. */
+            copy.addEventListener("click", (function (source) {
+                return function () {
+                    var btn = this;
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(source).then(function () {
+                            btn.textContent = copiedLabel;
+                            setTimeout(function () { btn.textContent = copyLabel; }, 1500);
+                        }, function () {});
+                    }
+                };
+            })(text));
         }
     }
     function collapseLong(container) {
