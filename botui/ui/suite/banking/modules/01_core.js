@@ -5,7 +5,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("banking");
 Object.assign(app, {
     state: {
         transactions: [], platforms: [], reconcilePairs: [],
-        accounts: [], pix: [], statements: [], settings: null,
+        accounts: [], accountsLoaded: false, accountsLoading: null, accountsError: null,
+        pix: [], statements: [], settings: null,
         selectedBank: null, selectedPlat: null, transferDirection: 'out'
     },
 
@@ -39,7 +40,7 @@ Object.assign(app, {
     },
 
     onTabShown(view) {
-        if (view === 'accounts') this.loadAccounts();
+        if (view === 'accounts') this.loadAccounts().catch(() => {});
         else if (view === 'pix') this.loadPix();
         else if (view === 'statements') this.loadStatements();
         else if (view === 'settings') this.loadSettings();

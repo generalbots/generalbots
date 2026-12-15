@@ -113,7 +113,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             opening NUMERIC(18,4) NOT NULL DEFAULT 0,
             closing NUMERIC(18,4) NOT NULL DEFAULT 0,
             generated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            format VARCHAR(12) NOT NULL DEFAULT 'pdf'
+            format VARCHAR(12) NOT NULL DEFAULT 'txt'
         )",
     )
     .execute(&mut conn)

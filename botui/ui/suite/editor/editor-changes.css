@@ -38,6 +38,7 @@
 .editor-tab:hover { background: var(--id-hover-bg); color: var(--id-ink); }
 .editor-tab.active { color: var(--id-ink); border-bottom-color: var(--id-accent); background: var(--id-paper); }
 .editor-tab.dirty .editor-tab-name { color: var(--id-warn-text); }
+.editor-tab.conflict .editor-tab-name { color: var(--id-danger-text, var(--id-warn-text)); }
 .editor-tab:focus-visible { outline: none; box-shadow: var(--id-focus); }
 .editor-tab-close {
   border: 0;

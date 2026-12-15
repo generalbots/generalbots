@@ -46,7 +46,7 @@
             if (!response.ok) throw new Error("HTTP " + response.status);
             buffer.saved = submittedValue;
             buffer.server = submittedValue;
-            E.hideConflict();
+            E.hideConflict(buffer);
             if (typeof window.showSaveNotification === "function") {
                 window.showSaveNotification({ detail: { successful: true } });
             }

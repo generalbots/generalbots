@@ -14,6 +14,7 @@
     var listEl = null;
     var compareEl = null;
     var conflictEl = null;
+    var visibleConflict = null;
     var lineDiff = window.GBEditorDiff.lineDiff;
     var stats = window.GBEditorDiff.stats;
 
@@ -79,14 +80,19 @@
         Object.keys(buffers).forEach(function (path) {
             var tab = document.createElement("div");
             tab.className = "editor-tab" + (path === activePath ? " active" : "") +
-                (isDirty(buffers[path]) ? " dirty" : "");
+                (isDirty(buffers[path]) ? " dirty" : "") +
+                (buffers[path].conflict ? " conflict" : "");
             tab.dataset.editorTab = path;
             tab.setAttribute("role", "tab");
             tab.setAttribute("aria-selected", path === activePath ? "true" : "false");
             tab.tabIndex = path === activePath ? 0 : -1;
             var name = document.createElement("span");
             name.className = "editor-tab-name";
-            name.textContent = path.split("/").pop() + (isDirty(buffers[path]) ? " •" : "");
+            name.textContent = path.split("/").pop() + (isDirty(buffers[path]) ? " •" : "") +
+                (buffers[path].conflict ? " ⚠" : "");
+            if (buffers[path].conflict) {
+                tab.title = t("editor-background-conflict", "This file has a pending version conflict");
+            }
             tab.appendChild(name);
             var close = document.createElement("button");
             close.type = "button";
@@ -173,6 +179,8 @@
         updateBar();
         if (typeof window.vibeSetActiveFile === "function") window.vibeSetActiveFile(path);
         syncDirtyIndicator();
+        if (buffer.conflict) showConflict(buffer);
+        else if (conflictEl) conflictEl.hidden = true;
         if (line && window.GBEditorChanges.gotoLine) window.GBEditorChanges.gotoLine(buffer, line);
         else if (window.GBEditorChanges.restorePosition) window.GBEditorChanges.restorePosition(buffer);
         else buffer.textarea.focus();
@@ -211,7 +219,7 @@
         textarea.setAttribute("aria-label", path);
         pane.appendChild(textarea);
         panesEl.appendChild(pane);
-        var buffer = { path: path, pane: pane, textarea: textarea, value: content, saved: content, server: content, editRevision: 0, savePromise: null };
+        var buffer = { path: path, pane: pane, textarea: textarea, value: content, saved: content, server: content, editRevision: 0, savePromise: null, conflict: null };
         textarea.addEventListener("input", function () {
             buffer.value = textarea.value;
             buffer.editRevision += 1;
@@ -279,10 +287,71 @@
 
     function showConflict(buffer) {
         if (!conflictEl) return;
-        conflictEl.querySelector("[data-editor-disk]").textContent = buffer.server;
-        conflictEl.querySelector("[data-editor-mine]").textContent = buffer.value;
+        buffer.conflict = {
+            project: projectId(),
+            path: buffer.path,
+            buffer: buffer,
+            revision: buffer.serverRevision || 0,
+            localRevision: buffer.editRevision || 0,
+            disk: buffer.server,
+            local: buffer.value
+        };
+        visibleConflict = buffer.conflict;
+        renderConflict(buffer);
+        renderTabs();
+    }
+
+    function renderConflict(buffer) {
+        if (!conflictEl || !buffer || !buffer.conflict) return;
+        if (activePath !== buffer.path) {
+            conflictEl.hidden = true;
+            return;
+        }
+        conflictEl.querySelector("[data-editor-disk]").textContent = buffer.conflict.disk;
+        conflictEl.querySelector("[data-editor-mine]").textContent = buffer.conflict.local;
         conflictEl.hidden = false;
         compareEl.hidden = true;
+    }
+
+    function clearConflict(buffer) {
+        if (!buffer) return;
+        buffer.conflict = null;
+        if (visibleConflict && visibleConflict.buffer === buffer) {
+            visibleConflict = null;
+            if (conflictEl) conflictEl.hidden = true;
+        }
+        renderTabs();
+    }
+
+    function resolveConflict(choice) {
+        var record = visibleConflict;
+        var buffer = record && buffers[record.path];
+        if (!record || !buffer || buffer !== record.buffer || buffer.conflict !== record ||
+            record.project !== projectId() || buffer.editRevision !== record.localRevision ||
+            buffer.value !== record.local || buffer.server !== record.disk) {
+            if (buffer && window.GBEditorChanges.saveBuffer) {
+                showState(t("editor-conflict-recheck", "This conflict changed while it was open. Checking the latest version again."), true);
+                window.GBEditorChanges.saveBuffer(buffer, false);
+            }
+            return;
+        }
+        if (choice === "disk") {
+            buffer.textarea.value = record.disk;
+            buffer.value = record.disk;
+            buffer.saved = record.disk;
+            buffer.server = record.disk;
+            buffer.editRevision += 1;
+            clearConflict(buffer);
+            renderChangedList(); updateBar(); syncDirtyIndicator();
+            return;
+        }
+        if (choice === "mine") {
+            if (window.GBEditorChanges.saveBuffer) window.GBEditorChanges.saveBuffer(buffer, true);
+            return;
+        }
+        visibleConflict = null;
+        conflictEl.hidden = true;
+        showState(t("editor-conflict-postponed", "Conflict postponed. The warning remains on its file tab."), true);
     }
 
     function saveActive(force) {
@@ -363,19 +432,13 @@
             escapeHtml(t("editor-decide-later", "Decide later")) + "</button></footer>";
         panesEl.appendChild(conflictEl);
         conflictEl.querySelector("[data-editor-use-disk]").addEventListener("click", function () {
-            var buffer = buffers[activePath];
-            if (!buffer) return;
-            buffer.textarea.value = buffer.server;
-            buffer.value = buffer.server;
-            buffer.saved = buffer.server;
-            conflictEl.hidden = true;
-            renderTabs(); renderChangedList(); updateBar(); syncDirtyIndicator();
+            resolveConflict("disk");
         });
         conflictEl.querySelector("[data-editor-keep-mine]").addEventListener("click", function () {
-            saveActive(true);
+            resolveConflict("mine");
         });
         conflictEl.querySelector("[data-editor-later]").addEventListener("click", function () {
-            conflictEl.hidden = true;
+            resolveConflict("later");
         });
 
         if (sidebar && tree) {
@@ -434,7 +497,11 @@
         fileUrl: fileUrl,
         showState: showState,
         showConflict: showConflict,
-        hideConflict: function () { if (conflictEl) conflictEl.hidden = true; },
+        hideConflict: function (buffer) {
+            var target = buffer || (visibleConflict && visibleConflict.buffer);
+            clearConflict(target);
+            if (!target && conflictEl) conflictEl.hidden = true;
+        },
         renderTabs: renderTabs,
         renderChangedList: renderChangedList,
         updateBar: updateBar,

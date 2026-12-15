@@ -271,6 +271,28 @@
     </div>
 </div>
 
+<div id="bankingStatementModal" class="banking-modal" style="display:none">
+    <div class="banking-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bankingStatementTitle">
+        <header class="banking-modal-header">
+            <h2 id="bankingStatementTitle">New account statement</h2>
+            <button type="button" onclick="BankingApp.closeStatementModal()" aria-label="Close">&times;</button>
+        </header>
+        <form class="banking-modal-body" onsubmit="BankingApp.submitStatement(event)">
+            <label for="statementAccount">Account
+                <select id="statementAccount" required disabled><option value="">Loading accounts…</option></select>
+            </label>
+            <label for="statementPeriod">Statement period
+                <input id="statementPeriod" type="month" placeholder="2026-08" required>
+            </label>
+            <p id="statementAccountStatus" class="banking-form-status" role="status" aria-live="polite"></p>
+            <footer class="banking-modal-footer">
+                <button type="button" class="btn-secondary" onclick="BankingApp.closeStatementModal()" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="btn-primary">Create statement</button>
+            </footer>
+        </form>
+    </div>
+</div>
+
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/banking/modules/01_core.js?v=3"></script>

@@ -100,13 +100,25 @@ Object.assign(app, {
     },
 
     async loadAccounts() {
-        try {
-            this.state.accounts = await this.api('/api/banking/accounts');
+        if (this.state.accountsLoading) return this.state.accountsLoading;
+        this.state.accountsLoading = this.api('/api/banking/accounts').then(accounts => {
+            this.state.accounts = Array.isArray(accounts) ? accounts : [];
+            this.state.accountsLoaded = true;
+            this.state.accountsError = null;
             this.renderAccounts();
-        } catch (e) {
+            return this.state.accounts;
+        }).catch(e => {
+            this.state.accountsError = e;
             const b = document.getElementById('accounts-body');
-            if (b) b.innerHTML = '<tr><td colspan="8" class="loading-row">Failed to load accounts</td></tr>';
-        }
+            if (b) b.innerHTML = '<tr><td colspan="8" class="loading-row">Failed to load accounts. Retry.</td></tr>';
+            throw e;
+        }).finally(() => { this.state.accountsLoading = null; });
+        return this.state.accountsLoading;
+    },
+
+    async ensureAccounts() {
+        if (this.state.accountsLoaded) return this.state.accounts;
+        return this.loadAccounts();
     },
 
     renderAccounts() {

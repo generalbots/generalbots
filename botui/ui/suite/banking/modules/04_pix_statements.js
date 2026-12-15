@@ -95,7 +95,7 @@ Object.assign(app, {
                 <td>${this.fmtBRL(parseFloat(s.opening)||0)}</td>
                 <td>${this.fmtBRL(parseFloat(s.closing)||0)}</td>
                 <td>${this.esc(this.fmtDate(s.generated_at))}</td>
-                <td>${this.esc(s.format || 'pdf')}</td>
+                <td>${this.esc((s.format || 'txt').toUpperCase())}</td>
                 <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.downloadStatement('${s.id}')">Download</button></td>
             </tr>
         `).join('');
@@ -106,28 +106,68 @@ Object.assign(app, {
             const res = await fetch('/api/banking/statements/' + id + '/download', { headers: this.authHeaders() });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const blob = await res.blob();
+            const contentType = (res.headers.get('content-type') || '').toLowerCase();
+            const disposition = res.headers.get('content-disposition') || '';
+            const headerName = disposition.match(/filename\*?=(?:UTF-8''|\")?([^\";]+)/i);
+            let fileName = headerName ? decodeURIComponent(headerName[1].trim()) : '';
+            if (!fileName || (/\.pdf$/i.test(fileName) && !contentType.includes('application/pdf'))) {
+                fileName = 'statement-' + id + (contentType.includes('application/pdf') ? '.pdf' : '.txt');
+            }
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url; a.download = 'statement-' + id + '.pdf';
+            a.href = url; a.download = fileName;
             document.body.appendChild(a); a.click(); a.remove();
             URL.revokeObjectURL(url);
         } catch (e) { this.toast('Download failed: ' + e.message); }
     },
 
-    showNewStatement() {
-        GBModal.prompt('Statement period (e.g. 2026-08):', (period) => {
-        if (!period) return;
-        const accountId = (this.state.accounts[0] || {}).id;
-        if (!accountId) { this.toast('Add an account first'); return; }
+    async showNewStatement() {
+        const modal = document.getElementById('bankingStatementModal');
+        const select = document.getElementById('statementAccount');
+        const status = document.getElementById('statementAccountStatus');
+        if (!modal || !select) return;
+        modal.style.display = 'flex';
+        select.disabled = true;
+        if (status) status.textContent = 'Loading accounts…';
+        try {
+            const accounts = await this.ensureAccounts();
+            if (!accounts.length) {
+                select.innerHTML = '<option value="">No accounts available</option>';
+                if (status) status.textContent = 'No accounts found. Add an account before creating a statement.';
+                return;
+            }
+            select.innerHTML = '<option value="">Select an account</option>' + accounts.map(account => {
+                const label = [account.bank, account.agency, account.account_number].filter(Boolean).join(' · ');
+                return '<option value="' + this.esc(account.id) + '">' + this.esc(label || account.id) + '</option>';
+            }).join('');
+            select.disabled = false;
+            if (status) status.textContent = 'Choose the account and statement period.';
+            select.focus();
+        } catch (e) {
+            select.innerHTML = '<option value="">Accounts could not be loaded</option>';
+            if (status) status.textContent = 'Could not load accounts. Close and retry.';
+        }
+    },
+
+    closeStatementModal() { this.closeModal('bankingStatementModal'); },
+
+    submitStatement(event) {
+        event.preventDefault();
+        const accountId = document.getElementById('statementAccount').value;
+        const period = document.getElementById('statementPeriod').value.trim();
+        if (!accountId || !period) { this.toast('Select an account and enter a period'); return; }
+        const account = this.state.accounts.find(item => String(item.id) === String(accountId));
+        if (!account) { this.toast('That account is no longer available. Choose again.'); return; }
+        const status = document.getElementById('statementAccountStatus');
+        if (status) status.textContent = 'Creating statement for ' + [account.bank, account.account_number].filter(Boolean).join(' · ') + ' (' + period + ')…';
         fetch('/api/banking/statements', {
             method: 'POST',
             headers: this.authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ account_id: accountId, period: period, format: 'pdf' })
+            body: JSON.stringify({ account_id: accountId, period: period, format: 'txt' })
         })
         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(() => { this.toast('Statement generated'); this.loadStatements(); })
+        .then(() => { this.closeStatementModal(); this.toast('Statement generated'); this.loadStatements(); })
         .catch(err => this.toast('Failed: ' + err.message));
-        });
     }
 });
 })(window.BankingApp);
