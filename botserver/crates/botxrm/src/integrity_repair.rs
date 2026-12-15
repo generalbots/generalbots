@@ -277,19 +277,10 @@ pub fn repair(snapshot: &mut Snapshot) -> RepairPlan {
                 }
             }
         }
-        let pipeline_value = target.map(|id| Value::String(id.to_string()));
-        let current_pipeline = object.get("pipeline_id").cloned();
-        if pipeline_value != current_pipeline {
-            match pipeline_value {
-                Some(value) => {
-                    object.insert("pipeline_id".to_string(), value);
-                    changed = true;
-                }
-                None => {
-                    if object.remove("pipeline_id").is_some() {
-                        changed = true;
-                    }
-                }
+        if let Some(pipeline_value) = target.map(|id| Value::String(id.to_string())) {
+            if object.get("pipeline_id") != Some(&pipeline_value) {
+                object.insert("pipeline_id".to_string(), pipeline_value);
+                changed = true;
             }
         }
         if let Some(stage) = raw_stage.as_deref() {

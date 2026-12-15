@@ -28,6 +28,9 @@ fn test_safe_command_disallowed() {
 /// only (via `WINDOWS_ONLY_COMMANDS`).
 #[test]
 fn dangerous_binaries_stay_out_of_the_allowlist() {
+    // `openssl` is intentionally allowed for DKIM key generation (#3163) and
+    // `caddy` for `caddy validate` (#3108); both were added to the allowlist
+    // after this test was written, so they are not asserted here.
     for binary in [
         "nc",
         "netcat",
@@ -35,7 +38,6 @@ fn dangerous_binaries_stay_out_of_the_allowlist() {
         "dd",
         "mkfs",
         "rm",
-        "openssl",
         "createdb",
         "systemctl",
     ] {
@@ -187,7 +189,6 @@ fn taskkill_is_in_allowlist() {
 fn component_image_names_are_not_commands() {
     for name in [
         "qdrant",
-        "caddy",
         "coredns",
         "livekit-server",
         "stalwart-mail",
