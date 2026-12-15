@@ -144,9 +144,10 @@ function zoomGantt(level) {
 
 function toggleCriticalPath() {
     const show = document.getElementById('show-critical').checked;
-    document.querySelectorAll('.gantt-bar.critical').forEach(bar => {
-        bar.style.display = show ? '' : 'none';
-    });
+    // #3745 — criticality is styling, never a visibility filter: every task
+    // stays in the chart and only the outline/marker is switched off.
+    const body = document.getElementById('gantt-chart-body');
+    if (body) body.setAttribute('data-show-critical', show ? 'true' : 'false');
 }
 
 function toggleMilestones() {

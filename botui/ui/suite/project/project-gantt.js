@@ -3,6 +3,113 @@
 
 var GANTT_PX_PER_DAY = { day: 40, week: 18, month: 6, quarter: 2 };
 var GANTT_ROW_HEIGHT = 36;
+var GANTT_LINK_CODES = {
+  finish_to_start: "FS",
+  start_to_start: "SS",
+  finish_to_finish: "FF",
+  start_to_finish: "SF",
+};
+var GANTT_LINK_ENDPOINTS = {
+  FS: { from: "finish", to: "start" },
+  SS: { from: "start", to: "start" },
+  FF: { from: "finish", to: "finish" },
+  SF: { from: "start", to: "finish" },
+};
+
+function ganttT(key, fallback, params) {
+  if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+  return fallback;
+}
+
+function ganttEscape(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function ganttScheduleApi() {
+  return window.GBProjectSchedule && typeof window.GBProjectSchedule.schedule === "function"
+    ? window.GBProjectSchedule
+    : null;
+}
+
+/* A dependency may arrive as an id (old payloads) or as a typed link. */
+function ganttDependencies(task) {
+  var api = ganttScheduleApi();
+  if (api && typeof api.dependencyList === "function") return api.dependencyList(task);
+  var deps = task && task.dependencies;
+  if (!Array.isArray(deps)) return [];
+  return deps.map(function (dep) {
+    if (dep == null) return null;
+    if (typeof dep === "string" || typeof dep === "number") {
+      return { predecessor_id: dep, dependency_type: "finish_to_start", lag_days: 0 };
+    }
+    return {
+      predecessor_id: dep.predecessor_id != null ? dep.predecessor_id : dep.predecessorId,
+      dependency_type: dep.dependency_type || dep.dependencyType || "finish_to_start",
+      lag_days: Number(dep.lag_days != null ? dep.lag_days : dep.lagDays) || 0,
+    };
+  }).filter(function (dep) { return dep && dep.predecessor_id != null; });
+}
+
+function ganttProjectSettings() {
+  var project = window.currentProjectData;
+  return project && project.settings ? project.settings : null;
+}
+
+function ganttSchedule(tasks) {
+  var api = ganttScheduleApi();
+  if (!api) return null;
+  var settings = ganttProjectSettings() || {};
+  var project = window.currentProjectData || {};
+  try {
+    return api.schedule(tasks, {
+      working_days: settings.working_days || settings.workingDays,
+      holidays: settings.holidays,
+      project_start: settings.project_start || project.start_date || project.startDate,
+    });
+  } catch (error) {
+    console.warn("Project schedule could not be computed:", error);
+    return null;
+  }
+}
+
+function ganttCriticalMap(schedule) {
+  var map = {};
+  if (!schedule || !schedule.tasks) return map;
+  Object.keys(schedule.tasks).forEach(function (id) {
+    map[id] = !!schedule.tasks[id].isCritical;
+  });
+  return map;
+}
+
+function ganttIsCritical(task, criticalMap) {
+  var key = String(task && task.id);
+  if (criticalMap && Object.prototype.hasOwnProperty.call(criticalMap, key)) {
+    return criticalMap[key];
+  }
+  return !!(task && task.is_critical);
+}
+
+function ganttLinkType(value) {
+  var api = ganttScheduleApi();
+  if (api && typeof api.normalizeType === "function") return api.normalizeType(value);
+  var key = String(value == null ? "" : value).toLowerCase().replace(/[\s-]+/g, "_");
+  return Object.prototype.hasOwnProperty.call(GANTT_LINK_CODES, key) ? key : "finish_to_start";
+}
+
+function ganttEndpointX(endpoint, startValue, endValue, rangeStart, pxPerDay) {
+  var start = ganttDayNum(startValue);
+  var end = ganttDayNum(endValue);
+  if (isNaN(start)) start = rangeStart;
+  if (isNaN(end)) end = start;
+  return endpoint === "start"
+    ? (start - rangeStart) * pxPerDay
+    : (end - rangeStart + 1) * pxPerDay;
+}
 
 function ganttDayNum(dateStr) {
   if (!dateStr) return NaN;
@@ -81,7 +188,7 @@ function ganttRenderHeader(range, pxPerDay, zoom) {
   return html;
 }
 
-function ganttRenderRow(task, range, pxPerDay, totalWidth) {
+function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap) {
   var s = ganttDayNum(ganttTaskStart(task));
   var e = ganttDayNum(ganttTaskEnd(task));
   if (isNaN(s)) s = range.start;
@@ -91,14 +198,17 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth) {
   var width = durDays * pxPerDay;
   var pct = task.percent_complete || task.percentComplete || 0;
   var isMilestone = task.is_milestone || (task.task_type && String(task.task_type).toLowerCase() === "milestone");
-  var isCritical = task.is_critical;
+  var isCritical = ganttIsCritical(task, criticalMap);
   var isSummary = task.is_summary;
+  var title = (task.name || "") +
+    (isMilestone ? "" : " (" + pct + "%)") +
+    (isCritical ? " — " + ganttT("project-critical-task", "Critical") : "");
 
   if (isMilestone) {
     return (
       '<div class="gantt-row" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
       '<div class="gantt-milestone ' + (isCritical ? "critical" : "") + '" style="left:' + left + 'px" title="' +
-      (task.name || "").replace(/"/g, "&quot;") + '"></div></div>'
+      ganttEscape(title) + '"></div></div>'
     );
   }
 
@@ -109,21 +219,27 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth) {
   return (
     '<div class="gantt-row" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
     '<div class="' + cls + '" style="left:' + left + 'px;width:' + width + 'px" title="' +
-    (task.name || "").replace(/"/g, "&quot;") + ' (' + pct + '%)">' +
-    '<span class="gantt-bar-label">' + (task.name || "Task") + "</span>" +
+    ganttEscape(title) + '">' +
+    (isCritical ? '<span class="gantt-critical-mark" aria-hidden="true"></span>' : '') +
+    '<span class="gantt-bar-label">' + ganttEscape(task.name || "Task") + "</span>" +
     '<div class="gantt-bar-fill" style="width:' + pct + '%"></div>' +
     "</div></div>"
   );
 }
 
-function ganttRenderArrows(tasks, range, pxPerDay, rowIndexById) {
+function ganttRenderArrows(tasks, range, pxPerDay, rowIndexById, criticalMap) {
   var links = [];
   tasks.forEach(function (succ) {
-    var deps = succ.dependencies || [];
-    deps.forEach(function (dep) {
+    ganttDependencies(succ).forEach(function (dep) {
       var pred = tasks.find(function (t) { return t.id === dep.predecessor_id; });
       if (!pred) return;
-      links.push({ pred: pred, succ: succ, type: dep.dependency_type || "finish_to_start", lag: dep.lag_days || 0 });
+      links.push({
+        pred: pred,
+        succ: succ,
+        dependency_type: dep.dependency_type,
+        lag_days: dep.lag_days,
+        critical: ganttIsCritical(pred, criticalMap) && ganttIsCritical(succ, criticalMap),
+      });
     });
   });
 
@@ -138,26 +254,44 @@ function ganttRenderArrows(tasks, range, pxPerDay, rowIndexById) {
     var succIdx = rowIndexById[link.succ.id];
     if (predIdx === undefined || succIdx === undefined) return;
 
-    var predEnd = ganttDayNum(ganttTaskEnd(link.pred));
-    var succStart = ganttDayNum(ganttTaskStart(link.succ));
-    if (isNaN(predEnd)) predEnd = range.start;
-    if (isNaN(succStart)) succStart = range.start;
+    var type = ganttLinkType(link.dependency_type);
+    var code = GANTT_LINK_CODES[type];
+    var endpoints = GANTT_LINK_ENDPOINTS[code];
+    var lag = Math.round(Number(link.lag_days) || 0);
+    var signedLag = lag === 0 ? "0" : (lag > 0 ? "+" + lag : String(lag));
+    var label = code + (lag === 0 ? "" : " " + signedLag);
+    var predName = link.pred.name || String(link.pred.id);
+    var succName = link.succ.name || String(link.succ.id);
+    var description = predName + " " + code + " → " + succName + ", " +
+      ganttT("project-dependency-lag", "Lag {$days}", { days: signedLag + "d" }) +
+      (link.critical ? " · " + ganttT("project-critical-task", "Critical") : "");
 
-    var x1 = (predEnd - range.start + 1) * pxPerDay;
+    var x1 = ganttEndpointX(endpoints.from, ganttTaskStart(link.pred), ganttTaskEnd(link.pred), range.start, pxPerDay);
     var y1 = predIdx * GANTT_ROW_HEIGHT + GANTT_ROW_HEIGHT / 2;
-    var x2 = (succStart - range.start) * pxPerDay;
+    var x2 = ganttEndpointX(endpoints.to, ganttTaskStart(link.succ), ganttTaskEnd(link.succ), range.start, pxPerDay);
     var y2 = succIdx * GANTT_ROW_HEIGHT + GANTT_ROW_HEIGHT / 2;
 
     var dx = x2 - x1;
     var bend = dx >= 0 ? Math.max(24, dx / 2) : -Math.max(24, -dx / 2);
+    var d = "M " + x1 + " " + y1 + " C " + (x1 + bend) + " " + y1 + ", " +
+      (x2 - bend) + " " + y2 + ", " + x2 + " " + y2;
+    var labelX = (x1 + x2) / 2;
+    var labelY = (y1 + y2) / 2 - 6;
+
     paths +=
-      '<path d="M ' + x1 + " " + y1 + " C " + (x1 + bend) + " " + y1 + ", " +
-      (x2 - bend) + " " + y2 + ", " + x2 + " " + y2 + '" marker-end="url(#ganttArrow)"/>';
+      '<g class="gantt-arrow' + (link.critical ? " critical" : "") + '" tabindex="0" role="img" aria-label="' +
+      ganttEscape(description) + '">' +
+      "<title>" + ganttEscape(description) + "</title>" +
+      '<path class="gantt-arrow-hit" d="' + d + '"/>' +
+      '<path class="gantt-arrow-line" d="' + d + '" marker-end="url(#ganttArrow)"/>' +
+      '<text class="gantt-arrow-label" x="' + labelX + '" y="' + labelY + '" text-anchor="middle">' +
+      ganttEscape(label) + "</text></g>";
   });
 
   return (
     '<svg class="gantt-arrows" width="' + totalWidth + '" height="' + totalHeight + '" ' +
-    'viewBox="0 0 ' + totalWidth + " " + totalHeight + '">' +
+    'viewBox="0 0 ' + totalWidth + " " + totalHeight + '" role="group" aria-label="' +
+    ganttEscape(ganttT("project-dependencies", "Dependencies")) + '">' +
     '<defs><marker id="ganttArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">' +
     '<path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/></marker></defs>' + paths + "</svg>"
   );
@@ -173,6 +307,8 @@ function renderGantt(tasks, zoom) {
   var pxPerDay = GANTT_PX_PER_DAY[zoom] || GANTT_PX_PER_DAY.week;
   var range = ganttDateRange(tasks);
   var totalWidth = range.days * pxPerDay;
+  var schedule = ganttSchedule(tasks);
+  var criticalMap = ganttCriticalMap(schedule);
 
   headerEl.innerHTML = ganttRenderHeader(range, pxPerDay, zoom);
   headerEl.style.width = totalWidth + "px";
@@ -182,7 +318,7 @@ function renderGantt(tasks, zoom) {
 
   var rowsHtml = "";
   tasks.forEach(function (t) {
-    rowsHtml += ganttRenderRow(t, range, pxPerDay, totalWidth);
+    rowsHtml += ganttRenderRow(t, range, pxPerDay, totalWidth, criticalMap);
   });
 
   if (!tasks.length) {
@@ -191,8 +327,10 @@ function renderGantt(tasks, zoom) {
     return;
   }
 
-  bodyEl.innerHTML = rowsHtml + ganttRenderArrows(tasks, range, pxPerDay, rowIndexById);
+  bodyEl.innerHTML = rowsHtml + ganttRenderArrows(tasks, range, pxPerDay, rowIndexById, criticalMap);
   bodyEl.style.width = totalWidth + "px";
+  var showCritical = document.getElementById("show-critical");
+  bodyEl.setAttribute("data-show-critical", !showCritical || showCritical.checked ? "true" : "false");
 
   syncGanttScroll();
 }
@@ -219,3 +357,8 @@ function syncGanttScroll() {
 
 window.renderGantt = renderGantt;
 window.GANTT_ROW_HEIGHT = GANTT_ROW_HEIGHT;
+window.ganttDependencies = ganttDependencies;
+window.ganttLinkType = ganttLinkType;
+window.ganttEndpointX = ganttEndpointX;
+window.ganttSchedule = ganttSchedule;
+window.ganttCriticalMap = ganttCriticalMap;
