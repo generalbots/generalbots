@@ -609,3 +609,24 @@ chat-this-conversation = Этот разговор
 chat-message = сообщение
 chat-ask-about-notes-label = Speaker notes (private draft):
 chat-controls-web-hint = Использовать веб-поиск для актуальной информации
+
+# #3707 — параметры ответа чата
+chat-controls-options = Параметры
+chat-controls-summary-web = Веб
+chat-controls-summary-agent = Агент
+chat-controls-summary-live = Вживую
+chat-controls-summary-fast = Быстро
+chat-controls-model-section = Модель и назначение
+chat-controls-model-change = Сменить модель
+chat-controls-model-unknown = Модель не загружена
+chat-controls-response-section = Настройки ответа
+chat-controls-web-label = Веб-поиск
+chat-controls-agent-label = Агент (ВМ)
+chat-controls-agent-hint = Разрешить выполнение в рабочей области/ВМ
+chat-controls-live-label = Живая генерация
+chat-controls-live-hint = Создавать в приложениях (документы/холст) по подсказкам интерфейса
+chat-controls-live-blocked = Требуется агент (ВМ) — отключено, пока ВМ выключена
+chat-controls-media-label = Тип медиа
+chat-controls-media-hint = Желаемый вывод/артефакт
+chat-controls-usage-section = Использование и скорость
+chat-controls-tools-section = Другие инструменты

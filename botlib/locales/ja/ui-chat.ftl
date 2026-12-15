@@ -587,3 +587,24 @@ chat-this-conversation = この会話
 chat-message = メッセージ
 chat-ask-about-notes-label = Speaker notes (private draft):
 chat-controls-web-hint = 最新情報の取得にウェブ検索を使用
+
+# #3707 — チャット応答オプション
+chat-controls-options = オプション
+chat-controls-summary-web = ウェブ
+chat-controls-summary-agent = エージェント
+chat-controls-summary-live = ライブ
+chat-controls-summary-fast = 高速
+chat-controls-model-section = モデルと送信先
+chat-controls-model-change = モデルを変更
+chat-controls-model-unknown = モデル未読み込み
+chat-controls-response-section = 回答設定
+chat-controls-web-label = ウェブ検索
+chat-controls-agent-label = エージェント（VM）
+chat-controls-agent-hint = ワークスペース/VM での実行を許可
+chat-controls-live-label = ライブ生成
+chat-controls-live-hint = UI ヒントでアプリ（ドキュメント/キャンバス）内に生成
+chat-controls-live-blocked = エージェント（VM）が必要です — VM がオフの間は無効です
+chat-controls-media-label = メディアの種類
+chat-controls-media-hint = 希望する出力/成果物
+chat-controls-usage-section = 使用量と速度
+chat-controls-tools-section = その他のツール

@@ -609,3 +609,24 @@ chat-this-conversation = 이 대화
 chat-message = 메시지
 chat-ask-about-notes-label = Speaker notes (private draft):
 chat-controls-web-hint = 최신 정보를 위해 웹 검색 사용
+
+# #3707 — 채팅 응답 옵션
+chat-controls-options = 옵션
+chat-controls-summary-web = 웹
+chat-controls-summary-agent = 에이전트
+chat-controls-summary-live = 라이브
+chat-controls-summary-fast = 빠름
+chat-controls-model-section = 모델 및 대상
+chat-controls-model-change = 모델 변경
+chat-controls-model-unknown = 모델이 로드되지 않음
+chat-controls-response-section = 응답 설정
+chat-controls-web-label = 웹 검색
+chat-controls-agent-label = 에이전트(VM)
+chat-controls-agent-hint = 워크스페이스/VM 실행 허용
+chat-controls-live-label = 라이브 생성
+chat-controls-live-hint = UI 힌트로 앱(문서/캔버스)에서 생성
+chat-controls-live-blocked = 에이전트(VM) 필요 — VM이 꺼져 있는 동안 비활성화됨
+chat-controls-media-label = 미디어 유형
+chat-controls-media-hint = 원하는 출력/결과물
+chat-controls-usage-section = 사용량 및 속도
+chat-controls-tools-section = 추가 도구

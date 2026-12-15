@@ -587,3 +587,24 @@ chat-this-conversation = 此对话
 chat-message = 消息
 chat-ask-about-notes-label = Speaker notes (private draft):
 chat-controls-web-hint = 使用网络搜索获取最新信息
+
+# #3707 — 聊天回复选项
+chat-controls-options = 选项
+chat-controls-summary-web = 网页
+chat-controls-summary-agent = 代理
+chat-controls-summary-live = 实时
+chat-controls-summary-fast = 快速
+chat-controls-model-section = 模型与目标
+chat-controls-model-change = 更改模型
+chat-controls-model-unknown = 模型未加载
+chat-controls-response-section = 回复设置
+chat-controls-web-label = 网页搜索
+chat-controls-agent-label = 代理（虚拟机）
+chat-controls-agent-hint = 允许在工作区/虚拟机中执行
+chat-controls-live-label = 实时生成
+chat-controls-live-hint = 通过界面提示在应用（文档/画布）中生成
+chat-controls-live-blocked = 需要代理（虚拟机）— 虚拟机关闭时禁用
+chat-controls-media-label = 媒体类型
+chat-controls-media-hint = 所需的输出/产物
+chat-controls-usage-section = 用量与速度
+chat-controls-tools-section = 更多工具

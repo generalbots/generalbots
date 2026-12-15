@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="/suite/css/chat-parity.css?v=1" />
 <link rel="stylesheet" href="/suite/css/chat-parity-composer.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-composer-actions.css?v=1" />
+<link rel="stylesheet" href="/suite/chat/chat-media-inputs.css?v=1" />
 <div class="chat-layout gb-app" id="chat-app" data-gb-app="chat" style="opacity: 1; visibility: visible;">
     <div class="chat-content-wrapper" id="chatContentWrapper">
         <div id="chatHeaderActions" class="gb-chat-header-actions" role="toolbar"
@@ -81,6 +82,18 @@
                     <textarea name="content" id="messageInput" rows="1"
                     data-i18n-placeholder="chat-placeholder" aria-label="Type your message" data-i18n-aria-label="a11y-type-message" aria-controls="mentionResults" autofocus autocomplete="off"></textarea>
                 </div>
+                <!-- #3708 — the recording stays visible outside the voice sheet;
+                     the timer is decoration, the live region announces only
+                     start and stop so screen readers are not interrupted. -->
+                <div class="gb-voice-recording" id="gbVoiceRecording" hidden>
+                    <span class="gb-voice-recording-dot" aria-hidden="true"></span>
+                    <span class="gb-voice-recording-label" id="gbVoiceRecordingLabel" data-i18n="gb-voice-recording">Recording</span>
+                    <span class="gb-voice-recording-timer" id="gbVoiceRecordingTimer" aria-hidden="true">0:00</span>
+                    <button type="button" class="gb-voice-recording-stop" id="gbVoiceRecordingStop"
+                        aria-label="Stop recording" data-i18n-aria-label="gb-voice-recording-stop-label"
+                        data-i18n="gb-voice-recording-stop">Stop</button>
+                </div>
+                <div class="sr-only" id="gbVoiceRecordingLive" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="composer-actions" id="composerActions" role="toolbar"
                     aria-label="Message actions" data-i18n-aria-label="chat-message-actions">
                     <label class="file-btn composer-primary composer-add" id="fileBtn" for="messageFile" role="button" tabindex="0" data-i18n-title="chat-attach" title="Attach file" aria-label="Attach file" data-i18n-aria-label="chat-attach">
@@ -183,10 +196,10 @@
         </button>
     </div>
 </div>
-<!-- #2516 — unified phone media intake sheet. Hidden by CSS on desktop; the
-     click handler is bound by the statically loaded 79_intake_sheet.js module.
-     All copy is catalog-driven; the status region announces attachments and
-     permission outcomes to assistive technology. -->
+<!-- #2516/#3708 — one Add chooser at every width. Local files, photos, camera
+     and Drive share this sheet; recording and read-aloud live in the Voice
+     settings sheet built by 79b_voice_settings.js. All copy is catalog-driven;
+     the status region announces attachments and permission outcomes. -->
 <div class="gb-intake-sheet" id="gbIntakeSheet" hidden role="dialog" aria-modal="true"
      aria-label="Add to conversation" data-i18n-aria-label="gb-intake-title">
     <div class="gb-intake-backdrop" data-gb-intake-close></div>
@@ -224,15 +237,14 @@
             </svg>
             <span class="gb-intake-label" data-i18n="gb-intake-file">File</span>
         </button>
-        <button type="button" class="gb-intake-row" data-gb-intake="voice">
+        <button type="button" class="gb-intake-row" data-gb-intake="drive">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <rect x="9" y="2" width="6" height="12" rx="3"></rect>
-                <path d="M5 10v1a7 7 0 0 0 14 0v-1"></path>
-                <line x1="12" y1="19" x2="12" y2="22"></line>
+                <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
             </svg>
-            <span class="gb-intake-label" data-i18n="gb-intake-voice">Voice</span>
+            <span class="gb-intake-label" data-i18n="gb-intake-drive">Drive</span>
         </button>
         <div class="gb-intake-status" id="gbIntakeStatus" role="status" aria-live="polite"></div>
+        <div class="gb-intake-privacy" data-i18n="gb-intake-privacy">Camera and microphone start only after you choose. Files stay here until you send.</div>
         <button type="button" class="gb-intake-cancel" data-gb-intake-close data-i18n="gb-intake-cancel">Cancel</button>
     </div>
 </div>
@@ -319,7 +331,8 @@
 <script defer src="/suite/chat/modules/50_memory.js?v=1"></script>
 <script defer src="/suite/chat/modules/40_consent_cards.js?v=12"></script>
 <script src="/suite/chat/modules/45_web_search_toggle.js?v=5"></script>
-<script src="/suite/chat/modules/46_chat_controls.js?v=2"></script>
+<script src="/suite/chat/modules/46_chat_controls_core.js?v=1"></script>
+<script src="/suite/chat/modules/46_chat_controls.js?v=3"></script>
 <script defer src="/suite/chat/chat-composer-actions.js?v=1"></script>
 <script defer src="/suite/chat/modules/30_citations.js?v=21"></script>
 <script defer src="/suite/chat/modules/60_computer_use.js?v=4"></script>
@@ -330,7 +343,8 @@
      handler on this document. It must exist on a real chat page regardless of
      when the viewport is emulated/resized (a load-time matchMedia gate missed
      that case), so it is never injected lazily. -->
-<script src="/suite/chat/modules/79_intake_sheet.js?v=1"></script>
+<script src="/suite/chat/modules/79_intake_sheet.js?v=2"></script>
+<script defer src="/suite/chat/modules/79b_voice_settings.js?v=1"></script>
 <script defer src="/suite/chat/chat-engineer-status.js?v=2"></script>
 <script defer src="/suite/js/chat-engineer-ux.js?v=1"></script>
 <script src="/suite/js/chat-agent-mode.js?v=4"></script>

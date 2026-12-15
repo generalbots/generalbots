@@ -587,3 +587,24 @@ chat-this-conversation = Diese Unterhaltung
 chat-message = Nachricht
 chat-ask-about-notes-label = Speaker notes (private draft):
 chat-controls-web-hint = Web/Suche für aktuelle Informationen verwenden
+
+# #3707 — Chat-Antwortoptionen
+chat-controls-options = Optionen
+chat-controls-summary-web = Web
+chat-controls-summary-agent = Agent
+chat-controls-summary-live = Live
+chat-controls-summary-fast = Schnell
+chat-controls-model-section = Modell und Ziel
+chat-controls-model-change = Modell wechseln
+chat-controls-model-unknown = Modell nicht geladen
+chat-controls-response-section = Antwortoptionen
+chat-controls-web-label = Websuche
+chat-controls-agent-label = Agent (VM)
+chat-controls-agent-hint = Ausführung im Workspace/VM erlauben
+chat-controls-live-label = Live-Erzeugung
+chat-controls-live-hint = In Apps (Dokumente/Canvas) über UI-Hinweise erzeugen
+chat-controls-live-blocked = Erfordert Agent (VM) — deaktiviert, solange die VM aus ist
+chat-controls-media-label = Medientyp
+chat-controls-media-hint = Gewünschte Ausgabe/Artefakt
+chat-controls-usage-section = Nutzung und Tempo
+chat-controls-tools-section = Weitere Werkzeuge
