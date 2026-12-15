@@ -17,6 +17,7 @@
     var discarding = false;
     var closingAfterDurableSave = false;
     var pendingOffer = null;
+    var offerShown = false;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -45,6 +46,24 @@
     function status(message, kind) {
         var region = field("compose-draft-state");
         if (!region) return;
+        /* #3829 — an unsent-draft offer lives in this region. An autosave or
+         * explicit-save status must never replace it, or the affordance
+         * disappears before the reader can choose. Keep the offer and write
+         * the status beside it. */
+        if (offerShown) {
+            var note = typeof region.querySelector === "function"
+                ? region.querySelector(".mail-draft-note")
+                : null;
+            if (!note) {
+                note = document.createElement("span");
+                note.className = "mail-draft-note";
+                region.appendChild(note);
+            }
+            note.textContent = message || "";
+            note.dataset.kind = kind || "";
+            region.dataset.kind = kind || "";
+            return;
+        }
         region.textContent = message || "";
         region.dataset.kind = kind || "";
     }
@@ -147,9 +166,42 @@
         });
     }
 
+    function composeIsOpen() {
+        var modal = field("compose-modal");
+        if (!modal) return false;
+        if (typeof modal.open === "boolean") return modal.open;
+        return !!(modal.hasAttribute && modal.hasAttribute("open"));
+    }
+
+    /* #3829 — while an older unsent draft is offered, the composer may already
+     * hold a reply. Autosaving it would rewrite the snapshot the offer points
+     * at (and the recipient chips dispatch gb-recipients-changed as the reply
+     * fills), so no local snapshot is written until the reader decides. */
+    function offerPending() {
+        return !!pendingOffer;
+    }
+
+    function composerHasWork() {
+        var subject = field("compose-subject");
+        var body = field("compose-body");
+        var files = window.__mailPendingAttachments;
+        return !!(
+            committedTo() ||
+            (subject && String(subject.value || "").trim()) ||
+            (body && String(body.innerHTML || "").trim()) ||
+            (Array.isArray(files) && files.length)
+        );
+    }
+
     function scheduleLocalSave() {
         if (timer) clearTimeout(timer);
+        timer = null;
+        if (offerPending()) return;
+        // The recipient chips dispatch gb-recipients-changed during page init;
+        // a closed, empty composer must not overwrite a stored draft.
+        if (!composeIsOpen() && !composerHasWork()) return;
         timer = setTimeout(function () {
+            if (offerPending()) return;
             persistLocal().then(reportLocal);
         }, DEBOUNCE_MS);
     }
@@ -178,6 +230,10 @@
         }
         window.GBMailDraftAttachments.restore(data.attachments);
         restoring = false;
+        // The choice was made: the offer no longer needs protecting, so the
+        // next autosave may write this composer again.
+        pendingOffer = null;
+        offerShown = false;
         if (missing.length) {
             // The server keeps names, not bytes: ask to attach the file again.
             status(mailT("mail-draft-attachment-reattach", "Reattach {name}: the draft keeps the file name only.", {
@@ -208,6 +264,7 @@
         var region = field("compose-draft-state");
         if (!region) return;
         region.textContent = "";
+        offerShown = true;
         var label = document.createElement("span");
         label.textContent = mailT("mail-draft-unsent", "An unsent draft is available.") + " ";
         var button = document.createElement("button");
@@ -232,7 +289,11 @@
         restoring = false;
         discarding = false;
         setTimeout(function () {
-            if (!canRestore(pendingOffer)) return;
+            if (!canRestore(pendingOffer)) {
+                // Nothing worth offering: do not keep autosave blocked.
+                pendingOffer = null;
+                return;
+            }
             var hasIntent = committedTo() || (field("compose-subject") || {}).value || bodyHtml().trim();
             if (hasIntent) {
                 offerUnsentDraft(pendingOffer);
@@ -362,6 +423,7 @@
             console.debug("[gb-mail] draft snapshot not cleared", error);
         }
         pendingOffer = null;
+        offerShown = false;
         status("");
     }
 
@@ -419,6 +481,10 @@
         if (modal) {
             modal.addEventListener("close", function () {
                 if (discarding) return;
+                // An undecided offer owns the stored snapshot: closing the
+                // composer must not overwrite it with the reply (or an empty
+                // form) before the reader chooses.
+                if (offerPending()) return;
                 if (closingAfterDurableSave) {
                     closingAfterDurableSave = false;
                     return;

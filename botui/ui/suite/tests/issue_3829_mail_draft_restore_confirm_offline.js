@@ -26,7 +26,6 @@
 var h = require("./shared_ui_harness");
 var fs = require("fs");
 var path = require("path");
-
 var assert = h.assert;
 var test = h.test;
 
@@ -187,6 +186,15 @@ function boot(options) {
         body: body,
         draftState: draftState,
         offerButton: offerButton,
+        record: function () {
+            var raw = store.getItem(DRAFT_KEY);
+            return raw ? JSON.parse(raw) : null;
+        },
+        autosave: function () {
+            (form._listeners.input || []).slice().forEach(function (handler) {
+                handler({ target: body });
+            });
+        },
         flush: function (rounds) { h.flush(sandbox, rounds || 2); },
         begin: function () { ctx.GBMailDrafts.begin(); },
         clearComposer: function () {
@@ -355,11 +363,59 @@ test("an attachment in the reply also requires the confirmation", function () {
     });
 });
 
+test("an autosave queued while the composer opens cannot overwrite the offered draft", function () {
+    var store = makeStore();
+    seedDraft(store);
+    var app = boot({ store: store });
+    var modal = app.doc.getElementById("compose-modal");
+    // openCompose() resets the chips before GBMailDrafts.begin() runs; that
+    // reset dispatches gb-recipients-changed and queues the autosave.
+    modal.setAttribute("open", "");
+    app.autosave();
+    app.begin();
+    app.subject.value = "Re: Invoice 4471";
+    app.thread.value = "<message-4471@example>";
+    app.body.innerHTML = "<p>Beta reply in progress</p>";
+    app.flush(4);
+    return settle().then(function () {
+        assert(app.offerButton(), "the earlier draft is offered promptly");
+        var record = app.record();
+        assert(record && record.subject === "Original",
+            "the queued autosave did not replace the offered draft: " + (record && record.subject));
+        assert(app.draftState.textContent.indexOf("Draft restored") < 0,
+            "the queued autosave did not claim a restore");
+    });
+});
+
+test("the restore offer survives the autosave timer without overwriting the stored draft", function () {
+    var store = makeStore();
+    seedDraft(store);
+    var app;
+    return openOffer(store).then(function (appRef) {
+        app = appRef;
+        app.body.innerHTML = "<p>Beta reply in progress</p>";
+        // The recipient chips and the form dispatch this while a reply fills.
+        app.autosave();
+        app.flush(4);
+        return settle();
+    }).then(function () {
+        var record = app.record();
+        assert(record, "the offered draft is still stored");
+        assert(record.subject === "Original",
+            "opening the reply did not overwrite the offered draft: " + record.subject);
+        assert(app.offerButton(), "the restore offer survives the autosave timer");
+        assert(app.offerButton().textContent === "Restore draft",
+            "the surviving offer keeps its action: " + app.offerButton().textContent);
+        assert(app.draftState.textContent.indexOf("Draft restored") < 0,
+            "autosave did not claim the offer was restored");
+    });
+});
+
 test("the restore decision ships with the composer and all locale catalogs", function () {
     var root = path.resolve(__dirname, "../../../..");
     var html = fs.readFileSync(path.join(root, "botui/ui/suite/mail/mail.html"), "utf8");
     assert(html.indexOf("02b_drafts_restore.js") >= 0, "the composer loads the decision module");
-    assert(html.indexOf("02b_drafts.js?v=5") >= 0, "the changed draft module is cache-busted");
+    assert(html.indexOf("02b_drafts.js?v=6") >= 0, "the changed draft module is cache-busted");
     assert(html.indexOf("gb-modal.js") >= 0, "the suite confirmation dialog is loaded");
     assert(html.indexOf("02b_drafts.js") < html.indexOf("02b_drafts_restore.js"),
         "the decision module loads after the draft module");
