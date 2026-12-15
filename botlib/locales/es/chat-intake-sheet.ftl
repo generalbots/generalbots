@@ -20,3 +20,19 @@ gb-intake-recording = Grabando… toca Voz de nuevo para detener.
 gb-intake-recorded = Mensaje de voz adjuntado.
 gb-intake-unsupported = Esta opción no está disponible en este dispositivo.
 gb-intake-error = No se pudo adjuntar el archivo.
+
+# #3708 — one Add chooser and a visible Voice/recording surface.
+gb-intake-drive = Drive
+gb-intake-privacy = La cámara y el micrófono se activan solo después de que elijas. Los archivos permanecen aquí hasta que los envíes.
+gb-intake-drive-unavailable = Drive no está disponible en este espacio de trabajo.
+gb-intake-camera-unavailable = La cámara no está disponible en este espacio de trabajo.
+gb-voice-settings-title = Voz
+gb-voice-privacy = El acceso al micrófono empieza solo después de que elijas. La grabación se adjunta a tu borrador; no se envía nada hasta que pulses Enviar.
+gb-voice-recording = Grabando
+gb-voice-recording-live = Voz en vivo
+gb-voice-recording-stop = Detener
+gb-voice-recording-stop-label = Detener grabación
+gb-voice-recording-started = Grabación iniciada. Usa Detener para terminar.
+gb-voice-recording-stopped = Grabación detenida.
+chat-voice-attached = Mensaje de voz adjunto. Revísalo y pulsa Enviar.
+chat-camera-attached = Foto adjunta. Revísala y pulsa Enviar.

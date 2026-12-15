@@ -20,3 +20,19 @@ gb-intake-recording = 녹음 중… 음성을 다시 누르면 중지합니다.
 gb-intake-recorded = 음성 메시지가 추가되었습니다.
 gb-intake-unsupported = 이 기기에서는 사용할 수 없습니다.
 gb-intake-error = 파일을 첨부할 수 없습니다.
+
+# #3708 — one Add chooser and a visible Voice/recording surface.
+gb-intake-drive = Drive
+gb-intake-privacy = 카메라와 마이크는 선택한 후에만 시작됩니다. 파일은 보낼 때까지 여기에 남아 있습니다.
+gb-intake-drive-unavailable = 이 작업 공간에서는 Drive를 사용할 수 없습니다.
+gb-intake-camera-unavailable = 이 작업 공간에서는 카메라를 사용할 수 없습니다.
+gb-voice-settings-title = 음성
+gb-voice-privacy = 마이크 접근은 선택한 후에만 시작됩니다. 녹음은 초안에 첨부되며 보내기를 누르기 전에는 전송되지 않습니다.
+gb-voice-recording = 녹음 중
+gb-voice-recording-live = 실시간 음성
+gb-voice-recording-stop = 중지
+gb-voice-recording-stop-label = 녹음 중지
+gb-voice-recording-started = 녹음이 시작되었습니다. 중지로 종료하세요.
+gb-voice-recording-stopped = 녹음이 중지되었습니다.
+chat-voice-attached = 음성 메시지가 첨부되었습니다. 확인하고 보내기를 누르세요.
+chat-camera-attached = 사진이 첨부되었습니다. 확인하고 보내기를 누르세요.
