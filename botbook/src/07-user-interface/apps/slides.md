@@ -56,6 +56,11 @@ coordinate deck updates through their shared PostgreSQL database.
 | **Laser pointer** | Point at content without changing it |
 | Export | Toolbar Export menu: PPTX, ODP (complete ODF package), HTML, SVG (first slide), Markdown and JSON |
 
+Slides downloads share a memory budget with Office imports and exports. When
+Office is busy, the export API returns a retryable response. A deck that
+exceeds the available budget needs a smaller export. For PNG, reduce the
+requested image width.
+
 ### Audience engagement
 
 | Capability | Notes |

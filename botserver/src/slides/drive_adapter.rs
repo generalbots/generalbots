@@ -58,6 +58,25 @@ impl DriveOps for DriveOpsAdapter {
         async move { repository.get_object(&bucket, &key).await }
     }
 
+    async fn get_object_size(&self, bucket: &str, key: &str) -> Option<u64> {
+        let metadata = tokio::time::timeout(
+            std::time::Duration::from_secs(botdrive::document_import::DRIVE_READ_TIMEOUT_SECS),
+            self.0.get_object_metadata(bucket, key),
+        ).await.ok()?.ok()?;
+        metadata
+            .map(|metadata| metadata.size)
+            .filter(|size| *size > 0)
+    }
+
+    async fn get_object_bounded(
+        &self,
+        bucket: &str,
+        key: &str,
+        limit: u64,
+    ) -> Result<Option<Vec<u8>>, String> {
+        self.0.get_object_bounded(bucket, key, limit).await
+    }
+
     fn list_objects(
         &self,
         bucket: &str,

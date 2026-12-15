@@ -21,6 +21,7 @@ pub(crate) mod order;
 mod planning;
 mod preserve;
 mod preserve_export;
+pub(crate) use preserve_export::export_pptx_with_original;
 mod shape_plan;
 mod source;
 mod static_parts;

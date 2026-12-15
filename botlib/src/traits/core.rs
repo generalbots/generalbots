@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use std::{fmt::Debug, future::Future, pin::Pin};
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 pub type BoxFutureResult =
@@ -261,6 +261,21 @@ pub trait DriveRepository: Send + Sync + Debug {
     ) -> BoxFutureUnit;
 
     fn get_object(&self, bucket: &str, key: &str) -> BoxFutureVecU8;
+
+    /// Returns `None` when the object exceeds the supplied byte limit.
+    /// Streaming backends enforce the limit before collecting the body.
+    fn get_object_bounded(
+        &self,
+        bucket: &str,
+        key: &str,
+        limit: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<Vec<u8>>, String>> + Send + '_>> {
+        let read = self.get_object(bucket, key);
+        Box::pin(async move {
+            let bytes = read.await?;
+            Ok((bytes.len() as u64 <= limit).then_some(bytes))
+        })
+    }
 
     fn delete_object(&self, bucket: &str, key: &str) -> BoxFutureUnit;
 

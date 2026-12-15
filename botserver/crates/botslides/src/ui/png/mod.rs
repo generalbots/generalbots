@@ -230,19 +230,8 @@ pub fn export_slide_to_png(slide: &Slide, width: u32) -> Result<Vec<u8>, String>
             "PNG width must be between 1 and {MAX_PNG_SIDE}, got {width}"
         ));
     }
+    let (output_width, height) = png_dimensions(slide, width);
     let page = crate::layouts::page_for_slide(slide);
-    let mut output_width = width;
-    let mut height = (page.height * f64::from(width) / page.width)
-        .round()
-        .max(1.0) as u32;
-    // A tall sheet at a wide size could ask for a canvas past the limit; shrink
-    // both sides to keep the page's ratio inside the bound.
-    if height > MAX_PNG_SIDE {
-        height = MAX_PNG_SIDE;
-        output_width = (f64::from(height) * page.width / page.height)
-            .round()
-            .max(1.0) as u32;
-    }
     let scale = f64::from(output_width) / page.width;
     let mut canvas = Canvas::new(output_width as usize, height as usize);
     let background = parse_color(slide.background.color.as_deref().unwrap_or("#ffffff"));
@@ -271,6 +260,23 @@ pub fn export_slide_to_png(slide: &Slide, width: u32) -> Result<Vec<u8>, String>
         }
     }
     Ok(encode_png(&canvas))
+}
+
+pub(crate) fn png_dimensions(slide: &Slide, width: u32) -> (u32, u32) {
+    let page = crate::layouts::page_for_slide(slide);
+    let mut output_width = width;
+    let mut height = (page.height * f64::from(width) / page.width)
+        .round()
+        .max(1.0) as u32;
+    // A tall sheet at a wide size could ask for a canvas past the limit; shrink
+    // both sides to keep the page's ratio inside the bound.
+    if height > MAX_PNG_SIDE {
+        height = MAX_PNG_SIDE;
+        output_width = (f64::from(height) * page.width / page.height)
+            .round()
+            .max(1.0) as u32;
+    }
+    (output_width, height)
 }
 
 /// Rasterises one slide by index, so a poster can be exported on its own.

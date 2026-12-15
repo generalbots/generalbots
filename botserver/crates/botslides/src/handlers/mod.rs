@@ -3,6 +3,7 @@ pub mod ai;
 pub mod collab;
 pub mod deckgen;
 pub mod export;
+mod export_budget;
 pub mod import;
 pub mod media;
 pub mod presentations;

@@ -40,6 +40,21 @@ impl DriveRepository for S3Repository {
         })
     }
 
+    fn get_object_bounded(
+        &self,
+        bucket: &str,
+        key: &str,
+        limit: u64,
+    ) -> Pin<Box<dyn std::future::Future<Output = Result<Option<Vec<u8>>, String>> + Send + '_>> {
+        let bucket = bucket.to_string();
+        let key = key.to_string();
+        Box::pin(async move {
+            self.read_object(&bucket, &key, Some(limit))
+                .await
+                .map_err(|error| error.to_string())
+        })
+    }
+
     fn delete_object(
         &self,
         bucket: &str,
