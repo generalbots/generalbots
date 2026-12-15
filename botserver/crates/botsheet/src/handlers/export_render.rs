@@ -49,6 +49,20 @@ pub fn render_export(
     req: &ExportRequest,
     watermark: Option<&str>,
 ) -> Result<(HeaderMap, Vec<u8>), SheetError> {
+    // #3701 — a first-viewport preview is not the whole workbook. Rendering it
+    // would produce a download that silently omits every unloaded cell, so the
+    // export is refused (and the source file stays untouched).
+    #[cfg(feature = "xlsx")]
+    if crate::storage::xlsx_first_window::is_preview_sheet(sheet) {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "This sheet is still a first-viewport preview; wait for the full workbook before exporting.",
+                "code": "sheet_preview_incomplete",
+            })),
+        ));
+    }
+
     match req.format.as_str() {
         "csv" => {
             let csv = export_to_csv(sheet);
