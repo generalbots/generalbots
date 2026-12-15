@@ -2116,3 +2116,14 @@ notes-groups-moved = Nota spostata in {name}.
 notes-groups-failed = Impossibile salvare il gruppo in questo browser.
 notes-groups-retry = Riprova
 notes-groups-move-note = Sposta nota nel gruppo: {title}
+
+# plan empty state (#3995)
+plan-empty-title = Nessuna attività
+plan-empty-body = Aggiungi la prima attività o attività di esempio per esplorare la board.
+plan-empty-new-task = Nuova attività
+plan-empty-sample = Aggiungi attività di esempio
+plan-empty-unreadable-title = Impossibile leggere questo piano
+plan-empty-unreadable-body = Impossibile leggere il piano salvato su questo dispositivo. Nulla è stato sostituito.
+plan-empty-retry = Riprova
+plan-empty-reset = Inizia un nuovo piano
+plan-empty-reset-confirm = Iniziare un nuovo piano? Il piano salvato su questo dispositivo verrà sostituito.

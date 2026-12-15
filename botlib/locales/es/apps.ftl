@@ -2111,3 +2111,14 @@ notes-groups-moved = Nota movida a {name}.
 notes-groups-failed = No se pudo guardar el grupo en este navegador.
 notes-groups-retry = Reintentar
 notes-groups-move-note = Mover nota al grupo: {title}
+
+# plan empty state (#3995)
+plan-empty-title = Aún no hay tareas
+plan-empty-body = Añade tu primera tarea o tareas de ejemplo para explorar el tablero.
+plan-empty-new-task = Nueva tarea
+plan-empty-sample = Añadir tareas de ejemplo
+plan-empty-unreadable-title = No se pudo leer este plan
+plan-empty-unreadable-body = No se pudo leer el plan guardado en este dispositivo. No se sustituyó nada.
+plan-empty-retry = Reintentar
+plan-empty-reset = Empezar un plan nuevo
+plan-empty-reset-confirm = ¿Empezar un plan nuevo? El plan guardado en este dispositivo se sustituirá.

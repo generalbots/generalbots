@@ -2113,3 +2113,14 @@ notes-groups-moved = 笔记已移到 {name}。
 notes-groups-failed = 无法在此浏览器中保存分组。
 notes-groups-retry = 重试
 notes-groups-move-note = 将笔记移到分组：{title}
+
+# plan empty state (#3995)
+plan-empty-title = 还没有任务
+plan-empty-body = 添加第一个任务，或添加示例任务来浏览看板。
+plan-empty-new-task = 新建任务
+plan-empty-sample = 添加示例任务
+plan-empty-unreadable-title = 无法读取此计划
+plan-empty-unreadable-body = 无法读取此设备上保存的计划。未覆盖任何内容。
+plan-empty-retry = 重试
+plan-empty-reset = 开始新计划
+plan-empty-reset-confirm = 开始新计划？此设备上保存的计划将被替换。
