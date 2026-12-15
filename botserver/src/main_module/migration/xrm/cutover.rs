@@ -60,6 +60,8 @@ impl Gate {
 /// The whole cutover document returned by `GET /cutover` and by each action.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CutoverDocument {
+    #[serde(default)]
+    pub rollback_impact: Option<RollbackImpact>,
     pub state: String,
     pub ready: bool,
     pub gates: Vec<Gate>,
@@ -72,6 +74,41 @@ pub struct CutoverDocument {
     pub rollback: Value,
     pub decommission: Value,
     pub cutoff_at: Option<String>,
+}
+
+/// Read-only scope assessment. A table checksum cannot establish which side
+/// changed an individual record, so live XRM reports that coverage as unknown.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RollbackImpact {
+    pub cutover_at: String,
+    pub assessed_at: String,
+    pub cutover_revision: String,
+    pub coverage: String,
+    pub surfaces: Vec<String>,
+}
+
+fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
+    let cutover_at = row.switch.get("switched_at")?.as_str()?;
+    let mut surfaces: Vec<String> = row
+        .switch
+        .get("surfaces")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|surface| matches!(*surface,
+            "mail" | "identity" | "calendar" | "contacts" | "files" | "bots" | "knowledge" | "settings"))
+        .map(str::to_owned)
+        .collect();
+    surfaces.sort_unstable();
+    surfaces.dedup();
+    Some(RollbackImpact {
+        cutover_at: cutover_at.to_owned(),
+        assessed_at: chrono::Utc::now().to_rfc3339(),
+        cutover_revision: row.updated_at.to_rfc3339(),
+        coverage: "unknown".into(),
+        surfaces,
+    })
 }
 
 /// Derive the document from the stored runs. Pure, so the test suite asserts
@@ -153,6 +190,7 @@ pub fn evaluate(
     let terminal = matches!(row.state.as_str(), "decommissioned" | "rolled_back");
     let ready = !terminal && gates.iter().all(Gate::is_ready);
     CutoverDocument {
+        rollback_impact: rollback_impact(row),
         state: row.state.clone(),
         ready,
         gates,

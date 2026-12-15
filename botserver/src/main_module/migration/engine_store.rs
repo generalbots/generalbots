@@ -160,6 +160,68 @@ impl MigrationStore {
         Ok(())
     }
 
+    /// One database snapshot ties the ledger counts and checkpoint timestamps
+    /// to the same authorized job. Only reviewed baselines can permit resume.
+    pub(super) fn resume_preview(
+        conn: &mut diesel::PgConnection,
+        org_id: Uuid,
+        branch_id: Uuid,
+        job_id: Uuid,
+    ) -> Result<Option<serde_json::Value>, String> {
+        use diesel::sql_types::{Jsonb, Uuid as DieselUuid};
+        use diesel::{OptionalExtension, QueryableByName, RunQueryDsl};
+
+        #[derive(QueryableByName)]
+        struct Projection {
+            #[diesel(sql_type = Jsonb)]
+            payload: serde_json::Value,
+        }
+
+        diesel::sql_query(
+            "WITH scoped AS (
+                SELECT id, updated_at FROM migration_jobs
+                WHERE id = $1 AND org_id = $2 AND branch_id = $3
+             ), ledger AS (
+                SELECT i.surface,
+                       COUNT(*) FILTER (WHERE i.payload->>'status' = 'done') AS confirmed,
+                       COUNT(*) FILTER (WHERE i.payload->>'status' = 'error') AS unresolved,
+                       COUNT(*) FILTER (WHERE i.payload->>'status' = 'pending') AS untouched,
+                       COUNT(*) FILTER (WHERE i.payload->>'status' = 'skipped') AS skipped,
+                       COUNT(*) AS total
+                FROM migration_items i JOIN scoped j ON j.id = i.job_id
+                GROUP BY i.surface
+             ), checkpoints AS (
+                SELECT c.surface, c.updated_at FROM migration_checkpoints c
+                JOIN scoped j ON j.id = c.job_id
+             )
+             SELECT jsonb_build_object(
+                'job_id', j.id,
+                'revision', j.updated_at,
+                'can_continue', false,
+                'newly_discovered', NULL,
+                'surfaces', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'surface', COALESCE(l.surface, c.surface),
+                        'checkpoint_at', c.updated_at,
+                        'confirmed', l.confirmed,
+                        'unresolved', l.unresolved,
+                        'untouched', l.untouched,
+                        'skipped', l.skipped,
+                        'unknown', l.total - l.confirmed - l.unresolved - l.untouched - l.skipped
+                    ) ORDER BY COALESCE(l.surface, c.surface))
+                    FROM ledger l FULL OUTER JOIN checkpoints c USING (surface)
+                ), '[]'::jsonb)
+             ) AS payload FROM scoped j",
+        )
+        .bind::<DieselUuid, _>(job_id)
+        .bind::<DieselUuid, _>(org_id)
+        .bind::<DieselUuid, _>(branch_id)
+        .get_result::<Projection>(conn)
+        .optional()
+        .map(|row| row.map(|record| record.payload))
+        .map_err(|error| format!("read migration resume projection: {error}"))
+    }
+
     /// Retrieve the saved report only when the job belongs to the caller's branch.
     pub fn get_report(
         conn: &mut diesel::PgConnection,

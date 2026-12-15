@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use botcore::shared::state::AppState;
 use serde::Deserialize;
@@ -97,6 +97,37 @@ pub(super) async fn detail(
             )
         })?;
     Ok(Json(json!({ "job": job })))
+}
+
+/// Returns the durable ledger summary without exposing provider cursors or
+/// advancing the job. Legacy rows have no reviewed pause baseline.
+pub(super) async fn resume_preview(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(job_id): Path<Uuid>,
+    Query(query): Query<JobQuery>,
+    headers: HeaderMap,
+) -> Result<(HeaderMap, Json<Value>), ApiError> {
+    let scope = scope(&state, &headers, &user, &query)?;
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|err| api_error_internal("migration resume preview pool", err))?;
+    let projection = MigrationStore::resume_preview(&mut conn, scope.org_id, scope.branch_id, job_id)
+        .map_err(|err| api_error_internal("read migration resume preview", err))?
+        .ok_or_else(|| {
+            api_error(
+                &botcore::i18n::locale_from_headers(&headers),
+                StatusCode::NOT_FOUND,
+                "error-http-404",
+            )
+        })?;
+    let mut response_headers = HeaderMap::new();
+    response_headers.insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("private, no-store"),
+    );
+    Ok((response_headers, Json(projection)))
 }
 
 pub(super) async fn report(

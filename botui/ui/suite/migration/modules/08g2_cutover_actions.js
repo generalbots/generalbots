@@ -17,7 +17,11 @@
     if (M.cutoverMount && typeof M.cutoverMount.render === "function") M.cutoverMount.render();
   }
 
+  var latestLoad = 0;
+
   function load() {
+    var loadId = ++latestLoad;
+    var jobId = state.jobId;
     if (!state.jobId && state.source !== "preview") {
       var missing = new Error("no_job");
       missing.code = "no_job";
@@ -28,11 +32,14 @@
     }
     M.status(M.t("migration-cutover-loading", "Reading the cutover document from the engine…"), "info");
     return M.cutoverApi.load().then(function (document) {
+      if (loadId !== latestLoad || jobId !== state.jobId) return false;
+      state.cutover.impactJobId = jobId;
       C.ingest(document);
       refresh();
       M.status(M.t("migration-cutover-loaded", "Cutover document loaded."), "ok");
       return true;
     }).catch(function (error) {
+      if (loadId !== latestLoad || jobId !== state.jobId) return false;
       C.fail(error);
       refresh();
       M.status(M.cutoverApi.describe(error), "error");
@@ -60,9 +67,14 @@
       M.status(C.whyDisabled(action), "error");
       return Promise.resolve(false);
     }
+    ++latestLoad;
+    var jobId = state.jobId;
     C.busy(name);
     return request().then(function (payload) {
       C.busy("");
+      if (jobId !== state.jobId) return false;
+      ++latestLoad;
+      state.cutover.impactJobId = jobId;
       ingestResponse(payload);
       M.status(M.t("migration-cutover-action-done", "The engine recorded the step."), "ok");
       return true;
@@ -81,6 +93,7 @@
 
   function actions() {
     return {
+      "refresh-impact": load,
       approve: function () {
         return run("approve", function () {
           return M.cutoverApi.approve({
