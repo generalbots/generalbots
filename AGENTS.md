@@ -76,8 +76,8 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 | Item | Rule |
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
-| **Agents per batch** | Up to **24** in parallel, currently **20 code lanes** on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue |
-| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 20 per batch: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `dev2` per CI, and applies the `committed` label. The user runs the live tests afterwards |
+| **Agents per batch** | Up to **50** in parallel, currently **50 code lanes** on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue |
+| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50 per batch: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `dev2` per CI, and applies the `committed` label. The user runs the live tests afterwards |
 | **UAT browser slots** | Every UAT lane keeps **one tab**, and at most **6 Chrome/Firefox windows** may run on this host at once. A lane that cannot get a window waits and retries; it never opens a second tab or kills another lane's browser |
 | **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
 | **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
