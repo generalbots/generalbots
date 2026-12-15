@@ -48,15 +48,18 @@
             MM.state.channels = [];
             return Promise.resolve([]);
         }
+        var roomId = MM.state.roomId;
         var suffix = includeArchived || canManage() ? "?include_archived=true" : "";
         return channelApi(suffix)
             .then(function (channels) {
+                if (roomId !== MM.state.roomId) return [];
                 MM.state.channels = Array.isArray(channels) ? channels : [];
                 MM.renderRooms();
                 renderChannelAdmin();
                 return MM.state.channels;
             })
             .catch(function (error) {
+                if (roomId !== MM.state.roomId) return [];
                 MM.state.channels = [];
                 MM.setStatus(MM.errorText(error));
                 return [];
@@ -151,7 +154,9 @@
     }
 
     function selectChannel(channelId) {
+        if (MM.state.channelId !== channelId) MM.closeThread();
         MM.state.channelId = channelId;
+        MM.restoreComposer(null);
         MM.renderRooms();
         updateHeader(currentChannel());
         var chain = Promise.resolve();
@@ -166,32 +171,22 @@
     var baseSelectRoom = MM.selectRoom;
     MM.selectRoom = function (roomId) {
         MM.state.channelId = null;
+        MM.state.defaultChannelId = null;
         MM.state.channels = [];
         var result = baseSelectRoom.apply(MM, arguments);
         return Promise.resolve(result)
-            .then(function () { return loadChannels(false); })
+            .then(function () { return roomId === MM.state.roomId ? loadChannels(false) : []; })
             .then(function (channels) {
+                if (roomId !== MM.state.roomId || MM.state.channelId) return;
                 var chosen = null;
                 channels.forEach(function (channel) {
                     if (channel.is_default) chosen = channel;
                 });
                 if (!chosen && channels.length) chosen = channels[0];
-                if (chosen) return selectChannel(chosen.id);
-            });
-    };
-
-    var baseLoadMessages = MM.loadMessages;
-    MM.loadMessages = function () {
-        if (!MM.state.channelId) return baseLoadMessages.apply(MM, arguments);
-        return MM.api("/" + MM.state.roomId + "/messages?channel_id=" +
-            encodeURIComponent(MM.state.channelId))
-            .then(function (messages) {
-                MM.state.messages = Array.isArray(messages) ? messages : [];
-                if (typeof MM.renderMessages === "function") MM.renderMessages();
-            })
-            .catch(function (error) {
-                MM.setStatus(MM.errorText(error));
-                throw error;
+                if (chosen) {
+                    MM.state.defaultChannelId = chosen.id;
+                    return selectChannel(chosen.id);
+                }
             });
     };
 

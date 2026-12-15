@@ -12,8 +12,7 @@
         threadRoot: null,
         threadMessages: [],
         mentions: [],
-        mounted: false,
-        sending: false
+        mounted: false
     };
 
     MM.t = function (key, fallback) {

@@ -35,7 +35,7 @@ Meet is the video conferencing app in General Bots Suite. Host video calls, shar
 |---------|-------------|
 | **Screen Sharing** | Share your entire screen or specific window |
 | **Recording** | Record meetings for later review |
-| **Chat** | Send messages during the meeting |
+| **Chat** | Send messages during the meeting. A message clears from the composer after it is acknowledged. New drafts and attachments stay in place. |
 | **Reactions** | Quick emoji reactions |
 | **Raise Hand** | Queue to speak |
 | **Breakout Rooms** | Split into smaller groups |

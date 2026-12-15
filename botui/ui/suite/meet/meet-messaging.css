@@ -506,3 +506,21 @@
     font-weight: 700;
     letter-spacing: 0.04em;
 }
+
+/* #4044 — status and recovery keep a compact composer usable with long copy. */
+.mm-composer,.mm-thread-composer,.mm-head-titles{min-inline-size:0}
+.mm-composer textarea,.mm-thread-composer textarea{box-sizing:border-box;inline-size:100%}
+.mm-composer-actions{flex-wrap:wrap}
+.mm-send-status{margin:0;color:var(--id-muted);font-size:var(--id-text-sm);overflow-wrap:anywhere}
+.mm-send-status:empty,.mm-recovery-actions:not(:has(button:not([hidden]))){display:none}
+:is(.mm-composer,.mm-thread-composer) button{min-block-size:44px;max-inline-size:100%;overflow-wrap:anywhere}
+:is(.mm-composer,.mm-thread-composer) :is(button,textarea):focus-visible{outline:none;box-shadow:var(--id-focus)}
+#meet-messaging-root{container-type:inline-size}
+@container (max-width:760px){
+    .mm-app,.mm-app.mm-thread-open{grid-template-columns:minmax(0,1fr);max-block-size:none}
+    .mm-rooms{max-block-size:12rem}
+    .mm-head,.mm-rooms-head{flex-wrap:wrap}
+    .mm-head input[type="search"]{min-inline-size:0;max-inline-size:100%}
+    .mm-app.mm-thread-open .mm-main{display:none}
+    .mm-thread-list,.mm-messages{max-block-size:20rem}
+}
