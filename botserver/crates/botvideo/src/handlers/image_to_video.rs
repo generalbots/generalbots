@@ -8,7 +8,7 @@
 //! Refusals are sanitized client messages (no internal paths, no engine
 //! detail); a rejected still image never reaches the disk.
 
-use axum::extract::{Extension, Path, State};
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
@@ -28,6 +28,12 @@ use crate::responses::*;
 use crate::routes::AppState;
 use crate::safe_error::SafeErrorResponse;
 
+#[derive(Debug, serde::Deserialize)]
+pub struct ImageToVideoListQuery {
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
 /// The motion template catalog, as the picker consumes it.
 pub async fn list_motion_templates(State(_state): State<Arc<AppState>>) -> impl IntoResponse {
     let infos: Vec<MotionTemplateInfo> = templates::catalog()
@@ -39,6 +45,38 @@ pub async fn list_motion_templates(State(_state): State<Arc<AppState>>) -> impl 
         StatusCode::OK,
         axum::Json(serde_json::json!({ "templates": infos })),
     )
+}
+
+/// Lists recent image-to-video runs for the authenticated owner. This is a
+/// read-only discovery path; it never submits or resumes a generation.
+pub async fn list_image_to_video_runs(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Query(query): Query<ImageToVideoListQuery>,
+) -> Response {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection.into_response(),
+    };
+    let limit = query.limit.unwrap_or(20).clamp(1, 50);
+    let offset = query.offset.unwrap_or(0).max(0);
+    let engine = VideoEngine::new(state.conn.clone());
+    match engine.list_image_to_video_runs(&scope, limit + 1, offset).await {
+        Ok(mut items) => {
+            let has_more = items.len() > limit as usize;
+            if has_more { items.truncate(limit as usize); }
+            (StatusCode::OK, axum::Json(serde_json::json!({
+                "items": items,
+                "has_more": has_more,
+                "offset": offset,
+                "limit": limit,
+            }))).into_response()
+        }
+        Err(error) => {
+            log::error!("image-to-video history lookup failed: {error}");
+            SafeErrorResponse::internal_error().into_response()
+        }
+    }
 }
 
 /// Multipart fields the picker sends.

@@ -286,15 +286,16 @@
         },
 
         exportTableCSV: async function () {
-            if (!DB.currentTable) return;
+            var table = DB.currentTable;
+            if (!table) return;
             try {
-                var resp = await fetch(DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/export?format=csv');
+                var resp = await fetch(DB.API + '/table/' + encodeURIComponent(table) + '/export?format=csv');
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var blob = await resp.blob();
                 var url = URL.createObjectURL(blob);
                 var a = document.createElement('a');
                 a.href = url;
-                a.download = (DB.currentTable || 'export') + '.csv';
+                a.download = table + '.csv';
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
@@ -307,33 +308,71 @@
         },
 
         importCSV: function () {
+            if (!DB.currentTable) return;
+            DB.importJob = { table: String(DB.currentTable), canceled: false, completed: false, running: false, accepted: 0, total: 0 };
+            var status = document.getElementById('db-import-status');
+            if (status) status.textContent = '';
             document.getElementById('db-import-modal').style.display = 'flex';
         },
 
         hideImportModal: function () {
+            if (DB.importJob && !DB.importJob.completed) DB.importJob.canceled = true;
             document.getElementById('db-import-modal').style.display = 'none';
         },
 
         processImport: async function () {
             var file = document.getElementById('db-import-file').files[0];
-            if (!file || !DB.currentTable) return;
+            var job = DB.importJob;
+            if (!file || !job || !job.table || job.canceled || job.running) return;
+            job.running = true;
+            var runButton = document.querySelector('.db-import-run');
+            if (runButton) runButton.disabled = true;
+            var status = document.getElementById('db-import-status');
+            if (status) status.textContent = 'Importing into ' + job.table + '…';
             var reader = new FileReader();
             reader.onload = async function (e) {
-                var lines = e.target.result.split('\n').filter(function (l) { return l.trim(); });
-                if (lines.length < 2) return;
-                var headers = lines[0].split(',').map(function (h) { return h.replace(/"/g, '').trim(); });
-                for (var i = 1; i < lines.length; i++) {
-                    var cols = lines[i].split(',').map(function (c) { return c.replace(/"/g, '').trim(); });
-                    var row = {};
-                    headers.forEach(function (h, idx) { row[h] = cols[idx]; });
-                    await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/row', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(row)
-                    });
+                var isCurrentJob = function () { return DB.importJob === job; };
+                try {
+                    var lines = e.target.result.split('\n').filter(function (l) { return l.trim(); });
+                    if (lines.length < 2) throw new Error('The CSV has no data rows');
+                    var headers = lines[0].split(',').map(function (h) { return h.replace(/"/g, '').trim(); });
+                    job.total = lines.length - 1;
+                    for (var i = 1; i < lines.length; i++) {
+                        if (job.canceled || !isCurrentJob()) break;
+                        var cols = lines[i].split(',').map(function (c) { return c.replace(/"/g, '').trim(); });
+                        var row = {};
+                        headers.forEach(function (h, idx) { row[h] = cols[idx]; });
+                        await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(job.table) + '/row', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(row)
+                        });
+                        job.accepted += 1;
+                    }
+                    if (!isCurrentJob()) return;
+                    if (job.canceled) {
+                        if (status) status.textContent = 'Import canceled after ' + job.accepted + ' of ' + job.total + ' rows; accepted rows remain in ' + job.table + '.';
+                        return;
+                    }
+                    job.completed = true;
+                    if (status) status.textContent = 'Imported ' + job.accepted + ' rows into ' + job.table + '.';
+                    DBApp.hideImportModal();
+                    if (DB.currentTable === job.table) DB.loadTableData(job.table);
+                } catch (error) {
+                    if (isCurrentJob()) {
+                        if (status) status.textContent = 'Import stopped after ' + job.accepted + ' of ' + job.total + ' rows: ' + error.message;
+                        if (runButton) runButton.disabled = false;
+                    }
+                    return;
+                } finally {
+                    job.running = false;
                 }
-                DBApp.hideImportModal();
-                DB.loadTableData(DB.currentTable);
+            };
+            reader.onerror = function () {
+                job.running = false;
+                if (DB.importJob !== job) return;
+                if (runButton) runButton.disabled = false;
+                if (status) status.textContent = 'Could not read the CSV file.';
             };
             reader.readAsText(file);
         },

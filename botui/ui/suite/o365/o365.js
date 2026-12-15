@@ -1,6 +1,6 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("o365");
 (function(){
-var state={sharepointSites:[],calendarEvents:[],onedriveFiles:[],teams:[],services:{},servicesLoaded:false,currentTab:'sharepoint',currentFolder:'root',folderStack:[{id:'root',name:'Root'}],status:{},focusAfterLoadId:null};
+var state={sharepointSites:[],calendarEvents:[],onedriveFiles:[],teams:[],services:{},servicesLoaded:false,currentTab:'sharepoint',currentFolder:'root',folderStack:[{id:'root',name:'Root'}],status:{},focusAfterLoadId:null,folderReadSeq:0};
 var TAB_NAMES={sharepoint:'SharePoint',calendar:'Calendar',onedrive:'Drive',teams:'Teams'};
 
 function setTabStatus(tab,status){
@@ -108,10 +108,10 @@ function renderOneDrive(){
         var safeName = String(f.name == null ? '' : f.name);
         var safeType = String(f.type == null ? 'file' : f.type).replace(/[^a-zA-Z0-9_-]/g,'');
         var nameCell = isFolder
-            ? '<button type="button" class="o365-link-btn" data-o365-nav-id="'+escapeHtml(safeId)+'" data-o365-nav-name="'+escapeHtml(safeName)+'">'+escapeHtml(safeName)+'</button>'
+            ? '<button type="button" class="o365-link-btn" data-o365-nav-id="'+escapeHtml(safeId)+'" data-o365-nav-name="'+escapeHtml(safeName)+'" data-o365-parent-id="'+escapeHtml(String(state.currentFolder||'root'))+'">'+escapeHtml(safeName)+'</button>'
             : '<span>'+escapeHtml(safeName)+'</span>';
         var actionCell = isFolder
-            ? '<button class="o365-btn" type="button" data-o365-nav-id="'+escapeHtml(safeId)+'" data-o365-nav-name="'+escapeHtml(safeName)+'">Open</button>'
+            ? '<button class="o365-btn" type="button" data-o365-nav-id="'+escapeHtml(safeId)+'" data-o365-nav-name="'+escapeHtml(safeName)+'" data-o365-parent-id="'+escapeHtml(String(state.currentFolder||'root'))+'">Open</button>'
             : '<button class="o365-btn" type="button" data-o365-dl-id="'+escapeHtml(safeId)+'" data-o365-dl-name="'+escapeHtml(safeName)+'">Download</button>';
         return '<tr>'
             +'<td>'+(isFolder?((window.GBIcons ? window.GBIcons.html("folder", 14) : "") + ' '):((window.GBIcons ? window.GBIcons.html("file", 14) : "") + ' '))+nameCell+'</td>'
@@ -134,7 +134,7 @@ function bindOneDriveActions(root){
     if (!root) return;
     root.querySelectorAll('[data-o365-nav-id]').forEach(function(btn){
         btn.addEventListener('click', function(){
-            navigateFolder(this.getAttribute('data-o365-nav-id') || '', this.getAttribute('data-o365-nav-name') || '');
+            navigateFolder(this.getAttribute('data-o365-nav-id') || '', this.getAttribute('data-o365-nav-name') || '', this.getAttribute('data-o365-parent-id') || state.currentFolder);
         });
     });
     root.querySelectorAll('[data-o365-dl-id]').forEach(function(btn){
@@ -184,14 +184,21 @@ async function loadCalendar(){
     else{setTabStatus('calendar','error');updateStats()}
 }
 
-async function loadOneDrive(folderId){
+async function loadOneDrive(folderId,candidateStack){
+    var readSeq=++state.folderReadSeq;
+    var requestedId=folderId||'root';
     var url='/api/o365/onedrive';
-    if(folderId&&folderId!=='root')url+='?folder='+encodeURIComponent(folderId);
+    if(requestedId&&requestedId!=='root')url+='?folder='+encodeURIComponent(requestedId);
     setTabStatus('onedrive','loading');
     updateStats();
     var data=await apiCall(url);
-    if(data){state.onedriveFiles=Array.isArray(data)?data:[];state.currentFolder=folderId||'root';setTabStatus('onedrive','loaded');updateStats();renderOneDrive()}
-    else{setTabStatus('onedrive','error');updateStats()}
+    if(readSeq!==state.folderReadSeq)return;
+    if(data){
+        state.onedriveFiles=Array.isArray(data)?data:[];
+        state.currentFolder=requestedId;
+        if(candidateStack)state.folderStack=candidateStack;
+        setTabStatus('onedrive','loaded');updateStats();renderOneDrive()
+    } else {setTabStatus('onedrive','error');updateStats()}
 }
 
 async function loadServices(){
@@ -235,19 +242,21 @@ async function loadSettings(){
     if(syncEl)syncEl.textContent=data.last_sync?gbFormatDateTime(new Date(data.last_sync)):t('o365-never','Never');
 }
 
-function navigateFolder(folderId, folderName){
+function navigateFolder(folderId, folderName, parentId){
     var name = folderName || folderId;
-    var exists = state.folderStack.find(function(x){ return (typeof x==="object"?x.id:x)===folderId; });
-    if(!exists) state.folderStack.push({id: folderId, name: name});
-    loadOneDrive(folderId);
+    var parent = parentId || state.currentFolder || 'root';
+    var parentIndex = state.folderStack.findIndex(function(x){ return (typeof x==="object"?x.id:x)===parent; });
+    var candidate = parentIndex === -1 ? state.folderStack.slice() : state.folderStack.slice(0,parentIndex+1);
+    candidate.push({id: folderId, name: name});
+    loadOneDrive(folderId,candidate);
 }
 
 function navigateTo(index){
-    state.folderStack = state.folderStack.slice(0, index+1);
-    var cur = state.folderStack[state.folderStack.length-1];
+    var candidate = state.folderStack.slice(0, index+1);
+    var cur = candidate[candidate.length-1];
     var id = (typeof cur==="object") ? cur.id : cur;
     state.focusAfterLoadId = id;
-    loadOneDrive(id);
+    loadOneDrive(id,candidate);
 }
 
 function downloadFile(fileId, fileName){

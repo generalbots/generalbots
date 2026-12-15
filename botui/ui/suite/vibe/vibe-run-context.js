@@ -211,6 +211,7 @@
     syncQuickProjects();
     updateContext();
   });
+  document.addEventListener("gb:vibe-branch", updateContext);
 
   function init() {
     bindDeploy();

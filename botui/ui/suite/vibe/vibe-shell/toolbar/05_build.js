@@ -101,7 +101,9 @@
         function refreshCommandState() {
             var hasProject = !!S.projectId();
             var kind = selectedProjectKind();
-            var frozen = document.body.classList.contains("vibe-shell-busy");
+            var branch = document.getElementById("vibeShellBranchSelect");
+            var branchReady = !!(branch && !branch.disabled && branch.value);
+            var frozen = document.body.classList.contains("vibe-shell-busy") || document.body.classList.contains("vibe-branch-loading");
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
                 if (b.classList.contains("vibe-shell-tb-new") || b.classList.contains("vibe-shell-tb-closeall")) {
                     b.disabled = frozen;
@@ -109,8 +111,8 @@
                     else b.classList.remove("vibe-shell-tb-disabled");
                     return;
                 }
-                b.disabled = frozen || !hasProject;
-                b.classList.toggle("vibe-shell-tb-disabled", frozen || !hasProject);
+                b.disabled = frozen || !hasProject || !branchReady;
+                b.classList.toggle("vibe-shell-tb-disabled", frozen || !hasProject || !branchReady);
             });
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
                 var labelEl = b.querySelector(".vibe-shell-tb-label");

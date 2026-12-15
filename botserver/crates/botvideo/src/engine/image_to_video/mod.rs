@@ -32,6 +32,38 @@ use crate::responses::*;
 use crate::schema::*;
 
 impl VideoEngine {
+    /// Returns the caller's recent image-to-video runs without exposing other
+    /// project exports. The timeline is the source of template and prompt
+    /// metadata, while the export row remains the source of status/output.
+    pub async fn list_image_to_video_runs(
+        &self,
+        scope: &ProjectScope,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<ImageToVideoRunResponse>, diesel::result::Error> {
+        let mut conn = self.get_conn()?;
+        let project_ids = video_projects::table
+            .filter(video_projects::organization_id.eq(Some(scope.organization_id)))
+            .filter(video_projects::created_by.eq(Some(scope.user_id)))
+            .select(video_projects::id);
+        let exports: Vec<VideoExport> = video_exports::table
+            .filter(video_exports::project_id.eq_any(project_ids))
+            .order(video_exports::created_at.desc())
+            .limit(limit)
+            .offset(offset)
+            .load(&mut conn)?;
+        drop(conn);
+
+        let mut runs = Vec::with_capacity(exports.len());
+        for export in exports {
+            let run = self.get_image_to_video_run(export.id).await?;
+            if !run.template_id.is_empty() {
+                runs.push(run);
+            }
+        }
+        Ok(runs)
+    }
+
     /// Validates the request, reserves the output slot and queues the run.
     ///
     /// The still image is written only after every check passes, and the
