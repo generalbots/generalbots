@@ -25,6 +25,7 @@ var MODEL_MODULES = [
   "docs/modules/94_virtual_model.js",
   "docs/modules/94b_virtual_search.js",
   "docs/modules/95_virtual_dom.js",
+  "docs/modules/95b_virtual_selection.js",
   "docs/modules/95_virtual_editor.js",
   "docs/modules/96_virtual_integration.js",
 ];

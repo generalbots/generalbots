@@ -57,9 +57,38 @@
   }
   D.getHost = getHost;
 
-  function htmlForNode(node) {
+  function isTextNode(node) {
+    return !!node && (node.nodeType === 3 || node.tagName === "#TEXT");
+  }
+  D.isTextNode = isTextNode;
+
+  function isSpacerNode(node) {
+    return !!node && !!node.getAttribute && node.getAttribute("data-docs-virtual-spacer") != null;
+  }
+  D.isSpacerNode = isSpacerNode;
+
+  function isMountedBlock(node) {
+    return !!node && !!node.getAttribute && node.getAttribute("data-vblock") != null;
+  }
+  D.isMountedBlock = isMountedBlock;
+
+  function childNodes(article) {
+    return (article && (article.childNodes || article.children)) || [];
+  }
+  D.childNodes = childNodes;
+
+  function blockElement(article, index) {
+    if (!article || !article.querySelector) return null;
+    return article.querySelector('[data-vblock="' + index + '"]');
+  }
+  D.blockElement = blockElement;
+
+  function htmlForNode(node, force) {
     if (!node) return "";
-    if (node.__virtualSource != null && !node.__virtualDirty) return String(node.__virtualSource);
+    /* A browser-created text node (typing at a window/document edge) is always
+     * re-read: it has no stable source and is never tagged in the DOM. */
+    if (isTextNode(node)) return node.textContent || "";
+    if (!force && node.__virtualSource != null && !node.__virtualDirty) return String(node.__virtualSource);
     if (node.getAttribute && node.getAttribute("data-vwrap") === "1") return node.textContent || "";
     var html = node.outerHTML;
     if (typeof html !== "string") {
@@ -113,33 +142,98 @@
   }
   D.articleOffset = articleOffset;
 
+  function pointAt(model, index, local) {
+    var blocks = model.blocks || [];
+    var i = Math.max(0, Math.min(Number(index) || 0, blocks.length - 1));
+    var block = blocks[i];
+    var value = block ? Math.max(0, Math.min(Number(local) || 0, block.text.length)) : 0;
+    return { index: i, local: value, global: M.globalOffset(model, i, value) };
+  }
+  D.pointAt = pointAt;
+
+  /* Model index of a direct child of the article. Tagged blocks carry their
+   * index; browser-created text/elements (typing at the edge) sit after the
+   * preceding block, exactly where readMounted splices them. */
+  function childIndex(model, article, child) {
+    var children = childNodes(article);
+    var cursor = -1;
+    for (var i = 0; i < children.length; i += 1) {
+      var node = children[i];
+      if (!node || isSpacerNode(node)) continue;
+      if (isMountedBlock(node)) cursor = Number(node.getAttribute("data-vblock"));
+      else if (isTextNode(node) ? String(node.textContent || "") !== "" : !!node.tagName) {
+        cursor = cursor < 0 ? 0 : cursor + 1;
+      }
+      if (node === child) return cursor;
+    }
+    return -1;
+  }
+
+  /* A caret can live on the editing host itself (clicking the blank area at the
+   * end of a page/window) or in a text node the browser created there. Map it to
+   * the nearest model block instead of returning null and losing the selection. */
+  function articlePoint(model, article, node, offset) {
+    var children = childNodes(article);
+    var at = -1;
+    if (node === article) {
+      at = Math.max(0, Math.min(Number(offset) || 0, children.length));
+    } else {
+      for (var i = 0; i < children.length; i += 1) {
+        if (children[i] === node) { at = i; break; }
+      }
+    }
+    if (at < 0) return null;
+    var back = node === article ? at - 1 : at;
+    for (; back >= 0; back -= 1) {
+      var child = children[back];
+      if (!child || isSpacerNode(child)) continue;
+      var index = childIndex(model, article, child);
+      if (index < 0) continue;
+      var block = model.blocks[index];
+      if (!block) return null;
+      if (child === node && isTextNode(child)) return pointAt(model, index, Number(offset) || 0);
+      return pointAt(model, index, block.text.length);
+    }
+    for (var forward = node === article ? at : at + 1; forward < children.length; forward += 1) {
+      var next = children[forward];
+      if (!next || isSpacerNode(next)) continue;
+      var found = childIndex(model, article, next);
+      if (found >= 0) return pointAt(model, found, 0);
+    }
+    return pointAt(model, 0, 0);
+  }
+  D.articlePoint = articlePoint;
+
   function pointFor(model, doc, article, node, offset) {
     var el = node && node.nodeType === 1
       ? node : (node && (node.parentElement || node.parentNode));
     var blockEl = el && el.closest ? el.closest("[data-vblock]") : null;
-    if (!blockEl || (article.contains && !article.contains(blockEl))) return null;
-    var index = Number(blockEl.getAttribute("data-vblock"));
-    var pre = doc.createRange();
-    pre.selectNodeContents(blockEl);
-    try { pre.setEnd(node, offset); } catch (error) { return null; }
-    var local = pre.toString().length;
-    return { index: index, local: local, global: M.globalOffset(model, index, local) };
+    if (blockEl && (!article.contains || article.contains(blockEl))) {
+      var pre = doc.createRange();
+      pre.selectNodeContents(blockEl);
+      try { pre.setEnd(node, offset); } catch (error) {
+        return articlePoint(model, article, node, offset);
+      }
+      return pointAt(model, Number(blockEl.getAttribute("data-vblock")), pre.toString().length);
+    }
+    return articlePoint(model, article, node, offset);
   }
   D.pointFor = pointFor;
 
   /* Read the mounted window back out of the article. Element children without
-   * data-vblock are blocks the browser created (Enter/paste) after mounting;
-   * they are kept so a split paragraph is never dropped on the next remount. */
+   * data-vblock and text nodes are blocks the browser created (Enter/paste/
+   * typing at the edge); they are kept so the content is never dropped on the
+   * next remount. */
   function readMounted(article, model) {
-    var children = article.children || article.childNodes || [];
+    var children = childNodes(article);
     var entries = [];
     var tagged = 0;
     var start = -1;
     for (var i = 0; i < children.length; i += 1) {
       var child = children[i];
-      if (!child || !child.getAttribute) continue;
-      if (child.getAttribute("data-docs-virtual-spacer") != null) continue;
-      var attr = child.getAttribute("data-vblock");
+      if (!child || isSpacerNode(child)) continue;
+      var attr = child.getAttribute && isMountedBlock(child)
+        ? child.getAttribute("data-vblock") : null;
       if (attr != null) {
         var index = Number(attr);
         if (!isFinite(index) || index < 0 || index >= model.blocks.length) {
@@ -148,31 +242,36 @@
         if (start < 0) start = index;
         tagged += 1;
         entries.push({ node: child, html: htmlForNode(child) });
+      } else if (isTextNode(child)) {
+        if (child.textContent) entries.push({ node: child, html: String(child.textContent) });
       } else if (child.tagName) {
-        entries.push({ node: child, html: htmlForNode(child) });
+        entries.push({ node: child, html: htmlForNode(child, true) });
       }
     }
     return { start: start, tagged: tagged, entries: entries };
   }
   D.readMounted = readMounted;
 
-  function replaceMounted(model, start, tagged, entries, htmls) {
+  function replaceMounted(model, start, removeCount, entries, htmls) {
     var replacement = htmls.map(function (html, offset) {
       var block = M.build(html).blocks[0];
       block.id = "vb-" + (start + offset);
       return block;
     });
-    model.blocks.splice.apply(model.blocks, [start, tagged].concat(replacement));
+    var count = Math.max(0, Number(removeCount) || 0);
+    model.blocks.splice.apply(model.blocks, [start, count].concat(replacement));
     M.reindex(model);
     var cursor = start;
     entries.forEach(function (entry) {
       var block = model.blocks[cursor];
-      entry.node.setAttribute("data-vblock", String(cursor));
-      if (block) {
-        entry.node.setAttribute("data-vid", block.id);
-        entry.node.setAttribute("data-vpage", String(block.page));
-        entry.node.__virtualSource = block.html;
+      if (entry.node.setAttribute) {
+        entry.node.setAttribute("data-vblock", String(cursor));
+        if (block) {
+          entry.node.setAttribute("data-vid", block.id);
+          entry.node.setAttribute("data-vpage", String(block.page));
+        }
       }
+      if (block) entry.node.__virtualSource = block.html;
       cursor += 1;
     });
     return cursor;
@@ -196,4 +295,5 @@
     return { node: node, offset: target - seen };
   }
   D.localPoint = localPoint;
+
 })(typeof window !== "undefined" ? window : globalThis);

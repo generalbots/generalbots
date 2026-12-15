@@ -9,9 +9,12 @@ var note = h.note;
 
 var MODULES = [
   "docs/modules/94_virtual_model.js",
+  "docs/modules/94c_virtual_projection.js",
   "docs/modules/94b_virtual_search.js",
   "docs/modules/95_virtual_dom.js",
+  "docs/modules/95b_virtual_selection.js",
   "docs/modules/95_virtual_editor.js",
+  "docs/modules/96a_virtual_clipboard.js",
   "docs/modules/96_virtual_integration.js"
 ];
 var NAV_MODULES = [
@@ -435,5 +438,5 @@ test("STATIC #3709: the real editor wires virtualization, find/replace and undo"
   assert(find.indexOf("replaceIn") >= 0, "replace writes through the model");
   var integration = h.readFile("docs/modules/96_virtual_integration.js");
   assert(integration.indexOf("formatTransaction") >= 0, "format commands snapshot virtual undo");
-  note("GAP #3709: copy across unmounted pages, print pagination, comment anchors, outline/word-count rebuild, measured font/image heights and live browser evidence still need work; this regression covers indexing, bounded windowing, selection-offset mapping, scroll anchoring, save/export serialization, inline-run/entity-safe find/replace, paragraph split/merge and undo/redo.");
+  note("GAP #3709: comment anchors, outline rebuild from the model, measured font/image heights and live browser evidence still need work; copy across unmounted pages, print materialization and word count from the model are covered by webtest-docs-virtualize/20_projection.js. This regression covers indexing, bounded windowing, selection-offset mapping, scroll anchoring, save/export serialization, inline-run/entity-safe find/replace, paragraph split/merge and undo/redo.");
 });

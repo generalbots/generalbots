@@ -18,8 +18,6 @@
   var spacer = D.spacer;
   var defaultNode = D.defaultNode;
   var articleOffset = D.articleOffset;
-  var pointFor = D.pointFor;
-  var localPoint = D.localPoint;
 
   function attach(article, options) {
     if (!article) return null;
@@ -38,6 +36,7 @@
       window: null,
       pending: null,
       composing: false,
+      pendingSelection: null,
       undoStack: [],
       redoStack: [],
       lastScrollTop: 0,
@@ -63,7 +62,11 @@
       }
       entries.forEach(function (entry) { entry.node.__virtualDirty = false; });
       if (!changed) return false;
-      var cursor = D.replaceMounted(model, start, mountedNow.tagged, entries, htmls);
+      /* Remove exactly the model blocks the mounted window covered, not just the
+       * tagged ones: browser-created text/edge nodes stay untagged in the DOM,
+       * and counting only tagged nodes would duplicate them on every sync. */
+      var covered = ctrl.window ? Math.max(0, ctrl.window.end - start) : mountedNow.tagged;
+      var cursor = D.replaceMounted(model, start, covered, entries, htmls);
       if (ctrl.window) ctrl.window.end = cursor;
       return true;
     }
@@ -100,50 +103,12 @@
     ctrl.mountWindow = mountWindow;
 
     function captureSelection() {
-      var view = doc.defaultView || window;
-      var sel = view && view.getSelection ? view.getSelection() : null;
-      if (!sel || !sel.rangeCount) return null;
-      var range = sel.getRangeAt(0);
-      if (!article.contains(range.startContainer) || !article.contains(range.endContainer)) return null;
-      var anchor = pointFor(model, doc, article, range.startContainer, range.startOffset);
-      var focus = pointFor(model, doc, article, range.endContainer, range.endOffset);
-      if (!anchor || !focus) return null;
-      return {
-        anchorGlobal: anchor.global,
-        focusGlobal: focus.global,
-        startGlobal: Math.min(anchor.global, focus.global),
-        endGlobal: Math.max(anchor.global, focus.global),
-        backward: anchor.global > focus.global
-      };
+      return D.captureSelection ? D.captureSelection(ctrl) : null;
     }
     ctrl.captureSelection = captureSelection;
 
-    function restoreSelection(saved) {
-      if (!saved) return false;
-      var view = doc.defaultView || window;
-      var sel = view && view.getSelection ? view.getSelection() : null;
-      if (!sel || !doc.createRange) return false;
-      var startBlock = M.offsetToBlock(model, saved.startGlobal);
-      var endBlock = M.offsetToBlock(model, saved.endGlobal);
-      var startEl = article.querySelector('[data-vblock="' + startBlock.index + '"]');
-      var endEl = article.querySelector('[data-vblock="' + endBlock.index + '"]');
-      if (!startEl || !endEl) return false;
-      var a = localPoint(model, doc, startEl, startBlock.offset);
-      var b = localPoint(model, doc, endEl, endBlock.offset);
-      var range = doc.createRange();
-      try {
-        range.setStart(a.node, a.offset);
-        range.setEnd(b.node, b.offset);
-      } catch (error) { return false; }
-      sel.removeAllRanges && sel.removeAllRanges();
-      if (saved.backward && sel.collapse && sel.extend) {
-        range.collapse(false);
-        sel.addRange(range);
-        sel.extend(a.node, a.offset);
-      } else {
-        sel.addRange(range);
-      }
-      return true;
+    function restoreSelection(saved, options) {
+      return D.restoreSelection ? D.restoreSelection(ctrl, saved, options) : false;
     }
     ctrl.restoreSelection = restoreSelection;
 
@@ -162,7 +127,14 @@
       var hostTop = scrollTop != null ? scrollTop : (ctrl.host ? ctrl.host.scrollTop : 0);
       var contentTop = Math.max(0, hostTop - articleOffset(article, ctrl.host));
       var anchor = opts2.anchor === false ? null : M.anchorFor(model, contentTop);
-      var selection = captureSelection();
+      /* A selection that left the window is kept pending by the previous render
+       * and reused here, so scrolling away and back never drops the caret. Only
+       * reuse it while the editor still owns focus: clicking another field must
+       * not have the old caret restored into it. */
+      var active = doc.activeElement;
+      var ownFocus = !active || active === article || (article.contains && article.contains(active));
+      var selection = captureSelection() || (ownFocus ? ctrl.pendingSelection : null);
+      if (!selection) ctrl.pendingSelection = null;
       if (ctrl.skipSyncOnce) ctrl.skipSyncOnce = false;
       else syncMounted();
       var viewport = ctrl.host && ctrl.host.clientHeight ? ctrl.host.clientHeight : model.pageH;
@@ -170,7 +142,15 @@
       mountWindow(win);
       if (opts2.keepScroll) settleScroll(null, hostTop);
       else settleScroll(anchor);
-      if (selection && !restoreSelection(selection)) ctrl.selectionLost = true;
+      if (selection) {
+        if (restoreSelection(selection, { remount: false })) {
+          ctrl.pendingSelection = null;
+          ctrl.selectionLost = false;
+        } else {
+          ctrl.pendingSelection = selection;
+          ctrl.selectionLost = true;
+        }
+      }
       return win;
     }
     ctrl.render = render;
@@ -219,42 +199,64 @@
     }
     ctrl.markMountedDirty = markMountedDirty;
 
+    /* beforeinput/input are dispatched at the editing host (<article>) in real
+     * browsers, not at the paragraph under the caret, so the edited block is
+     * resolved from the target and from the live selection. */
     function beginInput(inputType, node) {
       if (ctrl.composing) return;
       syncMounted();
-      var blockEl = node && node.closest ? node.closest("[data-vblock]") : null;
-      var index = blockEl ? Number(blockEl.getAttribute("data-vblock")) : -1;
-      if (index < 0) {
-        var sel = captureSelection();
-        if (sel) index = M.offsetToBlock(model, sel.startGlobal).index;
-      }
-      if (index < 0 || !model.blocks[index]) { ctrl.pending = null; return; }
+      var selection = captureSelection();
+      var blockEl = D.blockFor ? D.blockFor(node) : null;
+      if (!blockEl && selection) blockEl = D.blockElement(article, selection.startBlock);
+      var index = blockEl ? Number(blockEl.getAttribute("data-vblock"))
+        : (selection ? selection.startBlock : -1);
       if (blockEl) blockEl.__virtualDirty = true;
+      /* A caret on the editing host itself (blank area at a window/document
+       * edge) has no block yet; the pending range still records the keystroke
+       * so it reaches the model and the undo stack. */
       ctrl.pending = {
         index: index,
-        before: model.blocks[index].html,
+        before: index >= 0 && model.blocks[index] ? model.blocks[index].html : null,
         range: snapshotRange(),
-        selection: captureSelection(),
+        selection: selection,
         inputType: inputType || "insertText",
         time: ctrl.now()
       };
+      if (selection) {
+        D.markBlockDirty(ctrl, selection.startBlock);
+        D.markBlockDirty(ctrl, selection.endBlock);
+      }
     }
     ctrl.beginInput = beginInput;
 
+    function sameHtmls(before, after) {
+      if (!before || !after || before.length !== after.length) return false;
+      for (var i = 0; i < before.length; i += 1) {
+        if (before[i] !== after[i]) return false;
+      }
+      return true;
+    }
+
     function commitInput() {
       var pending = ctrl.pending;
-      if (!pending) return false;
+      if (!pending) { syncMounted(); return false; }
       ctrl.pending = null;
       syncMounted();
-      /* Enter/Backspace can split or merge top-level blocks, which changes the
-       * window shape instead of one block. Record that as a range transaction. */
+      /* Enter/Backspace/edge typing can split, merge or append top-level
+       * blocks, which changes the window shape instead of one block. Record
+       * that as a range transaction. */
       var afterRange = snapshotRange();
       if (pending.range && (afterRange.start !== pending.range.start ||
           afterRange.htmls.length !== pending.range.htmls.length)) {
         return pushRangeEntry(pending.range, afterRange, pending.selection, captureSelection());
       }
-      var block = model.blocks[pending.index];
-      if (!block || block.html === pending.before) return false;
+      var block = pending.index >= 0 ? model.blocks[pending.index] : null;
+      if (!block || !pending.before || block.html === pending.before) {
+        if (pending.range && !sameHtmls(pending.range.htmls, afterRange.htmls)) {
+          return pushRangeEntry(pending.range, afterRange, pending.selection, captureSelection());
+        }
+        return false;
+      }
       var entry = {
         blockIndex: pending.index,
         before: pending.before,
@@ -372,8 +374,9 @@
       });
       article.addEventListener("input", function (event) {
         var target = event && event.target;
-        var blockEl = target && target.closest ? target.closest("[data-vblock]") : null;
+        var blockEl = D.blockFor ? D.blockFor(target) : null;
         if (blockEl) blockEl.__virtualDirty = true;
+        else D.markSelectionDirty(ctrl);
         commitInput();
       });
       article.addEventListener("compositionstart", function () {
@@ -411,7 +414,7 @@
         scheduled = true;
         var run = function () {
           scheduled = false;
-          if (ctrl.composing) return;
+          if (ctrl.composing || ctrl.printing) return;
           var top = ctrl.host.scrollTop || 0;
           if (Math.abs(top - ctrl.lastScrollTop) < 4) return;
           render(top, {});
@@ -423,6 +426,7 @@
 
     mountWindow(M.windowFor(model, 0,
       ctrl.host && ctrl.host.clientHeight ? ctrl.host.clientHeight : model.pageH, {}));
+    if (C.Clipboard && C.Clipboard.install) C.Clipboard.install(ctrl);
     if (C.installFormatHook) C.installFormatHook();
     return ctrl;
   }
