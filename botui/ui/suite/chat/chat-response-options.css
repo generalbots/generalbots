@@ -1,0 +1,151 @@
+/* #3707 — Chat response-options popup.
+ *
+ * The #3706 composer already owns the primary row and the panel shell. This
+ * file adds the one labelled Options trigger, the grouped Model/Response/Usage
+ * sections, 44px preference targets and the contained handset sheet.
+ */
+
+#chat-app #chatForm.chat-composer #chatControlsBtn.composer-options {
+    inline-size: auto;
+    min-inline-size: 44px;
+    max-inline-size: min(240px, 100%);
+    gap: var(--id-space-1);
+    padding-inline: var(--id-space-2);
+}
+
+#chat-app #chatForm.chat-composer #chatControlsBtn .chat-controls-label {
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#chat-app #chatForm.chat-composer #chatControlsBtn .chat-controls-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app #chatForm.chat-composer #chatControlsBtn .chat-controls-summary[hidden] {
+    display: none;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-section + .composer-more-meta {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-section {
+    display: grid;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-2);
+    padding-top: var(--id-space-2);
+    border-top: 1px solid var(--id-line-soft);
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-section-title {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-model {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2);
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-model-summary {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-model-change {
+    min-height: 44px;
+    min-inline-size: 44px;
+    margin: 0;
+    padding: 0 var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    cursor: pointer;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-model-change:hover {
+    background: var(--id-fill);
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-model-change:focus-visible,
+#chat-app #chatForm.chat-composer .chat-controls-row input:focus-visible,
+#chat-app #chatForm.chat-composer .chat-controls-row select:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-row {
+    min-height: 44px;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-row input[type="checkbox"] {
+    inline-size: 20px;
+    block-size: 20px;
+    min-inline-size: 20px;
+    min-block-size: 20px;
+    margin: 0;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-row select {
+    min-height: 44px;
+    inline-size: 100%;
+    padding: 0 var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+}
+
+#chat-app .chat-controls-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal-backdrop);
+    background: var(--id-overlay);
+}
+
+#chat-app .chat-controls-scrim[hidden] {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    #chat-app #chatForm.chat-composer #chatControlsBtn .chat-controls-label {
+        display: none;
+    }
+
+    #chat-app #chatForm.chat-composer #chatControlsBtn.composer-options {
+        max-inline-size: min(180px, calc(100vw - 12rem));
+    }
+
+    #chat-app #chatForm.chat-composer .chat-controls-panel.is-sheet {
+        position: fixed;
+        inset: auto 0 0;
+        right: 0;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        max-width: none;
+        max-height: 85dvh;
+        border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+        padding-bottom: calc(var(--id-space-3) + env(safe-area-inset-bottom, 0px));
+        z-index: var(--z-modal);
+    }
+}

@@ -317,7 +317,7 @@ test("Enter inside a control never submits the composer", function () {
 });
 
 test("44px targets and sheet styling are shipped in CSS", function () {
-  var css = read("chat/chat-composer-actions.css");
+  var css = read("chat/chat-response-options.css");
   assert(/\.chat-controls-row\s*\{[^}]*min-height:\s*44px/.test(css), "option rows keep 44px");
   assert(/\.chat-controls-row select\s*\{[^}]*min-height:\s*44px/.test(css), "the media selector is 44px");
   assert(/\.chat-controls-model-change\s*\{[^}]*min-height:\s*44px/.test(css), "Change model is 44px");

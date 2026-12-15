@@ -137,12 +137,13 @@
     if (typeof next.appAutomation === "boolean") {
       next.appAutomationWanted = next.appAutomation;
     }
+    var before = JSON.stringify(state);
     state = Object.assign({}, state, next);
     if (typeof state.appAutomationWanted !== "boolean") {
       state.appAutomationWanted = !!state.appAutomation;
     }
     state.appAutomation = !!state.agent && !!state.appAutomationWanted;
-    write(state);
+    if (JSON.stringify(state) !== before) write(state);
     syncWebToggle();
     render();
   }

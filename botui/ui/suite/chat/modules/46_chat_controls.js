@@ -276,7 +276,6 @@
     if (btn) btn.setAttribute("aria-expanded", "false");
     if (returnFocus && btn) btn.focus({ preventScroll: true });
   }
-
   function openPanel(fromKeyboard) {
     var panel = document.getElementById("chatControlsPanel");
     var btn = document.getElementById("chatControlsBtn");
@@ -289,21 +288,18 @@
     setSheet(panel, true);
     if (fromKeyboard || P.isSheet()) P.focusCurrent(panel);
   }
-
   function togglePanel(fromKeyboard) {
     var panel = document.getElementById("chatControlsPanel");
     if (!panel) return;
     if (P.panelOpen(panel)) closePanel(true);
     else openPanel(fromKeyboard);
   }
-
   function ownsFocus(panel, btn, target) {
     if (!panel || !P.panelOpen(panel)) return false;
     if (target && (panel.contains(target) || btn === target || (btn && btn.contains(target)))) return true;
     var active = document.activeElement;
     return !!active && (panel.contains(active) || btn === active || (btn && btn.contains(active)));
   }
-
   function onDocumentClick(e) {
     var panel = document.getElementById("chatControlsPanel");
     var btn = document.getElementById("chatControlsBtn");
