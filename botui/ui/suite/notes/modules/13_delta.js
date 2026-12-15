@@ -37,7 +37,7 @@
     (payload.ops || []).forEach(function (op) {
       if (!op) return;
       if (op.op === "add_note") {
-        var key = notes.add(textOf(op));
+        var key = notes.add(textOf(op), typeof op.color === "string" ? op.color : null);
         if (op.id) keyByOpId[op.id] = key;
         tagCard(key, op.id);
         return;

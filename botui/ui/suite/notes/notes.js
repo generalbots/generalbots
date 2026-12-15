@@ -5,6 +5,10 @@
 
   const KEY = "gb-sticky-notes";
   const COLORS = ["#fef3c7", "#fde68a", "#d9f99d", "#a7f3d0", "#bfdbfe", "#fbcfe8"];
+  const COLOR_NAMES = {
+    yellow: "#fef3c7", amber: "#fde68a", green: "#d9f99d", cyan: "#a7f3d0",
+    blue: "#bfdbfe", pink: "#fbcfe8", purple: "#fbcfe8",
+  };
 
   let serverMode = false;
   let serverNotes = [];
@@ -96,17 +100,17 @@
     if (window.GBNotesRender) window.GBNotesRender.focusOn(key);
   }
 
+  function colorValue(color) {
+    if (typeof color !== "string" || !color) return null;
+    return COLOR_NAMES[color.toLowerCase()] || color;
+  }
+
+  // The body is literal content at the persistence boundary (#3964): color is
+  // a separate field, so a sentence that mentions blue/red/amber keeps every
+  // word. Only the command parser interprets an explicit style instruction.
   function add(text, color) {
-    const body = typeof text === "string" ? text : "";
-    let chosen = (typeof color === "string") ? color : null;
-    if (!chosen && body) {
-      const m = body.match(/(?:^|\s)(yellow|blue|green|pink|amber|cyan|purple)(?:\s|$)/i);
-      if (m) {
-        const map = { yellow: "#fef3c7", blue: "#bfdbfe", green: "#d9f99d", pink: "#fbcfe8", amber: "#fde68a", cyan: "#a7f3d0", purple: "#fbcfe8" };
-        chosen = map[m[1].toLowerCase()] || null;
-      }
-    }
-    const clean = body.replace(/(?:^|\s)(yellow|blue|green|pink|amber|cyan|purple)(?:\s|$)/i, " ").trim();
+    const clean = typeof text === "string" ? text : "";
+    const chosen = colorValue(color);
     const pick = chosen || COLORS[Math.floor(Math.random() * COLORS.length)];
     const slot = window.GBNotesPlacement ? window.GBNotesPlacement.freeSlot(boardElement()) : null;
     if (serverMode) {
