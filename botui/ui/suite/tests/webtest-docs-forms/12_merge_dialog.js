@@ -228,3 +228,25 @@ test("STATIC #3778: the load button never replaces the loadSource handler", func
   assert(src.indexOf("function loadSource()") >= 0 && src.indexOf("loadSource()") >= 0,
     "the uploaded file invokes the same loader");
 });
+
+test("STATIC #3778: merge status messages exist in all ten locale catalogs", function () {
+  var root = h.path.resolve(h.SUITE_DIR, "..", "..", "..");
+  var locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+  var keys = [
+    "docs-forms-merge-load",
+    "docs-forms-merge-count",
+    "docs-forms-merge-invalid",
+    "docs-forms-merge-read-error",
+    "docs-forms-merge-no-data",
+    "docs-forms-merge-record"
+  ];
+  locales.forEach(function (locale) {
+    var file = h.path.join(root, "botlib", "locales", locale, "docs-forms.ftl");
+    assert(h.fs.existsSync(file), locale + " catalog exists");
+    var catalog = h.fs.readFileSync(file, "utf8");
+    keys.forEach(function (key) {
+      assert(new RegExp("^" + key + " = ", "m").test(catalog),
+        locale + " catalog must define " + key);
+    });
+  });
+});
