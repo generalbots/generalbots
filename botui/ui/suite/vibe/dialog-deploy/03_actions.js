@@ -94,9 +94,18 @@
 
     function deployPipeline() {
         if (!M.state.projectId) return;
-        var proj = M.state.projects.find(function (x) { return x.id === M.state.projectId; });
-        var projName = proj ? proj.name : "project";
+        var projectId = M.state.projectId;
+        var proj = M.state.projects.find(function (x) { return x.id === projectId; });
+        var projName = proj ? proj.name : (M.state.projectName || "project");
         M.state.projectName = projName;
+        var destination = {
+            projectId: projectId,
+            projectName: projName,
+            kind: M.isBotProject() ? "bot" : "app",
+            env: M.state.env || "production",
+            release: null,
+            runId: null,
+        };
         var grid = document.getElementById("vibeDeployMain");
         if (grid) grid.innerHTML = '<div class="vibe-empty" role="status" aria-live="polite">Launching deploy pipeline (fully automated)...</div>';
         D.api("/api/vibe/run", {
@@ -106,22 +115,26 @@
                 use_case: "software_development",
                 pipeline_mode: "deploy",
                 auto_approve: false,
-                project_id: M.state.projectId,
+                project_id: projectId,
                 project_name: projName,
             },
         }).then(function (data) {
             if (data && data.success) {
+                destination.runId = data.run_id || null;
+                destination.release = data.release || data.commit || data.revision || data.run_id || null;
+                M.state.lastRun = { runId: destination.runId, destination: destination };
                 if (grid) {
                     grid.innerHTML = '<div class="vibe-empty" role="status" aria-live="polite">Deploy pipeline started for <b>' +
-                        D.esc(projName) + "</b> — approve stages in the Run Dock.</div>";
+                        D.esc(projName) + "</b> (run #" + D.esc(destination.runId || "?") +
+                        ") — approve stages in the Run Dock.</div>";
                 }
                 setTimeout(M.loadHistory, 8000);
-                M.waitDeployFinished(data.run_id, 0);
+                M.waitDeployFinished(destination.runId, 0, destination);
             } else {
-                if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">Deploy start failed: ' + D.esc((data && data.error) || "unknown") + "</div>";
+                if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">Deploy start failed for ' + D.esc(projName) + ': ' + D.esc((data && data.error) || "unknown") + "</div>";
             }
         }).catch(function (err) {
-            if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">Deploy error: ' + D.esc(err) + "</div>";
+            if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">Deploy error for ' + D.esc(projName) + ': ' + D.esc(err) + "</div>";
         });
     }
 
