@@ -21,6 +21,20 @@ function gbStreamOpenTag(node) {
   var end = html.indexOf(">");
   return end < 0 ? html : html.slice(0, end + 1);
 }
+/* #3849 — a whitespace delta (" ", "\n", "\n\n") arrives as part of the same
+   text run, so it must grow the text node it lands in instead of replacing
+   it. Replacing the node re-parses the run through innerHTML and drops the
+   reader's position in the unfinished tail; the value is copied verbatim (no
+   trim) so leading and trailing whitespace survives every chunk. */
+function gbStreamSyncTextNode(current, desired) {
+  if (!current || !desired) return false;
+  if (current.nodeType !== 3 || desired.nodeType !== 3) return false;
+  var value = String(desired.nodeValue == null ? "" : desired.nodeValue);
+  if (String(current.nodeValue == null ? "" : current.nodeValue) !== value) {
+    current.nodeValue = value;
+  }
+  return true;
+}
 function gbStreamCanRecurse(current, desired) {
   if (!current || !desired || current.nodeType !== 1 || desired.nodeType !== 1) return false;
   if (current.nodeName !== desired.nodeName) return false;
@@ -30,6 +44,18 @@ function gbStreamCanRecurse(current, desired) {
 function gbStreamIsLiveArtifact(node) {
   return !!(node && node.nodeType === 1 && node.classList &&
     node.classList.contains("gb-live-artifact"));
+}
+/* #3859 — the message action bar lives inside `.message-content` but is not
+   streamed prose. It keeps its DOM node (and therefore keyboard focus) while
+   the text around it is reconciled; it is never removed or re-created. */
+function gbStreamIsActionChrome(node) {
+  return !!(node && node.nodeType === 1 && node.classList &&
+    (node.classList.contains("message-actions") ||
+     node.classList.contains("gb-artifact-btn") ||
+     node.classList.contains("gb-retry-btn")));
+}
+function gbStreamIsPreserved(node) {
+  return gbStreamIsLiveArtifact(node) || gbStreamIsActionChrome(node);
 }
 function gbStreamSelectionPoint(container, node, offset) {
   if (!node || !container.contains(node)) return null;
@@ -91,6 +117,10 @@ function gbStreamRestoreSelection(container, snapshot) {
 function gbStreamReconcileNodes(container, current, desired, anchor) {
   var common = 0;
   while (common < current.length && common < desired.length) {
+    if (gbStreamSyncTextNode(current[common], desired[common])) {
+      common++;
+      continue;
+    }
     if (gbStreamNodeSignature(current[common]) === gbStreamNodeSignature(desired[common])) {
       gbStreamMark(current[common], desired[common].outerHTML);
       common++;
@@ -152,19 +182,20 @@ function reconcileStreamingContent(container, prefixHtml, bodyHtml) {
   var desiredPrefix = Array.prototype.slice.call(prefixHost.childNodes);
   var desiredBody = Array.prototype.slice.call(bodyHost.childNodes);
   var current = Array.prototype.slice.call(container.childNodes);
-  var liveNodes = [];
+  var preserved = [];
   var managed = [];
   for (var i = 0; i < current.length; i++) {
-    if (gbStreamIsLiveArtifact(current[i])) liveNodes.push(current[i]);
+    if (gbStreamIsPreserved(current[i])) preserved.push(current[i]);
     else managed.push(current[i]);
   }
-  var liveAnchor = liveNodes.length ? liveNodes[0] : null;
+  var tailAnchor = preserved.length ? preserved[0] : null;
   var selection = gbStreamSelectionSnapshot(container);
   /* Offline DOM stubs have no HTML parser: keep the historical string render
      so those harnesses still observe the streamed text. */
   if (!prefixHost.childNodes.length && !bodyHost.childNodes.length &&
       (prefixHtml || bodyHtml || container.childNodes.length)) {
     container.innerHTML = (prefixHtml || "") + (bodyHtml || "");
+    for (var p = 0; p < preserved.length; p++) container.appendChild(preserved[p]);
     container.__gbStreamPrefixCount = 0;
     gbStreamRestoreSelection(container, selection);
     return;
@@ -172,9 +203,9 @@ function reconcileStreamingContent(container, prefixHtml, bodyHtml) {
   var prefixCount = Math.min(gbStreamPrefixLength(container, desiredPrefix), managed.length);
   var currentPrefix = managed.slice(0, prefixCount);
   var currentBody = managed.slice(prefixCount);
-  var bodyAnchor = currentBody.length ? currentBody[0] : liveAnchor;
+  var bodyAnchor = currentBody.length ? currentBody[0] : tailAnchor;
   gbStreamReconcileNodes(container, currentPrefix, desiredPrefix, bodyAnchor);
-  gbStreamReconcileNodes(container, currentBody, desiredBody, liveAnchor);
+  gbStreamReconcileNodes(container, currentBody, desiredBody, tailAnchor);
   container.__gbStreamPrefixCount = desiredPrefix.length;
   gbStreamRestoreSelection(container, selection);
 }
