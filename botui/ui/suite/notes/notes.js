@@ -13,10 +13,6 @@
   const textBases = {};
   const textTimers = {};
 
-  function t(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
-  }
-
   function recordUndo(entry) {
     if (window.GBNotesRecover) window.GBNotesRecover.record(entry);
   }
@@ -91,87 +87,13 @@
       });
   }
 
+  // Drawing lives in modules/11_render.js; this keeps the store call sites stable.
   function render() {
-    const board = boardElement();
-    if (!board) return;
-    const items = list();
-    const count = document.getElementById("notesCount");
-    if (count) count.textContent = items.length + " note" + (items.length === 1 ? "" : "s");
-    if (!items.length) {
-      board.style.position = "";
-      board.style.minHeight = "";
-      if (window.gbStates) {
-        window.gbStates.empty(board, {
-          icon: "note",
-          titleKey: "notes-empty-title",
-          titleFallback: "No notes yet",
-          descKey: "notes-empty-desc",
-          descFallback: "Sticky notes stay on your board until you delete them. Capture a thought before it goes.",
-          actionKey: "notes-empty-action",
-          actionFallback: "Create your first note",
-          onAction: function () { add(); },
-        });
-      } else if (typeof window.gbT === "function") {
-        board.innerHTML = "";
-        var empty = document.createElement("div");
-        empty.className = "notes-empty";
-        empty.setAttribute("role", "status");
-        empty.setAttribute("aria-live", "polite");
-        empty.textContent = window.gbT("notes-empty-title", "No notes yet");
-        board.appendChild(empty);
-      }
-      return;
-    }
-    const listView = !!(window.GBNotesView && window.GBNotesView.isList());
-    const positioned = !listView && items.some(function (n) { return n && typeof n.x === "number" && typeof n.y === "number"; });
-    board.style.position = positioned ? "relative" : "";
-    board.style.minHeight = positioned ? "600px" : "";
-    board.innerHTML = items
-      .map(function (n, i) {
-        const key = entryKey(n);
-        const editable = canEdit(n);
-        let posStyle = "";
-        if (!listView && typeof n.x === "number" && typeof n.y === "number") {
-          posStyle = "position:absolute;left:" + n.x + "px;top:" + n.y + "px;width:220px;z-index:" + (10 + i) + ";" + (editable ? "cursor:grab;" : "");
-        }
-        const tsStr = String(n.ts);
-        const notePreview = String(n.text || "").slice(0, 30).replace(/"/g, "&quot;");
-        const keyAttr = ' data-key="' + escapeHtml(key) + '" data-ts="' + tsStr + '"';
-        const shareBtn = serverMode && n.mine && window.GBCollabShare
-          ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="Share" aria-label="Share note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("arrowUpRight", 14) : "") + '</button>'
-          : "";
-        const readonlyAttr = editable ? "" : " readonly";
-        return (
-          '<div class="note-card" style="background:' + escapeHtml(n.color || COLORS[0]) + ";" + posStyle + '"' + keyAttr + '>' +
-          '<textarea data-key="' + escapeHtml(key) + '" data-gb-field="text" placeholder="Write…"' + readonlyAttr + ">" + escapeHtml(n.text) + "</textarea>" +
-          '<div class="note-card-footer">' +
-          '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
-          shareBtn +
-          '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
-          (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
-          "</div>" +
-          "</div>"
-        );
-      })
-      .join("");
+    if (window.GBNotesRender) window.GBNotesRender.draw();
+  }
 
-    Array.from(board.querySelectorAll("textarea[data-key]")).forEach(function (ta) {
-      ta.addEventListener("input", function () { textChanged(ta.dataset.key, ta.value); });
-      ta.addEventListener("blur", function () { flushText(ta.dataset.key); });
-    });
-
-    Array.from(board.querySelectorAll("[data-del-key]")).forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const key = btn.dataset.delKey;
-        window.GBModal.confirm(
-          typeof window.gbT === "function" ? window.gbT("notepad-delete-confirm", "Delete this note?") : "Delete this note?",
-          function () { remove(key, { record: true }); }
-        );
-      });
-    });
-
-    if (window.GBNotesActions) window.GBNotesActions.bind(board);
-    if (window.GBNotesArrange) window.GBNotesArrange.attach(board);
+  function focusWhenRendered(key) {
+    if (window.GBNotesRender) window.GBNotesRender.focusOn(key);
   }
 
   function add(text, color) {
@@ -186,10 +108,13 @@
     }
     const clean = body.replace(/(?:^|\s)(yellow|blue|green|pink|amber|cyan|purple)(?:\s|$)/i, " ").trim();
     const pick = chosen || COLORS[Math.floor(Math.random() * COLORS.length)];
+    const slot = window.GBNotesPlacement ? window.GBNotesPlacement.freeSlot(boardElement()) : null;
     if (serverMode) {
+      const payload = { text: clean, color: pick };
+      if (slot) { payload.x = slot.x; payload.y = slot.y; }
       api("/api/notes", {
         method: "POST",
-        body: JSON.stringify({ text: clean, color: pick }),
+        body: JSON.stringify(payload),
       }).then(function (created) {
         serverNotes.unshift({
           id: created.id,
@@ -198,7 +123,10 @@
           color: pick,
           role: "owner",
           mine: true,
+          x: slot ? slot.x : created.x,
+          y: slot ? slot.y : created.y,
         });
+        focusWhenRendered(created.id);
         render();
       }).catch(function (err) {
         window.gbLogError ? gbLogError(err, "add") : console.error("add", err);
@@ -208,8 +136,14 @@
     const local = readLocal();
     const newest = local.reduce(function (max, n) { return Math.max(max, Number(n.ts) || 0); }, 0);
     const ts = Math.max(Date.now(), newest + 1);
-    local.unshift({ text: clean, color: pick, ts: ts });
+    const note = { text: clean, color: pick, ts: ts };
+    if (slot) {
+      note.x = slot.x;
+      note.y = slot.y;
+    }
+    local.unshift(note);
     writeLocal(local);
+    focusWhenRendered(ts);
     render();
     return ts;
   }
@@ -418,15 +352,23 @@
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot, { once: true });
-  } else {
-    boot();
-  }
+  window.GBNotesCore = {
+    board: boardElement,
+    escape: escapeHtml,
+    colors: COLORS,
+    isServer: function () { return serverMode; },
+  };
 
   window.GBNotes = {
     add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
     move: move, restore: restore, textChanged: textChanged, flushText: flushText,
     recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
   };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  } else {
+    boot();
+  }
+
 })();

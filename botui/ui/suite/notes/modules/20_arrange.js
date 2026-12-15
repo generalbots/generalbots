@@ -279,7 +279,7 @@
     });
     board.addEventListener("focusout", function (event) {
       var card = event.target.closest ? event.target.closest(".note-card") : null;
-      if (card) card.style.zIndex = "";
+      if (card) card.style.zIndex = card.getAttribute("data-z") || "";
     });
   }
 

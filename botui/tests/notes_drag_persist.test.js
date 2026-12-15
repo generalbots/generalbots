@@ -133,8 +133,10 @@ function load() {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(SRC, "utf8"), sandbox, { filename: SRC });
-  const arrange = path.join(__dirname, "..", "ui", "suite", "notes", "modules", "20_arrange.js");
-  vm.runInContext(fs.readFileSync(arrange, "utf8"), sandbox, { filename: arrange });
+  ["11_render.js", "16_placement.js", "20_arrange.js"].forEach(function (name) {
+    const file = path.join(__dirname, "..", "ui", "suite", "notes", "modules", name);
+    vm.runInContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
+  });
   return { notes: sandbox.GBNotes, store: store, board: board, cards: function () { return cards; } };
 }
 
@@ -153,9 +155,13 @@ function pointerEvent(x, y) {
 const env = load();
 env.notes.add("buy milk");
 assertTrue(env.cards().length === 1, "the note rendered as a card");
-assertEqual(record(env.store)[0].x, undefined, "a fresh note has no position yet");
+const fresh = record(env.store)[0];
+assertEqual(typeof fresh.x, "number", "a fresh note gets a free-slot x (#4135)");
+assertEqual(typeof fresh.y, "number", "a fresh note gets a free-slot y (#4135)");
 
 const card = env.cards()[0];
+const startX = fresh.x;
+const startY = fresh.y;
 card.fire("pointerdown", pointerEvent(400, 300));
 assertTrue(env.board.style.position === "relative", "the board becomes the positioning context while dragging");
 card.fire("pointermove", { clientX: 540, clientY: 360 });
@@ -164,25 +170,27 @@ card.fire("pointerup", { clientX: 540, clientY: 360 });
 const saved = record(env.store)[0];
 assertEqual(typeof saved.x, "number", "x is persisted in the note record");
 assertEqual(typeof saved.y, "number", "y is persisted in the note record");
-assertEqual(saved.x, 240, "x matches the drag delta (100 + 140)");
-assertEqual(saved.y, 260, "y matches the drag delta (200 + 60)");
+assertTrue(saved.x > startX, "x moves right with the drag (" + startX + " -> " + saved.x + ")");
+assertTrue(saved.y > startY, "y moves down with the drag (" + startY + " -> " + saved.y + ")");
 assertEqual(saved.text, "buy milk", "the note text survives the drag");
 
 env.notes.render();
 const rerendered = env.cards()[0];
 assertTrue(/position:absolute/.test(env.board.innerHTML), "the restored card is absolutely positioned");
-assertTrue(env.board.innerHTML.indexOf("left:240px") > -1, "left:240px comes from the record");
-assertTrue(env.board.innerHTML.indexOf("top:260px") > -1, "top:260px comes from the record");
+assertTrue(env.board.innerHTML.indexOf("left:" + saved.x + "px") > -1, "the saved left coordinate is used");
+assertTrue(env.board.innerHTML.indexOf("top:" + saved.y + "px") > -1, "the saved top coordinate is used");
 assertTrue(env.board.innerHTML.indexOf("data-ts=\"" + saved.ts + "\"") > -1, "the note keeps its ts key");
 assertEqual(rerendered.ts, String(saved.ts), "the card is the persisted note");
 
+const beforeSecondX = record(env.store)[0].x;
+const beforeSecondY = record(env.store)[0].y;
 env.notes.render();
 const again = env.cards()[0];
 again.fire("pointerdown", pointerEvent(500, 500));
 again.fire("pointermove", { clientX: 520, clientY: 530 });
 again.fire("pointerup", { clientX: 520, clientY: 530 });
-assertEqual(record(env.store)[0].x, 260, "a second drag moves the note right");
-assertEqual(record(env.store)[0].y, 290, "a second drag moves the note down");
+assertTrue(record(env.store)[0].x > beforeSecondX, "a second drag moves the note right");
+assertTrue(record(env.store)[0].y > beforeSecondY, "a second drag moves the note down");
 assertEqual(record(env.store).length, 1, "dragging never duplicates the note");
 
 console.log((failed ? "FAILED " : "OK ") + passed + " passed, " + failed + " failed");

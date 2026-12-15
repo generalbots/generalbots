@@ -20,6 +20,8 @@ const BASE = path.join(ROOT, "botui/ui/suite/notes");
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 const SCRIPTS = [
     "notes.js",
+    "modules/11_render.js",
+    "modules/16_placement.js",
     "modules/10_view.js",
     "modules/12_actions.js",
     "modules/15_status.js",
@@ -247,6 +249,8 @@ function check(name, run) {
         const html = read("botui/ui/suite/notes/notes.html");
         const order = [
             "/suite/notes/notes.js",
+            "modules/11_render.js",
+            "modules/16_placement.js",
             "modules/10_view.js",
             "modules/12_actions.js",
             "modules/15_status.js",
