@@ -306,6 +306,56 @@ async function paperOpenDraft() {
   });
 }
 
+async function paperNewDraftSurvivesReload() {
+  const store = memoryStorage();
+  const first = buildPaperDoc("");
+  const firstSandbox = makeSandbox(first.doc, {
+    localStorage: store,
+    fetch() { return Promise.reject(new Error("offline")); },
+  });
+  firstSandbox.getSelection = () => ({
+    rangeCount: 1,
+    getRangeAt: () => first.range,
+    toString: () => first.editor.textContent,
+    removeAllRanges() {},
+    addRange() {},
+  });
+  load(firstSandbox, [
+    "botui/ui/suite/paper/modules/01_paper_core.js",
+    "botui/ui/suite/paper/modules/02_paper_toolbar.js",
+  ]);
+  first.title.innerText = "Offline recovery note";
+  first.editor.innerHTML = "<p>Alpha</p>";
+  firstSandbox.__gbPaper.saveDocument();
+  await flush();
+  await flush();
+  const id = first.appRoot.getAttribute("data-note-id");
+  assert(store.getItem("gb-paper-local:" + id), "the failed first save is indexed locally");
+
+  const second = buildPaperDoc("");
+  const secondSandbox = makeSandbox(second.doc, {
+    localStorage: store,
+    fetch() { return Promise.reject(new Error("offline")); },
+  });
+  secondSandbox.getSelection = () => ({
+    rangeCount: 1,
+    getRangeAt: () => second.range,
+    toString: () => second.editor.textContent,
+    removeAllRanges() {},
+    addRange() {},
+  });
+  load(secondSandbox, [
+    "botui/ui/suite/paper/modules/01_paper_core.js",
+    "botui/ui/suite/paper/modules/02_paper_toolbar.js",
+  ]);
+  await step("paper: a new failed draft is restored after reload", () => {
+    assert.strictEqual(second.appRoot.getAttribute("data-note-id"), id);
+    assert.strictEqual(second.editor.textContent, "Alpha");
+    assert.strictEqual(second.title.innerText, "Offline recovery note");
+    assert.strictEqual(second.status.getAttribute("data-state"), "error");
+  });
+}
+
 /* ── Plan: load, toggle an item, failed update + retry ─────────────────── */
 
 function buildPlanDoc() {
@@ -586,6 +636,7 @@ async function projectLoadOpenFailureRetry() {
   for (const scenario of [
     ["paper create/edit/failure", paperCreateEditFailure],
     ["paper open draft", paperOpenDraft],
+    ["paper new draft recovery", paperNewDraftSurvivesReload],
     ["plan load/toggle/failure", planLoadToggleFailure],
     ["project load/open/failure", projectLoadOpenFailureRetry],
   ]) {

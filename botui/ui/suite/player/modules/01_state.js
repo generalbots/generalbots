@@ -62,6 +62,7 @@ const PL = {
     skippedMissing: 0,
     positionSavedAt: 0,
     seekable: null,
+    playbackRate: 1,
     loadingLibrary: false,
     libraryRequest: 0,
     observer: null,

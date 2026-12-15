@@ -150,6 +150,7 @@ function plShowVideo(url) {
     const video = plElement("video-element");
     if (!player || !video) return;
     video.src = url;
+    video.playbackRate = PL.playbackRate || 1;
     plBindMedia(video);
     player.classList.remove("hidden");
     const controls = plElement("playback-controls");
@@ -170,6 +171,7 @@ function plShowAudio(url) {
     const audio = plElement("audio-element");
     if (!player || !audio) return;
     audio.src = url;
+    audio.playbackRate = PL.playbackRate || 1;
     plBindMedia(audio);
     player.classList.remove("hidden");
     const controls = plElement("playback-controls");
@@ -320,6 +322,8 @@ function plSyncControls() {
         const controls = plElement("playback-controls");
         if (controls) controls.classList.add("hidden");
     } else {
+        const speed = plElement("speed-select");
+        if (speed) speed.value = String(PL.playbackRate || 1);
         plUpdateCaptionsButton();
     }
 }
@@ -399,9 +403,10 @@ function plSetVolume(value) {
 }
 
 function plSetSpeed(value) {
-    if (!PL.player) return;
     const rate = parseFloat(value);
-    if (isFinite(rate) && rate > 0) PL.player.playbackRate = rate;
+    if (!isFinite(rate) || rate <= 0) return;
+    PL.playbackRate = rate;
+    if (PL.player) PL.player.playbackRate = rate;
 }
 
 function plToggleFullscreen() {
