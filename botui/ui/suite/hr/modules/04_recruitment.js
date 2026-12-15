@@ -1,7 +1,9 @@
 
 (function (app) {
 'use strict';
-const { fetchApi, esc, showFeedback, loadStats, loadTraining, loadPayroll } = app;
+const { fetchApi, esc, showFeedback, loadStats, loadTraining, loadPayroll,
+  reviewCycleDraft, reviewCyclePromptLabel, reviewCycleStartedMessage,
+  reviewCycleStartFailedMessage } = app;
 
 const loadPerformance = (...args) => app.loadPerformance(...args);
 
@@ -110,96 +112,25 @@ async function runPayroll() {
   } catch (e) { console.error('Run payroll failed', e); showFeedback('Payroll run failed', 'error'); }
 }
 
-function reviewQuarter(now) {
-  let year = now.getFullYear();
-  let month = now.getMonth();
-  try {
-    const timeZone = window.localStorage.getItem('gb-timezone');
-    if (timeZone) {
-      const parts = new Intl.DateTimeFormat('en', {
-        timeZone, calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: 'numeric',
-      }).formatToParts(now);
-      year = Number(parts.find(part => part.type === 'year').value);
-      month = Number(parts.find(part => part.type === 'month').value) - 1;
+function startReview() {
+  // #4096 — the suggestion comes from the local calendar quarter (or the
+  // organization's declared period), and the user can still rename it.
+  const draft = reviewCycleDraft();
+  GBModal.prompt(reviewCyclePromptLabel(), draft.name, async function (name) {
+    const cycleName = String(name == null ? '' : name).trim();
+    if (!cycleName) return;
+    const body = { name: cycleName };
+    if (draft.startDate && draft.endDate) {
+      body.start_date = draft.startDate;
+      body.end_date = draft.endDate;
     }
-  } catch {
-    // A blocked preference store or an obsolete timezone uses the browser date.
-  }
-  return { year, month: Math.floor(month / 3) * 3 };
-}
-
-const boundCycleForms = new WeakSet();
-
-function startReview(event) {
-  const trigger = event.currentTarget;
-  const form = trigger.closest('.tab-panel')?.querySelector('#hrReviewCycleForm');
-  if (!form) return;
-  const nameField = form.elements.namedItem('name');
-  const startField = form.elements.namedItem('start_date');
-  const endField = form.elements.namedItem('end_date');
-  const status = form.querySelector('[role="status"]');
-  const save = form.querySelector('[type="submit"]');
-  const cancel = form.querySelector('[data-cycle-cancel]');
-  const close = () => {
-    form.reset();
-    endField.removeAttribute('min');
-    status.textContent = '';
-    form.hidden = true;
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.focus();
-  };
-  if (!boundCycleForms.has(form)) {
-    boundCycleForms.add(form);
-    startField.addEventListener('input', () => { endField.min = startField.value; });
-    cancel.addEventListener('click', close);
-    form.addEventListener('submit', async (submitEvent) => {
-      submitEvent.preventDefault();
-      if (save.disabled) return;
-      const name = nameField.value.trim();
-      const start_date = startField.value;
-      const end_date = endField.value;
-      if (!name || !start_date || !end_date || end_date < start_date) {
-        status.textContent = gbT('hr-review-cycle-invalid', 'Enter a name and a valid date range.');
-        (!name ? nameField : !start_date ? startField : endField).focus();
-        return;
-      }
-      const controls = Array.from(form.elements);
-      controls.forEach(control => { control.disabled = true; });
-      status.textContent = '';
-      try {
-        await fetchApi('/review-cycles', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, start_date, end_date })
-        });
-      } catch (error) {
-        status.textContent = error.status === 400
-          ? gbT('hr-review-cycle-invalid', 'Enter a name and a valid date range.')
-          : gbT('hr-review-cycle-start-failed', 'Failed to start review');
-        return;
-      } finally {
-        controls.forEach(control => { control.disabled = false; });
-      }
-      close();
-      showFeedback(gbT('hr-review-cycle-started', 'Review cycle started'), 'success');
+    try {
+      await fetchApi('/review-cycles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      await loadPerformance();
       loadStats();
-      loadPerformance().catch(error => console.error('Review cycle refresh failed', error));
-    });
-  }
-  if (form.hidden) {
-    const { year, month } = reviewQuarter(new Date());
-    nameField.value = gbT('hr-review-cycle-suggested-name', 'Q{quarter} {year} review', {
-      quarter: month / 3 + 1, year
-    });
-    const dateOnly = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-      .map((part, index) => String(part).padStart(index ? 2 : 4, '0')).join('-');
-    startField.value = dateOnly(new Date(year, month, 1));
-    endField.value = dateOnly(new Date(year, month + 3, 0));
-    endField.min = startField.value;
-    form.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
-  }
-  nameField.focus();
+      showFeedback(reviewCycleStartedMessage(), 'success');
+    } catch (e) { console.error('Start review failed', e); showFeedback(reviewCycleStartFailedMessage(), 'error'); }
+  });
 }
 
 function addCourse() {
