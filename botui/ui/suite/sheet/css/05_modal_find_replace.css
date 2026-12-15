@@ -141,7 +141,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--id-space-1, 0.25rem);
-    color: var(--id-text, #0f172a);
+    color: var(--id-text);
     font-size: var(--text-xs, 0.75rem);
 }
 
@@ -151,20 +151,20 @@
     box-sizing: border-box;
     padding: var(--id-space-2, 0.5rem);
     font-size: var(--text-sm, 0.875rem);
-    color: var(--id-text, #0f172a);
-    background: var(--id-surface-solid, #ffffff);
-    border: 1px solid var(--id-line, #cbd5e1);
+    color: var(--id-text);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm, 0.25rem);
 }
 
 .sheet-find__field input:focus-visible {
     outline: none;
-    box-shadow: var(--id-focus, 0 0 0 2px color-mix(in srgb, var(--id-accent, #2563eb) 35%, transparent));
+    box-shadow: var(--id-focus);
 }
 
 .sheet-find__status {
     flex: 1 1 10rem;
-    color: var(--id-muted, #475569);
+    color: var(--id-muted);
     font-size: var(--text-xs, 0.75rem);
 }
 
@@ -173,17 +173,17 @@
     min-inline-size: 2.75rem;
     padding: var(--id-space-2, 0.5rem) var(--id-space-3, 0.75rem);
     font-size: var(--text-sm, 0.875rem);
-    color: var(--id-text, #0f172a);
-    background: var(--id-surface-solid, #ffffff);
-    border: 1px solid var(--id-line, #cbd5e1);
+    color: var(--id-text);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm, 0.25rem);
     cursor: pointer;
 }
 
 .sheet-find button.sheet-find__primary {
-    color: var(--id-on-accent, #ffffff);
-    background: var(--id-accent, #2563eb);
-    border-color: var(--id-accent, #2563eb);
+    color: var(--id-on-accent);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
 }
 
 @media (max-width: 600px) {

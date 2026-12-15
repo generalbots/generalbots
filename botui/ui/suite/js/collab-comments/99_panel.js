@@ -64,7 +64,7 @@
     if (inputRow) inputRow.style.position = "relative";
     S.mentionBox = document.createElement("div");
     S.mentionBox.className = "gbc-mention-box";
-    S.mentionBox.style.cssText = "position:absolute;left:14px;right:14px;bottom:54px;background:#1e293b;border:1px solid #334155;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-height:220px;overflow-y:auto;display:none;z-index:10;";
+    S.mentionBox.style.cssText = "position:absolute;left:14px;right:14px;bottom:54px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);box-shadow:var(--id-shadow-float);max-height:220px;overflow-y:auto;display:none;z-index:10;";
     if (inputRow) inputRow.appendChild(S.mentionBox);
 
     S.inputEl.addEventListener("input", function () {
@@ -165,7 +165,7 @@
     btn.type = "button";
     btn.textContent = opts.label || ("\uD83D\uDCAC " + T("comments-title", "Comments"));
     btn.className = "gbc-mount-btn";
-    btn.style.cssText = "background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;";
+    btn.style.cssText = "background:var(--id-fill);color:var(--id-ink);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:6px 12px;font-size:13px;cursor:pointer;";
     btn.addEventListener("click", function () {
       open({
         resourceType: opts.resourceType,
@@ -200,7 +200,7 @@ function bindBadge(container, opts) {
     if (container.style && !container.style.position) container.style.position = "relative";
     var badge = document.createElement("span");
     badge.className = "gbc-badge";
-    badge.style.cssText = "display:none;position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;padding:0 4px;pointer-events:none;";
+    badge.style.cssText = "display:none;position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:var(--id-radius-pill);background:var(--id-danger);color:var(--id-on-accent);font-size:10px;font-weight:700;line-height:16px;text-align:center;padding:0 4px;pointer-events:none;";
     container.appendChild(badge);
     container.__gbcBadgeBound = badge;
     container.__gbcBadgeResourceId = wanted;

@@ -27,11 +27,11 @@
   };
 
   const MASTERS = {
-    "title": { name: "Título", background: "#0f172a", titleColor: "#f8fafc", bodyColor: "#cbd5e1", layout: "centered" },
-    "content": { name: "Conteúdo", background: "#1e293b", titleColor: "#f8fafc", bodyColor: "#e2e8f0", layout: "header-body" },
-    "two-col": { name: "Duas Colunas", background: "#1e293b", titleColor: "#f8fafc", bodyColor: "#e2e8f0", layout: "header-two-col" },
-    "blank": { name: "Em Branco", background: "#0f172a", titleColor: "#f8fafc", bodyColor: "#e2e8f0", layout: "blank" },
-    "section": { name: "Seção", background: "#1e3a8a", titleColor: "#f8fafc", bodyColor: "#cbd5e1", layout: "centered" }
+    "title": { name: "Título", background: "var(--id-paper)", titleColor: "var(--id-ink)", bodyColor: "var(--id-text)", layout: "centered" },
+    "content": { name: "Conteúdo", background: "var(--id-surface-solid)", titleColor: "var(--id-ink)", bodyColor: "var(--id-text)", layout: "header-body" },
+    "two-col": { name: "Duas Colunas", background: "var(--id-surface-solid)", titleColor: "var(--id-ink)", bodyColor: "var(--id-text)", layout: "header-two-col" },
+    "blank": { name: "Em Branco", background: "var(--id-paper)", titleColor: "var(--id-ink)", bodyColor: "var(--id-text)", layout: "blank" },
+    "section": { name: "Seção", background: "var(--id-accent-soft)", titleColor: "var(--id-accent-text)", bodyColor: "var(--id-text)", layout: "centered" }
   };
 
   function init(canvas, options) {
@@ -175,7 +175,7 @@
       if (!ui) {
         ui = document.createElement("div");
         ui.id = "gb-slides-rehearsal-ui";
-        ui.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:#0f172a;z-index:var(--z-dropdown);color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;";
+        ui.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:var(--id-paper);z-index:var(--z-dropdown);color:var(--id-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;";
         document.body.appendChild(ui);
       }
       const idx = this.rehearsal.currentSlide;
@@ -185,13 +185,13 @@
       const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
       const ss = String(elapsed % 60).padStart(2, "0");
       ui.innerHTML = '<div style="text-align:center;max-width:80%;">' +
-        '<div style="font-size:14px;color:#94a3b8;margin-bottom:8px;">Slide ' + (idx + 1) + ' de ' + total + ' • ' + mm + ':' + ss + '</div>' +
+        '<div style="font-size:14px;color:var(--id-muted);margin-bottom:8px;">Slide ' + (idx + 1) + ' de ' + total + ' • ' + mm + ':' + ss + '</div>' +
         '<h1 style="font-size:48px;margin:0 0 24px 0;">Apresentação</h1>' +
-        (notes ? '<div style="background:#1e293b;border-radius:8px;padding:16px;margin:16px 0;text-align:left;font-size:14px;color:#cbd5e1;"><b>Notas do apresentador:</b><br>' + escapeHtml(notes) + '</div>' : '') +
+        (notes ? '<div style="background:var(--id-surface-solid);border-radius:var(--id-radius-sm);padding:16px;margin:16px 0;text-align:left;font-size:14px;color:var(--id-text);"><b>Notas do apresentador:</b><br>' + escapeHtml(notes) + '</div>' : '') +
         '<div style="display:flex;gap:12px;justify-content:center;margin-top:24px;">' +
-          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.prevSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#334155;border:none;color:#f8fafc;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">' + (window.GBIcons ? window.GBIcons.html("chevronLeft", 15) : "") + ' Anterior</button>' +
-          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.nextSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#3b82f6;border:none;color:#fff;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">Próximo ' + (window.GBIcons ? window.GBIcons.html("chevronRight", 15) : "") + '</button>' +
-          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.stopRehearsal.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#7f1d1d;border:none;color:#fff;border-radius:6px;cursor:pointer;">Sair (Esc)</button>' +
+          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.prevSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:var(--id-fill);border:none;color:var(--id-ink);border-radius:var(--id-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;">' + (window.GBIcons ? window.GBIcons.html("chevronLeft", 15) : "") + ' Anterior</button>' +
+          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.nextSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:var(--id-accent);border:none;color:var(--id-on-accent);border-radius:var(--id-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;">Próximo ' + (window.GBIcons ? window.GBIcons.html("chevronRight", 15) : "") + '</button>' +
+          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.stopRehearsal.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:var(--id-danger);border:none;color:var(--id-on-accent);border-radius:var(--id-radius-sm);cursor:pointer;">Sair (Esc)</button>' +
         '</div>' +
         '</div>';
     },
@@ -202,7 +202,7 @@
       if (!pv) {
         pv = document.createElement("div");
         pv.id = "gb-slides-presenter-view";
-        pv.style.cssText = "position:fixed;bottom:16px;right:16px;width:480px;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;z-index:60;color:#f8fafc;font-size:12px;";
+        pv.style.cssText = "position:fixed;bottom:16px;right:16px;width:480px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:8px;padding:12px;z-index:60;color:var(--id-ink);font-size:12px;";
         document.body.appendChild(pv);
       }
       const idx = this.rehearsal ? this.rehearsal.currentSlide : 0;
@@ -211,7 +211,7 @@
       pv.innerHTML = '<h4 style="margin:0 0 8px 0;">Modo Apresentador</h4>' +
         '<div>Slide atual: ' + (idx + 1) + ' / ' + total + '</div>' +
         '<div>Próximo: ' + (idx + 2 <= total ? idx + 2 : "—") + '</div>' +
-        (notes ? '<div style="margin-top:8px;border-top:1px solid #334155;padding-top:8px;">' + escapeHtml(notes) + '</div>' : '');
+        (notes ? '<div style="margin-top:8px;border-top:1px solid var(--id-line);padding-top:8px;">' + escapeHtml(notes) + '</div>' : '');
     },
     suggestLayout: function (slideIndex) {
       const slides = this.canvas ? this.canvas.querySelectorAll("[data-slide-index]") : [];

@@ -258,11 +258,11 @@
 /* Document preview (PDF/DOCX via server endpoint) */
 .gb-attach-panel-doc-meta {
     display: flex; align-items: center; gap: 8px;
-    padding: 10px 12px; background: var(--id-fill, #f8fafc);
+    padding: 10px 12px; background: var(--id-fill);
     border-radius: var(--id-radius-control); margin-bottom: 8px;
     flex-wrap: wrap;
 }
-.gb-attach-panel-doc-icon { flex-shrink: 0; color: var(--id-muted, #64748b); }
+.gb-attach-panel-doc-icon { flex-shrink: 0; color: var(--id-muted); }
 .gb-attach-panel-doc-name { font-weight: 600; font-size: var(--id-text-sm); color: var(--id-ink); }
 .gb-attach-panel-doc-type { font-size: var(--id-text-xs); color: var(--id-muted); }
 .gb-attach-panel-doc-size { font-size: var(--id-text-xs); color: var(--id-muted); }
@@ -278,9 +278,9 @@
     padding: 6px 14px; border: 1px solid var(--id-line);
     border-radius: var(--id-radius-control); background: var(--id-surface-solid);
     font: inherit; font-size: 0.8125rem; cursor: pointer;
-    color: var(--id-ink, #0f172a); transition: background 0.15s;
+    color: var(--id-ink); transition: background 0.15s;
 }
-.gb-attach-panel-download:hover { background: var(--id-fill, #f1f5f9); }
+.gb-attach-panel-download:hover { background: var(--id-fill); }
 
 /* == Lightbox == */
 .gb-lightbox {

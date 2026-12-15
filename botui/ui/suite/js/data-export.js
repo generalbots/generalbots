@@ -210,18 +210,18 @@
     if (modal) modal.remove();
     modal = document.createElement("div");
     modal.id = "export-modal";
-    modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.85);display:flex;align-items:center;justify-content:center;z-index:var(--z-blocker);backdrop-filter:blur(8px);";
-    modal.innerHTML = '<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;width:90%;max-width:440px;padding:24px;">'
-      + '<h3 style="margin:0 0 16px;color:#f8fafc;">' +
+    modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:var(--id-overlay-heavy);display:flex;align-items:center;justify-content:center;z-index:var(--z-blocker);backdrop-filter:blur(8px);";
+    modal.innerHTML = '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:12px;width:90%;max-width:440px;padding:24px;">'
+      + '<h3 style="margin:0 0 16px;color:var(--id-ink);">' +
         esc(T("dataexport-title", "Data Export & Backup")) + '</h3>'
-      + '<p style="color:#94a3b8;font-size:14px;margin-bottom:20px;">' +
+      + '<p style="color:var(--id-muted);font-size:14px;margin-bottom:20px;">' +
         esc(T("dataexport-desc", "Export all your data including chat history, memory, drive metadata, and settings as a JSON backup file.")) + '</p>'
       + '<div style="display:flex;flex-direction:column;gap:10px;">'
-      + '<button onclick="GBDataExport.exportAll();document.getElementById(\'export-modal\').remove()" style="background:#3b82f6;border:none;border-radius:8px;color:#fff;padding:12px;cursor:pointer;font-weight:500;font-size:14px;">' +
+      + '<button onclick="GBDataExport.exportAll();document.getElementById(\'export-modal\').remove()" style="background:var(--id-accent);border:none;border-radius:8px;color:#fff;padding:12px;cursor:pointer;font-weight:500;font-size:14px;">' +
         esc(T("dataexport-export-all", "Export All Data")) + '</button>'
-      + '<button onclick="GBDataExport.importBackup();document.getElementById(\'export-modal\').remove()" style="background:#334155;border:none;border-radius:8px;color:#f8fafc;padding:12px;cursor:pointer;font-size:14px;">' +
+      + '<button onclick="GBDataExport.importBackup();document.getElementById(\'export-modal\').remove()" style="background:var(--id-fill);border:none;border-radius:8px;color:var(--id-ink);padding:12px;cursor:pointer;font-size:14px;">' +
         esc(T("dataexport-import", "Import Backup")) + '</button>'
-      + '<button onclick="document.getElementById(\'export-modal\').remove()" style="background:transparent;border:1px solid #334155;border-radius:8px;color:#94a3b8;padding:12px;cursor:pointer;font-size:14px;">' +
+      + '<button onclick="document.getElementById(\'export-modal\').remove()" style="background:transparent;border:1px solid var(--id-line);border-radius:8px;color:var(--id-muted);padding:12px;cursor:pointer;font-size:14px;">' +
         esc(T("action-cancel", "Cancel")) + '</button>'
       + '</div></div>';
     modal.addEventListener("click", function (e) { if (e.target === modal) modal.remove(); });

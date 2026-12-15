@@ -61,7 +61,10 @@ function docsApplyReadOnly(reason) {
   if (typeof setSaveStatus === "function") {
     setSaveStatus(docsT("docs-readonly-status", "Read-only — shared link"), false);
   }
-  var files = document.getElementById("sidebar-files");
+  // #4157 — clear this Docs window's file panel, never a Sheet window's.
+  var files = typeof docsSidebarPanel === "function"
+    ? docsSidebarPanel("files")
+    : document.getElementById("sidebar-files");
   if (files) files.innerHTML = "";
 }
 
@@ -128,7 +131,7 @@ function docsShareLayoutCss() {
   style.textContent = [
     "#gb-share-dialog.gbs-docs-share .gbs-body{min-height:0;}",
     "#gb-share-dialog.gbs-docs-share .gbs-footer{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;",
-    "padding:10px 16px 14px;border-top:1px solid #334155;background:#0f172a;border-radius:0 0 10px 10px;}",
+    "padding:10px 16px 14px;border-top:1px solid var(--id-line);background:var(--id-fill);border-radius:0 0 var(--id-radius-control) var(--id-radius-control);}",
     "#gb-share-dialog.gbs-docs-share .gbs-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;}",
     "#gb-share-dialog.gbs-docs-share .gbs-row > *{min-width:0;max-width:100%;}",
     "#gb-share-dialog.gbs-docs-share .gbs-row > .gbs-row{flex:1 0 100%;}",
