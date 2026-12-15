@@ -9,6 +9,8 @@
  * (js/session-isolation.js) and docs save module in a Node vm over the mini
  * DOM. One editor instance goes offline for a rename plus a body edit; a fresh
  * instance with the same local draft store restores and saves both fields.
+ * The quota case proves a refused write stores and promises neither the draft
+ * nor its pending rename, including on the conflict recovery path.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3769_docs_draft_title_offline.js
@@ -37,13 +39,21 @@ function check(condition, label) {
 class MemoryStorage {
   constructor(initial) {
     this.data = Object.assign({}, initial || {});
+    this.rejectWrites = false;
   }
   get length() { return Object.keys(this.data).length; }
   key(index) { return Object.keys(this.data)[index] || null; }
   getItem(key) {
     return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null;
   }
-  setItem(key, value) { this.data[key] = String(value); }
+  setItem(key, value) {
+    if (this.rejectWrites) {
+      const error = new Error("QuotaExceededError");
+      error.name = "QuotaExceededError";
+      throw error;
+    }
+    this.data[key] = String(value);
+  }
   removeItem(key) { delete this.data[key]; }
 }
 
@@ -53,6 +63,10 @@ function boot(opts) {
   title.id = "docTitle";
   title.value = opts.oldTitle;
   document.body.appendChild(title);
+
+  const status = document.createElement("span");
+  status.id = "saveStatus";
+  document.body.appendChild(status);
 
   const view = document.createElement("div");
   view.id = "doc-view";
@@ -111,7 +125,7 @@ function boot(opts) {
   const saveFile = path.join(SUITE, "docs/modules/02_save.js");
   vm.runInContext(fs.readFileSync(saveFile, "utf8"), sandbox, { filename: saveFile });
 
-  return { document, title, view, row, article, fetches, sandbox };
+  return { document, title, view, row, article, status, fetches, sandbox };
 }
 
 function refuse() {
@@ -155,8 +169,7 @@ function seedDraft(local, docId, body, meta) {
 async function plainLoadOffersRestoreOnce() {
   const local = new MemoryStorage();
   const session = new MemoryStorage();
-  check(seedDraft(local, DOC_ID, NEW_BODY, { title: NEW_TITLE, baseTitle: OLD_TITLE }) === true,
-    "a failed save left the stored draft to recover");
+  check(seedDraft(local, DOC_ID, NEW_BODY, { title: NEW_TITLE, baseTitle: OLD_TITLE }) === true, "a failed save left the stored draft to recover");
 
   const app = boot({ local, session, oldTitle: OLD_TITLE, online: true, fetchImpl: accept });
   app.sandbox.checkDocDraftOnLoad();
@@ -192,8 +205,7 @@ async function plainLoadOffersRestoreOnce() {
 async function unavailableDraftsStayExplained() {
   const local = new MemoryStorage();
   const session = new MemoryStorage();
-  check(seedDraft(local, DOC_ID, NEW_BODY, { title: NEW_TITLE }) === true,
-    "a scoped draft exists for the other identity probe");
+  check(seedDraft(local, DOC_ID, NEW_BODY, { title: NEW_TITLE }) === true, "a scoped draft exists for the other identity probe");
   const other = boot({
     local, session, user: { id: "u2", org_id: "o1" },
     oldTitle: OLD_TITLE, online: true, fetchImpl: accept
@@ -201,8 +213,7 @@ async function unavailableDraftsStayExplained() {
   other.sandbox.checkDocDraftOnLoad();
   check(!bannerVisible(other.document), "another identity is not acknowledged");
   check(bannerButtons(other.document).length === 0, "another identity gets no Restore");
-  check(other.sandbox.GBOfflineDraft.load("docs:" + DOC_ID) === null,
-    "another identity cannot read the drafted content");
+  check(other.sandbox.GBOfflineDraft.load("docs:" + DOC_ID) === null, "another identity cannot read the drafted content");
   other.sandbox.restoreDocDraft();
   await other.sandbox.flushDocSave(DOC_ID);
   check(other.fetches.length === 0, "another identity restores nothing");
@@ -216,10 +227,8 @@ async function unavailableDraftsStayExplained() {
   });
   legacy.sandbox.checkDocDraftOnLoad();
   check(bannerVisible(legacy.document), "a legacy draft is explained");
-  check(bannerText(legacy.document).indexOf("older version") !== -1,
-    "the legacy explanation names the reason (got: " + bannerText(legacy.document) + ")");
-  check(bannerText(legacy.document).indexOf("Legacy secret") === -1,
-    "the legacy explanation never renders the draft body");
+  check(bannerText(legacy.document).indexOf("older version") !== -1, "the legacy explanation names the reason (got: " + bannerText(legacy.document) + ")");
+  check(bannerText(legacy.document).indexOf("Legacy secret") === -1, "the legacy explanation never renders the draft body");
   check(bannerButtons(legacy.document).length === 0, "a legacy draft offers no Restore");
 
   const expiredLocal = new MemoryStorage();
@@ -232,12 +241,9 @@ async function unavailableDraftsStayExplained() {
   });
   expired.sandbox.checkDocDraftOnLoad();
   check(bannerVisible(expired.document), "an expired draft is explained");
-  check(bannerText(expired.document).indexOf("expired") !== -1,
-    "the expired explanation names the reason (got: " + bannerText(expired.document) + ")");
-  check(bannerText(expired.document).indexOf("Expired secret") === -1,
-    "the expired explanation never renders the draft body");
-  check(expiredLocal.getItem("gb-offline-draft:docs:expired-explain") === null,
-    "the expired draft is removed");
+  check(bannerText(expired.document).indexOf("expired") !== -1, "the expired explanation names the reason (got: " + bannerText(expired.document) + ")");
+  check(bannerText(expired.document).indexOf("Expired secret") === -1, "the expired explanation never renders the draft body");
+  check(expiredLocal.getItem("gb-offline-draft:docs:expired-explain") === null, "the expired draft is removed");
   check(bannerButtons(expired.document).length === 0, "an expired draft offers no Restore");
   console.log("  other identity / legacy / expired -> explained without content");
 }
@@ -246,14 +252,11 @@ async function unavailableDraftsStayExplained() {
 // check as the htmx swap, otherwise the prompt only ever appears after a swap.
 function loadPathsRunTheCheck() {
   const bootSource = fs.readFileSync(path.join(SUITE, "docs/modules/00_boot.js"), "utf8");
-  check(/checkDocDraftOnLoad\(\)/.test(bootSource),
-    "the plain load/deep-link path runs the draft check");
+  check(/checkDocDraftOnLoad\(\)/.test(bootSource), "the plain load/deep-link path runs the draft check");
   const initSource = fs.readFileSync(path.join(SUITE, "docs/modules/99_init.js"), "utf8");
-  check(/checkDocDraftOnLoad\(\)/.test(initSource),
-    "the Drive deep-link path runs the draft check");
+  check(/checkDocDraftOnLoad\(\)/.test(initSource), "the Drive deep-link path runs the draft check");
   const swapSource = fs.readFileSync(path.join(SUITE, "docs/docs-export-helpers.js"), "utf8");
-  check(/afterSwap[\s\S]*checkDocDraftOnLoad/.test(swapSource),
-    "the htmx swap still runs the draft check");
+  check(/afterSwap[\s\S]*checkDocDraftOnLoad/.test(swapSource), "the htmx swap still runs the draft check");
   console.log("  wiring -> plain load, deep link and swap all check the draft");
 }
 
@@ -267,8 +270,7 @@ async function renameOfflineThenRestore() {
   first.sandbox.scheduleSave(DOC_ID, OLD_BODY, NEW_TITLE);
   await first.sandbox.flushDocSave(DOC_ID);
   const afterRename = JSON.parse(local.getItem("gb-offline-draft:docs:" + DOC_ID));
-  check(afterRename.title === NEW_TITLE && afterRename.c === OLD_BODY,
-    "a failed title-only save keeps the rename with the current body");
+  check(afterRename.title === NEW_TITLE && afterRename.c === OLD_BODY, "a failed title-only save keeps the rename with the current body");
   first.sandbox.scheduleSave(DOC_ID, NEW_BODY);
   await first.sandbox.flushDocSave(DOC_ID);
 
@@ -304,11 +306,9 @@ async function legacyBodyOnlyDraft() {
   const local = new MemoryStorage();
   const session = new MemoryStorage();
   const seed = boot({ local, session, oldTitle: "Legacy title", online: false, fetchImpl: refuse });
-  check(seed.sandbox.GBOfflineDraft.save("docs:legacy", "<p>Legacy body</p>") === true,
-    "a legacy body-only draft can be stored");
+  check(seed.sandbox.GBOfflineDraft.save("docs:legacy", "<p>Legacy body</p>") === true, "a legacy body-only draft can be stored");
   const raw = JSON.parse(local.getItem("gb-offline-draft:docs:legacy"));
-  check(!Object.prototype.hasOwnProperty.call(raw, "title"),
-    "the legacy draft record has no title to fabricate");
+  check(!Object.prototype.hasOwnProperty.call(raw, "title"), "the legacy draft record has no title to fabricate");
 
   const app = boot({
     local, session, docId: "legacy", oldTitle: "Legacy title", online: true, fetchImpl: accept
@@ -319,8 +319,7 @@ async function legacyBodyOnlyDraft() {
   check(app.article.innerHTML === "<p>Legacy body</p>", "a legacy draft still restores its body");
   check(app.title.value === "Legacy title", "a legacy draft does not invent a rename");
   check(app.fetches[0].url === "/api/docs/autosave", "a legacy draft stays on the body-only path");
-  check(!Object.prototype.hasOwnProperty.call(app.fetches[0].body, "title"),
-    "a legacy restore sends no title field");
+  check(!Object.prototype.hasOwnProperty.call(app.fetches[0].body, "title"), "a legacy restore sends no title field");
   console.log("  legacy body-only draft -> body restored, no fabricated rename");
 }
 
@@ -328,10 +327,8 @@ async function titlesStayWithTheirDocuments() {
   const local = new MemoryStorage();
   const session = new MemoryStorage();
   const seed = boot({ local, session, oldTitle: "A before", online: false, fetchImpl: refuse });
-  check(seed.sandbox.GBOfflineDraft.save("docs:doc-a", "<p>A body</p>", { title: "A renamed" }) === true,
-    "document A drafts its own title");
-  check(seed.sandbox.GBOfflineDraft.save("docs:doc-b", "<p>B body</p>", { title: "B renamed" }) === true,
-    "document B drafts its own title");
+  check(seed.sandbox.GBOfflineDraft.save("docs:doc-a", "<p>A body</p>", { title: "A renamed" }) === true, "document A drafts its own title");
+  check(seed.sandbox.GBOfflineDraft.save("docs:doc-b", "<p>B body</p>", { title: "B renamed" }) === true, "document B drafts its own title");
 
   const app = boot({
     local, session, docId: "doc-b", oldTitle: "B before", online: true, fetchImpl: accept
@@ -342,8 +339,7 @@ async function titlesStayWithTheirDocuments() {
   check(app.title.value === "B renamed", "document B restores its own title");
   check(app.title.value.indexOf("A ") !== 0, "document A's title never appears in document B");
   check(app.article.innerHTML === "<p>B body</p>", "document B restores its own body");
-  check(local.getItem("gb-offline-draft:docs:doc-a") !== null,
-    "restoring document B leaves document A's draft untouched");
+  check(local.getItem("gb-offline-draft:docs:doc-a") !== null, "restoring document B leaves document A's draft untouched");
   console.log("  two open documents -> titles stay with their document id");
 }
 
@@ -362,11 +358,9 @@ async function newerServerTitleWins() {
   app.sandbox.restoreDocDraft();
   await app.sandbox.flushDocSave(DOC_ID);
 
-  check(app.title.value === "Renamed by someone else",
-    "an older draft does not replace a newer accepted rename");
+  check(app.title.value === "Renamed by someone else", "an older draft does not replace a newer accepted rename");
   check(app.fetches[0].body.content === NEW_BODY, "the body is still recovered");
-  check(!Object.prototype.hasOwnProperty.call(app.fetches[0].body, "title"),
-    "the stale draft title is not sent with the body");
+  check(!Object.prototype.hasOwnProperty.call(app.fetches[0].body, "title"), "the stale draft title is not sent with the body");
   console.log("  newer server rename -> stale draft title is not applied");
 }
 
@@ -385,13 +379,57 @@ async function identityScopeStillProtectsTheTitle() {
     local, session, user: { id: "u2", org_id: "o1" },
     oldTitle: OLD_TITLE, online: true, fetchImpl: accept
   });
-  check(other.sandbox.GBOfflineDraft.load("docs:doc-3769") === null,
-    "another identity cannot read the drafted title or body");
+  check(other.sandbox.GBOfflineDraft.load("docs:doc-3769") === null, "another identity cannot read the drafted title or body");
   other.sandbox.restoreDocDraft();
   await other.sandbox.flushDocSave(DOC_ID);
   check(other.fetches.length === 0, "another identity restores nothing from the draft");
   check(other.title.value === OLD_TITLE, "another identity keeps its own title");
   console.log("  identity switch -> scoped title is not readable or restorable");
+}
+
+// #3769 acceptance — a full store (QuotaExceededError) must neither keep nor
+// claim a draft, and the rename it carried may not be shown as recovered.
+async function quotaStoresAndClaimsNothing() {
+  const local = new MemoryStorage();
+  local.rejectWrites = true;
+  const first = boot({ local, session: new MemoryStorage(), oldTitle: OLD_TITLE, online: false, fetchImpl: refuse });
+  first.sandbox.scheduleSave(DOC_ID, NEW_BODY, NEW_TITLE);
+  await first.sandbox.flushDocSave(DOC_ID);
+  check(local.getItem("gb-offline-draft:docs:" + DOC_ID) === null, "a quota-rejected write keeps no draft");
+  check(!bannerVisible(first.document), "a quota-rejected write raises no kept-draft banner");
+  check(first.status.textContent.indexOf("draft kept") === -1 &&
+    first.status.textContent.indexOf("not saved") !== -1,
+    "a quota-rejected write reports the loss, never 'draft kept'");
+
+  const second = boot({ local, oldTitle: OLD_TITLE, online: true, fetchImpl: accept });
+  second.sandbox.checkDocDraftOnLoad();
+  check(!bannerVisible(second.document) && second.title.value === OLD_TITLE &&
+    second.article.innerHTML === OLD_BODY,
+    "a full store leaves no prompt and keeps the server title and body");
+
+  // A merge refusal also promises the local copy; with the store full that
+  // promise is false, so the status must name the loss instead of "still kept".
+  const conflictLocal = new MemoryStorage();
+  conflictLocal.rejectWrites = true;
+  const conflict = boot({ local: conflictLocal, oldTitle: OLD_TITLE, online: true, fetchImpl: accept });
+  const conflictFile = path.join(SUITE, "docs/modules/02a_save_conflict.js");
+  vm.runInContext(fs.readFileSync(conflictFile, "utf8"), conflict.sandbox, { filename: conflictFile });
+  conflict.sandbox.DocsConflictGuard = {
+    enabled: true, MAX_RETRIES: 2,
+    state: () => ({ baseVersion: 1, baseContent: OLD_BODY }),
+    reconcile: () => Promise.resolve({ body: NEW_BODY, expectedVersion: 1 }),
+    observe: () => ({ mismatch: true }),
+    accept() {}, settle() {}, status: () => ""
+  };
+  conflict.sandbox.scheduleSave(DOC_ID, NEW_BODY, NEW_TITLE);
+  await conflict.sandbox.flushDocSave(DOC_ID);
+  check(conflictLocal.getItem("gb-offline-draft:docs:" + DOC_ID) === null &&
+    conflict.sandbox.docsWrites.has(DOC_ID),
+    "a refused conflict draft stores nothing yet stays queued");
+  check(conflict.status.textContent.indexOf("still kept") === -1 &&
+    conflict.status.textContent.indexOf("not saved") !== -1,
+    "a refused conflict draft reports the loss, never 'still kept'");
+  console.log("  quota -> nothing stored, no draft or rename claimed");
 }
 
 (async () => {
@@ -400,6 +438,7 @@ async function identityScopeStillProtectsTheTitle() {
   await titlesStayWithTheirDocuments();
   await newerServerTitleWins();
   await identityScopeStillProtectsTheTitle();
+  await quotaStoresAndClaimsNothing();
   await plainLoadOffersRestoreOnce();
   await unavailableDraftsStayExplained();
   loadPathsRunTheCheck();
