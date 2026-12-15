@@ -106,18 +106,18 @@
     return cells;
   }
 
+  // #3894 — search the original string. Folding İ/ß can change the string
+  // length, so offsets taken from a lowercased copy sliced neighbouring
+  // characters. An escaped literal regex matches by code point and reports
+  // original indices in both match modes.
   function literals(text, needle, matchCase) {
     var spans = [];
     if (!needle) return spans;
-    var haystack = matchCase ? text : text.toLocaleLowerCase();
-    var probe = matchCase ? needle : needle.toLocaleLowerCase();
-    if (!probe) return spans;
-    var from = 0;
-    while (from <= haystack.length) {
-      var at = haystack.indexOf(probe, from);
-      if (at < 0) break;
-      spans.push({ start: at, end: at + probe.length });
-      from = at + Math.max(probe.length, 1);
+    var escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    var pattern = new RegExp(escaped, matchCase ? "gu" : "giu");
+    var match;
+    while ((match = pattern.exec(text)) !== null) {
+      spans.push({ start: match.index, end: match.index + match[0].length });
     }
     return spans;
   }
