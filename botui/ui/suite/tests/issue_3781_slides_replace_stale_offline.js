@@ -16,10 +16,11 @@
  *   - preview rows match the changed spans and the Replace all status reports
  *     exactly the spans rewritten, including no-op matches already equal to
  *     the replacement; a second pass reports no matches and writes nothing;
- *   - a late click on a stale preview cannot write the old target or the old
- *     replacement, and a changed source invalidates that target;
- *   - notes and table cells share the same span list, and undo/redo is one step.
- *
+ *   - a late click on a stale preview cannot write the old target, the old
+ *     replacement, another deck or a slide removed from the rail;
+ *   - notes and table cells share the same span list; Replace one and Replace
+ *     all each take one undo/redo step and notes survive reopening;
+ *   - fixtures use the shipped .sl-thumb-rail wrapper (#3806).
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3781_slides_replace_stale_offline.js
  */
@@ -68,7 +69,10 @@ function deck(texts) {
       thumb.appendChild(element(spec.type, spec.text, spec.id));
     }
   });
-  host.appendChild(thumb);
+  var rail = doc.createElement("div");
+  rail.className = "sl-thumb-rail";
+  rail.appendChild(thumb);
+  host.appendChild(rail);
   return { app: app, host: host, thumb: thumb, canvas: canvas };
 }
 
@@ -331,6 +335,107 @@ test("[RUNTIME] #3781 Replace all is one undo and redo step", function () {
   equal(textOf(d), "EU EU", "undo restored the exact text");
   h.O.redo();
   equal(textOf(d), "NEW NEW", "redo restored the replacement");
+});
+
+test("[RUNTIME] #3781 Replace one undo and redo are one step each", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "EU EU", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  replaceOne(0);
+  equal(textOf(d), "NEW EU", "one span replaced");
+  h.O.undo();
+  equal(textOf(d), "EU EU", "undo restored the exact text");
+  h.O.redo();
+  equal(textOf(d), "NEW EU", "redo restored exactly one replacement");
+});
+
+test("[RUNTIME] #3781 changing Match case invalidates a stale row", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "EU eu", id: "x0" }]);
+  openFind("eu", "NEW", false, true);
+  equal(matches().length, 2, "case-insensitive preview first");
+  var late = matches()[0].querySelectorAll("button")[1];
+  var box = doc.getElementById("slides-fr-case");
+  box.checked = true;
+  box.dispatchEvent({ type: "change" });
+  equal(matches().length, 0, "flag change asks for fresh results");
+  late.click();
+  equal(textOf(d), "EU eu", "stale lower-case target was not written");
+  h.byKey("slides-outline-fr-find-btn").click();
+  equal(matches().length, 1, "fresh case-sensitive scan finds only the lower-case eu");
+  replaceOne(0);
+  equal(textOf(d), "EU NEW", "the current target can be replaced");
+});
+
+test("[RUNTIME] #3781 an empty query cannot replace all", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  doc.getElementById("slides-fr-find").value = "";
+  setReplace("X");
+  replaceAll();
+  equal(textOf(d), "EU contract", "no write without a query");
+  assert(statusText().indexOf("Type text to find") >= 0,
+    "empty query asks for text, got: " + statusText());
+});
+
+test("[RUNTIME] #3781 an all-no-op match reports Nothing changed", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "NEW NEW", id: "x0" }]);
+  openFind("NEW", "NEW", false, true);
+  replaceAll();
+  equal(textOf(d), "NEW NEW", "same text is not rewritten");
+  assert(statusText().indexOf("Nothing changed") >= 0,
+    "status explains the no-op, got: " + statusText());
+});
+
+test("[RUNTIME] #3781 a slide removed from the rail cannot be written", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  var late = matches()[0].querySelectorAll("button")[1];
+  d.host.removeChild(d.thumb.parentNode);
+  late.click();
+  equal(textOf(d), "EU contract", "detached slide keeps its text");
+  assert(statusText().indexOf("No matches to replace") >= 0,
+    "removed slide is no longer a target, got: " + statusText());
+});
+
+test("[RUNTIME] #3781 a combining mark keeps the word whole", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "EU\u0301 EU", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  equal(matches().length, 1, "EU followed by a combining mark is one word");
+  replaceAll();
+  equal(textOf(d), "EU\u0301 NEW", "only the standalone EU changed");
+});
+
+test("[RUNTIME] #3781 notes survive reopening the panel", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "body", id: "x0" }]);
+  h.O.save("notes", { "0": [{ id: "n1", text: "EU one" }, { id: "n2", text: "EU two" }] });
+  openFind("EU", "NEW", false, true);
+  equal(matches().length, 2, "both notes preview");
+  replaceAll();
+  equal(h.O.load("notes", {})["0"][0].text, "NEW one", "first note saved");
+  equal(h.O.load("notes", {})["0"][1].text, "NEW two", "second note saved");
+  openFind("NEW", "", false, true);
+  equal(matches().length, 2, "a reopened panel finds the persisted notes");
+});
+
+test("[RUNTIME] #3781 a preview from another deck cannot write", function () {
+  h.resetUndo(); h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  var late = matches()[0].querySelectorAll("button")[1];
+  h.window.getSlidesPresentationId = function () { return "deck-B"; };
+  setReplace("LATER");
+  late.click();
+  equal(textOf(d), "EU contract", "old-deck preview cannot write the new deck");
+  h.byKey("slides-outline-fr-find-btn").click();
+  replaceOne(0);
+  equal(textOf(d), "LATER contract", "fresh results target the new deck");
+  h.window.getSlidesPresentationId = function () { return "deck-A"; };
 });
 
 test("[STATIC] #3781 has one span engine and no second full-field regex", function () {

@@ -1,7 +1,7 @@
 "use strict";
 (function () {
   var O = window.GBSlidesOutline;
-  var state = { matches: [], find: "", replace: "", cases: false, whole: false };
+  var state = { matches: [], find: "", replace: "", cases: false, whole: false, deck: "" };
   // Whole-word boundaries follow Unicode letters, numbers and combining marks.
   // Chosen hyphen rule: "-" is a word connector, so EU-West is ONE word and a
   // whole-word query for EU does not match its first half (issue #3781 keeps
@@ -44,12 +44,16 @@
   }
 
   // Read the controls at action time; never reuse the snapshot taken by find().
+  // A panel that an HTMX swap or another review tool removed leaves no inputs;
+  // then there is no action to take and every read is empty, never a throw.
   function readInputs() {
+    var find = O.$("#slides-fr-find"), replace = O.$("#slides-fr-replace");
+    var cases = O.$("#slides-fr-case"), whole = O.$("#slides-fr-whole");
     return {
-      find: O.$("#slides-fr-find").value,
-      replace: O.$("#slides-fr-replace").value,
-      cases: !!O.$("#slides-fr-case").checked,
-      whole: !!O.$("#slides-fr-whole").checked
+      find: find ? find.value : "",
+      replace: replace ? replace.value : "",
+      cases: !!(cases && cases.checked),
+      whole: !!(whole && whole.checked)
     };
   }
   function collect(inputs) {
@@ -87,6 +91,7 @@
     state.replace = inputs.replace;
     state.cases = inputs.cases;
     state.whole = inputs.whole;
+    state.deck = O.deckId();
     state.matches = collect(inputs);
     renderList();
     if (silent === true) return;
@@ -103,6 +108,19 @@
       : O.t("slides-outline-fr-empty-query", "Type text to find"));
   }
 
+  // #3781 — the same slide index and element id may exist in another deck, so
+  // a preview rendered before a deck switch must never write after it. Drop the
+  // rows and ask for a fresh Find against the new deck.
+  function staleDeck() {
+    var deck = O.deckId();
+    if (!state.deck || state.deck === deck) { state.deck = deck; return false; }
+    state.deck = deck;
+    state.matches = [];
+    renderList();
+    O.status(O.t("slides-outline-fr-count", "{n} match(es) found", { n: 0 }));
+    return true;
+  }
+
   function writeRef(ref, before, after) {
     var target = { kind: ref.kind, slideIndex: ref.slideIndex, noteId: ref.noteId,
       elementId: ref.elementId, elementIndex: ref.elementIndex, field: ref.field, before: before };
@@ -110,6 +128,7 @@
   }
 
   function replaceMatch(match) {
+    if (staleDeck()) return;
     var inputs = readInputs();
     state.find = inputs.find;
     state.replace = inputs.replace;
@@ -142,6 +161,7 @@
   }
 
   function replaceAll() {
+    if (staleDeck()) return;
     var inputs = readInputs();
     state.find = inputs.find;
     state.replace = inputs.replace;
@@ -279,6 +299,8 @@
       root.appendChild(results);
       return root;
     });
+    // A panel reopened after a deck switch must not paint the old deck's rows.
+    if (state.deck && state.deck !== O.deckId()) { state.matches = []; state.deck = O.deckId(); }
     renderList();
     O.$("#slides-fr-find").focus();
     return panel;
