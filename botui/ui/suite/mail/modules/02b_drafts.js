@@ -87,9 +87,8 @@
         return (field("compose-to") || {}).value || "";
     }
 
-    /* #3828 — snapshots keep the editable recipient model in
-     * 02e_drafts_recipients.js: committed chips plus the text still being
-     * typed. The `to`/`cc`/`bcc` fields stay the strict delivery projection. */
+    /* #3828 — the editable recipient model (chips + typed text) is kept by
+     * 02e_drafts_recipients.js; `to`/`cc`/`bcc` stay the delivery projection. */
 
     function bodyHtml() {
         var body = field("compose-body");
@@ -173,16 +172,14 @@
         var missing = (data.attachments || []).filter(function (item) {
             return item && item.name && !item.dataUrl;
         });
-        // #3779 — the restored draft replaces the composer's attachment list.
-        // Reset first so a stale selection cannot be mailed with this draft.
+        // #3779 — reset so a stale attachment selection cannot be mailed with it.
         if (window.GBMailDraftAttachments && typeof window.GBMailDraftAttachments.reset === "function") {
             window.GBMailDraftAttachments.reset();
         }
         window.GBMailDraftAttachments.restore(data.attachments);
         restoring = false;
         if (missing.length) {
-            // The server stores attachment metadata, not the bytes: name what
-            // must be attached again instead of claiming a complete restore.
+            // The server keeps names, not bytes: ask to attach the file again.
             status(mailT("mail-draft-attachment-reattach", "Reattach {name}: the draft keeps the file name only.", {
                 name: missing[0].name
             }), "warning");
@@ -217,8 +214,14 @@
         button.type = "button";
         button.className = "btn-link";
         button.textContent = mailT("mail-draft-restore-action", "Restore draft");
+        // #3829 — the editor may hold a full reply by the time this is tapped.
+        // 02b_drafts_restore.js asks before replacing it; declining keeps it.
         button.addEventListener("click", function () {
-            apply(data);
+            var restore = window.GBMailDraftRestore;
+            if (!restore || typeof restore.request !== "function") return;
+            restore.request(data, function () {
+                apply(data);
+            });
         });
         region.appendChild(label);
         region.appendChild(button);
@@ -296,17 +299,14 @@
     }
 
     function saveServer(data) {
-        return window.GBMailDraftsServer
-            ? window.GBMailDraftsServer.save(data)
-            : Promise.reject({ status: 0 });
+        return window.GBMailDraftsServer ? window.GBMailDraftsServer.save(data) : Promise.reject({ status: 0 });
     }
 
     function saveOutcome(explicit) {
         var current = form();
         if (!current) return Promise.resolve({ localStored: false, serverSaved: false, durable: true });
-        // #3828 — do not commit the input before snapshotting. The typed text
-        // belongs to the draft as pending text; normalizing it into a chip is
-        // what dropped it from the valid-only delivery projection.
+        // #3828 — snapshot before committing, so typed text stays pending text
+        // instead of disappearing from the valid-only delivery projection.
         return snapshot().then(function (data) {
             var localStored = writeLocal(data);
             var result = { localStored: localStored, serverSaved: false, durable: localStored };
@@ -399,8 +399,7 @@
 
     function minimize() {
         return saveOutcome(false).then(function (result) {
-            // #3763 — Minimize must not hide the only copy of the text. Close
-            // only when the device or the server has it durably.
+            // #3763 — Minimize closes only with a durable copy of the text.
             if (!result || !result.durable) return result;
             if (typeof window.closeCompose === "function") {
                 closingAfterDurableSave = true;
