@@ -68,6 +68,27 @@
   M.status = function (api, key, fallback, params) {
     api.setStatus(t(key, fallback, params));
   };
+  M.hasEditableFields = function (root) {
+    if (!root || typeof root.querySelectorAll !== "function") return false;
+    var sections = root.querySelectorAll(".sm-section");
+    var fields = root.querySelectorAll("input,select,textarea");
+    var masterFields = root.querySelectorAll(".sm-theme-select,.sm-token-input");
+    return sections.length > 0 && fields.length > 0 && masterFields.length > 0;
+  };
+  M.unavailablePanel = function (api) {
+    var box = document.createElement("div");
+    box.className = "sm-empty";
+    box.appendChild(M.el("h3", "sm-empty-title", "slides-masters-empty-title",
+      "The master editor could not be loaded"));
+    box.appendChild(M.el("p", "sm-empty-hint", "slides-masters-empty-body",
+      "No theme or layout fields were rendered. Nothing was changed."));
+    var retry = M.button("slides-masters-empty-retry", "Reload editor", function () {
+      api.rebuild();
+    }, "primary");
+    retry.className += " sm-empty-retry";
+    box.appendChild(retry);
+    return box;
+  };
 
   function focusables(root) {
     return Array.prototype.slice.call(root.querySelectorAll(
@@ -107,23 +128,51 @@
     status.className = "sm-dialog-status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    status.textContent = t("slides-masters-status-ready", "Ready");
+    status.setAttribute("data-state", "pending");
+    status.textContent = "";
     dialog.appendChild(status);
 
     var closed = false;
+    var entry = null;
     var api = {
       root: dialog,
       body: body,
       setStatus: function (text) { status.textContent = text; return api; },
       rebuild: function () {
         while (body.firstChild) body.removeChild(body.firstChild);
-        if (typeof options.onBuild === "function") options.onBuild(api);
-        var first = focusables(dialog);
-        if (first.length) first[0].focus();
+        var wasReady = status.getAttribute("data-state") === "ready";
+        status.setAttribute("data-state", "pending");
+        if (!wasReady) status.textContent = "";
+        var built = false;
+        try {
+          if (typeof options.onBuild === "function") options.onBuild(api);
+          built = M.hasEditableFields(body);
+        } catch (error) {
+          /* #3871 — a construction failure must never leave “Ready” behind. */
+          api.lastBuildError = error;
+          built = false;
+        }
+        if (!built) {
+          while (body.firstChild) body.removeChild(body.firstChild);
+          body.appendChild(M.unavailablePanel(api));
+          status.setAttribute("data-state", "unavailable");
+          status.textContent = t("slides-masters-status-unavailable",
+            "Editor unavailable — nothing was changed. Reload to try again.");
+        } else {
+          status.setAttribute("data-state", "ready");
+          if (!wasReady) status.textContent = t("slides-masters-status-ready", "Ready");
+        }
+        var first = focusables(built ? body : dialog)[0];
+        if (first) first.focus();
+        return api;
       },
       addFooter: function () {},
       close: function () {
         if (closed) return;
+        if (entry) {
+          entry.close("dismiss");
+          return;
+        }
         closed = true;
         document.removeEventListener("keydown", onKey, true);
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -135,6 +184,9 @@
     function onKey(event) {
       if (closed) return;
       if (event.key === "Escape") {
+        /* #3884 — the dialog layer owns Escape so only the topmost dialog
+           closes and the shell never exits fullscreen behind it. */
+        if (entry) return;
         event.preventDefault(); event.stopPropagation(); api.close();
       } else if (event.key === "Tab") {
         var items = focusables(dialog);
@@ -148,7 +200,19 @@
       }
     }
     overlay.appendChild(dialog);
-    document.body.appendChild(overlay);
+    var layer = window.GBSlidesDialogLayer;
+    if (layer && typeof layer.open === "function") {
+      entry = layer.open({
+        overlay: overlay,
+        dialog: dialog,
+        onClose: function () {
+          closed = true;
+          document.removeEventListener("keydown", onKey, true);
+        }
+      });
+    } else {
+      document.body.appendChild(overlay);
+    }
     document.addEventListener("keydown", onKey, true);
     api.rebuild();
     return api;
