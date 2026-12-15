@@ -337,34 +337,167 @@ function checkDocDraftOnLoad() {
 
 }
 
+// #3846 — the AI driver is an API, not an htmx fragment. It has to build the
+// same request the editor form would: resolve the live document and selection
+// at call time, send the instruction plus the selected text (or the current
+// body when there is no selection), and attach the version scope. The caller's
+// id is a legacy hint only — using it verbatim sent `current` or a document
+// that had already been switched away, while an id-and-action-only body made
+// the server skip generation entirely.
+var docsAiInstructions = {
+  summarize: "Summarize the selected passage concisely, preserving the key facts.",
+  expand: "Expand the selected passage with additional relevant detail and examples, keeping its meaning.",
+  improve: "Improve the selected passage: fix grammar, spelling, clarity and flow while preserving its meaning.",
+  simplify: "Rewrite the selected passage more simply and concisely, using everyday words."
+};
+
+function docsAiText(value) {
+  return String(value == null ? "" : value).replace(/\r\n?/g, "\n");
+}
+
+function docsAiActiveArticle() {
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (article) return article;
+  return document.querySelector("article[contenteditable]") ||
+    document.querySelector("article[data-doc-id]");
+}
+
+function docsAiEmptyMessage() {
+  return typeof docsT === "function"
+    ? docsT("docs-ai-empty", "This document is still empty. Add or select text first.")
+    : "This document is still empty. Add or select text first.";
+}
+
+function docsAiDocumentId(article) {
+  var id = article && article.dataset ? String(article.dataset.docId || "") : "";
+  if (!id || id === "current") {
+    var view = document.getElementById("doc-view");
+    if (view && view.dataset && view.dataset.id && view.dataset.id !== "current") {
+      id = String(view.dataset.id);
+    }
+  }
+  if (!id || id === "current") {
+    if (article && typeof docsEnsureArticleDocId === "function") {
+      id = String(docsEnsureArticleDocId(article) || "");
+    }
+  }
+  return id && id !== "current" ? id : "";
+}
+
+function docsAiSelection(article) {
+  var selection = null;
+  try {
+    selection = window.getSelection ? window.getSelection() : null;
+  } catch (error) {
+    selection = null;
+  }
+  if (!selection || !selection.rangeCount) return null;
+  var range = null;
+  try {
+    range = selection.getRangeAt(0);
+  } catch (error) {
+    return null;
+  }
+  if (!range) return null;
+  var node = range.commonAncestorContainer;
+  var inArticle = !!article && (article === node ||
+    (typeof article.contains === "function" && article.contains(node)));
+  if (!inArticle) return null;
+  var text = docsAiText(range.toString ? range.toString() : "");
+  if (!text.trim()) return null;
+  var selectionScope = { text: text, characters: text.length };
+  if (typeof getSelectionCharacterOffsets === "function") {
+    try {
+      var offsets = getSelectionCharacterOffsets(article);
+      if (offsets && isFinite(offsets.start) && isFinite(offsets.end)) {
+        selectionScope.start = Math.max(0, Number(offsets.start));
+        selectionScope.end = Math.max(selectionScope.start, Number(offsets.end));
+      }
+    } catch (error) {
+      selectionScope.start = undefined;
+    }
+  }
+  return selectionScope;
+}
+
+function docsAiRequest(action, id, prompt) {
+  var article = docsAiActiveArticle();
+  var docId = docsAiDocumentId(article);
+  if (!article || !docId) return Promise.resolve(docsAiEmptyMessage());
+  var selection = docsAiSelection(article);
+  var documentText = docsAiText(article.innerText || article.textContent || "");
+  // Live text wins over any id/text captured by the caller: unsaved edits are
+  // part of the request, and a switched document never sends the old body.
+  var text = selection ? selection.text : documentText;
+  if (!text.trim()) return Promise.resolve(docsAiEmptyMessage());
+  var custom = docsAiText(prompt).trim();
+  var instruction = custom || docsAiInstructions[action] || action;
+  var revision = article.dataset
+    ? String(article.dataset.revision || article.dataset.version || "")
+    : "";
+  var scope = selection ? "selection" : "document";
+  var source = {
+    document_id: docId,
+    revision: revision,
+    scope: scope,
+    characters: text.length
+  };
+  if (selection) {
+    source.selection = {
+      start: selection.start,
+      end: selection.end,
+      characters: selection.characters
+    };
+  }
+  var body = {
+    // `id`, `doc_id` and `document_id` all resolve to the live document; the
+    // argument is deliberately not forwarded.
+    id: docId,
+    doc_id: docId,
+    document_id: docId,
+    revision: revision,
+    action: action,
+    command: instruction,
+    prompt: instruction,
+    text: text,
+    selected_text: text,
+    scope: scope,
+    source: source
+  };
+  if (selection && selection.start !== undefined) {
+    body.selection = {
+      start: selection.start,
+      end: selection.end,
+      characters: selection.characters
+    };
+  }
+  return fetch("/api/docs/ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(body)
+  }).then(function (r) {
+    if (r && r.ok === false) throw new Error("http " + r.status);
+    return r.json();
+  }).then(function (j) {
+    if (!j) return "";
+    if (j.result === "unavailable" && j.error) return j.error;
+    return j.content || j.response || j.text || (j.result && j.result !== "success" ? j.result : "");
+  }).catch(function () { return ""; });
+}
+
 var DocumentAIDriver = {
-  summarize: function (id) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "summarize" })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+  summarize: function (id, prompt) {
+    return docsAiRequest("summarize", id, prompt);
   },
   expand: function (id, prompt) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "expand", prompt: prompt })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+    return docsAiRequest("expand", id, prompt);
   },
-  improve: function (id) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "improve" })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+  improve: function (id, prompt) {
+    return docsAiRequest("improve", id, prompt);
   },
-  simplify: function (id) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "simplify" })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+  simplify: function (id, prompt) {
+    return docsAiRequest("simplify", id, prompt);
   }
 };
 
