@@ -100,19 +100,27 @@ function enter(fixture) {
   input.dispatchEvent(fixture.event({ type: "keydown", key: "Enter", target: input }));
 }
 
-function select(fixture, query) {
+// The shipped palette asks the catalog for the row's disposition before it
+// activates it, so activation lands in a microtask even in this sandbox. One
+// macrotask drains every pending microtask chain.
+function flush() {
+  return new Promise(function (resolve) { setImmediate(resolve); });
+}
+
+async function select(fixture, query) {
   fixture.ctrlK();
   fixture.typeQuery(query);
   check(fixture.items().length === 1, query + " resolves to one row",
     fixture.items().map(function (item) { return item.getAttribute("aria-label"); }));
   enter(fixture);
+  await flush();
 }
 
-(function main() {
+(async function main() {
   // Open document: the required `id` reaches the Docs deep link.
   {
     const f = create({ promptValue: "qa-42" });
-    select(f, "Open document");
+    await select(f, "Open document");
     check(f.chatSends.length === 0, "Open document issues no Chat send", f.chatSends);
     check(f.chatInput.value === "", "Open document leaves the composer untouched",
       f.chatInput.value);
@@ -129,7 +137,7 @@ function select(fixture, query) {
   // Open spreadsheet: `file_id` is required, the optional cell is omitted.
   {
     const f = create({ promptValue: "qa-42.xlsx" });
-    select(f, "Open spreadsheet");
+    await select(f, "Open spreadsheet");
     check(f.chatSends.length === 0, "Open spreadsheet issues no Chat send", f.chatSends);
     check(f.chatInput.value === "", "Open spreadsheet leaves the composer untouched",
       f.chatInput.value);
@@ -146,7 +154,7 @@ function select(fixture, query) {
   // Cancelling the required value opens nothing and drafts nothing.
   {
     const f = create({ promptValue: null });
-    select(f, "Open document");
+    await select(f, "Open document");
     check(f.deepLinks.length === 0, "cancelling opens no document", f.deepLinks);
     check(f.chatSends.length === 0, "cancelling issues no Chat send", f.chatSends);
     check(f.chatInput.value === "", "cancelling leaves the composer untouched",
@@ -156,7 +164,7 @@ function select(fixture, query) {
   // A blank required value is a cancel: nothing opens, nothing is drafted.
   {
     const f = create({ promptValue: "   " });
-    select(f, "Open document");
+    await select(f, "Open document");
     check(f.deepLinks.length === 0, "a blank required value opens no document", f.deepLinks);
     check(f.chatSends.length === 0, "a blank required value issues no Chat send", f.chatSends);
     check(f.chatInput.value === "", "a blank required value leaves the composer untouched",
@@ -164,20 +172,20 @@ function select(fixture, query) {
   }
 
   // An existing unsent draft is never replaced by a navigation row.
-  ["Open document", "Open spreadsheet"].forEach(function (label) {
+  for (const label of ["Open document", "Open spreadsheet"]) {
     const f = create({ promptValue: "qa-42" });
     f.chatInput.value = "unsent draft";
-    select(f, label);
+    await select(f, label);
     check(f.chatSends.length === 0, label + " issues no Chat send over a draft", f.chatSends);
     check(f.chatInput.value === "unsent draft",
       label + " keeps the existing Chat draft", f.chatInput.value);
     check(f.deepLinks.length === 1, label + " still opens the target app", f.deepLinks);
-  });
+  }
 
   // A template that names another app is not trusted: no window, no draft.
   {
     const f = create({ promptValue: "qa-42" });
-    select(f, "Misdirected open");
+    await select(f, "Misdirected open");
     check(f.deepLinks.length === 0, "a mismatched target app opens nothing", f.deepLinks);
     check(f.chatSends.length === 0, "a mismatched target app issues no Chat send", f.chatSends);
     check(f.chatInput.value === "", "a mismatched target app leaves the composer untouched",
@@ -187,7 +195,7 @@ function select(fixture, query) {
   // Control: a write verb has no navigation intent and keeps the Chat review.
   {
     const f = create({ promptValue: "qa-42" });
-    select(f, "Delete document");
+    await select(f, "Delete document");
     check(f.deepLinks.length === 0, "a write verb opens no deep link", f.deepLinks);
     check(f.chatSends.length === 1 && f.chatSends[0] === "docs.delete",
       "a write verb still goes to Chat review", f.chatSends);
