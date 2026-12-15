@@ -1,0 +1,92 @@
+/* #3845 — review surface for a typed speaker-notes proposal. Token-only. */
+.sl-ai-response {
+  margin: 0;
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+}
+
+.sl-ai-notes-proposal {
+  margin-top: var(--id-space-3);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-ink);
+}
+
+.sl-ai-notes-title {
+  margin: 0 0 var(--id-space-2);
+  font-size: var(--id-text-base);
+  font-weight: 600;
+}
+
+.sl-ai-notes-preview {
+  margin: 0 0 var(--id-space-3);
+  padding: var(--id-space-2) var(--id-space-3);
+  border-left: 3px solid var(--id-accent);
+  background: var(--id-surface);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  white-space: pre-wrap;
+}
+
+.sl-ai-notes-current-label {
+  margin: 0 0 var(--id-space-1);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sl-ai-notes-current {
+  margin: 0 0 var(--id-space-3);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+  white-space: pre-wrap;
+}
+
+.sl-ai-notes-status {
+  margin: 0 0 var(--id-space-2);
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+}
+
+.sl-ai-notes-status:empty {
+  display: none;
+}
+
+.sl-ai-notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+
+.sl-ai-notes-actions button {
+  min-height: 44px;
+  padding: 0 var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+
+.sl-ai-notes-actions button:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.sl-ai-notes-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sl-ai-notes-apply:not(:disabled) {
+  border-color: var(--id-accent);
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  font-weight: 600;
+}
