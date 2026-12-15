@@ -161,3 +161,15 @@
             display(collect_window_cells(&worksheet, range, NumberLocale::EN)),
         );
     }
+
+#[test]
+fn numeric_ranges_are_subject_to_the_same_window_budget() {
+    use super::WindowRange;
+
+    assert!(WindowRange::bounded(10, 3, 1009, 258).is_some());
+    assert!(WindowRange::bounded(10, 3, 1010, 258).is_none());
+    assert!(WindowRange::bounded(10, 3, 1009, 259).is_none());
+    assert!(WindowRange::bounded(0, 0, u32::MAX, u32::MAX).is_none());
+    assert!(WindowRange::bounded(1, 1, 0, 0).is_none());
+    assert!(WindowRange::bounded(1_048_575, 16_383, 1_048_575, 16_383).is_some());
+}

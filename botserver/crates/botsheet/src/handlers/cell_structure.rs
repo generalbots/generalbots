@@ -219,6 +219,14 @@ pub async fn handle_get_range(
 ) -> Result<Json<RangeResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
+    let Some(range) = super::window::WindowRange::bounded(
+        req.start_row, req.start_col, req.end_row, req.end_col,
+    ) else {
+        return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({
+            "error": "Invalid or oversized sheet range",
+        }))));
+    };
+
     let session = match state
         .sessions
         .get_or_load(&state, &user_id, &req.sheet_id)
@@ -261,8 +269,8 @@ pub async fn handle_get_range(
     let locale = Lang::from_headers(&headers).number_locale();
 
     let mut cells: HashMap<String, CellData> = HashMap::new();
-    for row in req.start_row..=req.end_row {
-        for col in req.start_col..=req.end_col {
+    for row in range.start_row..=range.end_row {
+        for col in range.start_col..=range.end_col {
             let key = format!("{},{}", row, col);
             if let Some(cell) = worksheet.data.get(&key) {
                 let mut c = cell.clone();

@@ -83,20 +83,19 @@ pub fn parse_window_range(input: &str) -> Option<WindowRange> {
     }
     let (start_row, start_col) = parse_a1_ref(start)?;
     let (end_row, end_col) = parse_a1_ref(end)?;
-    if start_row > end_row || start_col > end_col {
-        return None;
+    WindowRange::bounded(start_row, start_col, end_row, end_col)
+}
+
+impl WindowRange {
+    pub(super) fn bounded(start_row: u32, start_col: u32, end_row: u32, end_col: u32) -> Option<Self> {
+        if end_row >= MAX_EXCEL_ROW || end_col >= MAX_EXCEL_COL
+            || end_row.checked_sub(start_row)? >= MAX_WINDOW_ROWS
+            || end_col.checked_sub(start_col)? >= MAX_WINDOW_COLS
+        {
+            return None;
+        }
+        Some(Self { start_row, start_col, end_row, end_col })
     }
-    let rows = end_row - start_row + 1;
-    let cols = end_col - start_col + 1;
-    if rows > MAX_WINDOW_ROWS || cols > MAX_WINDOW_COLS {
-        return None;
-    }
-    Some(WindowRange {
-        start_row,
-        start_col,
-        end_row,
-        end_col,
-    })
 }
 
 /// Predicate form of [`parse_window_range`], for guards and tests.
