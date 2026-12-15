@@ -1,10 +1,10 @@
 //! Slide-level operations: add, delete, duplicate, reorder and notes.
 
 use crate::auth::SlidesUser;
-use crate::storage::{create_slide_with_layout, DriveOps};
+use crate::storage::{apply_slide_input, create_slide_with_layout, DriveOps};
 use crate::types::{
-    AddSlideRequest, DeleteSlideRequest, DuplicateSlideRequest, ReorderSlidesRequest, SaveResponse,
-    UpdateSlideNotesRequest,
+    AddSlideRequest, DeckSlideInput, DeleteSlideRequest, DuplicateSlideRequest,
+    ReorderSlidesRequest, SaveResponse, UpdateSlideNotesRequest,
 };
 use crate::SlidesState;
 use axum::extract::State;
@@ -22,7 +22,12 @@ pub async fn handle_add_slide<D: DriveOps>(
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
-    let new_slide = create_slide_with_layout(&req.layout, &presentation.theme);
+    let mut new_slide = create_slide_with_layout(&req.layout, &presentation.theme);
+    let input = DeckSlideInput {
+        title: req.title,
+        body: req.body,
+    };
+    apply_slide_input(&mut new_slide, &input);
 
     if let Some(position) = req.position {
         if position <= presentation.slides.len() {

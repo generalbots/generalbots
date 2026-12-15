@@ -337,13 +337,26 @@ fn escape_text(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// A content slide whose heading and body come from the request.
-fn slide_from_input(input: &DeckSlideInput, theme: &PresentationTheme) -> Slide {
-    let mut slide = create_content_slide(theme);
+/// Writes a typed heading/body onto the first two text elements of a slide.
+/// Both the deck builder and the single-slide insert route use it, so
+/// generated text follows the same schema no matter which path created the
+/// slide (#3712). The heading tag keeps the one the layout already uses, so a
+/// title slide stays an `h1` and a content slide stays an `h2`.
+pub(crate) fn apply_slide_input(slide: &mut Slide, input: &DeckSlideInput) {
     if let Some(title) = input.title.as_deref() {
         if let Some(element) = slide.elements.get_mut(0) {
+            let heading = if element
+                .content
+                .html
+                .as_deref()
+                .is_some_and(|html| html.starts_with("<h1>"))
+            {
+                "h1"
+            } else {
+                "h2"
+            };
             element.content.text = Some(title.to_string());
-            element.content.html = Some(format!("<h2>{}</h2>", escape_text(title)));
+            element.content.html = Some(format!("<{heading}>{}</{heading}>", escape_text(title)));
         }
     }
     if let Some(body) = input.body.as_deref() {
@@ -352,6 +365,12 @@ fn slide_from_input(input: &DeckSlideInput, theme: &PresentationTheme) -> Slide 
             element.content.html = Some(format!("<p>{}</p>", escape_text(body)));
         }
     }
+}
+
+/// A content slide whose heading and body come from the request.
+fn slide_from_input(input: &DeckSlideInput, theme: &PresentationTheme) -> Slide {
+    let mut slide = create_content_slide(theme);
+    apply_slide_input(&mut slide, input);
     slide
 }
 

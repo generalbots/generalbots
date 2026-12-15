@@ -86,6 +86,13 @@ pub struct AddSlideRequest {
     pub layout: String,
     #[serde(default, deserialize_with = "deserialize_opt_usize")]
     pub position: Option<usize>,
+    /// Optional heading/body for a generated slide. They are written into the
+    /// layout's title and content elements, so a caller does not have to post
+    /// a second element request per text run (#3712).
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub body: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
