@@ -55,6 +55,7 @@ impl ArtifactKind {
             Self::Export => "export",
             Self::TemporaryExport => "temporary_export",
             Self::Reshare => "reshare",
+            Self::Print => "print",
         }
     }
 
