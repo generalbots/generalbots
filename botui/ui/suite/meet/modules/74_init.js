@@ -3,36 +3,51 @@
 
     var MM = window.GBMeetMessaging;
 
+    /**
+     * One submission path for Enter, Send and both composers. The editor is
+     * cleared only for the snapshot that was actually accepted; an Enter that
+     * arrives while the previous message is in flight keeps the new text.
+     */
     function bindComposer(isThread) {
         var prefix = isThread ? "mm-thread-" : "mm-";
         var form = document.getElementById(prefix + "composer");
         var input = document.getElementById(prefix + "input");
         if (!form || !input) return;
-        function thread() { return isThread ? MM.state.threadRoot : null; }
+        function thread() {
+            return isThread ? MM.state.threadRoot : null;
+        }
         function submit(event) {
-            event.preventDefault();
-            if (!isThread || thread()) return MM.submitComposer(input, thread());
+            if (event) event.preventDefault();
+            if (isThread && !thread()) return;
+            if (MM.state.sending) {
+                MM.setStatus(
+                    MM.t(
+                        "meet-msg-send-wait",
+                        "Still sending the previous message. This draft stays here."
+                    )
+                );
+                input.focus();
+                return;
+            }
+            var text = input.value;
+            if (!(text || "").trim() && !MM.state.pendingAttachments.length) {
+                MM.setStatus(MM.t("meet-error-empty-body", "Write a message first"));
+                return;
+            }
+            input.value = "";
+            MM.send(text, thread(), thread());
         }
         form.addEventListener("submit", submit);
         input.addEventListener("input", function () {
             if (isThread && !thread()) return;
-            MM.updateComposerDraft(input, thread());
+            MM.saveDraft(MM.state.roomId, thread(), input.value);
             if (!isThread) MM.suggestMentions(input);
         });
         input.addEventListener("keydown", function (event) {
             if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
-            if (event.repeat) event.preventDefault();
-            else submit(event);
-        });
-        var retry = document.getElementById(prefix + "retry-send");
-        var discard = document.getElementById(prefix + "discard-send");
-        if (retry) retry.addEventListener("click", function () {
-            MM.retryComposer(thread());
-            input.focus();
-        });
-        if (discard) discard.addEventListener("click", function () {
-            MM.dismissComposerRetry(thread());
-            input.focus();
+            event.preventDefault();
+            if (event.repeat) return;
+            submit(event);
         });
     }
 
@@ -40,7 +55,9 @@
         var file = document.getElementById("mm-file");
         var attach = document.getElementById("mm-attach");
         if (!attach || !file) return;
-        attach.addEventListener("click", function () { file.click(); });
+        attach.addEventListener("click", function () {
+            file.click();
+        });
         file.addEventListener("change", function () {
             MM.uploadFiles(file.files);
             file.value = "";

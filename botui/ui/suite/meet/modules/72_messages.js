@@ -3,6 +3,7 @@
 
     var MM = window.GBMeetMessaging;
     var loadVersion = 0;
+    MM.state.pendingAttachments = [];
 
     MM.loadIdentity = function () {
         var token =
@@ -41,18 +42,17 @@
 
     MM.loadMessages = function () {
         var room = MM.state.roomId;
-        var channel = MM.state.channelId;
-        var version = ++loadVersion;
         if (!room) return Promise.resolve();
+        var version = ++loadVersion;
         function current() {
-            return version === loadVersion && room === MM.state.roomId && channel === MM.state.channelId;
+            return version === loadVersion && room === MM.state.roomId;
         }
-        var query = channel ? "?channel_id=" + encodeURIComponent(channel) : "";
-        return MM.api("/" + room + "/messages" + query)
+        return MM.api("/" + room + "/messages")
             .then(function (messages) {
                 if (!current()) return;
                 MM.state.messages = Array.isArray(messages) ? messages : [];
                 MM.renderMessages();
+                restoreDraft();
             })
             .catch(function (error) {
                 if (!current()) return;
@@ -60,6 +60,16 @@
                 throw error;
             });
     };
+
+    function restoreDraft() {
+        var input = document.getElementById("mm-input");
+        if (!input || !MM.state.roomId) return;
+        var draft = MM.loadDraft(MM.state.roomId, null);
+        if (draft && !input.value) {
+            input.value = draft;
+            MM.setStatus(MM.t("meet-msg-draft-restored", "Draft restored"));
+        }
+    }
 
     MM.renderMessages = function () {
         var list = document.getElementById("mm-messages");
@@ -348,7 +358,6 @@
             button.addEventListener("click", function () {
                 var start = input.value.lastIndexOf("@");
                 input.value = input.value.slice(0, start) + "@" + name + " ";
-                MM.updateComposerDraft(input, null);
                 input.focus();
                 menu.hidden = true;
                 menu.innerHTML = "";

@@ -3,13 +3,6 @@
 
     var MM = window.GBMeetMessaging;
 
-    function sendFeedback(prefix) {
-        return '<p class="mm-send-status" id="' + prefix + 'send-status" role="status" aria-live="polite" aria-atomic="true"></p>' +
-            '<div class="mm-composer-actions mm-recovery-actions">' +
-            '<button type="button" class="mm-btn" id="' + prefix + 'retry-send" hidden data-i18n="meet-msg-retry-send">Retry send</button>' +
-            '<button type="button" class="mm-btn-link" id="' + prefix + 'discard-send" hidden data-i18n="meet-msg-dismiss-send">Dismiss failed send</button></div>';
-    }
-
     function shell() {
         return (
             '<section class="mm-app" id="meet-messaging" data-gb-app="meet-messaging">' +
@@ -83,8 +76,6 @@
             '<span aria-hidden="true">&#128206;</span></button>' +
             '<button type="submit" class="mm-btn mm-send" id="mm-send" data-i18n="meet-msg-send">Send</button>' +
             "</div>" +
-            '<p class="mm-send-status" id="mm-attachment-status" role="status" aria-live="polite" aria-atomic="true"></p>' +
-            sendFeedback("mm-") +
             '<div class="mm-mention-menu" id="mm-mention-menu" hidden></div>' +
             "</form>" +
             "</div>" +
@@ -105,7 +96,6 @@
             '<textarea id="mm-thread-input" rows="2" data-i18n-placeholder="meet-msg-reply" ' +
             'data-i18n-aria-label="meet-msg-reply" placeholder="Reply in thread"></textarea>' +
             '<button type="submit" class="mm-btn" data-i18n="meet-msg-send">Send</button>' +
-            sendFeedback("mm-thread-") +
             "</form>" +
             "</aside>" +
             '<aside class="mm-mentions-panel" id="mm-mentions-panel" hidden ' +
@@ -288,14 +278,42 @@
 
     MM.renderRooms = renderRooms;
 
+    /**
+     * Switching conversations keeps each room's own unsent text. The outgoing
+     * room stores whatever the composer currently holds; the destination room
+     * gets its saved draft back, so a background acknowledgment in another
+     * room can neither delete it nor make it look sent.
+     */
+    function saveComposerDrafts() {
+        var roomId = MM.state.roomId;
+        if (!roomId) return;
+        // An empty composer never erases a stored draft: the draft may belong
+        // to a submission that is still awaiting acknowledgment.
+        var main = document.getElementById("mm-input");
+        if (main && main.value) MM.saveDraft(roomId, null, main.value);
+        if (MM.state.threadRoot) {
+            var thread = document.getElementById("mm-thread-input");
+            if (thread && thread.value) MM.saveDraft(roomId, MM.state.threadRoot, thread.value);
+        }
+    }
+
+    function restoreComposerDraft(roomId) {
+        var main = document.getElementById("mm-input");
+        if (main) main.value = MM.loadDraft(roomId, null);
+        var thread = document.getElementById("mm-thread-input");
+        if (thread) thread.value = "";
+    }
+
     MM.selectRoom = function (roomId) {
         if (!roomId) return;
+        saveComposerDrafts();
         MM.state.roomId = roomId;
+        MM.state.threadRoot = null;
         MM.closeThread();
-        MM.restoreComposer(null);
         MM.closeSearch();
         MM.closeMentions();
         if (typeof MM.closePins === "function") MM.closePins();
+        restoreComposerDraft(roomId);
         renderRooms();
         var room = MM.roomById(roomId);
         if (typeof MM.updateChannelHeader === "function") {
@@ -306,14 +324,13 @@
         }
         return MM.loadMembers()
             .then(function () {
-                if (roomId !== MM.state.roomId) return;
                 if (typeof MM.updateChannelHeader === "function") {
                     MM.updateChannelHeader(MM.roomById(roomId));
                 }
                 return MM.loadMessages();
             })
             .then(function () {
-                if (roomId === MM.state.roomId) MM.markRead();
+                MM.markRead();
             })
             .catch(function (error) {
                 MM.setStatus(MM.errorText(error));
