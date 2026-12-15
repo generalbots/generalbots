@@ -254,6 +254,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   function hideModal(id) {
     var el = document.getElementById(id);
     if (el) el.style.display = "none";
+    if (id === "la-preview-modal" && enroll && typeof enroll.invalidatePreview === "function") {
+      enroll.invalidatePreview();
+    }
   }
 
   function loadAll() {

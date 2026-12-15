@@ -8,47 +8,57 @@
  * count and percentage, and the console only renders it. */
 (function (window) {
   if (window.GBLearnEnroll) return;
-
   var api = null;
   var selected = null;
   var openLessonId = null;
-  var enrolling = false;
-  var unenrolling = false;
-
+  var previewGeneration = 0;
+  var pendingEnrollments = Object.create(null);
+  var enrollmentSequences = Object.create(null);
   function t(key, fallback, params) {
     return api && typeof api.t === "function" ? api.t(key, fallback, params) : fallback;
   }
-
   function courseList() {
     return api && typeof api.getCourses === "function" ? api.getCourses() : [];
   }
-
+  function courseById(courseId) {
+    return courseList().find(function (course) { return course.id === courseId; }) || null;
+  }
+  function courseKey(courseId) {
+    return String(courseId);
+  }
+  function previewVisible() {
+    var modal = document.getElementById("la-preview-modal");
+    return Boolean(modal && modal.style.display !== "none");
+  }
+  function isCurrentPreview(courseId, generation) {
+    return Boolean(selected && selected.id === courseId && previewGeneration === generation && previewVisible());
+  }
+  function isCurrentCoursePreview(courseId) {
+    return Boolean(selected && selected.id === courseId && previewVisible());
+  }
+  function invalidatePreview() {
+    previewGeneration += 1;
+  }
   function progressOf(course) {
     var value = course && course.progress != null ? Number(course.progress) : 0;
     return isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
   }
-
   function isEnrolled(course) {
     return Boolean(course && (course.enrolled === true || course.enrollment_id || progressOf(course) > 0));
   }
-
   function isCompleted(course) {
     return Boolean(course && (course.completed === true || progressOf(course) >= 100));
   }
-
   function lessonsOf(course) {
     return course && Array.isArray(course.lessons) ? course.lessons : [];
   }
-
   function lessonCount(course) {
     if (course && course.lesson_count != null) return Number(course.lesson_count) || 0;
     return lessonsOf(course).length;
   }
-
   function findLesson(course, lessonId) {
     return lessonsOf(course).find(function (lesson) { return lesson.id === lessonId; }) || null;
   }
-
   function currentLesson(course) {
     if (!course) return null;
     var id = course.current_lesson_id;
@@ -58,25 +68,21 @@
     }
     return lessonsOf(course).find(function (lesson) { return !lesson.completed; }) || null;
   }
-
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (character) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
     });
   }
-
   function icon(name, fallback, size) {
     if (api && typeof api.icon === "function") return api.icon(name, fallback, size);
     return "";
   }
-
   function setPreviewStatus(message, isError) {
     var node = document.getElementById("la-preview-status");
     if (!node) return;
     node.textContent = message || "";
     node.classList.toggle("is-error", Boolean(isError));
   }
-
   function applyProgress(course, detail) {
     if (!course || !detail) return;
     course.lessons = Array.isArray(detail.lessons) ? detail.lessons : course.lessons;
@@ -90,7 +96,6 @@
     // already in flight may still hold the old lesson position.
     if (api && typeof api.upsertCourse === "function") api.upsertCourse(course);
   }
-
   function renderContinue() {
     var section = document.getElementById("la-continue");
     if (!section) return;
@@ -148,60 +153,32 @@
     }).join("") + "</div>";
   }
 
+  function renderPreview(course) {
+    if (window.GBLearnPreview && typeof window.GBLearnPreview.render === "function") {
+      window.GBLearnPreview.render(course, {
+        t: t,
+        progressOf: progressOf,
+        isEnrolled: isEnrolled,
+        isCompleted: isCompleted,
+        currentLesson: currentLesson,
+        lessonCount: lessonCount,
+        outlineHtml: outlineHtml,
+        escapeHtml: escapeHtml,
+        icon: icon,
+        isPending: function (courseId) { return Boolean(pendingEnrollments[courseKey(courseId)]); },
+        resumeCourse: resumeCourse,
+        enrollCourse: enrollCourse,
+        setPreviewStatus: setPreviewStatus,
+      });
+    }
+  }
+
   function previewCourse(courseId) {
+    previewGeneration += 1;
     selected = courseList().find(function (course) { return course.id === courseId; });
     if (!selected) return;
     openLessonId = null;
-    var title = document.getElementById("la-preview-title");
-    var body = document.getElementById("la-preview-body");
-    if (title) title.textContent = selected.title || t("learn-app-course-preview", "Course Preview");
-    var pct = progressOf(selected);
-    var enrolled = isEnrolled(selected);
-    var completed = isCompleted(selected);
-    var next = currentLesson(selected);
-    var state = completed
-      ? t("learn-app-state-completed", "Completed")
-      : enrolled
-        ? t("learn-app-state-enrolled", "Enrolled")
-        : t("learn-app-state-not-enrolled", "Not enrolled");
-    if (next && enrolled) {
-      state += " · " + t("learn-app-lesson-of", "Lesson {current} of {total}", {
-        current: next.lesson_order,
-        total: lessonCount(selected),
-      });
-    }
-    if (body) {
-      body.innerHTML = '<div class="learn-app-preview-meta"><span class="learn-app-badge ' + (selected.difficulty || "beginner") + '">' + escapeHtml(selected.difficulty || "beginner") + "</span>"
-        + '<span class="learn-app-preview-duration">' + escapeHtml(selected.duration || "") + " | " + lessonCount(selected) + " " + t("learn-app-lessons", "lessons") + "</span></div>"
-        + '<p class="learn-app-preview-desc">' + escapeHtml(selected.description || "") + "</p>"
-        + '<p class="learn-app-preview-state">' + state + (pct > 0 ? " · " + Math.round(pct) + "%" : "") + "</p>"
-        + '<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 10) / 10 + '"><div class="learn-app-progress-fill" style="width:' + pct + '%"></div></div>'
-        + '<h4 class="learn-app-outline-heading">' + t("learn-app-course-outline", "Course outline") + "</h4>"
-        + outlineHtml(selected)
-        + (selected.features ? '<div class="learn-app-preview-features"><h4>' + t("learn-app-features", "Features") + "</h4>" + (selected.features || []).map(function (feature) {
-          return '<div class="learn-app-preview-feature">' + icon(null, "check", 13) + " " + escapeHtml(feature) + "</div>";
-        }).join("") + "</div>" : "");
-    }
-    var enrollBtn = document.getElementById("la-enroll-btn");
-    if (enrollBtn) {
-      enrollBtn.hidden = completed;
-      enrollBtn.disabled = enrolling;
-      if (enrolled) {
-        var order = next ? next.lesson_order : 0;
-        enrollBtn.textContent = order
-          ? t("learn-app-resume-lesson", "Resume lesson {order}", { order: order })
-          : t("learn-app-review", "Review");
-        enrollBtn.onclick = function () { resumeCourse(selected.id); };
-      } else {
-        enrollBtn.textContent = t("learn-app-enroll", "Enroll");
-        enrollBtn.onclick = function () { enrollCourse(); };
-      }
-    }
-    var explain = document.getElementById("la-explain-btn");
-    if (explain) explain.hidden = !enrolled;
-    setPreviewStatus(enrolled
-      ? t("learn-app-enroll-idempotent", "You are already enrolled. This lesson keeps your confirmed progress.")
-      : t("learn-app-enroll-first", "Enroll to open a lesson and keep your progress."));
+    renderPreview(selected);
     api.showModal("la-preview-modal");
   }
 
@@ -231,51 +208,80 @@
     if (explain) explain.hidden = false;
   }
 
-  async function enrollCourse() {
-    if (!selected || enrolling) return null;
-    if (isEnrolled(selected)) {
-      setPreviewStatus(t("learn-app-enroll-idempotent", "You are already enrolled."));
-      return selected;
+  async function completeEnrollment(target, targetId, generation, sequence) {
+    var key = courseKey(targetId);
+    var data = null;
+    try {
+      data = await api.post("/api/learn/courses/" + encodeURIComponent(targetId) + "/enroll", { method: "POST" });
+    } catch (error) {
+      data = null;
     }
-    var btn = document.getElementById("la-enroll-btn");
-    enrolling = true;
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = t("learn-app-enrolling", "Enrolling…");
-    }
-    setPreviewStatus(t("learn-app-enrolling", "Enrolling…"));
-    var data = await api.post("/api/learn/courses/" + selected.id + "/enroll", { method: "POST" });
-    enrolling = false;
+    if (enrollmentSequences[key] !== sequence) return null;
+
+    var course = courseById(targetId) || target;
     if (data) {
-      selected.enrolled = true;
-      selected.enrollment_id = data.id || data.enrollment_id || selected.enrollment_id;
-      selected.progress = Number(data.progress_percent || data.progress || selected.progress || 0);
-      setPreviewStatus(t("learn-app-enrolled-ok", "Enrolled. Your progress will be saved as you complete lessons."));
-      var next = lessonsOf(selected).find(function (lesson) { return !lesson.completed; }) || null;
-      selected.current_lesson_id = next ? next.id : selected.current_lesson_id;
-      if (typeof api.upsertCourse === "function") api.upsertCourse(selected);
-      api.loadCourses();
-      api.loadProgress();
+      course.enrolled = true;
+      course.enrollment_id = data.id || data.enrollment_id || course.enrollment_id;
+      course.progress = Number(data.progress_percent || data.progress || course.progress || 0);
+      var next = lessonsOf(course).find(function (lesson) { return !lesson.completed; }) || null;
+      course.current_lesson_id = next ? next.id : course.current_lesson_id;
+      if (typeof api.upsertCourse === "function") api.upsertCourse(course);
+      delete pendingEnrollments[key];
+      if (isCurrentCoursePreview(targetId)) {
+        selected = course;
+        renderPreview(course);
+        if (previewGeneration === generation) {
+          setPreviewStatus(t("learn-app-enrolled-ok", "Enrolled. Your progress will be saved as you complete lessons."));
+        }
+      }
+      if (api && typeof api.loadCourses === "function") api.loadCourses();
+      if (api && typeof api.loadProgress === "function") api.loadProgress();
+      return course;
+    }
+
+    // Keep the matching preview open so the learner can retry; another preview
+    // must never inherit this request's failure state.
+    delete pendingEnrollments[key];
+    if (isCurrentCoursePreview(targetId)) {
+      var btn = document.getElementById("la-enroll-btn");
+      setPreviewStatus(t("learn-app-enroll-failed", "Enrollment was not saved. Check your session and try again."), true);
       if (btn) {
         btn.disabled = false;
-        btn.textContent = next
-          ? t("learn-app-resume-lesson", "Resume lesson {order}", { order: next.lesson_order })
-          : t("learn-app-review", "Review");
-        btn.onclick = function () { resumeCourse(selected.id); };
+        btn.textContent = t("learn-app-retry", "Retry enrollment");
+        btn.onclick = function () { enrollCourse(); };
       }
-      return selected;
-    }
-    // Keep the preview open so the learner can retry without losing the step;
-    // nothing is awarded on a rejected request.
-    setPreviewStatus(t("learn-app-enroll-failed", "Enrollment was not saved. Check your session and try again."), true);
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = t("learn-app-retry", "Retry enrollment");
     }
     return null;
   }
 
-  async function unenrollCourse(courseId) {
+  function enrollCourse() {
+    if (!selected) return null;
+    var target = selected;
+    var targetId = target.id;
+    var generation = previewGeneration;
+    var key = courseKey(targetId);
+    if (isEnrolled(target)) {
+      if (isCurrentPreview(targetId, generation)) setPreviewStatus(t("learn-app-enroll-idempotent", "You are already enrolled."));
+      return Promise.resolve(target);
+    }
+    if (pendingEnrollments[key]) return pendingEnrollments[key];
+
+    var sequence = (enrollmentSequences[key] || 0) + 1;
+    enrollmentSequences[key] = sequence;
+    if (isCurrentPreview(targetId, generation)) {
+      var btn = document.getElementById("la-enroll-btn");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = t("learn-app-enrolling", "Enrolling…");
+      }
+      setPreviewStatus(t("learn-app-enrolling", "Enrolling…"));
+    }
+    var request = completeEnrollment(target, targetId, generation, sequence);
+    pendingEnrollments[key] = request;
+    return request;
+  }
+
++  async function unenrollCourse(courseId) {
     var course = courseId ? courseList().find(function (entry) { return entry.id === courseId; }) : selected;
     // Only an enrolled course can be left, and only once at a time.
     if (!course || !isEnrolled(course) || unenrolling) return null;
@@ -314,56 +320,87 @@
   }
 
   async function openLesson(lessonId) {
-    if (!selected) return;
-    var lesson = findLesson(selected, lessonId);
+    var target = selected;
+    if (!target) return;
+    var targetId = target.id;
+    var generation = previewGeneration;
+    var lesson = findLesson(target, lessonId);
     if (!lesson) return;
     api.showModal("la-preview-modal");
-    if (!isEnrolled(selected)) {
+    if (!isEnrolled(target)) {
       setPreviewStatus(t("learn-app-enroll-first", "Enroll to open this lesson and keep your progress."), true);
       return;
     }
-    if (!selected.enrollment_id) {
+    var enrollmentId = target.enrollment_id;
+    if (!enrollmentId) {
       var enrolled = await enrollCourse();
-      if (!enrolled || !selected.enrollment_id) return;
+      if (!enrolled || !enrolled.enrollment_id || !isCurrentPreview(targetId, generation)) return;
+      enrollmentId = enrolled.enrollment_id;
     }
+    if (!isCurrentPreview(targetId, generation)) return;
     openLessonId = lessonId;
     setPreviewStatus(t("learn-app-opening-lesson", "Opening lesson…"));
-    var data = await api.post("/api/learn/progress/" + selected.enrollment_id, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lesson_id: lessonId, completed: false }),
-    });
+    var data = null;
+    try {
+      data = await api.post("/api/learn/progress/" + encodeURIComponent(enrollmentId), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lesson_id: lessonId, completed: false }),
+      });
+    } catch (error) {
+      data = null;
+    }
+    var course = courseById(targetId) || target;
     if (!data || !data.progress) {
-      setPreviewStatus(t("learn-app-progress-error", "Progress was not saved. Check your session and try again."), true);
+      if (isCurrentPreview(targetId, generation)) {
+        setPreviewStatus(t("learn-app-progress-error", "Progress was not saved. Check your session and try again."), true);
+      }
       return;
     }
-    applyProgress(selected, data.progress);
-    var updated = findLesson(selected, lessonId) || lesson;
+    applyProgress(course, data.progress);
+    if (!isCurrentPreview(targetId, generation)) return;
+    selected = course;
+    var updated = findLesson(course, lessonId) || lesson;
     renderLesson(updated, data.progress);
     setPreviewStatus(t("learn-app-progress-saved", "Progress saved."));
-    api.loadCourses();
+    if (api && typeof api.loadCourses === "function") api.loadCourses();
   }
 
   async function markLessonComplete() {
-    if (!selected || !openLessonId) return;
-    var lesson = findLesson(selected, openLessonId);
+    var target = selected;
+    var lessonId = openLessonId;
+    var targetId = target && target.id;
+    var generation = previewGeneration;
+    if (!target || !lessonId || !isCurrentPreview(targetId, generation)) return;
+    var lesson = findLesson(target, lessonId);
     if (lesson && lesson.completed) {
       setPreviewStatus(t("learn-app-lesson-done", "Lesson completed"));
       return;
     }
-    if (!selected.enrollment_id) return;
+    var enrollmentId = target.enrollment_id;
+    if (!enrollmentId) return;
     setPreviewStatus(t("learn-app-saving-progress", "Saving progress…"));
-    var data = await api.post("/api/learn/progress/" + selected.enrollment_id, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lesson_id: openLessonId, completed: true }),
-    });
+    var data = null;
+    try {
+      data = await api.post("/api/learn/progress/" + encodeURIComponent(enrollmentId), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lesson_id: lessonId, completed: true }),
+      });
+    } catch (error) {
+      data = null;
+    }
+    var course = courseById(targetId) || target;
     if (!data || !data.progress) {
-      setPreviewStatus(t("learn-app-progress-error", "Progress was not saved. Check your session and try again."), true);
+      if (isCurrentPreview(targetId, generation)) {
+        setPreviewStatus(t("learn-app-progress-error", "Progress was not saved. Check your session and try again."), true);
+      }
       return;
     }
-    applyProgress(selected, data.progress);
-    var updated = findLesson(selected, openLessonId) || lesson;
+    applyProgress(course, data.progress);
+    if (!isCurrentPreview(targetId, generation)) return;
+    selected = course;
+    var updated = findLesson(course, lessonId) || lesson;
     renderLesson(updated, data.progress);
     var pct = Number(data.progress.percent) || 0;
     if (pct >= 100) {
@@ -372,8 +409,8 @@
     } else {
       setPreviewStatus(t("learn-app-lesson-completed", "Lesson completed. Progress: {pct}%.", { pct: Math.round(pct) }));
     }
-    api.loadCourses();
-    api.loadProgress();
+    if (api && typeof api.loadCourses === "function") api.loadCourses();
+    if (api && typeof api.loadProgress === "function") api.loadProgress();
   }
 
   async function resumeCourse(courseId) {
@@ -381,6 +418,7 @@
       ? courseList().find(function (entry) { return entry.id === courseId; })
       : selected;
     if (!course) return;
+    previewGeneration += 1;
     selected = course;
     if (!isEnrolled(course) || isCompleted(course)) {
       previewCourse(course.id);
@@ -437,6 +475,7 @@
       isEnrolled: isEnrolled,
       isCompleted: isCompleted,
       setPreviewStatus: setPreviewStatus,
+      invalidatePreview: invalidatePreview,
     };
   }
 
