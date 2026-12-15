@@ -84,7 +84,6 @@
     var quick = document.getElementById("vibeRunQuickProject");
     var main = document.getElementById("vibeShellProjectSelect");
     if (!quick || !main) return;
-    var previous = quick.value;
     quick.textContent = "";
     Array.prototype.forEach.call(main.options, function (option) {
       var copy = document.createElement("option");
@@ -93,8 +92,7 @@
       quick.appendChild(copy);
     });
     quick.disabled = main.disabled || !main.options.length;
-    var matches = previous && main.querySelector('option[value="' + previous.replace(/"/g, '\\"') + '"]');
-    quick.value = matches ? previous : (main.value || "");
+    quick.value = main.value || "";
   }
 
   function updateContext() {

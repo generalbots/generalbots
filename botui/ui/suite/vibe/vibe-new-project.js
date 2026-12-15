@@ -349,7 +349,9 @@
             npStatus("PROJECT " + name.toUpperCase() + " CREATED — SEEDING…", "running");
             if (typeof currentProject !== "undefined") currentProject = name;
             if (typeof currentProjectId !== "undefined") currentProjectId = project.id;
-            seedProjectDraw(project.id, name, kind.project_type || kind.id);
+            if (source.id === "internal") {
+                seedProjectDraw(project.id, name, kind.project_type || kind.id);
+            }
             document.dispatchEvent(new CustomEvent("gb:vibe-project", {
                 detail: { project: name, id: project.id }
             }));
