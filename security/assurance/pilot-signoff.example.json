@@ -1,0 +1,80 @@
+{
+  "schema": "generalbots.pilot.signoff/1.0",
+  "classification": "restricted",
+  "candidate": {
+    "build_id": "synthetic-pilot-2027-01-rc1",
+    "build_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "edition": "standard",
+    "config_revision": "synthetic-config-7",
+    "feature_inventory": [
+      "docs",
+      "sheets",
+      "slides",
+      "project",
+      "mail",
+      "drive",
+      "desktop"
+    ],
+    "cohort": {
+      "id": "synthetic-pilot-cohort",
+      "max_accounts": 20,
+      "external": true
+    },
+    "review_owner": "Security lead",
+    "reviewed_at": "2026-12-14",
+    "expires": "2027-01-31"
+  },
+  "lanes": [
+    {
+      "lane": "identity_boundaries",
+      "status": "pass",
+      "build_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "config_revision": "synthetic-config-7",
+      "private_evidence_ref": "restricted://assurance/pilot/identity-boundaries",
+      "approved_by": "Security lead",
+      "reviewed_at": "2026-12-14",
+      "expires": "2027-01-31"
+    },
+    {
+      "lane": "durable_data",
+      "status": "pass",
+      "build_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "config_revision": "synthetic-config-7",
+      "private_evidence_ref": "restricted://assurance/pilot/durable-data",
+      "approved_by": "Security lead",
+      "reviewed_at": "2026-12-14",
+      "expires": "2027-01-31"
+    },
+    {
+      "lane": "collaboration_mobile",
+      "status": "pass",
+      "build_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "config_revision": "synthetic-config-7",
+      "private_evidence_ref": "restricted://assurance/pilot/collaboration-mobile",
+      "approved_by": "Security lead",
+      "reviewed_at": "2026-12-14",
+      "expires": "2027-01-31"
+    },
+    {
+      "lane": "import_ai",
+      "status": "pass",
+      "build_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "config_revision": "synthetic-config-7",
+      "private_evidence_ref": "restricted://assurance/pilot/import-ai",
+      "approved_by": "Security lead",
+      "reviewed_at": "2026-12-14",
+      "expires": "2027-01-31"
+    },
+    {
+      "lane": "operations",
+      "status": "pass",
+      "build_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "config_revision": "synthetic-config-7",
+      "private_evidence_ref": "restricted://assurance/pilot/operations",
+      "approved_by": "Security lead",
+      "reviewed_at": "2026-12-14",
+      "expires": "2027-01-31"
+    }
+  ],
+  "residual_risks": []
+}
