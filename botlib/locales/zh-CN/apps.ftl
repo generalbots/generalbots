@@ -224,12 +224,6 @@ weather-current-location = 当前位置
 goals-loading-objectives = 正在加载目标...
 
 # semantic i18n key (#2542)
-plan-default-title = 未命名计划
-plan-new-task = 新建任务
-plan-empty-title = 此计划尚无任务。
-plan-add-samples = 添加示例任务
-plan-read-error = 无法读取已保存的计划。请重试，或下载已保存的文件以便恢复。
-plan-download-recovery = 下载已保存的文件
 plan-status-all-saved = 全部已保存
 
 # semantic i18n key (#2542)
@@ -1967,6 +1961,16 @@ notes-board-view = 看板视图
 notes-undo-ready = 更改已应用，可撤销。
 notes-undo-done = 更改已撤销。
 notes-undo-empty = 没有可撤销的更改。
+notes-find = 查找便签
+notes-find-label = 查找便签
+notes-find-placeholder = 搜索便签文本
+notes-find-count = 第 {current} 个，共 {total} 个
+notes-find-none = 没有匹配的便签。
+notes-find-prev = 上一个结果
+notes-find-next = 下一个结果
+notes-find-close = 关闭查找
+notes-find-results = 匹配的便签
+notes-find-hidden = 显示便签板以查看搜索结果。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2073,3 +2077,39 @@ notes-reminder-recovered = 已恢复提醒。便签仍在看板上。
 notes-reminder-dismissed = 已忽略提醒。便签仍保留在看板上。
 notes-reminder-cleared = 已清除提醒。便签仍保留在看板上。
 notes-reminder-snoozed = 提醒已推迟到 {time}。
+
+# #4030 — sticky notes project groups.
+notes-count = {count} 条笔记
+notes-count-one = 1 条笔记
+notes-count-filtered = 共 {total} 条中的 {visible} 条笔记
+notes-groups-filter = 分组
+notes-groups-all = 全部
+notes-groups-ungrouped = 未分组
+notes-groups-option = {name}（{count}）
+notes-groups-count = {count} 条笔记
+notes-groups-count-one = 1 条笔记
+notes-groups-manage = 分组
+notes-groups-panel = 分组
+notes-groups-new = 新分组名称
+notes-groups-create = 创建分组
+notes-groups-rename = 重命名
+notes-groups-rename-name = 重命名 {name}
+notes-groups-rename-title = 重命名分组
+notes-groups-save = 保存
+notes-groups-cancel = 取消
+notes-groups-dissolve = 解散分组
+notes-groups-dissolve-name = 解散 {name}
+notes-groups-dissolve-confirm = 解散“{name}”？其中的笔记将回到未分组。
+notes-groups-empty-title = 此分组没有笔记
+notes-groups-empty-desc = 从卡片的“移到分组”菜单把笔记移到这里，或新建一条笔记。
+notes-groups-empty-action = 显示所有笔记
+notes-groups-none-yet = 还没有分组。
+notes-groups-invalid = 请为分组命名。
+notes-groups-duplicate = 已存在同名分组。
+notes-groups-created = 分组已创建。
+notes-groups-renamed = 分组已重命名。
+notes-groups-dissolved = 分组已解散。其中的笔记位于未分组。
+notes-groups-moved = 笔记已移到 {name}。
+notes-groups-failed = 无法在此浏览器中保存分组。
+notes-groups-retry = 重试
+notes-groups-move-note = 将笔记移到分组：{title}

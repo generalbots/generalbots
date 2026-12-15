@@ -224,12 +224,6 @@ weather-current-location = 현재 위치
 goals-loading-objectives = 목표 불러오는 중...
 
 # semantic i18n key (#2542)
-plan-default-title = 제목 없는 계획
-plan-new-task = 새 작업
-plan-empty-title = 이 계획에는 작업이 없습니다.
-plan-add-samples = 예제 작업 추가
-plan-read-error = 저장된 계획을 읽을 수 없습니다. 다시 시도하거나 복구를 위해 저장 파일을 다운로드하세요.
-plan-download-recovery = 저장 파일 다운로드
 plan-status-all-saved = 모두 저장됨
 
 # semantic i18n key (#2542)
@@ -1970,6 +1964,16 @@ notes-board-view = 보드 보기
 notes-undo-ready = 변경 사항이 적용되었습니다. 실행 취소할 수 있습니다.
 notes-undo-done = 변경 사항을 되돌렸습니다.
 notes-undo-empty = 실행 취소할 변경 사항이 없습니다.
+notes-find = 노트 찾기
+notes-find-label = 노트 찾기
+notes-find-placeholder = 노트 본문 검색
+notes-find-count = {total}개 중 {current}번째
+notes-find-none = 일치하는 노트가 없습니다.
+notes-find-prev = 이전 결과
+notes-find-next = 다음 결과
+notes-find-close = 찾기 닫기
+notes-find-results = 일치하는 노트
+notes-find-hidden = 보드를 표시하면 검색 결과를 볼 수 있습니다.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2076,3 +2080,39 @@ notes-reminder-recovered = 알림을 복구했습니다. 노트가 보드에 있
 notes-reminder-dismissed = 알림을 닫았습니다. 노트는 보드에 남아 있습니다.
 notes-reminder-cleared = 알림을 지웠습니다. 노트는 보드에 남아 있습니다.
 notes-reminder-snoozed = 알림을 {time}까지 미뤘습니다.
+
+# #4030 — sticky notes project groups.
+notes-count = 메모 {count}개
+notes-count-one = 메모 1개
+notes-count-filtered = 전체 {total}개 중 {visible}개 메모
+notes-groups-filter = 그룹
+notes-groups-all = 전체
+notes-groups-ungrouped = 그룹 없음
+notes-groups-option = {name} ({count})
+notes-groups-count = 메모 {count}개
+notes-groups-count-one = 메모 1개
+notes-groups-manage = 그룹
+notes-groups-panel = 그룹
+notes-groups-new = 새 그룹 이름
+notes-groups-create = 그룹 만들기
+notes-groups-rename = 이름 바꾸기
+notes-groups-rename-name = {name} 이름 바꾸기
+notes-groups-rename-title = 그룹 이름 바꾸기
+notes-groups-save = 저장
+notes-groups-cancel = 취소
+notes-groups-dissolve = 그룹 해제
+notes-groups-dissolve-name = {name} 해제
+notes-groups-dissolve-confirm = "{name}" 그룹을 해제할까요? 메모는 그룹 없음으로 돌아갑니다.
+notes-groups-empty-title = 이 그룹에 메모가 없습니다
+notes-groups-empty-desc = 카드의 그룹으로 이동 메뉴에서 이곳으로 메모를 옮기거나 새로 만드세요.
+notes-groups-empty-action = 모든 메모 보기
+notes-groups-none-yet = 아직 그룹이 없습니다.
+notes-groups-invalid = 그룹 이름을 입력하세요.
+notes-groups-duplicate = 같은 이름의 그룹이 이미 있습니다.
+notes-groups-created = 그룹을 만들었습니다.
+notes-groups-renamed = 그룹 이름을 바꿨습니다.
+notes-groups-dissolved = 그룹을 해제했습니다. 메모는 그룹 없음에 있습니다.
+notes-groups-moved = 메모를 {name}(으)로 옮겼습니다.
+notes-groups-failed = 이 브라우저에 그룹을 저장하지 못했습니다.
+notes-groups-retry = 다시 시도
+notes-groups-move-note = 메모를 그룹으로 이동: {title}

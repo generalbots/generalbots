@@ -224,12 +224,6 @@ weather-current-location = Current location
 goals-loading-objectives = Loading objectives...
 
 # semantic i18n key (#2542)
-plan-default-title = Untitled plan
-plan-new-task = New task
-plan-empty-title = This plan has no tasks.
-plan-add-samples = Add sample tasks
-plan-read-error = Could not read the saved plan. Retry or download the saved file for recovery.
-plan-download-recovery = Download saved file
 plan-status-all-saved = All saved
 
 # semantic i18n key (#2542)
@@ -1970,6 +1964,16 @@ notes-board-view = Board view
 notes-undo-ready = Change applied. Undo is available.
 notes-undo-done = Change undone.
 notes-undo-empty = Nothing to undo.
+notes-find = Find notes
+notes-find-label = Find a note
+notes-find-placeholder = Search note text
+notes-find-count = Match {current} of {total}
+notes-find-none = No notes match.
+notes-find-prev = Previous result
+notes-find-next = Next result
+notes-find-close = Close find
+notes-find-results = Matching notes
+notes-find-hidden = Show the board to see search results.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2076,3 +2080,39 @@ notes-reminder-recovered = Reminder recovered. The note is on the board.
 notes-reminder-dismissed = Reminder dismissed. The note stays on the board.
 notes-reminder-cleared = Reminder cleared. The note stays on the board.
 notes-reminder-snoozed = Reminder snoozed until {time}.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} notes
+notes-count-one = 1 note
+notes-count-filtered = {visible} of {total} notes
+notes-groups-filter = Group
+notes-groups-all = All
+notes-groups-ungrouped = Ungrouped
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} notes
+notes-groups-count-one = 1 note
+notes-groups-manage = Groups
+notes-groups-panel = Groups
+notes-groups-new = New group name
+notes-groups-create = Create group
+notes-groups-rename = Rename
+notes-groups-rename-name = Rename {name}
+notes-groups-rename-title = Rename group
+notes-groups-save = Save
+notes-groups-cancel = Cancel
+notes-groups-dissolve = Dissolve
+notes-groups-dissolve-name = Dissolve {name}
+notes-groups-dissolve-confirm = Dissolve "{name}"? Its notes return to Ungrouped.
+notes-groups-empty-title = No notes in this group
+notes-groups-empty-desc = Move a note here from its Move to group menu, or create a new one.
+notes-groups-empty-action = Show all notes
+notes-groups-none-yet = No groups yet.
+notes-groups-invalid = Give the group a name.
+notes-groups-duplicate = A group with that name already exists.
+notes-groups-created = Group created.
+notes-groups-renamed = Group renamed.
+notes-groups-dissolved = Group dissolved. Its notes are Ungrouped.
+notes-groups-moved = Note moved to {name}.
+notes-groups-failed = Could not save the group in this browser.
+notes-groups-retry = Retry
+notes-groups-move-note = Move note to group: {title}

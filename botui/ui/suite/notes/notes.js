@@ -177,6 +177,7 @@
           x: slot ? slot.x : created.x,
           y: slot ? slot.y : created.y,
         });
+        if (window.GBNotesGroups) window.GBNotesGroups.assignNew(created.id);
         focusWhenRendered(created.id);
         render();
         announceAdd("added");
@@ -198,6 +199,7 @@
     announceAdd("adding");
     local.unshift(note);
     writeLocal(local);
+    if (window.GBNotesGroups) window.GBNotesGroups.assignNew(ts);
     focusWhenRendered(ts);
     render();
     if (syncInFlight) {

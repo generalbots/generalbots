@@ -224,12 +224,6 @@ weather-current-location = 現在地
 goals-loading-objectives = 目標を読み込み中...
 
 # semantic i18n key (#2542)
-plan-default-title = 無題のプラン
-plan-new-task = 新しいタスク
-plan-empty-title = このプランにはタスクがありません。
-plan-add-samples = サンプルタスクを追加
-plan-read-error = 保存したプランを読み込めませんでした。再試行するか、復旧のために保存ファイルをダウンロードしてください。
-plan-download-recovery = 保存ファイルをダウンロード
 plan-status-all-saved = すべて保存済み
 
 # semantic i18n key (#2542)
@@ -1967,6 +1961,16 @@ notes-board-view = ボード表示
 notes-undo-ready = 変更を適用しました。元に戻せます。
 notes-undo-done = 変更を元に戻しました。
 notes-undo-empty = 元に戻す変更はありません。
+notes-find = ノートを検索
+notes-find-label = ノートを検索
+notes-find-placeholder = ノートの本文を検索
+notes-find-count = {total} 件中 {current} 件目
+notes-find-none = 一致するノートはありません。
+notes-find-prev = 前の結果
+notes-find-next = 次の結果
+notes-find-close = 検索を閉じる
+notes-find-results = 一致するノート
+notes-find-hidden = ボードを表示すると検索結果が見られます。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2073,3 +2077,39 @@ notes-reminder-recovered = リマインダーを復元しました。付箋は�
 notes-reminder-dismissed = リマインダーを閉じました。付箋はボードに残ります。
 notes-reminder-cleared = リマインダーを消去しました。付箋はボードに残ります。
 notes-reminder-snoozed = リマインダーを {time} まで延期しました。
+
+# #4030 — sticky notes project groups.
+notes-count = {count} 件のメモ
+notes-count-one = 1 件のメモ
+notes-count-filtered = {total} 件中 {visible} 件のメモ
+notes-groups-filter = グループ
+notes-groups-all = すべて
+notes-groups-ungrouped = グループなし
+notes-groups-option = {name}（{count}）
+notes-groups-count = {count} 件のメモ
+notes-groups-count-one = 1 件のメモ
+notes-groups-manage = グループ
+notes-groups-panel = グループ
+notes-groups-new = 新しいグループ名
+notes-groups-create = グループを作成
+notes-groups-rename = 名前を変更
+notes-groups-rename-name = {name} の名前を変更
+notes-groups-rename-title = グループ名を変更
+notes-groups-save = 保存
+notes-groups-cancel = キャンセル
+notes-groups-dissolve = グループを解散
+notes-groups-dissolve-name = {name} を解散
+notes-groups-dissolve-confirm = 「{name}」を解散しますか？メモは「グループなし」に戻ります。
+notes-groups-empty-title = このグループにメモはありません
+notes-groups-empty-desc = カードの「グループへ移動」メニューからここへメモを移動するか、新しいメモを作成してください。
+notes-groups-empty-action = すべてのメモを表示
+notes-groups-none-yet = グループはまだありません。
+notes-groups-invalid = グループに名前を付けてください。
+notes-groups-duplicate = 同じ名前のグループがすでにあります。
+notes-groups-created = グループを作成しました。
+notes-groups-renamed = グループ名を変更しました。
+notes-groups-dissolved = グループを解散しました。メモは「グループなし」です。
+notes-groups-moved = メモを {name} に移動しました。
+notes-groups-failed = このブラウザにグループを保存できませんでした。
+notes-groups-retry = 再試行
+notes-groups-move-note = メモをグループへ移動: {title}

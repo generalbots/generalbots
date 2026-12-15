@@ -9,6 +9,7 @@
 .gb-notes .notes-toolbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--id-space-3);
     padding: var(--id-space-3) var(--id-space-4);
     border-bottom: 1px solid var(--id-line);
@@ -351,3 +352,4 @@
   .gb-notes .notes-reminder-action { flex: 1 1 auto; }
   .gb-notes .note-card { min-width: 0; }
 }
+

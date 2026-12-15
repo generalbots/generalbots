@@ -224,12 +224,6 @@ weather-current-location = Position actuelle
 goals-loading-objectives = Chargement des objectifs...
 
 # semantic i18n key (#2542)
-plan-default-title = Plan sans titre
-plan-new-task = Nouvelle tâche
-plan-empty-title = Ce plan ne contient aucune tâche.
-plan-add-samples = Ajouter des exemples de tâches
-plan-read-error = Impossible de lire le plan enregistré. Réessayez ou téléchargez le fichier pour le récupérer.
-plan-download-recovery = Télécharger le fichier enregistré
 plan-status-all-saved = Tout enregistré
 
 # semantic i18n key (#2542)
@@ -1967,6 +1961,16 @@ notes-board-view = Vue tableau
 notes-undo-ready = Modification appliquée. Annulation disponible.
 notes-undo-done = Modification annulée.
 notes-undo-empty = Rien à annuler.
+notes-find = Rechercher des notes
+notes-find-label = Rechercher une note
+notes-find-placeholder = Rechercher dans le texte de la note
+notes-find-count = Résultat {current} sur {total}
+notes-find-none = Aucune note ne correspond.
+notes-find-prev = Résultat précédent
+notes-find-next = Résultat suivant
+notes-find-close = Fermer la recherche
+notes-find-results = Notes correspondantes
+notes-find-hidden = Affichez le tableau pour voir les résultats.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -2073,3 +2077,39 @@ notes-reminder-recovered = Rappel récupéré. La note est sur le tableau.
 notes-reminder-dismissed = Rappel ignoré. La note reste sur le tableau.
 notes-reminder-cleared = Rappel effacé. La note reste sur le tableau.
 notes-reminder-snoozed = Rappel reporté à {time}.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} notes
+notes-count-one = 1 note
+notes-count-filtered = {visible} sur {total} notes
+notes-groups-filter = Groupe
+notes-groups-all = Toutes
+notes-groups-ungrouped = Sans groupe
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} notes
+notes-groups-count-one = 1 note
+notes-groups-manage = Groupes
+notes-groups-panel = Groupes
+notes-groups-new = Nom du nouveau groupe
+notes-groups-create = Créer un groupe
+notes-groups-rename = Renommer
+notes-groups-rename-name = Renommer {name}
+notes-groups-rename-title = Renommer le groupe
+notes-groups-save = Enregistrer
+notes-groups-cancel = Annuler
+notes-groups-dissolve = Dissoudre
+notes-groups-dissolve-name = Dissoudre {name}
+notes-groups-dissolve-confirm = Dissoudre « {name} » ? Les notes reviennent dans Sans groupe.
+notes-groups-empty-title = Aucune note dans ce groupe
+notes-groups-empty-desc = Déplacez une note ici depuis son menu Déplacer vers un groupe ou créez-en une.
+notes-groups-empty-action = Afficher toutes les notes
+notes-groups-none-yet = Aucun groupe pour l'instant.
+notes-groups-invalid = Donnez un nom au groupe.
+notes-groups-duplicate = Un groupe portant ce nom existe déjà.
+notes-groups-created = Groupe créé.
+notes-groups-renamed = Groupe renommé.
+notes-groups-dissolved = Groupe dissous. Ses notes sont dans Sans groupe.
+notes-groups-moved = Note déplacée vers {name}.
+notes-groups-failed = Impossible d'enregistrer le groupe dans ce navigateur.
+notes-groups-retry = Réessayer
+notes-groups-move-note = Déplacer la note vers le groupe : {title}

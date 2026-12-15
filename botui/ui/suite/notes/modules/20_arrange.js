@@ -120,7 +120,7 @@
   function startDrag(board, card, event) {
     var target = event.target;
     if (target && typeof target.closest === "function" &&
-        (target.closest("textarea") || target.closest("button"))) return;
+        (target.closest("textarea") || target.closest("button") || target.closest("select"))) return;
     if (event.preventDefault) event.preventDefault();
     var key = card.getAttribute("data-key");
     var note = noteAt(key);
@@ -207,6 +207,8 @@
     var items = window.GBNotes.list().filter(function (note) {
       return !window.GBNotes.canEdit || window.GBNotes.canEdit(note);
     });
+    // Arrange only the cards the current group shows; hidden notes stay put.
+    if (window.GBNotesGroups) items = window.GBNotesGroups.filter(items);
     if (!items.length) return false;
     var before = items.map(function (note) {
       var key = window.GBNotes.keyOf(note);
