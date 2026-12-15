@@ -182,6 +182,8 @@ window.GBNotepad = window.GBNotepad || {};
     var delBtn = root.querySelector("#gb-notepad-del");
     if (!sel || !ta || !status || !newBtn || !delBtn) return;
     root.dataset.npInit = "1";
+    var saveRevision = 0;
+    var saveFailed = false;
 
     migrateLegacy(userScope());
     recoverTransaction();
@@ -195,10 +197,14 @@ window.GBNotepad = window.GBNotepad || {};
       return window.gbT ? window.gbT(key, fallback) : fallback;
     }
     function showFailure() {
+      saveFailed = true;
+      saveRevision += 1;
+      clearTimeout(app._t);
       status.textContent = t("notepad-save-failed", "Not saved — storage full");
       if (retryBtn) retryBtn.hidden = false;
     }
-    function mark(dirty) {
+    function mark(dirty, revision) {
+      if (!dirty && revision !== undefined && (saveFailed || revision !== saveRevision)) return;
       status.textContent = dirty
         ? t("notepad-editing", "Editing…")
         : t("canvas-saved", "Saved");
@@ -408,13 +414,15 @@ window.GBNotepad = window.GBNotepad || {};
       var i = loadIndex();
       var note = current();
       if (!note) return;
+      var revision = ++saveRevision;
       i[note] = ta.value;
       if (!saveIndex(i)) { showFailure(); return; }
+      saveFailed = false;
       if (retryBtn) retryBtn.hidden = true;
       persistCaret();
       mark(true);
       clearTimeout(app._t);
-      app._t = setTimeout(function () { mark(false); }, 500);
+      app._t = setTimeout(function () { mark(false, revision); }, 500);
     }
 
     function retry() {
@@ -424,11 +432,13 @@ window.GBNotepad = window.GBNotepad || {};
         focusEditor();
         return;
       }
+      var revision = ++saveRevision;
       var ok = saveIndex(loadIndex());
       if (ok) {
+        saveFailed = false;
         saveCarets(loadCarets());
         try { localStorage.setItem(lastKey(), current()); } catch (e) { logError(e, "notepad-last"); }
-        mark(false);
+        mark(false, revision);
       } else {
         showFailure();
       }

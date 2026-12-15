@@ -100,6 +100,9 @@
     align-content: start;
 }
 .gb-photos .photo-tile {
+    appearance: none;
+    display: block;
+    width: 100%;
     aspect-ratio: 1;
     border-radius: var(--id-radius-sm);
     overflow: hidden;
@@ -107,6 +110,9 @@
     background: var(--id-fill);
     border: 1px solid var(--id-line);
     padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
     transition: border-color var(--id-dur-fast) var(--id-ease);
 }
 .gb-photos .photo-tile:hover { border-color: var(--id-accent); }

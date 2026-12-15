@@ -1285,6 +1285,9 @@ pos-placeholder-search-products = 상품 검색...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = 도시 검색… (예: 상파울루)
+weather-saved-places = 저장된 장소
+weather-save-place = 장소 저장
+weather-place-saved = {city}을(를) 저장했습니다.
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = 작업 추가…

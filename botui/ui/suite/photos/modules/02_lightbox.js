@@ -7,7 +7,7 @@
  * source file is never modified; only a local wallpaper preference is stored. */
 (function (window) {
   if (window.GBPhotosLightbox) return;
-  var state = { path: "", name: "", url: "", fit: "cover", position: "center", temp: false };
+  var state = { path: "", name: "", url: "", fit: "cover", position: "center", temp: false, trigger: null };
 
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
@@ -42,6 +42,7 @@
     if (!lightbox || !img) return;
     state.path = context.path || "";
     state.name = context.name || state.path;
+    state.trigger = context.trigger || document.activeElement;
     state.fit = "cover";
     state.position = "center";
     state.temp = false;
@@ -57,8 +58,9 @@
       img.alt = state.name;
       applyPreview();
       lightbox.style.display = "flex";
-      var pos = el("photosLbPosition");
-      if (pos) pos.focus();
+      lightbox.setAttribute("aria-hidden", "false");
+      var closeBtn = el("photosLbClose");
+      if (closeBtn) closeBtn.focus();
     } catch (err) {
       setStatus(t("photos-load-failed", "This image could not be loaded from Drive."), true);
     }
@@ -67,7 +69,11 @@
   function close() {
     var lightbox = el("photosLightbox");
     var img = el("photosLbImg");
-    if (lightbox) lightbox.style.display = "none";
+    var trigger = state.trigger;
+    if (lightbox) {
+      lightbox.style.display = "none";
+      lightbox.setAttribute("aria-hidden", "true");
+    }
     if (img) {
       img.removeAttribute("src");
       img.style.objectFit = "";
@@ -75,6 +81,8 @@
     }
     state.url = "";
     setStatus("");
+    state.trigger = null;
+    if (trigger && trigger.isConnected !== false && typeof trigger.focus === "function") trigger.focus();
   }
 
   function applyBackground() {

@@ -1307,6 +1307,7 @@ jobs:
           set -euo pipefail
           python3 scripts/smoke_app_surfaces.py --self-test
           python3 scripts/smoke_app_surfaces.py --contracts
+          python3 scripts/check_app_tests.py
 
       # #3462 — a per-app gate: every app the product profiles advertise must
       # answer 200 and contain its known root selector. A throwaway static

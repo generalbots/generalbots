@@ -1285,6 +1285,9 @@ pos-placeholder-search-products = 搜索商品...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = 搜索城市…（例如：圣保罗）
+weather-saved-places = 已保存地点
+weather-save-place = 保存地点
+weather-place-saved = 已将{city}保存到地点。
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = 添加任务…

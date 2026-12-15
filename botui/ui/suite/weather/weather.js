@@ -5,6 +5,7 @@
 
   const CACHE_KEY = "gb-weather-cache";
   const CITY_KEY = "gb-weather-city";
+  const PLACES_KEY = "gb-weather-places";
   const UNITS_KEY = "gb-weather-units";
   const FALLBACK = [
     { city: "São Paulo", temp: 24, desc: "Partly cloudy", emoji: "⛅", humidity: 65, wind: 12 },
@@ -106,6 +107,31 @@
     } catch (e) {
       return "";
     }
+  }
+
+  function readPlaces() {
+    try {
+      const value = JSON.parse(localStorage.getItem(PLACES_KEY) || "[]");
+      return Array.isArray(value) ? value.filter(function (place) { return typeof place === "string" && place.trim(); }) : [];
+    } catch (e) { return []; }
+  }
+
+  function writePlaces(places) {
+    try { localStorage.setItem(PLACES_KEY, JSON.stringify(places.slice(0, 20))); } catch (e) { debugLog("could not store saved places", e); }
+  }
+
+  function renderPlaces() {
+    const select = document.getElementById("weatherSavedPlaces");
+    if (!select) return;
+    const current = select.value;
+    select.innerHTML = '<option value="">' + escapeHtml(t("weather-saved-places", "Saved places")) + "</option>";
+    readPlaces().forEach(function (place) {
+      const option = document.createElement("option");
+      option.value = place;
+      option.textContent = place;
+      select.appendChild(option);
+    });
+    if (readPlaces().indexOf(current) !== -1) select.value = current;
   }
 
   function writeCity(city) {
@@ -241,7 +267,7 @@
   let discoverGeneration = 0;
   let lastData = null;
 
-  function search(city) {
+  function search(city, options) {
     const label = safeStr(city).trim();
     if (!label) return;
     const generation = ++discoverGeneration;
@@ -271,7 +297,7 @@
         GBWeatherRender.clearMatches();
         const stamped = writeCache(data);
         const confirmed = safeStr(data.city) || label;
-        writeCity(confirmed);
+        if (!options || options.persist !== false) writeCity(confirmed);
         syncInput(label, confirmed);
         // Render the stamped record so the header can name the observation
         // time and freshness of the figures on screen (#3548).
@@ -282,12 +308,12 @@
         if (error && error.hits) {
           GBWeatherRender.clearStatus();
           GBWeatherRender.renderMatches(error.hits, function (hit) {
-            search(GBWeatherRender.matchLabel(hit));
+            search(GBWeatherRender.matchLabel(hit), options);
           });
           return;
         }
         debugLog("forecast search failed for " + label, error);
-        searchFailed(label, function () { search(label); });
+        searchFailed(label, function () { search(label, options); });
       });
   }
 
@@ -427,11 +453,27 @@
     input.dataset.gbWeatherBound = "1";
 
     const btn = document.getElementById("weatherGo");
+    const savedPlaces = document.getElementById("weatherSavedPlaces");
+    const savePlace = document.getElementById("weatherSavePlace");
     const doSearch = function () {
       const c = input.value.trim();
       if (c) search(c);
     };
     if (btn) btn.addEventListener("click", doSearch);
+    renderPlaces();
+    if (savedPlaces) savedPlaces.addEventListener("change", function () {
+      if (savedPlaces.value) search(savedPlaces.value, { persist: false });
+      savedPlaces.value = "";
+    });
+    if (savePlace) savePlace.addEventListener("click", function () {
+      const place = input.value.trim();
+      if (!place) return;
+      const places = readPlaces().filter(function (entry) { return !sameCity(entry, place); });
+      places.unshift(place);
+      writePlaces(places);
+      renderPlaces();
+      GBWeatherRender.setStatus(t("weather-place-saved", "Saved {city} to places.", { city: place }), null, false);
+    });
     input.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
 
     const unitSelect = document.getElementById("weatherUnit");

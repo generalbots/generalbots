@@ -1283,6 +1283,9 @@ pos-placeholder-search-products = Pesquisar produtos...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = Pesquisar cidade… (ex.: São Paulo)
+weather-saved-places = Lugares salvos
+weather-save-place = Salvar lugar
+weather-place-saved = {city} foi salvo.
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = Adicionar uma tarefa…

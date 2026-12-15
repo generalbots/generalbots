@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Photos</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/photos/photos.css?v=2" />
+<link rel="stylesheet" href="/suite/photos/photos.css?v=3" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
         <div class="photos-toolbar">
             <h2 data-i18n="photos-title">Photos</h2>
             <button class="photos-refresh" id="photosRefresh" type="button"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> <span data-i18n="photos-refresh">Refresh</span></button>
-            <span class="photos-count" id="photosCount"></span>
+            <span class="photos-count" id="photosCount" role="status" aria-live="polite" aria-atomic="true"></span>
         </div>
         <section class="photos-section photos-wallpapers" id="photosWallpapers" aria-labelledby="photosWallpapersTitle">
             <div class="photos-section-head">
@@ -38,11 +38,11 @@
             <div class="photos-section-head">
                 <h3 id="photosMineTitle" data-i18n="photos-my-title">My Photos</h3>
             </div>
-            <div class="photos-grid" id="photosGrid">
+            <div class="photos-grid" id="photosGrid" role="list" aria-labelledby="photosMineTitle">
                 <div class="photos-empty" data-i18n="photos-loading" role="status" aria-live="polite">Loading your images from Drive…</div>
             </div>
         </section>
-        <div class="photos-lightbox" id="photosLightbox" style="display:none">
+        <div class="photos-lightbox" id="photosLightbox" role="dialog" aria-modal="true" aria-hidden="true" data-i18n-aria-label="photos-lb-preview" style="display:none">
             <button class="photos-lb-close" id="photosLbClose" type="button" data-i18n-aria-label="action-close" data-i18n-title="action-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
             <div class="photos-lb-desktop" id="photosLbDesktop" aria-label="Desktop preview" data-i18n-aria-label="photos-lb-preview">
                 <img id="photosLbImg" alt="" />

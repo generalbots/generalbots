@@ -180,8 +180,17 @@
     if (!st || !st.path) return;
     var base = st.path.replace(/\.[^.]+$/, "");
     var suggested = base + "-edited.png";
-    var input = (window.GBModal || { prompt: prompt }).prompt("Save copy as (Drive path):", suggested);
-    if (input && input.trim()) saveAsState(st, input.trim());
+    var title = "Save copy as (Drive path):";
+    if (window.GBModal && typeof window.GBModal.prompt === "function") {
+      window.GBModal.prompt(title, suggested, function (input) {
+        if (input && String(input).trim()) saveAsState(st, String(input).trim());
+      });
+      return;
+    }
+    if (typeof window.prompt === "function") {
+      var input = window.prompt(title, suggested);
+      if (input && input.trim()) saveAsState(st, input.trim());
+    }
   }
 
   function bindAdjust(st) {
