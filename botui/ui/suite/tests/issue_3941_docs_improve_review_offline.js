@@ -131,6 +131,7 @@ function scenario(options) {
   let selection = { rangeCount: 0 };
   const saveCalls = [];
   const copies = [];
+  const undoCalls = [];
   const listeners = Object.create(null);
   const sandbox = {
     console, document, Event: FakeEvent, CustomEvent: FakeCustomEvent,
@@ -158,6 +159,16 @@ function scenario(options) {
   sandbox.window = sandbox;
   document.defaultView = sandbox;
   document.documentElement.lang = "en";
+  if (opts.undo) {
+    document.createRange = function () { return { setStart() {}, setEnd() {} }; };
+    document.execCommand = function (command, ui, value) {
+      undoCalls.push({ command, text: value });
+      if (command !== "insertText") return false;
+      const text = String(active.textContent || "");
+      active.textContent = text.slice(0, selected.start) + value + text.slice(selected.end);
+      return true;
+    };
+  }
 
   function selectSecond() {
     const text = String(active.textContent || "");
@@ -182,7 +193,7 @@ function scenario(options) {
   vm.runInContext(readSuite("docs/modules/93b_improve_review.js"), sandbox, { filename: "93b_improve_review.js" });
 
   return {
-    document, sandbox, content, input, saveCalls, copies,
+    document, sandbox, content, input, saveCalls, copies, undoCalls,
     get article() { return active; },
     get review() { return sandbox.GBDocsImproveReview; },
     get entity() { return sandbox.GBEntityChat; },
@@ -322,6 +333,19 @@ async function chatFlow(run, phrase) {
     equal(run.saveCalls.length, 1, "the replay does not save again");
   });
 
+  await test("one native insertText command performs the accepted replacement", async () => {
+    const run = scenario({ undo: true });
+    await chatFlow(run, /Expand/i);
+    run.propose(proposal);
+    run.hint().click();
+    run.panel().querySelector('[data-action="replace"]').click();
+    equal(run.undoCalls.length, 1, "apply issues one undoable command");
+    equal(run.undoCalls[0].command, "insertText", "the command is a text insertion");
+    equal(run.undoCalls[0].text, proposal, "the command carries the proposal");
+    equal(run.article.textContent, "Receita de batatas.Colha " + proposal + " maduras.", "the native path replaces only the range");
+    equal(run.saveCalls.length, 1, "the native path saves once");
+  });
+
   await test("Insert below adds a paragraph and keeps the original", async () => {
     const run = scenario();
     await chatFlow(run, /Expand/i);
@@ -333,6 +357,18 @@ async function chatFlow(run, phrase) {
     equal(paragraphs[2].textContent, proposal, "the proposal is inserted below");
     check(run.article.textContent.includes("Colha batatas maduras."), "the selected text is kept");
     equal(run.saveCalls.length, 1, "insert saves once");
+  });
+
+  await test("Discard closes the sheet without changing the document", async () => {
+    const run = scenario();
+    await chatFlow(run, /Expand/i);
+    run.propose(proposal);
+    run.hint().click();
+    run.panel().querySelector('.docs-improve-review-actions [data-action="discard"]').click();
+    equal(run.panel(), null, "the sheet is dismissed");
+    equal(run.hint(), null, "the hint is dismissed");
+    equal(run.saveCalls.length, 0, "discard never saves");
+    check(run.article.textContent.includes("Colha batatas maduras."), "discard never mutates");
   });
 
   await test("Copy keeps the proposal out of the document", async () => {
