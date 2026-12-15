@@ -615,9 +615,19 @@ function gbSheetAiWriteLocal(ctx, change, text) {
     var node = grid.bodyInner ? grid.bodyInner.querySelector('[data-row="' + change.row + '"][data-col="' + change.col + '"]') : null;
     if (node) node.textContent = value;
 }
-function gbSheetAiWriteOk(result) {
-    if (result === undefined || result === null) return true;
-    return result.ok === true || result.success === true || result.queued === true;
+/* #3844 — only an acknowledged write may claim that the proposal was applied.
+ * The shared editor commit (#3851, `commitCellEdit` in js/constants/06_boot.js)
+ * defines the contract: queued (offline), stale and unrecognised replies never
+ * count as a save. A queued write still owns its local value (the retry queue
+ * replays it) but the proposal must stay pending instead of announcing an edit
+ * the workbook never stored. */
+function gbSheetAiWriteState(result) {
+    if (!result || typeof result !== "object") return "rejected";
+    if (result.queued === true) return "queued";
+    if (result.stale === true) return "stale";
+    if (result.ok === false || result.success === false) return "rejected";
+    if (result.ok === true || result.success === true) return "committed";
+    return "rejected";
 }
 function gbSheetAiRepaint(ctx) {
     var inst = (ctx && ctx.inst) || null;
@@ -651,13 +661,28 @@ function gbSheetAiCommit(ctx, changes, options) {
     }
     return Promise.all(requests).then(function (results) {
         if (bulk && typeof undo.resume === "function") undo.resume();
-        var failed = results.filter(function (result) { return !gbSheetAiWriteOk(result); });
-        if (failed.length) {
+        var failed = [];
+        var queued = [];
+        results.forEach(function (result, index) {
+            var state = gbSheetAiWriteState(result);
+            if (state === "committed") return;
+            // An undo that merely queued did not revert the workbook yet, so it
+            // stays a failure like any other unacknowledged write.
+            if (state === "queued" && !(options && options.before)) {
+                queued.push({ result: result, change: changes[index], state: state });
+                return;
+            }
+            failed.push({ result: result, change: changes[index], state: state });
+        });
+        if (failed.length || queued.length) {
             if (bulk && typeof undo.cancelBulk === "function") undo.cancelBulk();
-            changes.forEach(function (change) { gbSheetAiWriteLocal(ctx, change, change.before); });
+            failed.forEach(function (item) { gbSheetAiWriteLocal(ctx, item.change, item.change.before); });
             gbSheetAiRepaint(ctx);
-            var first = failed[0];
-            throw new Error((first && (first.error || first.code)) || "write failed");
+            var first = failed[0] || queued[0];
+            var error = new Error((first.result && (first.result.error || first.result.code)) || "write failed");
+            error.state = first.state;
+            error.ref = first.change.ref;
+            throw error;
         }
         if (bulk) undo.recordBulk();
         if (undo && typeof undo.updateButtons === "function") undo.updateButtons();
@@ -817,8 +842,22 @@ function gbSheetAiApply(proposal) {
         gbSheetAiSetStatus(proposal, _t("sheet-ai-applied", "Change applied."), "applied");
     }, function (error) {
         proposal.applying = false;
+        // The workbook refused because it changed first: the preview is no
+        // longer the truth, so offer a refresh instead of a blind retry.
+        if (error && error.state === "stale") {
+            gbSheetAiStale(proposal);
+            return;
+        }
+        proposal.state = "pending";
         if (apply) { apply.disabled = false; apply.removeAttribute("disabled"); }
         if (discard) discard.disabled = false;
+        if (error && error.state === "queued") {
+            var queuedRef = error.ref || (proposal.changes[0] && proposal.changes[0].ref) || "";
+            gbSheetAiSetStatus(proposal, _t("sheet-cell-update-queued",
+                "{cell} was not saved yet — the change is queued for the next connection.",
+                { cell: queuedRef }), "queued");
+            return;
+        }
         gbSheetAiSetStatus(proposal, _t("sheet-ai-apply-failed", "The change was not saved. Try again.") + (error && error.message ? " (" + error.message + ")" : ""), "error");
     });
 }

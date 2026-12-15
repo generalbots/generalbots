@@ -16,7 +16,12 @@
  *   6. a range proposal previews/applies every cell;
  *   7. a source edit before approval requires a refresh, then applies;
  *   8. a failed save keeps the original value and offers Apply again;
- *   9. a second Apply after success does not write twice.
+ *   9. a second Apply after success does not write twice;
+ *  10. a queued (offline) save is not reported as applied and keeps the
+ *      proposal pending (the retry queue owns the local value);
+ *  11. an unrecognised reply is not an acknowledgement either: the value is
+ *      restored and the proposal stays pending;
+ *  12. a server-side stale refusal keeps the proposal and asks for a refresh.
  *
  * No server, browser, database or cargo.
  * Run: node botui/ui/suite/tests/issue_3844_sheet_ai_result_apply_offline.js
@@ -137,6 +142,9 @@ function makeEnvironment(options) {
       updateCell(ref, value) {
         writes.push({ ref, value });
         if (options.failWrite) return Promise.resolve({ ok: false, error: "offline" });
+        if (options.queuedWrite) return Promise.resolve({ ok: false, queued: true });
+        if (options.staleWrite) return Promise.resolve({ ok: false, stale: true, code: "sheet_write_stale" });
+        if (options.unacknowledged) return Promise.resolve(null);
         return Promise.resolve({ success: true, ref, value });
       },
     },
@@ -314,10 +322,58 @@ async function main() {
     env.deliver({ response: "Review", action: "sheet.cell.set", data: { cell: "A1", value: 42 } });
     button(env, "apply").click();
     await settle(25);
+    check(env.writes.length === 1 && env.writes[0].ref === "A1", "a failed save writes the cell once",
+      JSON.stringify(env.writes));
     check(env.grid.cells.get("0,0").value === "1", "a failed save restores the original value");
     check(button(env, "apply").disabled === false, "a failed save offers Apply again");
     check(status(env) && status(env).textContent.indexOf("not saved") !== -1,
       "a failed save is reported honestly", status(env) && status(env).textContent);
+  }
+
+  /* 9. Queued (offline) save: not applied, proposal kept, one write sent. */
+  {
+    const env = makeEnvironment({ queuedWrite: true });
+    env.deliver({ response: "Review", action: "sheet.cell.set", data: { cell: "A1", value: 42 } });
+    button(env, "apply").click();
+    await settle(25);
+    check(env.writes.length === 1 && env.writes[0].ref === "A1", "a queued save still sends one write",
+      JSON.stringify(env.writes));
+    check(env.grid.cells.get("0,0").value === "42", "a queued save keeps the edit for the retry queue");
+    check(env.undoEntries.length === 0, "a queued save records no undo entry");
+    check(status(env) && status(env).textContent.indexOf("not saved") !== -1,
+      "a queued save is not reported as applied", status(env) && status(env).textContent);
+    check(!!proposal(env) && button(env, "apply").disabled === false,
+      "a queued save keeps the proposal pending");
+    check(button(env, "undo").disabled === true, "a queued save leaves Undo disabled");
+    check(env.reloads.length === 0, "a queued save does not reload the workbook");
+  }
+
+  /* 10. Unrecognised reply is not an acknowledgement. */
+  {
+    const env = makeEnvironment({ unacknowledged: true });
+    env.deliver({ response: "Review", action: "sheet.cell.set", data: { cell: "A1", value: 42 } });
+    button(env, "apply").click();
+    await settle(25);
+    check(env.grid.cells.get("0,0").value === "1", "an unacknowledged save restores the original value");
+    check(status(env) && status(env).textContent.indexOf("not saved") !== -1,
+      "an unacknowledged save is not reported as applied", status(env) && status(env).textContent);
+    check(!!proposal(env) && button(env, "apply").disabled === false,
+      "an unacknowledged save keeps the proposal pending");
+    check(env.reloads.length === 0, "an unacknowledged save does not reload the workbook");
+  }
+
+  /* 11. The workbook refuses a stale write: ask for a refresh, never retry blind. */
+  {
+    const env = makeEnvironment({ staleWrite: true });
+    env.deliver({ response: "Review", action: "sheet.cell.set", data: { cell: "A1", value: 42 } });
+    button(env, "apply").click();
+    await settle(25);
+    check(env.grid.cells.get("0,0").value === "1", "a stale save restores the original value");
+    check(status(env) && status(env).textContent.indexOf("Refresh") !== -1,
+      "a stale save asks for a refresh", status(env) && status(env).textContent);
+    check(!!proposal(env) && button(env, "apply").disabled === true && !!button(env, "refresh"),
+      "a stale save disables Apply and keeps the proposal");
+    check(env.writes.length === 1, "a stale save writes the cell once", JSON.stringify(env.writes));
   }
 
   console.log("");
