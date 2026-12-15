@@ -43,9 +43,11 @@ timeclock-day-closed = Giornata completata
 timeclock-timeline-title = Cronologia della giornata
 timeclock-timeline-empty = Nessuna timbratura oggi.
 timeclock-select-employee = Seleziona un dipendente per vedere la prossima timbratura.
+timeclock-overtime-close-pending = Una richiesta di straordinario è ancora in invio. La chiusura ha solo nascosto il modulo.
+timeclock-overtime-sent-for = Richiesta di straordinario inviata per {employee} del {date}.
+timeclock-overtime-refused-for = La richiesta di straordinario per {employee} del {date} è stata rifiutata.
+timeclock-overtime-unconfirmed-for = Impossibile confermare la consegna per {employee} del {date}. Controlla Straordinari.
 
-timeclock-overtime-sending = Invio della richiesta di straordinari. La chiusura della finestra non interrompe l’invio.
-timeclock-overtime-unconfirmed = Impossibile confermare l’invio. Controlla gli straordinari prima di inviare di nuovo.
-timeclock-overtime-sent-context = Richiesta di straordinari inviata per { $employee } in data { $date }.
-timeclock-overtime-refused-context = La richiesta di straordinari per { $employee } in data { $date } è stata rifiutata.
-timeclock-overtime-unconfirmed-context = Impossibile confermare l’invio per { $employee } in data { $date }. Controlla gli straordinari prima di inviare di nuovo.
+# #4038 — a repeated submit reuses the pending overtime request
+timeclock-overtime-sending = Invio della richiesta di straordinario. Chiudendo questa finestra, l'invio resta in sospeso.
+timeclock-overtime-unconfirmed = Non è stato possibile confermare la consegna. Controlla Straordinari prima di inviare di nuovo.
