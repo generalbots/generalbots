@@ -222,6 +222,7 @@ handoff-claimed = 대화를 가져왔습니다
 handoff-claim-failed = 가져오기 실패: {error}
 handoff-no-conversation = 선택된 대화가 없습니다
 handoff-select-agent = 상담원 선택…
+handoff-transferred-context = { $conversation } 대화를 { $agent }에게 전달했습니다.
 handoff-transferred = 대화가 배정되었습니다
 handoff-transfer-failed = 전환 실패: {error}
 handoff-conversation = 대화

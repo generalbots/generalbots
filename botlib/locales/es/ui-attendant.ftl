@@ -222,6 +222,7 @@ handoff-claimed = Conversación tomada
 handoff-claim-failed = No se pudo tomar: {error}
 handoff-no-conversation = Ninguna conversación seleccionada
 handoff-select-agent = Seleccionar agente…
+handoff-transferred-context = { $conversation } se transfirió a { $agent }.
 handoff-transferred = Conversación asignada
 handoff-transfer-failed = Transferencia fallida: {error}
 handoff-conversation = Conversación

@@ -222,6 +222,7 @@ handoff-claimed = 已领取对话
 handoff-claim-failed = 领取失败：{error}
 handoff-no-conversation = 未选择对话
 handoff-select-agent = 选择坐席…
+handoff-transferred-context = 已将 { $conversation } 转交给 { $agent }。
 handoff-transferred = 对话已分配
 handoff-transfer-failed = 转接失败：{error}
 handoff-conversation = 对话

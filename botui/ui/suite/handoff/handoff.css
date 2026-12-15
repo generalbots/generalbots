@@ -181,3 +181,6 @@
 .handoff-chat-suggest{font-size:var(--text-2xs)}
 .handoff-modal-footer .btn-primary:disabled{opacity:var(--id-disabled-opacity);cursor:progress}
 @media(max-width:640px){.handoff-chat-host{margin:0 12px 12px}.handoff-conversation-context{gap:4px 10px}.handoff-item{flex-direction:column}.handoff-item-actions{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center}}
+
+#handoffTransferModal .btn-primary,#handoffTransferModal .btn-secondary{min-block-size:44px}
+#handoffTransferModal textarea{max-inline-size:100%;box-sizing:border-box}

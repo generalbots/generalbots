@@ -222,6 +222,7 @@ handoff-claimed = 会話を引き受けました
 handoff-claim-failed = 引き受けに失敗しました: {error}
 handoff-no-conversation = 会話が選択されていません
 handoff-select-agent = エージェントを選択…
+handoff-transferred-context = { $conversation } を { $agent } に転送しました。
 handoff-transferred = 会話を割り当てました
 handoff-transfer-failed = 転送に失敗しました: {error}
 handoff-conversation = 会話

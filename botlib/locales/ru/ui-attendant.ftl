@@ -222,6 +222,7 @@ handoff-claimed = Разговор взят
 handoff-claim-failed = Не удалось взять: {error}
 handoff-no-conversation = Разговор не выбран
 handoff-select-agent = Выберите агента…
+handoff-transferred-context = Диалог «{ $conversation }» передан сотруднику { $agent }.
 handoff-transferred = Разговор назначен
 handoff-transfer-failed = Передача не удалась: {error}
 handoff-conversation = Разговор
