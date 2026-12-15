@@ -22,6 +22,7 @@ Verified from the app's own toolbar and module layout (`botui/ui/suite/slides/`)
 | Add Shape | Includes rectangle, circle and triangle insert tools |
 | Add Table / Add Chart | Tabular and data visualisation content |
 | Rotation | Rotate elements by degrees, with a reset |
+| Format toolbar | Bold and Italic toggle the selected text element — or the element that owns a collapsed caret while its text is being edited. `aria-pressed` is read from the element on every selection change and after Undo/Redo, and one activation sends one `font_weight`/`font_style` update and records one undo entry, so a second click restores normal instead of leaving a conflicting write (`botui/ui/suite/slides/modules/08_toolbar.js`). The server merges the value into the element's style and renders it back into the slide markup (`botserver/crates/botslides/src/handlers/slides/element_ops.rs`, `botserver/crates/botslides/src/ui_fragments/sidebars.rs`) |
 | Theme / Background / Transition / Animation | Presentation styling |
 | Notes | Speaker notes per slide. An AI reply that proposes notes shows them for review with the current notes; nothing is written until **Apply**, and **Undo** restores the previous text. If the deck or slide changed after the proposal arrived, **Apply** is refused and asks for a fresh reply instead of writing to the moved slide |
 | Duplicate / Delete | Buttons on each thumbnail in the slide rail |
