@@ -229,6 +229,26 @@
     runAction(button);
   }
 
+  function bind(host) {
+    if (!host || typeof host.addEventListener !== "function") return false;
+    if (host.__ssAdvancedActionsBound) return false;
+    host.addEventListener("click", onClick);
+    host.__ssAdvancedActionsBound = true;
+    return true;
+  }
+
+  function release(host) {
+    if (!host || typeof host.removeEventListener !== "function") return false;
+    if (!host.__ssAdvancedActionsBound) return false;
+    host.removeEventListener("click", onClick);
+    host.__ssAdvancedActionsBound = false;
+    return true;
+  }
+
+  // #3803 — the inspector loader writes fragments into #sheet-panel-drawer-body
+  // instead of #sheet-content. Every host that receives the advanced panel goes
+  // through mount(), so the same delegated dispatcher is installed once per host
+  // and removed when the host is cleared (close, newer pick, workbook switch).
   function mount(host, html) {
     if (!host) return null;
     host.innerHTML = html;
@@ -236,10 +256,9 @@
     var panel = host.querySelector ? host.querySelector(".ss-advanced-actions") : null;
     if (panel) {
       panel.removeAttribute("aria-busy");
-      if (!host.__ssAdvancedActionsBound) {
-        host.addEventListener("click", onClick);
-        host.__ssAdvancedActionsBound = true;
-      }
+      bind(host);
+    } else {
+      release(host);
     }
     if (window.htmx && typeof window.htmx.process === "function") window.htmx.process(host);
     return panel;
@@ -248,6 +267,8 @@
   window.SheetAdvancedPanel = {
     mount: mount,
     host: panelHost,
+    bind: bind,
+    release: release,
     run: runAction,
     endpoints: ENDPOINTS,
   };

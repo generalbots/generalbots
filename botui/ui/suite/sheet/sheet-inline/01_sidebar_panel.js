@@ -142,9 +142,34 @@
     return html;
   }
 
+  // #3803 — the drawer is not #sheet-content, so it never went through
+  // SheetAdvancedPanel.mount. Fragments are mounted through that helper when it
+  // is loaded: it installs the one delegated card dispatcher on the drawer body
+  // and releases it again whenever the body is replaced or closed.
+  function advancedPanel() {
+    var panel = window.SheetAdvancedPanel;
+    return panel && typeof panel.mount === "function" ? panel : null;
+  }
+
+  function mountFragment(body, html) {
+    var panel = advancedPanel();
+    if (panel) {
+      panel.mount(body, html);
+      return true;
+    }
+    body.innerHTML = html;
+    return false;
+  }
+
+  function releaseFragment(body) {
+    var panel = advancedPanel();
+    if (panel && typeof panel.release === "function") panel.release(body);
+  }
+
   function renderState(root, html, busy) {
     var body = bodyOf(root);
     if (!body) return;
+    releaseFragment(body);
     body.innerHTML = html;
     if (busy) body.setAttribute("aria-busy", "true");
     else clearBusy(body);
@@ -266,10 +291,10 @@
         if (!isCurrent(ctx, root, state, version, book)) return;
         var body = bodyOf(root);
         if (!body) return;
-        body.innerHTML = html;
+        var mounted = mountFragment(body, html);
         clearBusy(body);
         state.controller = null;
-        if (window.htmx && typeof window.htmx.process === "function") window.htmx.process(root);
+        if (!mounted && window.htmx && typeof window.htmx.process === "function") window.htmx.process(root);
         focusFirst(root);
       })
       .catch(function (error) {
