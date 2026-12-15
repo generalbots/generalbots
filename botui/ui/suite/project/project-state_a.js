@@ -37,6 +37,9 @@ function setProjectActionsEnabled(enabled) {
     if (exportBtn) exportBtn.disabled = !enabled;
     const commentsBtn = document.getElementById('projectCommentsBtn');
     if (commentsBtn) commentsBtn.disabled = !enabled;
+    // #3749 — the phone More menu offers the same Export action.
+    const menuExportBtn = document.getElementById('project-export-menu-btn');
+    if (menuExportBtn) menuExportBtn.disabled = !enabled;
 }
 
 function taskLoadErrorMarkup(projectId, messageKey, fallback) {
@@ -121,6 +124,12 @@ function switchView(view) {
     document.querySelectorAll('.view-container').forEach(container => {
         container.classList.toggle('active', container.id === `${view}-view`);
     });
+
+    // #3749 — the phone view picker mirrors every switch, including the
+    // default list view applied at boot.
+    if (window.ProjectMobile && typeof window.ProjectMobile.syncView === 'function') {
+        window.ProjectMobile.syncView(view);
+    }
 }
 
 function zoomGantt(level) {
@@ -158,6 +167,10 @@ function toggleDetailsPanel() {
     const panel = document.getElementById('details-panel');
     if (!panel) return;
     panel.classList.toggle('collapsed');
+    // #3749 — keep the phone sheet's aria-expanded and scrim in sync.
+    if (window.ProjectMobile && typeof window.ProjectMobile.syncDetails === 'function') {
+        window.ProjectMobile.syncDetails();
+    }
 }
 
 async function loadProjectData(projectId) {
@@ -586,4 +599,8 @@ function showTaskDetail(taskId) {
     `;
     const detailsPanel = document.getElementById('details-panel');
     if (detailsPanel) detailsPanel.classList.remove('collapsed');
+    // #3749 — selecting a task opens the phone sheet and its scrim.
+    if (window.ProjectMobile && typeof window.ProjectMobile.syncDetails === 'function') {
+        window.ProjectMobile.syncDetails();
+    }
 }

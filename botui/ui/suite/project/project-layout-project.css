@@ -14,6 +14,26 @@
     background: var(--id-paper);
     color: var(--text-primary);
     overflow: hidden;
+    /* #3749 — anchor for the phone drawer/scrim; desktop layout is unchanged. */
+    position: relative;
+}
+
+/* #3749 — phone-only affordances stay out of the desktop layout. */
+.project-mobile-bar,
+.project-view-picker,
+.project-more-wrap,
+.project-drawer-backdrop {
+    display: none;
+}
+
+.sidebar-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.project-sidebar-close {
+    display: none;
 }
 
 .project-sidebar {
