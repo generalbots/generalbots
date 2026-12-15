@@ -126,6 +126,137 @@ function accept(count, url, body) {
   });
 }
 
+// #3769 — the recovery prompt is a banner owned by the shipped offline store.
+function bannerOf(document) {
+  return document.getElementById("gb-offline-banner");
+}
+
+function bannerVisible(document) {
+  const banner = bannerOf(document);
+  return !!banner && banner.style.display !== "none";
+}
+
+function bannerText(document) {
+  const banner = bannerOf(document);
+  return banner ? banner.textContent : "";
+}
+
+function bannerButtons(document) {
+  return document.querySelectorAll("#gb-offline-banner button");
+}
+
+function seedDraft(local, docId, body, meta) {
+  const seed = boot({ local, session: new MemoryStorage(), oldTitle: OLD_TITLE, online: false, fetchImpl: refuse });
+  return seed.sandbox.GBOfflineDraft.save("docs:" + docId, body, meta);
+}
+
+// The prompt must come from the initial mount/deep link, not only an htmx
+// swap, and a second pass for the same record must not repeat it.
+async function plainLoadOffersRestoreOnce() {
+  const local = new MemoryStorage();
+  const session = new MemoryStorage();
+  check(seedDraft(local, DOC_ID, NEW_BODY, { title: NEW_TITLE, baseTitle: OLD_TITLE }) === true,
+    "a failed save left the stored draft to recover");
+
+  const app = boot({ local, session, oldTitle: OLD_TITLE, online: true, fetchImpl: accept });
+  app.sandbox.checkDocDraftOnLoad();
+  // The htmx:afterSwap pass that follows the same mount.
+  app.sandbox.checkDocDraftOnLoad();
+
+  check(bannerVisible(app.document), "the plain load shows the recovery prompt");
+  check(bannerButtons(app.document).length === 1, "the plain load offers exactly one Restore");
+  check(bannerText(app.document).indexOf(NEW_BODY) === -1, "the prompt does not leak the draft body");
+  check(bannerText(app.document).indexOf(NEW_TITLE) === -1, "the prompt does not leak the pending rename");
+
+  const restoreButton = bannerButtons(app.document)[0];
+  // A duplicate Restore must not schedule the recovered body twice.
+  restoreButton.click();
+  restoreButton.click();
+  await app.sandbox.flushDocSave(DOC_ID);
+
+  check(app.article.innerHTML === NEW_BODY, "the plain-load restore applies the drafted body");
+  check(app.title.value === NEW_TITLE, "the plain-load restore applies the drafted rename");
+  check(app.fetches.length === 1, "a duplicate Restore only saves once (got " + app.fetches.length + ")");
+  check(app.fetches[0].url === "/api/docs/save", "the restore keeps the title-aware save endpoint");
+  check(app.fetches[0].body.id === DOC_ID, "the restore saves the document it belongs to");
+  check(local.getItem("gb-offline-draft:docs:" + DOC_ID) === null, "a successful restore clears the draft");
+  check(!bannerVisible(app.document), "the sticky banner disappears after a successful restore");
+
+  app.sandbox.checkDocDraftOnLoad();
+  check(!bannerVisible(app.document), "a settled restore does not prompt again");
+  console.log("  plain load -> prompt once, body+rename restored, banner hidden");
+}
+
+// A draft that cannot be restored is still explained, but never renders its
+// content and never offers an action that could apply it.
+async function unavailableDraftsStayExplained() {
+  const local = new MemoryStorage();
+  const session = new MemoryStorage();
+  check(seedDraft(local, DOC_ID, NEW_BODY, { title: NEW_TITLE }) === true,
+    "a scoped draft exists for the other identity probe");
+  const other = boot({
+    local, session, user: { id: "u2", org_id: "o1" },
+    oldTitle: OLD_TITLE, online: true, fetchImpl: accept
+  });
+  other.sandbox.checkDocDraftOnLoad();
+  check(!bannerVisible(other.document), "another identity is not acknowledged");
+  check(bannerButtons(other.document).length === 0, "another identity gets no Restore");
+  check(other.sandbox.GBOfflineDraft.load("docs:" + DOC_ID) === null,
+    "another identity cannot read the drafted content");
+  other.sandbox.restoreDocDraft();
+  await other.sandbox.flushDocSave(DOC_ID);
+  check(other.fetches.length === 0, "another identity restores nothing");
+
+  const legacyLocal = new MemoryStorage();
+  legacyLocal.setItem("gb-offline-draft:docs:legacy-explain",
+    JSON.stringify({ v: 2, t: Date.now(), c: "<p>Legacy secret</p>" }));
+  const legacy = boot({
+    local: legacyLocal, session: new MemoryStorage(), docId: "legacy-explain",
+    oldTitle: "Legacy title", online: true, fetchImpl: accept
+  });
+  legacy.sandbox.checkDocDraftOnLoad();
+  check(bannerVisible(legacy.document), "a legacy draft is explained");
+  check(bannerText(legacy.document).indexOf("older version") !== -1,
+    "the legacy explanation names the reason (got: " + bannerText(legacy.document) + ")");
+  check(bannerText(legacy.document).indexOf("Legacy secret") === -1,
+    "the legacy explanation never renders the draft body");
+  check(bannerButtons(legacy.document).length === 0, "a legacy draft offers no Restore");
+
+  const expiredLocal = new MemoryStorage();
+  expiredLocal.setItem("gb-offline-draft:docs:expired-explain", JSON.stringify({
+    v: 2, t: Date.now() - (8 * 24 * 60 * 60 * 1000), c: "<p>Expired secret</p>", s: "o1|u1"
+  }));
+  const expired = boot({
+    local: expiredLocal, session: new MemoryStorage(), docId: "expired-explain",
+    oldTitle: "Expired title", online: true, fetchImpl: accept
+  });
+  expired.sandbox.checkDocDraftOnLoad();
+  check(bannerVisible(expired.document), "an expired draft is explained");
+  check(bannerText(expired.document).indexOf("expired") !== -1,
+    "the expired explanation names the reason (got: " + bannerText(expired.document) + ")");
+  check(bannerText(expired.document).indexOf("Expired secret") === -1,
+    "the expired explanation never renders the draft body");
+  check(expiredLocal.getItem("gb-offline-draft:docs:expired-explain") === null,
+    "the expired draft is removed");
+  check(bannerButtons(expired.document).length === 0, "an expired draft offers no Restore");
+  console.log("  other identity / legacy / expired -> explained without content");
+}
+
+// Guard the wiring: the plain load and the Drive deep link must run the same
+// check as the htmx swap, otherwise the prompt only ever appears after a swap.
+function loadPathsRunTheCheck() {
+  const bootSource = fs.readFileSync(path.join(SUITE, "docs/modules/00_boot.js"), "utf8");
+  check(/checkDocDraftOnLoad\(\)/.test(bootSource),
+    "the plain load/deep-link path runs the draft check");
+  const initSource = fs.readFileSync(path.join(SUITE, "docs/modules/99_init.js"), "utf8");
+  check(/checkDocDraftOnLoad\(\)/.test(initSource),
+    "the Drive deep-link path runs the draft check");
+  const swapSource = fs.readFileSync(path.join(SUITE, "docs/docs-export-helpers.js"), "utf8");
+  check(/afterSwap[\s\S]*checkDocDraftOnLoad/.test(swapSource),
+    "the htmx swap still runs the draft check");
+  console.log("  wiring -> plain load, deep link and swap all check the draft");
+}
+
 async function renameOfflineThenRestore() {
   const local = new MemoryStorage();
   const session = new MemoryStorage();
@@ -269,6 +400,9 @@ async function identityScopeStillProtectsTheTitle() {
   await titlesStayWithTheirDocuments();
   await newerServerTitleWins();
   await identityScopeStillProtectsTheTitle();
+  await plainLoadOffersRestoreOnce();
+  await unavailableDraftsStayExplained();
+  loadPathsRunTheCheck();
   console.log("issue #3769 docs offline draft title: " + passed + " checks passed, 0 failed");
 })().catch((error) => {
   console.error(error);

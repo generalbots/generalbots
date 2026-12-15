@@ -144,6 +144,9 @@ function loadDriveFileIntoEditor(linkParams) {
         }
         if (article.dataset) article.dataset.docId = doc.id || file;
         if (typeof docsAfterContentLoad === 'function') docsAfterContentLoad(article);
+        // #3769 — a deep link opens the document without an htmx swap into
+        // #docs-content, so offer its stored draft from this load path too.
+        if (typeof checkDocDraftOnLoad === 'function') checkDocDraftOnLoad();
         if (window.updatePageCount) window.updatePageCount();
       }
       var scope2 = document.querySelector('[id^="window-body-docs"]') || document;

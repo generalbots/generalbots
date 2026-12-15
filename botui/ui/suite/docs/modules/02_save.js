@@ -67,6 +67,37 @@ function docsWriteRequest(url, options) {
   return session && session.fetch ? session.fetch(url, options) : fetch(url, options);
 }
 function docDraftKey(id) { return "docs:" + (id || "unknown"); }
+// #3769 — a recovery prompt belongs to exactly one stored draft. The initial
+// mount, a deep link and the htmx swap that follows them may all report the
+// same document, so the check is idempotent per draft record and a prompt the
+// user already acted on never comes back for that record.
+var docsDraftPrompts = window.docsDraftPrompts || (window.docsDraftPrompts = new Map());
+var docsDraftRestoring = window.docsDraftRestoring || (window.docsDraftRestoring = new Map());
+var docsDraftBannerOwned = false;
+var docsDraftBannerDoc = "";
+
+function docsDraftRecordSignature(docId, state, draft) {
+  var stamp = draft && draft.t !== undefined ? String(draft.t) : "";
+  return String(docId) + "|" + String(state) + "|" + stamp;
+}
+
+// Only hide the banner when this module raised it: the offline store is shared
+// with other apps and their message must not be dismissed by a Docs save.
+function docsHideDraftBanner() {
+  if (!docsDraftBannerOwned || !window.GBOfflineDraft) return;
+  docsDraftBannerOwned = false;
+  docsDraftBannerDoc = "";
+  if (typeof window.GBOfflineDraft.hideBanner === "function") {
+    window.GBOfflineDraft.hideBanner();
+  }
+}
+
+function docsShowDraftBanner(text, opts, docId) {
+  if (!window.GBOfflineDraft) return;
+  docsDraftBannerOwned = true;
+  docsDraftBannerDoc = String(docId || "");
+  window.GBOfflineDraft.showBanner(text, opts);
+}
 function resolveDocsSaveId(id) {
   var docId = id;
   if (!docId || docId === "current") {
@@ -237,6 +268,10 @@ function scheduleSave(id, content) {
           return;
         }
         if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
+        // #3769 — the draft is gone, so the sticky recovery prompt must go too;
+        // a later document load for the same id should start from a clean state.
+        docsHideDraftBanner();
+        docsDraftPrompts.delete(docId);
         // #3270 — the response names the file that was written and its
         // fidelity; a degraded save must never look like a green check.
         var degraded = saved.fidelity === "model_only" || saved.fidelity === "not_written";
@@ -311,8 +346,10 @@ function scheduleSave(id, content) {
             conflictStatus || docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
             true
           );
-          window.GBOfflineDraft.showBanner(
-            docsT("docs-offline-draft-saved", "You're offline — changes are saved locally")
+          docsShowDraftBanner(
+            docsT("docs-offline-draft-saved", "You're offline — changes are saved locally"),
+            null,
+            docId
           );
           return;
         }
@@ -414,6 +451,14 @@ function restoreDocDraft() {
   var draft = window.GBOfflineDraft.load(docDraftKey(docId));
   if (!draft) return;
   if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
+  // #3769 — a duplicate Restore (double click, or a second prompt for the same
+  // record) must not schedule the recovered body twice.
+  var signature = docsDraftRecordSignature(docId, "ok", draft);
+  if (docsDraftRestoring.get(docId) === signature) return;
+  docsDraftRestoring.set(docId, signature);
+  // Taking the action settles the prompt: hide it before the save runs so a
+  // failed write does not leave a stale Restore button next to its own notice.
+  docsHideDraftBanner();
   // #3769 — the draft carries the rename and body together. A legacy body-only
   // draft has no title, so it restores the body without inventing a rename.
   var restoreTitle = typeof draft.title === "string";
@@ -451,22 +496,35 @@ function checkDocDraftOnLoad() {
     ? docsEnsureArticleDocId(article)
     : (article.dataset ? article.dataset.docId : "");
   if (!docId || docId === "current") return;
-  var draftState = typeof window.GBOfflineDraft.loadState === "function"
-    ? window.GBOfflineDraft.loadState(docDraftKey(docId)).state
-    : (window.GBOfflineDraft.has(docDraftKey(docId)) ? "ok" : "missing");
+  var loaded = typeof window.GBOfflineDraft.loadState === "function"
+    ? window.GBOfflineDraft.loadState(docDraftKey(docId))
+    : { state: window.GBOfflineDraft.has(docDraftKey(docId)) ? "ok" : "missing" };
+  var draftState = loaded && loaded.state ? loaded.state : "missing";
   // Another identity's draft is never acknowledged. Expired/legacy/corrupt
   // records get a precise explanation instead of a silent disappearance.
   if (draftState === "missing" || draftState === "other-user" ||
-      draftState === "unavailable") return;
-  if (draftState !== "ok") {
-    window.GBOfflineDraft.showBanner(
-      docDraftUnavailableMessage(draftState)
-    );
+      draftState === "unavailable") {
+    docsHideDraftBanner();
     return;
   }
-  window.GBOfflineDraft.showBanner(
+  if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
+  // One prompt per stored record: the initial load and a following swap both
+  // land here, and neither may offer a second Restore for the same draft. A
+  // different document takes the banner over, so returning to this one prompts
+  // again while its draft still exists.
+  var signature = docsDraftRecordSignature(docId, draftState, loaded && loaded.draft);
+  var sameRecord = docsDraftPrompts.get(docId) === signature;
+  if (sameRecord && ((docsDraftBannerOwned && docsDraftBannerDoc === String(docId)) ||
+      docsDraftRestoring.get(docId) === signature)) return;
+  docsDraftPrompts.set(docId, signature);
+  if (draftState !== "ok") {
+    docsShowDraftBanner(docDraftUnavailableMessage(draftState), null, docId);
+    return;
+  }
+  docsShowDraftBanner(
     docsT("offline-draft-previous-session", "You have unsaved changes from a previous session"),
-    { sticky: true, actionLabel: docsT("offline-draft-restore", "Restore"), onAction: restoreDocDraft }
+    { sticky: true, actionLabel: docsT("offline-draft-restore", "Restore"), onAction: restoreDocDraft },
+    docId
   );
 
 }

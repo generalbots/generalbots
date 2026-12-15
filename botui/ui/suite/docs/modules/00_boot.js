@@ -148,6 +148,13 @@
             );
           }
         }
+        // #3769 — this is the plain load/deep-link mount, not an htmx swap into
+        // #docs-content. Offer this document's stored draft here as well; the
+        // check is idempotent per draft record, so a later swap cannot repeat
+        // the prompt. Shared read-only links never offer a restore.
+        if (doc.read_only !== true && typeof checkDocDraftOnLoad === "function") {
+          checkDocDraftOnLoad();
+        }
       });
   }
 
