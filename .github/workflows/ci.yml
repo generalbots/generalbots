@@ -2415,7 +2415,12 @@ jobs:
           # Office document ownership (#2137): the owner-scoping tests live in
           # the crate, so the matrix must run botpaper's unit tests.
           - botpaper
+          # #3726 — Project XML calendar/fidelity tests live in botproject and
+          # were never in the matrix, so a green build did not run them.
+          - botproject
           - botsheet
+          # #3704 — cycle/dependency-graph tests live in botsheet-core.
+          - botsheet-core
           - botdrive
           # #3805 — the scheduled-send claim/send/cancel tests live in botemail;
           # without this entry they compile but never run.
