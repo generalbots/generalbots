@@ -91,7 +91,7 @@
         el._gbWidthObserver.disconnect();
         el._gbWidthObserver = null;
       }
-      if (this.useGlassWindows) {
+      if (this.useGlassWindows && !opts.immediate) {
         el.classList.add("closing");
         setTimeout(() => el.remove(), 200);
       } else {

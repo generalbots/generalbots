@@ -43,6 +43,8 @@ class WindowManager {
 
   open(id, title, htmlContent, opts) {
     opts = opts || {};
+    const accessReason = WM.appAccessReason && WM.appAccessReason(opts.appId || id);
+    if (accessReason && !opts.accessPlaceholder) return;
     if (typeof window.isAppHidden === "function" && window.isAppHidden(id)) {
       if (window.GBToasts && typeof window.GBToasts.show === "function") {
         window.GBToasts.show("Not available", "This application is not part of this edition.", "info");
@@ -86,6 +88,8 @@ class WindowManager {
     const windowData = {
       id,
       title,
+      appId: opts.appId || id,
+      accessPlaceholder: opts.accessPlaceholder === true,
       ownerId: opts.ownerId || null,
       noMaximize: opts.noMaximize === true,
       isMinimized: false,

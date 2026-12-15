@@ -293,6 +293,11 @@
     opts = opts || {};
     this.closeStartMenu();
     const app = resolveLaunchApp(id);
+    const accessReason = WM.appAccessReason && WM.appAccessReason(id);
+    if (accessReason && typeof this._openAccessDenied === "function") {
+      this._openAccessDenied(id, title || (app && app.title) || id, opts, accessReason);
+      return;
+    }
     // A restored launcher or a programmatic call may pass only the id. The
     // registry still names the window, so fill the title from it.
     if (!title && app) {
@@ -313,11 +318,15 @@
     }
     if (existed) return;
     if (!hxGet) return;
+    const record = this.openWindows.find((entry) => entry.id === id);
+    const stillAllowed = () => this.openWindows.includes(record) && !(WM.appAccessReason && WM.appAccessReason(id));
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
     fetch(hxGet + sep + "_=" + Date.now()).then((r) => r.text()).then((html) => {
+      if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${id}`);
       if (body) this._injectBodyContent(id, html);
     }).catch(() => {
+      if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${id}`);
       if (body) this._injectBodyContent(id, `<div style="padding:20px"><h3>${title}</h3><p>${window.gbT ? window.gbT('app-loading', 'Application loading…') : 'Application loading…'}</p></div>`);
     });

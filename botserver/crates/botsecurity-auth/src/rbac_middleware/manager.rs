@@ -38,7 +38,8 @@ impl RbacManager {
                 .with_rule("*".to_string());
         }
 
-        let cache_key = format!("route:{}:{}:{}", path, method, user.user_id);
+        let principal = Self::cache_principal(user);
+        let cache_key = format!("route:{principal}:{method}:{path}");
 
         if self.config.enable_permission_cache {
             let cache = self.permission_cache.read().await;
@@ -144,10 +145,8 @@ impl RbacManager {
         resource_id: &str,
         permission: &str,
     ) -> AccessDecisionResult {
-        let cache_key = format!(
-            "resource:{}:{}:{}:{}",
-            resource_type, resource_id, permission, user.user_id
-        );
+        let principal = Self::cache_principal(user);
+        let cache_key = format!("resource:{principal}:{resource_type}:{resource_id}:{permission}");
 
         if self.config.enable_permission_cache {
             let cache = self.permission_cache.read().await;
@@ -259,6 +258,19 @@ impl RbacManager {
         user_groups.get(&user_id).cloned().unwrap_or_else(Vec::new)
     }
 
+    fn cache_principal(user: &AuthenticatedUser) -> String {
+        // The same user ID can receive different resolved roles in different
+        // organizations or after a role refresh. Never reuse that prior grant.
+        format!(
+            "{}:{:?}:{:?}:{}:{:?}",
+            user.user_id,
+            user.organization_id,
+            user.current_bot_id,
+            user.is_authenticated(),
+            user.roles
+        )
+    }
+
     pub async fn invalidate_user_cache(&self, user_id: Uuid) {
         let suffix = format!(":{user_id}");
         let infix = format!(":{user_id}:");
@@ -291,7 +303,8 @@ impl RbacManager {
     }
 
     pub async fn check_permission_string(&self, user: &AuthenticatedUser, permission_str: &str) -> bool {
-        let cache_key = format!("user_perm:{}:{}", user.user_id, permission_str);
+        let principal = Self::cache_principal(user);
+        let cache_key = format!("user_perm:{principal}:{permission_str}");
 
         if self.config.enable_permission_cache {
             let cache = self.permission_cache.read().await;
