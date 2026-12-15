@@ -125,7 +125,7 @@
     var host = panel();
     host.querySelector("[data-exec-action=resume-confirm]").disabled = true;
     return M.execControls.resume(versions).then(function (result) {
-      if (result) close(false);
+      if (result) close();
       else if (!host.hidden) open();
     });
   }
