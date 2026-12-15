@@ -390,8 +390,8 @@
             settleNotify: function (choice) {
                 if (calendarPromptApi().settleNotify) calendarPromptApi().settleNotify(choice);
             },
-            openQuickCreate: function (day, start, end) {
-                if (calendarPromptApi().openQuickCreate) calendarPromptApi().openQuickCreate(day, start, end);
+            openQuickCreate: function (day, start, end, availability) {
+                if (calendarPromptApi().openQuickCreate) calendarPromptApi().openQuickCreate(day, start, end, availability);
             },
             closeQuickCreate: function () {
                 if (calendarPromptApi().closeQuickCreate) calendarPromptApi().closeQuickCreate();

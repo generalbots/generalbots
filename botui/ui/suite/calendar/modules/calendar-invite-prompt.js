@@ -5,6 +5,9 @@
 // so each file stays inside the suite's size limit.
 (function () {
     var pendingResolve = null;
+    var quickVersion = 0;
+    var quickBusy = false;
+    var selectedAvailability = null;
 
     function t(key, fallback, params) {
         if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
@@ -94,81 +97,151 @@
 
     // ---- quick create -----------------------------------------------------
 
-    function openQuickCreate(day, startMinutes, endMinutes) {
+    function toLocal(date) {
+        var pad = function (n) { return String(n).padStart(2, "0"); };
+        return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+            "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    }
+
+    function quickStatus(message) {
+        var status = document.getElementById("quick-create-status");
+        if (status) status.textContent = message;
+    }
+
+    function setQuickBusy(form, value) {
+        quickBusy = value;
+        var button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = value;
+    }
+
+    function openQuickCreate(day, startMinutes, endMinutes, availability) {
         var popover = document.getElementById("calendar-quick-create");
         var form = document.getElementById("quick-create-form");
         if (!popover || !form) return;
-        form.reset();
         var helpers = time();
-        if (typeof helpers.withMinutes !== "function") return;
-        var start = helpers.withMinutes(day, startMinutes);
-        var end = helpers.withMinutes(day, Math.max(startMinutes + 15, endMinutes));
-        var toLocal = function (date) {
-            var pad = function (n) { return String(n).padStart(2, "0"); };
-            return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
-                "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
-        };
+        if (!availability && typeof helpers.withMinutes !== "function") return;
+        var version = ++quickVersion;
+        selectedAvailability = availability || null;
+        form.reset();
+        var start = availability ? availability.start : helpers.withMinutes(day, startMinutes);
+        var end = availability ? availability.end : helpers.withMinutes(day, Math.max(startMinutes + 15, endMinutes));
         document.getElementById("quick-create-start").value = toLocal(start);
         document.getElementById("quick-create-end").value = toLocal(end);
+        quickStatus("");
         popover.classList.remove("hidden");
         var title = document.getElementById("quick-create-title");
         if (title) title.focus();
         var calendarSelect = form.querySelector('select[name="calendar_id"]');
-        if (calendarSelect && window.CalendarSelect) window.CalendarSelect.populate(calendarSelect);
+        var populate = calendarSelect && window.CalendarSelect && window.CalendarSelect.populate;
+        setQuickBusy(form, Boolean(availability && populate));
+        if (populate) {
+            var current = function () { return version === quickVersion; };
+            Promise.resolve(populate(calendarSelect, current)).catch(function () {
+                if (current() && availability) {
+                    quickStatus(t("calendar-free-slot-check-unavailable", "Could not verify availability. Save again to retry. Your draft is still here."));
+                }
+            }).finally(function () {
+                if (current() && availability) setQuickBusy(form, false);
+            });
+        }
     }
 
     function closeQuickCreate() {
+        quickVersion++;
+        quickBusy = false;
+        selectedAvailability = null;
         var popover = document.getElementById("calendar-quick-create");
         if (popover) popover.classList.add("hidden");
     }
 
-    function saveQuickCreate(event) {
+    function draftDate(value, original) {
+        if (original && toLocal(original) === value) return original;
+        var parsed = new Date(value);
+        return Number.isFinite(parsed.getTime()) && toLocal(parsed) === value ? parsed : null;
+    }
+
+    function draftValues(form) {
+        var calendarSelect = form.querySelector('select[name="calendar_id"]');
+        return {
+            title: document.getElementById("quick-create-title").value.trim(),
+            start: document.getElementById("quick-create-start").value,
+            end: document.getElementById("quick-create-end").value,
+            calendar: (calendarSelect && calendarSelect.value) || null
+        };
+    }
+
+    async function saveQuickCreate(event) {
         event.preventDefault();
         var form = document.getElementById("quick-create-form");
-        if (!form) return;
-        var titleField = document.getElementById("quick-create-title");
-        var title = (titleField ? titleField.value : "").trim();
-        var status = document.getElementById("quick-create-status");
-        if (!title) {
-            if (status) status.textContent = t("calendar-title-required", "Add a title");
+        if (!form || quickBusy) return;
+        var values = draftValues(form);
+        if (!values.title) {
+            quickStatus(t("calendar-title-required", "Add a title"));
             return;
         }
-        var start = document.getElementById("quick-create-start").value;
-        var end = document.getElementById("quick-create-end").value;
-        if (!start || !end || new Date(end) <= new Date(start)) {
-            if (status) status.textContent = t("calendar-time-range-invalid", "The end must be after the start");
+        var availability = selectedAvailability;
+        var start = draftDate(values.start, availability && availability.start);
+        var end = draftDate(values.end, availability && availability.end);
+        if (!start || !end || end <= start) {
+            quickStatus(t("calendar-time-range-invalid", "The end must be after the start"));
             return;
         }
-        var calendarSelect = form.querySelector('select[name="calendar_id"]');
+
+        var version = quickVersion;
         var body = {
-            title: title,
-            start_time: new Date(start).toISOString(),
-            end_time: new Date(end).toISOString(),
+            title: values.title,
+            start_time: start.toISOString(),
+            end_time: end.toISOString(),
             all_day: false,
             attendees: [],
             organizer: "user",
-            calendar_id: (calendarSelect && calendarSelect.value) || null,
+            calendar_id: values.calendar,
             // A quick create has no guests, so nothing may be e-mailed.
             notify: "never"
         };
-        if (status) status.textContent = t("calendar-saving", "Saving…");
-        fetch("/api/calendar/events", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
-        }).then(function (response) {
+        var checking = !!availability;
+        setQuickBusy(form, true);
+        try {
+            if (availability) {
+                quickStatus(t("calendar-free-slot-checking", "Checking availability…"));
+                var free = await window.CalendarFreeSlots.checkDraft(
+                    body.start_time, body.end_time, availability.calendarIds, body.calendar_id
+                );
+                if (version !== quickVersion) return;
+                if (JSON.stringify(values) !== JSON.stringify(draftValues(form))) {
+                    quickStatus(t("calendar-free-slot-draft-changed", "Your draft changed during the check. Save again to check the new details."));
+                    return;
+                }
+                if (!free) {
+                    quickStatus(t("calendar-free-slot-no-longer-free", "This time is no longer free. Change the time and save again. Your draft is still here."));
+                    return;
+                }
+                checking = false;
+            }
+            quickStatus(t("calendar-saving", "Saving…"));
+            var response = await fetch("/api/calendar/events", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
             if (!response.ok) throw new Error("HTTP " + response.status);
-            return response.json();
-        }).then(function (saved) {
-            closeQuickCreate();
-            if (window.CalendarDirect && window.CalendarDirect.announce) {
-                window.CalendarDirect.announce(t("calendar-created-announce", "{title} created", { title: saved.title || title }));
+            var saved = await response.json();
+            if (version === quickVersion) {
+                closeQuickCreate();
+                if (window.CalendarDirect && window.CalendarDirect.announce) {
+                    window.CalendarDirect.announce(t("calendar-created-announce", "{title} created", { title: saved.title || values.title }));
+                }
             }
             window.CalendarModule.loadEvents();
-        }).catch(function (error) {
-            if (status) status.textContent = t("calendar-save-failed", "Failed to save event") + " (" + error.message + ")";
-        });
+        } catch (error) {
+            if (version !== quickVersion) return;
+            quickStatus(checking
+                ? t("calendar-free-slot-check-unavailable", "Could not verify availability. Save again to retry. Your draft is still here.")
+                : t("calendar-save-failed", "Failed to save event") + " (" + error.message + ")");
+        } finally {
+            if (version === quickVersion) setQuickBusy(form, false);
+        }
     }
 
     function install() {

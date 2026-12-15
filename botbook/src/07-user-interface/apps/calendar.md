@@ -56,7 +56,11 @@ for windows where every selected calendar is free:
 | Earliest / Latest | Daily working window, in the caller's clock |
 
 The result lists the free windows; choosing one opens the quick-create popover
-at that start time with the requested duration. The search posts to
+at that start time with the requested duration. Changing the calendars,
+duration or working hours clears the results so you can search again. Calendar
+checks the draft time against the selected calendars and the destination
+calendar before saving. If that time has become busy, change the time in the
+same draft and save again. The search posts to
 `/api/calendar/free-slots`, which reads the caller's calendars and excludes
 cancelled events and those marked free (transparent).
 

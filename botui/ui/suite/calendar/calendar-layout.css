@@ -284,3 +284,15 @@
 .free-slot-busy{margin:8px 0 0;font-size:var(--text-2xs);color:var(--id-muted)}
 @media(max-width:390px){.free-slot-row{grid-template-columns:1fr}}
 
+
+/* #4076 — the dialog stays usable in a narrow floating window as well as on phones. */
+#calendar-free-slot-modal .modal-content{inline-size:min(100%, 36rem);min-inline-size:0;container-type:inline-size}
+.free-slot-row .form-group,.free-slot-row input,.quick-create-times input{min-inline-size:0}
+.free-slot-row input,.quick-create-times input{box-sizing:border-box;inline-size:100%}
+.free-slot-results button{min-block-size:44px;flex-wrap:wrap;overflow-wrap:anywhere}
+#calendar-free-slot-modal button,#calendar-free-slot-modal .free-slot-calendars label,
+#calendar-quick-create button,#calendar-quick-create input,#calendar-quick-create select{min-block-size:44px}
+.free-slot-results button:focus-visible{outline:none;box-shadow:inset var(--id-focus)}
+.free-slot-calendars label,.quick-create-status{overflow-wrap:anywhere}
+.calendar-quick-create{max-inline-size:calc(100% - 2 * var(--id-space-2));box-sizing:border-box}
+@container (max-width:440px){.free-slot-row{grid-template-columns:1fr}}

@@ -48,10 +48,11 @@
     // meaning "server default", never a fake friendly value. The call is
     // repeated on every open so a calendar added from the sidebar is
     // immediately selectable.
-    function populate(select) {
+    function populate(select, shouldApply) {
         if (!select) return Promise.resolve('');
         var chosen = select.value;
         return loadCalendars().then(function (list) {
+            if (shouldApply && !shouldApply()) return select.value;
             select.textContent = '';
             if (!list.length) {
                 var empty = document.createElement('option');
