@@ -25,8 +25,11 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+#[path = "artifact_classification_ooxml.rs"]
 mod ooxml;
+#[path = "artifact_classification_parse.rs"]
 mod parse;
+#[path = "artifact_classification_rules.rs"]
 mod rules;
 
 pub use ooxml::{read_ooxml_classification, stamp_ooxml_classification};

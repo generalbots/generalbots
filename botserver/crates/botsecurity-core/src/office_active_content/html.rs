@@ -166,7 +166,7 @@ fn blocked_feature(table: &PolicyTable, name: &str) -> ContentFeature {
         ContentFeature::RemoteImage
     } else if name == "script" {
         ContentFeature::Script
-    } else if matches!(name.as_str(), "style" | "link" | "meta" | "base") {
+    } else if matches!(name, "style" | "link" | "meta" | "base") {
         ContentFeature::ExternalLink
     } else {
         ContentFeature::EmbeddedObject
