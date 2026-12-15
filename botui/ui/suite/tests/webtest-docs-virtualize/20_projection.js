@@ -240,5 +240,5 @@ test("STATIC #3709: the page counter and stats panel use the virtual model", fun
     "the measurement tick refreshes the model word count");
   var boot = h.readFile("docs/modules/00_boot.js");
   assert(boot.indexOf("virtual.stats") >= 0, "the load path counts words from the model");
-  note("GAP #3709 remaining: comment anchors, outline rebuild from the model and measured font/image heights still need work; copy-all/range, print materialization and word count now read the canonical model.");
+  note("GAP #3709 remaining: the revisioned model feed, comment anchors, outline rebuild from the model and measured font/image heights are covered by tests/issue_3709_docs_virtual.js; a live browser pass is still required. copy-all/range, print materialization and word count read the canonical model.");
 });

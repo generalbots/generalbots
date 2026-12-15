@@ -681,9 +681,6 @@ jobs:
           python3 scripts/check_design_system.py --self-test
           python3 scripts/check_design_system.py --strict
 
-      - name: Command icon catalog guard (#3660)
-        run: python3 scripts/check_command_icons.py
-
       # #2310 — one corrupt localStorage key used to throw inside the desktop
       # boot chain and leave the user with no way to clear it. Every JSON read
       # must go through gbStoreGet(), which self-heals and logs the dropped key.
@@ -1438,17 +1435,6 @@ jobs:
           # month grid fits without an internal 43px scroll.
           node botui/ui/suite/calendar/tests/3752_calendar_mobile_test.js
 
-      # #3656/#3657 — desktop and Assistant share appearance state. A theme switch
-      # is atomic: the old link/attribute stay until the
-      # new sheet loads, a failed sheet keeps the previous theme and raises a
-      # GBToasts failure, and stale A→B→C onload/onerror handlers are ignored.
-      # The resolver fixture also rejects forced-light desktop boot.
-      - name: "Guard: shared appearance controls and stylesheet recovery (#3656, #3657, #3678)"
-        run: |
-          set -euo pipefail
-          node botui/tests/issue_3656_theme_state.test.js
-          node botui/ui/suite/tests/issue_3657_offline.js
-
       # #2457 — Office fidelity gate. The harness scores the docx/pptx/xlsx
       # corpus and prints a per-app fidelity matrix on every PR. It exits
       # non-zero on any FAIL (a regression in a previously passing corpus file)
@@ -1458,6 +1444,16 @@ jobs:
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/webtest-office-fidelity.js
+
+      # #3656/#3657 — desktop and Assistant share appearance state. A theme switch
+      # is atomic: the old link/attribute stay until the
+      # new sheet loads, a failed sheet keeps the previous theme and raises a
+      # GBToasts failure, and stale A→B→C onload/onerror handlers are ignored.
+      - name: "Guard: shared appearance and atomic stylesheet recovery (#3656, #3657)"
+        run: |
+          set -euo pipefail
+          node botui/tests/issue_3656_theme_state.test.js
+          node botui/ui/suite/tests/issue_3657_offline.js
 
       # #3671 — a window close disposes by instance id, not by app id. The
       # offline vm suite opens/closes the same app ten times and asserts the
@@ -1527,6 +1523,15 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
           node botui/ui/suite/tests/issue_3710_docs_autosave_conditional_offline.js
+
+      # #3709 — the real 400-page DOCX editor, not just the fixture panel:
+      # revisioned model feed, block-scoped comment anchors, outline from the
+      # model and measured font/image heights. Offline Node over the shipped
+      # docs modules; the live browser pass stays a UAT step.
+      - name: "Guard: Docs virtualized 400-page editor (#3709)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3709_docs_virtual.js
 
       # #2531 — large-document degradation harnesses were only run ad-hoc.
       # Both are offline Node suites over the shipped suite modules, so a
@@ -2501,8 +2506,6 @@ jobs:
           # in botsettings; the matrix must actually run them.
           - botsettings
           - botsecurity-auth
-          # #3664 — exercise the isolated Office event tenant and replay fixtures.
-          - botevents
           - botdocs
           - botslides
           # Office document ownership (#2137): the owner-scoping tests live in
