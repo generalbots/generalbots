@@ -144,7 +144,11 @@
           return Promise.resolve(false);
         }
         return run("rollback", function () {
-          return M.cutoverApi.rollback({ reason: state.cutover.rollbackReason });
+          var impact = state.cutover.impactJobId === state.jobId && C.section("rollback_impact");
+          return M.cutoverApi.rollback({
+            reason: state.cutover.rollbackReason,
+            impact_revision: impact && impact.cutover_revision || null
+          });
         });
       },
       decommission: function () {

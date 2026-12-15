@@ -87,6 +87,26 @@ pub struct RollbackImpact {
     pub surfaces: Vec<String>,
 }
 
+pub(super) fn check_rollback_revision(
+    row: &CutoverRow,
+    revision: Option<&str>,
+) -> Result<(), &'static str> {
+    let current = row.updated_at.to_rfc3339();
+    if revision != Some(current.as_str()) {
+        return Err("xrm_cutover_revision_changed");
+    }
+    if let Some(value) = row.rollback.get("deadline") {
+        let expiry = value
+            .as_str()
+            .and_then(|date| chrono::DateTime::parse_from_rfc3339(date).ok())
+            .ok_or("xrm_cutover_invalid_deadline")?;
+        if expiry.with_timezone(&chrono::Utc) <= chrono::Utc::now() {
+            return Err("xrm_cutover_recovery_expired");
+        }
+    }
+    Ok(())
+}
+
 fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
     let cutover_at = row.switch.get("switched_at")?.as_str()?;
     let mut surfaces: Vec<String> = row
