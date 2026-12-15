@@ -5,7 +5,7 @@
  * #3821 — a cancelled swipe direction or a second finger could still archive
  * a conversation. The shipped `mail/modules/09c_mail_swipe.js` is loaded in
  * the shared tiny-DOM VM with a recording triage double, and the handler-level
- * traces from the issue are replayed against one synthetic row:
+ * traces from the issue are replayed against a synthetic list:
  *
  *   1. direction reversal before release      -> no archive
  *   2. a second pointer joining               -> no archive
@@ -13,8 +13,11 @@
  *   4. a completed left swipe past threshold  -> exactly one archive
  *   5. lost pointer capture                   -> no archive, next swipe works
  *
- * Also covers excessive vertical travel and a #mail-list swap between down and
- * up. No server, browser, database or cargo.
+ * The hardened cases keep two or three rows so a gesture can be resolved
+ * against a row that was removed, replaced or rewritten in place for another
+ * conversation, and snapshot the whole list to prove a cancelled swipe leaves
+ * its order, classes and binding untouched. No server, browser, database or
+ * cargo.
  *
  * Run: node botui/ui/suite/tests/issue_3821_mail_swipe_cancel_offline.js
  */
@@ -27,7 +30,17 @@ var makeDocument = h.makeDocument;
 var makeSandbox = h.makeSandbox;
 var load = h.load;
 
-function boot() {
+function makeRow(doc, threadId) {
+    var row = doc.createElement("div");
+    row.setAttribute("class", "mail-item mail-item-thread");
+    if (threadId) row.setAttribute("data-thread-id", threadId);
+    row.closest = function (selector) {
+        return selector === ".mail-item" ? row : null;
+    };
+    return row;
+}
+
+function boot(ids) {
     var doc = makeDocument();
     var sandbox = makeSandbox(doc);
     var ctx = sandbox.context;
@@ -37,16 +50,19 @@ function boot() {
     list.id = "mail-list";
     doc.body.appendChild(list);
 
-    var row = doc.createElement("div");
-    row.setAttribute("class", "mail-item mail-item-thread");
-    row.setAttribute("data-thread-id", "thread-1");
-    row.closest = function (selector) {
-        return selector === ".mail-item" ? row : null;
-    };
-    list.appendChild(row);
+    var rows = (ids || ["thread-1"]).map(function (threadId) {
+        var row = makeRow(doc, threadId);
+        list.appendChild(row);
+        return row;
+    });
+    var row = rows[0];
 
     doc.querySelectorAll = function (selector) {
-        if (selector === "#mail-list .mail-item") return [row];
+        if (selector === "#mail-list .mail-item") {
+            return rows.filter(function (candidate) {
+                return candidate.parentNode === list;
+            });
+        }
         return [];
     };
 
@@ -55,7 +71,10 @@ function boot() {
             state.archives.push({ ids: ids.slice(), scope: scope });
             return Promise.resolve(true);
         },
-        scopeOf: function () { return "thread"; },
+        scopeOf: function (target) {
+            return target && target.getAttribute("data-message-id") &&
+                !target.getAttribute("data-thread-id") ? "message" : "thread";
+        },
         state: {},
     };
 
@@ -78,18 +97,68 @@ function boot() {
         return event;
     }
 
+    // Replace one row at `index` with a fresh node for another conversation,
+    // exactly what an HTMX innerHTML swap leaves behind.
+    function swap(index, threadId) {
+        var old = rows[index];
+        if (old && old.parentNode === list) list.removeChild(old);
+        var next = makeRow(doc, threadId);
+        list.appendChild(next);
+        rows[index] = next;
+        return next;
+    }
+
+    // Replace the #mail-list element itself, as a parent-container swap does.
+    function replaceList(threadId) {
+        var previous = list;
+        var fresh = doc.createElement("div");
+        fresh.id = "mail-list";
+        if (previous.parentNode) previous.parentNode.removeChild(previous);
+        doc.body.appendChild(fresh);
+        list = fresh;
+        var freshRow = makeRow(doc, threadId);
+        fresh.appendChild(freshRow);
+        rows = [freshRow];
+        row = freshRow;
+        return fresh;
+    }
+
+    function snapshot() {
+        return {
+            order: list.children.map(function (candidate) {
+                return candidate.getAttribute("data-thread-id") || "";
+            }),
+            state: rows.map(function (candidate) {
+                return {
+                    id: candidate.getAttribute("data-thread-id") || "",
+                    className: (" " + candidate.className + " ").replace(/\s+/g, " ").trim(),
+                    armed: candidate.classList.contains("mail-swipe-armed"),
+                };
+            }),
+            bound: Object.keys(list.dataset || {}).sort(),
+        };
+    }
+
     return {
         doc: doc,
         ctx: ctx,
         state: state,
-        list: list,
-        row: row,
+        get list() { return list; },
+        get row() { return row; },
+        get rows() { return rows; },
         fire: fire,
+        swap: swap,
+        replaceList: replaceList,
+        snapshot: snapshot,
     };
 }
 
-function swipeTo(app, id, x, y) {
-    app.fire("pointermove", { pointerId: id, clientX: x, clientY: y });
+function swipeTo(app, id, x, y, target) {
+    app.fire("pointermove", { pointerId: id, clientX: x, clientY: y, target: target });
+}
+
+function unchanged(app, before, message) {
+    assert(JSON.stringify(app.snapshot()) === before, message);
 }
 
 test("#3821 direction reversal before release does not archive", function () {
@@ -230,6 +299,142 @@ test("#3821 replacing the list between down and up cancels the gesture", functio
 
     assert(app.state.archives.length === 0,
         "a row from the replaced list cannot archive");
+});
+
+test("#3821 a replacement list node cancels the gesture and binds the new rows", function () {
+    var app = boot(["thread-1"]);
+
+    app.fire("pointerdown", { pointerId: 1, clientX: 240, clientY: 100, target: app.row });
+    swipeTo(app, 1, 140, 101, app.row);
+    assert(app.row.classList.contains("mail-swipe-armed"), "thread-1 is armed before the swap");
+
+    var oldRow = app.row;
+    var oldList = app.list;
+    var freshList = app.replaceList("thread-7");
+
+    (app.doc._listeners["htmx:afterSwap"] || []).forEach(function (handler) {
+        handler({ detail: { target: app.doc.body } });
+    });
+
+    assert(app.doc.getElementById("mail-list") === freshList && app.list === freshList,
+        "the document resolves the replacement list");
+    assert(oldList !== freshList && oldList.parentNode === null &&
+        oldRow.parentNode === oldList,
+        "the armed row belongs to the detached list");
+    assert(!oldRow.classList.contains("mail-swipe-armed"),
+        "the parent swap clears the reveal on the detached row");
+
+    app.fire("pointerdown", { pointerId: 2, clientX: 240, clientY: 100, target: app.rows[0] });
+    swipeTo(app, 2, 140, 101, app.rows[0]);
+    assert(app.rows[0].classList.contains("mail-swipe-armed"),
+        "the replacement list is bound and its first row arms");
+    app.fire("pointerup", { pointerId: 2, clientX: 140, clientY: 101, target: app.rows[0] });
+
+    assert(app.state.archives.length === 1 &&
+        app.state.archives[0].ids[0] === "thread-7",
+        "only the replacement list's own conversation is archived");
+});
+
+test("#3821 a removed row never archives the conversation that replaces it", function () {
+    var app = boot(["thread-1", "thread-2"]);
+
+    app.fire("pointerdown", { pointerId: 1, clientX: 240, clientY: 100, target: app.rows[0] });
+    swipeTo(app, 1, 140, 101, app.rows[0]);
+    assert(app.rows[0].classList.contains("mail-swipe-armed"), "thread-1 is armed");
+
+    // innerHTML swap: thread-1 disappears and thread-3 takes its place.
+    var replacement = app.swap(0, "thread-3");
+    assert(replacement.parentNode === app.list && app.rows[0] === replacement,
+        "the list now holds the replacement row");
+
+    // Without pointer capture the up event lands on the row under the finger.
+    app.fire("pointerup", { pointerId: 1, clientX: 140, clientY: 101, target: replacement });
+
+    assert(app.state.archives.length === 0,
+        "a removed row cannot archive the conversation that replaced it");
+    assert(!replacement.classList.contains("mail-swipe-armed"),
+        "the replacement row is not left armed");
+
+    // The abandoned pointer must not poison the next gesture.
+    app.fire("pointerdown", { pointerId: 4, clientX: 240, clientY: 100, target: app.rows[1] });
+    swipeTo(app, 4, 140, 101, app.rows[1]);
+    assert(app.rows[1].classList.contains("mail-swipe-armed"),
+        "a fresh swipe on a surviving row still arms");
+    app.fire("pointerup", { pointerId: 4, clientX: 140, clientY: 101, target: app.rows[1] });
+
+    assert(app.state.archives.length === 1 &&
+        app.state.archives[0].ids[0] === "thread-2",
+        "the next deliberate swipe archives only its own conversation");
+});
+
+test("#3821 a row rewritten in place for another thread cannot archive it", function () {
+    var app = boot(["thread-1"]);
+
+    app.fire("pointerdown", { pointerId: 1, clientX: 240, clientY: 100, target: app.row });
+    swipeTo(app, 1, 140, 101, app.row);
+    assert(app.row.classList.contains("mail-swipe-armed"), "thread-1 is armed");
+
+    // A morph keeps the node connected but points it at thread-9.
+    app.row.setAttribute("data-thread-id", "thread-9");
+    app.fire("pointerup", { pointerId: 1, clientX: 140, clientY: 101, target: app.row });
+
+    assert(app.state.archives.length === 0,
+        "the release archives neither the original nor the rewritten conversation");
+    assert(!app.row.classList.contains("mail-swipe-armed"),
+        "the armed reveal is cleared when the row identity changes");
+});
+
+test("#3821 a second finger on another row is ignored", function () {
+    var app = boot(["thread-1", "thread-2"]);
+    var before = JSON.stringify(app.snapshot());
+
+    app.fire("pointerdown", { pointerId: 1, clientX: 240, clientY: 100, target: app.rows[0] });
+    swipeTo(app, 1, 140, 101, app.rows[0]);
+    assert(app.rows[0].classList.contains("mail-swipe-armed"), "thread-1 is armed");
+
+    app.fire("pointerdown", { pointerId: 2, clientX: 220, clientY: 140, target: app.rows[1] });
+    assert(!app.rows[0].classList.contains("mail-swipe-armed"),
+        "the second finger cancels thread-1's reveal");
+    assert(!app.rows[1].classList.contains("mail-swipe-armed"),
+        "the second finger never arms the row it landed on");
+    assert(app.state.archives.length === 0,
+        "touching another row archives nothing");
+
+    app.fire("pointerup", { pointerId: 2, clientX: 220, clientY: 140, target: app.rows[1] });
+    app.fire("pointerup", { pointerId: 1, clientX: 140, clientY: 101, target: app.rows[0] });
+
+    assert(app.state.archives.length === 0,
+        "lifting both fingers in either order archives nothing");
+    unchanged(app, before, "the list order, classes and binding are untouched");
+
+    app.fire("pointerdown", { pointerId: 5, clientX: 240, clientY: 100, target: app.rows[1] });
+    swipeTo(app, 5, 140, 101, app.rows[1]);
+    app.fire("pointerup", { pointerId: 5, clientX: 140, clientY: 101, target: app.rows[1] });
+
+    assert(app.state.archives.length === 1 &&
+        app.state.archives[0].ids[0] === "thread-2",
+        "the next single-finger swipe archives the row it started on");
+});
+
+test("#3821 a cancelled swipe leaves the list order and state untouched", function () {
+    var app = boot(["thread-1", "thread-2", "thread-3"]);
+    var before = JSON.stringify(app.snapshot());
+
+    app.fire("pointerdown", { pointerId: 1, clientX: 240, clientY: 100, target: app.rows[1] });
+    swipeTo(app, 1, 140, 101, app.rows[1]);
+    assert(app.rows[1].classList.contains("mail-swipe-armed"),
+        "the swipe is armed on thread-2 before it is cancelled");
+
+    app.fire("pointercancel", { pointerId: 1 });
+
+    assert(app.state.archives.length === 0, "a cancelled swipe archives nothing");
+    assert(app.list.children.length === 3, "the cancel neither adds nor removes rows");
+    unchanged(app, before, "the cancel restores the exact list order and row state");
+
+    app.fire("pointerup", { pointerId: 1, clientX: 140, clientY: 101, target: app.rows[1] });
+    assert(app.state.archives.length === 0,
+        "the release after a cancel dispatches nothing");
+    unchanged(app, before, "the late up leaves the list untouched as well");
 });
 
 h.finish();

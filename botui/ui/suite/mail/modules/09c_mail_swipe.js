@@ -14,6 +14,11 @@
  * list being replaced — cancels it and clears the reveal. An action is only
  * dispatched once, from a completed swipe whose final coordinates still pass
  * the threshold and whose row is still the one that was armed.
+ *
+ * The conversation is captured when the finger goes down. A swap that removes
+ * the row, moves it out of #mail-list or rewrites it in place for another
+ * thread cancels the gesture, so the release can never archive whichever
+ * conversation happens to occupy that position afterwards.
  */
 (function (window, document) {
   if (window.GBMailSwipe) return;
@@ -34,6 +39,11 @@
 
   function currentList() {
     return document.getElementById("mail-list");
+  }
+
+  function rowId(row) {
+    if (!row || !row.getAttribute) return "";
+    return row.getAttribute("data-thread-id") || row.getAttribute("data-message-id") || "";
   }
 
   function pointerCount() {
@@ -66,8 +76,15 @@
   function alive(target) {
     if (!target || !target.row || target.cancelled) return false;
     if (target.list !== currentList()) return false;
-    if (target.row.isConnected === false) return false;
-    return !!target.row.parentNode;
+    var row = target.row;
+    if (!row.parentNode || row.isConnected === false) return false;
+    var insideList = target.list.contains
+      ? target.list.contains(row)
+      : row.parentNode === target.list;
+    if (!insideList) return false;
+    // A morph/re-render may keep the same node but point it at another
+    // conversation. The gesture belongs to the id captured on pointerdown.
+    return rowId(row) === target.threadId;
   }
 
   function onControl(target) {
@@ -110,6 +127,7 @@
       y: event.clientY,
       row: row,
       list: list,
+      threadId: rowId(row),
       armed: false,
       cancelled: false,
     };
@@ -188,9 +206,9 @@
     var api = triage();
     var row = target.row;
     var scope = completed && api ? api.scopeOf(row) : null;
-    var threadId = completed && api
-      ? row.getAttribute("data-thread-id") || row.getAttribute("data-message-id")
-      : "";
+    // Dispatch the conversation captured on pointerdown, never a re-read of
+    // the row attributes: a row can be rewritten for another thread mid-gesture.
+    var threadId = completed && api ? target.threadId : "";
 
     // Reset before dispatch so a second pointerup can never repeat the action.
     reset();
@@ -246,15 +264,27 @@
     list.addEventListener("lostpointercapture", onLostCapture);
   }
 
+  function swapTouchesList(target) {
+    var list = currentList();
+    if (!list) return true;
+    if (!target) return false;
+    if (target === list || target.id === "mail-list") return true;
+    if (target.contains && target.contains(list)) return true;
+    if (list.contains && list.contains(target)) return true;
+    return false;
+  }
+
   document.addEventListener("htmx:afterSwap", function (event) {
     var target = event.detail && event.detail.target;
-    if (target && target.id === "mail-list") {
-      reset();
-      pointers = {};
-      suppressed = false;
-      bind();
-      bindRows();
-    }
+    // A swap inside or above #mail-list can remove or rewrite the armed row,
+    // and a swap of a parent replaces the list node the gesture belonged to.
+    // Either way the gesture and its pointer bookkeeping are stale.
+    if (!swapTouchesList(target) && (!gesture || alive(gesture))) return;
+    reset();
+    pointers = {};
+    suppressed = false;
+    bind();
+    bindRows();
   });
   document.addEventListener("DOMContentLoaded", function () {
     bind();
