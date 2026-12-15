@@ -5,6 +5,7 @@ use crate::handlers;
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
+        .route("/api/hr/dashboard", get(crate::dashboard::load))
         .route("/api/hr/employees", get(handlers::list_employees).post(handlers::create_employee))
         .route("/api/hr/employees/:id", put(handlers::update_employee))
         .route("/api/hr/candidates", get(candidates::list_candidate_reviews))

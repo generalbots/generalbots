@@ -434,9 +434,10 @@ campaigns-create-list = Créer une liste
 # semantic i18n key (#2542)
 hr-management-title = Gestion des RH
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = Évaluation T1 2025
-
+hr-dashboard-cycle = Cycle d’évaluation
+hr-dashboard-source-updated = Données source mises à jour
+hr-dashboard-on-leave = En congé
+hr-sync-incomplete = Réponse incomplète du tableau de bord RH.
 hr-cycle-unconfigured = Aucun cycle d’évaluation actif (non configuré)
 hr-refreshed-label = Vérifié
 hr-sync-denied-data = Accès refusé — affichage des dernières données autorisées.

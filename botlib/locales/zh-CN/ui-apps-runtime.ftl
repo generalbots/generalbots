@@ -434,9 +434,10 @@ campaigns-create-list = 创建列表
 # semantic i18n key (#2542)
 hr-management-title = 人力资源管理
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = 2025年第一季度评审
-
+hr-dashboard-cycle = 绩效评估周期
+hr-dashboard-source-updated = 源数据更新时间
+hr-dashboard-on-leave = 休假中
+hr-sync-incomplete = 人力资源仪表板收到的响应不完整。
 hr-cycle-unconfigured = 没有活动的评估周期（未配置）
 hr-refreshed-label = 已核查
 hr-sync-denied-data = 访问被拒绝 — 显示最后获授权的数据。

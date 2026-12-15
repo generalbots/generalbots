@@ -434,9 +434,10 @@ campaigns-create-list = リストを作成
 # semantic i18n key (#2542)
 hr-management-title = 人事管理
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = 2025年第1四半期レビュー
-
+hr-dashboard-cycle = 評価サイクル
+hr-dashboard-source-updated = 元データの更新日時
+hr-dashboard-on-leave = 休暇中
+hr-sync-incomplete = 人事ダッシュボードの応答が不完全です。
 hr-cycle-unconfigured = 有効な評価サイクルがありません（未設定）
 hr-refreshed-label = 確認済み
 hr-sync-denied-data = アクセスが拒否されました — 最後に承認されたデータを表示しています。

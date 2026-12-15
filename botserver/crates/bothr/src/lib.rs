@@ -1,4 +1,5 @@
 pub mod candidates;
+mod dashboard;
 pub mod db;
 pub mod handlers;
 pub mod models;

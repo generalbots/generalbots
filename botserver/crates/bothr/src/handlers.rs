@@ -55,8 +55,8 @@ pub async fn create_employee(headers: HeaderMap, Json(item): Json<serde_json::Va
     let department = item.get("department").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let role = item.get("role").and_then(|v| v.as_str()).unwrap_or("").to_string();
     diesel::sql_query(
-        "INSERT INTO hr_employees (id, name, email, department, role, status, hired_at, created_at, branch_id)
-         VALUES ($1, $2, $3, $4, $5, 'active', $6, $7, $8)",
+        "INSERT INTO hr_employees (id, name, email, department, role, status, hired_at, created_at, branch_id, updated_at)
+         VALUES ($1, $2, $3, $4, $5, 'active', $6, $7, $8, $7)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&name)
@@ -82,7 +82,7 @@ pub async fn update_employee(headers: HeaderMap, Path(id): Path<String>, Json(it
     let role = item.get("role").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let status = item.get("status").and_then(|v| v.as_str()).unwrap_or("active").to_string();
     let n = diesel::sql_query(
-        "UPDATE hr_employees SET name = $1, email = $2, department = $3, role = $4, status = $5 WHERE id = $6 AND branch_id = $7",
+        "UPDATE hr_employees SET name = $1, email = $2, department = $3, role = $4, status = $5, updated_at = statement_timestamp() WHERE id = $6 AND branch_id = $7",
     )
     .bind::<diesel::sql_types::Text, _>(&name)
     .bind::<diesel::sql_types::Text, _>(&email)
@@ -350,8 +350,8 @@ pub async fn create_recruitment(headers: HeaderMap, Json(item): Json<serde_json:
     let position = item.get("position").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let department = item.get("department").and_then(|v| v.as_str()).unwrap_or("").to_string();
     diesel::sql_query(
-        "INSERT INTO hr_recruitment (id, position, department, status, candidates, opened_at, branch_id)
-         VALUES ($1, $2, $3, 'open', 0, $4, $5)",
+        "INSERT INTO hr_recruitment (id, position, department, status, candidates, opened_at, branch_id, updated_at)
+         VALUES ($1, $2, $3, 'open', 0, $4, $5, $4)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&position)
@@ -376,8 +376,8 @@ pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json:
     ).bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result::<CountRow>(&mut conn).map_err(db::map_diesel_err)?.c;
     diesel::sql_query(
-        "INSERT INTO hr_review_cycles (id, name, start_date, end_date, status, completed, total, branch_id)
-         VALUES ($1, $2, $3, $4, 'active', 0, $5, $6)",
+        "INSERT INTO hr_review_cycles (id, name, start_date, end_date, status, completed, total, branch_id, updated_at)
+         VALUES ($1, $2, $3, $4, 'active', 0, $5, $6, statement_timestamp())",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&name)

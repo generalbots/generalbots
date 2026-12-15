@@ -6,13 +6,13 @@
 <header class="app-header">
 <h1 data-i18n="hr-management-title">HR Management</h1>
 <div class="header-meta">
-<span class="header-meta-item">Cycle: <strong id="hrCycle">--</strong></span>
-<span class="header-meta-item">Open positions: <strong id="hrOpenPositions">--</strong></span>
-<span class="header-meta-item">Updated: <strong id="hrUpdated">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-dashboard-cycle">Review cycle</span>: <strong id="hrCycle">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-stat-open-requisitions">Open requisitions</span>: <strong id="hrOpenPositions">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-dashboard-source-updated">Source updated</span>: <strong id="hrUpdated">--</strong></span>
 <span class="header-meta-item"><span data-i18n="hr-refreshed-label">Refreshed</span>: <strong id="hrRefreshed">--</strong></span>
 <span class="header-meta-item hr-sync-status" id="hrSyncStatus" role="status" aria-live="polite" hidden></span>
 </div>
-<button class="btn-refresh" id="refreshBtn">&#8635;</button>
+<button class="btn-refresh" id="refreshBtn" data-i18n-aria-label="action-refresh">&#8635;</button>
 </header>
 <nav class="tab-bar">
 <button class="tab active" data-tab="employees" data-i18n="xrm-account-employees">Employees</button>
@@ -26,10 +26,10 @@
 </nav>
 <section class="hr-stats">
 <article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-headcount">Headcount</span><span class="hr-stat-value" id="hr-stat-headcount">--</span></article>
-<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-on-leave-today">On leave today</span><span class="hr-stat-value orange" id="hr-stat-leave">--</span></article>
+<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-dashboard-on-leave">On leave</span><span class="hr-stat-value orange" id="hr-stat-leave">--</span></article>
 <article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-open-requisitions">Open requisitions</span><span class="hr-stat-value blue" id="hr-stat-reqs">--</span></article>
 <article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-pending-reviews">Pending reviews</span><span class="hr-stat-value purple" id="hr-stat-reviews">--</span></article>
-<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-turnover-90d">Turnover (90d)</span><span class="hr-stat-value red" id="hr-stat-turnover">--%</span></article>
+<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-turnover-90d">Turnover (90d)</span><span class="hr-stat-value red" id="hr-stat-turnover" data-i18n="status-unavailable">Unavailable</span></article>
 </section>
 <main class="tab-content">
 <section class="tab-panel active" id="panel-employees">
@@ -257,8 +257,8 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=2"></script>
-<script src="/suite/hr/modules/01_state_utils.js?v=3"></script>
-<script src="/suite/hr/modules/02_employees_shell.js"></script>
+<script src="/suite/hr/modules/01_state_utils.js?v=4"></script>
+<script src="/suite/hr/modules/02_employees_shell.js?v=2"></script>
 <script src="/suite/hr/modules/03_tables.js"></script>
 <script src="/suite/hr/modules/04_recruitment.js"></script>
 <script src="/suite/hr/modules/04_candidates.js?v=3"></script>

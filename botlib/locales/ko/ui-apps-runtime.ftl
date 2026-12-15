@@ -415,9 +415,10 @@ campaigns-create-list = 목록 만들기
 # semantic i18n key (#2542)
 hr-management-title = 인사 관리
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = 2025년 1분기 평가
-
+hr-dashboard-cycle = 평가 주기
+hr-dashboard-source-updated = 원본 데이터 업데이트
+hr-dashboard-on-leave = 휴가 중
+hr-sync-incomplete = 인사 대시보드 응답이 불완전합니다.
 hr-cycle-unconfigured = 활성 평가 주기가 없습니다(구성되지 않음)
 hr-refreshed-label = 확인됨
 hr-sync-denied-data = 액세스가 거부되었습니다 — 마지막으로 승인된 데이터를 표시합니다.
