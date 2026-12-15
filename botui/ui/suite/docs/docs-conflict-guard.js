@@ -300,5 +300,24 @@
     return "";
   };
 
+  /* #4127 — a write that lands on the current revision settles the replaced-
+     revision conflicts recorded before it ("another editor saved first"): the
+     body just accepted is the current result, so the footer must stop
+     reporting a conflict the save already resolved. Merge overlaps keep their
+     review hint — both revisions stay embedded in the saved body. */
+  NS.settle = function (docId) {
+    var target = state(docId);
+    var settled = 0;
+    for (var i = 0; i < target.conflicts.length; i += 1) {
+      if (target.conflicts[i].resolved) continue;
+      if (target.conflicts[i].kind !== "overwritten") continue;
+      target.conflicts[i].resolved = true;
+      target.conflicts[i].resolution = "local";
+      settled += 1;
+    }
+    if (settled > 0) target.lastMerged = false;
+    return settled;
+  };
+
   NS.reset = function (docId) { delete states[String(docId || "")]; };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -15,7 +15,40 @@ function setSaveStatus(text, isError) {
   if (el) {
     el.textContent = text;
     el.style.color = isError ? SAVE_ERR_COLOR : SAVE_OK_COLOR;
+    // #4127 — only a conflict warning wraps; every other status keeps the
+    // compact single-line receipt of the status bar.
+    el.removeAttribute("data-conflict");
   }
+}
+
+// #4127 — the green "Saved / written in place" receipt describes one write.
+// It is not a history: once the document changes, or a write is refused
+// because another editor moved first, that receipt is no longer the current
+// result and must be removed instead of stacked above the conflict warning.
+function docsSaveReceiptHost() {
+  var id = window.GBOfficeSaveNotice && window.GBOfficeSaveNotice.HOST_ID;
+  return document.getElementById(id || "officeSaveStatus");
+}
+
+function docsClearSaveReceipt() {
+  var host = docsSaveReceiptHost();
+  if (!host) return;
+  while (host.firstChild) host.removeChild(host.firstChild);
+  // Drop the dedupe signature too, so the next outcome renders in full.
+  host.removeAttribute("data-gb-office-signature");
+  host.hidden = true;
+}
+
+// #4127 — a conflict replaces the success receipt and is rendered as a
+// warning that wraps to the full width of the status bar (no ellipsis), so the
+// explanation is readable at 1366x768 and 1024x768.
+function setSaveConflictStatus(text) {
+  var el = document.getElementById("saveStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = SAVE_ERR_COLOR;
+  el.setAttribute("data-conflict", "1");
+  docsClearSaveReceipt();
 }
 
 // #3732 — a failed write must not claim a draft was kept. The failure is
@@ -25,6 +58,7 @@ function setSaveFailureStatus(text, retry) {
   if (!el) return;
   el.textContent = text;
   el.style.color = SAVE_ERR_COLOR;
+  el.removeAttribute("data-conflict");
   if (typeof retry !== "function") return;
   var button = document.createElement("button");
   button.type = "button";
@@ -211,6 +245,9 @@ function scheduleSave(id, content) {
     return !entry.next && (!article || article.dataset.docId === docId);
   }
   setSaveStatus("Saving...", false);
+  // #4127 — a new edit invalidates the receipt of the previous write; the
+  // status bar shows the state of this write only.
+  docsClearSaveReceipt();
   entry.next = function () {
     var localBody = docsResolveContent(entry.content);
     // A provider whose article left the DOM has nothing current to send; never
@@ -264,10 +301,9 @@ function scheduleSave(id, content) {
             catch (draftError) { console.debug("[gb-docs] Conflict draft write failed:", draftError); }
           }
           if (active()) {
-            setSaveStatus(
+            setSaveConflictStatus(
               docsT("docs-save-version-warning",
-                "Another editor saved first — your draft is still kept"),
-              true
+                "Another editor saved first — your draft is still kept")
             );
           }
           return;
@@ -287,6 +323,9 @@ function scheduleSave(id, content) {
         if (window.GBOfficeOutcome) {
           degraded = degraded || window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
         }
+        // #4127 — the write just landed on the current revision, so any
+        // earlier conflict is resolved: its later save is the current result.
+        if (guard && typeof guard.settle === "function") guard.settle(docId);
         var mergeStatus = guard ? guard.status(docId) : "";
         if (active()) setSaveStatus(
           mergeStatus
@@ -347,10 +386,14 @@ function scheduleSave(id, content) {
         if (kept) {
           var guardNow = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
           var conflictStatus = err && err.conflict && guardNow ? guardNow.status(docId) : "";
-          setSaveStatus(
-            conflictStatus || docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
-            true
-          );
+          if (conflictStatus) {
+            setSaveConflictStatus(conflictStatus);
+          } else {
+            setSaveStatus(
+              docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
+              true
+            );
+          }
           docsShowDraftBanner(
             docsT("docs-offline-draft-saved", "You're offline — changes are saved locally"),
             null,
