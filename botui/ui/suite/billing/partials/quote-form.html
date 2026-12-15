@@ -230,12 +230,13 @@
         document.getElementById('quote-total').textContent = formatMoney(totalCents);
     };
 
-    // Set default dates
-    const today = new Date().toISOString().split('T')[0];
-    const validUntil = new Date();
-    validUntil.setDate(validUntil.getDate() + 30);
-
-    document.querySelector('input[name="quote_date"]').value = today;
-    document.querySelector('input[name="valid_until"]').value = validUntil.toISOString().split('T')[0];
+    // Default dates are civil days in the billing time zone (#3990). Slicing
+    // the UTC instant would offer tomorrow late in the evening west of UTC.
+    if (window.GBBillingDates) {
+        window.GBBillingDates.applyDefaults(document, [
+            { selector: 'input[name="quote_date"]' },
+            { selector: 'input[name="valid_until"]', days: 30 }
+        ]);
+    }
 })();
 </script>

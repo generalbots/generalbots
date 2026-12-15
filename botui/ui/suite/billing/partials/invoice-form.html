@@ -290,12 +290,13 @@
         });
     }
 
-    // Set default dates
-    const today = new Date().toISOString().split('T')[0];
-    const dueDate = new Date();
-    dueDate.setDate(dueDate.getDate() + 30);
-
-    document.querySelector('input[name="invoice_date"]').value = today;
-    document.querySelector('input[name="due_date"]').value = dueDate.toISOString().split('T')[0];
+    // Default dates are civil days in the billing time zone (#3990). Slicing
+    // the UTC instant would offer tomorrow late in the evening west of UTC.
+    if (window.GBBillingDates) {
+        window.GBBillingDates.applyDefaults(document, [
+            { selector: 'input[name="invoice_date"]' },
+            { selector: 'input[name="due_date"]', days: 30 }
+        ]);
+    }
 })();
 </script>
