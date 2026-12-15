@@ -10,6 +10,7 @@
     }
     var M = D.__git;
     var D = window.VibeDialogs;
+    var commitInFlight = false;
     function refreshAll() {
         M.loadStatus();
         M.loadLog();
@@ -127,10 +128,14 @@
     }
 
     function commit(andPush) {
+        andPush = andPush === true;
         var msg = document.getElementById("vibeGitMessage");
         var btn = document.getElementById("vibeGitCommitBtn");
-        if (!msg || !msg.value.trim()) return;
+        var pushBtn = document.getElementById("vibeGitCommitPushBtn");
+        if (!msg || !msg.value.trim() || commitInFlight) return;
+        commitInFlight = true;
         if (btn) { btn.disabled = true; btn.textContent = t("vibe-git-committing", "Committing…"); }
+        if (pushBtn) pushBtn.disabled = true;
         var files = M.state.files
             .filter(function (f) { return M.state.staged[f.file] !== false; })
             .map(function (f) { return f.file; });
@@ -150,6 +155,8 @@
             notifyGit(t("vibe-git-commit-error", "Commit error: {reason}", { reason: err }), "error");
         }).finally(function () {
             if (btn) { btn.disabled = false; btn.textContent = "Commit"; }
+            if (pushBtn) pushBtn.disabled = false;
+            commitInFlight = false;
         });
     }
 

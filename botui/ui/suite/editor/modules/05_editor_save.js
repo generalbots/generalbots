@@ -13,13 +13,24 @@
         return text;
     }
 
-    async function saveBuffer(buffer, force) {
-        if (!buffer) return;
-        if (!force) {
-            var check = await E.api(E.fileUrl(buffer.path));
-            if (check.ok) {
+    async function performSave(buffer, force) {
+        var submittedValue = buffer.value;
+        var submittedRevision = buffer.editRevision || 0;
+        var spinner = document.getElementById("save-spinner");
+        if (spinner) spinner.style.display = "inline-block";
+        try {
+            if (!force) {
+                var check = await E.api(E.fileUrl(buffer.path));
+                if (!check || !check.ok) {
+                    throw new Error(t("editor-save-verify-failed",
+                        "Could not verify the latest file version. No changes were written."));
+                }
                 var data = await check.json();
-                var disk = data && typeof data.content === "string" ? data.content : "";
+                if (!data || typeof data.content !== "string") {
+                    throw new Error(t("editor-save-verify-failed",
+                        "Could not verify the latest file version. No changes were written."));
+                }
+                var disk = data.content;
                 if (disk !== buffer.saved) {
                     buffer.server = disk;
                     E.showConflict(buffer);
@@ -28,22 +39,21 @@
                     return;
                 }
             }
-        }
-        var spinner = document.getElementById("save-spinner");
-        if (spinner) spinner.style.display = "inline-block";
-        try {
             var response = await E.api("/api/vibe/projects/" + encodeURIComponent(E.projectId()) + "/files", {
                 method: "POST",
-                body: JSON.stringify({ path: buffer.path, content: buffer.value })
+                body: JSON.stringify({ path: buffer.path, content: submittedValue })
             });
             if (!response.ok) throw new Error("HTTP " + response.status);
-            buffer.saved = buffer.value;
-            buffer.server = buffer.value;
+            buffer.saved = submittedValue;
+            buffer.server = submittedValue;
             E.hideConflict();
             if (typeof window.showSaveNotification === "function") {
                 window.showSaveNotification({ detail: { successful: true } });
             }
-            E.showState(t("editor-file-saved", "Saved."), false);
+            var stillCurrent = (buffer.editRevision || 0) === submittedRevision && buffer.value === submittedValue;
+            E.showState(stillCurrent
+                ? t("editor-file-saved", "Saved.")
+                : t("editor-save-ahead", "Saved. Newer edits remain unsaved."), false);
             E.renderTabs();
             E.renderChangedList();
             E.updateBar();
@@ -59,6 +69,16 @@
         }
     }
 
+    function saveBuffer(buffer, force) {
+        if (!buffer) return;
+        if (buffer.savePromise) return buffer.savePromise;
+        var promise = performSave(buffer, force).finally(function () {
+            if (buffer.savePromise === promise) buffer.savePromise = null;
+        });
+        buffer.savePromise = promise;
+        return promise;
+    }
+
     E.saveBuffer = saveBuffer;
 
     function init() {
@@ -70,13 +90,6 @@
             if (!buffer) return typeof originalSave === "function" ? originalSave.apply(this, arguments) : undefined;
             return saveBuffer(buffer, false);
         };
-        document.addEventListener("keydown", function (event) {
-            if (!(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== "s") return;
-            var path = E.activePath();
-            if (!path || !E.buffers[path]) return;
-            event.preventDefault();
-            saveBuffer(E.buffers[path], false);
-        });
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

@@ -155,3 +155,15 @@ Object.assign(window.VibeGraph, {
         };
     },
 });
+
+function initVibeGraphOutline() {
+    if (window.VibeGraph && window.VibeGraph.canvas && window.VibeGraph.initOutline) {
+        window.VibeGraph.initOutline();
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initVibeGraphOutline);
+} else {
+    initVibeGraphOutline();
+}

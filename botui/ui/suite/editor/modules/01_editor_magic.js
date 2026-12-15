@@ -19,12 +19,6 @@
                 document.getElementById('dirty-indicator').style.display = 'inline-block';
             });
 
-            document.addEventListener('keydown', function(e) {
-                if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-                    e.preventDefault();
-                    saveEditorFile(e.target);
-                }
-            });
         function showMagicPanel() {
             document.getElementById('magic-panel').classList.add('visible');
             runMagicAnalysis();

@@ -94,7 +94,8 @@
             title: "project",
             elements: els,
             connectors: app && Array.isArray(app.connectors) ? app.connectors : [],
-            generated: currentGenerated(),
+            generated: window.GBCanvasDrawCodec && typeof window.GBCanvasDrawCodec.generatedBackgroundSnapshot === "function"
+                ? window.GBCanvasDrawCodec.generatedBackgroundSnapshot() : null,
             layers: app && Array.isArray(app.layers) ? app.layers : undefined,
             activeLayerId: app ? app.activeLayerId : undefined,
         };

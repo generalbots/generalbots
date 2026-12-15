@@ -211,9 +211,10 @@
         textarea.setAttribute("aria-label", path);
         pane.appendChild(textarea);
         panesEl.appendChild(pane);
-        var buffer = { path: path, pane: pane, textarea: textarea, value: content, saved: content, server: content };
+        var buffer = { path: path, pane: pane, textarea: textarea, value: content, saved: content, server: content, editRevision: 0, savePromise: null };
         textarea.addEventListener("input", function () {
             buffer.value = textarea.value;
+            buffer.editRevision += 1;
             updateTab(path);
             renderChangedList();
             updateBar();

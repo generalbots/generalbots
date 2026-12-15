@@ -12,7 +12,7 @@
         msg.placeholder = "Commit message (Ctrl+Enter)";
         var commitBtn = D.el("button", "vibe-btn primary", "Commit");
         commitBtn.id = "vibeGitCommitBtn";
-        commitBtn.addEventListener("click", M.commit);
+        commitBtn.addEventListener("click", function () { M.commit(false); });
         var commitPushBtn = D.el("button", "vibe-btn", "Commit & Push");
         commitPushBtn.id = "vibeGitCommitPushBtn";
         commitPushBtn.addEventListener("click", function () { M.commit(true); });

@@ -101,12 +101,6 @@
         });
     }
 
-    function currentGenerated() {
-        var bg = document.getElementById("canvas-bg-svg");
-        var html = bg && bg.innerHTML ? bg.innerHTML.trim() : "";
-        return html.indexOf("<svg") === 0 ? { svg: html } : null;
-    }
-
     function canvasTitle() {
         var el = document.getElementById("canvas-name");
         var t = ((el && el.value) || "Untitled Canvas").trim();
@@ -187,7 +181,8 @@
             title: canvasTitle(),
             elements: els,
             connectors: app && Array.isArray(app.connectors) ? app.connectors : [],
-            generated: currentGenerated(),
+            generated: window.GBCanvasDrawCodec && typeof window.GBCanvasDrawCodec.generatedBackgroundSnapshot === "function"
+                ? window.GBCanvasDrawCodec.generatedBackgroundSnapshot() : null,
             layers: app && Array.isArray(app.layers) ? app.layers : undefined,
             activeLayerId: app ? app.activeLayerId : undefined,
         };
