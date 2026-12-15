@@ -359,6 +359,42 @@
     text-overflow: ellipsis;
   }
 
+  /* UAT #3750: with no approval selected the two-line header plus its wrapped
+     Refresh/SLA row was 120px of the 204px body, so .gb-appr-layout collapsed
+     to 22px and the sticky footer painted below the body. Keep the title and
+     both actions on one 44px row and let the subtitle leave the short shell. */
+  .gb-approvals > .gb-appr-header {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding-bottom: var(--id-space-1);
+  }
+
+  .gb-approvals > .gb-appr-header p {
+    display: none;
+  }
+
+  .gb-approvals > .gb-appr-header h1 {
+    font-size: var(--id-text-md);
+  }
+
+  .gb-approvals > .gb-appr-header .gb-appr-actions {
+    flex-wrap: nowrap;
+    gap: var(--id-space-1);
+  }
+
+  .gb-approvals > .gb-appr-header .gb-appr-actions .gb-appr-btn {
+    padding-inline: var(--id-space-2);
+    white-space: nowrap;
+  }
+
+  /* The footer owns its block space inside the scrolling layout: its negative
+     bottom bleed would otherwise paint one padding step past the body edge. */
+  .gb-approvals .gb-appr-form-footer {
+    margin-block-end: 0;
+    padding-block-end: var(--id-space-2);
+  }
+
   .gb-translation:has(#trDraftMeta:not(:empty)) .gb-tr-review,
   .gb-approvals:has(#apprDetail .gb-appr-badge) > .gb-appr-layout > .gb-appr-detail {
     order: -1;

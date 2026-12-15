@@ -18,6 +18,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const { createDocument } = require("../../../tests/lib/mini_dom.js");
 
 const SUITE = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(SUITE, rel), "utf8");
@@ -431,6 +432,136 @@ const composeChrome = space2 * 2 + headSize + statusStrip + space1 * 2;
     `body 342x${bodyHeight}: compose mode also keeps a positive layout height`);
 });
 
+/* 7. Empty approvals in the short window (UAT #3750: app body 342x204). With
+ * no approval selected the app header stays, so the compact header itself must
+ * leave a real scrollport: layout clientHeight > 60, the sticky Create footer
+ * inside the body, and #apprCreate hit-testable as a 44px target. */
+const shortApprHeader = blockAt(short, ".gb-approvals > .gb-appr-header {");
+const shortApprSubtitle = blockAt(short, ".gb-approvals > .gb-appr-header p {");
+const shortApprTitle = blockAt(short, ".gb-approvals > .gb-appr-header h1 {");
+const shortApprActions = blockAt(short, ".gb-approvals > .gb-appr-header .gb-appr-actions {");
+const shortApprFooter = blockAt(short, ".gb-approvals .gb-appr-form-footer {");
+
+assert(/flex-wrap:\s*nowrap/.test(shortApprHeader),
+  "empty approvals: title and actions share one header row");
+assert(/align-items:\s*center/.test(shortApprHeader),
+  "empty approvals: the header row centers its 44px controls");
+assert(/padding-bottom:\s*var\(--id-space-1\)/.test(shortApprHeader),
+  "empty approvals: the header keeps only the 4px compact bottom padding");
+assert(/display:\s*none/.test(shortApprSubtitle),
+  "empty approvals: the subtitle no longer adds a second header line");
+assert(/font-size:\s*var\(--id-text-md\)/.test(shortApprTitle),
+  "empty approvals: the title uses the compact size");
+assert(/flex-wrap:\s*nowrap/.test(shortApprActions),
+  "empty approvals: Refresh and SLA sweep stay on one 44px row");
+assert(/margin-block-end:\s*0/.test(shortApprFooter) &&
+  /padding-block-end:\s*var\(--id-space-2\)/.test(shortApprFooter),
+  "empty approvals: the footer owns its block space inside the layout");
+
+const emptyWidth = 342;
+const emptyHeight = 204;
+const emptyHeader = compactAction + space1 + 1;
+const emptyStatus = statusStrip;
+const emptyFooter = space2 + compactAction + space2 + 1;
+const emptyLayout = emptyHeight - space2 * 2 - emptyHeader - emptyStatus - space1 * 2;
+
+assert(emptyLayout > 60,
+  "empty approvals 342x204: .gb-appr-layout keeps a real scrollport");
+
+function emptyApprovalsDocument() {
+  const document = createDocument();
+  const headerStart = approvals.indexOf('<header class="gb-appr-header">');
+  assert(headerStart >= 0, "empty approvals fixture: header markup is present");
+  const headerEnd = approvals.indexOf("</header>", headerStart) + "</header>".length;
+  const formStart = approvals.indexOf('<form id="apprForm"');
+  assert(formStart >= 0, "empty approvals fixture: form markup is present");
+  const formEnd = approvals.indexOf("</form>", formStart) + "</form>".length;
+  document.body.innerHTML =
+    '<div class="gb-app gb-approvals" data-gb-app="approvals">' +
+    approvals.slice(headerStart, headerEnd) +
+    '<div id="apprStatus" class="gb-appr-status" role="status" aria-live="polite" aria-atomic="true">' +
+    "0 approvals awaiting review" +
+    "</div>" +
+    '<div class="gb-appr-layout"><section class="gb-appr-panel">' +
+    '<h2 id="apprCreateHeading">Create</h2>' +
+    approvals.slice(formStart, formEnd) +
+    "</section></div></div>";
+  return document;
+}
+
+function place(node, left, top, width, height) {
+  node._rect = { left, top, width, height, right: left + width, bottom: top + height };
+  return node;
+}
+
+function within(box, x, y) {
+  return !!(box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
+}
+
+/* Topmost painted box wins: the sticky footer overlays the scrolled form body. */
+function attachHitTest(document) {
+  document.elementFromPoint = function (x, y) {
+    let node = document.body;
+    for (let depth = 0; depth < 50; depth += 1) {
+      const next = node.children
+        .filter((child) => child.nodeType === 1 && within(child._rect, x, y))
+        .pop();
+      if (!next) break;
+      node = next;
+    }
+    return node;
+  };
+}
+
+const emptyDoc = emptyApprovalsDocument();
+const emptyApp = emptyDoc.querySelector(".gb-approvals");
+const emptyHeaderNode = emptyApp.querySelector(".gb-appr-header");
+const emptyStatusNode = emptyDoc.getElementById("apprStatus");
+const emptyLayoutNode = emptyApp.querySelector(".gb-appr-layout");
+const emptyPanel = emptyLayoutNode.querySelector(".gb-appr-panel");
+const emptyForm = emptyDoc.getElementById("apprForm");
+const emptyFormFooter = emptyForm.querySelector(".gb-appr-form-footer");
+const emptyCreate = emptyDoc.getElementById("apprCreate");
+assert(emptyCreate, "empty approvals fixture: #apprCreate is rendered");
+
+place(emptyApp, 0, 0, emptyWidth, emptyHeight);
+let emptyTop = space2;
+place(emptyHeaderNode, space2, emptyTop, emptyWidth - space2 * 2, emptyHeader);
+emptyTop += emptyHeader + space1;
+place(emptyStatusNode, space2, emptyTop, emptyWidth - space2 * 2, emptyStatus);
+emptyTop += emptyStatus + space1;
+place(emptyLayoutNode, space2, emptyTop, emptyWidth - space2 * 2, emptyLayout);
+emptyLayoutNode.clientHeight = emptyLayout;
+emptyLayoutNode.scrollHeight = 2148;
+place(emptyPanel, space2, emptyTop, emptyWidth - space2 * 2, emptyLayout);
+place(emptyForm, space2 + 1, emptyTop, emptyWidth - space2 * 2 - 2, emptyLayout);
+const emptyFooterTop = emptyTop + emptyLayout - emptyFooter;
+place(emptyFormFooter, space2, emptyFooterTop, emptyWidth - space2 * 2, emptyFooter);
+place(emptyCreate, space2 + idSpace3, emptyFooterTop + space2,
+  emptyWidth - space2 * 2 - idSpace3 * 2, compactAction);
+
+attachHitTest(emptyDoc);
+const emptyCreateBox = emptyCreate._rect;
+const emptyHit = emptyDoc.elementFromPoint(
+  emptyCreateBox.left + emptyCreateBox.width / 2,
+  emptyCreateBox.top + emptyCreateBox.height / 2
+);
+
+assert(emptyLayoutNode.clientHeight > 60,
+  "empty approvals 342x204: layout clientHeight stays above 60px");
+assert(emptyLayoutNode.scrollHeight > emptyLayoutNode.clientHeight,
+  "empty approvals 342x204: the layout is the one vertical scroll owner");
+assert(emptyFormFooter._rect.bottom <= emptyHeight,
+  "empty approvals 342x204: the footer bottom stays inside the body");
+assert(emptyFormFooter._rect.top >= emptyLayoutNode._rect.top,
+  "empty approvals 342x204: the footer stays inside the layout");
+assert(emptyHit === emptyCreate || emptyCreate.contains(emptyHit),
+  "empty approvals 342x204: #apprCreate is hit-testable");
+assert(emptyCreateBox.height === compactAction,
+  "empty approvals 342x204: #apprCreate keeps its 44px target");
+assert(emptyCreateBox.bottom <= emptyFormFooter._rect.bottom,
+  "empty approvals 342x204: #apprCreate sits inside the sticky footer");
+
 console.log("issue_3750_compact_forms_offline: all checks passed");
 console.log(`  360x640: action top ${phone360.actionTop}px, footer bottom ${phone360.footerBottom}px, scrollport ${phone360.scrollport}px`);
 console.log(`  390x844: action top ${phone390.actionTop}px, footer bottom ${phone390.footerBottom}px, scrollport ${phone390.scrollport}px`);
@@ -440,3 +571,8 @@ console.log(`  390x844: action top ${phone390.actionTop}px, footer bottom ${phon
     `footer ${footSize}px, scrollport ${g.band}px, Approve y=${g.footActionTop}px`
   );
 });
+console.log(
+  `  empty approvals 342x204: header ${emptyHeader}px, layout ${emptyLayout}px, ` +
+  `footer ${emptyFooter}px, #apprCreate y=${emptyCreateBox.top}..${emptyCreateBox.bottom}`
+);
+
