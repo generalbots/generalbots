@@ -259,6 +259,11 @@ FakeNode.prototype.setAttribute = function (name, value) {
 FakeNode.prototype.getAttribute = function (name) {
   return hasAttr(this, name) ? this._attrs[name] : null;
 };
+FakeNode.prototype.removeAttribute = function (name) {
+  delete this._attrs[name];
+  if (this._rawAttrs) delete this._rawAttrs[name];
+  if (name === "class") this.className = "";
+};
 FakeNode.prototype.hasAttribute = function (name) { return hasAttr(this, name); };
 
 FakeNode.prototype.addEventListener = function (type, fn) {

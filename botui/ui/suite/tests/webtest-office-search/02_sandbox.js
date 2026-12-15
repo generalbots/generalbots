@@ -34,6 +34,20 @@ SyncThenable.prototype.catch = function (onErr) {
   if (!this.rejected) return this;
   return settle(onErr(this.value));
 };
+// Shipped modules chain `.finally` after `.catch` to clear an in-flight fetch
+// flag (command-palette-catalog.js). A thenable without it throws before any
+// row can be rendered, so the sandbox has to answer the full chain.
+SyncThenable.prototype.finally = function (onDone) {
+  var failed = this.rejected;
+  if (typeof onDone === "function") {
+    try {
+      onDone();
+    } catch (error) {
+      return new SyncThenable(error, true);
+    }
+  }
+  return new SyncThenable(this.value, failed);
+};
 
 function GbEvent(type) {
   this.type = type;
