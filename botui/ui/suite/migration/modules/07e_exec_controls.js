@@ -137,8 +137,10 @@
   function retry() {
     if (exec.job && exec.job.bundle_worker === true) {
       var jobId = M.state.jobId;
+      var reviewed = exec.job.retry_review;
+      if (exec.job.id !== jobId || !reviewed || isBusy("retry")) return Promise.resolve(null);
       busy("retry", true);
-      return M.execApi.retry({ error_classes: ["store-failed"] }).then(function (payload) {
+      return M.execApi.retry({ error_classes: ["store-failed"], reviewed: reviewed }).then(function (payload) {
         busy("retry", false);
         if (jobId !== M.state.jobId) return null;
         M.status(t("migration-bundle-retry-staged",
@@ -310,7 +312,8 @@
       "migration-exec-resume-unavailable", "Only a paused job can be resumed.");
     var bundleRetry = exec.job && exec.job.bundle_worker === true;
     var canRetry = bundleRetry
-      ? (current === "paused" || current === "done") && exec.job.retryable > 0
+      ? (current === "paused" || current === "done") && exec.job.id === M.state.jobId &&
+        !!exec.job.retry_review && exec.job.retryable > 0
       : exec.errors.length > 0;
     setDisabled("[data-exec-action=retry]", isBusy("retry") || !canRetry,
       "migration-exec-retry-unavailable", "There is no failed item to retry.");

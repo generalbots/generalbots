@@ -108,6 +108,10 @@ pub(super) async fn detail(
         display["surfaces"] = progress["surfaces"].clone();
         display["bundle_worker"] = json!(true);
         display["retryable"] = progress["retryable"].clone();
+        display["retry_review"] = json!({
+            "checkpoint_revision": progress["revision"],
+            "plan_revision": progress["plan_revision"],
+        });
         // The public job view never needs the internal worker claim.
         if let Some(object) = display.as_object_mut() {
             object.remove("bundle_run");
@@ -325,6 +329,7 @@ pub(super) async fn resume(
 pub(super) struct RetryScope {
     surfaces: Option<Vec<String>>,
     error_classes: Option<Vec<String>>,
+    reviewed: Option<ResumeRevision>,
 }
 
 pub(super) async fn retry(
@@ -342,6 +347,10 @@ pub(super) async fn retry(
     {
         return Err(super::bundle_worker::error(journal::WorkerError::Conflict, &headers));
     }
+    let Some(reviewed) = body.reviewed else {
+        return Err(super::bundle_worker::error(journal::WorkerError::Conflict, &headers));
+    };
+    let revision = (reviewed.checkpoint_revision, reviewed.plan_revision);
     let surfaces = body.surfaces.unwrap_or_else(|| vec!["conversation".into(), "memory".into()]);
     if surfaces.is_empty() || surfaces.len() > 2 ||
         surfaces.iter().any(|surface| !matches!(surface.as_str(), "conversation" | "memory"))
@@ -350,7 +359,7 @@ pub(super) async fn retry(
     }
     let mut conn = state.conn.get().map_err(|e| api_error_internal("migration retry pool", e))?;
     let count = journal::update(&mut conn, &scope, job_id, |conn, job| {
-        journal::stage_retry(conn, job, &surfaces)
+        journal::stage_retry(conn, job, &surfaces, revision)
     }).map_err(|e| super::bundle_worker::error(e, &headers))?;
     Ok(Json(json!({ "queued_for_review": count })))
 }

@@ -169,10 +169,13 @@ pub(super) fn finish(
 /// Stage at most ten transactional failures for one retry. A Drive or tool
 /// write may have partially reached its destination and stays for review.
 pub(super) fn stage_retry(
-    conn: &mut PgConnection, job: &mut Job, surfaces: &[String],
+    conn: &mut PgConnection, job: &mut Job, surfaces: &[String], revision: (Uuid, Uuid),
 ) -> Result<u64> {
     let run = job.bundle_run.as_mut().ok_or(WorkerError::Conflict)?;
-    if run.in_flight.is_some() || !matches!(job.state, JobState::Paused | JobState::Done) {
+    if revision != (run.checkpoint_revision, run.plan_revision)
+        || run.in_flight.is_some()
+        || !matches!(job.state, JobState::Paused | JobState::Done)
+    {
         return Err(WorkerError::Conflict);
     }
     let count = diesel::sql_query(
