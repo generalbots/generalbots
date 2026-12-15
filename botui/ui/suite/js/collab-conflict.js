@@ -23,7 +23,12 @@
       "#gb-conflict-banner .gbc-head .gbc-count{background:#dc2626;color:#fff;border-radius:999px;",
       "padding:1px 8px;font-size:12px;}",
       "#gb-conflict-banner .gbc-close{margin-left:auto;background:none;border:none;color:#fca5a5;",
-      "font-size:18px;line-height:1;cursor:pointer;padding:0 4px;}",
+      "display:inline-grid;place-items:center;min-width:32px;min-height:32px;",
+      "border-radius:var(--id-radius-sm);cursor:pointer;padding:0 4px;}",
+      "#gb-conflict-banner .gbc-close:hover{background:var(--id-fill);color:var(--id-ink);}",
+      "#gb-conflict-banner .gbc-close:focus-visible{outline:none;box-shadow:var(--id-focus);}",
+      "@media(pointer:coarse){#gb-conflict-banner .gbc-close{min-width:44px;min-height:44px;}}",
+      "#gb-conflict-banner .gbc-who .gb-icon{display:inline-block;vertical-align:middle;}",
       "#gb-conflict-banner .gbc-list{max-height:280px;overflow-y:auto;padding:6px 10px 10px;}",
       "#gb-conflict-banner .gbc-item{background:#991b1b;border:1px solid #b91c1c;border-radius:8px;",
       "padding:10px 12px;margin-top:8px;color:#fee2e2;font-size:12.5px;}",
@@ -70,7 +75,10 @@
   }
 
   function actorBadge(actorType) {
-    return actorType === "llm" ? "🤖" : "👤";
+    var ai = actorType === "llm";
+    var glyph = window.GBIcons ? window.GBIcons.command(ai ? "ai-suggestion" : "human-edit") : "";
+    var label = ai ? T("conflict-actor-ai", "AI") : T("conflict-actor-human", "Human");
+    return glyph + " " + esc(label);
   }
 
   function build() {
@@ -84,7 +92,8 @@
       '<div class="gbc-head">' +
       '<span>' + esc(T("conflict-title", "Conflicting edits")) + '</span>' +
       '<span class="gbc-count"></span>' +
-      '<button class="gbc-close" title="' + esc(T("conflict-dismiss", "Dismiss")) + '">×</button>' +
+      '<button type="button" class="gbc-close" aria-label="' + esc(T("conflict-dismiss", "Dismiss")) + '">' +
+      (window.GBIcons ? window.GBIcons.command("close") : esc(T("conflict-dismiss", "Dismiss"))) + '</button>' +
       '</div>' +
       '<div class="gbc-list"></div>';
     document.body.appendChild(banner);

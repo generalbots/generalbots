@@ -25,20 +25,8 @@
   }
 
   function iconMarkup(inst) {
-    var inner =
-      '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>';
-    if (inst.kind === "web") {
-      inner =
-        '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>';
-    } else if (inst.kind === "app") {
-      var app = findApp(inst.appId);
-      if (app && app.icon) inner = app.icon;
-    }
-    return (
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-      inner +
-      "</svg>"
-    );
+    if (inst.kind === "app") return window.GBIcons.app(inst.appId);
+    return window.GBIcons.html(inst.kind === "web" ? "globe" : "layout");
   }
 
   function appendScripts(container, scripts) {

@@ -41,6 +41,20 @@
         return box;
     }
 
+    function commandButton(cls, command, key, fallback) {
+        var button = D.el("button", cls);
+        button.type = "button";
+        if (window.GBIcons) {
+            var icon = D.el("span", "vibe-deploy-command-icon");
+            icon.innerHTML = window.GBIcons.command(command);
+            button.appendChild(icon);
+        }
+        var label = D.el("span", "", window.gbT ? window.gbT(key, fallback) : fallback);
+        label.setAttribute("data-i18n", key);
+        button.appendChild(label);
+        return button;
+    }
+
     function main() {
         var box = document.createElement("div");
         box.className = "vibe-dialog-main";
@@ -50,14 +64,14 @@
         label.id = "vibeDeployLabel";
         var spacer = D.el("span");
         spacer.style.flex = "1";
-        var probe = D.el("button", "vibe-btn", "🔍 Probe env");
+        var probe = commandButton("vibe-btn", "probe-environment", "vibe-deploy-command-probe", "Probe environment");
         probe.addEventListener("click", M.probeEnv);
-        var preview = D.el("button", "vibe-btn", "🌐 Preview App");
+        var preview = commandButton("vibe-btn", "preview-app", "vibe-deploy-command-preview", "Preview app");
         preview.addEventListener("click", M.previewApp);
-        var promote = D.el("button", "vibe-btn", "⬆ Promote test → public");
+        var promote = commandButton("vibe-btn", "promote-release", "vibe-deploy-command-promote", "Promote test to public");
         promote.title = "Copy the tested release ({slug}-test) to the public site ({slug})";
         promote.addEventListener("click", M.promoteSite);
-        var deployBtn = D.el("button", "vibe-btn primary", "🚀 Deploy pipeline");
+        var deployBtn = commandButton("vibe-btn primary", "deploy-pipeline", "vibe-deploy-command-pipeline", "Deploy pipeline");
         deployBtn.addEventListener("click", M.deployPipeline);
         toolbar.appendChild(label);
         toolbar.appendChild(spacer);
@@ -74,7 +88,8 @@
         var secBox = D.el("div", "vibe-card");
         secBox.style.margin = "12px 0 0";
         var secHead = D.el("div", "vibe-dialog-title");
-        secHead.textContent = "🔐 APP SECURITY";
+        secHead.setAttribute("data-i18n", "vibe-deploy-command-security");
+        secHead.textContent = window.gbT ? window.gbT("vibe-deploy-command-security", "App security") : "App security";
         secHead.style.padding = "10px";
         var secHint = D.el("div");
         secHint.style.cssText = "font-size: var(--id-text-xs);color:var(--text-muted);padding:0 10px 8px;";

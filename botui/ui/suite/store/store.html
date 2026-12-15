@@ -10,12 +10,12 @@
     <div class="gb-store" id="gb-store">
         <header class="store-header">
             <div class="store-title">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                <span data-icon="package" aria-hidden="true"></span>
                 <h1 data-i18n="app-store-name">App Store</h1>
             </div>
             <div class="store-search">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="search" id="storeSearch" data-tour="store.search" data-i18n-placeholder="store-placeholder-search" autocomplete="off" />
+                <span data-command-icon="search" aria-hidden="true"></span>
+                <input type="search" id="storeSearch" data-tour="store.search" aria-label="Search apps" data-i18n-aria-label="start-menu-search" data-i18n-placeholder="store-placeholder-search" autocomplete="off" />
             </div>
         </header>
         <nav class="store-cats" id="storeCats" data-tour="store.categories"></nav>
@@ -26,11 +26,12 @@
             <aside class="store-detail" id="storeDetail" hidden role="complementary" aria-labelledby="storeDetailTitle"></aside>
         </div>
     </div>
+    <script src="/suite/js/gb-icons.js?v=3"></script>
     <script src="/suite/store/tour.js?v=1"></script>
     <script src="/suite/store/openability.js?v=1"></script>
     <script src="/suite/js/gb-open.js?v=1"></script>
     <script src="/suite/store/store-nav.js?v=1"></script>
     <script src="/suite/store/store-search.js?v=1"></script>
-    <script src="/suite/store/store.js?v=2"></script>
+    <script src="/suite/store/store.js?v=3"></script>
 </body>
 </html>

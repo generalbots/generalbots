@@ -156,7 +156,10 @@ const AgentControl = (() => {
     }
     const html =
       '<div class="gb-agent-control">' +
-      "<h3>🤖 Agent permissions</h3>" +
+      '<h3><span data-command-icon="agent-permissions" aria-hidden="true"></span> ' +
+      '<span data-i18n="agent-permissions-title">' +
+      escapeHtml(window.gbT ? window.gbT("agent-permissions-title", "Agent permissions") : "Agent permissions") +
+      '</span></h3>' +
       '<p class="gb-ac-hint">The desktop agent (Concierge/Spotlight) must ask before acting in each app. Set a default per action below.</p>' +
       '<table class="gb-ac-table"><thead><tr><th>App</th>' +
       DEFAULT_ACTIONS.map(function (a) { return "<th>" + a + "</th>"; }).join("") +

@@ -43,7 +43,7 @@ O General Bots Desktop é um **assistente de inteligência artificial que roda n
 - **Identidade por tokens `--id-*`**: neutros, raios, sombras, movimento, escala de tipo e fontes são fixos; só o acento muda em tempo de execução (`identity-tokens.css:1-9`). O tema Default não define paleta paralela: ele só apelida variáveis legadas para os tokens (`default.css:17-126`).
 - **Acento derivado de uma só cor**, com contraste WCAG 2 ≥ 4,5:1 para o texto de acento (`accent.js:1,160-231`).
 - **Sem flash no primeiro quadro**: tema e tamanho do texto são aplicados no `<head>` antes da pintura (`theme.js:1-11`, `textsize.js:1-7`, `assistant.html:11-14`).
-- **Offline**: ícones e logos inline, "no font, no CDN, no sprite file" (`11_icons.js:5-6`; `10f_provider_logos.js:3`); fontes woff2 locais (`fonts.css:1-7`).
+- **Offline**: ícones e logos inline, "no font, no CDN, no sprite file" (`js/gb-icons.js`; `10f_provider_logos.js:3`); fontes woff2 locais (`fonts.css:1-7`).
 - **Barra de qualidade**: "a experiência, o design e a utilidade dos melhores assistentes de desktop; o diferencial é a soberania dos dados, visível e verificável" (`GBGOV/PLAN.md` §1).
 
 ---
@@ -322,7 +322,7 @@ Contrato: evento `gb.activity` com `{id, kind, status: started|completed|failed|
 
 ## 5. Ícones e logos
 
-- **Phosphor regular** (MIT, `@phosphor-icons/core` 2.1.1), 39 ícones inline em `11_icons.js`, com viewBox 256, `stroke-width="16"` (≈1,5px a 24px), `currentColor` e tamanho padrão 16px. API: `GBIcon(nome, tamanho, classe)` → `<svg class="gb-icon">`; um nome desconhecido gera um `<span>` vazio (`11_icons.js:1-14,69-76`).
+- **Catálogo de ícones** (`js/gb-icons.js`): o conjunto de referência do Assistant usa Phosphor Regular (MIT, `@phosphor-icons/core` 2.1.1). O renderizador compartilhado usa viewBox 256, traço equivalente a 16 unidades, `currentColor` e tamanho padrão de 16px. `GBIcon()` e `GBIcons.html()` renderizam glifos por nome. `GBIcons.command()` e `GBIcons.app()` resolvem os IDs dos comandos e dos aplicativos. Glifos decorativos incluem `aria-hidden` e `focusable="false"`.
 - **SVGs escritos à mão** (estilo de traço viewBox 24, `stroke-width="2"`) convivem com o Phosphor: 9 em `assistant.html`, 9 em `10c_settings_garage.js` (ícones de modo 20px), além de `04_sidebar.js`, `08_consent.js` e outros (14 arquivos).
 - **Logos de provedores** (`10f_provider_logos.js`, `@lobehub/icons-static-svg` 1.80.0, MIT): `openai, anthropic, gemini, xai, meta, mistral, deepseek, qwen, kimi, zhipu, hunyuan, minimax, openrouter, groq, copilot, cursor, ibm` (17). viewBox 24; as marcas monocromáticas usam `currentColor`, e algumas mantêm as cores da marca (p.ex. hunyuan `#0055E9`). São exibidos a 22px num quadrado de 40px (48/28 no cabeçalho de configuração) e a 16px no menu de modelos (`assistant-providers.css:26-29,48-49,83-84`).
 
