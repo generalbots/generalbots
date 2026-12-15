@@ -150,14 +150,115 @@ async function updateTaskProgress(taskId, pct) {
 }
 
 
-function triggerImportPicker() {
+var PROJECT_IMPORT_DEFAULT_ACCEPT = '.xml,.csv,.json';
+
+function triggerImportPicker(accept) {
     const input = document.getElementById('project-import-input');
-    if (input) input.click();
+    if (!input) return;
+    input.setAttribute('accept', accept || PROJECT_IMPORT_DEFAULT_ACCEPT);
+    input.click();
+}
+
+function projectImportNotice() {
+    return document.getElementById('project-import-notice');
+}
+
+function hideProjectImportNotice() {
+    const notice = projectImportNotice();
+    if (!notice) return;
+    notice.textContent = '';
+    notice.removeAttribute('data-tone');
+    notice.removeAttribute('role');
+    notice.removeAttribute('aria-live');
+    notice.setAttribute('hidden', 'hidden');
+    notice.hidden = true;
+}
+
+function projectImportButton(label, action, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = action === 'xml' ? 'btn-secondary' : 'btn-cancel';
+    button.setAttribute('data-project-import-action', action);
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    return button;
+}
+
+/* #3698 — an inline, XRM-style notice so a refused import never blocks the
+ * project view or replaces the selection with an empty project. */
+function showProjectImportNotice(message, actions, tone) {
+    const notice = projectImportNotice();
+    if (!notice) {
+        projectAlert(message);
+        return;
+    }
+    notice.textContent = '';
+    notice.setAttribute('role', 'alert');
+    notice.setAttribute('aria-live', 'assertive');
+    notice.setAttribute('aria-atomic', 'true');
+    notice.setAttribute('data-tone', tone || 'error');
+    notice.removeAttribute('hidden');
+    notice.hidden = false;
+
+    const text = document.createElement('p');
+    text.className = 'project-import-notice-text';
+    text.textContent = String(message);
+    notice.appendChild(text);
+
+    if (!actions || !actions.length) return;
+    const row = document.createElement('div');
+    row.className = 'project-import-notice-actions';
+    actions.forEach(function (spec) {
+        row.appendChild(projectImportButton(spec.label, spec.action, spec.onClick));
+    });
+    notice.appendChild(row);
+    const first = row.querySelector('button');
+    if (first && typeof first.focus === 'function') first.focus();
+}
+
+function showUnsupportedMppImportNotice() {
+    showProjectImportNotice(
+        projectT(
+            'project-import-mpp-unsupported',
+            'Native Microsoft Project (.mpp) files cannot be read here. In Microsoft Project, choose File > Save As > XML, then choose Open again. No project was created.'
+        ),
+        [
+            {
+                label: projectT('project-import-choose-xml', 'Choose XML'),
+                action: 'xml',
+                onClick: function () {
+                    hideProjectImportNotice();
+                    triggerImportPicker('.xml');
+                }
+            },
+            {
+                label: projectT('action-cancel', 'Cancel'),
+                action: 'cancel',
+                onClick: hideProjectImportNotice
+            }
+        ]
+    );
+}
+
+function projectImportIsNativeMpp(file) {
+    const name = String((file && file.name) || '').toLowerCase();
+    const type = String((file && file.type) || '').toLowerCase();
+    return /\.mpp$/.test(name) || type === 'application/vnd.ms-project';
+}
+
+function projectImportLooksUnsupportedMpp(detail) {
+    return /\.mpp|mpp_unsupported|native microsoft project/i.test(String(detail || ''));
 }
 
 async function handleImportFile(input) {
     const file = input.files && input.files[0];
     if (!file) return;
+
+    if (projectImportIsNativeMpp(file)) {
+        input.value = '';
+        showUnsupportedMppImportNotice();
+        return;
+    }
 
     const form = new FormData();
     form.append('file', file);
@@ -167,6 +268,7 @@ async function handleImportFile(input) {
         if (resp.ok) {
             const result = await resp.json();
             input.value = '';
+            hideProjectImportNotice();
             if (result.warnings && result.warnings.length) {
                 projectAlert(result.warnings.map((w) => w.message).join('\n'), projectT('project-import-warnings-title', 'Import warnings'));
             }
@@ -176,10 +278,30 @@ async function handleImportFile(input) {
             }
         } else {
             const err = await resp.json().catch(() => ({}));
-            projectAlert(projectT('project-import-failed', 'Import failed: ' + (err.error || resp.status), { error: err.error || resp.status }));
+            input.value = '';
+            if (projectImportLooksUnsupportedMpp(err.error)) {
+                showUnsupportedMppImportNotice();
+            } else {
+                showProjectImportNotice(
+                    projectT('project-import-failed', 'Import failed: {error}', { error: err.error || resp.status }),
+                    [{
+                        label: projectT('action-cancel', 'Cancel'),
+                        action: 'cancel',
+                        onClick: hideProjectImportNotice
+                    }]
+                );
+            }
         }
     } catch (e) {
-        projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));
+        input.value = '';
+        showProjectImportNotice(
+            projectT('project-error', 'Error: {error}', { error: e.message }),
+            [{
+                label: projectT('action-cancel', 'Cancel'),
+                action: 'cancel',
+                onClick: hideProjectImportNotice
+            }]
+        );
     }
 }
 

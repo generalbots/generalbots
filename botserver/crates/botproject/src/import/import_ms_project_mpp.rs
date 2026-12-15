@@ -1,49 +1,18 @@
 use super::*;
 
+/// #3698 — native `.mpp` is a binary container this importer does not read
+/// yet. Refusing the format here runs before `ProjectService::import_data`, so
+/// an unsupported upload can never create an empty project that looks like a
+/// successful import. The message names only the supported alternative.
+pub(super) const MPP_UNSUPPORTED_MESSAGE: &str = "Native Microsoft Project (.mpp) files cannot be read here yet. In Microsoft Project, choose File > Save As > XML, then import the saved .xml file. No project was created.";
+
 impl ProjectImportService {
     pub(super) fn import_ms_project_mpp<R: Read>(
         &self,
         _reader: R,
-        options: &ImportOptions,
+        _options: &ImportOptions,
     ) -> Result<ImportResult, String> {
-        let project = Project {
-            id: Uuid::new_v4(),
-            organization_id: options.organization_id,
-            name: "Imported MPP Project".to_string(),
-            description: Some(
-                "MPP format requires conversion. Please export as XML from MS Project.".to_string(),
-            ),
-            start_date: Utc::now().date_naive(),
-            end_date: None,
-            status: ProjectStatus::Planning,
-            owner_id: options.owner_id,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
-            settings: ProjectSettings::default(),
-        };
-
-        Ok(ImportResult {
-            project,
-            tasks: Vec::new(),
-            resources: Vec::new(),
-            assignments: Vec::new(),
-            warnings: vec![ImportWarning {
-                code: "MPP_NOT_SUPPORTED".to_string(),
-                message: "Native MPP format is not fully supported. Please export as XML from MS Project for best results.".to_string(),
-                source_element: None,
-                suggested_action: Some("Use File > Save As > XML in MS Project".to_string()),
-            }],
-            errors: Vec::new(),
-            stats: ImportStats {
-                tasks_imported: 0,
-                tasks_skipped: 0,
-                resources_imported: 0,
-                dependencies_imported: 0,
-                assignments_imported: 0,
-                custom_fields_imported: 0,
-                import_duration_ms: 0,
-            },
-        })
+        Err(MPP_UNSUPPORTED_MESSAGE.to_string())
     }
 
     pub(super) fn import_json<R: Read>(
@@ -130,6 +99,7 @@ impl ProjectImportService {
                     start_date,
                     end_date,
                     duration_days: json_task.duration.unwrap_or(1),
+                    duration_working_minutes: None,
                     percent_complete: json_task.progress.unwrap_or(0),
                     status: TaskStatus::NotStarted,
                     priority: TaskPriority::Normal,
@@ -165,5 +135,23 @@ impl ProjectImportService {
             errors: Vec::new(),
             stats,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mpp_is_refused_before_any_project_is_built() {
+        let service = ProjectImportService::new();
+        let options = ImportOptions {
+            format: ImportFormat::MsProjectMpp,
+            ..ImportOptions::default()
+        };
+
+        let result = service.import(std::io::empty(), options);
+
+        assert_eq!(result.err(), Some(MPP_UNSUPPORTED_MESSAGE.to_string()));
     }
 }
