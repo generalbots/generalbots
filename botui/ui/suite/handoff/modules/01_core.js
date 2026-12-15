@@ -20,6 +20,8 @@ Object.assign(app, {
         transcripts: [],
         sla: null,
         current: null,
+        currentEvents: [],
+        conversationSelection: null,
         lastError: null
     },
 

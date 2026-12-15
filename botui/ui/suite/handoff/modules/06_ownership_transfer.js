@@ -118,7 +118,10 @@
         var available = document.getElementById('handoff-context-availability');
         var control = document.getElementById('handoff-context-control');
         var reply = document.getElementById('conversation-reply-form');
-        if (reply) reply.hidden = !item || !canControl(item);
+        var resolve = document.getElementById('conversation-resolve');
+        var locked = !canControl(item);
+        if (reply) reply.hidden = locked;
+        if (resolve) resolve.hidden = locked;
         if (age) age.textContent = item ? app.fmtTime(item.wait_seconds || 0) : '—';
         if (owner) owner.textContent = ownerLabel(item);
         if (available) available.textContent = item ? availability(item) : '—';
@@ -138,15 +141,9 @@
     }
 
     var baseOpenConversation = app.openConversation;
-    app.openConversation = async function (id) {
-        app._conversationOpener = document.activeElement;
-        await baseOpenConversation.call(this, id);
-        renderConversationContext(this.state.current);
-        if (this.state.current && this.state.current.id === id) {
-            appendLastTransfer(this.state.current);
-            var resolve = document.getElementById('conversation-resolve');
-            if (resolve && !canControl(this.state.current)) resolve.hidden = true;
-        }
+    app.openConversation = function (id) {
+        this._conversationOpener = document.activeElement;
+        return baseOpenConversation.call(this, id);
     };
 
     var baseCloseConversation = app.closeConversation;
@@ -168,7 +165,6 @@
     }
 
     function appendConversationEvents(events) {
-        if (!Array.isArray(events)) return;
         events.forEach(function (event) {
             if (!isTransferEvent(event)) return;
             var payload = event.payload || {};
@@ -181,6 +177,7 @@
                 createdAt: event.created_at
             });
         });
+        if (app.state.current) appendLastTransfer(app.state.current);
     }
     app.appendConversationEvents = appendConversationEvents;
 
@@ -197,7 +194,8 @@
 
     function appendTimeline(transfer) {
         var thread = document.getElementById('conversation-thread');
-        if (!thread || !transfer) return;
+        var item = app.state.current;
+        if (!thread || !transfer || !item || String(transfer.queueId) !== String(item.id)) return;
         var key = eventKey(transfer);
         var exists = Array.prototype.some.call(thread.querySelectorAll('[data-transfer-event]'), function (node) {
             return node.getAttribute('data-transfer-event') === key;
