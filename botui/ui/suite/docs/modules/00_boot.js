@@ -204,17 +204,10 @@
   }
 
   function localSidebarHtml(items) {
-    var rows = items.map(function (item) {
-      var title = item.title || "Untitled Document";
-      return (
-        '<button type="button" class="dc-file-row" data-doc-id="' +
-        escapeHtml(item.id) +
-        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:var(--id-ink);font-size: var(--id-text-xs);cursor:pointer;">' +
-        escapeHtml(title) +
-        "</button>"
-      );
-    });
-    return rows.join("");
+    if (!window.DocsSidebarRows || typeof window.DocsSidebarRows.html !== "function") {
+      return "";
+    }
+    return window.DocsSidebarRows.html(items);
   }
 
   function bindLocalSidebar(host) {

@@ -168,3 +168,10 @@ docs-ai-destination-allowed = 此目标允许 { $classification } 内容。
 docs-ai-destination-blocked = { $classification } 内容无法发送到 { $destination }。请选择更近的模型或联系管理员。
 docs-ai-destination-unknown = 无法确认 AI 目标，因此不会发送所选文本。
 docs-ai-destination-sending = 正在将 { $count } 个字符发送到 { $destination }。
+# #4129 — 文件侧边栏：将共享给我的文档与我自己的文件区分开。
+docs-shared-by = 由 { $owner } 共享
+docs-shared-with-you = 与你共享
+docs-role-viewer = 可查看
+docs-role-commenter = 可评论
+docs-role-editor = 可编辑
+docs-role-owner = 所有者

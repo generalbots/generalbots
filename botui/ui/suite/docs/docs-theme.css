@@ -50,3 +50,40 @@
   border-right: 1px solid var(--id-line);
   color: var(--id-text);
 }
+
+/* #4129 — an incoming share is visible before the document is opened. The
+ * badge marks the row; the role line says what the caller may do with it. */
+#docs-app.docs-app .dc-metadata-card {
+  min-height: 44px;
+}
+
+#docs-app.docs-app .dc-metadata-card:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+#docs-app.docs-app .dc-share-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#docs-app.docs-app .dc-share-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#docs-app.docs-app .dc-share-role {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}

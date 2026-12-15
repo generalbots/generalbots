@@ -41,8 +41,10 @@ pub async fn handle_list_documents(
         let state = Arc::clone(&state);
         let user = user.clone();
         handles.push(tokio::spawn(async move {
-            let owner_id =
-                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)?;
+            // #4129 — one ACL read yields both the owner namespace and the
+            // caller's effective role, so the sidebar can label the share.
+            let (owner_id, role) =
+                super::export::export_acl::shared_owner_and_role(&state, &user, &doc_id)?;
             if owner_id == user.id().to_string() {
                 return None;
             }
@@ -50,6 +52,7 @@ pub async fn handle_list_documents(
                 .await
                 .ok()
                 .flatten()?;
+            let owner_name = super::export::export_acl::owner_display_name(&state, &owner_id);
             Some(DocumentMetadata {
                 id: doc.id,
                 title: doc.title,
@@ -58,6 +61,10 @@ pub async fn handle_list_documents(
                 updated_at: doc.updated_at,
                 word_count: crate::storage_core::count_words(&doc.content),
                 storage_type: "html".to_string(),
+                shared: true,
+                owner_name,
+                shared_role: role
+                    .map(|role| super::export::export_acl::role_token(role).to_string()),
             })
         }));
     }

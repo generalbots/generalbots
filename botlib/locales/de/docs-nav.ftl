@@ -168,3 +168,10 @@ docs-ai-destination-allowed = Dieses Ziel ist für { $classification }-Inhalte z
 docs-ai-destination-blocked = { $classification }-Inhalte können nicht an { $destination } gesendet werden. Wählen Sie ein näheres Modell oder fragen Sie einen Administrator.
 docs-ai-destination-unknown = Das KI-Ziel konnte nicht bestätigt werden, daher wird der ausgewählte Text nicht gesendet.
 docs-ai-destination-sending = { $count } Zeichen werden an { $destination } gesendet.
+# #4129 — Dateileiste: eine eingehende Freigabe ist von einer eigenen Datei unterscheidbar.
+docs-shared-by = Geteilt von { $owner }
+docs-shared-with-you = Mit dir geteilt
+docs-role-viewer = Kann ansehen
+docs-role-commenter = Kann kommentieren
+docs-role-editor = Kann bearbeiten
+docs-role-owner = Eigentümer

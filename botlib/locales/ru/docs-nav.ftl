@@ -168,3 +168,10 @@ docs-ai-destination-allowed = Это назначение разрешено д�
 docs-ai-destination-blocked = Содержимое «{ $classification }» нельзя отправить в { $destination }. Выберите более близкую модель или обратитесь к администратору.
 docs-ai-destination-unknown = Не удалось подтвердить назначение ИИ, поэтому выделенный текст не будет отправлен.
 docs-ai-destination-sending = Отправка { $count } символов в { $destination }.
+# #4129 — панель файлов: полученный доступ отличается от собственного файла.
+docs-shared-by = Доступ предоставил(а) { $owner }
+docs-shared-with-you = Доступ предоставлен вам
+docs-role-viewer = Может просматривать
+docs-role-commenter = Может комментировать
+docs-role-editor = Может редактировать
+docs-role-owner = Владелец

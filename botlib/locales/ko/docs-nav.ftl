@@ -168,3 +168,10 @@ docs-ai-destination-allowed = 이 대상은 { $classification } 콘텐츠에 허
 docs-ai-destination-blocked = { $classification } 콘텐츠는 { $destination }(으)로 보낼 수 없습니다. 더 가까운 모델을 선택하거나 관리자에게 문의하세요.
 docs-ai-destination-unknown = AI 대상을 확인할 수 없어 선택한 텍스트를 보내지 않습니다.
 docs-ai-destination-sending = { $count }자를 { $destination }(으)로 보내는 중입니다.
+# #4129 — 파일 사이드바: 공유받은 문서를 내 파일과 구분합니다.
+docs-shared-by = { $owner }님이 공유함
+docs-shared-with-you = 나와 공유됨
+docs-role-viewer = 보기 가능
+docs-role-commenter = 댓글 가능
+docs-role-editor = 편집 가능
+docs-role-owner = 소유자

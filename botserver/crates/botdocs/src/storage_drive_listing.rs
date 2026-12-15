@@ -58,6 +58,9 @@ pub async fn list_documents_from_drive(
                 .unwrap_or_else(Utc::now),
             word_count: meta["word_count"].as_u64().unwrap_or(0) as usize,
             storage_type: "html".to_string(),
+            shared: false,
+            owner_name: None,
+            shared_role: None,
         });
     }
 

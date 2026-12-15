@@ -168,3 +168,10 @@ docs-ai-destination-allowed = この送信先は { $classification } コンテ�
 docs-ai-destination-blocked = { $classification } コンテンツは { $destination } に送信できません。より近いモデルを選ぶか、管理者に相談してください。
 docs-ai-destination-unknown = AI の送信先を確認できないため、選択したテキストは送信されません。
 docs-ai-destination-sending = { $count } 文字を { $destination } に送信中です。
+# #4129 — ファイルサイドバー: 共有された文書を自分のファイルと区別する。
+docs-shared-by = { $owner } が共有
+docs-shared-with-you = あなたと共有
+docs-role-viewer = 閲覧可能
+docs-role-commenter = コメント可能
+docs-role-editor = 編集可能
+docs-role-owner = 所有者

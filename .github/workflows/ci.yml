@@ -1491,6 +1491,15 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/issue_4124_collab_share_stale_read_offline.js
 
+      # #4129 — an incoming Docs share is distinct from an owned file in the
+      # Files sidebar: owner and effective role render before opening, and the
+      # badge survives a refresh and a rename because it comes from the share
+      # relationship, not the title. Offline Node fixtures, no server.
+      - name: "Guard: Docs shared-vs-owned Files sidebar (#4129)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_4129_docs_shared_sidebar_offline.js
+
       # #3710 — five editors on one Docs body: the client merges independent
       # blocks and retries; the server refuses a stale expected_version with
       # 409 carrying the current revision/body, and old callers stay accepted.

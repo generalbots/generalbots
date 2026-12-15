@@ -168,3 +168,10 @@ docs-ai-destination-allowed = This destination is allowed for { $classification 
 docs-ai-destination-blocked = { $classification } content cannot be sent to { $destination }. Choose a closer model or ask an administrator.
 docs-ai-destination-unknown = The AI destination could not be confirmed, so the selected text will not be sent.
 docs-ai-destination-sending = Sending { $count } characters to { $destination }.
+# #4129 — Files sidebar: an incoming share is distinct from an owned file.
+docs-shared-by = Shared by { $owner }
+docs-shared-with-you = Shared with you
+docs-role-viewer = Can view
+docs-role-commenter = Can comment
+docs-role-editor = Can edit
+docs-role-owner = Owner

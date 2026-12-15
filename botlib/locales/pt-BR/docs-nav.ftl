@@ -168,3 +168,10 @@ docs-ai-destination-allowed = Este destino é permitido para conteúdo { $classi
 docs-ai-destination-blocked = Conteúdo { $classification } não pode ser enviado para { $destination }. Escolha um modelo mais próximo ou peça a um administrador.
 docs-ai-destination-unknown = Não foi possível confirmar o destino da IA, então o texto selecionado não será enviado.
 docs-ai-destination-sending = Enviando { $count } caracteres para { $destination }.
+# #4129 — barra de arquivos: um compartilhamento recebido é distinto de um arquivo próprio.
+docs-shared-by = Compartilhado por { $owner }
+docs-shared-with-you = Compartilhado com você
+docs-role-viewer = Pode visualizar
+docs-role-commenter = Pode comentar
+docs-role-editor = Pode editar
+docs-role-owner = Proprietário

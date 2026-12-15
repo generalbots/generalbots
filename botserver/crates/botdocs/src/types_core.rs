@@ -261,6 +261,19 @@ pub struct DocumentMetadata {
     pub updated_at: DateTime<Utc>,
     pub word_count: usize,
     pub storage_type: String,
+    /// #4129 — true when the caller only holds a grant on a document that
+    /// lives in somebody else's namespace. The Files sidebar renders a shared
+    /// badge from this flag, never from the title or the storage type.
+    #[serde(default)]
+    pub shared: bool,
+    /// #4129 — display name of the owner for a shared row, when the directory
+    /// knows one. Never a raw account id; absent when no name is available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_name: Option<String>,
+    /// #4129 — the caller's effective role on a shared row (`viewer`,
+    /// `commenter`, `editor`). Absent on owned rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_role: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
