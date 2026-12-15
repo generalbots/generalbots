@@ -127,14 +127,12 @@ window.CampStudio.api = {
   },
 
   async listInstagram() {
-    try {
-      const resp = await fetch(this.instagramUrl, { headers: window.CampStudio.authHeaders() });
-      if (!resp.ok) return { campaigns: [] };
-      const data = await resp.json();
-      return Array.isArray(data) ? { campaigns: data } : data;
-    } catch (e) {
-      return { campaigns: [] };
-    }
+    const response = await fetch(this.instagramUrl, { headers: window.CampStudio.authHeaders() });
+    if (!response.ok) throw new Error("Instagram campaigns unavailable");
+    const body = await response.json();
+    const campaigns = Array.isArray(body) ? body : body?.campaigns;
+    if (!Array.isArray(campaigns)) throw new Error("Invalid Instagram campaign list");
+    return { campaigns };
   },
 
   async createInstagram(prompt, numImages, schedule) {

@@ -304,6 +304,11 @@ campaigns-title = 活动工作室
 templates-title = 消息模板
 
 # semantic i18n key (#2542)
+campaigns-monitor-empty = 没有符合此筛选条件的营销活动。
+campaigns-monitor-source-error = 部分活动数据不可用。请刷新后重试。
+campaigns-monitor-unmeasured = 不可用
+campaigns-monitor-partial = 合计只包含已测量的活动。
+campaigns-monitor-summary = 营销活动 { $campaigns } · 发送 { $sent } · 送达 { $delivered } · 打开 { $opened } · 点击 { $clicked } · 失败 { $failed }
 campaigns-loading = 正在加载活动…
 
 # semantic i18n key (#2542)

@@ -304,6 +304,11 @@ campaigns-title = キャンペーンスタジオ
 templates-title = メッセージテンプレート
 
 # semantic i18n key (#2542)
+campaigns-monitor-empty = このフィルターに一致するキャンペーンはありません。
+campaigns-monitor-source-error = 一部のデータを取得できません。更新して再試行してください。
+campaigns-monitor-unmeasured = データなし
+campaigns-monitor-partial = 合計には計測済みの実績のみが含まれます。
+campaigns-monitor-summary = キャンペーン { $campaigns } · 送信 { $sent } · 配信 { $delivered } · 開封 { $opened } · クリック { $clicked } · 失敗 { $failed }
 campaigns-loading = キャンペーンを読み込み中…
 
 # semantic i18n key (#2542)

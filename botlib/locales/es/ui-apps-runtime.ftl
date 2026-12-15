@@ -532,6 +532,11 @@ campaign-wizard-channels = Canales
 campaign-wizard-launch-campaign = Lanzar campaña
 
 # semantic i18n key (#2542)
+campaigns-monitor-empty = Ninguna campaña coincide con este filtro.
+campaigns-monitor-source-error = Algunos datos no están disponibles. Actualiza para volver a intentarlo.
+campaigns-monitor-unmeasured = No disponible
+campaigns-monitor-partial = Los totales solo incluyen la actividad medida.
+campaigns-monitor-summary = Campañas { $campaigns } · Enviados { $sent } · Entregados { $delivered } · Abiertos { $opened } · Clics { $clicked } · Fallidos { $failed }
 campaigns-loading = Cargando campañas…
 
 # semantic i18n key (#2542)

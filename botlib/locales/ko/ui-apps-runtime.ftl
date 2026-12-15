@@ -285,6 +285,11 @@ campaign-wizard-channels = 채널
 campaign-wizard-launch-campaign = 캠페인 시작
 
 # semantic i18n key (#2542)
+campaigns-monitor-empty = 이 필터와 일치하는 캠페인이 없습니다.
+campaigns-monitor-source-error = 일부 캠페인 데이터를 불러올 수 없습니다. 새로 고침하여 다시 시도하세요.
+campaigns-monitor-unmeasured = 데이터 없음
+campaigns-monitor-partial = 합계에는 측정된 활동만 포함됩니다.
+campaigns-monitor-summary = 캠페인 { $campaigns } · 전송 { $sent } · 배달 { $delivered } · 열람 { $opened } · 클릭 { $clicked } · 실패 { $failed }
 campaigns-loading = 캠페인 로드 중…
 
 # semantic i18n key (#2542)
