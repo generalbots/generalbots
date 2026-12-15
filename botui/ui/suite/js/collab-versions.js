@@ -13,34 +13,34 @@
     if (document.getElementById(CSS_ID)) return;
     var css = [
       "#gb-versions-panel{position:fixed;top:0;right:0;bottom:0;width:360px;max-width:92vw;",
-      "background:#0f172a;border-left:1px solid #334155;z-index:var(--z-blocker);display:flex;flex-direction:column;",
-      "box-shadow:-8px 0 24px rgba(0,0,0,.4);transform:translateX(100%);transition:transform .2s ease;",
-      "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}",
+      "background:var(--id-surface-solid);border-left:1px solid var(--id-line);z-index:var(--z-blocker);display:flex;flex-direction:column;",
+      "box-shadow:var(--id-shadow-float);transform:translateX(100%);transition:transform .2s ease;",
+      "font-family:var(--id-font-sans);}",
       "#gb-versions-panel.gbv-open{transform:translateX(0);}",
       "#gb-versions-panel .gbv-header{display:flex;align-items:center;gap:8px;padding:12px 14px;",
-      "border-bottom:1px solid #334155;background:#1e293b;}",
-      "#gb-versions-panel .gbv-title{flex:1;color:#f8fafc;font-size:14px;font-weight:600;",
+      "border-bottom:1px solid var(--id-line);background:var(--id-fill);}",
+      "#gb-versions-panel .gbv-title{flex:1;color:var(--id-ink);font-size:14px;font-weight:600;",
       "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-      "#gb-versions-panel .gbv-close{background:none;border:none;color:#94a3b8;font-size:20px;",
+      "#gb-versions-panel .gbv-close{background:none;border:none;color:var(--id-muted);font-size:20px;",
       "line-height:1;cursor:pointer;padding:0 4px;}",
-      "#gb-versions-panel .gbv-close:hover{color:#f8fafc;}",
+      "#gb-versions-panel .gbv-close:hover{color:var(--id-ink);}",
       "#gb-versions-panel .gbv-list{flex:1;overflow-y:auto;padding:12px 14px;display:flex;",
       "flex-direction:column;gap:8px;}",
       "#gb-versions-panel .gbv-empty,#gb-versions-panel .gbv-loading,#gb-versions-panel .gbv-error{",
-      "color:#94a3b8;font-size:13px;text-align:center;padding:24px 8px;}",
-      "#gb-versions-panel .gbv-error{color:#f87171;}",
-      "#gb-versions-panel .gbv-item{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px 12px;}",
-      "#gb-versions-panel .gbv-item.gbv-current{border-color:#3b82f6;}",
-      "#gb-versions-panel .gbv-name{color:#f8fafc;font-weight:600;font-size:13px;margin-bottom:2px;}",
-      "#gb-versions-panel .gbv-meta{color:#94a3b8;font-size:11.5px;line-height:1.5;}",
-      "#gb-versions-panel .gbv-who{color:#e2e8f0;}",
-      "#gb-versions-panel .gbv-hash{color:#64748b;font-size:10px;font-family:monospace;display:block;margin-top:2px;}",
+      "color:var(--id-muted);font-size:13px;text-align:center;padding:24px 8px;}",
+      "#gb-versions-panel .gbv-error{color:var(--id-danger-text);}",
+      "#gb-versions-panel .gbv-item{background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:10px 12px;}",
+      "#gb-versions-panel .gbv-item.gbv-current{border-color:var(--id-accent);}",
+      "#gb-versions-panel .gbv-name{color:var(--id-ink);font-weight:600;font-size:13px;margin-bottom:2px;}",
+      "#gb-versions-panel .gbv-meta{color:var(--id-muted);font-size:11.5px;line-height:1.5;}",
+      "#gb-versions-panel .gbv-who{color:var(--id-text);}",
+      "#gb-versions-panel .gbv-hash{color:var(--id-muted);font-size:10px;font-family:var(--id-font-mono);display:block;margin-top:2px;}",
       "#gb-versions-panel .gbv-actions{display:flex;gap:6px;margin-top:8px;}",
-      "#gb-versions-panel .gbv-btn{background:#334155;border:none;color:#e2e8f0;border-radius:5px;",
+      "#gb-versions-panel .gbv-btn{background:var(--id-fill);border:1px solid var(--id-line);color:var(--id-text);border-radius:var(--id-radius-sm);",
       "padding:4px 10px;font-size:12px;cursor:pointer;}",
-      "#gb-versions-panel .gbv-btn:hover{background:#475569;}",
-      "#gb-versions-panel .gbv-btn.gbv-primary{background:#3b82f6;color:#fff;}",
-      "#gb-versions-panel .gbv-btn.gbv-primary:hover{background:#2563eb;}"
+      "#gb-versions-panel .gbv-btn:hover{background:var(--id-hover-bg);}",
+      "#gb-versions-panel .gbv-btn.gbv-primary{background:var(--id-accent);border-color:var(--id-accent);color:var(--id-on-accent);}",
+      "#gb-versions-panel .gbv-btn.gbv-primary:hover{background:var(--id-accent-hover);}"
     ].join("");
     var style = document.createElement("style");
     style.id = CSS_ID;
@@ -117,7 +117,7 @@
           var isCurrent = i === 0;
           var n = items.length - i;
           var label = v.name ? esc(v.name) : esc(T("versions-version-n", "Version " + n, { n: n }));
-          var currentTag = isCurrent ? '<span style="color:#3b82f6;font-size:11px;font-weight:600;"> ' +
+          var currentTag = isCurrent ? '<span style="color:var(--id-accent-text);font-size:11px;font-weight:600;"> ' +
             esc(T("versions-current-tag", "(current)")) + '</span>' : "";
           return '<div class="gbv-item' + (isCurrent ? " gbv-current" : "") + '">' +
             '<div class="gbv-name">' + label + currentTag + '</div>' +

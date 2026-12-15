@@ -71,8 +71,8 @@
     for (let i = 0; i <= ticks; i++) {
       const val = (max / ticks) * i;
       const y = pad.t + plotH - (i / ticks) * plotH;
-      svgParts.push('<line x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '" stroke="var(--sheet-border, #334155)" stroke-width="0.5"/>');
-      svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" fill="var(--sheet-muted, #94a3b8)" font-size="9" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
+      svgParts.push('<line x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '" stroke="var(--sheet-border, var(--id-line))" stroke-width="0.5"/>');
+      svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
     }
   }
 
@@ -84,7 +84,7 @@
       const d = sets[i];
       const label = d.label || ("Series " + (i + 1));
       svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" fill="' + escapeXml(d.color || "var(--id-accent)") + '"/>');
-      svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" fill="var(--sheet-muted, #94a3b8)" font-size="9">' + escapeXml(label) + '</text>');
+      svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9">' + escapeXml(label) + '</text>');
       x += 14 + label.length * 6 + 14;
       if (x > w - 20) break;
     }
@@ -98,8 +98,8 @@
     const plotH = Math.max(10, h - pad.t - pad.b);
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
-    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, #0f172a)" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="14" fill="#e2e8f0" font-size="11" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
+    parts.push('<text x="' + (w / 2) + '" y="14" fill="var(--id-text)" font-size="11" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || "Chart") + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     const series = c.datasets.length || 1;
@@ -115,7 +115,7 @@
         parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" fill="' + escapeXml(d.color || "var(--id-accent)") + '"/>');
       }
       if (labels[i] != null) {
-        parts.push('<text x="' + (pad.l + i * groupW + groupW / 2) + '" y="' + (pad.t + plotH + 12) + '" fill="var(--sheet-muted, #94a3b8)" font-size="9" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
+        parts.push('<text x="' + (pad.l + i * groupW + groupW / 2) + '" y="' + (pad.t + plotH + 12) + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
       }
     }
     drawLegend(parts, c, w, h - 4);
@@ -131,8 +131,8 @@
     const plotH = Math.max(10, h - pad.t - pad.b);
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
-    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, #0f172a)" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="14" fill="#e2e8f0" font-size="11" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
+    parts.push('<text x="' + (w / 2) + '" y="14" fill="var(--id-text)" font-size="11" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
@@ -148,7 +148,7 @@
     }
     for (let i = 0; i < labels.length; i++) {
       const x = pad.l + (count === 1 ? plotW / 2 : (i / (count - 1 || 1)) * plotW);
-      parts.push('<text x="' + x + '" y="' + (pad.t + plotH + 12) + '" fill="var(--sheet-muted, #94a3b8)" font-size="9" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
+      parts.push('<text x="' + x + '" y="' + (pad.t + plotH + 12) + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
     }
     drawLegend(parts, c, w, h - 4);
     parts.push('</svg>');
@@ -162,8 +162,8 @@
     const r = Math.max(20, Math.min(w, h) / 2 - 34);
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
-    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, #0f172a)" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="14" fill="#e2e8f0" font-size="11" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
+    parts.push('<text x="' + (w / 2) + '" y="14" fill="var(--id-text)" font-size="11" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
     const colors = ["var(--id-accent)", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899"];
     const labels = c.labels && c.labels.length ? c.labels : [];
     let a0 = -Math.PI / 2;
@@ -188,7 +188,7 @@
     const ly = h - 8;
     for (let i = 0; i < slices.length && i < 6; i++) {
       parts.push('<rect x="' + lx + '" y="' + (ly - 8) + '" width="8" height="8" fill="' + slices[i].color + '"/>');
-      parts.push('<text x="' + (lx + 11) + '" y="' + ly + '" fill="var(--sheet-muted, #94a3b8)" font-size="9">' + escapeXml(String(slices[i].label)) + '</text>');
+      parts.push('<text x="' + (lx + 11) + '" y="' + ly + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9">' + escapeXml(String(slices[i].label)) + '</text>');
       lx += 11 + String(slices[i].label).length * 6 + 10;
       if (lx > w - 20) break;
     }
@@ -293,7 +293,7 @@
     handle.className = "ss-chart-resize";
     handle.style.cssText =
       "position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;" +
-      "background:linear-gradient(135deg,transparent 50%,var(--sheet-muted, #94a3b8) 50%);" +
+      "background:linear-gradient(135deg,transparent 50%,var(--sheet-muted, var(--id-muted)) 50%);" +
       "border-bottom-right-radius: var(--id-radius-sm);";
     layer.appendChild(handle);
 
@@ -360,7 +360,7 @@
     layer.className = "ss-chart-float";
     layer.style.cssText =
       "position:absolute;left:" + cx(pos.col) + "px;top:" + chartRowTop(pos.row) + "px;width:" + w + "px;height:" + h + "px;" +
-      "z-index:12;overflow:hidden;border:1px solid var(--sheet-border, #334155);border-radius: var(--id-radius-sm);background:var(--sheet-bg, #0f172a);box-shadow:0 4px 12px rgba(0,0,0,0.3);pointer-events:none;";
+      "z-index:12;overflow:hidden;border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);background:var(--sheet-bg, var(--id-surface-solid));box-shadow:var(--id-shadow-float);pointer-events:none;";
     layer.innerHTML = c.chart_type === "pie" ? pieChart(c, w, h) : c.chart_type === "line" ? lineChart(c, w, h) : barChart(c, w, h);
     g.bodyInner.appendChild(layer);
     makeInteractable(layer, c);

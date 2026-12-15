@@ -213,7 +213,7 @@
       ".ss-rule-bounds[hidden]{display:none;}" +
       ".ss-rule-bounds label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sheet-fg,var(--id-gray-100));}" +
       ".ss-rule-bounds input{inline-size:100%;min-inline-size:0;min-block-size:44px;padding:8px;background:var(--sheet-bg,var(--id-ink));border:1px solid var(--sheet-border,var(--id-gray-400));border-radius:var(--id-radius-sm);color:var(--sheet-fg,var(--id-gray-100));font-size:1rem;}" +
-      ".ss-rule-error{color:var(--id-danger-icon,#f87171);font-size:var(--id-text-xs);}" +
+      ".ss-rule-error{color:var(--id-danger-icon);font-size:var(--id-text-xs);}" +
       ".ss-rule-error[hidden]{display:none;}";
     document.head.appendChild(style);
   }

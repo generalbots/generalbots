@@ -20,9 +20,9 @@
     style.textContent =
       ".gb-docs-comment-actions{margin-top:6px;display:flex;gap:6px;}" +
       ".gb-docs-comment-btn{font-size:11px;padding:2px 6px;border:none;border-radius:3px;cursor:pointer;" +
-      "color:var(--gb-text-on-accent,#f8fafc);background:var(--gb-surface-3,#334155);}" +
+      "color:var(--gb-text-on-accent, var(--id-on-accent));background:var(--gb-surface-3, var(--id-fill));}" +
       ".gb-docs-comment-btn:hover{filter:brightness(1.1);}" +
-      ".gb-docs-comment-btn--resolve{background:var(--gb-accent-muted,#1e3a8a);}";
+      ".gb-docs-comment-btn--resolve{background:var(--gb-accent-muted, var(--id-accent-soft));}";
     document.head.appendChild(style);
   }
 
@@ -136,7 +136,7 @@
       if (!panel) {
         panel = document.createElement("div");
         panel.id = "gb-docs-comments-panel";
-        panel.style.cssText = "position:fixed;top:80px;right:16px;width:320px;max-height:70vh;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;overflow-y:auto;z-index:50;display:none;color:#f8fafc;font-size:13px;";
+        panel.style.cssText = "position:fixed;top:80px;right:16px;width:320px;max-height:70vh;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:8px;padding:12px;overflow-y:auto;z-index:50;display:none;color:var(--id-ink);font-size:13px;";
         document.body.appendChild(panel);
       }
       if (!panel.dataset.gbDocsBound) {
@@ -160,12 +160,12 @@
       const replyLabel = t("action-reply", "Reply");
       const resolveLabel = t("comments-resolve", "Resolve");
       panel.innerHTML = arr.length === 0
-        ? '<div style="color:#94a3b8;text-align:center;padding:20px;">' + escapeHtml(emptyText) + '</div>'
+        ? '<div style="color:var(--id-muted);text-align:center;padding:20px;">' + escapeHtml(emptyText) + '</div>'
         : '<h4 style="margin:0 0 12px 0;font-size:14px;">' + escapeHtml(titleText) + ' (' + arr.length + ')</h4>' + arr.map(c =>
-            '<div style="border-left:3px solid ' + (c.resolved ? "#64748b" : "#3b82f6") + ';padding:8px 10px;margin-bottom:8px;background:#0f172a;border-radius:4px;' + (c.resolved ? "opacity:0.6;" : "") + '">' +
-              '<div style="font-size:11px;color:#94a3b8;">' + escapeHtml(c.author) + ' • ' + gbFormatDateTime(new Date(c.createdAt)) + '</div>' +
+            '<div style="border-left:3px solid ' + (c.resolved ? "var(--id-muted)" : "var(--id-accent)") + ';padding:8px 10px;margin-bottom:8px;background:var(--id-fill);border-radius:4px;' + (c.resolved ? "opacity:0.6;" : "") + '">' +
+              '<div style="font-size:11px;color:var(--id-muted);">' + escapeHtml(c.author) + ' • ' + gbFormatDateTime(new Date(c.createdAt)) + '</div>' +
               '<div style="margin-top:4px;">' + escapeHtml(c.text) + '</div>' +
-              (c.replies.length ? '<div style="margin-top:6px;border-top:1px solid #334155;padding-top:6px;">' + c.replies.map(r => '<div style="font-size:11px;color:#cbd5e1;margin-top:4px;"><b>' + escapeHtml(r.author) + ':</b> ' + escapeHtml(r.text) + '</div>').join("") + '</div>' : '') +
+              (c.replies.length ? '<div style="margin-top:6px;border-top:1px solid var(--id-line);padding-top:6px;">' + c.replies.map(r => '<div style="font-size:11px;color:var(--id-text);margin-top:4px;"><b>' + escapeHtml(r.author) + ':</b> ' + escapeHtml(r.text) + '</div>').join("") + '</div>' : '') +
               '<div class="gb-docs-comment-actions">' +
                 '<button type="button" class="gb-docs-comment-btn gb-docs-comment-reply" data-gb-docs-reply="1" data-comment-id="' + escapeHtml(c.id) + '">' + escapeHtml(replyLabel) + '</button>' +
                 (!c.resolved ? '<button type="button" class="gb-docs-comment-btn gb-docs-comment-btn--resolve" data-gb-docs-resolve="1" data-comment-id="' + escapeHtml(c.id) + '">' + escapeHtml(resolveLabel) + '</button>' : '') +
@@ -204,8 +204,8 @@
       const panel = document.getElementById("gb-docs-footnotes-panel");
       if (!panel) return;
       panel.innerHTML = arr.length === 0
-        ? '<div style="color:#94a3b8;">' + escapeHtml(t("docs-footnotes-empty", "No footnotes")) + '</div>'
-        : arr.map((fn, i) => '<div style="border-bottom:1px solid #334155;padding:8px 0;font-size:12px;"><b>[' + (i + 1) + ']</b> ' + escapeHtml(fn.text) + '</div>').join("");
+        ? '<div style="color:var(--id-muted);">' + escapeHtml(t("docs-footnotes-empty", "No footnotes")) + '</div>'
+        : arr.map((fn, i) => '<div style="border-bottom:1px solid var(--id-line);padding:8px 0;font-size:12px;"><b>[' + (i + 1) + ']</b> ' + escapeHtml(fn.text) + '</div>').join("");
     },
     insertCitation: function (key, page) {
       const csl = CSL[key];
@@ -237,13 +237,13 @@
       if (!panel) {
         panel = document.createElement("div");
         panel.id = "gb-docs-bibliography-panel";
-        panel.style.cssText = "position:fixed;bottom:60px;right:16px;width:380px;max-height:50vh;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;overflow-y:auto;z-index:49;display:none;color:#f8fafc;font-size:12px;";
+        panel.style.cssText = "position:fixed;bottom:60px;right:16px;width:380px;max-height:50vh;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:8px;padding:12px;overflow-y:auto;z-index:49;display:none;color:var(--id-ink);font-size:12px;";
         document.body.appendChild(panel);
       }
       panel.innerHTML = items.length === 0
-        ? '<div style="color:#94a3b8;">' + escapeHtml(t("docs-citations-empty", "No citations")) + '</div>'
+        ? '<div style="color:var(--id-muted);">' + escapeHtml(t("docs-citations-empty", "No citations")) + '</div>'
         : '<h4 style="margin:0 0 8px 0;font-size:13px;">' + escapeHtml(t("docs-bibliography-title", "Bibliography")) + '</h4>' + items.map(c =>
-            '<div style="margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #334155;">' +
+            '<div style="margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--id-line);">' +
               escapeHtml(c.author) + ' (' + c.year + '). <i>' + escapeHtml(c.title) + '</i>. ' + escapeHtml(c.publisher) + '.' +
             '</div>'
           ).join("");
@@ -296,7 +296,7 @@
       const items = this.buildToc();
       if (!items.length) return "<p>" + escapeHtml(t("docs-toc-empty", "No headings found.")) + "</p>";
       return '<ul class="gb-toc">' + items.map(it =>
-        '<li style="margin-left:' + ((it.level - 1) * 16) + 'px;"><a href="#' + it.id + '" style="color:#60a5fa;text-decoration:none;">' + escapeHtml(it.text) + '</a></li>'
+        '<li style="margin-left:' + ((it.level - 1) * 16) + 'px;"><a href="#' + it.id + '" style="color:var(--id-accent-text);text-decoration:none;">' + escapeHtml(it.text) + '</a></li>'
       ).join("") + '</ul>';
     },
     findAndReplace: function (query, replacement, opts) {
@@ -331,13 +331,13 @@
       if (!header) {
         header = document.createElement("div");
         header.id = "gb-docs-header";
-        header.style.cssText = "text-align:center;padding:6px 16px;font-size:11px;color:#94a3b8;border-bottom:1px solid #334155;min-height:24px;";
+        header.style.cssText = "text-align:center;padding:6px 16px;font-size:11px;color:var(--id-muted);border-bottom:1px solid var(--id-line);min-height:24px;";
         this.article.parentNode.insertBefore(header, this.article);
       }
       if (!footer) {
         footer = document.createElement("div");
         footer.id = "gb-docs-footer";
-        footer.style.cssText = "text-align:center;padding:6px 16px;font-size:11px;color:#94a3b8;border-top:1px solid #334155;min-height:24px;";
+        footer.style.cssText = "text-align:center;padding:6px 16px;font-size:11px;color:var(--id-muted);border-top:1px solid var(--id-line);min-height:24px;";
         this.article.parentNode.insertBefore(footer, this.article.nextSibling);
       }
       header.textContent = cfg.header || "";

@@ -107,7 +107,7 @@ function gbcQueuePanel(rows) {
     panel.setAttribute("aria-live", "polite");
     panel.style.cssText = "position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:16px;right:16px;" +
         "max-width:420px;z-index:var(--z-toast);background:var(--id-surface-solid);color:var(--id-ink,var(--id-muted));" +
-        "border:1px solid var(--border,#334155);border-radius: var(--id-radius-control);padding:12px 14px;display:flex;" +
+        "border:1px solid var(--border, var(--id-line));border-radius: var(--id-radius-control);padding:12px 14px;display:flex;" +
         "flex-direction:column;gap:8px;box-shadow:0 8px 24px color-mix(in srgb, var(--id-overlay) 35%, transparent);font-size: var(--id-text-xs);";
     var body = document.createElement("span");
     body.textContent = t("drive-upload-queue-body", "{count} upload(s) did not finish. Retry?")
@@ -121,7 +121,7 @@ function gbcQueuePanel(rows) {
         btn.style.cssText = "font:inherit;padding:6px 12px;border-radius: var(--id-radius-sm);cursor:pointer;" +
             (primary
                 ? "background:var(--id-accent);color:var(--id-on-accent,var(--id-surface-solid));border:0;"
-                : "background:transparent;color:inherit;border:1px solid var(--border,#334155);");
+                : "background:transparent;color:inherit;border:1px solid var(--border, var(--id-line));");
         btn.addEventListener("click", onClick);
         return btn;
     }

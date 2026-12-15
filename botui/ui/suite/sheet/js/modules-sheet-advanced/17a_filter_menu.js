@@ -142,7 +142,7 @@
       statusKind = kind || "info";
       statusEl.textContent = text || "";
       statusEl.style.color = statusKind === "error"
-        ? "var(--id-danger-icon, #f87171)"
+        ? "var(--id-danger-icon)"
         : "var(--sheet-muted, var(--id-gray-400))";
     }
 

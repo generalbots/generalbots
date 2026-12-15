@@ -17,44 +17,44 @@
     if (document.getElementById(CSS_ID)) return;
     var css = [
       "#gb-comments-panel{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:92vw;",
-      "background:#0f172a;border-left:1px solid #334155;z-index:var(--z-top);display:flex;flex-direction:column;",
-      "box-shadow:-8px 0 24px rgba(0,0,0,.4);transform:translateX(100%);transition:transform .2s ease;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}",
+      "background:var(--id-surface-solid);border-left:1px solid var(--id-line);z-index:var(--z-top);display:flex;flex-direction:column;",
+      "box-shadow:var(--id-shadow-float);transform:translateX(100%);transition:transform .2s ease;font-family:var(--id-font-sans);}",
       "#gb-comments-panel.gbc-open{transform:translateX(0);}",
-      "#gb-comments-panel .gbc-header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #334155;background:#1e293b;}",
-      "#gb-comments-panel .gbc-title{flex:1;color:#f8fafc;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-      "#gb-comments-panel .gbc-presence{display:none;font-size:11px;color:#94a3b8;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-      "#gb-comments-panel .gbc-close{background:none;border:none;color:#94a3b8;font-size:20px;line-height:1;cursor:pointer;padding:0 4px;}",
-      "#gb-comments-panel .gbc-close:hover{color:#f8fafc;}",
+      "#gb-comments-panel .gbc-header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--id-line);background:var(--id-fill);}",
+      "#gb-comments-panel .gbc-title{flex:1;color:var(--id-ink);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+      "#gb-comments-panel .gbc-presence{display:none;font-size:11px;color:var(--id-muted);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+      "#gb-comments-panel .gbc-close{background:none;border:none;color:var(--id-muted);font-size:20px;line-height:1;cursor:pointer;padding:0 4px;}",
+      "#gb-comments-panel .gbc-close:hover{color:var(--id-ink);}",
       "#gb-comments-panel .gbc-list{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px;}",
-      "#gb-comments-panel .gbc-empty,#gb-comments-panel .gbc-loading,#gb-comments-panel .gbc-error{color:#94a3b8;font-size:13px;text-align:center;padding:24px 8px;}",
-      "#gb-comments-panel .gbc-error{color:#f87171;}",
-      "#gb-comments-panel .gbc-input-row{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #334155;background:#1e293b;}",
-      "#gb-comments-panel .gbc-input{flex:1;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:8px 10px;font-size:13px;font-family:inherit;}",
-      "#gb-comments-panel .gbc-send{background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;}",
-      "#gb-comments-panel .gbc-send:hover{background:#2563eb;}",
-      "#gb-comments-panel .gbc-item{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px 12px;}",
-      "#gb-comments-panel .gbc-item.gbc-reply{margin-left:18px;background:#16202f;}",
+      "#gb-comments-panel .gbc-empty,#gb-comments-panel .gbc-loading,#gb-comments-panel .gbc-error{color:var(--id-muted);font-size:13px;text-align:center;padding:24px 8px;}",
+      "#gb-comments-panel .gbc-error{color:var(--id-danger-text);}",
+      "#gb-comments-panel .gbc-input-row{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--id-line);background:var(--id-fill);}",
+      "#gb-comments-panel .gbc-input{flex:1;background:var(--id-paper);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);padding:8px 10px;font-size:13px;font-family:inherit;}",
+      "#gb-comments-panel .gbc-send{background:var(--id-accent);color:var(--id-on-accent);border:none;border-radius:var(--id-radius-sm);padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;}",
+      "#gb-comments-panel .gbc-send:hover{background:var(--id-accent-hover);}",
+      "#gb-comments-panel .gbc-item{background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:10px 12px;}",
+      "#gb-comments-panel .gbc-item.gbc-reply{margin-left:18px;background:var(--id-surface-alt);}",
       "#gb-comments-panel .gbc-meta{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;}",
-      "#gb-comments-panel .gbc-author{color:#f8fafc;font-weight:600;font-size:12.5px;}",
-      "#gb-comments-panel .gbc-time{color:#64748b;font-size:11px;}",
-      "#gb-comments-panel .gbc-body{color:#e2e8f0;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}",
-      "#gb-comments-panel .gbc-body .gbc-mention{color:#60a5fa;font-weight:600;background:rgba(59,130,246,.15);border-radius:3px;padding:0 2px;}",
+      "#gb-comments-panel .gbc-author{color:var(--id-ink);font-weight:600;font-size:12.5px;}",
+      "#gb-comments-panel .gbc-time{color:var(--id-muted);font-size:11px;}",
+      "#gb-comments-panel .gbc-body{color:var(--id-text);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}",
+      "#gb-comments-panel .gbc-body .gbc-mention{color:var(--id-accent-text);font-weight:600;background:var(--id-accent-soft);border-radius:3px;padding:0 2px;}",
       "#gb-comments-panel .gbc-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px;}",
-      "#gb-comments-panel .gbc-react{font-size:14px;padding:2px 6px;border-radius:4px;cursor:pointer;user-select:none;}",
-      "#gb-comments-panel .gbc-react:hover{background:#334155;}",
-      "#gb-comments-panel .gbc-chip{display:inline-flex;align-items:center;gap:2px;font-size:12px;background:#334155;border-radius:999px;padding:2px 8px;cursor:pointer;}",
-      "#gb-comments-panel .gbc-chip:hover{background:#475569;}",
-      "#gb-comments-panel .gbc-reply-btn,#gb-comments-panel .gbc-del{font-size:12px;color:#94a3b8;cursor:pointer;padding:2px 4px;border-radius:4px;}",
-      "#gb-comments-panel .gbc-reply-btn:hover{color:#60a5fa;background:#1e293b;}",
-      "#gb-comments-panel .gbc-del:hover{color:#f87171;background:#1e293b;}",
+      "#gb-comments-panel .gbc-react{font-size:14px;padding:2px 6px;border-radius:var(--id-radius-sm);cursor:pointer;user-select:none;}",
+      "#gb-comments-panel .gbc-react:hover{background:var(--id-hover-bg);}",
+      "#gb-comments-panel .gbc-chip{display:inline-flex;align-items:center;gap:2px;font-size:12px;background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-pill);padding:2px 8px;cursor:pointer;}",
+      "#gb-comments-panel .gbc-chip:hover{background:var(--id-hover-bg);}",
+      "#gb-comments-panel .gbc-reply-btn,#gb-comments-panel .gbc-del{font-size:12px;color:var(--id-muted);cursor:pointer;padding:2px 4px;border-radius:var(--id-radius-sm);}",
+      "#gb-comments-panel .gbc-reply-btn:hover{color:var(--id-accent-text);background:var(--id-fill);}",
+      "#gb-comments-panel .gbc-del:hover{color:var(--id-danger-text);background:var(--id-fill);}",
       "#gb-comments-panel .gbc-replies{display:flex;flex-direction:column;gap:8px;margin-top:10px;}",
-      "#gb-comments-panel .gbc-filter{display:flex;gap:4px;padding:8px 14px;border-bottom:1px solid #334155;background:#0f172a;}",
-      "#gb-comments-panel .gbc-filter-btn{background:none;border:1px solid #334155;color:#94a3b8;border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;}",
-      "#gb-comments-panel .gbc-filter-btn.active{background:#3b82f6;border-color:#3b82f6;color:#fff;}",
-      "#gb-comments-panel .gbc-resolved-chip{font-size:10px;color:#10b981;background:rgba(16,185,129,.15);border-radius:3px;padding:0 5px;line-height:16px;font-weight:600;}",
+      "#gb-comments-panel .gbc-filter{display:flex;gap:4px;padding:8px 14px;border-bottom:1px solid var(--id-line);background:var(--id-surface-solid);}",
+      "#gb-comments-panel .gbc-filter-btn{background:none;border:1px solid var(--id-line);color:var(--id-muted);border-radius:var(--id-radius-pill);padding:3px 10px;font-size:11px;cursor:pointer;}",
+      "#gb-comments-panel .gbc-filter-btn.active{background:var(--id-accent);border-color:var(--id-accent);color:var(--id-on-accent);}",
+      "#gb-comments-panel .gbc-resolved-chip{font-size:10px;color:var(--id-success-text);background:var(--id-success-soft);border-radius:3px;padding:0 5px;line-height:16px;font-weight:600;}",
       "#gb-comments-panel .gbc-item.gbc-resolved .gbc-body{opacity:.55;}",
-      "#gb-comments-panel .gbc-resolve-btn{font-size:12px;color:#94a3b8;cursor:pointer;padding:2px 4px;border-radius:4px;}",
-      "#gb-comments-panel .gbc-resolve-btn:hover{color:#10b981;background:#1e293b;}"
+      "#gb-comments-panel .gbc-resolve-btn{font-size:12px;color:var(--id-muted);cursor:pointer;padding:2px 4px;border-radius:var(--id-radius-sm);}",
+      "#gb-comments-panel .gbc-resolve-btn:hover{color:var(--id-success-text);background:var(--id-fill);}"
     ].join("");
     var style = document.createElement("style");
     style.id = CSS_ID;
@@ -79,10 +79,29 @@
 
   var pollHintShown = false;
 
+  // #4154 — `/api/auth` is the only authority on a cookie-only session. Until
+  // it answers, `GBSession.auth` is null even for a signed-in person: that is a
+  // pending probe, not a missing session, so it must never raise the hint.
+  function sessionPending() {
+    return !!(window.GBSession && window.GBSession._probe);
+  }
+
+  function sessionAuthenticated() {
+    if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+        window.GBSession.isAuthenticated()) {
+      return true;
+    }
+    return window.__GB_COOKIE_SESSION__ === true;
+  }
+
   function hasSession() {
     if (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) {
       return true;
     }
+    if (sessionAuthenticated()) return true;
+    // A probe still in flight is not a signed-out page (#4154): the scheduler
+    // keeps polling and GBSession.fetch retries a 401 after the probe answers.
+    if (sessionPending()) return true;
     if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
         window.GBSession.isAuthenticated()) {
       return true;
@@ -91,15 +110,39 @@
     return !!token();
   }
 
+  // #4154 — reauthentication retires a hint persisted by an older build, and
+  // only that hint: server rows and genuine local alerts stay untouched.
+  function reconcileSignInHint() {
+    if (!sessionAuthenticated()) return 0;
+    var toasts = window.GBToasts;
+    if (!toasts || typeof toasts.retireLocal !== "function") return 0;
+    var message = T("cloud-settings-signin-first", "Please sign in first.");
+    pollHintShown = false;
+    return toasts.retireLocal(function (entry) {
+      return !!entry && entry.kind === "info" && entry.message === "" &&
+        entry.title === message;
+    });
+  }
+
   function showPollHintOnce() {
     if (pollHintShown) return;
+    if (sessionPending()) return;
     pollHintShown = true;
     var message = T("cloud-settings-signin-first", "Please sign in first.");
-    if (window.GBToasts && typeof window.GBToasts.show === "function") {
+    if (window.__BOT_IS_PUBLIC__) return;
+    if (window.GBToasts && typeof window.GBToasts.showEphemeral === "function") {
+      window.GBToasts.showEphemeral(message, "", "info");
+    } else if (window.GBToasts && typeof window.GBToasts.show === "function") {
       window.GBToasts.show(message, "", "info");
     } else if (window.GBAppLifecycle && typeof window.GBAppLifecycle.announce === "function") {
       window.GBAppLifecycle.announce(message);
     }
+  }
+
+  if (window.addEventListener) {
+    window.addEventListener("gb:session:ready", function (event) {
+      if (event && event.detail && event.detail.authenticated) reconcileSignInHint();
+    });
   }
 
   function schedule(fn, ms) {
@@ -107,6 +150,7 @@
       showPollHintOnce();
       return null;
     }
+    reconcileSignInHint();
     fn();
     return setInterval(fn, ms);
   }
@@ -156,7 +200,7 @@
     var parts = suffix.split(":");
     var cell = parts[parts.length - 1];
     if (!cell) return "";
-    return '<span class="gbc-anchor" style="font-size:10px;color:#60a5fa;background:rgba(59,130,246,.12);border-radius:3px;padding:0 5px;line-height:16px;font-weight:600;">' + esc(cell) + "</span>";
+    return '<span class="gbc-anchor" style="font-size:10px;color:var(--id-accent-text);background:var(--id-accent-soft);border-radius:3px;padding:0 5px;line-height:16px;font-weight:600;">' + esc(cell) + "</span>";
   }
 
   function node(comment, isReply) {
@@ -215,6 +259,8 @@
   N.esc = esc;
   N.token = token;
   N.hasSession = hasSession;
+  N.sessionPending = sessionPending;
+  N.reconcileSignInHint = reconcileSignInHint;
   N.schedule = schedule;
   window.GBCollabPollScheduler = { hasSession: hasSession, schedule: schedule };
   N.req = req;

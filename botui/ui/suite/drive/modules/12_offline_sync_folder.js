@@ -247,7 +247,7 @@
     modal.id = "sync-settings-modal";
     modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:color-mix(in srgb, var(--id-paper) 85%, transparent);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);backdrop-filter:blur(8px);";
     var supported = supportsFolderSync();
-    modal.innerHTML = '<div style="background:var(--id-surface-solid);border:1px solid #334155;border-radius: var(--id-radius-control);width:90%;max-width:460px;padding:24px;">'
+    modal.innerHTML = '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:90%;max-width:460px;padding:24px;">'
       + '<h3 style="margin:0 0 16px;color:var(--id-muted);">Offline Sync</h3>'
       + '<p style="color:var(--id-muted);font-size: var(--id-text-xs);margin:0 0 12px;">Chosen folder: <strong style="color:var(--id-muted);">' + (syncState.folder ? escapeHtml(syncState.folder) : "none") + '</strong></p>'
       + '<p style="color:var(--id-muted);font-size: var(--id-text-xs);margin:0 0 16px;">' + (supported
@@ -255,7 +255,7 @@
           : "This platform does not expose a local folder picker, so folder sync is unavailable. Offline caching and queued uploads keep working.") + '</p>'
       + '<div id="gb-sync-status" role="status" aria-live="polite" aria-atomic="true" style="color:var(--id-muted);font-size: var(--id-text-xs);margin-bottom:16px;">' + escapeHtml(syncState.state) + (syncState.lastSync ? " · last sync " + escapeHtml(gbFormatDateTime(new Date(syncState.lastSync))) : "") + '</div>'
       + '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">'
-      + '<button type="button" data-sync-action="choose" style="background:#334155;border:none;border-radius: var(--id-radius-sm);color:var(--id-muted);padding:8px 16px;cursor:pointer;"' + (supported ? "" : " disabled") + '>Choose folder</button>'
+      + '<button type="button" data-sync-action="choose" style="background:var(--id-fill);border:none;border-radius: var(--id-radius-sm);color:var(--id-muted);padding:8px 16px;cursor:pointer;"' + (supported ? "" : " disabled") + '>Choose folder</button>'
       + '<button type="button" data-sync-action="sync" style="background:var(--id-accent);border:none;border-radius: var(--id-radius-sm);color:var(--id-surface-solid);padding:8px 16px;cursor:pointer;"' + (syncState.folder ? "" : " disabled") + '>Sync now</button>'
       + '</div></div>';
     modal.addEventListener("click", async function (e) {

@@ -229,7 +229,7 @@ function _sheetRenderSidebar(ctx, state) {
     }
     html += '</div>';
     if (state && state.listError) {
-        html += '<div class="ss-list-error" role="alert" style="margin:8px;padding:10px;border-radius:var(--id-radius-sm);border:1px solid var(--id-danger-border, var(--sheet-border, var(--id-ink)));color:var(--id-danger-icon,#f87171);font-size:var(--id-text-xs);display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + escHtml(state.listError.message || _t('sheet-sidebar-load-error', 'Error loading sheets.')) + '</span><button type="button" class="ss-list-retry" style="padding:4px 8px;border-radius:var(--id-radius-sm);border:1px solid var(--sheet-border, var(--id-ink));background:var(--sheet-bg-elevated, transparent);color:inherit;cursor:pointer;">' + _t('action-retry', 'Retry') + '</button></div>';
+        html += '<div class="ss-list-error" role="alert" style="margin:8px;padding:10px;border-radius:var(--id-radius-sm);border:1px solid var(--id-danger-border, var(--sheet-border, var(--id-ink)));color:var(--id-danger-icon);font-size:var(--id-text-xs);display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + escHtml(state.listError.message || _t('sheet-sidebar-load-error', 'Error loading sheets.')) + '</span><button type="button" class="ss-list-retry" style="padding:4px 8px;border-radius:var(--id-radius-sm);border:1px solid var(--sheet-border, var(--id-ink));background:var(--sheet-bg-elevated, transparent);color:inherit;cursor:pointer;">' + _t('action-retry', 'Retry') + '</button></div>';
     }
     html += '</div>';
     el.innerHTML = html;
@@ -1083,11 +1083,15 @@ function renameSheet(arg) {
         if (typeof _sheetUpsertWorkbookCard === 'function' && typeof _sheetIsRealWorkbookId === 'function' &&
                 _sheetIsRealWorkbookId(renamedId)) {
             var loadedForCount = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
+            var renamedCount = j && typeof j.worksheet_count === 'number'
+                ? j.worksheet_count
+                : ((loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length
+                    : ((ctx.inst && typeof ctx.inst.worksheetCount === 'number') ? ctx.inst.worksheetCount : 0));
             _sheetUpsertWorkbookCard(ctx, {
                 id: renamedId,
                 name: name,
                 updated_at: (j && j.updated_at) || new Date().toISOString(),
-                worksheet_count: (loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length : 0
+                worksheet_count: renamedCount
             }, id !== renamedId ? id : null);
         }
         sheetNotify('Renamed');

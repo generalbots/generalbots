@@ -11,9 +11,9 @@
     panel = document.createElement("div");
     panel.className = "gb-follow-panel";
     panel.style.cssText =
-      "position:fixed;top:0;left:0;display:none;background:#1e293b;border:1px solid #334155;" +
-      "border-radius:8px;padding:6px;z-index:var(--z-blocker);min-width:200px;max-height:320px;overflow-y:auto;" +
-      "box-shadow:0 8px 24px rgba(0,0,0,.4);";
+      "position:fixed;top:0;left:0;display:none;background:var(--id-surface-solid);border:1px solid var(--id-line);" +
+      "border-radius:var(--id-radius-sm);padding:6px;z-index:var(--z-blocker);min-width:200px;max-height:320px;overflow-y:auto;" +
+      "box-shadow:var(--id-shadow-float);";
     document.body.appendChild(panel);
     return panel;
   }
@@ -33,13 +33,13 @@
     header.textContent = window.gbT
       ? window.gbT("collab-collaborators", "Collaborators (" + total + ")", { count: total })
       : "Collaborators (" + total + ")";
-    header.style.cssText = "color:#94a3b8;font-size:11px;font-weight:600;padding:4px 8px;";
+    header.style.cssText = "color:var(--id-muted);font-size:11px;font-weight:600;padding:4px 8px;";
     p.appendChild(header);
 
     if (!list.length) {
       var empty = document.createElement("div");
       empty.textContent = t("collab-no-one-else", "No one else is here");
-      empty.style.cssText = "color:#64748b;font-size:12px;padding:8px;";
+      empty.style.cssText = "color:var(--id-muted);font-size:12px;padding:8px;";
       p.appendChild(empty);
       return;
     }
@@ -47,15 +47,15 @@
     list.forEach(function (u) {
       var row = document.createElement("div");
       row.style.cssText =
-        "display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;" +
-        "cursor:pointer;color:#f8fafc;font-size:13px;";
-      row.addEventListener("mouseenter", function () { row.style.background = "#334155"; });
+        "display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--id-radius-sm);" +
+        "cursor:pointer;color:var(--id-ink);font-size:13px;";
+      row.addEventListener("mouseenter", function () { row.style.background = "var(--id-fill)"; });
       row.addEventListener("mouseleave", function () { row.style.background = ""; });
 
       var dot = document.createElement("span");
       dot.style.cssText =
         "width:10px;height:10px;border-radius:50%;flex-shrink:0;background:" +
-        (u.user_color || u.color || "#3b82f6") + ";";
+        (u.user_color || u.color || "var(--id-accent)") + ";";
       var name = document.createElement("span");
       name.textContent = u.user_name || u.name || u.user_id;
       row.appendChild(dot);
@@ -63,7 +63,7 @@
       if (follow) {
         var hint = document.createElement("span");
         hint.textContent = "→";
-        hint.style.cssText = "margin-left:auto;color:#64748b;font-size:12px;";
+        hint.style.cssText = "margin-left:auto;color:var(--id-muted);font-size:12px;";
         row.appendChild(hint);
         row.addEventListener("click", function () {
           try { getPresence().follow(u.user_id); } catch (_) { window.gbLogError ? gbLogError(_, "render") : console.error("render", _); }

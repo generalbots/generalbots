@@ -173,14 +173,14 @@ function showConnectorConsent(providerId) {
     if (!items) {
         items = '<li style="padding:6px 0;color:var(--id-danger-text);">This provider is not configured on this deployment.</li>';
     }
-    modal.innerHTML = '<div style="background:var(--id-surface-solid);border:1px solid #334155;border-radius: var(--id-radius-control);width:90%;max-width:480px;padding:24px;box-shadow:0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 50%, transparent);">'
+    modal.innerHTML = '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:90%;max-width:480px;padding:24px;box-shadow:0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 50%, transparent);">'
         + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("folder", 32) : "") + '</span><h3 style="margin:0;color:var(--id-muted);">Connect ' + extEscape(name) + '</h3></div>'
         + '<p style="color:var(--id-muted);font-size: var(--id-text-sm);margin-bottom:12px;">' + extEscape(name) + ' will grant this workspace:</p>'
         + '<ul style="list-style:none;padding:0;margin:0 0 16px;">' + items + '</ul>'
         + '<p style="color:var(--id-muted);font-size: var(--id-text-xs);margin-bottom:8px;">Mirrored metadata stays <strong>private</strong> to this workspace. Downloads stream from the provider; your account password is never stored.</p>'
         + '<p style="color:var(--id-muted);font-size: var(--id-text-xs);margin-bottom:20px;">You can disconnect at any time; revoking deletes the tokens and the mirrored listing.</p>'
         + '<div style="display:flex;gap:10px;justify-content:flex-end;">'
-        + '<button onclick="document.getElementById(\'consent-modal\').remove()" style="background:#334155;border:none;border-radius: var(--id-radius-sm);color:var(--id-muted);padding:10px 20px;cursor:pointer;font-weight:500;">Cancel</button>'
+        + '<button onclick="document.getElementById(\'consent-modal\').remove()" style="background:var(--id-fill);border:none;border-radius: var(--id-radius-sm);color:var(--id-muted);padding:10px 20px;cursor:pointer;font-weight:500;">Cancel</button>'
         + '<button onclick="document.getElementById(\'consent-modal\').remove();DriveExternal.doConnect(\'' + extEscape(providerId) + '\')" style="background:var(--id-accent);border:none;border-radius: var(--id-radius-sm);color:var(--id-surface-solid);padding:10px 20px;cursor:pointer;font-weight:500;">Allow &amp; Connect</button>'
         + '</div></div>';
     modal.addEventListener("click", function (e) { if (e.target === modal) modal.remove(); });
