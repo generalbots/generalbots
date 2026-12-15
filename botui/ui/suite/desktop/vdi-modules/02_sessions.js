@@ -342,7 +342,8 @@ function disconnectSession(sessionId) {
 }
 
 function confirmEnd(session, opener) {
-    var region = document.getElementById("vdi-session-confirm");
+    var inFind = typeof VDI.findActive === "function" && VDI.findActive();
+    var region = document.getElementById(inFind ? "vdi-find-confirm" : "vdi-session-confirm");
     if (!region) return;
     region.textContent = "";
     var text = document.createElement("span");
