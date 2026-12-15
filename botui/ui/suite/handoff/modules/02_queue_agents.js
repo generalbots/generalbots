@@ -176,15 +176,12 @@ Object.assign(app, {
         const panel = document.getElementById('handoffConversation');
         const item = (this.state.queue || []).find(q => q.id === id);
         if (!panel || !item) return false;
+        // #4103 — a read that outlived its selection never paints the current conversation.
         const selection = { id, panel, read: 0 };
-        this.state.conversationSelection = selection;
-        this.state.current = item;
-        this.state.currentEvents = [];
+        Object.assign(this.state, { conversationSelection: selection, current: item, currentEvents: [] });
         panel.classList.remove('hidden');
         const title = document.getElementById('conversation-title');
-        if (title) {
-            title.textContent = (item.user_name || t('handoff-conversation', 'Conversation')) + ' · ' + (item.channel || 'chat');
-        }
+        if (title) title.textContent = (item.user_name || t('handoff-conversation', 'Conversation')) + ' · ' + (item.channel || 'chat');
         const resolve = document.getElementById('conversation-resolve');
         if (resolve) resolve.dataset.queueId = id;
         this._renderResolveForm();
@@ -197,16 +194,13 @@ Object.assign(app, {
     },
 
     _isCurrentConversation(selection) {
-        return this.state.conversationSelection === selection &&
-            this.state.current?.id === selection.id &&
-            document.getElementById('handoffConversation') === selection.panel &&
-            !selection.panel.classList.contains('hidden');
+        return !!selection && this.state.conversationSelection === selection && this.state.current?.id === selection.id &&
+            !selection.panel.classList.contains('hidden') && document.getElementById('handoffConversation') === selection.panel;
     },
 
     async _loadConversationThread(selection) {
         if (!this._isCurrentConversation(selection)) return false;
-        const read = ++selection.read;
-        const canRender = () => this._isCurrentConversation(selection) && read === selection.read;
+        const read = ++selection.read, canRender = () => this._isCurrentConversation(selection) && read === selection.read;
         try {
             const data = await this.api('/api/handoff/queue/' + encodeURIComponent(selection.id) + '/messages');
             if (!canRender()) return false;
@@ -215,7 +209,6 @@ Object.assign(app, {
             if (this.appendConversationEvents) this.appendConversationEvents(this.state.currentEvents);
         } catch (e) {
             if (!canRender()) return false;
-            this.state.currentEvents = [];
             const thread = document.getElementById('conversation-thread');
             if (thread) thread.innerHTML = '<div class="empty-state" role="alert"><p>' +
                 this.esc(t('handoff-conversation-error', 'The conversation could not be loaded: {error}', { error: e.message })) + '</p></div>';
@@ -224,11 +217,8 @@ Object.assign(app, {
     },
 
     closeConversation() {
-        this.state.conversationSelection = null;
-        this.state.current = null;
-        this.state.currentEvents = [];
-        const panel = document.getElementById('handoffConversation');
-        if (panel) panel.classList.add('hidden');
+        Object.assign(this.state, { conversationSelection: null, current: null, currentEvents: [] });
+        document.getElementById('handoffConversation')?.classList.add('hidden');
         const thread = document.getElementById('conversation-thread');
         if (thread) thread.textContent = '';
     },
@@ -256,6 +246,23 @@ Object.assign(app, {
         thread.scrollTop = thread.scrollHeight;
     },
 
+    async sendReply() {
+        const selection = this.state.conversationSelection;
+        const input = document.getElementById('conversation-reply');
+        const text = input ? (input.value || '').trim() : '';
+        if (!text || !this._isCurrentConversation(selection)) return;
+        try {
+            await this.api('/api/handoff/queue/' + encodeURIComponent(selection.id) + '/messages', { method: 'POST', body: JSON.stringify({ text: text }) });
+            if (!this._isCurrentConversation(selection)) return;
+            if (input.value.trim() === text) input.value = '';
+            const status = document.getElementById('conversation-status');
+            if (status) status.textContent = t('handoff-reply-sent', 'Reply stored in the conversation');
+            await this._loadConversationThread(selection);
+        } catch (e) {
+            if (this._isCurrentConversation(selection)) this.showFeedback(t('handoff-reply-failed', 'Reply failed: {error}', { error: e.message }), 'error');
+        }
+    },
+
     _renderResolveForm() {
         const form = document.getElementById('conversation-resolve');
         const rating = document.getElementById('resolve-rating');
@@ -271,7 +278,7 @@ Object.assign(app, {
         const form = document.getElementById('conversation-resolve');
         const selection = this.state.conversationSelection;
         const id = form && form.dataset.queueId;
-        if (!selection || !this._isCurrentConversation(selection) || id !== selection.id) return;
+        if (!this._isCurrentConversation(selection) || id !== selection.id) return;
         const outcomeField = document.getElementById('resolve-outcome');
         const notesField = document.getElementById('resolve-notes');
         const ratingField = document.getElementById('resolve-rating');
