@@ -43,3 +43,9 @@ timeclock-day-closed = Journée terminée
 timeclock-timeline-title = Chronologie de la journée
 timeclock-timeline-empty = Aucun pointage aujourd'hui.
 timeclock-select-employee = Sélectionnez un employé pour voir le prochain pointage.
+
+timeclock-overtime-sending = Envoi de la demande d’heures supplémentaires. Vous pouvez fermer cette fenêtre pendant l’envoi.
+timeclock-overtime-unconfirmed = L’envoi n’a pas pu être confirmé. Consultez les heures supplémentaires avant un nouvel envoi.
+timeclock-overtime-sent-context = Demande d’heures supplémentaires envoyée pour { $employee }, le { $date }.
+timeclock-overtime-refused-context = La demande d’heures supplémentaires de { $employee } pour le { $date } a été refusée.
+timeclock-overtime-unconfirmed-context = L’envoi pour { $employee } le { $date } n’a pas pu être confirmé. Consultez les heures supplémentaires avant un nouvel envoi.

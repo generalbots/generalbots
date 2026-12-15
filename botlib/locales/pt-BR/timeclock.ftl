@@ -43,3 +43,9 @@ timeclock-day-closed = Dia concluído
 timeclock-timeline-title = Linha do tempo do dia
 timeclock-timeline-empty = Ainda não há marcações hoje.
 timeclock-select-employee = Selecione um funcionário para ver a próxima marcação.
+
+timeclock-overtime-sending = Enviando a solicitação de horas extras. Se você fechar esta janela, o envio continuará.
+timeclock-overtime-unconfirmed = Não foi possível confirmar o envio. Consulte Horas extras antes de reenviar.
+timeclock-overtime-sent-context = Solicitação de horas extras enviada para { $employee }, na data { $date }.
+timeclock-overtime-refused-context = A solicitação de horas extras de { $employee }, na data { $date }, foi recusada.
+timeclock-overtime-unconfirmed-context = Não foi possível confirmar o envio para { $employee }, na data { $date }. Consulte Horas extras antes de reenviar.

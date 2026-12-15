@@ -43,3 +43,9 @@ timeclock-day-closed = Tag abgeschlossen
 timeclock-timeline-title = Tagesverlauf
 timeclock-timeline-empty = Heute noch keine Stempel.
 timeclock-select-employee = Wählen Sie einen Mitarbeiter, um den nächsten Stempel zu sehen.
+
+timeclock-overtime-sending = Der Überstundenantrag wird gesendet. Das Schließen des Dialogs unterbricht den Versand nicht.
+timeclock-overtime-unconfirmed = Der Versand konnte nicht bestätigt werden. Prüfen Sie vor dem erneuten Senden die Überstunden.
+timeclock-overtime-sent-context = Überstundenantrag für { $employee } am { $date } gesendet.
+timeclock-overtime-refused-context = Der Überstundenantrag für { $employee } am { $date } wurde abgelehnt.
+timeclock-overtime-unconfirmed-context = Der Versand für { $employee } am { $date } konnte nicht bestätigt werden. Prüfen Sie vor dem erneuten Senden die Überstunden.

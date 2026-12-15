@@ -43,3 +43,9 @@ timeclock-day-closed = 已完成
 timeclock-timeline-title = 工作日时间线
 timeclock-timeline-empty = 今天还没有打卡记录。
 timeclock-select-employee = 选择员工以查看下一次打卡。
+
+timeclock-overtime-sending = 正在提交加班申请。关闭此窗口后仍会继续提交。
+timeclock-overtime-unconfirmed = 无法确认是否提交成功。重新发送前请查看加班申请。
+timeclock-overtime-sent-context = 已提交 { $employee } 在 { $date } 的加班申请。
+timeclock-overtime-refused-context = { $employee } 在 { $date } 的加班申请被拒绝。
+timeclock-overtime-unconfirmed-context = 无法确认 { $employee } 在 { $date } 的加班申请是否提交成功。重新发送前请查看加班申请。

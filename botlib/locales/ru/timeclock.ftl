@@ -43,3 +43,9 @@ timeclock-day-closed = День завершён
 timeclock-timeline-title = Хронология дня
 timeclock-timeline-empty = Сегодня ещё нет отметок.
 timeclock-select-employee = Выберите сотрудника, чтобы увидеть следующую отметку.
+
+timeclock-overtime-sending = Запрос на сверхурочную работу отправляется. Отправка продолжится после закрытия окна.
+timeclock-overtime-unconfirmed = Не удалось подтвердить отправку. Проверьте сверхурочные перед повторной отправкой.
+timeclock-overtime-sent-context = Запрос на сверхурочную работу для сотрудника { $employee } на { $date } отправлен.
+timeclock-overtime-refused-context = Запрос на сверхурочную работу для сотрудника { $employee } на { $date } отклонён.
+timeclock-overtime-unconfirmed-context = Не удалось подтвердить отправку для сотрудника { $employee } на { $date }. Проверьте сверхурочные перед повторной отправкой.

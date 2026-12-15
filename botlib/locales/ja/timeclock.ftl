@@ -43,3 +43,9 @@ timeclock-day-closed = 退勤済み
 timeclock-timeline-title = 一日のタイムライン
 timeclock-timeline-empty = 今日の打刻はまだありません。
 timeclock-select-employee = 次の打刻を表示するには従業員を選択してください。
+
+timeclock-overtime-sending = 残業申請を送信しています。この画面を閉じても送信は続きます。
+timeclock-overtime-unconfirmed = 送信を確認できませんでした。再送信する前に残業申請を確認してください。
+timeclock-overtime-sent-context = { $employee } さんの { $date } の残業申請を送信しました。
+timeclock-overtime-refused-context = { $employee } さんの { $date } の残業申請は拒否されました。
+timeclock-overtime-unconfirmed-context = { $employee } さんの { $date } の残業申請の送信を確認できませんでした。再送信する前に残業申請を確認してください。

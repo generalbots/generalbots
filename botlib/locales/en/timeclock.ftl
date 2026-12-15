@@ -43,3 +43,9 @@ timeclock-day-closed = Day complete
 timeclock-timeline-title = Workday timeline
 timeclock-timeline-empty = No punches yet today.
 timeclock-select-employee = Select an employee to see the next punch.
+
+timeclock-overtime-sending = Sending the overtime request. Closing this dialog leaves it pending.
+timeclock-overtime-unconfirmed = Delivery could not be confirmed. Check Overtime before sending again.
+timeclock-overtime-sent-context = Overtime request sent for { $employee } on { $date }.
+timeclock-overtime-refused-context = The overtime request for { $employee } on { $date } was refused.
+timeclock-overtime-unconfirmed-context = Delivery for { $employee } on { $date } could not be confirmed. Check Overtime before sending again.

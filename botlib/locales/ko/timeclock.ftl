@@ -43,3 +43,9 @@ timeclock-day-closed = 퇴근 완료
 timeclock-timeline-title = 하루 타임라인
 timeclock-timeline-empty = 오늘 기록이 아직 없습니다.
 timeclock-select-employee = 다음 기록을 보려면 직원을 선택하세요.
+
+timeclock-overtime-sending = 초과근무 요청을 보내는 중입니다. 이 창을 닫아도 전송은 계속됩니다.
+timeclock-overtime-unconfirmed = 전송 여부를 확인할 수 없습니다. 다시 보내기 전에 초과근무 내역을 확인하세요.
+timeclock-overtime-sent-context = { $employee }님의 { $date } 초과근무 요청을 보냈습니다.
+timeclock-overtime-refused-context = { $employee }님의 { $date } 초과근무 요청이 거절되었습니다.
+timeclock-overtime-unconfirmed-context = { $employee }님의 { $date } 요청 전송 여부를 확인할 수 없습니다. 다시 보내기 전에 초과근무 내역을 확인하세요.

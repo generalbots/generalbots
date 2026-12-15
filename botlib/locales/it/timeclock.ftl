@@ -43,3 +43,9 @@ timeclock-day-closed = Giornata completata
 timeclock-timeline-title = Cronologia della giornata
 timeclock-timeline-empty = Nessuna timbratura oggi.
 timeclock-select-employee = Seleziona un dipendente per vedere la prossima timbratura.
+
+timeclock-overtime-sending = Invio della richiesta di straordinari. La chiusura della finestra non interrompe l’invio.
+timeclock-overtime-unconfirmed = Impossibile confermare l’invio. Controlla gli straordinari prima di inviare di nuovo.
+timeclock-overtime-sent-context = Richiesta di straordinari inviata per { $employee } in data { $date }.
+timeclock-overtime-refused-context = La richiesta di straordinari per { $employee } in data { $date } è stata rifiutata.
+timeclock-overtime-unconfirmed-context = Impossibile confermare l’invio per { $employee } in data { $date }. Controlla gli straordinari prima di inviare di nuovo.
