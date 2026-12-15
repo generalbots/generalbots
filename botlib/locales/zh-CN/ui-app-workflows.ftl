@@ -396,3 +396,11 @@ setting-webhook = Webhook
 setting-window = Window
 
 integrations-jobs-retry-unresolved = Retry unresolved items
+kyc-review-pending-only = 仅待处理
+kyc-review-return-case = 返回案例
+kyc-review-next-pending = 下一个待处理
+kyc-review-position = {current}/{total} 个待处理
+kyc-review-left-queue = 所选案例已不在待处理队列中。
+kyc-review-filter-empty = 没有待处理案例。关闭仅待处理以查看全部。
+kyc-review-none-pending = 此队列没有待处理案例。
+kyc-review-back = 返回

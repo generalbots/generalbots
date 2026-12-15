@@ -155,3 +155,16 @@
 .kyc-chat-host{margin:12px 20px}
 @media (max-width:900px){.kyc-review-layout{grid-template-columns:1fr}.kyc-review-detail{position:static}}
 @media (max-width:480px){.kyc-checklist-state{display:none}}
+
+/* #3974 — pending queue navigation and phone-width single work surface. */
+.kyc-review-navigation{display:flex;align-items:center;gap:var(--id-space-2);flex-wrap:wrap;margin-bottom:12px}
+.kyc-review-navigation button{min-block-size:44px}
+.kyc-review-toggle[aria-pressed="true"]{border-color:var(--id-accent);background:var(--id-accent-soft);color:var(--id-accent-text)}
+.kyc-review-position{color:var(--id-muted);font-size:var(--text-2xs)}
+.kyc-review-notice{color:var(--id-danger-text);font-size:var(--text-2xs);line-height:1.4}
+.kyc-review-notice[hidden]{display:none}
+@media (max-width:720px){
+  .kyc-review-layout[data-kyc-detail-open="true"] .kyc-grid{display:none}
+  .kyc-review-layout[data-kyc-detail-open="true"] .kyc-review-detail{display:block}
+  .kyc-review-layout[data-kyc-detail-open="false"] .kyc-review-detail{display:none}
+}

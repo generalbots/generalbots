@@ -92,10 +92,10 @@ function updateStats(){
     Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
 }
 
-function renderVerifications(list){
+function renderVerifications(list, options){
     var rows=Array.isArray(list)?list:verifications;
     if (window.GBKycReview && typeof window.GBKycReview.render === 'function') {
-        return window.GBKycReview.render(rows);
+        return window.GBKycReview.render(rows, options);
     }
     var grid=document.getElementById('verifications-grid');
     if(!grid)return;
@@ -219,7 +219,7 @@ async function loadVerifications(){
         else renderErrorState(grid,loadVerifications,'cards');
         return;
     }
-    verifications=Array.isArray(result.data)?result.data:[];updateStats();renderVerifications();
+    verifications=Array.isArray(result.data)?result.data:[];updateStats();renderVerifications(undefined, { refresh: true, reliableCount: true });
 }
 
 async function loadSignatures(){

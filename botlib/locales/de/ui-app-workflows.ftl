@@ -396,3 +396,11 @@ setting-webhook = Webhook
 setting-window = Window
 
 integrations-jobs-retry-unresolved = Retry unresolved items
+kyc-review-pending-only = Nur ausstehende
+kyc-review-return-case = Zum Fall zurück
+kyc-review-next-pending = Nächster ausstehender
+kyc-review-position = {current} von {total} ausstehend
+kyc-review-left-queue = Der ausgewählte Fall ist nicht mehr in der Warteschlange.
+kyc-review-filter-empty = Keine ausstehenden Fälle. Deaktiviere Nur ausstehende, um alle zu sehen.
+kyc-review-none-pending = Keine ausstehenden Fälle in dieser Warteschlange.
+kyc-review-back = Zurück

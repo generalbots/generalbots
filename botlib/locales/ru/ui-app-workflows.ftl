@@ -396,3 +396,11 @@ setting-webhook = Webhook
 setting-window = Window
 
 integrations-jobs-retry-unresolved = Retry unresolved items
+kyc-review-pending-only = Только ожидающие
+kyc-review-return-case = Вернуться к делу
+kyc-review-next-pending = Следующее ожидающее
+kyc-review-position = {current} из {total} ожидающих
+kyc-review-left-queue = Выбранное дело больше не в очереди ожидания.
+kyc-review-filter-empty = Нет ожидающих дел. Отключите Только ожидающие, чтобы увидеть все.
+kyc-review-none-pending = В этой очереди нет ожидающих дел.
+kyc-review-back = Назад

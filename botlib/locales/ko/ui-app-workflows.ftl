@@ -396,3 +396,11 @@ setting-webhook = Webhook
 setting-window = Window
 
 integrations-jobs-retry-unresolved = Retry unresolved items
+kyc-review-pending-only = 대기 중만
+kyc-review-return-case = 사례로 돌아가기
+kyc-review-next-pending = 다음 대기
+kyc-review-position = 대기 {total}건 중 {current}번째
+kyc-review-left-queue = 선택한 사례가 더 이상 대기 대기열에 없습니다.
+kyc-review-filter-empty = 대기 중인 사례가 없습니다. 모두 보려면 대기 중만을 끄세요.
+kyc-review-none-pending = 이 대기열에 대기 중인 사례가 없습니다.
+kyc-review-back = 뒤로

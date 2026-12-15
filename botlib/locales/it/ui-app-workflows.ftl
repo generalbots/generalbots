@@ -396,3 +396,11 @@ setting-webhook = Webhook
 setting-window = Window
 
 integrations-jobs-retry-unresolved = Retry unresolved items
+kyc-review-pending-only = Solo in sospeso
+kyc-review-return-case = Torna al caso
+kyc-review-next-pending = Prossimo in sospeso
+kyc-review-position = {current} di {total} in sospeso
+kyc-review-left-queue = Il caso selezionato non è più nella coda in sospeso.
+kyc-review-filter-empty = Nessun caso in sospeso. Disattiva Solo in sospeso per vedere tutti.
+kyc-review-none-pending = Nessun caso in sospeso in questa coda.
+kyc-review-back = Indietro

@@ -396,3 +396,11 @@ setting-webhook = Webhook
 setting-window = Window
 
 integrations-jobs-retry-unresolved = Retry unresolved items
+kyc-review-pending-only = En attente uniquement
+kyc-review-return-case = Revenir au dossier
+kyc-review-next-pending = Suivant en attente
+kyc-review-position = {current} sur {total} en attente
+kyc-review-left-queue = Le dossier sélectionné ne fait plus partie de la file en attente.
+kyc-review-filter-empty = Aucun dossier en attente. Désactivez En attente uniquement pour tout voir.
+kyc-review-none-pending = Aucun dossier en attente dans cette file.
+kyc-review-back = Retour

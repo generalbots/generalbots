@@ -396,3 +396,11 @@ setting-webhook = Webhook
 setting-window = Window
 
 integrations-jobs-retry-unresolved = Retry unresolved items
+kyc-review-pending-only = 未処理のみ
+kyc-review-return-case = ケースに戻る
+kyc-review-next-pending = 次の未処理
+kyc-review-position = 未処理 {total} 件中 {current} 件目
+kyc-review-left-queue = 選択したケースは未処理キューにありません。
+kyc-review-filter-empty = 未処理のケースはありません。すべて表示するには未処理のみをオフにします。
+kyc-review-none-pending = このキューに未処理のケースはありません。
+kyc-review-back = 戻る
