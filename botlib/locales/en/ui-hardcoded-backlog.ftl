@@ -40,6 +40,7 @@ sheet-overflow-empty = No hidden commands
 sheet-overflow-more = More commands
 slides-overflow-empty = No hidden commands
 slides-overflow-more = More commands
+toolbar-overflow-command = Command
 paper-quicknote-new-task = New task
 drive-link-not-found = Not found in the current Drive
 drive-link-unresolved = The linked path could not be resolved.

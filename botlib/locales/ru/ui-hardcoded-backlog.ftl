@@ -40,6 +40,7 @@ sheet-overflow-empty = Нет скрытых команд
 sheet-overflow-more = Больше команд
 slides-overflow-empty = Нет скрытых команд
 slides-overflow-more = Больше команд
+toolbar-overflow-command = Команда
 paper-quicknote-new-task = Новая задача
 drive-link-not-found = Не найден в текущем Драйве
 drive-link-unresolved = Связанный путь не может быть решен.

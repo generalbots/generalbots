@@ -40,6 +40,7 @@ sheet-overflow-empty = Nessun comando nascosto
 sheet-overflow-more = Altri comandi
 slides-overflow-empty = Nessun comando nascosto
 slides-overflow-more = Altri comandi
+toolbar-overflow-command = Comando
 paper-quicknote-new-task = Nuova attività
 drive-link-not-found = Non trovato nell'unità corrente
 drive-link-unresolved = Il percorso collegato non può essere risolto.

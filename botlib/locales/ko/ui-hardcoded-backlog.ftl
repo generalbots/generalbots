@@ -40,6 +40,7 @@ sheet-overflow-empty = 숨겨진 명령이 없습니다
 sheet-overflow-more = 더 많은 명령
 slides-overflow-empty = 숨겨진 명령이 없습니다
 slides-overflow-more = 더 많은 명령
+toolbar-overflow-command = 명령
 paper-quicknote-new-task = 새 작업
 drive-link-not-found = 현재 Drive에서 찾을 수 없음
 drive-link-unresolved = 연결된 경로를 확인할 수 없습니다.

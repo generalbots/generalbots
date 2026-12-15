@@ -40,6 +40,7 @@ sheet-overflow-empty = 非表示のコマンドはありません
 sheet-overflow-more = その他のコマンド
 slides-overflow-empty = 非表示のコマンドはありません
 slides-overflow-more = その他のコマンド
+toolbar-overflow-command = コマンド
 paper-quicknote-new-task = 新しいタスク
 drive-link-not-found = 現在の Drive に見つかりません
 drive-link-unresolved = リンクされたパスを解決できませんでした。
