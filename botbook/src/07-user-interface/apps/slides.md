@@ -48,6 +48,11 @@ Verified from the app's own toolbar and module layout (`botui/ui/suite/slides/`)
 | **Laser pointer** | Point at content without changing it |
 | Export | Toolbar Export menu: PPTX, ODP (complete ODF package), HTML, SVG (first slide), Markdown and JSON |
 
+Slides downloads share a memory budget with Office imports and exports. When
+Office is busy, the export API returns a retryable response. A deck that
+exceeds the available budget needs a smaller export. For PNG, reduce the
+requested image width.
+
 ### Audience engagement
 
 | Capability | Notes |

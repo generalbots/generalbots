@@ -10,7 +10,7 @@ use botcore::{
     AdmissionError, AdmissionPermit, AdmissionSnapshot, ImportBudget, MemoryAdmission, WorkClass,
 };
 
-type Rejection = (StatusCode, Json<serde_json::Value>);
+pub(super) type Rejection = (StatusCode, Json<serde_json::Value>);
 
 pub fn admission() -> &'static MemoryAdmission {
     botcore::shared::memory_admission::process_admission()
@@ -21,7 +21,7 @@ pub fn admission_snapshot() -> AdmissionSnapshot {
     admission().snapshot()
 }
 
-fn reject(error: AdmissionError) -> Rejection {
+pub(super) fn reject(error: AdmissionError) -> Rejection {
     (error.status_code(), Json(error.json_body()))
 }
 
