@@ -4,8 +4,12 @@
  *
  * Reads the shipped upload policy and the four importers straight from the
  * worktree, derives the extension matrix, and fails when the policy or an
- * importer drifts away from the snapshot recorded below. Nothing is written,
- * no server is started, and no package/git state is touched.
+ * importer drifts away from the snapshot recorded below. Each `Y` cell is
+ * backed by the real dispatch arm for that extension (per-format evidence,
+ * not just the allowlist), and a format the policy admits but the importer
+ * explicitly refuses is reported as `U` instead of pretending it works.
+ * Nothing is written, no server is started, and no package/git state is
+ * touched.
  *
  * Run: node botui/ui/suite/tests/issue_3736_compatibility_matrix_offline.js
  */
@@ -248,10 +252,85 @@ check('Project maps every allowed extension to a format',
   'the Project format mapping no longer covers xml/mpp/csv/json');
 check('Project dispatches MPP through the importer',
   /ImportFormat::MsProjectMpp => self\.import_ms_project_mpp/.test(projectDispatch));
-check('Project MPP is accepted but degraded, never parsed',
-  /MPP_NOT_SUPPORTED/.test(projectMpp) &&
-  /_reader: R/.test(projectMpp),
-  'MPP importer is expected to be an explicit no-op warning');
+
+// #3698 ships `MPP_UNSUPPORTED_MESSAGE` — the guard must be the shipped
+// constant and must return before any Project is built or persisted.
+const mppStart = projectMpp.indexOf('pub(super) fn import_ms_project_mpp');
+const mppEnd = projectMpp.indexOf('pub(super) fn import_json', mppStart);
+const mppGuard = mppStart >= 0 && mppEnd > mppStart ? projectMpp.slice(mppStart, mppEnd) : '';
+const mppMessage = (projectMpp.match(/MPP_UNSUPPORTED_MESSAGE: &str = "([^"]+)"/) || [])[1] || '';
+check('Project MPP guard returns the shipped MPP_UNSUPPORTED_MESSAGE',
+  /Err\(MPP_UNSUPPORTED_MESSAGE\.to_string\(\)\)/.test(mppGuard),
+  'the .mpp importer no longer returns the shipped unsupported guard');
+check('Project MPP guard consumes the reader without parsing it',
+  /fn import_ms_project_mpp<R: Read>\(\s*&self,\s*_reader: R,\s*_options: &ImportOptions,/.test(mppGuard),
+  'the .mpp importer signature changed; check it still never reads the bytes');
+check('Project MPP guard never builds or persists a Project',
+  !/\bProject\s*\{/.test(mppGuard) && !/import_data/.test(mppGuard),
+  'the .mpp guard must refuse before any project row is created');
+check('Project MPP message names the XML alternative and refuses honestly',
+  /File > Save As > XML/.test(mppMessage) && /No project was created\./.test(mppMessage),
+  'the unsupported message must offer the XML path and state that nothing was created');
+
+// ------------------------------------------- executable per-format evidence
+// Every `Y` in the matrix must land on a real dispatch arm — the allowlist
+// alone is not proof that a format can be imported. Each entry is the shipped
+// arm (converter or format detection) for that exact extension.
+const FORMAT_ARMS = {
+  docs: {
+    docx: [/"docx"\s*=>\s*convert_docx_to_html/],
+    odt: [/"odt"\s*=>\s*odt_zip_to_html/],
+    rtf: [/"rtf"\s*=>\s*rtf_to_html/],
+    md: [/"md"\s*\|\s*"markdown"\s*=>\s*return\s+"markdown"/, /"markdown"\s*=>\s*markdown_to_html/],
+    markdown: [/"md"\s*\|\s*"markdown"\s*=>\s*return\s+"markdown"/, /"markdown"\s*=>\s*markdown_to_html/],
+    html: [/"html"\s*\|\s*"htm"\s*=>\s*return\s+"html"/, /"html"\s*=>\s*String::from_utf8_lossy/],
+    htm: [/"html"\s*\|\s*"htm"\s*=>\s*return\s+"html"/, /"html"\s*=>\s*String::from_utf8_lossy/],
+    txt: [/"txt"\s*=>\s*return\s+"txt"/, /"txt"\s*=>\s*\{/],
+    pdf: [/"pdf"\s*=>\s*crate::import_pdf::pdf_to_editor_html/],
+  },
+  sheets: {
+    xlsx: [/"xlsx"\s*\|\s*"xlsm"\s*=>/],
+    xls: [/"xls"\s*\|\s*"xlsb"\s*=>/],
+    ods: [/"ods"\s*=>\s*odf::parse_ods_to_worksheets/],
+    csv: [/"csv"\s*=>\s*parse_csv_to_worksheets\(bytes,\s*b','/],
+    tsv: [/"tsv"\s*=>\s*parse_csv_to_worksheets\(bytes,\s*b'\\t'/],
+    txt: [/ext == "tsv" \|\| ext == "txt"/],
+  },
+  slides: {
+    pptx: [/"pptx"\s*=>\s*\{?\s*crate::pptx::load_pptx/],
+    md: [/"md"\s*\|\s*"markdown"\s*=>/],
+    markdown: [/"md"\s*\|\s*"markdown"\s*=>/],
+    json: [/"json"\s*=>/],
+  },
+  project: {
+    xml: [/ImportFormat::MsProjectXml\s*=>\s*self\.import_ms_project_xml/],
+    mpp: [/ImportFormat::MsProjectMpp\s*=>\s*self\.import_ms_project_mpp/],
+    csv: [/ImportFormat::Csv\s*=>\s*self\.import_csv/],
+    json: [/ImportFormat::Json\s*=>\s*self\.import_json/],
+  },
+};
+const IMPORTER_SOURCE = {
+  docs: docsImport,
+  sheets: sheetParser,
+  slides: slidesImport,
+  project: projectDispatch,
+};
+const ALLOWED_BY_APP = {
+  docs: EXPECTED.DOCS,
+  sheets: EXPECTED.SHEETS,
+  slides: EXPECTED.SLIDES,
+  project: EXPECTED.PROJECT,
+};
+for (const app of Object.keys(FORMAT_ARMS)) {
+  for (const ext of ALLOWED_BY_APP[app]) {
+    const arms = FORMAT_ARMS[app][ext] || [];
+    const found = arms.length > 0 && arms.every((re) => re.test(IMPORTER_SOURCE[app]));
+    check('importer arm: ' + app + ' .' + ext, found,
+      'the allowlist accepts .' + ext + ' but the importer dispatch has no matching arm');
+  }
+}
+check('no importer arm pretends .odp is supported',
+  !FORMAT_ARMS.slides.odp && !/"odp"\s*=>/.test(slidesImport));
 
 // ---------------------------------------------------------------- Mail (no gate)
 
@@ -348,21 +427,47 @@ const ROWS = [
 ];
 const COLS = ['drive', 'mail', 'docs', 'sheets', 'slides', 'project'];
 
-function cell(app, keys, table) {
+// A format is `U` when the upload policy admits it but the shipped importer
+// explicitly refuses it. `.mpp` is the real case (#3698): the guard returns
+// MPP_UNSUPPORTED_MESSAGE before any project is created. The expected side is
+// a snapshot; the actual side is read from the guard, so drift fails here.
+const EXPECTED_UNSUPPORTED = {
+  docs: [],
+  sheets: [],
+  slides: [],
+  project: ['mpp'],
+};
+const actualUnsupported = {
+  docs: setOf([]),
+  sheets: setOf([]),
+  slides: setOf([]),
+  project: setOf(
+    /Err\(MPP_UNSUPPORTED_MESSAGE\.to_string\(\)\)/.test(mppGuard) ? ['mpp'] : []
+  ),
+};
+const expectedUnsupported = {
+  docs: setOf(EXPECTED_UNSUPPORTED.docs),
+  sheets: setOf(EXPECTED_UNSUPPORTED.sheets),
+  slides: setOf(EXPECTED_UNSUPPORTED.slides),
+  project: setOf(EXPECTED_UNSUPPORTED.project),
+};
+
+function cell(app, keys, table, unsupported) {
   if (app === 'mail') return 'Y*';
   const set = table[app];
   const present = keys.filter((key) => set.has(key)).length;
   if (present !== keys.length) return '.';
-  return app === 'project' && keys.indexOf('mpp') >= 0 ? 'Y!' : 'Y';
+  const refused = unsupported[app];
+  return keys.some((key) => refused && refused.has(key)) ? 'U' : 'Y';
 }
-function buildMatrix(table) {
+function buildMatrix(table, unsupported) {
   return ROWS.map((row) => ({
     label: row.label,
-    cells: COLS.map((app) => cell(app, row.keys, table)),
+    cells: COLS.map((app) => cell(app, row.keys, table, unsupported)),
   }));
 }
-const expectedMatrix = buildMatrix(expectedSets);
-const actualMatrix = buildMatrix(sets);
+const expectedMatrix = buildMatrix(expectedSets, expectedUnsupported);
+const actualMatrix = buildMatrix(sets, actualUnsupported);
 
 for (let r = 0; r < ROWS.length; r += 1) {
   for (let c = 0; c < COLS.length; c += 1) {
@@ -387,11 +492,12 @@ for (const row of actualMatrix) {
   console.log(line([row.label].concat(row.cells), widths));
 }
 console.log('');
-console.log('Y  = accepted by the shipped extension policy/importer');
+console.log('Y  = accepted by the shipped extension policy AND backed by a real importer arm');
 console.log('.  = refused (last extension must be on the endpoint allowlist)');
 console.log('Y* = Mail has no extension allowlist (any attachment is accepted/relayed)');
-console.log('Y! = accepted by the Project policy; the MPP importer returns MPP_NOT_SUPPORTED');
+console.log('U  = accepted by the upload policy but the importer explicitly refuses it as unsupported');
 console.log('Docs/Sheets cells are their /api/*/import gates; Explorer "open" uses narrower handlers (see below).');
+console.log('Every Y is verified per extension against the importer dispatch, not just the allowlist.');
 console.log('');
 
 console.log('Exact policy evidence');
@@ -416,13 +522,22 @@ console.log('  Slides          ' + loc(POLICY, 'static SLIDES_IMPORT_LIMITS') + 
 console.log('  Project         ' + loc(POLICY, 'static PROJECT_IMPORT_LIMITS') + ' (allowlist); ' +
   loc(PROJECT_IMPORT, 'let upload = match upload_policy::validate_upload(') + ' (class); ' +
   loc(PROJECT_IMPORT, 'let format = match explicit_format') + ' (format); ' +
-  loc(PROJECT_MPP, 'MPP_NOT_SUPPORTED') + ' (MPP no-op)');
+  loc(PROJECT_MPP, 'MPP_UNSUPPORTED_MESSAGE') + ' (MPP guard)');
 console.log('  Explorer route  ' + loc(DRIVE_OPEN, 'let (app, url) = match ext') + ' (open-with mapping)');
 console.log('  Docs open       ' + loc(DOCS_OPEN, 'pub async fn handle_open_from_drive') + ' (no validate_upload); ' +
   loc(DOCS_OPEN, '"docx" | "doc" | "odt" | "rtf"') + ' + ' +
   loc(DOC_GATE, 'pub fn accept_docx') + ' (DOCX magic only)');
 console.log('  Sheets open     ' + loc(SHEET_LOAD, 'pub async fn handle_load_from_drive') + ' (no validate_upload); ' +
   loc(SHEET_LOAD, 'let worksheets = match ext.as_str()') + ' (xlsb/xlsm accepted)');
+console.log('');
+
+console.log('Unsupported by the importer (honest disclosure)');
+console.log('  - Project .mpp: the upload policy accepts it (' + loc(POLICY, 'static PROJECT_IMPORT_LIMITS') +
+  ') but the guard returns the shipped MPP_UNSUPPORTED_MESSAGE (' + loc(PROJECT_MPP, 'MPP_UNSUPPORTED_MESSAGE') +
+  ') before reading the bytes, so no project is created. The matrix marks it U, never Y.');
+console.log('    The message gives the supported alternative: File > Save As > XML (' +
+  loc(PROJECT_MPP, 'File > Save As > XML') + ').');
+console.log('  - Every other Y above is backed by the importer dispatch arm for that exact extension.');
 console.log('');
 
 console.log('Missing / divergent policy');
@@ -447,8 +562,8 @@ console.log('  - Slides import accepts .md/.json (' + loc(POLICY, 'static SLIDES
   '); only .pptx reaches Slides through Explorer.');
 console.log('  - .odp is accepted by Drive and refused by every importer; Slides has no odp arm (' +
   loc(SLIDES_IMPORT, 'let slides = match ext.as_str()') + '). .odp has no open-with route either.');
-console.log('  - .mpp is accepted by Project but the importer returns MPP_NOT_SUPPORTED without parsing (' +
-  loc(PROJECT_MPP, 'MPP_NOT_SUPPORTED') + ').');
+console.log('  - .mpp is accepted by Project but the importer refuses it as unsupported (see above, cell U); ' +
+  'the .mpp guard never parses the file and no project is created.');
 console.log('  - .tsv is accepted only by Sheets; Drive and Project refuse it, and Explorer has no open route.');
 console.log('');
 
