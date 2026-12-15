@@ -103,9 +103,11 @@ function boot() {
       return Promise.resolve({ success: true });
     },
   };
-  ctx.confirm = function (message) {
-    confirms.push(String(message));
-    return confirmAnswer;
+  ctx.GBModal = {
+    confirm: function (message) {
+      confirms.push(String(message));
+      return Promise.resolve(confirmAnswer);
+    },
   };
 
   var form = doc.createElement("form");

@@ -305,13 +305,17 @@ test("#3800: an empty replacement needs confirmation and a cancel saves nothing"
   var before = world.article.innerHTML;
   var asked = 0;
 
-  world.sandbox.confirm = function () { asked += 1; return false; };
+  world.sandbox.GBModal = {
+    confirm: function () { asked += 1; return false; },
+  };
   world.sandbox.GBDocsReplaceAll({ preventDefault: function () {}, target: viewer.button });
   assert.strictEqual(asked, 1, "an empty replacement always asks first");
   assert.strictEqual(world.article.innerHTML, before, "Cancel leaves the original HTML intact");
   assert.strictEqual(world.queue.length, 0, "Cancel must not queue a save");
 
-  world.sandbox.confirm = function () { asked += 1; return true; };
+  world.sandbox.GBModal = {
+    confirm: function () { asked += 1; return true; },
+  };
   world.sandbox.GBDocsReplaceAll({ preventDefault: function () {}, target: viewer.button });
   assert.strictEqual(asked, 2, "the confirmation is asked on every empty replacement");
   assert.strictEqual(world.article.innerHTML, "<p>  <b></b></p>",

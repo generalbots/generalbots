@@ -190,7 +190,13 @@ function context(confirmResult) {
         document: doc,
         localStorage: { getItem: function () { return null; }, setItem: function () {} },
         gbT: function (key, fallback) { return fallback == null ? key : fallback; },
-        confirm: function (message) { calls.confirm.push(message); return calls.confirmResult; },
+        GBModal: {
+            confirm: function (message, onYes, onNo) {
+                calls.confirm.push(message);
+                if (calls.confirmResult) onYes();
+                else onNo();
+            },
+        },
         fetch: function () { calls.fetch.push(arguments); return Promise.resolve({ ok: true }); },
         Event: function (type, init) { this.type = type; this.bubbles = Boolean(init && init.bubbles); },
     };
@@ -239,7 +245,7 @@ function staticChecks() {
     for (const helper of ["readDraft", "hasMeaningfulEdits", "applyDraft", "restoreDraft", "undoConversion"]) {
         assert(inline.includes("function " + helper), "the conversion owns " + helper);
     }
-    assert(inline.includes("window.confirm"), "replacement needs an explicit decision");
+    assert(inline.includes("GBModal.confirm"), "replacement needs an explicit decision");
     assert(inline.includes("__minutesUndo"), "the before-state is remembered for undo");
 
     for (const locale of LOCALES) {

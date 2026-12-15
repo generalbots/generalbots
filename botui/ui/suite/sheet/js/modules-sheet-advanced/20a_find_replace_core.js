@@ -348,25 +348,7 @@
   }
 
   // Explicit action: separate control, confirmed when more than one cell changes.
-  function replaceAll() {
-    var owner = captureOwner();
-    var matches = collect(owner ? owner.instance : activeInstance());
-    state.matches = matches; state.index = -1; state.currentMatch = null;
-    if (!matches.length) {
-      renderStatus();
-      return Promise.resolve(false);
-    }
-    var cells = uniqueCells(matches);
-    var replacement = replacementValue();
-    if (cells > 1) {
-      var prompt = t("docs-find-replace-all", "Replace all") + " · " +
-        t("docs-find-matches", "{$n} matches", { n: matches.length }) + " · " +
-        t("sheet-fill-cells", "{count} cells", { count: cells });
-      if (typeof window.confirm !== "function" || !window.confirm(prompt)) {
-        renderStatus();
-        return Promise.resolve(false);
-      }
-    }
+  function performReplaceAll(owner, matches, replacement) {
     var grouped = {};
     matches.forEach(function (match) {
       if (!grouped[match.key]) grouped[match.key] = { ref: match.ref, key: match.key, value: match.value, spans: [] };
@@ -418,6 +400,25 @@
       }
       return summary.committed > 0 && !summary.rejected && !summary.pending;
     });
+  }
+
+  function replaceAll() {
+    var owner = captureOwner(), matches = collect(owner ? owner.instance : activeInstance());
+    state.matches = matches; state.index = -1; state.currentMatch = null;
+    if (!matches.length) { renderStatus(); return Promise.resolve(false); }
+    var cells = uniqueCells(matches), replacement = replacementValue();
+    if (cells <= 1) return performReplaceAll(owner, matches, replacement);
+    var message = t("docs-find-replace-all", "Replace all") + " · " +
+      t("docs-find-matches", "{$n} matches", { n: matches.length }) + " · " + t("sheet-fill-cells", "{count} cells", { count: cells });
+    if (!window.GBModal || typeof window.GBModal.confirm !== "function") {
+      renderStatus();
+      return Promise.resolve(false);
+    }
+    return window.GBModal.confirm(message).then(function (answer) {
+      if (answer === true) return performReplaceAll(owner, matches, replacement);
+      renderStatus();
+      return false;
+    }, function () { renderStatus(); return false; });
   }
 
   function reset() {

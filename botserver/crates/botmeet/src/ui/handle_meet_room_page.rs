@@ -50,6 +50,7 @@ pub async fn handle_meet_room_page(
         .meeting-info {{ position: absolute; top: 16px; left: 16px; background: rgba(0,0,0,0.6); padding: 8px 16px; border-radius: 8px; font-size: 13px; }}
         .meeting-timer {{ font-weight: 600; }}
     </style>
+    <script src="/suite/js/gb-open.js?v=1"></script>
 </head>
 <body>
     <div class="meeting-container">
@@ -168,7 +169,7 @@ pub async fn handle_meet_room_page(
         }}
 
         function toggleWhiteboard() {{
-            window.open(`/suite/meet/room/${{roomId}}/whiteboard`, '_blank', 'width=1200,height=800');
+            if (window.GBOpen) window.GBOpen.popup(`/suite/meet/room/${{roomId}}/whiteboard`, '_blank', 'width=1200,height=800');
         }}
 
         function toggleRecord() {{

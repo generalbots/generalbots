@@ -285,6 +285,19 @@
         notesStatus(box, tr("minutes-convert-undone", "Previous draft restored."));
     }
 
+    function applyConversion(box, kind, form, line, replaced) {
+        applyDraft(form, kind, line);
+        if (replaced) {
+            notesStatus(box, tr("minutes-convert-replaced",
+                "Draft replaced with the selection. Undo restores the previous values."));
+            renderUndo(box, kind);
+            return;
+        }
+        notesStatus(box, kind === "followup"
+            ? tr("minutes-converted-followup", "Selection copied into the follow-up draft. Review owner and due date before assigning.")
+            : tr("minutes-converted-decision", "Selection copied into the decision draft. Review it before recording."));
+    }
+
     function convert(box, kind) {
         var line = selectedLine(box);
         if (!line) {
@@ -311,30 +324,27 @@
             return;
         }
         var before = readDraft(form, kind);
-        var replaced = false;
-        if (hasMeaningfulEdits(form, before, kind)) {
-            var question = tr("minutes-convert-replace-confirm",
-                "This form already has a draft. Replace it with the selected text? Choose Cancel to keep editing the current draft.");
-            if (typeof window.confirm !== "function" || !window.confirm(question)) {
-                notesStatus(box, tr("minutes-convert-kept",
-                    "Draft kept. The selection was not applied."));
-                return;
-            }
-            box.__minutesUndo = { form: form, kind: kind, draft: before };
-            replaced = true;
-        } else {
+        if (!hasMeaningfulEdits(form, before, kind)) {
             delete box.__minutesUndo;
-        }
-        applyDraft(form, kind, line);
-        if (replaced) {
-            notesStatus(box, tr("minutes-convert-replaced",
-                "Draft replaced with the selection. Undo restores the previous values."));
-            renderUndo(box, kind);
+            applyConversion(box, kind, form, line, false);
             return;
         }
-        notesStatus(box, kind === "followup"
-            ? tr("minutes-converted-followup", "Selection copied into the follow-up draft. Review owner and due date before assigning.")
-            : tr("minutes-converted-decision", "Selection copied into the decision draft. Review it before recording."));
+        var question = tr("minutes-convert-replace-confirm",
+            "This form already has a draft. Replace it with the selected text? Choose Cancel to keep editing the current draft.");
+        var keep = function () {
+            notesStatus(box, tr("minutes-convert-kept",
+                "Draft kept. The selection was not applied."));
+        };
+        var replaceDraft = function () {
+            box.__minutesUndo = { form: form, kind: kind, draft: before };
+            applyConversion(box, kind, form, line, true);
+        };
+        if (window.GBModal && typeof window.GBModal.confirm === "function") {
+            try { window.GBModal.confirm(question, replaceDraft, keep); }
+            catch (_) { keep(); }
+            return;
+        }
+        keep();
     }
 
     function askChat(box) {

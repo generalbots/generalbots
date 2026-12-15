@@ -89,19 +89,16 @@
         window.GBModal.alert(message, title);
         return;
       }
-    } catch (_) { /* fall through to the native alert */ }
-    try {
-      if (typeof window.alert === "function") window.alert(message);
-    } catch (_) { /* nothing else can report the failure */ }
+    } catch (_) { /* the failure is reported to the console below */ }
+    if (window.console && typeof window.console.error === "function") window.console.error(message);
   }
 
   async function askNote(message, value, options) {
     if (window.GBModal && typeof window.GBModal.prompt === "function") {
       try {
         return await window.GBModal.prompt(message, value, options);
-      } catch (_) { /* fall back to the browser prompt below */ }
+      } catch (_) { /* a dismissed prompt resolves to null below */ }
     }
-    if (typeof window.prompt === "function") return window.prompt(message, value);
     return null;
   }
 
