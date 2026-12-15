@@ -380,11 +380,23 @@ function attachEditorHandlers(host) {
           ? replacement.textLength
           : (article.textContent || "").length;
       } else {
-        var edit = docsCollabEditPayload(article, pendingEdit, preEditLength);
-        if (edit) {
-          window.GBCollab.debouncedTypingStart(edit.position);
-          window.GBCollab.sendEdit({ position: edit.position, content: edit.content, length: edit.content.length, removeLength: edit.removeLength });
-          nextLength = preEditLength + edit.content.length - edit.removeLength;
+        // #3865 — Enter/Shift+Enter are structural: the flat text may not change
+        // at all, so the length delta below returns null. Carry the resulting
+        // block(s) as a distinct paragraph/line-break operation instead.
+        var structure = typeof docsCollabStructurePayload === "function"
+          ? docsCollabStructurePayload(article, pendingEdit)
+          : null;
+        if (structure) {
+          window.GBCollab.debouncedTypingStart(structure.position);
+          window.GBCollab.sendEdit(structure);
+          nextLength = (article.textContent || "").length;
+        } else {
+          var edit = docsCollabEditPayload(article, pendingEdit, preEditLength);
+          if (edit) {
+            window.GBCollab.debouncedTypingStart(edit.position);
+            window.GBCollab.sendEdit({ position: edit.position, content: edit.content, length: edit.content.length, removeLength: edit.removeLength });
+            nextLength = preEditLength + edit.content.length - edit.removeLength;
+          }
         }
       }
     }

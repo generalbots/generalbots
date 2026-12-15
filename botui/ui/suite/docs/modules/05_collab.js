@@ -197,6 +197,13 @@ function docsApplyCollabEdit(article, msg) {
     if (typeof docsNoteTextLength === "function") docsNoteTextLength(article, article.textContent.length);
     return true;
   }
+  if (msg.format === "paragraph" || msg.format === "lineBreak") {
+    // #3865 — Enter/Shift+Enter carry the block(s) they produced so the peer
+    // receives the paragraph or line break even when the text length is equal.
+    return typeof docsApplyStructureEdit === "function"
+      ? docsApplyStructureEdit(article, msg)
+      : false;
+  }
   if (msg.format && typeof msg.format === "string" && typeof docsApplyInlineMark === "function") {
     // #3867 — a mark event never replaces the text; it only wraps or unwraps
     // the same range, so applying it twice is a no-op.
