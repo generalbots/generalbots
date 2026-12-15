@@ -215,6 +215,10 @@ window.GBNotepad = window.GBNotepad || {};
 
     function renderList(keep) {
       var list = loadIndex();
+      // Delta application already persisted against its source note. Rebuilding
+      // the options must never persist the textarea under a newly selected name.
+      var deltaApplied = ta.dataset.gbDelta === "1";
+      if (deltaApplied) delete ta.dataset.gbDelta;
       sel.innerHTML = "";
       Object.keys(list).sort().forEach(function (n) {
         var o = document.createElement("option");
@@ -222,12 +226,8 @@ window.GBNotepad = window.GBNotepad || {};
         sel.appendChild(o);
       });
       if (keep && Object.prototype.hasOwnProperty.call(list, keep)) sel.value = keep;
-      if (ta.dataset.gbDelta !== "1") {
-        ta.value = list[sel.value] || "";
-        restoreCaret(sel.value);
-      } else {
-        persist();
-      }
+      ta.value = list[sel.value] || "";
+      restoreCaret(sel.value);
     }
 
     function persist() {
@@ -276,6 +276,7 @@ window.GBNotepad = window.GBNotepad || {};
     sel.addEventListener("change", function () {
       resetFinder();
       persistCaret();
+      delete ta.dataset.gbDelta;
       ta.value = loadIndex()[current()] || "";
       restoreCaret(current());
       try { localStorage.setItem(lastKey(), sel.value); } catch (e) { logError(e, "notepad-last"); }

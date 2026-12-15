@@ -14,7 +14,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     reviewId: null,
     reviewItems: []
   };
-  var TABS = { ocr: true, objects: true, damage: true, plates: true };
+  // Only OCR is connected to BotModels. Keep the other modes visible as a
+  // truthful roadmap without allowing a click to create a fake analysis run.
+  var TABS = { ocr: true, objects: false, damage: false, plates: false };
 
   // #3673 — several app windows share one document. Resolve the window that
   // owns an element so tab work never reaches into a sibling window.
@@ -84,6 +86,55 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     body.innerHTML = evidenceModule()
       ? evidenceModule().renderAnalysis(data, settings)
       : '<div class="empty-state" role="status">' + escapeHtml(t("vision-status-unknown", "Not recorded")) + "</div>";
+    bindTextReview(body);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      return navigator.clipboard.writeText(text);
+    }
+    var helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly", "true");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.appendChild(helper);
+    helper.select();
+    var copied = false;
+    try { copied = document.execCommand("copy"); } catch (error) { copied = false; }
+    document.body.removeChild(helper);
+    return copied ? Promise.resolve() : Promise.reject(new Error("copy unavailable"));
+  }
+
+  function bindTextReview(root) {
+    var area = root && root.querySelector("#visionRecognizedText");
+    if (!area || area.dataset.bound === "1") return;
+    area.dataset.bound = "1";
+    var original = area.getAttribute("data-original-text") || area.value;
+    var copyButton = root.querySelector("#visionCopySelection");
+    var copyAllButton = root.querySelector("#visionCopyAll");
+    var revertButton = root.querySelector("#visionRevertText");
+    function announce(message, type) { showToast(message, type || "success"); }
+    function copy(value) {
+      if (!value) {
+        announce(t("vision-copy-empty", "Select some text first"), "error");
+        return;
+      }
+      copyText(value).then(function () {
+        announce(t("vision-copied", "Copied to clipboard"));
+      }).catch(function () {
+        announce(t("vision-copy-failed", "Could not copy text"), "error");
+      });
+    }
+    if (copyButton) copyButton.addEventListener("click", function () {
+      copy(area.value.slice(area.selectionStart || 0, area.selectionEnd || 0));
+    });
+    if (copyAllButton) copyAllButton.addEventListener("click", function () { copy(area.value); });
+    if (revertButton) revertButton.addEventListener("click", function () {
+      area.value = original;
+      area.focus();
+      announce(t("vision-text-reverted", "Text reverted"));
+    });
   }
 
   function renderFailure(message) {
@@ -394,8 +445,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   }
 
   bootRoot.querySelectorAll(".tab").forEach(function (tab) {
+    if (!TABS[tab.dataset.tab]) {
+      tab.setAttribute("aria-disabled", "true");
+      tab.classList.add("disabled");
+    }
     tab.addEventListener("click", function () {
-      if (!TABS[tab.dataset.tab]) return;
+      if (!TABS[tab.dataset.tab]) {
+        showToast(t("vision-mode-unavailable", "This mode is not available yet; use Read text."), "error");
+        return;
+      }
       bootRoot.querySelectorAll(".tab").forEach(function (other) {
         other.classList.remove("active");
         other.setAttribute("aria-selected", "false");

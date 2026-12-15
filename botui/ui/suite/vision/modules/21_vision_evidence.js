@@ -224,6 +224,24 @@
       }).join("") + "</ul>";
   }
 
+  function renderTextReview(record) {
+    var text = record && record.text;
+    if (!text && record && record.evidence) text = record.evidence.ocr_text;
+    if (typeof text !== "string" || !text.trim()) return "";
+    return '<section class="vision-text-review" aria-labelledby="vision-text-review-heading">' +
+      '<div class="vision-text-review-head"><h4 id="vision-text-review-heading" class="evidence-heading">' +
+      esc(t("vision-recognized-text", "Recognized text")) + "</h4>" +
+      '<div class="vision-text-review-actions">' +
+      '<button type="button" class="btn btn-sm" id="visionCopySelection">' +
+      esc(t("vision-copy-selection", "Copy selection")) + "</button>" +
+      '<button type="button" class="btn btn-sm" id="visionCopyAll">' +
+      esc(t("vision-copy-all", "Copy all")) + "</button>" +
+      '<button type="button" class="btn btn-sm" id="visionRevertText">' +
+      esc(t("vision-revert-text", "Revert")) + "</button></div></div>" +
+      '<textarea id="visionRecognizedText" class="recognized-text" rows="12" spellcheck="true"' +
+      ' data-original-text="' + esc(text) + '">' + esc(text) + "</textarea></section>";
+  }
+
   function renderAnalysis(data, options) {
     var record = data || {};
     var status = statusKey(record.status);
@@ -242,6 +260,7 @@
       engine: engine,
       digestMatch: options && options.digestMatch
     });
+    html += renderTextReview(record);
     html += renderFindings(record);
     var facts = [];
     if (record.parameters && record.parameters.filename) {
@@ -310,6 +329,7 @@
     digestMatchLabel: digestMatchLabel,
     explanationFor: explanationFor,
     renderEvidence: renderEvidence,
+    renderTextReview: renderTextReview,
     renderAnalysis: renderAnalysis,
     renderHistoryItem: renderHistoryItem,
     renderHistory: renderHistory,

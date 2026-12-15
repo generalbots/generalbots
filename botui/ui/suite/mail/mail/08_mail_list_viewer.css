@@ -121,6 +121,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-inline-size: 0;
     padding: 10px 12px;
     background: var(--id-surface);
     border-bottom: 1px solid var(--id-line);
@@ -131,11 +132,26 @@
     align-items: center;
     gap: 6px;
     flex: 1;
+    min-inline-size: 0;
     width: auto;
     padding: 5px 8px 5px 10px;
     background: var(--id-paper);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
+}
+
+.mail-toolbar .mail-current,
+.mail-toolbar .mail-toolbar-actions,
+.mail-toolbar .mail-mobile-actions {
+    min-inline-size: 0;
+}
+
+.mail-toolbar .mail-toolbar-actions,
+.mail-toolbar .mail-mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
 }
 
 .mail-toolbar .search-box:focus-within {
@@ -257,6 +273,29 @@
 }
 
 @container mail-main (max-width: 640px) {
+    .mail-toolbar {
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .mail-toolbar .mail-current {
+        flex: 1 1 6rem;
+        min-inline-size: 0;
+    }
+
+    .mail-toolbar .mail-toolbar-actions,
+    .mail-toolbar .mail-mobile-actions {
+        flex-wrap: wrap;
+        max-inline-size: 100%;
+    }
+
+    .mail-toolbar .search-box {
+        order: 3;
+        flex: 1 1 100%;
+        box-sizing: border-box;
+    }
+
     #bulk-actions {
         gap: 6px 8px;
         padding: 8px;

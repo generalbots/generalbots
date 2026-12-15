@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::db;
 use crate::evidence::{self, ImageEvidence};
+use crate::layout::{self, LayoutOcrEngine};
 use crate::storage::ensure_schema_sync;
 
 /// Resolves the caller's tenant branch from the server-minted JWT claims
@@ -41,6 +42,8 @@ pub struct AnalysisResult {
     pub engine: String,
     /// Machine code the UI maps to a localized explanation.
     pub capability: String,
+    /// OCR text when the BotModels OCR engine completed this run.
+    pub text: Option<String>,
     pub created_at: chrono::DateTime<Utc>,
 }
 
@@ -76,12 +79,70 @@ pub async fn analyze_image(
         log::warn!("vision analyze: upload refused: {error:?}");
         (StatusCode::BAD_REQUEST, error.message().to_string())
     })?;
-    let evidence = evidence::inspect(&bytes, declared_mime);
-    let (status, capability) = outcome(&evidence);
-    let evidence_json = serde_json::to_value(&evidence).unwrap_or_else(|error| {
+    let evidence = evidence::inspect(&bytes, declared_mime.clone());
+    let (initial_status, initial_capability) = outcome(&evidence);
+    let mut status = initial_status;
+    let mut capability = initial_capability;
+    let mut engine_name = "none";
+    let mut ocr_text = None;
+    if req.kind.eq_ignore_ascii_case("ocr") && evidence.is_image() {
+        let filename = req
+            .parameters
+            .as_ref()
+            .and_then(|parameters| parameters.get("filename"))
+            .cloned()
+            .unwrap_or_else(|| "image".to_string());
+        let language = req
+            .parameters
+            .as_ref()
+            .and_then(|parameters| parameters.get("lang"))
+            .cloned();
+        let mime_type = evidence
+            .detected_mime
+            .clone()
+            .or(declared_mime)
+            .unwrap_or_else(|| "image/png".to_string());
+        let source = layout::LayoutSource::new(bytes.clone(), filename, mime_type);
+        let options = layout::ParseOptions {
+            ocr: true,
+            language,
+            max_pages: 1,
+            tables: false,
+            formulas: false,
+        };
+        match layout::ReqwestOcrEngine::from_stack() {
+            Some(engine) if engine.is_configured() => {
+                match layout::parse_document(&source, &options, &engine, None).await {
+                    Ok(document) if !document.searchable_text.trim().is_empty() => {
+                        ocr_text = Some(document.searchable_text);
+                        status = "completed";
+                        capability = "recorded";
+                        engine_name = "botmodels";
+                    }
+                    Ok(_) => {
+                        status = "unavailable";
+                        capability = "service_unavailable";
+                    }
+                    Err(error) => {
+                        log::warn!("vision OCR: layout parse failed: {error}");
+                        status = "failed";
+                        capability = "analysis_failed";
+                    }
+                }
+            }
+            _ => {
+                status = "unavailable";
+                capability = "service_unavailable";
+            }
+        }
+    }
+    let mut evidence_json = serde_json::to_value(&evidence).unwrap_or_else(|error| {
         log::warn!("vision analyze: evidence could not be serialized: {error}");
         serde_json::Value::Null
     });
+    if let (Some(text), Some(object)) = (ocr_text.as_ref(), evidence_json.as_object_mut()) {
+        object.insert("ocr_text".to_string(), serde_json::Value::String(text.clone()));
+    }
 
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
@@ -133,8 +194,9 @@ pub async fn analyze_image(
         confidence: confidence.to_string(),
         parameters: req.parameters,
         evidence: Some(evidence),
-        engine: "none".to_string(),
+        engine: engine_name.to_string(),
         capability: capability.to_string(),
+        text: ocr_text,
         created_at: now,
     }))
 }
@@ -183,11 +245,17 @@ pub async fn list_history(
     let items: Vec<serde_json::Value> = rows
         .into_iter()
         .map(|r| {
+            let text = r
+                .evidence
+                .as_ref()
+                .and_then(|evidence| evidence.get("ocr_text"))
+                .and_then(|text| text.as_str());
             serde_json::json!({
                 "id": r.id, "image_url": r.image_url, "kind": r.kind, "status": r.status,
                 "labels": r.labels, "confidence": r.confidence.to_string(),
                 "parameters": r.parameters, "evidence": r.evidence,
-                "engine": "none", "capability": capability_for(&r.status),
+                "engine": if text.is_some() { "botmodels" } else { "none" },
+                "capability": capability_for(&r.status), "text": text,
                 "created_at": r.created_at,
             })
         })

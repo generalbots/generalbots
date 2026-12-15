@@ -149,6 +149,44 @@
   border-radius: var(--id-radius-sm);
   font-size: var(--id-text-sm);
 }
+[data-gb-app="vision"] .vision-text-review{
+  display: grid;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface);
+}
+[data-gb-app="vision"] .vision-text-review-head{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  flex-wrap: wrap;
+}
+[data-gb-app="vision"] .vision-text-review-head .evidence-heading{ margin: 0; }
+[data-gb-app="vision"] .vision-text-review-actions{
+  display: flex;
+  gap: var(--id-space-2);
+  flex-wrap: wrap;
+}
+[data-gb-app="vision"] .recognized-text{
+  width: 100%;
+  min-height: 12rem;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: 400 var(--id-text-sm) var(--id-font-sans);
+  line-height: 1.5;
+}
+[data-gb-app="vision"] .recognized-text:focus-visible{
+  outline: 0;
+  box-shadow: var(--id-focus);
+}
 [data-gb-app="vision"] .evidence-heading{
   font-size: var(--id-text-xs);
   text-transform: uppercase;
