@@ -28,19 +28,53 @@
   // Key by workbook so other windows can save independently.
   const writes = D.pendingWrites || (D.pendingWrites = new Map());
   const revisions = D.dirtyRevisions || (D.dirtyRevisions = new Map());
-  function track(id, request) {
+  const edits = D.closeEdits || (D.closeEdits = new Map());
+  function track(id, key, send, value) {
+    const workbook = edits.get(id) || new Map();
+    edits.set(id, workbook);
+    const edit = { send: send, value: value, failed: false, retryable: true, revision: revisions.get(id) };
+    workbook.set(key, edit);
+    const request = Promise.resolve().then(send);
     const pending = writes.get(id) || new Set();
     writes.set(id, pending);
     pending.add(request);
-    function done() {
+    function done(result) {
       pending.delete(request);
       if (!pending.size) writes.delete(id);
+      const saved = result && result.success === true;
+      if (saved) revisions.set(id, (revisions.get(id) || 0) + 1);
+      if (workbook.get(key) !== edit) return;
+      if (saved) workbook.delete(key);
+      else {
+        edit.failed = true;
+        // A conflict needs the existing resolution UI; an offline edit
+        // already belongs to the collaboration replay queue.
+        edit.stale = !!(result && result.stale);
+        edit.queued = !!(result && result.queued);
+        edit.retryable = !(edit.stale || edit.queued);
+      }
+      if (!workbook.size) edits.delete(id);
     }
-    request.then(function (result) {
-      if (result && result.success) revisions.set(id, (revisions.get(id) || 0) + 1);
-      done();
-    }, done);
+    request.then(done, function () { done(null); });
     return request;
+  }
+  function settleCell(id, key, reason, value) {
+    const workbook = edits.get(id);
+    const edit = workbook && workbook.get(key);
+    if (!edit || !edit[reason] || String(edit.value ?? "") !== String(value ?? "")) return false;
+    workbook.delete(key);
+    if (!workbook.size) edits.delete(id);
+    return true;
+  }
+  async function drain(id) {
+    while (writes.has(id)) {
+      const pending = writes.get(id);
+      if (!pending.size) {
+        writes.delete(id);
+        return;
+      }
+      await Promise.allSettled(pending);
+    }
   }
   function post(url, body) {
     const options = {
@@ -67,19 +101,21 @@
 
   const SheetAPI = {
     flush: async function (id) {
-      while (writes.has(id)) {
-        const results = await Promise.all(writes.get(id));
-        if (results.some(function (result) { return !result || !result.success; })) {
-          throw new Error("An edit was not saved. Review the affected cells.");
-        }
+      await drain(id);
+      if (edits.has(id)) {
+        throw new Error(window.gbT ? window.gbT("docs-save-failed", "Save failed") : "Save failed");
       }
     },
     format: function (body) {
-      return track(body.sheet_id, post("/api/sheet/format", body).then(async function (response) {
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error(result.error || "Format failed");
-        return result;
-      }));
+      const key = JSON.stringify(["format", body.worksheet_index, body.start_row, body.start_col,
+        body.end_row, body.end_col, Object.keys(body.style || {}).sort()]);
+      return track(body.sheet_id, key, function () {
+        return post("/api/sheet/format", body).then(async function (response) {
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.error || "Format failed");
+          return result;
+        });
+      });
     },
     updateCell: function (ref, value, ctx) {
       const p = parseCellRef(ref);
@@ -103,42 +139,60 @@
       if (window.SheetVersion && window.SheetVersion.hasCursor(sheetId)) {
         body.since = window.SheetVersion.cursor(sheetId);
       }
-      return track(sheetId, post("/api/sheet/cell", body).then(function (r) {
-        if (r.ok) return r.json();
-        return r.json().then(function (body) {
-          const out = { ok: false };
-          if (body && typeof body.error === "string") out.error = body.error;
-          if (body && body.code === "sheet_write_stale" && body.conflict) {
-            out.stale = true;
-            out.code = body.code;
-            out.conflict = body.conflict;
-          }
-          return out;
-        }).catch(function () { return { ok: false }; });
-      }).then(function (out) {
-        // #3309 — the cap does not refuse the edit: the cells it did not
-        // reach keep their previous value and the reply carries them in
-        // `recalc.skipped`. Surface that report instead of losing it.
-        if (window.SheetRecalcWarning && typeof window.SheetRecalcWarning.report === "function") {
-          window.SheetRecalcWarning.report(out);
-        }
-        // The accepted write advanced the sheet version: move the cursor to it
-        // and remember the cell's own version, so a late (older) peer frame
-        // cannot overwrite this edit.
-        if (window.SheetVersion && out && typeof out.seq === "number") {
-          window.SheetVersion.observe(sheetId, out.seq);
-          window.SheetVersion.markApplied(sheetId, key, out.seq);
-        }
-        return out;
-      }).catch(function () {
-        // Offline: keep the edit instead of swallowing it. The queue replays on
-        // reconnect and rebases local intent above this browser's last clock.
-        if (window.GBUndoEngine && typeof window.GBUndoEngine.enqueue === "function") {
-          window.GBUndoEngine.setOnline(false);
-          window.GBUndoEngine.enqueue(key, value == null ? "" : String(value));
-        }
-        return { ok: false, queued: true };
-      }));
+      return track(sheetId, JSON.stringify(["cell", body.worksheet_index, key]), function () {
+        return post("/api/sheet/cell", body).then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (body) {
+              const out = { ok: false };
+              if (body && typeof body.error === "string") out.error = body.error;
+              if (body && body.code === "sheet_write_stale" && body.conflict) {
+                out.stale = true;
+                out.code = body.code;
+                out.conflict = body.conflict;
+              }
+              return out;
+            }).catch(function () { return { ok: false }; });
+          }).then(function (out) {
+            // #3309 — the cap does not refuse the edit: the cells it did not
+            // reach keep their previous value and the reply carries them in
+            // `recalc.skipped`. Surface that report instead of losing it.
+            if (window.SheetRecalcWarning && typeof window.SheetRecalcWarning.report === "function") {
+              window.SheetRecalcWarning.report(out);
+            }
+            // The accepted write advanced the sheet version: move the cursor to it
+            // and remember the cell's own version, so a late (older) peer frame
+            // cannot overwrite this edit.
+            if (window.SheetVersion && out && typeof out.seq === "number") {
+              window.SheetVersion.observe(sheetId, out.seq);
+              window.SheetVersion.markApplied(sheetId, key, out.seq);
+            }
+            return out;
+          }).catch(function () {
+            // Offline: keep the edit instead of swallowing it. The queue replays on
+            // reconnect and rebases local intent above this browser's last clock.
+            if (window.GBUndoEngine && typeof window.GBUndoEngine.enqueue === "function") {
+              window.GBUndoEngine.setOnline(false);
+              window.GBUndoEngine.enqueue(key, value == null ? "" : String(value));
+            }
+            return { ok: false, queued: !!(window.GBUndoEngine &&
+              typeof window.GBUndoEngine.enqueue === "function") };
+          });
+      }, value);
+    },
+
+    acceptRemoteCell: function (ref, value, ctx) {
+      const point = parseCellRef(ref);
+      if (!point) return;
+      const id = sheetIdFor(ctx);
+      const key = JSON.stringify(["cell", wsIndexFor(ctx), point.row + "," + point.col]);
+      settleCell(id, key, "stale", value);
+    },
+
+    acknowledgeReplay: function (id, cell) {
+      const key = JSON.stringify(["cell", cell.worksheet_index, cell.row + "," + cell.col]);
+      if (settleCell(id, key, "queued", cell.value)) {
+        revisions.set(id, (revisions.get(id) || 0) + 1);
+      }
     },
 
     /** Version of the live workbook, used to seed the client cursor. */
@@ -289,33 +343,17 @@
     return name;
   }
 
-  function sheetConfirmClose(app, inst, id) {
-    var status = window.gbT
-      ? window.gbT("sheet-close-unsaved", "Changes could not be saved. Closing now discards them.")
-      : "Changes could not be saved. Closing now discards them.";
-    var title = window.gbT ? window.gbT("sheet-close-title", "Close spreadsheet?") : "Close spreadsheet?";
-    var confirmLabel = window.gbT ? window.gbT("office-close-discard", "Close without saving") : "Close without saving";
-    var cancelLabel = window.gbT ? window.gbT("office-close-keep", "Keep editing") : "Keep editing";
-    var description = sheetCloseName(app, inst) + " — " + status;
-    if (window.GBOfficeTaskDialog && typeof window.GBOfficeTaskDialog.open === "function") {
-      return window.GBOfficeTaskDialog.open({
-        id: "sheet-close-" + (id || "current"),
-        title: title,
-        description: description,
-        confirmLabel: confirmLabel,
-        cancelLabel: cancelLabel,
-        destructive: true
-      }).then(function (result) { return !!(result && result.confirmed); });
+  async function retryEdits(id) {
+    await drain(id);
+    const workbook = edits.get(id);
+    if (!workbook) return;
+    const revision = revisions.get(id);
+    for (const [key, edit] of Array.from(workbook)) {
+      // Avoid replaying superseded edits over an intervening acknowledged save.
+      if (edit.failed && edit.retryable && edit.revision === revision) {
+        await Promise.allSettled([track(id, key, edit.send, edit.value)]);
+      }
     }
-    if (window.GBModal && typeof window.GBModal.confirm === "function") {
-      return window.GBModal.confirm(description, {
-        title: title,
-        confirmLabel: confirmLabel,
-        cancelLabel: cancelLabel,
-        destructive: true
-      }).then(function (confirmed) { return confirmed === true; });
-    }
-    return Promise.resolve(false);
   }
 
   D.SheetAPI = SheetAPI;
@@ -323,18 +361,34 @@
     if (app.gbBeforeClose) return;
     var titleInput = app.querySelector("#sheetName");
     if (titleInput) titleInput.addEventListener("input", function () { titleInput.dataset.modified = "true"; });
+    function hasUnsaved(id) {
+      return writes.has(id) || edits.has(id) || revisions.has(id) ||
+        !!(titleInput && titleInput.dataset.modified);
+    }
+    app.gbHasUnsaved = function () {
+      return hasUnsaved(sheetIdFor(D.getSheetInstance && D.getSheetInstance(app)));
+    };
     app.gbBeforeClose = async function () {
       var inst = D.getSheetInstance && D.getSheetInstance(app);
       var id = sheetIdFor(inst);
-      if (!writes.has(id) && !revisions.has(id) && !(titleInput && titleInput.dataset.modified)) return true;
-      var saved = false;
-      try {
-        saved = await window.saveSheet(app) === true;
-      } catch (error) {
-        saved = false;
-      }
-      if (saved) return true;
-      return await sheetConfirmClose(app, inst, id);
+      var save = async function (retry) {
+        if (!hasUnsaved(id)) return true;
+        if (retry) await retryEdits(id);
+        if (await window.saveSheet(app) !== true) return false;
+        return !hasUnsaved(id) && !app.gbHasUnsaved();
+      };
+      var modal = window.GBModal;
+      if (!modal || typeof modal.saveAndClose !== "function") return save(false);
+      return modal.saveAndClose(save, function () {
+        var title = window.gbT ? window.gbT("sheet-close-title", "Close spreadsheet?") : "Close spreadsheet?";
+        var status = window.gbT
+          ? window.gbT("sheet-close-unsaved", "Changes could not be saved. Closing now discards them.")
+          : "Changes could not be saved. Closing now discards them.";
+        return { title: title, message: sheetCloseName(app, inst) + " — " + status };
+      }, function () {
+        edits.delete(id);
+        revisions.delete(id);
+      });
     };
   });
 })();

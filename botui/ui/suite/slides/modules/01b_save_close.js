@@ -28,6 +28,8 @@
   }
   if (typeof state.notPersisted !== "boolean") state.notPersisted = false;
   if (state.lastSaveBody === undefined) state.lastSaveBody = null;
+  state.elementWrites = state.elementWrites || new Map();
+  state.structureRevision = state.structureRevision || 0;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -122,8 +124,8 @@
   function retrySave() {
     state.notPersisted = false;
     state.titleDirty = true;
-    return flush().then(function () {
-      if (!state.notPersisted && !state.titleDirty) {
+    return flush(true).then(function () {
+      if (!hasUnsaved()) {
         clearSaveStatus();
         if (window.GBOfficeSaveNotice && state.lastSaveBody) {
           window.GBOfficeSaveNotice.show(state.lastSaveBody, { app: "slides", dedupe: true });
@@ -149,18 +151,53 @@
     state.failures += 1;
   }
 
-  function track(promise, url) {
+  function elementKey(url, init) {
+    if (!/\/api\/slides\/element\/update(?:[/?]|$)/.test(url) || !init) return "";
+    try {
+      var body = JSON.parse(init.body);
+      if (!body.presentation_id || !body.element_id || body.presentation_id === "current") return "";
+      if (body.element_type || (body.action && body.action !== "set_animations")) return "";
+      return JSON.stringify([body.presentation_id, body.element_id, body.action || "",
+        Object.keys(body.style || {}).sort(), Object.hasOwn(body, "text")]);
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function track(promise, url, init, ownsFailure) {
     state.pending += 1;
     var saveRequest = isSaveRequest(url);
-    var tracked = promise.then(function (response) {
+    var key = elementKey(url, init);
+    var edit = { url: url, init: init, deck: deckId(), revision: state.structureRevision, failed: false };
+    if (key) state.elementWrites.set(key, edit);
+    function finish(saved) {
       state.pending -= 1;
-      // A refused save is reported by saveTitle/htmx with a retry action, not
-      // as a generic failed deck write that a retry cannot clear (#4140).
-      if (response && response.ok === false && !saveRequest) fail();
+      if (saved && /\/slide\/(add|delete|duplicate|reorder)(?:[/?]|$)/.test(url)) {
+        state.structureRevision += 1;
+      }
+      if (saveRequest || ownsFailure) return;
+      if (!key) {
+        if (!saved) fail();
+      } else if (state.elementWrites.get(key) === edit) {
+        if (saved) state.elementWrites.delete(key);
+        else edit.failed = true;
+      }
+    }
+    var tracked = promise.then(async function (response) {
+      var saved = !!response && response.ok !== false;
+      if (!saveRequest && saved && response.headers && response.clone &&
+          /application\/json/i.test(response.headers.get("content-type") || "")) {
+        try {
+          var body = await response.clone().json();
+          saved = !(body && (body.success === false || body.ok === false));
+        } catch (error) {
+          saved = false;
+        }
+      }
+      finish(saved);
       return response;
     }, function (error) {
-      state.pending -= 1;
-      if (!saveRequest) fail();
+      finish(false);
       throw error;
     });
     state.quiesce = state.quiesce.then(function () {
@@ -173,14 +210,14 @@
     if (state.fetchTracked || typeof window.fetch !== "function") return;
     state.fetchTracked = true;
     var nativeFetch = window.fetch;
-    window.fetch = function (input, init) {
+    window.fetch = function (input, init, ownsFailure) {
       var promise;
       try {
-        promise = nativeFetch.apply(window, arguments);
+        promise = nativeFetch.call(window, input, init);
       } catch (error) {
-        return Promise.reject(error);
+        promise = Promise.reject(error);
       }
-      return isDeckWrite(input, init) ? track(promise, requestUrl(input)) : promise;
+      return isDeckWrite(input, init) ? track(promise, requestUrl(input), init, ownsFailure) : promise;
     };
   }
 
@@ -204,23 +241,26 @@
   function installHtmxTracker() {
     if (state.htmxTracked || typeof doc.addEventListener !== "function") return;
     state.htmxTracked = true;
-    doc.addEventListener("htmx:beforeRequest", function (event) {
+    doc.addEventListener("htmx:beforeSend", function (event) {
       var detail = (event && event.detail) || {};
       if (!isDeckWrite(htmxPath(detail), { method: htmxMethod(detail) })) return;
       // htmx already owns the title write; do not duplicate it on close.
-      if (htmxPath(detail) === "/api/slides/save") state.titleDirty = false;
+      if (isSaveRequest(htmxPath(detail))) state.titleDirty = false;
       state.pending += 1;
       var resolve;
       var done = new Promise(function (fulfil) { resolve = fulfil; });
-      state.htmxWaiters.push(resolve);
+      state.htmxWaiters.push({ xhr: detail.xhr, resolve: resolve });
       state.quiesce = state.quiesce.then(function () { return done; });
     });
     doc.addEventListener("htmx:afterRequest", function (event) {
       var detail = (event && event.detail) || {};
       if (!isDeckWrite(htmxPath(detail), { method: htmxMethod(detail) })) return;
       var path = htmxPath(detail);
-      var saveRequest = path === "/api/slides/save";
-      state.pending = Math.max(0, state.pending - 1);
+      var saveRequest = isSaveRequest(path);
+      var index = state.htmxWaiters.findIndex(function (waiter) { return waiter.xhr === detail.xhr; });
+      if (index === -1) return;
+      var waiter = state.htmxWaiters.splice(index, 1)[0];
+      state.pending -= 1;
       if (saveRequest) {
         var body = detail.successful === false ? null : bodyFromXhr(detail.xhr);
         if (detail.successful === false || !isDurableSave(body)) {
@@ -235,9 +275,10 @@
         }
       } else if (detail.successful === false) {
         fail();
+      } else if (/\/slide\/(add|delete|duplicate|reorder)(?:[/?]|$)/.test(path)) {
+        state.structureRevision += 1;
       }
-      var resolve = state.htmxWaiters.shift();
-      if (resolve) resolve();
+      waiter.resolve();
     });
   }
 
@@ -245,7 +286,7 @@
     var input = titleInput();
     var id = deckId();
     if (!input || !id) {
-      state.titleDirty = false;
+      markNotPersisted();
       return Promise.resolve();
     }
     state.titleDirty = false;
@@ -285,98 +326,89 @@
     });
   }
 
-  function flushAnimations() {
-    var persistence = window.SlidesAnimationPersistence;
-    if (!persistence) return;
-    if (typeof persistence.flush === "function") {
-      try {
-        var pendingAnimation = persistence.flush();
-        if (pendingAnimation && typeof pendingAnimation.catch === "function") pendingAnimation.catch(function () {});
-      } catch {
-        fail();
-      }
-      return;
-    }
-    if (typeof persistence.status === "function" && persistence.status() === "saving" &&
-        typeof persistence.persistNow === "function") {
-      persistence.persistNow();
-    }
-  }
-
-  function flushFilmstrip() {
-    var filmstrip = window.GBSlidesFilmstrip;
-    if (!filmstrip || typeof filmstrip.flush !== "function") return;
-    try {
-      var pendingOrder = filmstrip.flush();
-      if (pendingOrder && typeof pendingOrder.catch === "function") pendingOrder.catch(function () {});
-    } catch {
-      fail();
-    }
-  }
-
-  async function flush() {
-    if (state.titleDirty) {
-      try {
-        await saveTitle();
-      } catch {
-        state.titleDirty = true;
-      }
-    }
-    flushAnimations();
-    flushFilmstrip();
-    // A write can start another write (format, then save), so re-read the
-    // barrier after every settle instead of awaiting a single snapshot.
+  async function flush(retry) {
     while (state.pending > 0) await state.quiesce;
+    if (state.titleDirty) {
+      try { await saveTitle(); } catch (error) { state.titleDirty = true; }
+    }
+    var animations = window.SlidesAnimationPersistence;
+    var filmstrip = window.GBSlidesFilmstrip;
+    if (animations && typeof animations.flush === "function") await animations.flush();
+    if (filmstrip && typeof filmstrip.flush === "function") await filmstrip.flush();
+    while (state.pending > 0) await state.quiesce;
+    if (retry && state.failures === 0) {
+      for (var edit of Array.from(state.elementWrites.values())) {
+        if (edit.failed && edit.deck === deckId() && edit.revision === state.structureRevision) {
+          await window.fetch(edit.url, edit.init).catch(function () {});
+        }
+      }
+    }
   }
 
-  function confirmDiscard() {
-    var modal = window.GBModal;
-    if (!modal || typeof modal.confirm !== "function") return Promise.resolve(false);
-    return new Promise(function (resolve) {
-      var answered = false;
-      function finish(value) {
-        if (answered) return;
-        answered = true;
-        resolve(value === true);
+  async function reorder(id, order, headers, retryKeys) {
+    if (retryKeys) {
+      // A response can be lost after the server has already reordered the
+      // deck. Resolve the desired stable IDs against its current positions.
+      var current = await window.fetch("/api/slides/" + encodeURIComponent(id), { headers: headers });
+      if (!current.ok) throw new Error("HTTP " + current.status);
+      var deck = await current.json();
+      var keys = (deck.slides || []).map(function (slide) { return slide.id; });
+      order = retryKeys.map(function (key) { return key ? keys.indexOf(key) : -1; });
+      if (keys.length !== order.length || order.includes(-1) || new Set(order).size !== keys.length) {
+        throw new Error(t("slides-filmstrip-unsaved", "Order changed — save to apply it to the deck."));
       }
-      var result = modal.confirm(
-        t("confirm-discard-changes", "You have unsaved changes. Are you sure you want to discard them?"),
-        {
-          title: t("window-unsaved", "Unsaved changes"),
-          destructive: true,
-          confirmLabel: t("window-unsaved-close-accept", "Discard changes"),
-          cancelLabel: t("close-all-cancel", "Keep open")
-        },
-        function () { finish(true); },
-        function () { finish(false); }
-      );
-      // GBModal resolves the promise and also calls the callbacks; stubs may
-      // provide only one of the two contracts.
-      if (result && typeof result.then === "function") {
-        result.then(finish, function () { finish(false); });
+      if (order.every(function (index, position) { return index === position; })) {
+        return { success: true };
       }
+    }
+    var write = await window.gbSlidesWrite("/api/slides/slide/reorder", {
+      method: "POST",
+      headers: headers,
+      credentials: "same-origin",
+      body: JSON.stringify({ presentation_id: id, slide_order: order })
     });
+    if (!write.ok) throw new Error("HTTP " + write.status);
+    return write.json();
+  }
+
+  function hasUnsaved() {
+    return state.pending > 0 || state.failures > 0 || state.elementWrites.size > 0 ||
+      state.titleDirty || state.notPersisted ||
+      !!(window.GBSlidesFilmstrip && window.GBSlidesFilmstrip.hasUnsaved &&
+        window.GBSlidesFilmstrip.hasUnsaved());
   }
 
   function bind() {
     var app = root();
     if (!app || app.__gbSlidesCloseBound) return;
     app.__gbSlidesCloseBound = true;
+    app.gbHasUnsaved = hasUnsaved;
     app.gbBeforeClose = async function () {
-      try {
-        await flush();
-      } catch {
-        fail();
-      }
-      if (state.pending === 0 && state.failures === 0 && !state.titleDirty && !state.notPersisted) {
-        return true;
-      }
-      var discard = await confirmDiscard();
-      if (!discard) return false;
-      state.failures = 0;
-      state.titleDirty = false;
-      state.notPersisted = false;
-      return true;
+      var save = async function (retry) {
+        await flush(retry);
+        return !hasUnsaved();
+      };
+      var modal = window.GBModal;
+      if (!modal || typeof modal.saveAndClose !== "function") return save(false);
+      return modal.saveAndClose(save, function () {
+        var input = titleInput();
+        var name = input && String(input.value || "").trim();
+        var status = state.notPersisted
+          ? t("slides-save-not-persisted", "Not saved — this presentation has no server copy yet. Your edits are kept; try again.")
+          : t("confirm-discard-changes", "You have unsaved changes. Are you sure you want to discard them?");
+        return {
+          title: t("window-unsaved-close-title", "Close window?"),
+          message: (name ? name + " — " : "") + status,
+          confirmLabel: t("window-unsaved-close-accept", "Discard changes")
+        };
+      }, function () {
+        state.failures = 0;
+        state.elementWrites.clear();
+        var filmstrip = window.GBSlidesFilmstrip;
+        if (filmstrip && filmstrip.discardPending) filmstrip.discardPending();
+        state.titleDirty = false;
+        state.notPersisted = false;
+      });
     };
     var input = titleInput();
     if (input && typeof input.addEventListener === "function" && !input.__gbSlidesCloseBound) {
@@ -389,17 +421,15 @@
 
   window.GBSlidesClose = {
     flush: flush,
+    reorder: reorder,
     retry: retrySave,
     pending: function () { return state.pending; },
     notPersisted: function () { return state.notPersisted; },
-    hasUnsaved: function () {
-      return state.failures > 0 || state.titleDirty || state.pending > 0 || state.notPersisted;
-    },
+    hasUnsaved: hasUnsaved,
     markDirty: function () { state.titleDirty = true; }
   };
-  // Existing deck writers can opt into the queue without changing their fetch
-  // call sites; the wrapper above already tracks them.
-  window.gbSlidesWrite = function (url, options) { return window.fetch(url, options); };
+  // The filmstrip owns its retry state. The tracker still waits for its write.
+  window.gbSlidesWrite = function (url, options) { return window.fetch(url, options, true); };
 
   installFetchTracker();
   installHtmxTracker();

@@ -1,12 +1,7 @@
 "use strict";
 
-/*
- * #3841 — the Sheets AI dialog was rendered server-side with only the live
- * `id`, so the request lost the workbook identity and never carried the cells
- * the user selected. Bind the assistant to the workbook, worksheet and range
- * that were open when the dialog appeared, refresh the cell values at submit
- * (unsaved edits included) and refuse the dialog after a workbook switch.
- */
+// Bind the assistant to the workbook, worksheet and range captured at open.
+// Recheck the visible cells on submit and review changes before sending.
 (function () {
   var MAX_CELLS = 500;
   var MODAL_PATH = "/suite/sheet/modals/ai";
@@ -123,8 +118,9 @@
   }
 
   function coord(value) {
+    if (value == null || value === "") return null;
     var n = Number(value);
-    return isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
   }
 
   function sensibleSelection(value) {
@@ -143,9 +139,12 @@
   }
 
   function selectionBounds(inst) {
+    var grid = (inst && inst.grid) || window.SheetVirtualGrid;
+    var core = window.SheetCore;
     var selection = null;
     try {
-      if (window.SheetAdvanced && typeof window.SheetAdvanced.getSelection === "function") {
+      if ((!core || !core.getGrid || core.getGrid() === grid) &&
+          window.SheetAdvanced && typeof window.SheetAdvanced.getSelection === "function") {
         selection = window.SheetAdvanced.getSelection();
       }
     } catch (error) {
@@ -153,10 +152,9 @@
     }
     var bounds = sensibleSelection(selection);
     if (bounds) return bounds;
-    var grid = (inst && inst.grid) || window.SheetVirtualGrid;
     var row = grid ? coord(grid.selectedRow) : null;
     var col = grid ? coord(grid.selectedCol) : null;
-    if (row === null || col === null) return { startRow: 0, startCol: 0, endRow: 0, endCol: 0 };
+    if (row === null || col === null) return null;
     return { startRow: row, startCol: col, endRow: row, endCol: col };
   }
 
@@ -172,7 +170,7 @@
     if (grid && grid.cells && typeof grid.cells.get === "function") {
       data = grid.cells.get(key) || null;
     }
-    if (!data && sheet && sheet.data) data = sheet.data[key] || null;
+    if (!data && sheet && sheet.data) data = sheet.data[key] || sheet.data[colName(col) + (row + 1)] || null;
     if (!data) return null;
     var value = data.value != null ? data.value : (data.v != null ? data.v : "");
     var formula = data.formula != null ? data.formula : (data.f != null ? data.f : "");
@@ -192,51 +190,43 @@
     return entry;
   }
 
-  function activePosition(inst, bounds) {
+  function buildSelection(inst, sheetId, index, worksheet, bounds) {
+    if (!worksheet || !bounds) return null;
+    var hiddenRows = new Set(worksheet.hidden_rows || []);
+    var hiddenCols = new Set(worksheet.hidden_columns || []);
+    var filters = Object.keys(worksheet.filters || {}).map(Number);
+    var match = window.SheetFilter && window.SheetFilter.matchesFilter;
     var grid = (inst && inst.grid) || window.SheetVirtualGrid;
-    var row = grid ? coord(grid.selectedRow) : null;
-    var col = grid ? coord(grid.selectedCol) : null;
-    if (row === null || col === null || row < bounds.startRow || row > bounds.endRow ||
-        col < bounds.startCol || col > bounds.endCol) {
-      return { row: bounds.startRow, col: bounds.startCol };
-    }
-    return { row: row, col: col };
-  }
-
-  function buildSelection(inst, sheet, bounds, sheetId, index, worksheet) {
-    var worksheetName = worksheet && worksheet.name ? worksheet.name : "";
-    var worksheetId = worksheetIdentity(worksheet, index);
     var cells = [];
-    var addresses = [];
+    var scanned = 0;
     var total = (bounds.endRow - bounds.startRow + 1) * (bounds.endCol - bounds.startCol + 1);
-    var emitted = 0;
-    for (var row = bounds.startRow; row <= bounds.endRow && emitted < MAX_CELLS; row += 1) {
-      for (var col = bounds.startCol; col <= bounds.endCol && emitted < MAX_CELLS; col += 1) {
-        var entry = cellEntry(inst, sheet, row, col);
-        cells.push(entry);
-        addresses.push(entry.address);
-        emitted += 1;
+    for (var row = bounds.startRow; row <= bounds.endRow && scanned < MAX_CELLS; row += 1) {
+      var visible = !hiddenRows.has(row) && filters.every(function (col) {
+        var filterCell = cellData(grid, worksheet, row, col);
+        // A filter with unavailable input cannot establish that the row is visible.
+        return match && filterCell && match(filterCell.value, worksheet.filters[col]);
+      });
+      for (var col = bounds.startCol; col <= bounds.endCol && scanned < MAX_CELLS; col += 1) {
+        scanned += 1;
+        if (visible && !hiddenCols.has(col)) cells.push(cellEntry(inst, worksheet, row, col));
       }
     }
-    var active = activePosition(inst, bounds);
-    var activeEntry = cellEntry(inst, sheet, active.row, active.col);
+    var active = cells.find(function (entry) {
+      return grid && entry.row === grid.selectedRow && entry.col === grid.selectedCol;
+    });
     return {
       sheet_id: sheetId,
       worksheet_index: index,
-      worksheet_id: worksheetId,
-      worksheet_name: worksheetName,
+      worksheet_id: worksheetIdentity(worksheet, index),
+      worksheet_name: worksheet.name || "",
       range: rangeText(bounds),
-      start_row: bounds.startRow,
-      start_col: bounds.startCol,
-      end_row: bounds.endRow,
-      end_col: bounds.endCol,
       startRow: bounds.startRow,
       startCol: bounds.startCol,
       endRow: bounds.endRow,
       endCol: bounds.endCol,
-      addresses: addresses,
+      addresses: cells.map(function (entry) { return entry.address; }),
       cells: cells,
-      active_cell: activeEntry,
+      active_cell: active ? { address: active.address } : null,
       truncated: total > MAX_CELLS,
     };
   }
@@ -253,7 +243,7 @@
       worksheetIndex: index,
       worksheetId: worksheetIdentity(worksheet, index),
       worksheetName: worksheet ? worksheet.name : "",
-      selection: buildSelection(inst, worksheet, bounds, sheetId, index, worksheet),
+      selection: buildSelection(inst, sheetId, index, worksheet, bounds),
     };
   }
 
@@ -262,9 +252,7 @@
     var sheet = workbook(inst);
     var index = worksheetIndex(inst, node);
     var worksheet = worksheetAt(sheet, index);
-    var bounds = sensibleSelection(snapshot.selection);
-    if (!bounds) return null;
-    return buildSelection(inst, worksheet, bounds, snapshot.sheetId, index, worksheet);
+    return buildSelection(inst, snapshot.sheetId, index, worksheet, sensibleSelection(snapshot.selection));
   }
 
   function staleReason(snapshot, node) {
@@ -292,13 +280,12 @@
   }
 
   function rangeLine(panel, snapshot) {
-    if (!panel || !panel.querySelector) return;
+    if (!panel || !panel.querySelector || !snapshot.selection) return;
     var line = panel.querySelector("[data-sheet-ai-range]");
     if (!line) {
       line = document.createElement("div");
-      line.setAttribute("data-sheet-ai-range", snapshot.selection.range);
       line.className = "ss-ai-range";
-      line.style.cssText = "color:var(--sheet-muted, #94a3b8);font-size:var(--id-text-xs);margin-bottom:8px;overflow-wrap:anywhere;";
+      line.style.cssText = "color:var(--id-muted);font-size:var(--id-text-xs);margin-block-end:var(--id-space-2);overflow-wrap:anywhere;";
       var form = panel.querySelector("form");
       var first = form && form.parentNode === panel ? form : null;
       if (first) panel.insertBefore(line, first);
@@ -309,24 +296,42 @@
     line.setAttribute("data-sheet-ai-range", snapshot.selection.range);
   }
 
+  function review(form, selection) {
+    var details = form.querySelector("[data-sheet-ai-review]");
+    if (!details) {
+      details = document.createElement("details");
+      details.setAttribute("data-sheet-ai-review", "");
+      details.open = true;
+      var title = document.createElement("summary");
+      title.textContent = label("sheet-ai-reviewed-cells", "Cell data included in this request");
+      details.appendChild(title);
+      var contents = document.createElement("pre");
+      contents.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;max-block-size:12rem;overflow:auto;";
+      details.appendChild(contents);
+      form.insertBefore(details, form.firstChild);
+    }
+    details.querySelector("pre").textContent = (selection ? selection.cells : []).map(function (entry) {
+      return entry.address + ": " + JSON.stringify(entry.value) +
+        (entry.formula ? " (" + JSON.stringify(entry.formula) + ")" : "");
+    }).join("\n") || label("sheet-ai-no-cells", "No cell data is included.");
+    return details;
+  }
+
   function bind(form, snapshot) {
     if (!form || !snapshot) return;
     form.__sheetAiSnapshot = snapshot;
     form.setAttribute("data-sheet-ai-sheet-id", snapshot.sheetId);
     var panel = form.closest ? form.closest("#ai-panel") : null;
     rangeLine(panel || form.parentNode, snapshot);
+    review(form, snapshot.selection);
   }
 
   function remember(node, snapshot) {
-    var winId = windowIdFor(node) || "active";
-    if (snapshot) pending[winId] = snapshot;
-    return winId;
+    pending[windowIdFor(node) || "active"] = snapshot;
   }
 
   function formFrom(node) {
-    if (!node) return null;
-    if (node.tagName === "FORM") return node;
-    return node.closest ? node.closest("form") : null;
+    return node && (node.tagName === "FORM" ? node : node.closest && node.closest("form"));
   }
 
   function pathOf(detail) {
@@ -337,7 +342,7 @@
   }
 
   function showStale(form, message) {
-    var panel = form && form.closest ? form.closest("#ai-panel") : null;
+    var panel = form.closest && form.closest("#ai-panel");
     var target = panel && panel.querySelector ? panel.querySelector("#ai-response") : null;
     if (!target && panel && panel.querySelector) {
       target = panel.querySelector("[role='status']");
@@ -354,7 +359,6 @@
     if (pathOf(detail) !== MODAL_PATH) return;
     var elt = detail.elt || detail.target;
     var snapshot = capture(elt);
-    if (!snapshot.sheetId && !snapshot.worksheetName) return;
     remember(elt, snapshot);
   }
 
@@ -373,11 +377,10 @@
     if (pathOf(detail) !== MODAL_PATH) return;
     var target = detail.target || detail.elt;
     var form = findAiForm(target);
-    if (!form) form = findAiForm(document.getElementById("ai-panel"));
-    if (!form) return;
+    if (!form || form.__sheetAiSnapshot) return;
     var winId = windowIdFor(form) || "active";
     var snapshot = pending[winId] || capture(form);
-    if (snapshot) bind(form, snapshot);
+    bind(form, snapshot);
   }
 
   function onModalClick(event) {
@@ -394,19 +397,31 @@
     var form = formFrom(detail.elt);
     if (!form) return;
     var winId = windowIdFor(form) || "active";
-    var snapshot = form.__sheetAiSnapshot || pending[winId] || capture(form);
-    if (!snapshot) return;
+    var snapshot = form.__sheetAiSnapshot || pending[winId];
+    if (!form.__sheetAiSnapshot) {
+      event.preventDefault();
+      if (!snapshot || staleReason(snapshot, form)) {
+        showStale(form, staleMessage());
+        return;
+      }
+      bind(form, snapshot);
+      showStale(form, label("sheet-ai-review-cells", "Review the cell data and submit again."));
+      return;
+    }
     var stale = staleReason(snapshot, form);
     if (stale) {
-      if (event.preventDefault) event.preventDefault();
+      event.preventDefault();
       showStale(form, stale);
       return;
     }
-    var selection = refresh(snapshot, form) || snapshot.selection;
-    // Keep the dialog bound to the range actually submitted: the answer may
-    // arrive after the user moves the selection again.
-    snapshot.selection = selection;
-    form.__sheetAiSnapshot = snapshot;
+    var selection = refresh(snapshot, form);
+    if (JSON.stringify(selection) !== JSON.stringify(snapshot.selection)) {
+      event.preventDefault();
+      snapshot.selection = selection;
+      review(form, selection).open = true;
+      showStale(form, label("sheet-ai-review-cells", "Review the cell data and submit again."));
+      return;
+    }
     var parameters = detail.parameters || {};
     parameters.id = snapshot.sheetId;
     parameters.sheet_id = snapshot.sheetId;
@@ -414,7 +429,7 @@
     parameters.worksheet_index = snapshot.worksheetIndex;
     parameters.worksheet_name = snapshot.worksheetName;
     parameters.selection = selection;
-    parameters.active_cell = selection.active_cell;
+    parameters.active_cell = selection && selection.active_cell;
     delete pending[winId];
   }
 

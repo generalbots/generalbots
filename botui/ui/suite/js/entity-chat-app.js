@@ -42,6 +42,7 @@
     var attached = !!contextLabel && opts.optIn !== true;
     var draft = String(opts.question || t("entity-chat-question-placeholder", "Ask a question…"));
     var lastFocus = null;
+    var revision = 0;
 
     var panel = node("aside", "gb-assist-panel");
     panel.hidden = true;
@@ -105,12 +106,23 @@
       input.focus();
     }
 
+    function invalidateHandoff() {
+      revision += 1;
+      send.disabled = false;
+      if (status.dataset.state === "busy") {
+        status.dataset.state = "";
+        status.textContent = t("entity-chat-note", "You review and send the message in Chat. Nothing is sent automatically.");
+      }
+    }
+
     function close() {
+      invalidateHandoff();
       panel.hidden = true;
       if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
     }
 
     function setContext(nextLabel) {
+      invalidateHandoff();
       contextLabel = String(nextLabel || "");
       attached = !!contextLabel && opts.optIn !== true;
       draft = input.value || draft;
@@ -120,17 +132,22 @@
     closeBtn.addEventListener("click", close);
     chipRemove.addEventListener("click", function () {
       attached = false;
+      invalidateHandoff();
       sync();
       status.dataset.state = "";
       status.textContent = t("entity-chat-context-removed", "Context removed — this message will not reference the item.");
     });
     optInBtn.addEventListener("click", function () {
       attached = true;
+      invalidateHandoff();
       sync();
       status.dataset.state = "";
       status.textContent = t("entity-chat-context-added", "One item attached. Review it before opening Chat.");
     });
-    input.addEventListener("input", function () { draft = input.value; });
+    input.addEventListener("input", function () {
+      draft = input.value;
+      invalidateHandoff();
+    });
     panel.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -138,6 +155,7 @@
       }
     });
     send.addEventListener("click", function () {
+      if (send.disabled || panel.hidden) return;
       var question = String(input.value || "").trim();
       if (!question) {
         status.dataset.state = "error";
@@ -153,29 +171,39 @@
       send.disabled = true;
       status.dataset.state = "busy";
       status.textContent = t("entity-chat-checking", "Checking access…");
-      var recheck = typeof opts.recheck === "function" ? opts.recheck() : Promise.resolve(true);
-      Promise.resolve(recheck).then(function (allowed) {
-        if (allowed === false) throw new Error(t("entity-chat-context-unavailable", "This selection is no longer available."));
-        var context = attached ? contextLabel : "";
-        var api = window.GBEntityChat;
-        if (api && typeof api.open === "function") {
-          api.open({
+      var reviewed = ++revision;
+      var context = attached ? contextLabel : "";
+      Promise.resolve().then(function () {
+        if (reviewed !== revision) return false;
+        return typeof opts.recheck === "function" ? opts.recheck() : true;
+      }).then(function (allowed) {
+        if (reviewed !== revision || !panel.isConnected) return;
+        if (allowed !== true && (!allowed || allowed.allowed !== true)) {
+          status.dataset.state = "error";
+          status.textContent = t("entity-chat-context-unavailable", "This selection is no longer available.");
+          return;
+        }
+        var chat = window.GBEntityChat;
+        var opened = chat && typeof chat.open === "function"
+          ? chat.open({
             type: "app",
             id: opts.app || "app",
             name: opts.appName || String(opts.app || "App"),
             question: question,
             context: context
-          });
-        } else if (!fallbackDraft((context ? "[" + context + "] " : "") + question)) {
-          throw new Error(t("entity-chat-chat-unavailable", "Chat is not available here."));
+          })
+          : fallbackDraft((context ? "[" + context + "] " : "") + question);
+        if (opened === false) {
+          throw new Error("Chat handoff unavailable");
         }
         status.dataset.state = "ok";
         status.textContent = t("entity-chat-no-auto-note", "For review only. Nothing was sent or executed.");
-      }).catch(function (err) {
+      }).catch(function () {
+        if (reviewed !== revision) return;
         status.dataset.state = "error";
-        status.textContent = (err && err.message) || t("entity-chat-chat-unavailable", "Chat is not available here.");
-      }).then(function () {
-        send.disabled = false;
+        status.textContent = t("entity-chat-chat-unavailable", "Chat is not available here.");
+      }).finally(function () {
+        if (reviewed === revision) send.disabled = false;
       });
     });
 
@@ -191,16 +219,18 @@
       open();
     });
     sync();
-    return {
+    var api = {
       open: open,
       close: close,
       setContext: setContext,
       setQuestion: function (text) {
+        invalidateHandoff();
         draft = String(text || "");
         input.value = draft;
       },
       isOpen: function () { return !panel.hidden; }
     };
+    return api;
   }
 
   window.GBAppAssist = { mount: mount };

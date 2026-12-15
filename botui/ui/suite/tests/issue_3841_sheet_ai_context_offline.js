@@ -12,10 +12,11 @@
  *   1. opening the dialog snapshots the workbook, worksheet and B2 selection;
  *   2. submitting sends sheet_id, worksheet_index, selection.range and the
  *      selected cell's formula (not just the live id);
- *   3. an unsaved edit made after opening is refreshed into the request;
- *   4. after switching to another workbook the dialog is refused: no request
+ *   3. an unsaved edit refreshes the review before it can be sent;
+ *   4. hidden cells are omitted from the refreshed scope;
+ *   5. after switching to another workbook the dialog is refused: no request
  *      parameters are emitted and the panel explains why;
- *   5. two windows keep independent snapshots, and the Advanced Actions card
+ *   6. two windows keep independent snapshots, and the Advanced Actions card
  *      (which fetches the fragment itself) keeps the same binding.
  *
  * No server, browser, database or cargo.
@@ -138,6 +139,7 @@ function openDialog(app) {
     "</form>" +
     '<div id="ai-response"></div>' +
     "</div>";
+  app.host.querySelector("textarea").value = "Explain Alpha";
   app.host.dispatchEvent({
     type: "htmx:afterSwap",
     detail: {
@@ -259,8 +261,11 @@ function main() {
     JSON.stringify(request.parameters.active_cell)
   );
 
-  // 3. An edit made while the dialog is open is part of the request.
+  // 3. An edit made while the dialog is open requires a refreshed review.
   first.instance.grid.cells.set("1,1", cell("99", "=SUM(A1:A2)+39"));
+  request = submit(form);
+  check(request.event.defaultPrevented && !request.parameters.selection, "a changed selection is reviewed before submit");
+  check(form.querySelector("textarea").value === "Explain Alpha", "the command remains editable");
   request = submit(form);
   check(
     request.parameters.selection.cells[0].value === "99" &&
@@ -269,7 +274,17 @@ function main() {
     JSON.stringify(request.parameters.selection.cells[0])
   );
 
-  // 4. Switching workbook under the open dialog refuses the stale request.
+  // 4. A selected cell in a hidden column is omitted, including its active-cell copy.
+  PLAN.worksheets[1].hidden_columns = [1];
+  request = submit(form);
+  check(request.event.defaultPrevented, "a visibility change refreshes the review");
+  request = submit(form);
+  check(!request.event.defaultPrevented &&
+      request.parameters.selection.cells.length === 0 && request.parameters.active_cell === null,
+    "the updated request carries no cell values or active-cell context");
+  delete PLAN.worksheets[1].hidden_columns;
+
+  // 5. Switching workbook under the open dialog refuses the stale request.
   first.instance.loadedSheet = OTHER;
   first.instance.sheetId = OTHER.id;
   env.sandbox.__LOADED_SHEET = OTHER;
@@ -284,7 +299,7 @@ function main() {
     response && response.textContent
   );
 
-  // 5a. Two windows keep independent snapshots.
+  // 6a. Two windows keep independent snapshots.
   const second = addWindow(env, OTHER, "sheet-2");
   first.instance.loadedSheet = PLAN;
   first.instance.sheetId = PLAN.id;
@@ -303,7 +318,7 @@ function main() {
     JSON.stringify(secondRequest.parameters.selection.cells)
   );
 
-  // 5b. The Advanced Actions card fetches the same fragment outside htmx; the
+  // 6b. The Advanced Actions card fetches the same fragment outside htmx; the
   // click snapshot must still bind the workbook and worksheet.
   const card = env.document.createElement("button");
   card.setAttribute("data-sheet-action", "ai");
@@ -318,12 +333,25 @@ function main() {
     '<textarea name="command">Explain Beta</textarea></form>' +
     '<div id="ai-response"></div></div>';
   const cardForm = second.host.querySelector("form");
+  check(submit(cardForm).event.defaultPrevented, "the Advanced Actions card shows review before submit");
   const cardRequest = submit(cardForm);
   check(
     cardRequest.parameters.sheet_id === "s2" && cardRequest.parameters.worksheet_index === 1,
     "Advanced Actions card binds the same snapshot",
     JSON.stringify({ sheet_id: cardRequest.parameters.sheet_id, worksheet_index: cardRequest.parameters.worksheet_index })
   );
+
+  // 7. Closing and reopening the assistant preserves the worksheet's command.
+  vm.runInContext(
+    read("botui/ui/suite/sheet/sheet-inline/01d_ai_dismiss.js"), env.sandbox
+  );
+  const draftForm = openDialog(first);
+  draftForm.querySelector("textarea").value = "Review the selected amount";
+  const draftPanel = first.host.querySelector("#ai-panel");
+  env.sandbox.SheetAIDismiss.close(draftPanel);
+  const reopened = openDialog(first);
+  check(reopened.querySelector("textarea").value === "Review the selected amount",
+    "closing the assistant preserves the editable command in the same worksheet");
 
   console.log("\n" + passed + " passed, " + failed + " failed");
   process.exit(failed ? 1 : 0);

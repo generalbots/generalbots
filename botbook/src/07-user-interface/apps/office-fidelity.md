@@ -24,6 +24,14 @@ synthetic workbook with parts the model cannot re-emit.
 | 3 | **Export reuses the save path** | The `.docx` / `.pptx` / `.xlsx` export endpoints call the same preserving path as save, so a download cannot lose something a save would have kept. A package that could be patched is written back to the object that was opened (`in_place`); a rebuilt workbook or deck goes to a `<name>.gbsheet.xlsx` / `<name>.gbslides.pptx` sibling and never replaces the source. Either way the response names the file actually written. |
 | 4 | **No silent fallback** | When the source package is missing or cannot be patched, the result is an explicit `regenerated` signal (`x-gb-docx-fidelity` on the DOCX export, the plan label on the sheet export) or an error that leaves the original untouched. The suite never quietly ships a rebuilt file. |
 
+## Closing an editor
+
+Closing Docs, Sheet, or Slides waits for pending saves. If a save needs attention,
+the dialog offers **Retry**, **Keep editing**, and a close action. **Keep editing**
+is selected by default. In Docs, the dialog also tells you when a copy was saved
+and the original file stayed unchanged. **Close all** presents editor decisions
+one at a time.
+
 ## What the save patches, and what it rejects
 
 Rule 2 decides what can be patched; rule 4 decides what happens when it cannot.

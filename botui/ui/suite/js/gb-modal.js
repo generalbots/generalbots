@@ -6,6 +6,7 @@
  *   GBModal.confirm(message, [title], [onYes], [onNo])  -> Promise<boolean>
  *   GBModal.prompt(message, [defaultValue], [title], [onOk]) -> Promise<string|null>
  *   GBModal.alert(message, [title], [onOk])             -> Promise<void>
+ *   GBModal.saveAndClose(flush, describe, discard)      -> Promise<boolean>
  *
  * The legacy callback signatures still work (`confirm(msg, cb)`,
  * `confirm(msg, title, cbYes, cbNo)`, `prompt(msg, value, title, cb)`), and the
@@ -86,6 +87,7 @@ var GBModal = window.GBModal || (function () {
     if (dialog.root) dialog.root.setAttribute("aria-busy", "true");
     if (dialog.acceptBtn) dialog.acceptBtn.disabled = true;
     if (dialog.cancelBtn) dialog.cancelBtn.disabled = true;
+    if (dialog.retryBtn) dialog.retryBtn.disabled = true;
     if (dialog.backdrop && dialog.backdrop.parentNode) dialog.backdrop.parentNode.removeChild(dialog.backdrop);
     document.removeEventListener("keydown", dialog.onKeydown, true);
     if (activeDialog === dialog) activeDialog = null;
@@ -162,7 +164,7 @@ var GBModal = window.GBModal || (function () {
       return settle(dialog, value ? value : null);
     }
     if (dialog.kind === "alert") return settle(dialog, undefined);
-    return settle(dialog, true);
+    return settle(dialog, dialog.kind === "save-close" ? "discard" : true);
   }
 
   function build(options) {
@@ -185,13 +187,16 @@ var GBModal = window.GBModal || (function () {
       : "";
     var cancelHtml = kind === "alert" ? "" :
       '<button type="button" class="gb-modal-btn" data-gb-modal-cancel>' + esc(cancelLabel) + "</button>";
+    var retryHtml = kind === "save-close"
+      ? '<button type="button" class="gb-modal-btn" data-gb-modal-retry>' + esc(tr("action-retry", "Retry")) + "</button>"
+      : "";
     backdrop.innerHTML =
       '<div class="gb-modal" role="' + role + '" aria-modal="true" tabindex="-1" ' +
       'aria-labelledby="' + id + '-title" ' + (kind === "prompt" ? "" : 'aria-describedby="' + id + '-message"') + ">" +
       '<h2 class="gb-modal-title" id="' + id + '-title">' + esc(title) + "</h2>" +
       (options.message ? '<p class="gb-modal-message" id="' + id + '-message">' + esc(options.message) + "</p>" : (kind !== "prompt" ? '<p class="gb-modal-message" id="' + id + '-message"></p>' : "")) +
       inputHtml +
-      '<div class="gb-modal-actions">' + cancelHtml +
+      '<div class="gb-modal-actions">' + cancelHtml + retryHtml +
       '<button type="button" class="gb-modal-btn primary' + (options.destructive ? " danger" : "") + '" data-gb-modal-accept>' +
       esc(acceptLabel) + "</button></div></div>";
 
@@ -203,6 +208,7 @@ var GBModal = window.GBModal || (function () {
       acceptBtn: backdrop.querySelector("[data-gb-modal-accept]"),
       cancelBtn: backdrop.querySelector("[data-gb-modal-cancel]"),
       previousFocus: document.activeElement,
+      retryBtn: backdrop.querySelector("[data-gb-modal-retry]"),
       prefersCancel: options.destructive === true,
       restoreFocus: options.restoreFocus !== false,
       settled: false,
@@ -225,6 +231,7 @@ var GBModal = window.GBModal || (function () {
 
     dialog.acceptBtn.addEventListener("click", function () { accept(dialog); });
     if (dialog.cancelBtn) dialog.cancelBtn.addEventListener("click", function () { cancel(dialog); });
+    if (dialog.retryBtn) dialog.retryBtn.addEventListener("click", function () { settle(dialog, "retry"); });
     if (dialog.input) {
       dialog.input.addEventListener("keydown", function (event) {
         if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { dialog: true, editor: true })) return;
@@ -243,12 +250,13 @@ var GBModal = window.GBModal || (function () {
         cancel(dialog);
         return;
       }
+      var target = event.target;
       if (event.key === "Enter") {
-        var target = event.target;
         var isButton = target && target.tagName === "BUTTON";
         if (isButton) return;
         event.preventDefault();
-        accept(dialog);
+        if (kind === "save-close") cancel(dialog);
+        else accept(dialog);
         return;
       }
       if (event.key !== "Tab") return;
@@ -271,6 +279,7 @@ var GBModal = window.GBModal || (function () {
 
   function open(options) {
     if (!document || !document.body) {
+      if (options && options.kind === "save-close") return Promise.resolve(false);
       var label = (options && (options.message || options.title)) || "";
       if (options && options.kind === "prompt") return Promise.resolve(globalThis.prompt(label, options.defaultValue || ""));
       if (options && options.kind === "alert") { globalThis.alert(label); return Promise.resolve(); }
@@ -333,6 +342,29 @@ var GBModal = window.GBModal || (function () {
     return open(options);
   }
 
+  async function saveAndClose(flush, describe, discard) {
+    var retry = false;
+    for (;;) {
+      try {
+        if (await flush(retry) === true) return true;
+      } catch (error) {
+        // A failed flush must reach the same decision as a refused write.
+      }
+      try {
+        var options = describe();
+        var decision = await open(Object.assign({
+          confirmLabel: tr("office-close-discard", "Close without saving"),
+          cancelLabel: tr("office-close-keep", "Keep editing")
+        }, options, { kind: "save-close", destructive: true }));
+        if (decision === "discard") return await discard() !== false;
+        if (decision !== "retry") return false;
+        retry = true;
+      } catch (error) {
+        return false;
+      }
+    }
+  }
+
   function close(result) {
     if (!activeDialog) return;
     if (activeDialog.kind === "alert" && result === undefined) {
@@ -347,6 +379,7 @@ var GBModal = window.GBModal || (function () {
     confirm: confirm,
     prompt: prompt,
     open: open,
+    saveAndClose: saveAndClose,
     close: close,
     isOpen: function () { return !!activeDialog; },
     get active() { return activePromise; },

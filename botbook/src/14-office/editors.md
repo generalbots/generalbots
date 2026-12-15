@@ -37,6 +37,10 @@ The same write paths are available from chat for automation: `sheet.cell.set`, `
 
 XLSX files keep their original package on save-back: only the cells an edit changed are rewritten, so features the workbook model cannot represent are not destroyed by an edit round-trip. A workbook opened from Drive is written back to that object; a source that has to be regenerated goes to a `<name>.gbsheet.xlsx` sibling. The upload is awaited, and a failed one is reported with a typed code instead of as a clean save.
 
+## Reviewing the Sheet AI selection
+
+The Sheet assistant shows the captured range and the cell addresses, values and formulas included in the request. The editor checks up to 500 positions in the range and omits hidden rows, hidden columns and rows whose filters do not establish visibility. If the cell data changes while the panel is open, the first submit updates the review and keeps the command editable. Submit again when the updated scope is ready. Closing the panel keeps the command in memory for the same worksheet in that window. The model receives the command and the projected selection. The editor retains the workbook and worksheet identifiers for applying a proposed edit.
+
 ## Data validation
 
 Sheet ships a data-validation rule manager, reachable from the **Data Validation** toolbar button and from the **Validations** panel in the sidebar.
