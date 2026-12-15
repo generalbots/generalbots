@@ -90,7 +90,7 @@ function openPageLayoutModal() {
     "</div></div>"
   ].join("");
 }
-function renderPageGuides(article) {
+function renderPageGuides(article, measuredHeight) {
   if (!article) return;
   var host = article.parentElement;
   if (!host) return;
@@ -113,7 +113,12 @@ function renderPageGuides(article) {
   var zoom = parseFloat(article.style.zoom);
   if (!isFinite(zoom) || zoom <= 0) zoom = 1;
   var guideStep = pageH * zoom;
-  var pages = Math.max(1, Math.ceil((article.scrollHeight || rect.height) / pageH));
+  // #3725 — the shared tick passes the single scrollHeight read it made after
+  // the zoom was applied; direct callers still measure for themselves.
+  var height = typeof measuredHeight === "number" && isFinite(measuredHeight)
+    ? measuredHeight
+    : article.scrollHeight;
+  var pages = Math.max(1, Math.ceil((height || rect.height) / pageH));
   var width = Math.round(rect.width);
   var html = "";
   for (var i = 1; i < pages; i++) {
@@ -125,10 +130,13 @@ function renderPageGuides(article) {
 }
 window.renderPageGuides = renderPageGuides;
 
-function fitPageToWidth(article) {
+// #3725 — apply the page-width zoom without measuring height. The shared tick
+// calls this first, then reads scrollHeight once and hands the same number to
+// the page counter and to renderPageGuides.
+function docsPrepareMeasurement(article) {
   if (!article) return;
   var host = article.parentElement;
-  if (!host) return;
+  if (!host || !article.style) return;
   article.style.zoom = "1";
   var available = host.clientWidth - 48;
   var natural = article.offsetWidth;
@@ -137,14 +145,26 @@ function fitPageToWidth(article) {
   if (scale < 0.999) {
     article.style.zoom = String(Math.round(scale * 1000) / 1000);
   }
-  renderPageGuides(article);
+}
+window.docsPrepareMeasurement = docsPrepareMeasurement;
+
+function fitPageToWidth(article, measuredHeight) {
+  if (!article) return;
+  docsPrepareMeasurement(article);
+  renderPageGuides(article, measuredHeight);
 }
 window.fitPageToWidth = fitPageToWidth;
 
-// #3725 — the shared measurement tick (03_editor.js) owns the deferral, so page
-// guides and the page counter read layout once per burst, not once per keystroke.
-window.docsMeasurePageLayout = function (article) {
+// #3725 — the shared measurement tick (03_editor.js) owns the deferral and the
+// single scrollHeight read, so page guides and the page counter measure once per
+// burst, not once per keystroke. A direct call with no height still fits and
+// measures itself.
+window.docsMeasurePageLayout = function (article, measuredHeight) {
   if (!article) return;
+  if (typeof measuredHeight === "number" && isFinite(measuredHeight)) {
+    renderPageGuides(article, measuredHeight);
+    return;
+  }
   if (typeof fitPageToWidth === "function") fitPageToWidth(article);
   else if (typeof renderPageGuides === "function") renderPageGuides(article);
 };

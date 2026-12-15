@@ -104,7 +104,7 @@ function ensureDocArticle() {
 window.GBDocsEnsureArticle = ensureDocArticle;
 window.GBDocsRenderBlocks = docsRenderBlocks;
 
-function updatePageCount() {
+function updatePageCount(measuredHeight) {
   var el = document.getElementById("pageCount");
   if (!el) return;
   var article = getActiveArticle();
@@ -112,7 +112,12 @@ function updatePageCount() {
     el.textContent = docsT("docs-page-count", "1 page", { count: 1 });
     return;
   }
-  var h = article.scrollHeight;
+  // #3725 — the shared measurement tick reads scrollHeight once and hands the
+  // same number to the counter and to the page guides. Direct callers still pass
+  // no height and keep their own read.
+  var h = typeof measuredHeight === "number" && isFinite(measuredHeight)
+    ? measuredHeight
+    : article.scrollHeight;
   var pageH = parseInt(article.dataset.pageH, 10) || 1123;
   var count = Math.max(1, Math.ceil(h / pageH));
   el.textContent = docsT(
@@ -122,17 +127,74 @@ function updatePageCount() {
   );
 }
 
+// #3725 — a full article.textContent read is O(document) per keystroke, so the
+// plain-text length is cached and moved with each collaboration edit. A changed
+// first/last child means a structural replacement (innerHTML fill, undo, another
+// editor), and only then, or on the deferred measurement tick below, is the DOM
+// text re-read.
+function docsTextFingerprint(article) {
+  return {
+    first: article.firstChild || null,
+    last: article.lastChild || null,
+    count: article.childNodes ? article.childNodes.length : -1
+  };
+}
+function docsSameTextFingerprint(a, b) {
+  return !!a && !!b && a.first === b.first && a.last === b.last && a.count === b.count;
+}
+function docsRefreshTextLength(article) {
+  if (!article) return 0;
+  article.__docsTextLength = getPlainTextLength(article);
+  article.__docsTextFingerprint = docsTextFingerprint(article);
+  article.__docsTextLengthStale = false;
+  return article.__docsTextLength;
+}
+function docsCachedTextLength(article) {
+  if (!article) return 0;
+  if (typeof article.__docsTextLength !== "number" ||
+      !docsSameTextFingerprint(article.__docsTextFingerprint, docsTextFingerprint(article))) {
+    return docsRefreshTextLength(article);
+  }
+  return article.__docsTextLength;
+}
+// The input handler runs after the browser mutation, so a changed fingerprint
+// there is the edit itself, not an external replacement. The programmatic
+// fallback keeps the last known length and derives the delta from the new text.
+function docsStoredTextLength(article) {
+  if (!article) return 0;
+  if (typeof article.__docsTextLength !== "number") return docsRefreshTextLength(article);
+  return article.__docsTextLength;
+}
+function docsNoteTextLength(article, length) {
+  if (!article || typeof length !== "number" || !isFinite(length) || length < 0) return;
+  article.__docsTextLength = length;
+  article.__docsTextFingerprint = docsTextFingerprint(article);
+  article.__docsTextLengthStale = false;
+}
+function docsMarkTextLengthStale(article) {
+  if (article) article.__docsTextLengthStale = true;
+}
+function docsRefreshStaleTextLength(article) {
+  if (article && article.__docsTextLengthStale === true) docsRefreshTextLength(article);
+}
+
 // #3725 — one coalesced measurement per typing burst. The input handler only
 // schedules; the timer, and then an idle slot when the browser has one, performs
-// the scrollHeight/getBoundingClientRect reads. Reads never move the caret.
+// the reads. The height is read once and passed to both consumers so the page
+// counter and the guides agree. Reads never move the caret.
 var docsMeasureTimer = null;
 function docsMeasureNow() {
   docsMeasureTimer = null;
   var article = getActiveArticle();
   if (!article) return;
-  updatePageCount();
+  docsRefreshStaleTextLength(article);
+  if (typeof window.docsPrepareMeasurement === "function") {
+    window.docsPrepareMeasurement(article);
+  }
+  var measuredHeight = article.scrollHeight;
+  updatePageCount(measuredHeight);
   if (typeof window.docsMeasurePageLayout === "function") {
-    window.docsMeasurePageLayout(article);
+    window.docsMeasurePageLayout(article, measuredHeight);
   }
 }
 function scheduleDocsMeasure() {
@@ -216,7 +278,8 @@ function attachEditorHandlers(host) {
     scheduleSave(article.dataset.docId, article.innerHTML);
     flushDocSave(article.dataset.docId);
   });
-  var lastTextLength = getPlainTextLength(article);
+  // Seed the cache once; every later keystroke moves it from the edit delta.
+  docsRefreshTextLength(article);
   var pendingEdit = null;
   article.addEventListener("beforeinput", function (e) {
     // #3724 — the mutation has not happened yet, so this is the only place
@@ -224,13 +287,18 @@ function attachEditorHandlers(host) {
     // the caret during "input" (after the browser moved it) and sliced forward,
     // which turned "paste XY at 3" into "insert de at 5" for peers.
     var selection = getSelectionCharacterOffsets(article);
+    // A collaborator that connects mid-burst inherits a length the non-collab
+    // keystrokes left stale; re-read once on that transition, never per key.
+    var collabLive = !!(window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected());
+    if (collabLive && article.__docsTextLengthTracked !== true) docsRefreshTextLength(article);
+    article.__docsTextLengthTracked = collabLive;
     pendingEdit = {
       inputType: e.inputType,
       data: e.data,
       targetRanges: e.getTargetRanges ? e.getTargetRanges() : [],
       selectionStart: selection.start,
       selectionEnd: selection.end,
-      textLength: getPlainTextLength(article)
+      textLength: docsCachedTextLength(article)
     };
   });
   article.addEventListener("input", function (e) {
@@ -242,19 +310,27 @@ function attachEditorHandlers(host) {
     // turn it into a partial insertion or a no-op.
     var replacement = article.__docsPendingReplace || null;
     article.__docsPendingReplace = null;
+    var nextLength = null;
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
+      var preEditLength = pendingEdit && typeof pendingEdit.textLength === "number"
+        ? pendingEdit.textLength
+        : docsStoredTextLength(article);
       if (replacement) {
         window.GBCollab.debouncedTypingStart(replacement.position);
         window.GBCollab.sendEdit({ position: replacement.position, content: replacement.content, length: replacement.content.length, removeLength: replacement.removeLength });
+        // A replacement carries the complete post-edit text.
+        nextLength = replacement.content.length;
       } else {
-        var edit = docsCollabEditPayload(article, pendingEdit, lastTextLength);
+        var edit = docsCollabEditPayload(article, pendingEdit, preEditLength);
         if (edit) {
           window.GBCollab.debouncedTypingStart(edit.position);
           window.GBCollab.sendEdit({ position: edit.position, content: edit.content, length: edit.content.length, removeLength: edit.removeLength });
+          nextLength = preEditLength + edit.content.length - edit.removeLength;
         }
       }
     }
-    lastTextLength = getPlainTextLength(article);
+    if (nextLength === null) docsMarkTextLengthStale(article);
+    else docsNoteTextLength(article, nextLength);
     pendingEdit = null;
   });
   article.addEventListener("blur", function () {
