@@ -84,8 +84,9 @@
     insertButton = document.createElement("button");
     insertButton.type = "button";
     insertButton.className = "gb-mail-inline-insert";
-    insertButton.textContent = "Insert suggestion";
-    insertButton.setAttribute("aria-label", "Insert suggestion");
+    var insertLabel = window.gbT ? window.gbT("mail-inline-insert", "Insert suggestion") : "Insert suggestion";
+    insertButton.textContent = insertLabel;
+    insertButton.setAttribute("aria-label", insertLabel);
     insertButton.addEventListener("mousedown", function (event) { event.preventDefault(); });
     insertButton.addEventListener("click", accept);
     insertButton.style.left = Math.max(4, rect.left) + "px";

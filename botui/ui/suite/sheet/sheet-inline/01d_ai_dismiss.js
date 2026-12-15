@@ -144,8 +144,9 @@
     button.type = "button";
     button.className = "sheet-ai-close";
     button.setAttribute("data-sheet-ai-close", "1");
-    button.setAttribute("aria-label", "Close assistant");
-    button.setAttribute("title", "Close assistant");
+    var closeLabel = window.gbT ? window.gbT("sheet-ai-close", "Close assistant") : "Close assistant";
+    button.setAttribute("aria-label", closeLabel);
+    button.setAttribute("title", closeLabel);
     button.textContent = "\u00d7";
     var header = panel.querySelector(".sheet-ai-header");
     if (header) header.appendChild(button);
