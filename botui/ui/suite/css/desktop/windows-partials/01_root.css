@@ -352,6 +352,36 @@
   color: var(--win-titlebar-text-active);
 }
 
+.window-header-glass .window-chat-btn,
+.window-header .window-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--win-control-w, 34px);
+  height: var(--win-control-h, 28px);
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-muted);
+  font: inherit;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.window-header-glass .window-chat-btn:hover,
+.window-header-glass .window-chat-btn:focus-visible,
+.window-header .window-chat-btn:hover,
+.window-header .window-chat-btn:focus-visible {
+  background: var(--id-fill);
+  color: var(--id-ink);
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.window-chat-btn-label { font-size: var(--id-text-2xs, 10px); }
+
 /* The app-actions affordance must fit the 34px bar; app-actions.css sizes it
    as a 44px coarse-pointer target, which is correct inside the action menu
    itself but too tall for the title bar. */

@@ -4,6 +4,17 @@
 
 .gb-mobile-sidebar-toggle { display: none; }
 
+/* #3938 — keep the complete two-band ribbon footprint reserved while the
+   editor modules wire their commands. Controls become reachable only after
+   docsInit has installed the editor, collaboration and deep-link handlers. */
+#docs-app[data-gb-docs-ready="false"] .docs-toolbar {
+    min-height: 96px;
+    visibility: hidden;
+    pointer-events: none;
+}
+#docs-app[data-gb-docs-ready="false"] .docs-main,
+#docs-app[data-gb-docs-ready="false"] .docs-content { min-height: 0; }
+
 /* #3748 — a formatting sheet is just its summary on desktop. The body keeps
    the original toolbar flow there, so desktop markup and metrics do not move. */
 .docs-app { width: 100%; container: gb-office / size; }

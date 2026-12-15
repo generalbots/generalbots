@@ -18,9 +18,14 @@
     }
 
     function loadStatus() {
+        M.state.statusState = "loading";
         D.api("/api/git/status?repo=" + encodeURIComponent(M.repoName()))
             .then(function (data) {
-                M.state.files = (data && data.files) || [];
+                var valid = data && data.success !== false && Array.isArray(data.files);
+                if (!valid) throw new Error((data && data.error) || "invalid status response");
+                M.state.statusReady = true;
+                M.state.statusState = "ready";
+                M.state.files = data.files;
                 M.state.branch = (data && data.branch) || null;
                 var count = document.getElementById("vibeGitCount");
                 if (count) {
@@ -32,8 +37,21 @@
                 M.loadBranches();
             })
             .catch(function (err) {
+                M.state.statusReady = false;
+                M.state.statusState = "unavailable";
                 var list = document.getElementById("vibeGitFileList");
-                if (list) list.innerHTML = '<div class="vibe-empty">Status error: ' + D.esc(err) + "</div>";
+                var count = document.getElementById("vibeGitCount");
+                if (count) {
+                    count.textContent = "Status unavailable · Retry Fetch";
+                    count.className = "vibe-status err";
+                }
+                if (list) {
+                    /* Keep the last known rows visible, but never turn an
+                       outage into a false clean-tree result. */
+                    M.renderStagedList();
+                }
+                if (M.updateSelectionCount) M.updateSelectionCount();
+                notifyGit(t("vibe-git-status-unavailable", "Git status unavailable. Retry Fetch before committing."), "error");
             });
     }
 
@@ -133,6 +151,10 @@
         var btn = document.getElementById("vibeGitCommitBtn");
         var pushBtn = document.getElementById("vibeGitCommitPushBtn");
         if (!msg || !msg.value.trim() || commitInFlight) return;
+        if (M.state.statusReady !== true) {
+            notifyGit(t("vibe-git-status-required", "Refresh Git status successfully before committing."), "error");
+            return;
+        }
         commitInFlight = true;
         if (btn) { btn.disabled = true; btn.textContent = t("vibe-git-committing", "Committing…"); }
         if (pushBtn) pushBtn.disabled = true;

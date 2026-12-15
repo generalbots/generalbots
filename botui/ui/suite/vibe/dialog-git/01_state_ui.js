@@ -10,6 +10,8 @@
         selected: null,      
         log: [],
         staged: {},          
+        statusReady: false,
+        statusState: "unknown",
     };
 
     function badgeClass(letter) {
@@ -65,7 +67,7 @@
         pushBtn.id = "vibeGitPushBtn";
         pushBtn.addEventListener("click", M.pushBranch);
 
-        var count = D.el("span", "vibe-status warn", "0");
+        var count = D.el("span", "vibe-status warn", "Status unavailable");
         count.id = "vibeGitCount";
         count.title = "Changed files";
 

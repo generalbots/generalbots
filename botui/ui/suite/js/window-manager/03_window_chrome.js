@@ -228,6 +228,17 @@
       `</button>`;
   },
 
+  _chatButton(id) {
+    const label = window.gbT ? window.gbT("open-chat", "Open Chat") : "Open Chat";
+    if (this._windowAppId(id) === "chat") return "";
+    return `<button type="button" class="window-chat-btn" data-app-id="${id}" ` +
+      `title="${escapeText(label)}" aria-label="${escapeText(label)}" data-i18n-title="open-chat" data-i18n-aria-label="open-chat" ` +
+      `onclick="window.WindowManager && window.WindowManager.openDeepLink && window.WindowManager.openDeepLink('chat', {})">` +
+      `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">` +
+      `<path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.7 9.7 0 0 1-4.1-.9L3 21l1.6-4.1A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/>` +
+      `</svg><span class="window-chat-btn-label">Chat</span></button>`;
+  },
+
   _glassHeader(id, title, opts) {
     const fullscreen = opts && opts.noMaximize !== true
       ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
@@ -237,6 +248,7 @@
       <div class="window-header-lead">${appIcon(id)}</div>
       <div class="window-title" title="${safeTitle}">${safeTitle}</div>
       <div class="window-dot-controls">
+        ${this._chatButton(id)}
         ${this._sanityButton(id)}
         <div class="window-dot window-dot-minimize" role="button" tabindex="0" title="Minimize" data-i18n-title="window-minimize" aria-label="Minimize" data-i18n-aria-label="window-minimize" onclick="window.WindowManager.toggleMinimize('${id}')"></div>
         ${fullscreen}
@@ -254,7 +266,7 @@
     const fullscreen = opts && opts.noMaximize !== true
       ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
       : "";
-    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
+    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${this._chatButton(id)}${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
   },
 
   _legacyBody(id) {
@@ -289,6 +301,7 @@
     body.dataset.windowApp = appId;
     body.setAttribute("data-gb-window-app", appId);
     body.classList.add("gb-window-surface");
+    body.dataset.gbWindowFirstFrame = "reserved";
     this._setWindowStyleState(body, "loading");
     const win = document.getElementById(`window-${id}`);
     if (win) {
@@ -345,6 +358,8 @@
     if (!links.length) {
       queueChromeWork(function () {
         body.classList.add("gb-window-ready");
+        body.dataset.gbWindowFirstFrame = "ready";
+        document.dispatchEvent(new CustomEvent("gb:window-first-frame", { detail: { windowId: body.dataset.windowId, appId: body.dataset.windowApp } }));
         mark("ready");
         reclampAfterReveal();
       });
@@ -366,6 +381,8 @@
       done = true;
       clearTimeout(timer);
       body.classList.add("gb-window-ready");
+      body.dataset.gbWindowFirstFrame = "ready";
+      document.dispatchEvent(new CustomEvent("gb:window-first-frame", { detail: { windowId: body.dataset.windowId, appId: body.dataset.windowApp } }));
       mark(failed ? "failed" : (timedOut && remaining > 0 ? "timed-out" : "ready"));
       reclampAfterReveal();
     };

@@ -19,6 +19,7 @@
         useCase: "software_development",
         loadedPipeline: false,
         paused: false,
+        cancelPending: false,
     };
 
     var announcedFinished = {};
@@ -83,6 +84,7 @@
         state.stageDone = {};
         state.stageActive = null;
         state.paused = false;
+        state.cancelPending = false;
         var card = q("vibeRunCard");
         if (card) card.classList.remove("visible");
         var log = q("vibeRunnerLogList");
@@ -169,7 +171,11 @@
         var stopBtn = q("vibeStopBtn");
         if (runBtn) runBtn.classList.toggle("active", state.runId && state.run && ["running", "pending"].indexOf(String(state.run.state)) !== -1 && !state.paused);
         if (pauseBtn) pauseBtn.classList.toggle("active", state.paused || (state.run && String(state.run.state) === "awaiting_approval"));
-        if (stopBtn) stopBtn.classList.toggle("active", state.runId && state.run && ["running", "awaiting_approval", "pending"].indexOf(String(state.run.state)) !== -1);
+        if (stopBtn) {
+            stopBtn.classList.toggle("active", state.runId && state.run && ["running", "awaiting_approval", "pending"].indexOf(String(state.run.state)) !== -1);
+            stopBtn.disabled = !!state.cancelPending;
+            stopBtn.setAttribute("aria-busy", state.cancelPending ? "true" : "false");
+        }
     }
 
     function q(id) {

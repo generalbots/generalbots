@@ -94,13 +94,16 @@
         var transport = window.VibeTransport;
         if (transport && typeof transport.hasActiveRun === "function" && transport.hasActiveRun()) {
             transport.stop();
+            flashHint("STOP REQUESTED — CONFIRMING");
         }
         var mgr = wm();
         if (mgr && mgr.getWindow && mgr.getWindow("browser")) {
             mgr.close("browser");
         }
         setRunVisual(false);
-        flashHint("STOPPED");
+        if (!transport || typeof transport.hasActiveRun !== "function" || !transport.hasActiveRun()) {
+            flashHint("NO ACTIVE RUN");
+        }
     }
 
     function deployProject() {
