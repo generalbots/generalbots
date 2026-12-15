@@ -14,15 +14,8 @@
         return fallback;
     }
 
-    function authHeaders() {
-        var token = '';
-        try {
-            token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-                (window.localStorage ? localStorage.getItem('gb-access-token') : '');
-        } catch (err) {
-            token = '';
-        }
-        return token ? { Authorization: 'Bearer ' + token } : {};
+    function authHeaders(extra) {
+        return window.CalendarAuthHeaders ? window.CalendarAuthHeaders(extra) : Object.assign({}, extra);
     }
 
     function loadCalendars() {

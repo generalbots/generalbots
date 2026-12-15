@@ -13,20 +13,8 @@
         return fallback;
     }
 
-    function token() {
-        try {
-            if (typeof window.getGBAccessToken === "function") return window.getGBAccessToken();
-            return window.localStorage ? localStorage.getItem("gb-access-token") || "" : "";
-        } catch (err) {
-            return "";
-        }
-    }
-
     function authHeaders(extra) {
-        var value = token();
-        var headers = extra ? Object.assign({}, extra) : {};
-        if (value) headers.Authorization = "Bearer " + value;
-        return headers;
+        return window.CalendarAuthHeaders ? window.CalendarAuthHeaders(extra) : Object.assign({}, extra);
     }
 
     function toast(message, kind) {

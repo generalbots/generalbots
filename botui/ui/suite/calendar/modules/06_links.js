@@ -65,13 +65,8 @@
             .catch(fail);
     }
 
-    function authHeaders() {
-        try {
-            var token = window.localStorage ? localStorage.getItem("gb-access-token") : "";
-            return token ? { Authorization: "Bearer " + token } : {};
-        } catch (_) {
-            return {};
-        }
+    function authHeaders(extra) {
+        return window.CalendarAuthHeaders ? window.CalendarAuthHeaders(extra) : Object.assign({}, extra);
     }
 
     function openEvent(id) {

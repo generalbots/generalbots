@@ -346,16 +346,17 @@
         loadEvents();
     }
 
-    function authHeaders() {
-        var token = '';
-        try {
-            token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-                (window.localStorage ? localStorage.getItem('gb-access-token') : '');
-        } catch (e) {
-            token = '';
+    function authHeaders(extra) {
+        var headers = Object.assign({}, extra || {});
+        var security = window.GBSecurity;
+        if (security && typeof security.buildAuthHeaders === "function") {
+            return security.buildAuthHeaders(headers);
         }
-        return token ? { Authorization: 'Bearer ' + token } : {};
+        var shared = window.GBShared && window.GBShared.auth;
+        return shared ? shared.headers(headers) : headers;
     }
+
+    window.CalendarAuthHeaders = authHeaders;
 
     // Direct navigation has no i18n runtime; keep the same fallback contract as the modules.
     function t(key, fallback) { return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback; }
