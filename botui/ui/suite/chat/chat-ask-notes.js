@@ -91,5 +91,36 @@
     button.setAttribute("title", label);
   }
 
-  window.GBChatAskNotes = { block: block, seed: seed, remove: remove, mount: mount, render: render };
+  // #3834 — read-only snapshot of the reviewable draft. `notes` is absent when
+  // the speaker removed them or the handoff carried none, so a caller can tell
+  // "no notes in the draft" from "notes still loading".
+  function review(ctx) {
+    if (!ctx) return null;
+    var out = {
+      source: ctx.source || ctx.notesKey || "",
+      context: ctx.excerpt || "",
+      question: ctx.question || "",
+      crossApp: ctx.crossApp === true
+    };
+    if (ctx.notes) {
+      out.notes = ctx.notes;
+      out.notesKey = ctx.notesKey || out.source;
+    }
+    return out;
+  }
+
+  // #3834 — a payload's notes only belong in the draft when they carry the
+  // source that produced them (deck + slide). Unbound notes are never shown.
+  function bind(payload) {
+    var source = String(payload && payload.source || "").trim().slice(0, 120);
+    var notes = String(payload && payload.notes || "");
+    var key = String(payload && payload.notesKey || "").trim() || source;
+    if (!notes || !key || key !== source) return { source: source, notes: "", notesKey: "" };
+    return { source: source, notes: notes, notesKey: key };
+  }
+
+  window.GBChatAskNotes = {
+    block: block, seed: seed, remove: remove, mount: mount, render: render,
+    bind: bind, review: review
+  };
 })(window, document);

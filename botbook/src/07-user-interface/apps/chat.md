@@ -331,6 +331,12 @@ clearing what the person typed. Nothing is sent automatically
 scroll anchor are stored per conversation, so switching threads and returning
 restores both.
 
+Cross-app handoffs arrive through the shared `js/entity-chat.js` draft. A
+speaker-notes handoff from Slides keeps the notes as a separate, removable
+composer block bound to the deck and slide that produced them; notes from a
+different slide are never shown as the active one, and an empty retrieval
+creates no draft.
+
 ### Markdown Support
 
 Bot responses support full Markdown rendering:
