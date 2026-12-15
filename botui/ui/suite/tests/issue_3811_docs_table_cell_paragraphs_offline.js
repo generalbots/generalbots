@@ -162,6 +162,80 @@ check(
   "a w:br inside a cell paragraph becomes an explicit line break"
 );
 
+// ---------------------------------------------------------------------------
+// Edit path: a caret inside a résumé cell belongs to the whole table block.
+// The virtual editor rebuilds that one block on input and restores it on undo,
+// so an edit and its undo can never take a cell paragraph out of its table.
+const EDITOR = "botui/ui/suite/docs/modules/95_virtual_editor.js";
+const SELECTION = "botui/ui/suite/docs/modules/95b_virtual_selection.js";
+
+const tableBlock = model.blocks[1];
+const cellShapes = tableBlock.html.split("<td").slice(1).map(function (cell) {
+  return (cell.split("</td>")[0].match(/<p>/g) || []).length;
+});
+check(
+  cellShapes.join("/") === "3/2",
+  "the table block keeps the résumé shape: 3 paragraphs, then 2",
+  cellShapes.join("/")
+);
+
+const cellTextOffset = tableBlock.text.indexOf("HELIX DYNAMICS");
+const caretBlock = M.offsetToBlock(model, tableBlock.textStart + cellTextOffset);
+check(
+  caretBlock.index === 1 && caretBlock.offset === cellTextOffset,
+  "a caret inside a cell resolves to the whole table block",
+  JSON.stringify(caretBlock)
+);
+
+const editedTableHtml = tableBlock.html.replace(
+  "HELIX DYNAMICS 2021 - PRESENT",
+  "HELIX DYNAMICS 2021 - PRESENT (edited)"
+);
+const editedBlock = M.build(editedTableHtml);
+check(
+  editedTableHtml !== tableBlock.html &&
+    editedBlock.blocks.length === 1 &&
+    editedBlock.blocks[0].kind === "table" &&
+    (editedBlock.blocks[0].html.match(/<p>/g) || []).length === 5,
+  "an edit inside a cell rebuilds one table block with all five paragraphs",
+  editedBlock.blocks.length + " block(s)"
+);
+
+const editModel = M.build(
+  model.blocks[0].html + editedTableHtml + model.blocks[2].html
+);
+const editedArticleHtml = M.serialize(editModel);
+check(
+  editedArticleHtml ===
+    ARTICLE.replace(
+      "HELIX DYNAMICS 2021 - PRESENT",
+      "HELIX DYNAMICS 2021 - PRESENT (edited)"
+    ),
+  "the edit changes only the one paragraph inside the cell"
+);
+
+const undoModel = M.build(
+  editModel.blocks[0].html + tableBlock.html + editModel.blocks[2].html
+);
+check(
+  M.serialize(undoModel) === ARTICLE,
+  "undo restores the article, cell paragraphs included, byte for byte"
+);
+
+const editor = read(EDITOR);
+check(
+  /function applyBlockHtml[\s\S]*?M\.build\(html\)\.blocks\[0\]/.test(editor),
+  "an input edit rebuilds exactly the one block the caret is in"
+);
+check(
+  /blockFor[\s\S]*?closest\("\[data-vblock\]"\)/.test(read(SELECTION)),
+  "a caret is resolved to its mounted block, never to an inner cell"
+);
+check(
+  /function ensureMount[\s\S]*?ctrl\.mountWindow\(M\.windowFor/.test(read(SELECTION)),
+  "a saved caret in an unmounted cell remounts around that block"
+);
+
 console.log(
   "\nissue #3811 docs table-cell paragraphs: " + passed + " passed, " + failed + " failed"
 );
