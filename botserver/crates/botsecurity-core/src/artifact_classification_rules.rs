@@ -37,6 +37,7 @@ pub enum ArtifactKind {
     Export,
     TemporaryExport,
     Reshare,
+    Print,
 }
 
 impl ArtifactKind {
@@ -233,6 +234,16 @@ impl ArtifactDecision {
     #[must_use]
     pub const fn is_allowed(&self) -> bool {
         matches!(self, Self::Allow(_) | Self::Downgrade(_))
+    }
+
+    /// Attaches an operator-facing alternative to a denial. Allows and
+    /// downgrades are returned unchanged.
+    #[must_use]
+    pub fn with_alternative(mut self, alternative: impl Into<String>) -> Self {
+        if let Self::Deny(denial) = &mut self {
+            denial.alternative = Some(alternative.into());
+        }
+        self
     }
 
     #[must_use]

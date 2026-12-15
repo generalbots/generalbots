@@ -169,7 +169,10 @@ pub fn stamp_ooxml_classification(
         let mut entry = archive
             .by_index(index)
             .map_err(|_| ClassificationError::Invalid("the package has an unreadable entry"))?;
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|_| ClassificationError::Invalid("the package has an unreadable entry name"))?
+            .to_string();
         let (payload, replace) = match name.as_str() {
             CUSTOM_PART => (custom.clone().into_bytes(), true),
             CONTENT_TYPES => (content_types.clone().into_bytes(), true),
@@ -263,7 +266,7 @@ fn parse_core_field(xml: &str, field: &str) -> Option<String> {
     let content_end = xml[content_start..]
         .find(&close)
         .map(|index| content_start + index)?;
-    non_empty(decode_entities(xml[content_start..content_end].trim()))
+    non_empty(decode_entities(xml[content_start..content_end].trim().to_string()))
 }
 
 fn attribute(input: &str, name: &str) -> Option<String> {
@@ -276,7 +279,7 @@ fn attribute(input: &str, name: &str) -> Option<String> {
     }
     let value = &rest[1..];
     let end = value.find(quote)?;
-    non_empty(decode_entities(value[..end].trim()))
+    non_empty(decode_entities(value[..end].trim().to_string()))
 }
 
 fn strip_tags(input: &str) -> String {
