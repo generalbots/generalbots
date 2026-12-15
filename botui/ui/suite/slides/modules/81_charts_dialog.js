@@ -35,15 +35,23 @@
     return node;
   };
 
+  // HTMLLabelElement.control is a read-only getter: assigning it throws in
+  // strict mode and aborted every chart dialog built after the grid (#3872).
+  // Append the control, read the native association back, and expose it as a
+  // custom property.
+  U.associate = function (label, control) {
+    if (control.parentNode !== label) label.appendChild(control);
+    label.controlNode = label.control || control;
+    return label;
+  };
+
   U.field = function (key, fallback, value, placeholderKey, placeholderFallback) {
     var label = U.el("label", "gbch-field", key, fallback);
     var input = document.createElement("input");
     input.type = "text";
     input.value = value === undefined || value === null ? "" : String(value);
     if (placeholderKey) U.labelled(input, "data-i18n-placeholder", placeholderKey, placeholderFallback);
-    label.appendChild(input);
-    label.control = input;
-    return label;
+    return U.associate(label, input);
   };
 
   U.checkbox = function (key, fallback, checked) {
@@ -51,9 +59,7 @@
     var input = document.createElement("input");
     input.type = "checkbox";
     input.checked = !!checked;
-    label.appendChild(input);
-    label.control = input;
-    return label;
+    return U.associate(label, input);
   };
 
   U.select = function (key, fallback, entries, selected) {
@@ -66,9 +72,7 @@
       if (entry[0] === selected) option.selected = true;
       control.appendChild(option);
     });
-    label.appendChild(control);
-    label.control = control;
-    return label;
+    return U.associate(label, control);
   };
 
   U.localNote = function () {
@@ -138,6 +142,7 @@
     dialog.appendChild(footer);
 
     var closed = false;
+    var entry = null;
     var api = {
       root: dialog,
       body: body,
@@ -154,6 +159,10 @@
       },
       close: function () {
         if (closed) return;
+        if (entry) {
+          entry.close("dismiss");
+          return;
+        }
         closed = true;
         document.removeEventListener("keydown", onKeyDown, true);
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -164,6 +173,9 @@
     function onKeyDown(event) {
       if (closed) return;
       if (event.key === "Escape") {
+        /* #3884 — the dialog layer owns Escape so only the topmost dialog
+           closes and the shell never exits fullscreen behind it. */
+        if (entry) return;
         event.preventDefault();
         event.stopPropagation();
         api.close();
@@ -183,7 +195,19 @@
     }
 
     overlay.appendChild(dialog);
-    document.body.appendChild(overlay);
+    var layer = window.GBSlidesDialogLayer;
+    if (layer && typeof layer.open === "function") {
+      entry = layer.open({
+        overlay: overlay,
+        dialog: dialog,
+        onClose: function () {
+          closed = true;
+          document.removeEventListener("keydown", onKeyDown, true);
+        }
+      });
+    } else {
+      document.body.appendChild(overlay);
+    }
     document.addEventListener("keydown", onKeyDown, true);
     if (typeof options.onBuild === "function") options.onBuild(api);
     var initial = focusables(dialog);
