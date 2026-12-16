@@ -427,3 +427,13 @@
 @media (max-width: 760px) {
   .fraud-review { grid-template-columns: 1fr; }
 }
+
+/* #3690 — the review queue must stack in a 360px app window instead of
+   keeping the 320px queue beside the detail pane. */
+@media (max-width: 700px) {
+  .fraud-review { grid-template-columns: minmax(0, 1fr); }
+  .fraud-queue-wrap, .fraud-detail { min-width: 0; }
+}
+@media (max-width: 420px) {
+  [data-gb-app="fraud"] .stats-grid { grid-template-columns: minmax(0, 1fr); }
+}
