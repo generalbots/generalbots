@@ -4,6 +4,11 @@ use super::*;
 ///
 /// Framework configuration page: controls catalog editor, evidence attachment
 /// and coverage display. Driven by the `/api/compliance/frameworks/*` API.
+///
+/// #3654: this page renders outside the suite shell. It loads neither the
+/// `--id-*` identity tokens nor `js/gb-modal.js`, so GBModal's token-based
+/// styles would not resolve; the blocking native confirm/alert stays until
+/// #3655 replaces the page with a shared component.
 pub async fn handle_compliance_framework_page(
     State(_pool): State<Arc<DbPool>>,
     Path(framework_name): Path<String>,

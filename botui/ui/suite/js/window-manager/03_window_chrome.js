@@ -13,13 +13,13 @@
   }
 
   function appIcon(id) {
-    if (!(window.APPS_REGISTRY || APPS_REGISTRY).some(function (app) { return app.id === id; })) return "";
-    return '<span class="window-header-icon" aria-hidden="true">' + window.GBIcons.app(id) + "</span>";
-  }
-
-  function fullscreenIcons() {
-    return window.GBIcons.command("fullscreen", 16, "icon-enter") +
-      window.GBIcons.command("exit-fullscreen", 16, "icon-exit");
+    var registry = window.APPS_REGISTRY || APPS_REGISTRY;
+    if (!registry || typeof registry.find !== "function") return "";
+    var app = registry.find(function (entry) { return entry && entry.id === id; });
+    if (!app) return "";
+    return '<span class="window-header-icon" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' + (app.icon || "") + "</svg></span>";
   }
 
   var chromeWork = [], chromeWorkQueued = false;
@@ -212,10 +212,11 @@
   _sanityButton(id) {
     const label = window.gbT ? window.gbT("app-actions", "App actions") : "App actions";
     return `<button type="button" class="window-sanity-btn" data-app-id="${id}" ` +
-      `title="${escapeText(label)}" aria-label="${escapeText(label)}" data-i18n-title="app-actions" ` +
+      `title="${label}" aria-label="${label}" data-i18n-title="app-actions" ` +
       `data-i18n-aria-label="app-actions" aria-haspopup="menu" aria-expanded="false" ` +
       `onclick="window.GBAppActions && window.GBAppActions.open('${id}', this)">` +
-      window.GBIcons.command("app-actions") +
+      `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">` +
+      `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.88.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg>` +
       `</button>`;
   },
 
@@ -225,13 +226,14 @@
     return `<button type="button" class="window-chat-btn" data-app-id="${id}" ` +
       `title="${escapeText(label)}" aria-label="${escapeText(label)}" data-i18n-title="open-chat" data-i18n-aria-label="open-chat" ` +
       `onclick="(window.GBEntityChat && window.GBEntityChat.activate ? window.GBEntityChat.activate('${id}') : (window.WindowManager && window.WindowManager.openDeepLink && window.WindowManager.openDeepLink('chat', {})))">` +
-      window.GBIcons.command("open-chat") +
-      `<span class="window-chat-btn-label" data-i18n="app-chat-name">Chat</span></button>`;
+      `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">` +
+      `<path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.7 9.7 0 0 1-4.1-.9L3 21l1.6-4.1A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/>` +
+      `</svg><span class="window-chat-btn-label">Chat</span></button>`;
   },
 
   _glassHeader(id, title, opts) {
     const fullscreen = opts && opts.noMaximize !== true
-      ? `<button type="button" class="window-dot window-dot-fullscreen" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')">${fullscreenIcons()}</button>`
+      ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
       : "";
     const safeTitle = escapeText(title);
     return `<div class="window-header-glass">
@@ -240,9 +242,9 @@
       <div class="window-dot-controls">
         ${this._chatButton(id)}
         ${this._sanityButton(id)}
-        <button type="button" class="window-dot window-dot-minimize" title="Minimize" data-i18n-title="window-minimize" aria-label="Minimize" data-i18n-aria-label="window-minimize" onclick="window.WindowManager.toggleMinimize('${id}')">${window.GBIcons.command("minimize")}</button>
+        <div class="window-dot window-dot-minimize" role="button" tabindex="0" title="Minimize" data-i18n-title="window-minimize" aria-label="Minimize" data-i18n-aria-label="window-minimize" onclick="window.WindowManager.toggleMinimize('${id}')"></div>
         ${fullscreen}
-        <button type="button" class="window-dot window-dot-close" title="Close" data-i18n-title="window-close" aria-label="Close" data-i18n-aria-label="window-close" onclick="window.WindowManager.close('${id}')">${window.GBIcons.command("close")}</button>
+        <div class="window-dot window-dot-close" role="button" tabindex="0" title="Close" data-i18n-title="window-close" aria-label="Close" data-i18n-aria-label="window-close" onclick="window.WindowManager.close('${id}')"></div>
       </div>
     </div>`;
   },
@@ -254,9 +256,9 @@
   _legacyHeader(id, title, opts) {
     const safeTitle = escapeText(title);
     const fullscreen = opts && opts.noMaximize !== true
-      ? `<button type="button" class="window-dot btn-fullscreen" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')">${fullscreenIcons()}</button>`
+      ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
       : "";
-    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${this._chatButton(id)}${this._sanityButton(id)}<button type="button" class="window-dot btn-minimize" aria-label="Minimize" data-i18n-aria-label="window-minimize" onclick="window.WindowManager.toggleMinimize('${id}')">${window.GBIcons.command("minimize")}</button>${fullscreen}<button type="button" class="window-dot window-dot-close btn-close" aria-label="Close" data-i18n-aria-label="window-close" onclick="window.WindowManager.close('${id}')">${window.GBIcons.command("close")}</button></div></div>`;
+    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${this._chatButton(id)}${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
   },
 
   _legacyBody(id) {

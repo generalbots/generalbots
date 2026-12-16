@@ -1,6 +1,12 @@
 //! Create-course page.
 use axum::response::Html;
 
+/// `GET /suite/learn/create`
+///
+/// #3654: this page renders outside the suite shell. It loads neither the
+/// `--id-*` identity tokens nor `js/gb-modal.js`, so GBModal's token-based
+/// styles would not resolve; the blocking native alert stays until #3655
+/// replaces the page with a shared component.
 pub async fn handle_learn_create_page() -> Html<String> {
     let html = r#"<!DOCTYPE html>
 <html lang="en">

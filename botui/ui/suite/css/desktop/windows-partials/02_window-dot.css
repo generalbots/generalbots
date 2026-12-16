@@ -1,29 +1,50 @@
 
-/* Desktop title-bar buttons share the identity focus and hover surfaces. */
+/* #3369 — flat title-bar controls, assistant geometry: a muted glyph is
+   always visible inside a 32x26 hit target; hover paints the control surface
+   and close uses the danger tokens, never a separate red palette. */
+
+.window-dot::after {
+  content: "";
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  font-family: var(--id-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: currentColor;
+  opacity: .7;
+  transition: opacity var(--id-dur-fast) var(--win-open-timing);
+}
+
 .window-dot:hover {
   background: var(--id-fill);
   color: var(--id-ink);
 }
 
-.window-dot:focus-visible,
-.window-header-glass .window-sanity-btn:focus-visible {
-  outline: none;
-  box-shadow: inset var(--id-focus);
+.window-dot:hover::after,
+.window-dot:focus-visible::after {
+  opacity: 1;
 }
+
+.window-dot:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.window-dot-close::after   { content: "✕"; font-size: 12px; }
+.window-dot-minimize::after{ content: "–"; font-size: 14px; }
 
 .window-dot-close:hover {
   background: var(--id-danger-soft);
   color: var(--id-danger-text);
 }
 
-@media (pointer: coarse) {
-  .window-element,
-  .window-element-glass {
-    --win-titlebar-h: 46px;
-    --win-tool-titlebar-h: 46px;
-    --win-control-w: 44px;
-    --win-control-h: 44px;
-  }
+.window-header-glass:hover .window-dot::after {
+  opacity: 1;
 }
 
 /* ── Legacy window header (kept for non-glass fallback) ── */
@@ -213,6 +234,7 @@ body.window-maximized .window-maximized-target > .window-header {
 /* #2326 — honour the OS reduced-motion setting: the transitions in
    this file carry no information, so they simply stop. */
 @media (prefers-reduced-motion: reduce) {
+  .window-dot::after,
   .gb-window-loading,
   .gb-window-loading-spinner,
   .gb-window-content {
