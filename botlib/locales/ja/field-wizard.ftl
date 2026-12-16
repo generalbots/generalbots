@@ -27,6 +27,7 @@ field-wizard-context-send = GB に送る…
 field-wizard-context-source = 出典: { $app }
 field-wizard-empty = 変換する内容がありません
 field-wizard-filter = 操作を絞り込む
+field-wizard-ghost-hint = Tab で確定
 field-wizard-footer-blocked = ポリシーによりブロック
 field-wizard-footer-local = ローカル · { $model }
 field-wizard-footer-pii = 個人情報を非表示

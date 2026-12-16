@@ -20,7 +20,7 @@ var load = h.load;
 var ROOT = path.resolve(__dirname, "..", "..", "..", "..");
 var LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 var MODULES = ["js/gb-ai-field-tools.js", "js/gb-ai-transform-catalog.js", "js/gb-ai-transform.js",
-  "js/gb-ai-provenance.js", "js/gb-field-edit.js", "js/gb-field-wizard.js", "js/gb-field-adapters.js"];
+  "js/gb-ai-provenance.js", "js/gb-field-edit.js", "js/gb-field-ghost.js", "js/gb-field-wizard.js", "js/gb-field-adapters.js"];
 
 function readRepo(rel) { return fs.readFileSync(path.join(ROOT, rel), "utf8"); }
 
@@ -289,6 +289,18 @@ test("clipboard bridge offers after paste and bypasses on Shift", function () {
   assert(bar.children.length === 5, "keep/clean/markdown/table/explain");
 });
 
+test("ghost module is opt-in, prose-only and local", function () {
+  var s = boot();
+  s.context.AIFeatures = { predictNext: function () { return ["world"]; } };
+  var doc = s.context.document;
+  var field = el(doc, "textarea", {}, "Hello wo");
+  doc.body.appendChild(field);
+  assert(s.context.GBFieldGhost.show(field) === null, "off by default");
+  field.setAttribute("data-gb-ghost", "on");
+  var node = s.context.GBFieldGhost.show(field);
+  assert(node && node.textContent === "world", "local trigram ghost");
+});
+
 test("the wizard mounts one anchor and skips excluded fields", function () {
   var s = boot();
   var doc = s.context.document;
@@ -411,7 +423,7 @@ test("every keyboard/UI string exists in all 10 locale catalogs", function () {
     keys["field-wizard-brush-" + name] = true;
   });
   var names = Object.keys(keys).sort();
-  assert(names.length === 53, "53 shared keys, found " + names.length);
+  assert(names.length === 54, "54 shared keys, found " + names.length);
   LOCALES.forEach(function (locale) {
     var text = readRepo("botlib/locales/" + locale + "/field-wizard.ftl");
     var defined = {};
@@ -430,6 +442,8 @@ test("the chat composer keeps zero wizard affordances (source guard)", function 
   var css = readRepo("botui/ui/suite/css/gb-field-wizard.css");
   assert(css.indexOf("--id-paper") >= 0 && css.indexOf("--id-shadow-float") >= 0, "design tokens");
   assert(css.indexOf("z-index: 300") >= 0, "popup layer 300");
+  var desktop = readRepo("botui/ui/suite/desktop.html");
+  assert(desktop.indexOf("gb-ai-transform.js") >= 0 && desktop.indexOf("gb-field-wizard.js") >= 0, "shell loads the bus and wizard");
 });
 
 h.finish();

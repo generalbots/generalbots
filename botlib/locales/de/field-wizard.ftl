@@ -27,6 +27,7 @@ field-wizard-context-send = An GB senden…
 field-wizard-context-source = Quelle: { $app }
 field-wizard-empty = Nichts zu transformieren
 field-wizard-filter = Aktionen filtern
+field-wizard-ghost-hint = Tab zum Übernehmen
 field-wizard-footer-blocked = durch Richtlinie blockiert
 field-wizard-footer-local = lokal · { $model }
 field-wizard-footer-pii = Personenbezogene Daten verborgen
