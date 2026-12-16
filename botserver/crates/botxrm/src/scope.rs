@@ -7,6 +7,24 @@
 //! it to keep `crate::scope::` call sites working.
 
 pub use botsecurity_core::scope::{
-    branch_from_claim, branch_from_jwt, branch_from_jwt_pool, email_from_jwt,
-    email_from_session,
+    branch_from_claim, email_from_jwt, email_from_session,
 };
+
+/// Branch scope for XRM handlers with provider/customer ownership isolation:
+/// a provider-only staff identity never resolves a linked buyer's branch.
+pub fn branch_from_jwt(
+    headers: &axum::http::HeaderMap,
+    conn: &mut diesel::PgConnection,
+) -> Option<uuid::Uuid> {
+    let branch = botsecurity_core::scope::branch_from_jwt(headers, conn);
+    crate::commercial_isolation::restrict_branch_for_provider_staff(conn, headers, branch)
+}
+
+/// Pool variant of [`branch_from_jwt`] with the same isolation guard.
+pub fn branch_from_jwt_pool(
+    headers: &axum::http::HeaderMap,
+    pool: &diesel::r2d2::Pool<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
+) -> Option<uuid::Uuid> {
+    let mut conn = pool.get().ok()?;
+    branch_from_jwt(headers, &mut conn)
+}

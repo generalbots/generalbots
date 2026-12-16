@@ -1,4 +1,6 @@
-use super::scoping::customer_adoptable_by_branch;
+use super::scoping::{
+    customer_adoptable_by_branch, customer_adoptable_in_processor_scope, CustomerScopeOwner,
+};
 use super::*;
 
 /// Extracts the `email` claim from the Bearer JWT, if present.
@@ -102,7 +104,39 @@ pub async fn resolve_stripe_customer(
                 .optional()
                 .map_err(|e| format!("Query customer owner: {e}"))?
         };
-        if customer_adoptable_by_branch(existing_owner, branch_id) {
+        let (existing_owners, caller_owner) = {
+            let mut conn = service.pool().get().map_err(|e| format!("DB pool: {e}"))?;
+            use crate::schema_ext::billing_customers::dsl::{
+                billing_customers, branch_id as bc_branch, stripe_customer_id as bc_stripe,
+            };
+            let branches: Vec<Uuid> = billing_customers
+                .filter(bc_stripe.eq(customer.id.as_str()))
+                .select(bc_branch)
+                .load(&mut conn)
+                .map_err(|e| format!("Query customer owners: {e}"))?;
+            let identity = crate::webhook::processor_mapping::current_processor_identity();
+            let owners = branches
+                .into_iter()
+                .map(|owner_branch| CustomerScopeOwner {
+                    branch_id: owner_branch,
+                    processor: identity.processor.clone(),
+                    environment: identity.environment.clone(),
+                    settlement_account: identity.settlement_account.clone(),
+                    external_customer_id: customer.id.clone(),
+                })
+                .collect::<Vec<_>>();
+            let caller = CustomerScopeOwner {
+                branch_id,
+                processor: identity.processor,
+                environment: identity.environment,
+                settlement_account: identity.settlement_account,
+                external_customer_id: customer.id.clone(),
+            };
+            (owners, caller)
+        };
+        if customer_adoptable_by_branch(existing_owner, branch_id)
+            && customer_adoptable_in_processor_scope(&existing_owners, &caller_owner)
+        {
             persist_customer_mapping(service, branch_id, &customer.id, email)?;
             return Ok(customer.id);
         }

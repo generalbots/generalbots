@@ -64,6 +64,16 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // Cloud dashboard: list the caller's workspace bots (scoped by the
         // JWT claims inside the handler; any authenticated tenant user).
         RoutePermission::new("/api/cloud/bots", "GET", ""),
+        // #4232 — Create bot in the current workspace; the handler resolves
+        // seller/customer/branch/capability from the verified JWT and checks
+        // ownership on every request.
+        RoutePermission::new("/api/cloud/bots", "POST", ""),
+        RoutePermission::new("/api/cloud/bots/create-context", "GET", ""),
+        RoutePermission::new("/api/cloud/bots/creations", "GET", ""),
+        RoutePermission::new("/api/cloud/bots/creations/**", "GET", ""),
+        RoutePermission::new("/cloud/partials/bots/new", "GET", ""),
+        RoutePermission::new("/cloud/partials/bots/create", "POST", ""),
+        RoutePermission::new("/cloud/partials/bots/status/**", "GET", ""),
         RoutePermission::new("/api/cloud/organizations", "GET", ""),
         RoutePermission::new("/api/cloud/services", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),

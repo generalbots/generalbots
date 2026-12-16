@@ -79,6 +79,56 @@ pub(crate) fn binding_failure(binding: &CheckoutBinding<'_>) -> Option<&'static 
     None
 }
 
+/// Returns `None` when the verified session belongs to the configured
+/// processor/environment/settlement account, or a static reason otherwise.
+/// Optional session metadata is checked only when present, so existing
+/// sessions stay valid while #4233's seller context is enforced as it lands.
+pub(crate) fn processor_scope_failure(
+    configured_environment: &str,
+    configured_settlement_account: &str,
+    session_environment: Option<&str>,
+    session_settlement_account: Option<&str>,
+) -> Option<&'static str> {
+    if configured_environment.trim().is_empty() || configured_settlement_account.trim().is_empty() {
+        return Some("billing settlement profile is not configured");
+    }
+    if let Some(environment) = session_environment {
+        if !environment.trim().is_empty() && !environment.eq_ignore_ascii_case(configured_environment) {
+            return Some("session belongs to another processor environment");
+        }
+    }
+    if let Some(account) = session_settlement_account {
+        if !account.trim().is_empty() && account != configured_settlement_account {
+            return Some("session belongs to another settlement account");
+        }
+    }
+    None
+}
+
+/// Verifies that the invoice being settled and the local subscription named
+/// by the session are the same seller-account relationship. A nil seller id or
+/// mismatched branch/org is refused; buyer email is never an identity.
+pub(crate) fn invoice_subscription_scope_failure(
+    invoice_org_id: Uuid,
+    invoice_branch_id: Uuid,
+    subscription_org_id: Uuid,
+    subscription_branch_id: Uuid,
+) -> Option<&'static str> {
+    if invoice_org_id.is_nil() || invoice_branch_id.is_nil() {
+        return Some("invoice has no seller scope");
+    }
+    if subscription_org_id.is_nil() || subscription_branch_id.is_nil() {
+        return Some("subscription has no seller scope");
+    }
+    if invoice_org_id != subscription_org_id {
+        return Some("invoice org does not match the subscription's org");
+    }
+    if invoice_branch_id != subscription_branch_id {
+        return Some("invoice belongs to another seller branch than the subscription");
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +285,51 @@ mod tests {
         assert_eq!(
             binding_failure(&binding),
             Some("session id returned by Stripe differs from the requested id")
+        );
+    }
+
+    #[test]
+    fn processor_environment_and_settlement_account_are_part_of_the_binding() {
+        assert_eq!(processor_scope_failure("live", "seller-a", None, None), None);
+        assert_eq!(
+            processor_scope_failure("live", "seller-a", Some("live"), Some("seller-a")),
+            None
+        );
+        assert_eq!(
+            processor_scope_failure("live", "seller-a", Some("test"), Some("seller-a")),
+            Some("session belongs to another processor environment")
+        );
+        // Same buyer email / same Stripe price under a different settlement
+        // account must not settle this seller's invoice.
+        assert_eq!(
+            processor_scope_failure("live", "seller-a", Some("live"), Some("seller-b")),
+            Some("session belongs to another settlement account")
+        );
+        assert_eq!(
+            processor_scope_failure("", "seller-a", None, None),
+            Some("billing settlement profile is not configured")
+        );
+    }
+
+    #[test]
+    fn invoice_and_subscription_must_share_seller_scope() {
+        let org = branch(10);
+        let seller = branch(1);
+        assert_eq!(
+            invoice_subscription_scope_failure(org, seller, org, seller),
+            None
+        );
+        assert_eq!(
+            invoice_subscription_scope_failure(org, seller, branch(11), seller),
+            Some("invoice org does not match the subscription's org")
+        );
+        assert_eq!(
+            invoice_subscription_scope_failure(org, seller, org, branch(2)),
+            Some("invoice belongs to another seller branch than the subscription")
+        );
+        assert_eq!(
+            invoice_subscription_scope_failure(Uuid::nil(), seller, org, seller),
+            Some("invoice has no seller scope")
         );
     }
 }

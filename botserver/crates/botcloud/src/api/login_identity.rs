@@ -10,7 +10,7 @@ use super::*;
 
 #[path = "login_workspace.rs"]
 mod login_workspace;
-pub(crate) use login_workspace::workspace_url_for_branch;
+pub(crate) use login_workspace::{landing_url_for_signup, workspace_url_for_branch};
 
 /// Accepts a strict ASCII e-mail address and returns the normalized form.
 ///

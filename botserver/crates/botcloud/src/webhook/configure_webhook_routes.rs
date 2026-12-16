@@ -1,4 +1,8 @@
 use super::*;
+use super::processor_mapping::{
+    append_marker, current_processor_identity, encode_invoice_marker, encode_subscription_marker,
+    InvoiceMarker, SubscriptionMarker,
+};
 
 pub fn configure_webhook_routes() -> Router<Arc<SaasService>> {
     Router::new()
@@ -113,7 +117,13 @@ pub(super) async fn handle_stripe_webhook(
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
         }
         WebhookEventType::Unknown(event_type) => {
-            tracing::info!("Ignoring unhandled Stripe event: {event_type}");
+            if event_type == "charge.refunded" || event_type == "refund.created" {
+                process_refund_event(&service, &event.data.object)
+                    .await
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            } else {
+                tracing::info!("Ignoring unhandled Stripe event: {event_type}");
+            }
         }
     }
 
@@ -143,8 +153,10 @@ pub(super) async fn process_checkout_completed(
 
     let now = chrono::Utc::now();
 
-    // 1. Update invoice to "paid"
-    {
+    // 1. Claim the unpaid -> paid transition. The browser return
+    // (`checkout_success`) and this webhook race on the same invoice; only the
+    // winner runs the financial integrations and notifications exactly once.
+    let transitioned = {
         let mut conn = service
             .pool()
             .get()
@@ -152,15 +164,22 @@ pub(super) async fn process_checkout_completed(
 
         diesel::update(
             botbilling::schema::billing_invoices::table
-                .filter(botbilling::schema::billing_invoices::id.eq(invoice_id)),
+                .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
+                .filter(botbilling::schema::billing_invoices::status.ne("paid")),
         )
         .set((
             botbilling::schema::billing_invoices::status.eq("paid"),
+            botbilling::schema::billing_invoices::amount_paid.eq(botbilling::schema::billing_invoices::total),
+            botbilling::schema::billing_invoices::amount_due.eq(botbilling::api_models::bd(0.0)),
             botbilling::schema::billing_invoices::paid_at.eq(Some(now)),
             botbilling::schema::billing_invoices::updated_at.eq(now),
         ))
         .execute(&mut conn)
-        .map_err(|e| format!("update invoice: {e}"))?;
+        .map_err(|e| format!("update invoice: {e}"))?
+    };
+    if transitioned == 0 {
+        tracing::info!("checkout.session.completed already settled invoice {invoice_id}; skipping");
+        return Ok(());
     }
 
     // Find invoice to get customer data
@@ -194,9 +213,11 @@ pub(super) async fn process_checkout_completed(
         tracing::warn!("GL entry failed: {e}");
     }
 
-    // 4. Subscription: create or update billing_recurring
+    // 4. Subscription: create or update billing_recurring and record the
+    // verified processor markers on the invoice. Renewal/lifecycle events use
+    // this exact mapping instead of looking rows up by buyer email.
     let email_ref = invoice.customer_email.clone().unwrap_or_else(String::new);
-    if let Err(e) = integration::create_billing_subscription(integration::NewSubscription {
+    match integration::create_billing_subscription(integration::NewSubscription {
         pool: service.pool(),
         branch_id: invoice.branch_id,
         customer_name: invoice.customer_name.as_str(),
@@ -207,7 +228,47 @@ pub(super) async fn process_checkout_completed(
         invoice_id,
         period: "monthly",
     }) {
-        tracing::warn!("Subscription creation failed: {e}");
+        Ok(subscription_id) => {
+            let identity = current_processor_identity();
+            let mut marker_notes = invoice.notes.clone().unwrap_or_default();
+            if let Some(external_subscription_id) = session
+                .subscription
+                .as_deref()
+                .filter(|value| !value.trim().is_empty())
+            {
+                let marker = SubscriptionMarker {
+                    processor: identity.clone(),
+                    local_subscription_id: subscription_id,
+                    external_subscription_id: external_subscription_id.to_string(),
+                };
+                match encode_subscription_marker(&marker) {
+                    Ok(encoded) => {
+                        marker_notes = append_marker(Some(&marker_notes), &encoded);
+                    }
+                    Err(e) => tracing::warn!("subscription marker skipped: {e}"),
+                }
+            }
+            let invoice_marker = InvoiceMarker {
+                processor: identity,
+                local_subscription_id: subscription_id,
+                external_invoice_id: session.id.clone(),
+                external_payment_id: None,
+            };
+            match encode_invoice_marker(&invoice_marker) {
+                Ok(encoded) => marker_notes = append_marker(Some(&marker_notes), &encoded),
+                Err(e) => tracing::warn!("invoice marker skipped: {e}"),
+            }
+            if let Ok(mut conn) = service.pool().get() {
+                let _ = diesel::update(
+                    botbilling::schema::billing_invoices::table
+                        .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
+                        .filter(botbilling::schema::billing_invoices::branch_id.eq(invoice.branch_id)),
+                )
+                .set(botbilling::schema::billing_invoices::notes.eq(Some(marker_notes)))
+                .execute(&mut conn);
+            }
+        }
+        Err(e) => tracing::warn!("Subscription creation failed: {e}"),
     }
 
     // --- Notifications ---

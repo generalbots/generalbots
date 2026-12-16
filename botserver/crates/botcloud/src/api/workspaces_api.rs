@@ -20,6 +20,61 @@ pub struct UpdateWorkspaceBody {
 pub struct AssignResourceBody {
     pub store_item_id: String,
     pub name: Option<String>,
+    #[serde(default)]
+    pub purchase_mode: Option<String>,
+    #[serde(default)]
+    pub deployment_mode: Option<String>,
+}
+
+/// Guards the legacy resource assignment endpoint against crossing the
+/// explicit Private Cloud paths (#4236): a VPS SKU alone is not a Private Cloud
+/// deployment, a quote request creates no server order, and customer-managed
+/// installations never buy infrastructure through the provider.
+pub(crate) fn validate_resource_assignment(
+    store_item_id: &str,
+    purchase_mode: Option<&str>,
+    deployment_mode: Option<&str>,
+) -> Result<(), (StatusCode, String)> {
+    let sku = store_item_id.trim();
+    if sku.eq_ignore_ascii_case(botbilling::private_cloud::PRIVATE_CLOUD_PLAN_ID) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "A VPS SKU alone is not a Private Cloud deployment; use the Private Cloud quote request or configured order endpoint".to_string(),
+        ));
+    }
+    if let Some(mode) = purchase_mode.and_then(botbilling::private_cloud::PurchaseMode::parse) {
+        match mode {
+            botbilling::private_cloud::PurchaseMode::RequestQuote => {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    "Quote requests do not create a server order or charge".to_string(),
+                ));
+            }
+            botbilling::private_cloud::PurchaseMode::FixedOrder => {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    "Configured Private Cloud orders must use the deployments endpoint with provider validation and the payment/approval gate".to_string(),
+                ));
+            }
+        }
+    }
+    if let Some(mode) = deployment_mode.and_then(botbilling::private_cloud::DeploymentMode::parse) {
+        match mode {
+            botbilling::private_cloud::DeploymentMode::CustomerManaged => {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    "Customer-managed installations validate readiness without provisioning infrastructure through the provider".to_string(),
+                ));
+            }
+            botbilling::private_cloud::DeploymentMode::ProviderManaged => {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    "Provider-managed deployments must use the Private Cloud deployments endpoint after provider validation and the payment/approval gate".to_string(),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `GET /api/cloud/organizations/{org_id}/workspaces`
@@ -221,6 +276,11 @@ pub(crate) async fn assign_resource(
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
     authorize_org_scope(&headers, &mut conn, org_id_param)?;
+    validate_resource_assignment(
+        &body.store_item_id,
+        body.purchase_mode.as_deref(),
+        body.deployment_mode.as_deref(),
+    )?;
 
     let restype = if body.store_item_id.starts_with("vps-") || body.store_item_id.starts_with("gpu-") {
         "compute"
@@ -273,4 +333,36 @@ pub(crate) async fn assign_resource(
         "resource_type": restype,
         "status": "provisioning",
     })))
+}
+
+#[cfg(test)]
+mod assignment_guard_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_compute_assignment_still_works() {
+        assert!(validate_resource_assignment("vps-small", None, None).is_ok());
+        assert!(validate_resource_assignment("vps-small", Some("fixed_order"), Some("provider_managed")).is_err());
+    }
+
+    #[test]
+    fn configured_orders_require_the_private_cloud_endpoint() {
+        assert!(validate_resource_assignment("vps-small", Some("fixed_order"), None).is_err());
+        assert!(validate_resource_assignment("vps-small", None, Some("provider_managed")).is_err());
+    }
+
+    #[test]
+    fn private_cloud_plan_sku_does_not_imply_a_deployment() {
+        assert!(validate_resource_assignment("private-cloud", None, None).is_err());
+    }
+
+    #[test]
+    fn quote_mode_never_creates_a_server_order() {
+        assert!(validate_resource_assignment("vps-small", Some("request_quote"), None).is_err());
+    }
+
+    #[test]
+    fn customer_managed_never_provisions_infrastructure_here() {
+        assert!(validate_resource_assignment("vps-small", Some("fixed_order"), Some("customer_managed")).is_err());
+    }
 }

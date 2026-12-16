@@ -177,7 +177,14 @@ impl BillingService {
 
     pub async fn get_plan(&self, plan_id: &str) -> Option<PlanConfig> {
         let config = self.config.read().await;
-        config.plans.get(plan_id).cloned()
+        config
+            .plans
+            .get(plan_id)
+            .or_else(|| {
+                crate::plans::canonical_plan_id(plan_id)
+                    .and_then(|canonical| config.plans.get(canonical))
+            })
+            .cloned()
     }
 
     pub async fn get_all_plans(&self) -> HashMap<String, PlanConfig> {

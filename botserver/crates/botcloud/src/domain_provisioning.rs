@@ -344,6 +344,24 @@ pub fn wire_routing(
     Ok(())
 }
 
+pub use crate::domain_provisioning_policy::{
+    validate_domain_policy, DomainProvisioningPolicy, DomainProvisioningRefusal,
+};
+
+/// Registers a domain only after the deployment policy authorizes it.
+pub async fn provision_domain_with_policy(
+    pool: &crate::DbPool,
+    store_item_id: &str,
+    resource_id: Uuid,
+    workspace_id: Uuid,
+    org_id: Uuid,
+    policy: &DomainProvisioningPolicy,
+    requested_seller: &str,
+) -> Result<(), String> {
+    validate_domain_policy(policy, requested_seller).map_err(|e| e.to_string())?;
+    provision_domain(pool, store_item_id, resource_id, workspace_id, org_id).await
+}
+
 /// The full purchase path: register, delegate, write records, wire routing.
 pub async fn provision_domain(
     pool: &crate::DbPool,

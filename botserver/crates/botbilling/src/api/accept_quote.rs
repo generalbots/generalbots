@@ -13,7 +13,40 @@ pub async fn accept_quote(
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
+    let quote: BillingQuote = billing_quotes::table
+        .filter(billing_quotes::id.eq(id))
+        .filter(billing_quotes::branch_id.eq(branch_id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Quote not found".to_string()))?;
+
     let now = Utc::now();
+    let status = match crate::quote_order::evaluate_acceptance(
+        &quote.status,
+        quote.valid_until,
+        now.date_naive(),
+    ) {
+        Ok(status) => status,
+        Err(crate::quote_order::QuoteTransitionError::Expired { valid_until }) => {
+            // Expired quotes are never auto-accepted; record the expiry and ask
+            // for a revised quote that must be explicitly accepted.
+            diesel::update(
+                billing_quotes::table
+                    .filter(billing_quotes::id.eq(id))
+                    .filter(billing_quotes::branch_id.eq(branch_id)),
+            )
+            .set((
+                billing_quotes::status.eq("expired"),
+                billing_quotes::updated_at.eq(now),
+            ))
+            .execute(&mut conn)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+            return Err((
+                StatusCode::CONFLICT,
+                format!("Quote expired on {valid_until}; request a revised quote and accept it explicitly"),
+            ));
+        }
+        Err(err) => return Err((StatusCode::CONFLICT, err.to_string())),
+    };
 
     diesel::update(
         billing_quotes::table
@@ -21,7 +54,7 @@ pub async fn accept_quote(
             .filter(billing_quotes::branch_id.eq(branch_id)),
     )
     .set((
-        billing_quotes::status.eq("accepted"),
+        billing_quotes::status.eq(status.as_str()),
         billing_quotes::accepted_at.eq(Some(now)),
         billing_quotes::updated_at.eq(now),
     ))
@@ -49,7 +82,15 @@ pub async fn reject_quote(
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
+    let quote: BillingQuote = billing_quotes::table
+        .filter(billing_quotes::id.eq(id))
+        .filter(billing_quotes::branch_id.eq(branch_id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Quote not found".to_string()))?;
+
     let now = Utc::now();
+    let status = crate::quote_order::evaluate_rejection(&quote.status)
+        .map_err(|err| (StatusCode::CONFLICT, err.to_string()))?;
 
     diesel::update(
         billing_quotes::table
@@ -57,7 +98,7 @@ pub async fn reject_quote(
             .filter(billing_quotes::branch_id.eq(branch_id)),
     )
     .set((
-        billing_quotes::status.eq("rejected"),
+        billing_quotes::status.eq(status.as_str()),
         billing_quotes::rejected_at.eq(Some(now)),
         billing_quotes::updated_at.eq(now),
     ))

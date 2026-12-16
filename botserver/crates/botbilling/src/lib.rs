@@ -6,6 +6,10 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 pub mod alerts;
+pub mod commercial;
+mod commercial_policy;
+mod commercial_resolver;
+mod commercial_types;
 pub mod scope;
 pub mod api;
 pub mod api_models;
@@ -17,11 +21,16 @@ pub mod lifecycle;
 pub mod meters;
 pub mod middleware;
 pub mod plans;
+mod private_cloud_defaults;
+mod private_cloud_order;
+pub mod private_cloud;
 pub mod quotas;
+pub mod quote_order;
 pub mod schema;
 pub mod server_capacity;
 pub mod stripe_integration;
 pub mod testing;
+pub mod commerce;
 
 mod billing_alert_notification;
 mod default_product_config;

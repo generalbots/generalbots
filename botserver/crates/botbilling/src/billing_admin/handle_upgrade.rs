@@ -5,16 +5,25 @@ pub async fn handle_upgrade(State(state): State<Arc<BillingApiState>>, axum::ext
         return (StatusCode::INTERNAL_SERVER_ERROR, Html("Database unavailable".to_string()));
     };
     let branch = branch_id(&state);
-    let plan = form.offer.unwrap_or_else(|| "shared".to_string());
+    let requested_plan = form.offer.unwrap_or_else(|| "shared".to_string());
+    let plan = crate::plans::canonical_plan_id(&requested_plan)
+        .unwrap_or("shared")
+        .to_string();
+    let (org_id, bot_id) = crate::scope_for_branch(&mut conn, branch);
 
     if let Err(e) = diesel::sql_query(
-        "INSERT INTO billing_recurring (id, branch_id, plan_name, status, currency, frequency, interval_count, start_date, created_at, updated_at, customer_name)
-         VALUES ($1, $2, $3, 'trialing', 'USD', 'monthly', 1, CURRENT_DATE, NOW(), NOW(), 'Organization')
-         ON CONFLICT (id) DO NOTHING",
+        "INSERT INTO billing_recurring
+         (id, org_id, bot_id, branch_id, customer_name, status, frequency, interval_count,
+          amount, currency, description, next_invoice_date, start_date, invoices_generated,
+          created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'Organization', 'trialing', 'monthly', 1, 0, 'USD',
+                 $5, CURRENT_DATE + 30, CURRENT_DATE, 0, NOW(), NOW())",
     )
     .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .bind::<diesel::sql_types::Uuid, _>(bot_id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&plan)
+    .bind::<diesel::sql_types::Text, _>(format!("{plan} - 14 Day Trial"))
     .execute(&mut conn)
     {
         tracing::warn!("Failed to insert upgraded billing subscription: {e}");
@@ -50,7 +59,7 @@ pub async fn handle_cancel(State(state): State<Arc<BillingApiState>>) -> impl In
     let branch = branch_id(&state);
 
     if let Err(e) = diesel::sql_query(
-        "UPDATE billing_recurring SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW() WHERE branch_id = $1",
+        "UPDATE billing_recurring SET status = 'cancelled', end_date = next_invoice_date, updated_at = NOW() WHERE branch_id = $1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)

@@ -219,6 +219,8 @@ pub(crate) async fn delete_organization(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
     authorize_org_scope(&headers, &mut conn, org_id)?;
 
+    super::saas_provider_db::ensure_organization_not_referenced(&mut conn, org_id)?;
+
     // Remove workspace resources and workspaces for this org
     let branch_id: Option<Uuid> = diesel::sql_query("SELECT id FROM branches WHERE org_id = $1 LIMIT 1")
         .bind::<diesel::sql_types::Uuid, _>(org_id)

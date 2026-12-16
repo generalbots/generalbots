@@ -377,5 +377,7 @@ mod with_thresholds;
 mod alert_message;
 mod quota_manager;
 mod check_and_increment;
+mod bot_slots;
 
 pub use check_and_increment::*;
+pub use bot_slots::*;

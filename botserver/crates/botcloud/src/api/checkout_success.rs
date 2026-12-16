@@ -131,6 +131,42 @@ pub(crate) async fn checkout_success(
         return Err(forbidden());
     }
 
+    // Seller settlement scope (#4234): the verified session may only settle
+    // through the configured processor environment/settlement account. The
+    // metadata is optional for legacy sessions, but when present it must agree.
+    let configured_environment = std::env::var("GB_BILLING_ENVIRONMENT")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "production".to_string());
+    let configured_settlement = std::env::var("GB_STRIPE_SETTLEMENT_ACCOUNT")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "default".to_string());
+    let session_environment = session
+        .metadata
+        .as_ref()
+        .and_then(|m| m.get("environment"))
+        .map(String::as_str);
+    let session_settlement = session
+        .metadata
+        .as_ref()
+        .and_then(|m| m.get("settlement_account"))
+        .map(String::as_str);
+    if let Some(reason) = super::checkout_binding::processor_scope_failure(
+        &configured_environment,
+        &configured_settlement,
+        session_environment,
+        session_settlement,
+    ) {
+        tracing::warn!(
+            invoice_id = %invoice_id,
+            session_id = %session_id,
+            reason,
+            "checkout_success rejected settlement scope"
+        );
+        return Err(forbidden());
+    }
+
     // A non-complete session is not a payment: audit and leave the invoice
     // untouched (the old code wrote paid_at on a "pending" invoice).
     if session.status != "complete" {
@@ -203,7 +239,7 @@ pub(crate) async fn checkout_success(
         tracing::warn!("GL entry creation failed: {e}");
     }
 
-    if let Err(e) = integration::create_billing_subscription(integration::NewSubscription {
+    match integration::create_billing_subscription(integration::NewSubscription {
         pool: service.pool(),
         branch_id: invoice.branch_id,
         customer_name: invoice.customer_name.as_str(),
@@ -214,7 +250,49 @@ pub(crate) async fn checkout_success(
         invoice_id,
         period: "monthly",
     }) {
-        tracing::warn!("Subscription creation failed: {e}");
+        Err(e) => tracing::warn!("Subscription creation failed: {e}"),
+        Ok(subscription_id) => {
+            // Persist the verified processor markers so renewals, failures and
+            // lifecycle events resolve this subscription by its external id.
+            use crate::webhook::processor_mapping::{
+                append_marker, current_processor_identity, encode_invoice_marker,
+                encode_subscription_marker, InvoiceMarker, SubscriptionMarker,
+            };
+            let mut marker_notes = invoice.notes.clone().unwrap_or_default();
+            let identity = current_processor_identity();
+            if let Some(external_subscription_id) = session
+                .subscription
+                .as_deref()
+                .filter(|value| !value.trim().is_empty())
+            {
+                let marker = SubscriptionMarker {
+                    processor: identity.clone(),
+                    local_subscription_id: subscription_id,
+                    external_subscription_id: external_subscription_id.to_string(),
+                };
+                if let Ok(encoded) = encode_subscription_marker(&marker) {
+                    marker_notes = append_marker(Some(&marker_notes), &encoded);
+                }
+            }
+            let invoice_marker = InvoiceMarker {
+                processor: identity,
+                local_subscription_id: subscription_id,
+                external_invoice_id: session.id.clone(),
+                external_payment_id: None,
+            };
+            if let Ok(encoded) = encode_invoice_marker(&invoice_marker) {
+                marker_notes = append_marker(Some(&marker_notes), &encoded);
+            }
+            if let Ok(mut conn) = service.pool().get() {
+                let _ = diesel::update(
+                    botbilling::schema::billing_invoices::table
+                        .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
+                        .filter(botbilling::schema::billing_invoices::branch_id.eq(invoice.branch_id)),
+                )
+                .set(botbilling::schema::billing_invoices::notes.eq(Some(marker_notes)))
+                .execute(&mut conn);
+            }
+        }
     }
 
     let mut vars = notifier::EmailVars::new(

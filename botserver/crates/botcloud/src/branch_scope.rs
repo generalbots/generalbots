@@ -33,6 +33,13 @@ fn bearer_from_headers(headers: &axum::http::HeaderMap) -> Option<String> {
         .map(|s| s.to_string())
 }
 
+/// Verified JWT subject for the request, if the signature and expiry hold.
+pub fn subject_from_headers(headers: &axum::http::HeaderMap) -> Option<Uuid> {
+    let bearer = bearer_from_headers(headers)?;
+    let verified = verify_saas_jwt(&bearer).ok()?;
+    Uuid::parse_str(&verified.sub).ok()
+}
+
 #[derive(QueryableByName)]
 struct BranchRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]

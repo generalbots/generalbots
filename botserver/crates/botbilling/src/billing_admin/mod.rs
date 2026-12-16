@@ -26,6 +26,18 @@ pub struct OfferForm {
 pub struct SubscriptionRequest {
     pub plan_id: Option<String>,
     pub reason: Option<String>,
+    #[serde(default)]
+    pub subscription_id: Option<Uuid>,
+    #[serde(default)]
+    pub expected_revision: Option<String>,
+    #[serde(default)]
+    pub quote_id: Option<Uuid>,
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+    #[serde(default)]
+    pub term: Option<String>,
+    #[serde(default)]
+    pub currency: Option<String>,
 }
 
 mod bd_to_f64;

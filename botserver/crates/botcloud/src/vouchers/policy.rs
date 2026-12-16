@@ -52,6 +52,35 @@ pub(crate) fn redemption_rejection(
     None
 }
 
+/// #4235 — Standard is the public label of the existing `shared` technical
+/// tier. Vouchers, legacy URLs and APIs may carry either spelling; persisted
+/// technical keys stay `shared` so quotas, trial history and renewal rows are
+/// continuous.
+pub(crate) fn canonical_voucher_plan(plan: &str) -> String {
+    let lowered = plan.trim().to_ascii_lowercase();
+    match lowered.as_str() {
+        "" => "shared".to_string(),
+        "standard" | "shared" => "shared".to_string(),
+        "free" => "free".to_string(),
+        "private-cloud" | "private_cloud" | "privatecloud" => "private-cloud".to_string(),
+        other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standard_and_shared_resolve_to_one_technical_tier() {
+        assert_eq!(canonical_voucher_plan("Standard"), "shared");
+        assert_eq!(canonical_voucher_plan(" shared "), "shared");
+        assert_eq!(canonical_voucher_plan(""), "shared");
+        assert_eq!(canonical_voucher_plan("free"), "free");
+        assert_eq!(canonical_voucher_plan("private_cloud"), "private-cloud");
+    }
+}
+
 // #2868 — pure helpers so the NOT NULL / cross-tenant guards are testable.
 /// #2868 — the (org_id, branch_id) pair shared by every row a redemption
 /// writes. A nil org or branch is never a valid tenant scope.

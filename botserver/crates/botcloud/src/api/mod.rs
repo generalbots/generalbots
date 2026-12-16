@@ -49,6 +49,7 @@ async fn cloud_jwt_middleware(
             || path.starts_with("/api/cloud/plans")
             || path.starts_with("/api/cloud/offers")
             || path.starts_with("/api/cloud/llm-providers")
+            || path.starts_with("/api/cloud/ai/offers")
             || path.starts_with("/api/products/")
             || path.starts_with("/api/catalog/"))
         {
@@ -124,11 +125,13 @@ async fn cloud_jwt_middleware(
 mod api_tests;
 mod api_types;
 mod billing_api;
+mod bot_create_api;
 mod branches;
 mod byok;
 mod catalog;
 mod checkout;
-mod checkout_binding;
+mod checkout_order_binding;
+pub(crate) mod checkout_binding;
 mod checkout_success;
 mod helpers;
 #[cfg(test)]
@@ -142,8 +145,19 @@ mod login_helpers;
 mod login_identity;
 mod oidc_callback;
 mod orgs;
+mod private_cloud_deployment_api;
+mod quote_api;
+mod quote_checkout;
+mod quote_request_api;
 mod resources;
+mod saas_provider_admin_actions;
+mod saas_provider_db;
+mod saas_provider_offer_policy;
+mod saas_provider_offers;
+mod saas_provider_updates;
+mod saas_providers;
 mod signup;
+mod signup_resume;
 mod workspaces_api;
 
 pub use api_types::*;
@@ -152,6 +166,7 @@ pub use branches::*;
 pub use jwt_api::*;
 pub use workspaces_api::*;
 pub(crate) use byok::*;
+pub(crate) use bot_create_api::*;
 pub(crate) use catalog::*;
 pub(crate) use checkout::*;
 pub(crate) use checkout_success::*;
@@ -161,7 +176,12 @@ pub(crate) use login::*;
 pub(crate) use login_helpers::*;
 pub(crate) use login_identity::*;
 pub(crate) use orgs::*;
+pub(crate) use quote_api::*;
 pub(crate) use resources::*;
+pub(crate) use saas_provider_admin_actions::*;
+pub(crate) use saas_provider_offers::*;
+pub(crate) use saas_provider_updates::*;
+pub(crate) use saas_providers::*;
 pub(crate) use signup::*;
 pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>> {
     let jwt_secret = config.jwt_secret.clone();
@@ -172,6 +192,9 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         // Checkout / Plans
         .route("/api/cloud/checkout", post(handle_checkout))
         .route("/api/cloud/checkout/success", get(checkout_success))
+        .route("/api/cloud/quotes", post(create_quote))
+        .route("/api/cloud/quotes/:quote_id", get(get_quote))
+        .route("/api/cloud/quotes/:quote_id/confirm", post(confirm_quote))
         .route("/api/cloud/plans", get(list_plans))
         .route("/api/cloud/plans/:plan_id", get(get_plan_detail))
         // Organizations
@@ -187,8 +210,55 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         // Resources per workspace
         .route("/api/cloud/organizations/:org_id/workspaces/:ws_id/resources", get(list_workspace_resources).post(assign_resource))
         .route("/api/cloud/organizations/:org_id/workspaces/:ws_id/resources/:res_id", delete(remove_resource))
-        // Services (purchased add-ons)
-        .route("/api/cloud/bots", get(list_bots))
+        // Private Cloud migrations per workspace (#4237)
+        .route(
+            "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations",
+            get(crate::workspace_migration::api::list_migrations)
+                .post(crate::workspace_migration::api::plan_migration),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id",
+            get(crate::workspace_migration::api::get_migration),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/action",
+            post(crate::workspace_migration::api::migration_action),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/audit",
+            get(crate::workspace_migration::api::migration_audit),
+        )
+        // Private Cloud quote requests and deployments (#4236)
+        .route(
+            "/api/cloud/organizations/:org_id/private-cloud/quote-requests",
+            get(quote_request_api::list_quote_requests).post(quote_request_api::submit_quote_request),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/private-cloud/quote-requests/:request_id",
+            get(quote_request_api::get_quote_request),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/private-cloud/quote-requests/:request_id/transition",
+            post(quote_request_api::transition_quote_request),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/private-cloud/deployments",
+            get(private_cloud_deployment_api::list_deployments)
+                .post(private_cloud_deployment_api::create_deployment),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/private-cloud/deployments/:deployment_id",
+            get(private_cloud_deployment_api::get_deployment),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/private-cloud/deployments/:deployment_id/transition",
+            post(private_cloud_deployment_api::transition_deployment),
+        )
+        // Services (purchased add-ons) and additional bot creation (#4232)
+        .route("/api/cloud/bots", get(list_bots).post(create_bot_json))
+        .route("/api/cloud/bots/create-context", get(get_bot_create_context))
+        .route("/api/cloud/bots/creations", get(list_bot_creations))
+        .route("/api/cloud/bots/creations/:creation_id", get(get_bot_creation))
         .route("/api/cloud/services", get(list_services))
         .route("/api/cloud/services/:id/cancel", post(cancel_service))
         // Invoices
@@ -217,12 +287,41 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/offers", get(list_offers))
         // LLM Providers catalog
         .route("/api/cloud/llm-providers", get(list_llm_providers))
+        // Provider-sold AI subscriptions (#4240)
+        .route("/api/cloud/ai/offers", get(crate::ai_subscription::api::handle_list_public_offers).post(crate::ai_subscription::api::handle_publish_offer))
+        .route("/api/cloud/ai/packs", post(crate::ai_subscription::api::handle_create_pack))
+        .route("/api/cloud/ai/quotes", post(crate::ai_subscription::api::handle_create_quote))
+        .route("/api/cloud/ai/subscriptions", post(crate::ai_subscription::api::handle_create_subscription))
+        .route("/api/cloud/ai/subscriptions/:id/overage-consent", post(crate::ai_subscription::api::handle_set_overage_consent))
+        .route("/api/cloud/ai/subscriptions/:id/usage", get(crate::ai_subscription::api::handle_usage_visibility))
+        .route("/api/cloud/ai/usage/reserve", post(crate::ai_subscription::api::handle_reserve_usage))
+        .route("/api/cloud/ai/usage/settle", post(crate::ai_subscription::api::handle_settle_usage))
+        .route("/api/cloud/ai/usage/release", post(crate::ai_subscription::api::handle_release_usage))
+        .route("/api/cloud/ai/topups/verify", post(crate::ai_subscription::api::handle_verified_topup))
+        .route("/api/cloud/ai/adjustments", post(crate::ai_subscription::api::handle_credit_adjustment))
+        .route("/api/cloud/ai/provider/usage", get(crate::ai_subscription::api::handle_provider_usage))
         // BYOK (Bring Your Own Key) — encrypted server-side storage
         .route("/api/cloud/tenant/settings/byok", post(handle_save_byok))
+        .route("/api/cloud/tenant/settings/llm-status", get(handle_byok_status))
         .route("/api/cloud/tenant/settings/oauth/:provider/start", get(handle_oauth_start))
         .route("/api/cloud/tenant/settings/oauth/google/callback", get(handle_google_oauth_callback))
         // Admin
         .route("/api/cloud/admin/server-capacity", get(get_server_capacity))
+        .route("/api/cloud/admin/saas-providers", get(list_saas_providers).post(create_saas_provider))
+        .route("/api/cloud/admin/saas-providers/search", get(search_saas_providers))
+        .route("/api/cloud/admin/saas-providers/eligible-organizations", get(eligible_saas_provider_organizations))
+        .route("/api/cloud/admin/saas-providers/:provider_id", get(get_saas_provider).put(update_saas_provider))
+        .route("/api/cloud/admin/saas-providers/:provider_id/transfer", post(transfer_saas_provider))
+        .route("/api/cloud/admin/saas-providers/:provider_id/impact", get(preview_saas_provider_impact))
+        .route("/api/cloud/admin/saas-providers/:provider_id/domains", post(upsert_saas_provider_domain))
+        .route("/api/cloud/admin/saas-providers/:provider_id/grants", post(grant_saas_provider_operator))
+        .route("/api/cloud/admin/saas-providers/:provider_id/grants/:grant_id", delete(revoke_saas_provider_operator))
+        // Provider operator offers (delegated grants, own provider only)
+        .route("/api/cloud/provider/offers", get(list_provider_offers).post(create_provider_offer))
+        .route("/api/cloud/provider/offers/:offer_id", put(update_provider_offer))
+        .route("/api/cloud/provider/offers/:offer_id/publish", post(publish_provider_offer))
+        // Delegated provider workspace/customer operations (#4239)
+        .merge(crate::provider_workspace::configure_provider_workspace_routes())
         // Domains (CRUD — admin only, all require JWT)
         .route("/api/cloud/domains", get(crate::domains::list_domains).post(crate::domains::create_domain))
         .route("/api/cloud/domains/:id", put(crate::domains::update_domain).delete(crate::domains::delete_domain))

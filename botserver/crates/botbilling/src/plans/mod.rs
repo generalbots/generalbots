@@ -11,8 +11,17 @@ impl PlanManager {
         Self { plans }
     }
 
+    pub fn resolve_plan_key(&self, plan_id: &str) -> Option<&String> {
+        if let Some((key, _)) = self.plans.get_key_value(plan_id) {
+            return Some(key);
+        }
+        let canonical = canonical_plan_id(plan_id)?;
+        self.plans.get_key_value(canonical).map(|(key, _)| key)
+    }
+
     pub fn get_plan(&self, plan_id: &str) -> Option<&PlanConfig> {
-        self.plans.get(plan_id)
+        self.resolve_plan_key(plan_id)
+            .and_then(|key| self.plans.get(key))
     }
 
     pub fn list_plans(&self) -> Vec<(&String, &PlanConfig)> {
@@ -28,7 +37,7 @@ impl PlanManager {
     }
 
     pub fn get_limit(&self, plan_id: &str, metric: UsageMetric) -> Option<LimitValue> {
-        self.plans.get(plan_id).map(|plan| match metric {
+        self.get_plan(plan_id).map(|plan| match metric {
             UsageMetric::Messages => plan.limits.messages_per_day,
             UsageMetric::StorageBytes => match plan.limits.storage_mb {
                 LimitValue::Limited(mb) => LimitValue::Limited(mb * 1024 * 1024),
@@ -80,9 +89,14 @@ impl PlanManager {
 
     const PLAN_ORDER: &[&str] = &["free", "shared", "private-cloud"];
 
+    fn plan_order_index(plan_id: &str) -> Option<usize> {
+        let canonical = canonical_plan_id(plan_id)?;
+        Self::PLAN_ORDER.iter().position(|p| *p == canonical)
+    }
+
     pub fn can_upgrade(&self, from_plan: &str, to_plan: &str) -> bool {
-        let from_idx = Self::PLAN_ORDER.iter().position(|p| *p == from_plan);
-        let to_idx = Self::PLAN_ORDER.iter().position(|p| *p == to_plan);
+        let from_idx = Self::plan_order_index(from_plan);
+        let to_idx = Self::plan_order_index(to_plan);
 
         match (from_idx, to_idx) {
             (Some(from), Some(to)) => to > from,
@@ -91,8 +105,8 @@ impl PlanManager {
     }
 
     pub fn can_downgrade(&self, from_plan: &str, to_plan: &str) -> bool {
-        let from_idx = Self::PLAN_ORDER.iter().position(|p| *p == from_plan);
-        let to_idx = Self::PLAN_ORDER.iter().position(|p| *p == to_plan);
+        let from_idx = Self::plan_order_index(from_plan);
+        let to_idx = Self::plan_order_index(to_plan);
 
         match (from_idx, to_idx) {
             (Some(from), Some(to)) => to < from,
@@ -101,16 +115,14 @@ impl PlanManager {
     }
 
     pub fn get_upgrade_options(&self, current_plan: &str) -> Vec<(&String, &PlanConfig)> {
-        let current_idx = Self::PLAN_ORDER.iter().position(|p| *p == current_plan);
+        let current_idx = Self::plan_order_index(current_plan);
 
         match current_idx {
             Some(idx) => self
                 .plans
                 .iter()
                 .filter(|(id, _)| {
-                    Self::PLAN_ORDER
-                        .iter()
-                        .position(|p| *p == id.as_str())
+                    Self::plan_order_index(id)
                         .map(|plan_idx| plan_idx > idx)
                         .unwrap_or(false)
                 })
@@ -126,8 +138,8 @@ impl PlanManager {
         days_remaining: u32,
         days_in_period: u32,
     ) -> Option<ProrationType> {
-        let from_config = self.plans.get(from_plan)?;
-        let to_config = self.plans.get(to_plan)?;
+        let from_config = self.get_plan(from_plan)?;
+        let to_config = self.get_plan(to_plan)?;
 
         let from_price = match &from_config.price {
             PlanPrice::Fixed { amount, .. } => *amount,
@@ -163,7 +175,7 @@ impl PlanManager {
         to_plan: &str,
         current_usage: &OrganizationUsage,
     ) -> DowngradeValidation {
-        let plan = match self.plans.get(to_plan) {
+        let plan = match self.get_plan(to_plan) {
             Some(p) => p,
             None => {
                 return DowngradeValidation {
@@ -220,12 +232,18 @@ impl PlanManager {
 }
 
 mod types;
+mod upgrade;
+mod upgrade_flow;
 pub use types::*;
+pub use upgrade::*;
+pub use upgrade_flow::*;
 
 impl PlanManager {
     pub fn compare_plans(&self, from_plan_id: &str, to_plan_id: &str) -> Option<PlanComparison> {
-        let from = self.plans.get(from_plan_id)?;
-        let to = self.plans.get(to_plan_id)?;
+        let from_key = self.resolve_plan_key(from_plan_id)?;
+        let to_key = self.resolve_plan_key(to_plan_id)?;
+        let from = self.plans.get(from_key)?;
+        let to = self.plans.get(to_key)?;
 
         let limit_changes = vec![
             Self::compare_limit(
@@ -280,8 +298,8 @@ impl PlanManager {
         let price_change = Self::compare_price(&from.price, &to.price);
 
         Some(PlanComparison {
-            from_plan: from_plan_id.to_string(),
-            to_plan: to_plan_id.to_string(),
+            from_plan: from_key.clone(),
+            to_plan: to_key.clone(),
             limit_changes,
             feature_changes: FeatureChanges { added, removed },
             price_change,

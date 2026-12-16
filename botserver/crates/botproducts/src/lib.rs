@@ -1,5 +1,8 @@
 
 
+pub mod cloud_offers;
+mod cloud_offers_api;
+pub use cloud_offers_api::*;
 pub mod inventory;
 pub mod scope;
 pub mod pos;

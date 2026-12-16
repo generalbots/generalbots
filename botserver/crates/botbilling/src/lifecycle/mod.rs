@@ -144,9 +144,11 @@ pub enum LifecycleError {
 }
 
 mod create_subscription;
+mod entitlement;
 mod reactivate_subscription;
 mod record_event;
 mod subscription_lifecycle_service;
 mod process_expiring_subscriptions;
 
+pub use entitlement::*;
 pub use process_expiring_subscriptions::*;

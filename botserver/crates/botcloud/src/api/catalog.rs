@@ -28,16 +28,31 @@ pub(crate) async fn list_bots(
         description: Option<String>,
         #[diesel(sql_type = diesel::sql_types::Bool)]
         is_active: bool,
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        is_public: bool,
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        is_default_for_branch: bool,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+        creation_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+        provisioning_status: Option<String>,
     }
 
+    // #4232 — include the latest additional-bot provisioning state without
+    // changing the existing list contract. Pending tiles can be recovered by
+    // creation ID after a refresh; failed tiles offer the same-ID retry.
+    const BOT_LIST_SELECT: &str = "SELECT b.id, b.name, b.slug, b.description, b.is_active, \
+        b.is_public, b.is_default_for_branch, p.id AS creation_id, p.status AS provisioning_status \
+        FROM bots b LEFT JOIN LATERAL ( \
+            SELECT id, status FROM cloud_bot_provisions WHERE bot_id = b.id \
+            ORDER BY created_at DESC LIMIT 1 \
+        ) p ON true";
     let rows: Vec<BotRow> = if admin {
-        diesel::sql_query("SELECT id, name, slug, description, is_active FROM bots ORDER BY name")
+        diesel::sql_query(format!("{BOT_LIST_SELECT} ORDER BY b.name"))
             .load(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
     } else if let Some(bid) = user_branch_id {
-        diesel::sql_query(
-            "SELECT id, name, slug, description, is_active FROM bots WHERE branch_id = $1 ORDER BY name"
-        )
+        diesel::sql_query(format!("{BOT_LIST_SELECT} WHERE b.branch_id = $1 ORDER BY b.name"))
         .bind::<diesel::sql_types::Uuid, _>(bid)
         .load(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
@@ -52,6 +67,10 @@ pub(crate) async fn list_bots(
             "slug": r.slug,
             "description": r.description,
             "is_active": r.is_active,
+            "is_public": r.is_public,
+            "is_default_for_branch": r.is_default_for_branch,
+            "creation_id": r.creation_id,
+            "provisioning_status": r.provisioning_status,
         })
     }).collect();
 

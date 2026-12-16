@@ -100,8 +100,18 @@ pub fn promote_expired_trials_in_db(conn: &mut diesel::PgConnection) -> Result<u
     let mut promoted = 0usize;
 
     for row in &expired {
-        // description format: "{plan} - {trial_days} Day Trial"
-        let plan_name = row.description.split(" - ").next().unwrap_or("").to_lowercase();
+        // description format: "{plan} - {trial_days} Day Trial" (Standard is
+        // the public alias of the persisted shared tier).
+        let raw_plan_name = row
+            .description
+            .split(" - ")
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_lowercase();
+        let plan_name = crate::plans::canonical_plan_id(&raw_plan_name)
+            .unwrap_or(raw_plan_name.as_str())
+            .to_string();
         let amount_cents = match plans.get(&plan_name) {
             Some(PlanConfig { price: PlanPrice::Fixed { amount, .. }, .. }) => *amount,
             _ => {

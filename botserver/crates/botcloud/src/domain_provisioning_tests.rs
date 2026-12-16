@@ -181,3 +181,32 @@ async fn a_preference_outside_the_chain_is_ignored_rather_than_failing() {
         .expect_err("deSEC is not in the chain");
     assert!(err.contains("no credential"), "{err}");
 }
+
+#[test]
+fn domain_policy_refuses_a_seller_switch_before_any_registrar_call() {
+    let policy = DomainProvisioningPolicy {
+        deployment_mode: botbilling::private_cloud::DeploymentMode::ProviderManaged,
+        approved_seller: "General Bots".to_string(),
+        customer_authorized: false,
+    };
+    assert!(validate_domain_policy(&policy, "General Bots").is_ok());
+    assert!(matches!(
+        validate_domain_policy(&policy, "Other Seller"),
+        Err(DomainProvisioningRefusal::SellerMismatch { .. })
+    ));
+}
+
+#[test]
+fn customer_managed_domain_registration_requires_explicit_authorization() {
+    let mut policy = DomainProvisioningPolicy {
+        deployment_mode: botbilling::private_cloud::DeploymentMode::CustomerManaged,
+        approved_seller: "General Bots".to_string(),
+        customer_authorized: false,
+    };
+    assert!(matches!(
+        validate_domain_policy(&policy, "General Bots"),
+        Err(DomainProvisioningRefusal::CustomerAuthorizationRequired)
+    ));
+    policy.customer_authorized = true;
+    assert!(validate_domain_policy(&policy, "General Bots").is_ok());
+}

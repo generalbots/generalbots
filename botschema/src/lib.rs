@@ -133,6 +133,10 @@ pub use self::channels::*;
 pub mod cloud;
 #[cfg(feature = "cloud")]
 pub use self::cloud::*;
+#[cfg(feature = "cloud")]
+pub mod commercial;
+#[cfg(feature = "cloud")]
+pub use self::commercial::*;
 pub mod drive;
 pub use self::drive::*;
 pub mod email_integration;

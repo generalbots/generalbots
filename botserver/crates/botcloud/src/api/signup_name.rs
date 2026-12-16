@@ -11,36 +11,12 @@
 
 use super::*;
 
-/// Maps one input character onto the documented identifier charset. Single
-/// spaces are accepted as a word separator and normalized to `-`; anything
-/// else yields `None` and is dropped.
-fn allowed_char(c: char) -> Option<char> {
-    match c {
-        'a'..='z' | '0'..='9' | '-' | '_' | '.' => Some(c),
-        ' ' => Some('-'),
-        _ => None,
-    }
-}
-
 /// Derives the org/bot name a signup will persist. Uses the requested name when
-/// present, else the email local part, and never returns markup.
+/// present, else the email local part, and never returns markup. The charset
+/// implementation lives in `crate::bot_create::name` so additional-bot creation
+/// (#4232) applies the exact same policy.
 pub(super) fn derive(raw: Option<&str>, email: &str) -> Result<String, &'static str> {
-    let candidate = raw
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .map_or_else(|| email_local(email), str::to_lowercase);
-    let mut name = String::with_capacity(candidate.len());
-    for ch in candidate.chars().filter_map(allowed_char) {
-        if ch == '-' && (name.is_empty() || name.ends_with('-')) {
-            continue;
-        }
-        name.push(ch);
-    }
-    let name = name.trim_end_matches('-').to_string();
-    if name.is_empty() {
-        return Err("The bot name must contain at least one letter or digit.");
-    }
-    Ok(name)
+    crate::bot_create::name::derive_from_request(raw, email)
 }
 
 /// `400` response body for a name that has no identifier characters left.
@@ -49,10 +25,6 @@ pub(super) fn invalid_name_response(message: &'static str) -> (StatusCode, Strin
         StatusCode::BAD_REQUEST,
         serde_json::json!({ "error": "invalid_bot_name", "message": message }).to_string(),
     )
-}
-
-fn email_local(email: &str) -> String {
-    email.split('@').next().unwrap_or("default").to_lowercase()
 }
 
 #[cfg(test)]

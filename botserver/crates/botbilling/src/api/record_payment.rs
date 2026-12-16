@@ -1,4 +1,5 @@
 use super::*;
+use diesel::OptionalExtension;
 
 pub async fn record_payment(
     State(state): State<Arc<BillingApiState>>,
@@ -35,7 +36,30 @@ pub async fn record_payment(
         None => None,
     };
 
+    // A browser return and a webhook can submit the same external payment
+    // reference; return the existing record instead of posting it twice.
+    if let Some(reference) = req
+        .payment_reference
+        .as_deref()
+        .map(str::trim)
+        .filter(|reference| !reference.is_empty())
+    {
+        let existing: Option<BillingPayment> = billing_payments::table
+            .filter(billing_payments::branch_id.eq(branch_id))
+            .filter(billing_payments::payment_reference.eq(Some(reference.to_string())))
+            .first::<BillingPayment>(&mut conn)
+            .optional()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
+        if let Some(existing) = existing {
+            return Ok(Json(existing));
+        }
+    }
+
     let payment_number = generate_payment_number(&mut conn, branch_id);
+    let payment_currency = invoice
+        .as_ref()
+        .map(|found| found.currency.clone())
+        .unwrap_or_else(|| "USD".to_string());
 
     let payment = BillingPayment {
         id,
@@ -44,7 +68,7 @@ pub async fn record_payment(
         branch_id,
         invoice_id: req.invoice_id,
         amount: bd(req.amount),
-        currency: "USD".to_string(),
+        currency: payment_currency,
         payment_method: req.payment_method.clone().unwrap_or_else(|| "other".to_string()),
         status: "completed".to_string(),
         paid_at: now,

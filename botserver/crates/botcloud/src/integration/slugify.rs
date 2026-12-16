@@ -1,4 +1,5 @@
 use super::*;
+use diesel::OptionalExtension;
 
 /// Canonical identifier slug for orgs, branches and bots (issue #779).
 ///
@@ -49,7 +50,7 @@ pub fn create_xrm_deal(
     pool: &DbPool,
     branch_id: Uuid,
     contact_id: Uuid,
-    _invoice_id: Uuid,
+    invoice_id: Uuid,
     deal_name: &str,
     value: f64,
     currency: &str,
@@ -57,10 +58,17 @@ pub fn create_xrm_deal(
     let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
     let id = Uuid::new_v4();
     let now = Utc::now();
+    let purchase_intent_key = format!("purchase:{invoice_id}");
+    let custom_fields = serde_json::json!({
+        "commercial_owner": "provider",
+        "purchase_intent_key": purchase_intent_key,
+        "invoice_id": invoice_id.to_string(),
+        "source": "checkout",
+    });
 
     diesel::sql_query(
-        r#"INSERT INTO xrm_deals (id, branch_id, contact_id, name, title, value, currency, stage, probability, owner_id, created_at, updated_at, deal_date)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, 'qualification', 10, $8, $9, $9, $9::date)"#,
+        r#"INSERT INTO xrm_deals (id, branch_id, contact_id, name, title, value, currency, stage, probability, owner_id, created_at, updated_at, deal_date, custom_fields)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'qualification', 10, $8, $9, $9, $9::date, $10)"#,
     )
     .bind::<DieselUuid, _>(id)
     .bind::<DieselUuid, _>(branch_id)
@@ -71,10 +79,44 @@ pub fn create_xrm_deal(
     .bind::<Text, _>(currency)
     .bind::<DieselUuid, _>(Uuid::nil())
     .bind::<Timestamptz, _>(now)
+    .bind::<diesel::sql_types::Jsonb, _>(custom_fields)
     .execute(&mut conn)
     .map_err(|e| format!("Insert xrm_deal: {e}"))?;
 
     Ok(id)
+}
+/// Wins only the exact opportunity linked to `invoice_id` (or its purchase
+/// intent key), never another deal with the same branch/name (#4238).
+pub fn win_xrm_deal_exact(
+    pool: &DbPool,
+    branch_id: Uuid,
+    invoice_id: Uuid,
+) -> Result<bool, String> {
+    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
+    let now = Utc::now();
+    let purchase_intent_key = format!("purchase:{invoice_id}");
+    let affected = diesel::sql_query(
+        r#"UPDATE xrm_deals SET stage = 'won', won = true, probability = 100,
+           actual_close_date = $1::date, closed_at = $1, updated_at = $1
+           WHERE id = (
+               SELECT id FROM xrm_deals
+                WHERE branch_id = $2
+                  AND (custom_fields->>'invoice_id' = $3
+                       OR custom_fields->>'purchase_intent_key' = $4)
+                  AND COALESCE(won, false) = false
+                  AND COALESCE(stage, '') NOT IN ('lost', 'closed', 'won')
+                  AND closed_at IS NULL
+                ORDER BY created_at ASC
+                LIMIT 1
+           )"#,
+    )
+    .bind::<Timestamptz, _>(now)
+    .bind::<DieselUuid, _>(branch_id)
+    .bind::<Text, _>(invoice_id.to_string())
+    .bind::<Text, _>(&purchase_intent_key)
+    .execute(&mut conn)
+    .map_err(|e| format!("Win exact xrm_deal: {e}"))?;
+    Ok(affected > 0)
 }
 /// Marks a deal as won and records the closing date.
 pub fn win_xrm_deal(
@@ -178,6 +220,85 @@ pub fn create_gl_entry_for_invoice(
         Ok(())
     })
     .map_err(|e| format!("Transaction: {e}"))?;
+
+    // #4238 — project the settled purchase (or recurring renewal) into the
+    // seller outbox without ever rerunning payment. Dedupe is by invoice id.
+    #[derive(QueryableByName)]
+    struct InvoiceCommercialRow {
+        #[diesel(sql_type = Nullable<Text>)]
+        customer_email: Option<String>,
+        #[diesel(sql_type = Text)]
+        currency: String,
+        #[diesel(sql_type = DieselUuid)]
+        branch_id: Uuid,
+        #[diesel(sql_type = DieselUuid)]
+        org_id: Uuid,
+        #[diesel(sql_type = Nullable<Text>)]
+        notes: Option<String>,
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        renewal: bool,
+    }
+    let commercial_info = diesel::sql_query(
+        "SELECT i.customer_email, i.currency, i.branch_id, \
+                COALESCE(b.org_id, i.org_id) AS org_id, i.notes, \
+                EXISTS(SELECT 1 FROM billing_recurring r \
+                        WHERE r.last_invoice_id = i.id) AS renewal \
+           FROM billing_invoices i \
+           LEFT JOIN branches b ON b.id = i.branch_id \
+          WHERE i.id = $1 LIMIT 1",
+    )
+    .bind::<DieselUuid, _>(invoice_id)
+    .get_result::<InvoiceCommercialRow>(&mut conn)
+    .optional();
+    drop(conn);
+    if let Ok(Some(info)) = commercial_info {
+        let email = info.customer_email.unwrap_or_default();
+        if info.renewal {
+            let payload = serde_json::json!({
+                "invoice_id": invoice_id.to_string(),
+                "notes": info.notes,
+            });
+            if let Err(e) = emit_billing_lifecycle_event(
+                pool,
+                BillingLifecycleInput {
+                    provider_org_id: None,
+                    customer_org_id: info.org_id,
+                    customer_branch_id: Some(info.branch_id),
+                    customer_name,
+                    customer_email: &email,
+                    invoice_id: Some(invoice_id),
+                    source_event_id: format!("renewal:{invoice_id}"),
+                    kind: CommercialEventKind::RenewalCharged,
+                    amount: Some(total),
+                    currency: Some(&info.currency),
+                    payload,
+                },
+            ) {
+                tracing::warn!("Renewal commercial event skipped (non-fatal): {e}");
+            }
+        } else {
+            let plan = info.notes.as_deref().unwrap_or("subscription");
+            if let Err(e) = emit_purchase_settled_event(
+                pool,
+                CheckoutEventInput {
+                    provider_org_id: None,
+                    customer_org_id: info.org_id,
+                    customer_branch_id: Some(info.branch_id),
+                    customer_name,
+                    customer_email: &email,
+                    plan,
+                    invoice_id,
+                    amount: total,
+                    currency: &info.currency,
+                    offer_revision: None,
+                    requirements: serde_json::json!([]),
+                    source: "billing",
+                },
+            ) {
+                tracing::warn!("Purchase settled commercial event skipped (non-fatal): {e}");
+            }
+        }
+    }
 
     Ok(entry_id)
 }

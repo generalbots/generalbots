@@ -2,19 +2,35 @@ use super::*;
 
 
 /// `GET /api/cloud/llm-providers`
-pub(crate) async fn list_llm_providers() -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+pub(crate) async fn list_llm_providers(
+    State(service): State<Arc<SaasService>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let ai_offers = match crate::ai_subscription::store_offers::list_public_offers(service.pool()) {
+        Ok(offers) => serde_json::to_value(offers).unwrap_or_else(|error| {
+            tracing::warn!(error = %error, "AI offers could not be projected into provider catalog");
+            serde_json::Value::Array(Vec::new())
+        }),
+        Err(error) => {
+            tracing::warn!(error = %error, "AI offers unavailable for provider catalog");
+            serde_json::Value::Array(Vec::new())
+        }
+    };
     // Try to read from llm_releases.json for the complete catalog
     let json_path = PathBuf::from("3rdparty/llm_releases.json");
     if let Ok(content) = tokio::fs::read_to_string(&json_path).await {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
             if let Some(providers) = val.get("providers") {
-                return Ok(Json(serde_json::json!({ "providers": providers })));
+                return Ok(Json(serde_json::json!({
+                    "providers": providers,
+                    "ai_offers": ai_offers,
+                })));
             }
         }
     }
 
     // Fallback: return hardcoded providers so the frontend always works
     Ok(Json(serde_json::json!({
+        "ai_offers": ai_offers,
         "providers": [
             {
                 "id": "zhipu", "name": "GLM (Zhipu AI)",

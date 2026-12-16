@@ -49,8 +49,17 @@ fn server_price_for_plan(plan: &str) -> Option<(f64, String)> {
 /// Creates invoice in billing + contact/deal in XRM + Stripe session.
 pub(crate) async fn handle_checkout(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     Json(body): Json<CheckoutBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    if let Ok(opaque) =
+        serde_json::from_str::<super::quote_checkout::OpaqueQuotePayload>(&body.payload)
+    {
+        if opaque.quote_id.is_some() {
+            return super::quote_checkout::handle_quote_checkout(service, headers, body, opaque)
+                .await;
+        }
+    }
     let payload: CalculatorPayload = serde_json::from_str(&body.payload)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid payload: {e}")))?;
 
@@ -161,6 +170,43 @@ pub(crate) async fn handle_checkout(
         tracing::warn!("XRM deal creation failed (non-fatal): {e}");
         Uuid::nil()
     });
+
+    // #4238 — enqueue one seller-side commercial order event per invoice /
+    // purchase intent. Projection is non-fatal and never blocks checkout.
+    let event_customer_org_id = if org_id != Uuid::nil() {
+        org_id
+    } else {
+        Uuid::new_v5(
+            &Uuid::NAMESPACE_OID,
+            format!("customer:{}", customer_email.trim().to_ascii_lowercase()).as_bytes(),
+        )
+    };
+    let requirements = serde_json::json!({
+        "plan": payload.plan.clone(),
+        "period": payload.period.clone(),
+        "storage_gb": payload.storage,
+        "ai": payload.ai.clone(),
+    });
+    if let Err(e) = integration::emit_order_created_event(
+        service.pool(),
+        integration::CheckoutEventInput {
+            provider_org_id: None,
+            customer_org_id: event_customer_org_id,
+            customer_branch_id: (effective_branch_id != Uuid::nil())
+                .then_some(effective_branch_id),
+            customer_name: &customer_name,
+            customer_email: &customer_email,
+            plan: &payload.plan,
+            invoice_id,
+            amount: total_value,
+            currency: &server_currency,
+            offer_revision: None,
+            requirements,
+            source: "checkout",
+        },
+    ) {
+        tracing::warn!("Commercial order event skipped (non-fatal): {e}");
+    }
 
     // --- Stripe ---
     let stripe_customer = service.stripe

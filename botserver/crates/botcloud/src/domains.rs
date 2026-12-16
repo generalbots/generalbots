@@ -12,6 +12,12 @@ use diesel::prelude::*;
 use crate::api::{get_branch_id_from_jwt, is_super_admin};
 use crate::SaasService;
 
+/// #4227 — public storefront seller/offer context, selection cookie and
+/// signup/auth handoff rules. Wired here so `domains` stays the stable public
+/// module while the router/signup wiring is added separately.
+#[path = "storefront_context.rs"]
+pub mod storefront_context;
+
 #[path = "domains_auth.rs"]
 mod domains_auth;
 use domains_auth::ensure_write_allowed;

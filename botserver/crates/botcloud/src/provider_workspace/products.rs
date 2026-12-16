@@ -1,0 +1,324 @@
+//! Delegated provider Products operations: branch-scoped product list and
+//! immutable offer revisions (#4239).
+
+use axum::extract::{Path, State};
+use axum::http::HeaderMap;
+use axum::Json;
+use chrono::{DateTime, Utc};
+use diesel::prelude::*;
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::provider_workspace::authz::{record_audit, require_provider, AuditEntry};
+use crate::provider_workspace::model::{ProviderError, ProviderScope, PublishOfferBody};
+use crate::provider_workspace::settings::load_settings;
+use crate::SaasService;
+
+#[derive(QueryableByName)]
+struct ProductRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    sku: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    category: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    product_type: String,
+    #[diesel(sql_type = diesel::sql_types::Numeric)]
+    price: bigdecimal::BigDecimal,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    currency: String,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    is_active: bool,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    updated_at: DateTime<Utc>,
+}
+
+#[derive(QueryableByName)]
+struct OfferRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    product_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    plan: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    description: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Numeric)]
+    amount: bigdecimal::BigDecimal,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    currency: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    billing_period: String,
+    #[diesel(sql_type = diesel::sql_types::Int4)]
+    revision: i32,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    is_active: bool,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    requirements: serde_json::Value,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    created_at: DateTime<Utc>,
+}
+
+#[derive(QueryableByName)]
+struct NextRevisionRow {
+    #[diesel(sql_type = diesel::sql_types::Int4)]
+    next_revision: i32,
+}
+
+fn require_operating_branch(
+    conn: &mut PgConnection,
+    provider_org_id: Uuid,
+) -> Result<Uuid, ProviderError> {
+    load_settings(conn, provider_org_id)?
+        .map(|settings| settings.operating_branch_id)
+        .ok_or_else(|| {
+            ProviderError::Conflict("Provider operating branch is not configured.".to_string())
+        })
+}
+
+fn offer_json(row: &OfferRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": row.id,
+        "product_id": row.product_id,
+        "plan": row.plan,
+        "name": row.name,
+        "description": row.description,
+        "amount": row.amount.to_string(),
+        "currency": row.currency,
+        "billing_period": row.billing_period,
+        "revision": row.revision,
+        "is_active": row.is_active,
+        "requirements": row.requirements,
+        "created_at": row.created_at,
+    })
+}
+
+/// `GET /api/cloud/provider/workspaces/:provider_org_id/products`
+pub(crate) async fn list_provider_products(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path(provider_org_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ProviderError> {
+    let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
+    require_provider(
+        &mut conn,
+        &headers,
+        provider_org_id,
+        ProviderScope::ProductsRead,
+    )?;
+    let branch_id = require_operating_branch(&mut conn, provider_org_id)?;
+    let rows = diesel::sql_query(
+        "SELECT id, sku, name, category, product_type, price, currency, is_active, updated_at \
+           FROM products WHERE branch_id = $1 ORDER BY name ASC",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .load::<ProductRow>(&mut conn)
+    .map_err(|_| ProviderError::Database)?;
+    let products: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|row| {
+            serde_json::json!({
+                "id": row.id,
+                "sku": row.sku,
+                "name": row.name,
+                "category": row.category,
+                "product_type": row.product_type,
+                "price": row.price.to_string(),
+                "currency": row.currency,
+                "is_active": row.is_active,
+                "updated_at": row.updated_at,
+            })
+        })
+        .collect();
+    Ok(Json(serde_json::json!({
+        "provider_org_id": provider_org_id,
+        "branch_id": branch_id,
+        "products": products,
+    })))
+}
+
+/// `GET /api/cloud/provider/workspaces/:provider_org_id/offers`
+pub(crate) async fn list_provider_offer_revisions(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path(provider_org_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ProviderError> {
+    let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
+    require_provider(
+        &mut conn,
+        &headers,
+        provider_org_id,
+        ProviderScope::ProductsRead,
+    )?;
+    let rows = diesel::sql_query(
+        "SELECT id, product_id, plan, name, description, amount, currency, billing_period, \
+                revision, is_active, requirements, created_at \
+           FROM provider_offers WHERE provider_org_id = $1 \
+          ORDER BY created_at DESC, revision DESC",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+    .load::<OfferRow>(&mut conn)
+    .map_err(|_| ProviderError::Database)?;
+    Ok(Json(serde_json::json!({
+        "provider_org_id": provider_org_id,
+        "offers": rows.iter().map(offer_json).collect::<Vec<_>>(),
+    })))
+}
+
+/// `POST /api/cloud/provider/workspaces/:provider_org_id/offers`
+pub(crate) async fn publish_provider_offer_revision(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path(provider_org_id): Path<Uuid>,
+    Json(body): Json<PublishOfferBody>,
+) -> Result<Json<serde_json::Value>, ProviderError> {
+    let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
+    let authorized =
+        require_provider(&mut conn, &headers, provider_org_id, ProviderScope::ProductsWrite)?;
+    let branch_id = require_operating_branch(&mut conn, provider_org_id)?;
+    let plan: String = body
+        .plan
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect::<String>()
+        .trim_matches('-')
+        .to_string();
+    if plan.is_empty()
+        || plan.len() > 120
+        || plan.contains("--")
+        || !plan.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+    {
+        return Err(ProviderError::InvalidInput(
+            "Offer plan slug must contain lowercase letters, digits and single hyphens.".to_string(),
+        ));
+    }
+    let name = body.name.trim().to_string();
+    if name.is_empty() || name.chars().count() > 255 {
+        return Err(ProviderError::InvalidInput(
+            "Offer name must be 1 to 255 characters.".to_string(),
+        ));
+    }
+    if !body.amount.is_finite() || body.amount < 0.0 {
+        return Err(ProviderError::InvalidInput(
+            "Offer amount must be a non-negative number.".to_string(),
+        ));
+    }
+    let currency = body.currency.trim().to_ascii_uppercase();
+    if currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_alphabetic()) {
+        return Err(ProviderError::InvalidInput(
+            "Currency must be a three-letter ISO code.".to_string(),
+        ));
+    }
+    let billing_period = body
+        .billing_period
+        .as_deref()
+        .unwrap_or("monthly")
+        .trim()
+        .to_ascii_lowercase();
+    if !matches!(billing_period.as_str(), "monthly" | "yearly" | "once") {
+        return Err(ProviderError::InvalidInput(
+            "Billing period must be monthly, yearly or once.".to_string(),
+        ));
+    }
+    if let Some(product_id) = body.product_id {
+        #[derive(QueryableByName)]
+        struct ExistsRow {
+            #[diesel(sql_type = diesel::sql_types::Bool)]
+            present: bool,
+        }
+        let present = diesel::sql_query(
+            "SELECT EXISTS(SELECT 1 FROM products WHERE id = $1 AND branch_id = $2) AS present",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(product_id)
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result::<ExistsRow>(&mut conn)
+        .map_err(|_| ProviderError::Database)?
+        .present;
+        if !present {
+            return Err(ProviderError::NotFound(
+                "Product not found in this provider workspace.".to_string(),
+            ));
+        }
+    }
+    let next_revision = diesel::sql_query(
+        "SELECT COALESCE(MAX(revision), 0) + 1 AS next_revision \
+           FROM provider_offers WHERE provider_org_id = $1 AND plan = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+    .bind::<diesel::sql_types::Text, _>(&plan)
+    .get_result::<NextRevisionRow>(&mut conn)
+    .map_err(|_| ProviderError::Database)?
+    .next_revision;
+    let offer_id = Uuid::new_v4();
+    diesel::sql_query(
+        "INSERT INTO provider_offers \
+         (id, provider_org_id, provider_branch_id, product_id, plan, name, description, \
+          amount, currency, billing_period, revision, is_active, requirements, \
+          created_by, created_by_email, created_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, $12, $13, $14, NOW())",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(offer_id)
+    .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(body.product_id)
+    .bind::<diesel::sql_types::Text, _>(&plan)
+    .bind::<diesel::sql_types::Text, _>(&name)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(body.description)
+    .bind::<diesel::sql_types::Numeric, _>(botbilling::api_models::bd(body.amount))
+    .bind::<diesel::sql_types::Text, _>(&currency)
+    .bind::<diesel::sql_types::Text, _>(&billing_period)
+    .bind::<diesel::sql_types::Int4, _>(next_revision)
+    .bind::<diesel::sql_types::Jsonb, _>(&body.requirements)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(authorized.actor.user_id)
+    .bind::<diesel::sql_types::Text, _>(&authorized.actor.email)
+    .execute(&mut conn)
+    .map_err(|_| ProviderError::Database)?;
+    diesel::sql_query(
+        "UPDATE provider_workspace_settings \
+            SET first_offer_id = COALESCE(first_offer_id, $2), \
+                offer_share_slug = COALESCE(offer_share_slug, $3), \
+                updated_at = NOW() \
+          WHERE provider_org_id = $1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+    .bind::<diesel::sql_types::Uuid, _>(offer_id)
+    .bind::<diesel::sql_types::Text, _>(&plan)
+    .execute(&mut conn)
+    .map_err(|_| ProviderError::Database)?;
+    record_audit(
+        &mut conn,
+        AuditEntry {
+            provider_org_id,
+            actor: &authorized.actor,
+            action: "offer_revision_publish",
+            entity: "provider_offer",
+            entity_id: Some(&offer_id.to_string()),
+            reason: None,
+            details: serde_json::json!({
+                "plan": plan,
+                "revision": next_revision,
+                "amount": body.amount,
+                "currency": currency,
+                "billing_period": billing_period,
+            }),
+        },
+    )?;
+    Ok(Json(serde_json::json!({
+        "id": offer_id,
+        "provider_org_id": provider_org_id,
+        "plan": plan,
+        "name": name,
+        "amount": body.amount,
+        "currency": currency,
+        "billing_period": billing_period,
+        "revision": next_revision,
+        "immutable": true,
+    })))
+}

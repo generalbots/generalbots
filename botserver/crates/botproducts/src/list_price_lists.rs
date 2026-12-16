@@ -232,6 +232,11 @@ pub fn configure_products_api_routes() -> Router<Arc<ProductsState>> {
         .route("/api/products/services/:id/tax", post(service_tax::calculate_service_tax))
         .route("/api/products/categories", get(list_categories).post(create_category))
         .route("/api/products/price-lists", get(list_price_lists).post(create_price_list))
+        .route("/api/products/cloud-offers", get(list_cloud_offers).post(save_cloud_offer_draft))
+        .route("/api/products/cloud-offers/preview", post(preview_cloud_offer))
+        .route("/api/products/cloud-offers/publish", post(publish_cloud_offer))
+        .route("/api/products/cloud-offers/retire", post(retire_cloud_offer))
+        .route("/api/products/cloud-offers/:offer_id/revisions/:revision", get(get_cloud_offer_revision))
         .route("/api/products/stats", get(get_product_stats))
         .route("/api/products/low-stock", get(list_low_stock))
 }

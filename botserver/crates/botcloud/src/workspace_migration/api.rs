@@ -1,0 +1,403 @@
+//! Cloud API for workspace migration planning, rehearsal, cutover, rollback
+//! and audit export. All routes are org-scoped and verify workspace ownership.
+
+use super::engine::WorkspaceMigrationJob;
+use super::model::*;
+use super::store;
+use crate::api::{authorize_org_scope, base64_url_decode};
+use crate::SaasService;
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::Json;
+use chrono::{DateTime, Utc};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use uuid::Uuid;
+
+type ApiError = (StatusCode, Json<Value>);
+
+fn error_response(status: StatusCode, code: &str, detail: &str) -> ApiError {
+    (status, Json(json!({ "code": code, "error": code, "detail": detail })))
+}
+
+fn auth_error((status, detail): (StatusCode, String)) -> ApiError {
+    let code = match status {
+        StatusCode::FORBIDDEN => "forbidden",
+        StatusCode::UNAUTHORIZED => "unauthorized",
+        StatusCode::NOT_FOUND => "not_found",
+        _ => "internal_error",
+    };
+    error_response(status, code, &detail)
+}
+
+fn internal(context: &str, detail: String) -> ApiError {
+    tracing::error!("workspace migration {context}: {detail}");
+    error_response(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", context)
+}
+
+fn refusal_response(refusal: MigrationRefusal) -> ApiError {
+    let status = match &refusal {
+        MigrationRefusal::Unauthorized | MigrationRefusal::DecommissionNotAuthorized => {
+            StatusCode::FORBIDDEN
+        }
+        MigrationRefusal::NotFound => StatusCode::NOT_FOUND,
+        MigrationRefusal::Malformed { .. }
+        | MigrationRefusal::WindowInvalid { .. }
+        | MigrationRefusal::StepInputChanged { .. } => StatusCode::BAD_REQUEST,
+        _ => StatusCode::CONFLICT,
+    };
+    let code = refusal.code();
+    let body = match serde_json::to_value(&refusal) {
+        Ok(value) => value,
+        Err(_) => json!({ "code": code }),
+    };
+    (status, Json(body))
+}
+
+fn jwt_claims(headers: &HeaderMap) -> Value {
+    let Some(token) = headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+    else {
+        return Value::Null;
+    };
+    let mut parts = token.split('.');
+    let Some(payload) = parts.nth(1) else {
+        return Value::Null;
+    };
+    let Ok(bytes) = base64_url_decode(payload) else {
+        return Value::Null;
+    };
+    match serde_json::from_slice::<Value>(&bytes) {
+        Ok(value) => value,
+        Err(_) => Value::Null,
+    }
+}
+
+/// Stable actor id from the verified JWT subject (same UUIDv5 derivation as
+/// login/RBAC when the subject is not already a UUID).
+fn actor_from_headers(headers: &HeaderMap) -> Uuid {
+    let claims = jwt_claims(headers);
+    if let Some(subject) = claims.get("sub").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
+        if let Ok(id) = Uuid::parse_str(subject) {
+            return id;
+        }
+        return Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{subject}").as_bytes());
+    }
+    Uuid::nil()
+}
+
+fn actor_email(headers: &HeaderMap) -> Option<String> {
+    jwt_claims(headers)
+        .get("email")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+}
+
+fn authorize_workspace(
+    service: &Arc<SaasService>,
+    headers: &HeaderMap,
+    org_id: Uuid,
+    workspace_id: Uuid,
+) -> Result<Uuid, ApiError> {
+    let mut conn = service
+        .pool()
+        .get()
+        .map_err(|error| internal("pool", format!("DB: {error}")))?;
+    authorize_org_scope(headers, &mut conn, org_id).map_err(auth_error)?;
+    store::workspace_branch_for_org(&mut conn, org_id, workspace_id)
+        .map_err(|error| internal("workspace lookup", format!("{error}")))?
+        .ok_or_else(|| error_response(StatusCode::NOT_FOUND, "workspace_not_found", ""))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PlanMigrationBody {
+    pub id: Option<Uuid>,
+    pub source_seller_id: Uuid,
+    pub destination: DestinationTarget,
+    pub customer_owner_id: Uuid,
+    pub options: ReviewOptions,
+    pub window: Option<MigrationWindow>,
+    pub items: Vec<InventoryItem>,
+    #[serde(default)]
+    pub exclusions: Vec<Exclusion>,
+    #[serde(default)]
+    pub unsupported: Vec<UnsupportedData>,
+}
+
+/// `POST /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations`
+pub async fn plan_migration(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path((org_id, workspace_id)): Path<(Uuid, Uuid)>,
+    Json(body): Json<PlanMigrationBody>,
+) -> Result<Json<Value>, ApiError> {
+    let branch_id = authorize_workspace(&service, &headers, org_id, workspace_id)?;
+    let source = SourceScope {
+        org_id,
+        branch_id,
+        workspace_id,
+        seller_id: body.source_seller_id,
+    };
+    let customer = CustomerAuthorization {
+        customer_owner_id: body.customer_owner_id,
+        source_org_id: org_id,
+        authorized: true,
+    };
+    let job = WorkspaceMigrationJob::plan_from_inventory(
+        body.id.unwrap_or_else(Uuid::new_v4),
+        source,
+        body.destination,
+        customer,
+        body.options,
+        body.window,
+        body.items,
+        body.exclusions,
+        body.unsupported,
+        Utc::now(),
+    )
+    .map_err(refusal_response)?;
+    store::save_job(service.pool(), &job)
+        .map_err(|error| internal("save plan", error))?;
+    Ok(Json(json!({ "job": &job, "review": &job.review })))
+}
+
+/// `GET /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations`
+pub async fn list_migrations(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path((org_id, workspace_id)): Path<(Uuid, Uuid)>,
+) -> Result<Json<Value>, ApiError> {
+    let branch_id = authorize_workspace(&service, &headers, org_id, workspace_id)?;
+    let ids = store::list_job_ids(service.pool(), org_id, branch_id, workspace_id)
+        .map_err(|error| internal("list jobs", error))?;
+    let mut jobs = Vec::new();
+    for id in ids {
+        if let Some(job) = store::load_job(service.pool(), org_id, branch_id, workspace_id, id)
+            .map_err(|error| internal("load job", error))?
+        {
+            jobs.push(json!({
+                "id": job.id,
+                "phase": job.phase,
+                "paused": job.paused,
+                "plan_revision": job.review.plan_revision,
+                "manifest_sha256": job.manifest.sha256,
+                "active_writer": job.active_writer,
+            }));
+        }
+    }
+    Ok(Json(json!({ "migrations": jobs })))
+}
+
+/// `GET /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id`
+pub async fn get_migration(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path((org_id, workspace_id, job_id)): Path<(Uuid, Uuid, Uuid)>,
+) -> Result<Json<Value>, ApiError> {
+    let branch_id = authorize_workspace(&service, &headers, org_id, workspace_id)?;
+    let job = store::load_job(service.pool(), org_id, branch_id, workspace_id, job_id)
+        .map_err(|error| internal("load job", error))?
+        .ok_or_else(|| refusal_response(MigrationRefusal::NotFound))?;
+    Ok(Json(json!({ "job": job })))
+}
+
+/// `GET /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/audit`
+pub async fn migration_audit(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path((org_id, workspace_id, job_id)): Path<(Uuid, Uuid, Uuid)>,
+) -> Result<Json<Value>, ApiError> {
+    let branch_id = authorize_workspace(&service, &headers, org_id, workspace_id)?;
+    let job = store::load_job(service.pool(), org_id, branch_id, workspace_id, job_id)
+        .map_err(|error| internal("load job", error))?
+        .ok_or_else(|| refusal_response(MigrationRefusal::NotFound))?;
+    let mut events = store::load_audit_events(service.pool(), job_id)
+        .map_err(|error| internal("load audit", error))?;
+    if events.is_empty() {
+        events = job.audit.clone();
+    }
+    Ok(Json(json!({
+        "job_id": job_id,
+        "generated_at": Utc::now(),
+        "plan_revision": job.review.plan_revision,
+        "manifest_sha256": job.manifest.sha256,
+        "events": events,
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MigrationActionBody {
+    pub action: String,
+    #[serde(default)]
+    pub approver_role: Option<String>,
+    #[serde(default)]
+    pub approval_kind: Option<ApprovalKind>,
+    #[serde(default)]
+    pub target_revision: Option<String>,
+    #[serde(default)]
+    pub decision: Option<ApprovalDecision>,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub now: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub window: Option<MigrationWindow>,
+    #[serde(default)]
+    pub backup: Option<BackupRef>,
+    #[serde(default)]
+    pub restored_manifest_sha: Option<String>,
+    #[serde(default)]
+    pub destination_hashes: Option<BTreeMap<String, String>>,
+    #[serde(default)]
+    pub checks: Option<CutoverChecks>,
+    #[serde(default)]
+    pub routing_probe_ok: Option<bool>,
+    #[serde(default)]
+    pub write: Option<DestinationWrite>,
+    #[serde(default)]
+    pub comparison: Option<RollbackComparison>,
+    #[serde(default)]
+    pub access_verified: Option<bool>,
+    #[serde(default)]
+    pub authorized: Option<bool>,
+    #[serde(default)]
+    pub manifest: Option<InventoryManifest>,
+}
+
+fn action_result(
+    result: Result<(), MigrationRefusal>,
+) -> Result<(bool, Option<MigrationRefusal>), ApiError> {
+    match result {
+        Ok(()) => Ok((true, None)),
+        Err(refusal @ MigrationRefusal::PlanChanged { .. }) => Ok((false, Some(refusal))),
+        Err(refusal) => Err(refusal_response(refusal)),
+    }
+}
+
+/// `POST /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/action`
+pub async fn migration_action(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path((org_id, workspace_id, job_id)): Path<(Uuid, Uuid, Uuid)>,
+    Json(body): Json<MigrationActionBody>,
+) -> Result<Json<Value>, ApiError> {
+    let branch_id = authorize_workspace(&service, &headers, org_id, workspace_id)?;
+    let mut job = store::load_job(service.pool(), org_id, branch_id, workspace_id, job_id)
+        .map_err(|error| internal("load job", error))?
+        .ok_or_else(|| refusal_response(MigrationRefusal::NotFound))?;
+    let actor = actor_from_headers(&headers);
+    let actor = if actor.is_nil() { job.customer.customer_owner_id } else { actor };
+    let role = body.approver_role.clone().unwrap_or_default();
+    let now = body.now.unwrap_or_else(Utc::now);
+    let action = body.action.as_str();
+
+    let result: Result<(), MigrationRefusal> = match action {
+        "approve" => {
+            let kind = body.approval_kind.unwrap_or(ApprovalKind::CustomerOwner);
+            let revision = body
+                .target_revision
+                .clone()
+                .unwrap_or_else(|| job.plan_revision().to_string());
+            let decision = body.decision.unwrap_or(ApprovalDecision::Approved);
+            let note = body.note.clone().unwrap_or_default();
+            job.approve(kind, actor, &role, &revision, decision, &note, now)
+        }
+        "window" => match body.window.clone() {
+            Some(window) => job.set_window(window, actor, now).map(|_| ()),
+            None => Err(MigrationRefusal::WindowInvalid {
+                reason: "window payload is required".to_string(),
+            }),
+        },
+        "backup" => match body.backup.clone() {
+            Some(backup) => job.set_backup(backup, actor, now),
+            None => Err(MigrationRefusal::Malformed {
+                field: "backup".to_string(),
+            }),
+        },
+        "rehearse" => match body.restored_manifest_sha.clone() {
+            Some(sha) => job.rehearse_restore(&sha, actor, now),
+            None => Err(MigrationRefusal::Malformed {
+                field: "restored_manifest_sha".to_string(),
+            }),
+        },
+        "copy_snapshot" | "copy_delta" => {
+            let step = if action == "copy_snapshot" {
+                MigrationStep::CopySnapshot
+            } else {
+                MigrationStep::CopyDelta
+            };
+            let hashes = body.destination_hashes.clone().unwrap_or_default();
+            job.apply_copy_step(step, &hashes, actor, now).map(|_| ())
+        }
+        "verify" => match body.checks.clone() {
+            Some(checks) => job.verify_final(checks, actor, now).map(|_| ()),
+            None => Err(MigrationRefusal::Malformed {
+                field: "checks".to_string(),
+            }),
+        },
+        "freeze" => job.freeze_source(actor, now),
+        "cutover" | "switch" => {
+            job.switch_cutover(actor, body.target_revision.as_deref(), now)
+        }
+        "pause" => job.pause(actor, now),
+        "resume" => job.resume(actor, now),
+        "record_write" => match body.write.clone() {
+            Some(write) => job.record_destination_write(write, actor, now),
+            None => Err(MigrationRefusal::Malformed {
+                field: "write".to_string(),
+            }),
+        },
+        "rollback_before_writes" => {
+            let probe = body.routing_probe_ok.unwrap_or(false);
+            job.rollback_before_writes(actor, probe, now).map(|_| ())
+        }
+        "rollback_after_writes" => match body.comparison.clone() {
+            Some(comparison) => job
+                .rollback_after_writes(comparison, actor, now)
+                .map(|_| ()),
+            None => Err(MigrationRefusal::Malformed {
+                field: "comparison".to_string(),
+            }),
+        },
+        "accept" => {
+            let verified = body.access_verified.unwrap_or(false);
+            job.accept_cutover(actor, &role, verified, now).map(|_| ())
+        }
+        "decommission" => {
+            let authorized = body.authorized.unwrap_or(false);
+            job.decommission_source(actor, &role, authorized, now)
+        }
+        "revise_manifest" => match body.manifest.clone() {
+            Some(manifest) => job.revise_manifest(manifest, actor, now),
+            None => Err(MigrationRefusal::Malformed {
+                field: "manifest".to_string(),
+            }),
+        },
+        _ => {
+            return Err(error_response(
+                StatusCode::BAD_REQUEST,
+                "unknown_action",
+                action,
+            ))
+        }
+    };
+    store::save_job(service.pool(), &job)
+        .map_err(|error| internal("save job", error))?;
+    let (ok, deferred_refusal) = action_result(result)?;
+    if let Some(refusal) = deferred_refusal {
+        return Ok(Json(json!({
+            "ok": false,
+            "refusal": refusal,
+            "job": job,
+        })));
+    }
+    let email = actor_email(&headers);
+    if let Some(email) = email.as_deref() {
+        tracing::info!("workspace migration {action} by {email} on job {job_id} ok={ok}");
+    }
+    Ok(Json(json!({ "ok": ok, "job": job })))
+}
