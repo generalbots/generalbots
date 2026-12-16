@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-triage.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=2" />
+<link rel="stylesheet" href="/suite/tickets/tickets-escalation.css?v=1" />
 
 <div class="gb-app tickets-container" data-gb-app="tickets">
     <!-- Header -->
@@ -355,6 +356,7 @@
             </div>
         </div>
     </div>
+    <aside id="ticket-escalation-host" class="ticket-escalation-host" role="dialog" aria-live="polite" hidden></aside>
     <div id="ticketsAssistant"></div>
 </div>
 
@@ -365,6 +367,8 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/tickets/tickets-pane.js?v=3"></script>
+<script src="/suite/tickets/tickets-escalation-model.js?v=1"></script>
+<script src="/suite/tickets/tickets-escalation.js?v=1"></script>
 <script src="/suite/tickets/tickets-queue.js?v=2"></script>
 <script src="/suite/tickets/tickets.js?v=2"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
