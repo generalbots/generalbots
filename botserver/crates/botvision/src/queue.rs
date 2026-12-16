@@ -187,6 +187,23 @@ impl LayoutQueue {
             .cloned()
     }
 
+    /// An existing job for the same caller and document that a repeated submit
+    /// can reopen instead of starting a second paid parse. A failed job is not
+    /// reused: the caller may deliberately resubmit the same document.
+    pub fn find_reusable(&self, branch_id: Uuid, document_id: &str) -> Option<LayoutJob> {
+        if document_id.trim().is_empty() {
+            return None;
+        }
+        let jobs = self.jobs_guard().ok()?;
+        jobs.values()
+            .find(|job| {
+                job.branch_id == branch_id
+                    && job.document_id == document_id
+                    && job.status != JobStatus::Failed
+            })
+            .cloned()
+    }
+
     /// The caller's jobs, newest first.
     pub fn list(&self, branch_id: Uuid, limit: usize) -> Vec<LayoutJobSummary> {
         let Ok(jobs) = self.jobs_guard() else {
@@ -292,5 +309,77 @@ mod tests {
             .expect_err("three bytes are not a document");
         assert_eq!(error, LayoutError::CorruptFile);
         assert!(LayoutQueue::global().list(Uuid::nil(), 10).is_empty());
+    }
+
+    #[test]
+    fn a_repeated_document_id_reuses_the_same_job_per_branch() {
+        let queue = LayoutQueue::default();
+        let branch = Uuid::new_v4();
+        let other_branch = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let now = Utc::now();
+        {
+            let mut jobs = queue.jobs.lock().unwrap_or_else(|error| error.into_inner());
+            jobs.insert(
+                id,
+                LayoutJob {
+                    id,
+                    branch_id: branch,
+                    document_id: "scan-1".to_string(),
+                    file_name: "scan.pdf".to_string(),
+                    status: JobStatus::Completed,
+                    page_count: 2,
+                    pages: Vec::new(),
+                    error: None,
+                    created_at: now,
+                    updated_at: now,
+                    layout: None,
+                },
+            );
+        }
+        assert_eq!(
+            queue.find_reusable(branch, "scan-1").map(|job| job.id),
+            Some(id),
+            "the same caller and document reopen the finished job"
+        );
+        assert!(
+            queue.find_reusable(other_branch, "scan-1").is_none(),
+            "another branch never sees the job"
+        );
+        assert!(
+            queue.find_reusable(branch, "scan-2").is_none(),
+            "a different document starts its own job"
+        );
+    }
+
+    #[test]
+    fn a_failed_document_can_be_submitted_again() {
+        let queue = LayoutQueue::default();
+        let branch = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let now = Utc::now();
+        {
+            let mut jobs = queue.jobs.lock().unwrap_or_else(|error| error.into_inner());
+            jobs.insert(
+                id,
+                LayoutJob {
+                    id,
+                    branch_id: branch,
+                    document_id: "scan-failed".to_string(),
+                    file_name: "broken.pdf".to_string(),
+                    status: JobStatus::Failed,
+                    page_count: 0,
+                    pages: Vec::new(),
+                    error: Some("corrupt".to_string()),
+                    created_at: now,
+                    updated_at: now,
+                    layout: None,
+                },
+            );
+        }
+        assert!(
+            queue.find_reusable(branch, "scan-failed").is_none(),
+            "a failed job does not block a deliberate resubmission"
+        );
     }
 }
