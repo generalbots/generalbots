@@ -67,57 +67,53 @@ jobs:
           PLATFORM: ${{ inputs.platform }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import ipaddress
-          import os
-          import re
-          import sys
-          from urllib.parse import urlparse
-
-          url = os.environ["BOTSERVER_URL"].strip()
-          parsed = urlparse(url)
-          if (
-              parsed.scheme != "https"
-              or not parsed.netloc
-              or parsed.username
-              or parsed.password
-              or parsed.path not in ("", "/")
-              or parsed.query
-              or parsed.fragment
-          ):
-              print("::error::botserver_url must be a bare HTTPS origin: https://<host>[:port]")
-              sys.exit(1)
-          host = parsed.hostname or ""
-          if not host or host == "localhost" or host.endswith(".local"):
-              print("::error::botserver_url must be a DNS host, not a loopback/local name")
-              sys.exit(1)
-          try:
-              ipaddress.ip_address(host)
-          except ValueError:
-              pass
-          else:
-              print("::error::botserver_url must be a DNS name, not an IP address")
-              sys.exit(1)
-          if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", os.environ["ARTIFACT_TAG"].strip()):
-              print("::error::tag must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}")
-              sys.exit(1)
-          if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", os.environ["BUILD_REF"].strip()):
-              print("::error::ref must be a branch, tag or SHA")
-              sys.exit(1)
-          release = os.environ["RELEASE_TAG"].strip()
-          if release and not re.fullmatch(r"v[0-9A-Za-z][0-9A-Za-z._-]{0,63}", release):
-              print("::error::release_tag must look like v7.0.36")
-              sys.exit(1)
-          if os.environ["PLATFORM"] not in {"android", "ios", "both"}:
-              print("::error::platform must be android, ios or both")
-              sys.exit(1)
-          print("::add-mask::" + host)
-          print("inputs valid; botserver origin = https://<host> (hostname redacted)")
-          if release:
-              print(f"assets will be attached to release {release}")
-          else:
-              print("workflow artifacts only (release_tag is empty)")
-          PY
+          url="$(printf '%s' "$BOTSERVER_URL" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          case "$url" in
+            https://*) ;;
+            *) echo "::error::botserver_url must be a bare HTTPS origin: https://<host>[:port]"; exit 1 ;;
+          esac
+          rest="${url#https://}"
+          case "$rest" in
+            *@*|*/*|*\?*|*#*) echo "::error::botserver_url must be a bare HTTPS origin: https://<host>[:port]"; exit 1 ;;
+          esac
+          host="$rest"
+          if [[ "$host" == *:* ]]; then
+            port="${host##*:}"
+            host="${host%%:*}"
+            if [[ ! "$port" =~ ^[0-9]{1,5}$ ]]; then echo "::error::botserver_url must be a bare HTTPS origin: https://<host>[:port]"; exit 1; fi
+          fi
+          if [[ -z "$host" || "$host" == "localhost" || "$host" == *.local ]]; then
+            echo "::error::botserver_url must be a DNS host, not a loopback/local name"; exit 1
+          fi
+          if [[ "$host" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || "$host" == \[* || "$host" == *:* ]]; then
+            echo "::error::botserver_url must be a DNS name, not an IP address"; exit 1
+          fi
+          if [[ ! "$host" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$ ]]; then
+            echo "::error::botserver_url must be a DNS host"; exit 1
+          fi
+          tag="$(printf '%s' "$ARTIFACT_TAG" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [[ ! "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "::error::tag must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}"; exit 1
+          fi
+          ref="$(printf '%s' "$BUILD_REF" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [[ ! "$ref" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$ ]]; then
+            echo "::error::ref must be a branch, tag or SHA"; exit 1
+          fi
+          release="$(printf '%s' "$RELEASE_TAG" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [[ -n "$release" && ! "$release" =~ ^v[0-9A-Za-z][0-9A-Za-z._-]{0,63}$ ]]; then
+            echo "::error::release_tag must look like v7.0.36"; exit 1
+          fi
+          case "$PLATFORM" in
+            android|ios|both) ;;
+            *) echo "::error::platform must be android, ios or both"; exit 1 ;;
+          esac
+          echo "::add-mask::$host"
+          echo "inputs valid; botserver origin = https://<host> (hostname redacted)"
+          if [[ -n "$release" ]]; then
+            echo "assets will be attached to release $release"
+          else
+            echo "workflow artifacts only (release_tag is empty)"
+          fi
 
   android:
     name: Android debug APK + AAB
@@ -139,15 +135,13 @@ jobs:
           BOTSERVER_URL: ${{ inputs.botserver_url }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os
-          from urllib.parse import urlparse
-          origin = os.environ["BOTSERVER_URL"].strip()
-          host = urlparse(origin).hostname or ""
-          print(f"::add-mask::{host}")
-          print(f"::add-mask::{origin}")
-          print("Resolved botserver origin: https://<host> (hostname redacted in public logs)")
-          PY
+          url="$(printf '%s' "$BOTSERVER_URL" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          origin="${url%/}"
+          rest="${origin#https://}"
+          host="${rest%%:*}"
+          echo "::add-mask::$host"
+          echo "::add-mask::$origin"
+          echo "Resolved botserver origin: https://<host> (hostname redacted in public logs)"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
@@ -183,23 +177,16 @@ jobs:
           BOTSERVER_URL: ${{ inputs.botserver_url }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json
-          import os
-
-          origin = os.environ["BOTSERVER_URL"].strip().rstrip("/")
-          with open("botapp/tauri.mobile.conf.json", encoding="utf-8") as handle:
-              conf = json.load(handle)
-          csp = conf["app"]["security"]["csp"]
-          marker = "connect-src "
-          if marker not in csp:
-              raise SystemExit("connect-src directive missing from tauri.conf.json CSP")
-          csp = csp.replace(marker, f"{marker}{origin} ", 1)
-          out = os.path.join(os.environ["RUNNER_TEMP"], "tauri.mobile.json")
-          with open(out, "w", encoding="utf-8") as handle:
-              json.dump({"app": {"security": {"csp": csp}}}, handle)
-          print(f"mobile Tauri config override written to {out}")
-          PY
+          origin="$(printf '%s' "$BOTSERVER_URL" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          origin="${origin%/}"
+          jq --arg origin "$origin" '
+            .app.security.csp as $csp
+            | if ($csp | contains("connect-src ")) then
+                {app: {security: {csp: ($csp | sub("connect-src "; "connect-src \($origin) "))}}}
+              else error("connect-src directive missing from tauri.conf.json CSP")
+              end
+          ' botapp/tauri.mobile.conf.json > "$RUNNER_TEMP/tauri.mobile.json"
+          echo "mobile Tauri config override written to $RUNNER_TEMP/tauri.mobile.json"
       - name: Build debug-signed APK and AAB
         working-directory: botapp
         env:
@@ -266,15 +253,13 @@ jobs:
           BOTSERVER_URL: ${{ inputs.botserver_url }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os
-          from urllib.parse import urlparse
-          origin = os.environ["BOTSERVER_URL"].strip()
-          host = urlparse(origin).hostname or ""
-          print(f"::add-mask::{host}")
-          print(f"::add-mask::{origin}")
-          print("Resolved botserver origin: https://<host> (hostname redacted in public logs)")
-          PY
+          url="$(printf '%s' "$BOTSERVER_URL" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          origin="${url%/}"
+          rest="${origin#https://}"
+          host="${rest%%:*}"
+          echo "::add-mask::$host"
+          echo "::add-mask::$origin"
+          echo "Resolved botserver origin: https://<host> (hostname redacted in public logs)"
       - name: Select Xcode and install CocoaPods
         run: |
           set -euo pipefail
@@ -292,23 +277,16 @@ jobs:
           BOTSERVER_URL: ${{ inputs.botserver_url }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json
-          import os
-
-          origin = os.environ["BOTSERVER_URL"].strip().rstrip("/")
-          with open("botapp/tauri.mobile.conf.json", encoding="utf-8") as handle:
-              conf = json.load(handle)
-          csp = conf["app"]["security"]["csp"]
-          marker = "connect-src "
-          if marker not in csp:
-              raise SystemExit("connect-src directive missing from tauri.conf.json CSP")
-          csp = csp.replace(marker, f"{marker}{origin} ", 1)
-          out = os.path.join(os.environ["RUNNER_TEMP"], "tauri.mobile.json")
-          with open(out, "w", encoding="utf-8") as handle:
-              json.dump({"app": {"security": {"csp": csp}}}, handle)
-          print(f"mobile Tauri config override written to {out}")
-          PY
+          origin="$(printf '%s' "$BOTSERVER_URL" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          origin="${origin%/}"
+          jq --arg origin "$origin" '
+            .app.security.csp as $csp
+            | if ($csp | contains("connect-src ")) then
+                {app: {security: {csp: ($csp | sub("connect-src "; "connect-src \($origin) "))}}}
+              else error("connect-src directive missing from tauri.conf.json CSP")
+              end
+          ' botapp/tauri.mobile.conf.json > "$RUNNER_TEMP/tauri.mobile.json"
+          echo "mobile Tauri config override written to $RUNNER_TEMP/tauri.mobile.json"
       - name: Build unsigned IPA
         working-directory: botapp
         env:
