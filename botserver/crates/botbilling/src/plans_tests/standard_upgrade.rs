@@ -315,3 +315,69 @@ fn published_monthly_or_yearly_term_and_currency_are_enforced_per_seller() {
     ));
 }
 
+#[test]
+fn revisions_always_advance_and_paid_upgrades_clear_the_old_trial() {
+    let now = Utc::now();
+    let plan = shared_plan(399, "usd", BillingPeriod::Monthly, Some(14));
+    let mut free = snapshot("free", now);
+    // Snapshot revision equal to request.now must still produce a newer revision.
+    let req = request(now);
+    let trial = plan_standard_upgrade(&plan, &free, &req);
+    let after_trial = apply_upgrade_mutation(&free, &trial).expect("trial applies");
+    assert!(after_trial.revision > free.revision);
+    assert_eq!(after_trial.trial_end, Some(now + Duration::days(14)));
+
+    free.trial_end = Some(now - Duration::days(30));
+    let paid = plan_standard_upgrade(&plan, &free, &req);
+    let StandardUpgradeDecision::Apply(mutation) = paid.clone() else {
+        panic!("paid upgrade applies");
+    };
+    assert_eq!(mutation.status, "active");
+    assert_eq!(mutation.trial_end, None);
+    assert!(mutation.new_revision > free.revision);
+    let after_paid = apply_upgrade_mutation(&free, &paid).expect("paid applies");
+    assert_eq!(after_paid.trial_end, None);
+    assert_eq!(after_paid.previous_trial_end, free.trial_end);
+    // Replaying the same mutation against the already-upgraded snapshot is a no-op.
+    assert_eq!(apply_upgrade_mutation(&after_paid, &paid), None);
+}
+
+#[test]
+fn quote_expiry_is_inclusive_and_idempotency_is_branch_scoped_and_retryable() {
+    let now = Utc::now();
+    let plan = shared_plan(399, "usd", BillingPeriod::Monthly, Some(14));
+    let free = snapshot("free", now);
+
+    let mut at_expiry = request(now);
+    at_expiry.quote_expires_at = Some(now);
+    assert!(matches!(
+        plan_standard_upgrade(&plan, &free, &at_expiry),
+        StandardUpgradeDecision::Rejected(UpgradeRejection::QuoteExpired { .. })
+    ));
+
+    let req = request(now);
+    let mut ledger = StandardUpgradeLedger::default();
+    // A validation rejection must not consume the idempotency key.
+    let rejected = StandardUpgradeDecision::Rejected(UpgradeRejection::RevisionConflict {
+        expected: req.expected_revision,
+        actual: free.revision,
+    });
+    assert_eq!(ledger.execute(&req, rejected.clone()), rejected);
+    assert_eq!(ledger.receipt(&req.idempotency_key), None);
+    let accepted = plan_standard_upgrade(&plan, &free, &req);
+    assert_eq!(ledger.execute(&req, accepted.clone()), accepted);
+    assert_eq!(ledger.receipt(&req.idempotency_key), Some(&accepted));
+
+    // Another seller may use the same idempotency key independently.
+    let mut other_branch = req.clone();
+    other_branch.account_branch_id = Uuid::from_bytes([2; 16]);
+    let mut other_seller = snapshot("free", now);
+    other_seller.branch_id = other_branch.account_branch_id;
+    other_seller.org_id = Uuid::from_bytes([20; 16]);
+    let other_decision = plan_standard_upgrade(&plan, &other_seller, &other_branch);
+    assert!(matches!(
+        ledger.execute(&other_branch, other_decision),
+        StandardUpgradeDecision::Apply(_)
+    ));
+}
+

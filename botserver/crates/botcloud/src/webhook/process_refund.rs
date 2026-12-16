@@ -28,6 +28,8 @@ struct RefundItem {
     id: String,
     #[serde(default)]
     amount: Option<i64>,
+    #[serde(default)]
+    created: Option<i64>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -61,22 +63,35 @@ struct RefundDetails {
 fn parse_refund_details(object: &serde_json::Value) -> Result<RefundDetails, String> {
     let parsed: RefundEventObject =
         serde_json::from_value(object.clone()).map_err(|e| format!("parse refund event: {e}"))?;
-    let last_refund = parsed
-        .refunds
-        .as_ref()
-        .and_then(|list| list.data.last());
-    let refund_id = match last_refund {
-        Some(item) => item.id.clone(),
+    // Stripe lists refunds newest-first; when timestamps are present use the
+    // latest one so a second partial refund never reuses the first refund id.
+    let latest_refund = match parsed.refunds.as_ref() {
+        Some(list) if list.data.iter().any(|item| item.created.is_some()) => {
+            list.data.iter().max_by_key(|item| item.created.unwrap_or(i64::MIN))
+        }
+        Some(list) => list.data.first(),
+        None => None,
+    };
+    let refund_id = match latest_refund {
+        Some(item) => item.id.trim().to_string(),
         None => parsed
             .id
-            .clone()
+            .as_deref()
+            .map(str::trim)
+            .map(str::to_string)
             .ok_or_else(|| "refund event has no refund or charge id".to_string())?,
     };
-    let amount_minor = last_refund
+    if refund_id.is_empty() {
+        return Err("refund event has no refund or charge id".to_string());
+    }
+    let amount_minor = latest_refund
         .and_then(|item| item.amount)
         .or(parsed.amount_refunded)
         .or(parsed.amount)
         .ok_or_else(|| "refund event has no amount".to_string())?;
+    if amount_minor <= 0 {
+        return Err("refund amount must be positive".to_string());
+    }
     let external_invoice_id = parsed
         .invoice
         .or_else(|| {
@@ -85,19 +100,19 @@ fn parse_refund_details(object: &serde_json::Value) -> Result<RefundDetails, Str
                 .as_ref()
                 .and_then(|metadata| metadata.get("external_invoice_id").cloned())
         })
-        .filter(|value| !value.trim().is_empty())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
         .ok_or_else(|| "refund event has no external invoice id".to_string())?;
     let customer_id = parsed
         .customer
-        .filter(|value| !value.trim().is_empty())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
         .ok_or_else(|| "refund event has no customer id".to_string())?;
     let currency = parsed
         .currency
-        .filter(|value| !value.trim().is_empty())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
         .ok_or_else(|| "refund event has no currency".to_string())?;
-    if amount_minor <= 0 {
-        return Err("refund amount must be positive".to_string());
-    }
     Ok(RefundDetails {
         refund_id,
         external_invoice_id,
@@ -108,7 +123,7 @@ fn parse_refund_details(object: &serde_json::Value) -> Result<RefundDetails, Str
 }
 
 fn refund_major(amount_minor: i64) -> BigDecimal {
-    bd(amount_minor as f64 / 100.0)
+    BigDecimal::from(amount_minor) / BigDecimal::from(100i64)
 }
 
 /// Applies one verified `charge.refunded` / `refund.created` object against
@@ -155,7 +170,7 @@ pub(super) async fn process_refund_event(
             else {
                 return Ok(None);
             };
-            if !invoice.currency.eq_ignore_ascii_case(&details.currency)
+            if !invoice.currency.trim().eq_ignore_ascii_case(&details.currency)
                 || invoice.amount_paid <= bd(0.0)
                 || matches!(invoice.status.as_str(), "void" | "voided")
             {
@@ -230,4 +245,77 @@ pub(super) async fn process_refund_event(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn charge_refunded_selects_the_newest_refund_in_stripe_order() {
+        let object = json!({
+            "id": "ch_1",
+            "invoice": " in_1 ",
+            "customer": " cus_1 ",
+            "currency": " usd ",
+            "amount_refunded": 1000,
+            "refunds": {
+                "data": [
+                    {"id": " re_2 ", "amount": 600, "created": 200},
+                    {"id": "re_1", "amount": 400, "created": 100}
+                ]
+            }
+        });
+        let details = parse_refund_details(&object).expect("parses");
+        assert_eq!(details.refund_id, "re_2");
+        assert_eq!(details.amount_minor, 600);
+        assert_eq!(details.external_invoice_id, "in_1");
+        assert_eq!(details.customer_id, "cus_1");
+        assert_eq!(details.currency, "usd");
+    }
+
+    #[test]
+    fn unstamped_refund_lists_prefer_the_first_entry_and_reject_bad_amounts() {
+        let object = json!({
+            "id": "ch_1",
+            "invoice": "in_1",
+            "customer": "cus_1",
+            "currency": "USD",
+            "refunds": {
+                "data": [
+                    {"id": "re_new", "amount": 250},
+                    {"id": "re_old", "amount": 100}
+                ]
+            }
+        });
+        let details = parse_refund_details(&object).expect("parses");
+        assert_eq!(details.refund_id, "re_new");
+        assert_eq!(details.amount_minor, 250);
+
+        let zero = json!({
+            "id": "re_zero",
+            "invoice": "in_1",
+            "customer": "cus_1",
+            "currency": "USD",
+            "amount": 0
+        });
+        assert!(parse_refund_details(&zero).is_err());
+
+        let blank_id = json!({
+            "id": "  ",
+            "invoice": "in_1",
+            "customer": "cus_1",
+            "currency": "USD",
+            "amount": 100
+        });
+        assert!(parse_refund_details(&blank_id).is_err());
+    }
+
+    #[test]
+    fn minor_units_convert_exactly_without_binary_float_drift() {
+        assert_eq!(refund_major(1).to_string(), "0.01");
+        assert_eq!(refund_major(1999).to_string(), "19.99");
+        assert_eq!(refund_major(100000001).to_string(), "1000000.01");
+    }
 }

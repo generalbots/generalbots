@@ -312,3 +312,43 @@ fn paid_replay_is_idempotent_and_paid_event_can_bootstrap_missing_draft() {
     assert!(plan.mark_paid);
 }
 
+#[test]
+fn subscription_id_with_a_foreign_customer_id_never_matches() {
+    let mappings = vec![mapping(
+        stripe("live", "seller-a"),
+        1,
+        11,
+        "cus_a",
+        Some("sub_a"),
+        "buyer@example.com",
+    )];
+    let proc = stripe("live", "seller-a");
+    let resolved = resolve_subscription_mapping(
+        &SubscriptionLookup {
+            processor: &proc,
+            external_customer_id: Some("cus_b"),
+            external_subscription_id: Some("sub_a"),
+        },
+        &mappings,
+    );
+    assert_eq!(resolved, MappingResolution::Unmatched);
+
+    // With no customer id at all the verified subscription id is authoritative.
+    let resolved = resolve_subscription_mapping(
+        &SubscriptionLookup {
+            processor: &proc,
+            external_customer_id: None,
+            external_subscription_id: Some(" sub_a "),
+        },
+        &mappings,
+    );
+    assert_eq!(
+        resolved,
+        MappingResolution::Mapped {
+            org_id: id(101),
+            branch_id: id(1),
+            local_subscription_id: id(11),
+        }
+    );
+}
+

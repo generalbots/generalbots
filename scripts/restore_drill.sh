@@ -25,7 +25,10 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-checks="$here/restore_drill_checks.py"
+recovery_tools() {
+  cargo run --locked --quiet --manifest-path "$here/botcheck/Cargo.toml" \
+    --no-default-features --features tools --bin recovery-tools -- "$@"
+}
 
 dsn="${DATABASE_URL:-}"
 safe_dsn=""
@@ -52,7 +55,7 @@ new_dump() {
 }
 
 # Offline proof of the dump guarantees: unique names and mode 0600. The
-# credential/argv half of the test lives in restore_drill_checks.py --self-test.
+# credential/argv half of the test lives in recovery-tools restore_drill_checks --self-test.
 security_self_test() {
   local first second path mode failures=0
   first="$(new_dump)"
@@ -93,7 +96,8 @@ done
 
 if [ "$self_test" = "1" ]; then
   security_self_test || exit 1
-  exec python3 "$checks" --self-test
+  recovery_tools restore_drill_checks --self-test
+  exit $?
 fi
 
 if [ -z "$dsn" ]; then
@@ -136,7 +140,7 @@ cleanup() {
 # workdir (including the 0600 env file) and the throwaway database.
 trap cleanup EXIT
 
-needed=(psql python3)
+needed=(cargo psql)
 if [ "$verify_only" = "0" ]; then
   needed+=(pg_dump pg_restore)
 fi
@@ -145,17 +149,17 @@ for tool in "${needed[@]}"; do
   command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
 done
 if [ ${#missing[@]} -gt 0 ]; then
-  echo "error: missing required tool(s): ${missing[*]} — install the PostgreSQL client" >&2
+  echo "error: missing required tool(s): ${missing[*]} — install Rust and the PostgreSQL client" >&2
   exit 2
 fi
 
 # Credentials must never appear in a process argument list (`ps` exposes argv to
 # every local user). Write them to a 0600 env file inside the private workdir,
 # source it so libpq tools inherit PGUSER/PGPASSWORD, and keep a credential-free
-# DSN for every psql/pg_dump/pg_restore/python3 invocation below. The env file
-# lives in $workdir and is removed by cleanup() on every exit path.
+# DSN for every psql/pg_dump/pg_restore/recovery-tools invocation below. The env
+# file lives in $workdir and is removed by cleanup() on every exit path.
 conn_env="$workdir/pg.env"
-safe_dsn="$(python3 "$checks" --prepare-conn "$conn_env" <<< "$dsn")"
+safe_dsn="$(recovery_tools restore_drill_checks --prepare-conn "$conn_env" <<< "$dsn")"
 # shellcheck disable=SC1090
 source "$conn_env"
 
@@ -168,7 +172,7 @@ if [ "$verify_only" = "1" ]; then
     args+=(--expected "$expected")
   fi
   set +e
-  python3 "$checks" "${args[@]}"
+  recovery_tools restore_drill_checks "${args[@]}"
   status=$?
   set -e
   echo "report: $report"
@@ -186,7 +190,7 @@ if [ -z "$dump" ]; then
   echo "-- dump: $masked -> $dump"
   pg_dump -Fc -d "$safe_dsn" -f "$dump"
   expected="${expected:-$dump.manifest.json}"
-  python3 "$checks" --dsn "$safe_dsn" --manifest "$expected"
+  recovery_tools restore_drill_checks --dsn "$safe_dsn" --manifest "$expected"
 elif [ -z "$expected" ] && [ -f "${dump}.manifest.json" ]; then
   expected="${dump}.manifest.json"
 fi
@@ -200,7 +204,7 @@ note="\`$(basename "$dump")\` restored with pg_restore --exit-on-error"
 echo "-- throwaway database: $scratch"
 psql "$safe_dsn" -v ON_ERROR_STOP=1 -q -c "create database \"$scratch\""
 scratch_created="1"
-scratch_url="$(python3 "$checks" --scratch-url "$safe_dsn" --name "$scratch")"
+scratch_url="$(recovery_tools restore_drill_checks --scratch-url "$safe_dsn" --name "$scratch")"
 
 echo "-- restore: $(basename "$dump") -> $scratch"
 if ! pg_restore --no-owner --no-privileges --exit-on-error -d "$scratch_url" "$dump"; then
@@ -216,7 +220,7 @@ if [ -n "$expected" ]; then
 fi
 
 set +e
-python3 "$checks" "${args[@]}"
+recovery_tools restore_drill_checks "${args[@]}"
 status=$?
 set -e
 

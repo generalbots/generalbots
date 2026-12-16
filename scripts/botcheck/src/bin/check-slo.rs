@@ -1,8 +1,10 @@
 //! Enforce the performance budgets from `ops/slo.yaml` (#2115).
 //!
-//! Port of scripts/check_slo.py plus the shared pieces in scripts/slo_common.py.
+//! Rust port of the retired `scripts/check_slo.py` plus `scripts/slo_common.py`
+//! (#2115, #4161).
 
 use serde_json::{Map, Value};
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::io::{self, Read};
@@ -38,12 +40,39 @@ fn map_put(map: &mut Vec<(String, YVal)>, key: String, val: YVal) {
 fn strip_comment(line: &str) -> String {
     let chars: Vec<char> = line.chars().collect();
     let mut out = String::new();
-    let mut quoted = false;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
     for (index, &ch) in chars.iter().enumerate() {
-        if ch == '"' {
-            quoted = !quoted;
+        if escaped {
+            out.push(ch);
+            escaped = false;
+            continue;
         }
-        if ch == '#' && !quoted && (index == 0 || chars[index - 1] == ' ' || chars[index - 1] == '\t') {
+        match quote {
+            Some('"') => {
+                out.push(ch);
+                if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    quote = None;
+                }
+                continue;
+            }
+            Some('\'') => {
+                out.push(ch);
+                if ch == '\'' {
+                    quote = None;
+                }
+                continue;
+            }
+            _ => {}
+        }
+        if ch == '"' || ch == '\'' {
+            quote = Some(ch);
+            out.push(ch);
+            continue;
+        }
+        if ch == '#' && (index == 0 || chars[index - 1] == ' ' || chars[index - 1] == '\t') {
             break;
         }
         out.push(ch);
@@ -165,7 +194,13 @@ fn parse_simple_yaml(text: &str) -> Result<YVal, String> {
         lines.push(Line { indent, text: stripped.trim().to_string() });
     }
     let first_indent = lines.first().map(|l| l.indent).unwrap_or(0);
-    let (parsed, _) = parse_block(&lines, 0, first_indent)?;
+    let (parsed, next) = parse_block(&lines, 0, first_indent)?;
+    if next != lines.len() {
+        return Err(format!(
+            "unexpected indentation or trailing content near {:?}",
+            lines[next].text
+        ));
+    }
     match parsed {
         YVal::Obj(_) => Ok(parsed),
         _ => Err("the SLO config must be a mapping at the top level".to_string()),
@@ -254,6 +289,9 @@ fn expand_objectives(mut config: YVal) -> Result<YVal, String> {
         if parts.len() < 3 {
             return Err(format!("not enough values to unpack from objective key '{key}'"));
         }
+        if parts[1].is_empty() || parts[2].is_empty() {
+            return Err(format!("objective key '{key}' must have a non-empty id and field"));
+        }
         let (identifier, field) = (parts[1].to_string(), parts[2].to_string());
         if let Some((_, fields)) = grouped.iter_mut().find(|(id, _)| id.as_str() == identifier.as_str()) {
             map_put(fields, field, value);
@@ -271,12 +309,72 @@ fn expand_objectives(mut config: YVal) -> Result<YVal, String> {
             None => String::new(),
         };
         let ratio = fields.iter().find(|(k, _)| k == "target").map(|(_, v)| v);
-        let threshold = fields.iter().find(|(k, _)| k == "threshold_ms").map(|(_, v)| v);
-        let latency = matches!(metric_kind.as_str(), "latency_histogram" | "llm_first_token" | "llm_answer");
-        if latency && threshold.is_none() {
+        let threshold_ms = fields.iter().find(|(k, _)| k == "threshold_ms").map(|(_, v)| v);
+        let threshold_us = fields.iter().find(|(k, _)| k == "threshold_us").map(|(_, v)| v);
+        if !matches!(
+            metric_kind.as_str(),
+            "latency_histogram"
+                | "error_rate"
+                | "llm_first_token"
+                | "llm_answer"
+                | "ws_handshake"
+                | "hotpath_latency"
+        ) {
+            return Err(format!(
+                "objective {identifier} has unrecognized metric kind '{metric_kind}' (expected latency_histogram, error_rate, llm_first_token, llm_answer, ws_handshake or hotpath_latency)"
+            ));
+        }
+        if let Some(target) = ratio {
+            let r = to_f64(target)?;
+            if !r.is_finite() || r <= 0.0 || r >= 1.0 {
+                return Err(format!(
+                    "objective {identifier} target must be a ratio in (0,1), got {}",
+                    y_str(target)
+                ));
+            }
+        }
+        let hotpath = metric_kind == "hotpath_latency";
+        let latency = hotpath
+            || matches!(
+                metric_kind.as_str(),
+                "latency_histogram" | "llm_first_token" | "llm_answer"
+            );
+        let null = YVal::Null;
+        if hotpath && threshold_us.is_none() {
+            return Err(format!(
+                "objective {identifier} is a hotpath_latency objective without threshold_us; a microsecond budget cannot be derived"
+            ));
+        }
+        if hotpath && threshold_ms.is_some() {
+            return Err(format!(
+                "objective {identifier} is a hotpath_latency objective with threshold_ms; use threshold_us only"
+            ));
+        }
+        if !hotpath && threshold_us.is_some() {
+            return Err(format!(
+                "objective {identifier} declares threshold_us but is not a hotpath_latency objective"
+            ));
+        }
+        if latency && !hotpath && threshold_ms.is_none() {
             return Err(format!(
                 "objective {identifier} is a latency objective without threshold_ms; a millisecond budget cannot be derived"
             ));
+        }
+        if latency && !hotpath {
+            let limit = to_f64(threshold_ms.unwrap_or(&null))?;
+            if !limit.is_finite() || limit <= 0.0 {
+                return Err(format!(
+                    "objective {identifier} threshold_ms must be a positive finite number"
+                ));
+            }
+        }
+        if hotpath {
+            let limit = to_f64(threshold_us.unwrap_or(&null))?;
+            if !limit.is_finite() || limit <= 0.0 {
+                return Err(format!(
+                    "objective {identifier} threshold_us must be a positive finite number"
+                ));
+            }
         }
         if !latency && ratio.is_none() {
             return Err(format!(
@@ -295,11 +393,17 @@ fn expand_objectives(mut config: YVal) -> Result<YVal, String> {
             ("profile".into(), YVal::Str("local-mock".into())),
             ("metric".into(), YVal::Str(metric_kind)),
         ];
-        let null = YVal::Null;
-        let target = if latency {
+        let target = if hotpath {
+            map_put(&mut entry, "stat".into(), YVal::Str("p95".into()));
+            map_put(&mut entry, "unit".into(), YVal::Str("us".into()));
+            to_f64(match threshold_us {
+                Some(v) => v,
+                None => &null,
+            })?
+        } else if latency {
             map_put(&mut entry, "stat".into(), YVal::Str("p95".into()));
             map_put(&mut entry, "unit".into(), YVal::Str("ms".into()));
-            to_f64(match threshold {
+            to_f64(match threshold_ms {
                 Some(v) => v,
                 None => &null,
             })?
@@ -427,12 +531,15 @@ fn j_str(v: &Value) -> String {
 
 fn apply_cost(snapshot: &mut Value, config: &YVal) -> Result<Value, String> {
     let cost = match snapshot.get("cost") {
+        None | Some(Value::Null) => return Ok(Value::Object(Map::new())),
         Some(v) if v.is_object() => v.clone(),
-        _ => return Ok(Value::Object(Map::new())),
+        Some(_) => return Err("snapshot 'cost' must be an object".to_string()),
     };
     let model = match cost.get("model") {
-        Some(v) => j_str(v),
-        None => String::new(),
+        Some(Value::String(value)) if !value.is_empty() => value.clone(),
+        Some(Value::String(_)) => return Err("snapshot cost.model must not be empty".to_string()),
+        Some(_) => return Err("snapshot cost.model must be a string".to_string()),
+        None => return Err("snapshot cost.model is required".to_string()),
     };
     let empty = YVal::Obj(Vec::new());
     let pricing = match y_get(config, "pricing") {
@@ -444,14 +551,23 @@ fn apply_cost(snapshot: &mut Value, config: &YVal) -> Result<Value, String> {
         _ => &empty,
     };
     let price = match y_get(models, &model) {
-        Some(v) if y_truthy(v) => v,
-        Some(_) => &empty,
+        Some(v) if matches!(v, YVal::Obj(_)) => v,
+        Some(_) => {
+            return Err(format!(
+                "model '{model}' pricing entry in ops/slo.yaml must be a mapping"
+            ))
+        }
         None => {
             return Err(format!(
                 "model '{model}' has no price in ops/slo.yaml; add it instead of guessing"
             ))
         }
     };
+    if y_get(price, "input").is_none() && y_get(price, "output").is_none() {
+        return Err(format!(
+            "model '{model}' has neither input nor output price in ops/slo.yaml; add it instead of guessing"
+        ));
+    }
     let price_in = match y_get(price, "input") {
         Some(v) => to_f64(v)?,
         None => 0.0,
@@ -460,6 +576,11 @@ fn apply_cost(snapshot: &mut Value, config: &YVal) -> Result<Value, String> {
         Some(v) => to_f64(v)?,
         None => 0.0,
     };
+    if !price_in.is_finite() || price_in < 0.0 || !price_out.is_finite() || price_out < 0.0 {
+        return Err(format!(
+            "model '{model}' prices in ops/slo.yaml must be finite non-negative numbers"
+        ));
+    }
     let conversations = match cost.get("conversations") {
         Some(v) => value_to_i64(v)?,
         None => 0,
@@ -474,6 +595,9 @@ fn apply_cost(snapshot: &mut Value, config: &YVal) -> Result<Value, String> {
     };
     if conversations <= 0 {
         return Err("cost.conversations must be a positive integer".to_string());
+    }
+    if !tokens_in.is_finite() || tokens_in < 0.0 || !tokens_out.is_finite() || tokens_out < 0.0 {
+        return Err("cost.tokens_in and cost.tokens_out must be finite non-negative numbers".to_string());
     }
     let per_conversation = (tokens_in / conversations as f64) / 1_000_000.0 * price_in
         + (tokens_out / conversations as f64) / 1_000_000.0 * price_out;
@@ -556,6 +680,98 @@ fn y_get_json(v: &YVal, key: &str) -> Value {
     }
 }
 
+fn fmt_set(set: &BTreeSet<String>) -> String {
+    set.iter().cloned().collect::<Vec<_>>().join(", ")
+}
+
+fn snapshot_profile(snapshot: &Value) -> Result<Option<&str>, String> {
+    match snapshot.get("profile") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) if value.is_empty() => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.as_str())),
+        Some(other) => Err(format!(
+            "snapshot profile must be a string, got {other}"
+        )),
+    }
+}
+
+fn slo_profile(slo: &YVal) -> String {
+    match y_get(slo, "profile") {
+        Some(value) if y_truthy(value) => y_str(value),
+        _ => "local-mock".to_string(),
+    }
+}
+
+fn snapshot_metadata(snapshot: &Value) -> Value {
+    let mut out = Map::new();
+    for key in [
+        "profile",
+        "source",
+        "measured_at",
+        "measured_at_epoch_s",
+        "status",
+        "window_days",
+    ] {
+        if let Some(value) = snapshot.get(key) {
+            out.insert(key.to_string(), value.clone());
+        }
+    }
+    let status_provisional = snapshot
+        .get("status")
+        .and_then(Value::as_str)
+        .map(|status| status.eq_ignore_ascii_case("provisional"))
+        .unwrap_or(false);
+    let provisional_flag = snapshot
+        .get("provisional")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    out.insert(
+        "provisional".into(),
+        Value::Bool(status_provisional || provisional_flag),
+    );
+    Value::Object(out)
+}
+
+fn validate_baseline_inputs(
+    snapshot_source: &str,
+    baseline_source: Option<&str>,
+) -> Result<(), String> {
+    let Some(baseline) = baseline_source else {
+        return Ok(());
+    };
+    if snapshot_source == baseline {
+        return Err(format!(
+            "baseline {baseline} is the same input as the candidate snapshot; regression comparison needs a distinct candidate and reference"
+        ));
+    }
+    if snapshot_source != "-" && baseline != "-" {
+        if let (Ok(candidate), Ok(reference)) = (
+            fs::canonicalize(snapshot_source),
+            fs::canonicalize(baseline),
+        ) {
+            if candidate == reference {
+                return Err(format!(
+                    "baseline {baseline} resolves to the same file as the candidate snapshot; regression comparison needs a distinct candidate and reference"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn report_ids(report: &Value, field: &str) -> BTreeSet<String> {
+    report
+        .get(field)
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(|value| value.to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn evaluate(
     config: &YVal,
     snapshot: &Value,
@@ -569,18 +785,102 @@ fn evaluate(
         Some(YVal::List(list)) if !list.is_empty() => list.clone(),
         _ => return Err("ops/slo.yaml declares no slos".to_string()),
     };
-    let mut selected_profile = profile.map(|p| p.to_string());
-    if selected_profile.is_none() {
-        let declared: Vec<String> = slos
-            .iter()
-            .filter_map(|slo| y_get(slo, "profile").map(y_str))
-            .collect();
-        if let Some(Value::String(candidate)) = snapshot.get("profile") {
-            if declared.iter().any(|d| d == candidate) {
+    let declared_profiles: BTreeSet<String> = slos
+        .iter()
+        .map(slo_profile)
+        .filter(|profile| !profile.is_empty())
+        .collect();
+    let declared_classes: BTreeSet<String> = slos
+        .iter()
+        .filter_map(|slo| match y_get(slo, "class") {
+            Some(value) if y_truthy(value) => Some(y_str(value)),
+            _ => None,
+        })
+        .filter(|class| !class.is_empty())
+        .collect();
+    let candidate_profile = snapshot_profile(snapshot)?.map(|value| value.to_string());
+
+    let mut selected_profile: Option<String> = None;
+    match profile {
+        Some(requested) => {
+            if !declared_profiles.contains(requested) {
+                return Err(format!(
+                    "unknown profile '{requested}' (declared profiles: [{}])",
+                    fmt_set(&declared_profiles)
+                ));
+            }
+            if let Some(candidate) = &candidate_profile {
+                if candidate.as_str() != requested {
+                    return Err(format!(
+                        "snapshot profile '{candidate}' is incompatible with requested profile '{requested}'"
+                    ));
+                }
+            }
+            selected_profile = Some(requested.to_string());
+        }
+        None => {
+            if let Some(candidate) = &candidate_profile {
+                if !declared_profiles.contains(candidate) {
+                    return Err(format!(
+                        "snapshot profile '{candidate}' is not declared in ops/slo.yaml (declared profiles: [{}])",
+                        fmt_set(&declared_profiles)
+                    ));
+                }
                 selected_profile = Some(candidate.clone());
             }
         }
     }
+    let mut selected_class: Option<String> = None;
+    if let Some(requested) = klass {
+        if !declared_classes.contains(requested) {
+            return Err(format!(
+                "unknown class '{requested}' (declared classes: [{}])",
+                fmt_set(&declared_classes)
+            ));
+        }
+        selected_class = Some(requested.to_string());
+    }
+    if let Some(base) = baseline {
+        let candidate = candidate_profile.as_deref().ok_or_else(|| {
+            "regression comparison requires a candidate snapshot profile".to_string()
+        })?;
+        let reference = snapshot_profile(base)?.ok_or_else(|| {
+            "regression comparison requires a baseline snapshot profile".to_string()
+        })?;
+        if candidate != reference {
+            return Err(format!(
+                "baseline profile '{reference}' is incompatible with candidate profile '{candidate}'"
+            ));
+        }
+    }
+    let selected: Vec<&YVal> = slos
+        .iter()
+        .filter(|slo| {
+            if let Some(selected) = selected_profile.as_deref() {
+                if slo_profile(slo) != selected {
+                    return false;
+                }
+            }
+            if let Some(selected) = selected_class.as_deref() {
+                let slo_class = match y_get(slo, "class") {
+                    Some(value) if y_truthy(value) => y_str(value),
+                    _ => String::new(),
+                };
+                if slo_class != selected {
+                    return false;
+                }
+            }
+            true
+        })
+        .collect();
+    if selected.is_empty() {
+        return Err(format!(
+            "selector profile={} class={} matched no SLO objectives (selected=0)",
+            selected_profile.as_deref().unwrap_or("all"),
+            selected_class.as_deref().unwrap_or("all"),
+        ));
+    }
+
     let max_reg = match max_regression_pct {
         Some(v) => v,
         None => {
@@ -595,22 +895,25 @@ fn evaluate(
             }
         }
     };
+    if !max_reg.is_finite() || max_reg < 0.0 {
+        return Err(format!(
+            "max regression percentage must be a finite non-negative number, got {max_reg}"
+        ));
+    }
     let mut results: Vec<Value> = Vec::new();
     let mut breaches: Vec<Value> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
+    let mut selected_ids: Vec<String> = Vec::new();
+    let mut evaluated_ids: Vec<String> = Vec::new();
+    let mut skipped_ids: Vec<String> = Vec::new();
     let mut checked: usize = 0;
-    for slo in &slos {
-        if let Some(p) = selected_profile.as_deref() {
-            if !p.is_empty() && y_str_opt(y_get(slo, "profile")) != p {
-                continue;
-            }
-        }
-        if let Some(k) = klass {
-            if !k.is_empty() && y_str_opt(y_get(slo, "class")) != k {
-                continue;
-            }
-        }
+    for slo in &selected {
         let slo_id = y_str_opt(y_get(slo, "id"));
+        selected_ids.push(slo_id.clone());
+        let profile_value = match y_get(slo, "profile") {
+            Some(value) if y_truthy(value) => y_to_json(value),
+            _ => Value::String(slo_profile(slo)),
+        };
         let metric = match y_get(slo, "source") {
             Some(v) if y_truthy(v) => y_str(v),
             _ => slo_id.clone(),
@@ -623,6 +926,9 @@ fn evaluate(
             Some(v) => y_str(v),
             None => "lte".to_string(),
         };
+        if op != "lte" && op != "gte" {
+            return Err(format!("unsupported op '{op}' for SLO {slo_id}; expected lte or gte"));
+        }
         let null = YVal::Null;
         let target = to_f64(match y_get(slo, "target") {
             Some(v) => v,
@@ -633,6 +939,7 @@ fn evaluate(
             Some(v) => v,
             None => {
                 let problem_text = problem.unwrap_or_else(|| "None".to_string());
+                skipped_ids.push(slo_id.clone());
                 if allow_missing {
                     warnings.push(format!("{slo_id}[{stat}]: skipped — {problem_text}"));
                     continue;
@@ -640,27 +947,33 @@ fn evaluate(
                 breaches.push(json_obj(vec![
                     ("kind", Value::String("missing".into())),
                     ("id", Value::String(slo_id.clone())),
+                    ("source", Value::String(metric.clone())),
                     ("stat", Value::String(stat.clone())),
                     ("target", jnum(target)?),
                     ("value", Value::Null),
                     ("unit", y_get_json(slo, "unit")),
                     ("window", y_get_json(slo, "window")),
+                    ("profile", profile_value.clone()),
+                    ("class", y_get_json(slo, "class")),
                     ("detail", Value::String(problem_text)),
                 ]));
                 continue;
             }
         };
         checked += 1;
+        evaluated_ids.push(slo_id.clone());
         let met = if op == "gte" { value >= target } else { value <= target };
         let entry = json_obj(vec![
             ("id", Value::String(slo_id.clone())),
+            ("source", Value::String(metric.clone())),
             ("stat", Value::String(stat.clone())),
             ("op", Value::String(op.clone())),
             ("target", jnum(target)?),
             ("value", jnum(value)?),
             ("unit", y_get_json(slo, "unit")),
             ("window", y_get_json(slo, "window")),
-            ("profile", y_get_json(slo, "profile")),
+            ("profile", profile_value),
+            ("class", y_get_json(slo, "class")),
             ("met", Value::Bool(met)),
         ]);
         results.push(entry.clone());
@@ -685,7 +998,7 @@ fn evaluate(
                     continue;
                 }
             };
-            if base_value > 0.0 && op == "lte" {
+            if op == "lte" && base_value > 0.0 {
                 let delta_pct = (value - base_value) / base_value * 100.0;
                 if delta_pct > max_reg {
                     let mut breach = entry.as_object().map(|o| o.clone()).unwrap_or_default();
@@ -704,8 +1017,50 @@ fn evaluate(
                     );
                     breaches.push(Value::Object(breach));
                 }
+            } else if op == "lte" && base_value == 0.0 && value > 0.0 {
+                let mut breach = entry.as_object().map(|o| o.clone()).unwrap_or_default();
+                breach.insert("kind".into(), Value::String("regression".into()));
+                breach.insert("baseline".into(), jnum(base_value)?);
+                breach.insert("delta_pct".into(), Value::Null);
+                breach.insert(
+                    "detail".into(),
+                    Value::String(format!(
+                        "{} is above the baseline 0 (limit {:.0}%)",
+                        py_float(value),
+                        max_reg
+                    )),
+                );
+                breaches.push(Value::Object(breach));
             }
         }
+    }
+    let selected_count = selected_ids.len();
+    let evaluated_count = checked;
+    let skipped_count = skipped_ids.len();
+    let complete = selected_count > 0 && evaluated_count == selected_count && skipped_count == 0;
+    let completeness = if evaluated_count == 0 {
+        "empty"
+    } else if complete {
+        "complete"
+    } else {
+        "incomplete"
+    };
+    if evaluated_count == 0 {
+        breaches.push(json_obj(vec![
+            ("kind", Value::String("incomplete".into())),
+            ("id", Value::String("<selection>".into())),
+            ("stat", Value::String("value".into())),
+            ("target", Value::Null),
+            ("value", Value::Null),
+            ("unit", Value::Null),
+            ("window", Value::Null),
+            (
+                "detail",
+                Value::String(format!(
+                    "no selected SLO metric was measured (selected {selected_count}, skipped {skipped_count}); missing evidence cannot pass even in diagnostic mode"
+                )),
+            ),
+        ]));
     }
     let empty = YVal::Obj(Vec::new());
     let budgets = match y_get(config, "cost_budgets") {
@@ -717,10 +1072,54 @@ fn evaluate(
         Some(v) => to_f64(v)?,
         None => 80.0,
     };
+    if !alert_pct.is_finite() || alert_pct < 0.0 {
+        return Err(format!(
+            "cost_budgets.alert_at_pct must be a finite non-negative number, got {alert_pct}"
+        ));
+    }
+    let snapshot_profile_value = snapshot.get("profile").cloned().unwrap_or(Value::Null);
+    if let Some(conversation_budget) = y_get(budgets, "conversation_usd").filter(|v| y_truthy(*v)) {
+        let budget = to_f64(conversation_budget)?;
+        if !budget.is_finite() || budget < 0.0 {
+            return Err(
+                "cost_budgets.conversation_usd must be a finite non-negative number".to_string(),
+            );
+        }
+        let (conversation, _) = resolve_metric(snapshot, "cost.conversation_usd", "value")?;
+        if let Some(conversation) = conversation {
+            if conversation > budget {
+                breaches.push(json_obj(vec![
+                    ("kind", Value::String("budget".into())),
+                    ("id", Value::String("cost.conversation_usd".into())),
+                    ("source", Value::String("cost.conversation_usd".into())),
+                    ("stat", Value::String("value".into())),
+                    ("op", Value::String("lte".into())),
+                    ("target", jnum(budget)?),
+                    ("value", jnum(conversation)?),
+                    ("unit", Value::String("USD".into())),
+                    ("window", Value::Null),
+                    ("profile", snapshot_profile_value.clone()),
+                    ("class", Value::String("cost".into())),
+                    ("met", Value::Bool(false)),
+                    (
+                        "detail",
+                        Value::String(format!(
+                            "cost.conversation_usd {} exceeds the {} budget in cost_budgets",
+                            py_float(conversation),
+                            y_str(conversation_budget)
+                        )),
+                    ),
+                ]));
+            }
+        }
+    }
     let (tenant_day, _) = resolve_metric(snapshot, "cost.tenant_day_usd", "value")?;
     if let (Some(quota_value), Some(tenant_day)) = (quota, tenant_day) {
         let quota_num = to_f64(quota_value)?;
-        if tenant_day > quota_num * alert_pct / 100.0 {
+        if !quota_num.is_finite() || quota_num < 0.0 {
+            return Err("cost_budgets.tenant_day_usd must be a finite non-negative number".to_string());
+        }
+        if tenant_day >= quota_num * alert_pct / 100.0 {
             warnings.push(format!(
                 "cost.tenant_day_usd {} is past {:.0}% of the {} quota",
                 py_float(tenant_day),
@@ -728,15 +1127,57 @@ fn evaluate(
                 y_str(quota_value)
             ));
         }
+        if tenant_day > quota_num {
+            breaches.push(json_obj(vec![
+                ("kind", Value::String("budget".into())),
+                ("id", Value::String("cost.tenant_day_usd".into())),
+                ("source", Value::String("cost.tenant_day_usd".into())),
+                ("stat", Value::String("value".into())),
+                ("op", Value::String("lte".into())),
+                ("target", jnum(quota_num)?),
+                ("value", jnum(tenant_day)?),
+                ("unit", Value::String("USD".into())),
+                ("window", Value::Null),
+                ("profile", snapshot_profile_value),
+                ("class", Value::String("cost".into())),
+                ("met", Value::Bool(false)),
+                (
+                    "detail",
+                    Value::String(format!(
+                        "cost.tenant_day_usd {} exceeds the {} hard quota in cost_budgets",
+                        py_float(tenant_day),
+                        y_str(quota_value)
+                    )),
+                ),
+            ]));
+        }
     }
     let cost_out = match snapshot.get("_cost") {
         Some(v) if j_truthy(v) => v.clone(),
         _ => Value::Object(Map::new()),
     };
+    let comparison = if baseline.is_some() {
+        "baseline-regression"
+    } else {
+        "threshold-validation"
+    };
     Ok(json_obj(vec![
         ("ok", Value::Bool(breaches.is_empty())),
         ("config_version", match y_get(config, "version") { Some(v) => y_to_json(v), None => Value::Null }),
         ("profile", match selected_profile { Some(p) => Value::String(p), None => Value::Null }),
+        ("class", match selected_class { Some(c) => Value::String(c), None => Value::Null }),
+        ("comparison", Value::String(comparison.into())),
+        ("selected", Value::from(selected_count as u64)),
+        ("evaluated", Value::from(evaluated_count as u64)),
+        ("skipped", Value::from(skipped_count as u64)),
+        ("breached", Value::from(breaches.len() as u64)),
+        ("complete", Value::Bool(complete)),
+        ("completeness", Value::String(completeness.into())),
+        ("selected_ids", Value::Array(selected_ids.into_iter().map(Value::String).collect())),
+        ("evaluated_ids", Value::Array(evaluated_ids.into_iter().map(Value::String).collect())),
+        ("skipped_ids", Value::Array(skipped_ids.into_iter().map(Value::String).collect())),
+        ("snapshot", snapshot_metadata(snapshot)),
+        ("baseline", match baseline { Some(base) => snapshot_metadata(base), None => Value::Null }),
         ("checked", Value::from(checked as u64)),
         ("max_regression_pct", jnum(max_reg)?),
         ("breaches", Value::Array(breaches)),
@@ -759,12 +1200,35 @@ fn render_text(report: &Value) -> String {
         Some(Value::String(s)) if !s.is_empty() => s.clone(),
         _ => "all".to_string(),
     };
-    let checked = report.get("checked").map(j_str).unwrap_or_else(|| "None".to_string());
+    let class = match report.get("class") {
+        Some(Value::String(s)) if !s.is_empty() => s.clone(),
+        _ => "all".to_string(),
+    };
+    let selected = report.get("selected").map(j_str).unwrap_or_else(|| "None".to_string());
+    let evaluated = report
+        .get("evaluated")
+        .or_else(|| report.get("checked"))
+        .map(j_str)
+        .unwrap_or_else(|| "None".to_string());
+    let skipped = report.get("skipped").map(j_str).unwrap_or_else(|| "None".to_string());
+    let completeness = report
+        .get("completeness")
+        .map(j_str)
+        .unwrap_or_else(|| "None".to_string());
     let breach_list = report.get("breaches").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let breached = report
+        .get("breached")
+        .map(j_str)
+        .unwrap_or_else(|| breach_list.len().to_string());
     let mut lines: Vec<String> = vec![format!(
-        "SLO check: profile={profile} checked={checked} breaches={}",
-        breach_list.len()
+        "SLO check: profile={profile} class={class} selected={selected} evaluated={evaluated} skipped={skipped} breached={breached} completeness={completeness}"
     )];
+    if let Some(ids) = report.get("selected_ids").and_then(|v| v.as_array()) {
+        let rendered: Vec<String> = ids.iter().map(j_str).collect();
+        if !rendered.is_empty() {
+            lines.push(format!("  selected IDs: {}", rendered.join(", ")));
+        }
+    }
     if let Some(slos) = report.get("slos").and_then(|v| v.as_array()) {
         for entry in slos {
             let status = if entry.get("met").and_then(|v| v.as_bool()).unwrap_or(false) { "PASS" } else { "FAIL" };
@@ -773,14 +1237,15 @@ fn render_text(report: &Value) -> String {
                 _ => String::new(),
             };
             lines.push(format!(
-                "  {status} {}[{}] {} {} {} {} ({})",
+                "  {status} {}[{}] {} {} {} {} ({}) source={}",
                 j_str(entry.get("id").unwrap_or(&Value::Null)),
                 j_str(entry.get("stat").unwrap_or(&Value::Null)),
                 j_str(entry.get("value").unwrap_or(&Value::Null)),
                 j_str(entry.get("op").unwrap_or(&Value::Null)),
                 j_str(entry.get("target").unwrap_or(&Value::Null)),
                 unit,
-                j_str(entry.get("window").unwrap_or(&Value::Null))
+                j_str(entry.get("window").unwrap_or(&Value::Null)),
+                j_str(entry.get("source").unwrap_or(&Value::Null))
             ));
         }
     }
@@ -827,6 +1292,35 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.path);
     }
+}
+
+fn flat_objective_fields(text: &str) -> Result<BTreeMap<String, BTreeMap<String, String>>, String> {
+    let mut grouped: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for raw in text.lines() {
+        let line = strip_comment(raw);
+        let trimmed = line.trim();
+        if trimmed.is_empty() || !trimmed.starts_with("objective.") {
+            continue;
+        }
+        let (key, value) = trimmed
+            .split_once(':')
+            .ok_or_else(|| format!("expected 'key: value', got {trimmed:?}"))?;
+        let key = key.trim();
+        let rest = key
+            .strip_prefix("objective.")
+            .ok_or_else(|| format!("bad objective key {key:?}"))?;
+        let (identifier, field) = rest
+            .split_once('.')
+            .ok_or_else(|| format!("bad objective key {key:?}"))?;
+        if identifier.is_empty() || field.is_empty() {
+            return Err(format!("bad objective key {key:?}"));
+        }
+        grouped
+            .entry(identifier.to_string())
+            .or_default()
+            .insert(field.to_string(), value.trim().to_string());
+    }
+    Ok(grouped)
 }
 
 fn snapshot_at(local: &[&YVal], factor: f64, profile: &str) -> Result<Value, String> {
@@ -891,10 +1385,10 @@ fn self_test(config_path: &Path) -> i32 {
             return 1;
         }
     };
-    let fallback = match load_config(config_path) {
-        Ok(c) => c,
+    let config_text = match fs::read_to_string(config_path) {
+        Ok(text) => text,
         Err(e) => {
-            eprintln!("self-test: cannot load {}: {e}", config_path.display());
+            eprintln!("self-test: cannot read {}: {e}", config_path.display());
             return 1;
         }
     };
@@ -923,27 +1417,86 @@ fn self_test(config_path: &Path) -> i32 {
     let slos = slos_opt.unwrap_or_default();
     let mut checks: usize = 0;
     let mut failures: Vec<String> = Vec::new();
-    record(config == fallback, "fallback YAML parser disagrees with PyYAML", &mut checks, &mut failures);
+    let parsed_ids: BTreeSet<String> = slos
+        .iter()
+        .map(|slo| y_str_opt(y_get(slo, "id")))
+        .collect();
+    match flat_objective_fields(&config_text) {
+        Ok(flat_rows) => {
+            let flat_ids: BTreeSet<String> = flat_rows.keys().cloned().collect();
+            record(
+                parsed_ids == flat_ids,
+                "flat objective reader agrees with the YAML subset parser",
+                &mut checks,
+                &mut failures,
+            );
+            let flat_hotpath = flat_rows
+                .values()
+                .filter(|fields| {
+                    fields.get("profile").map(|value| value == "hotpath").unwrap_or(false)
+                })
+                .count();
+            record(
+                flat_hotpath == 4,
+                "flat objective reader sees all four hotpath objectives",
+                &mut checks,
+                &mut failures,
+            );
+        }
+        Err(error) => record(
+            false,
+            &format!("flat objective reader failed: {error}"),
+            &mut checks,
+            &mut failures,
+        ),
+    }
     record(slos.len() >= 10, "config declares the SLO table", &mut checks, &mut failures);
     record(mock_zero, "mock model is priced at zero", &mut checks, &mut failures);
     let local: Vec<&YVal> = slos
         .iter()
         .filter(|slo| y_get(slo, "profile").map(y_str).unwrap_or_else(|| "None".to_string()) == "local-mock")
         .collect();
+    let local_ids: BTreeSet<String> = local
+        .iter()
+        .map(|slo| y_str_opt(y_get(slo, "id")))
+        .collect();
+    let hotpath_slos: Vec<&YVal> = slos
+        .iter()
+        .filter(|slo| y_get(slo, "profile").map(y_str).unwrap_or_else(|| "None".to_string()) == "hotpath")
+        .collect();
+    record(!local.is_empty(), "config declares local-mock objectives", &mut checks, &mut failures);
+    record(
+        hotpath_slos.len() == 4,
+        "config declares all four hotpath objectives",
+        &mut checks,
+        &mut failures,
+    );
     let body: Result<(), String> = (|| {
         let tmp = TempDir::new()?;
         let passing = snapshot_at(&local, 0.5, "local-mock")?;
         let failing = snapshot_at(&local, 2.0, "local-mock")?;
         let passing_path = tmp.path.join("passing.json");
         let failing_path = tmp.path.join("failing.json");
+        let passing_path_str = passing_path.to_string_lossy().to_string();
+        let failing_path_str = failing_path.to_string_lossy().to_string();
         fs::write(&passing_path, serde_json::to_string(&passing).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
         fs::write(&failing_path, serde_json::to_string(&failing).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
-        let ok_report = evaluate(&config, &load_snapshot(&passing_path.to_string_lossy())?, None, None, false, None, None)?;
+        let ok_report = evaluate(&config, &load_snapshot(&passing_path_str)?, None, None, false, None, None)?;
         record(ok_report.get("ok").and_then(|v| v.as_bool()) == Some(true), "a snapshot under every budget passes", &mut checks, &mut failures);
         record(ok_report.get("checked").and_then(|v| v.as_u64()) == Some(local.len() as u64), "every local-mock SLO is evaluated", &mut checks, &mut failures);
-        let bad_report = evaluate(&config, &load_snapshot(&failing_path.to_string_lossy())?, None, None, false, None, None)?;
+        record(
+            ok_report.get("selected").and_then(|v| v.as_u64()) == Some(local.len() as u64)
+                && ok_report.get("evaluated").and_then(|v| v.as_u64()) == Some(local.len() as u64)
+                && ok_report.get("skipped").and_then(|v| v.as_u64()) == Some(0)
+                && ok_report.get("complete").and_then(|v| v.as_bool()) == Some(true)
+                && report_ids(&ok_report, "evaluated_ids") == local_ids,
+            "local-mock report tracks selected, evaluated, skipped and complete counts",
+            &mut checks,
+            &mut failures,
+        );
+        let bad_report = evaluate(&config, &load_snapshot(&failing_path_str)?, None, None, false, None, None)?;
         record(bad_report.get("ok").and_then(|v| v.as_bool()) == Some(false), "a snapshot over every budget fails", &mut checks, &mut failures);
         let bad_breaches = bad_report.get("breaches").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
         record(bad_breaches >= local.len(), "each breached SLO is reported", &mut checks, &mut failures);
@@ -955,6 +1508,484 @@ fn self_test(config_path: &Path) -> i32 {
         record(has_regression, "a 40% rise over the baseline is a regression breach", &mut checks, &mut failures);
         let has_budget = reg_breaches.iter().any(|b| b.get("kind").and_then(|v| v.as_str()) == Some("budget"));
         record(!has_budget, "the regression fixture stays inside the absolute budget", &mut checks, &mut failures);
+        record(
+            regression_report.get("comparison").and_then(|v| v.as_str()) == Some("baseline-regression")
+                && regression_report.get("complete").and_then(|v| v.as_bool()) == Some(true),
+            "regression comparison is separate from threshold validation",
+            &mut checks,
+            &mut failures,
+        );
+        let hotpath_profile_baseline = snapshot_at(&local, 0.5, "hotpath")?;
+        record(
+            evaluate(&config, &base_snapshot, Some(&hotpath_profile_baseline), None, false, None, None).is_err(),
+            "baseline profile mismatch is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            validate_baseline_inputs(&passing_path_str, Some(passing_path_str.as_str())).is_err(),
+            "baseline must be a distinct input from the candidate",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            validate_baseline_inputs(&passing_path_str, Some(failing_path_str.as_str())).is_ok(),
+            "distinct candidate and baseline inputs are accepted",
+            &mut checks,
+            &mut failures,
+        );
+
+        // API class: both identifiers are evaluated below, at and above 500 ms.
+        let api_expected: BTreeSet<String> = ["api_p95", "rest_p95"]
+            .iter()
+            .map(|id| id.to_string())
+            .collect();
+        let api_snapshot = |p95: f64| -> Result<Value, String> {
+            Ok(json_obj(vec![
+                ("profile", Value::String("local-mock".into())),
+                (
+                    "metrics",
+                    json_obj(vec![(
+                        "rest.api_ms",
+                        json_obj(vec![("p95", jnum(p95)?)]),
+                    )]),
+                ),
+            ]))
+        };
+        let api_below = evaluate(&config, &api_snapshot(499.0)?, None, None, false, None, Some("api"))?;
+        record(
+            api_below.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                && api_below.get("selected").and_then(|v| v.as_u64()) == Some(2)
+                && api_below.get("evaluated").and_then(|v| v.as_u64()) == Some(2)
+                && report_ids(&api_below, "selected_ids") == api_expected
+                && report_ids(&api_below, "evaluated_ids") == api_expected,
+            "API p95 below threshold evaluates api_p95 and rest_p95",
+            &mut checks,
+            &mut failures,
+        );
+        let api_at = evaluate(&config, &api_snapshot(500.0)?, None, None, false, None, Some("api"))?;
+        record(
+            api_at.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                && api_at.get("evaluated").and_then(|v| v.as_u64()) == Some(2)
+                && report_ids(&api_at, "evaluated_ids") == api_expected,
+            "API p95 exactly at threshold evaluates both API ids and passes",
+            &mut checks,
+            &mut failures,
+        );
+        let api_above = evaluate(&config, &api_snapshot(501.0)?, None, None, false, None, Some("api"))?;
+        let api_above_breaches = api_above.get("breaches").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let api_breach_ids: BTreeSet<String> = api_above_breaches
+            .iter()
+            .filter(|breach| breach.get("kind").and_then(|v| v.as_str()) == Some("budget"))
+            .filter_map(|breach| breach.get("id").and_then(|v| v.as_str()).map(|id| id.to_string()))
+            .collect();
+        record(
+            api_above.get("ok").and_then(|v| v.as_bool()) == Some(false)
+                && api_above.get("evaluated").and_then(|v| v.as_u64()) == Some(2)
+                && api_breach_ids == api_expected,
+            "API p95 above threshold fails both intended API ids",
+            &mut checks,
+            &mut failures,
+        );
+
+        // Hotpath profile: four microsecond budgets, complete metadata.
+        let hotpath_metrics = json_obj(vec![
+            ("hotpath.locale_parse_us", json_obj(vec![("p95", jnum(5.0)?)])),
+            ("hotpath.locale_negotiate_us", json_obj(vec![("p95", jnum(4.0)?)])),
+            ("hotpath.i18n_message_us", json_obj(vec![("p95", jnum(12.0)?)])),
+            ("hotpath.regex_cache_us", json_obj(vec![("p95", jnum(8.0)?)])),
+        ]);
+        let hotpath_snapshot = json_obj(vec![
+            ("profile", Value::String("hotpath".into())),
+            ("source", Value::String("bottest/tests/slo_budget_test.rs".into())),
+            ("measured_at_epoch_s", Value::from(1_700_000_000u64)),
+            ("status", Value::String("provisional".into())),
+            ("window_days", Value::from(0u64)),
+            ("metrics", hotpath_metrics.clone()),
+        ]);
+        let hotpath_expected: BTreeSet<String> = [
+            "hotpath_locale_parse_us",
+            "hotpath_locale_negotiate_us",
+            "hotpath_i18n_message_us",
+            "hotpath_regex_cache_us",
+        ]
+        .iter()
+        .map(|id| id.to_string())
+        .collect();
+        let hotpath_report = evaluate(&config, &hotpath_snapshot, None, None, false, Some("hotpath"), None)?;
+        record(
+            hotpath_report.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                && hotpath_report.get("selected").and_then(|v| v.as_u64()) == Some(4)
+                && hotpath_report.get("evaluated").and_then(|v| v.as_u64()) == Some(4)
+                && hotpath_report.get("skipped").and_then(|v| v.as_u64()) == Some(0)
+                && hotpath_report.get("complete").and_then(|v| v.as_bool()) == Some(true)
+                && report_ids(&hotpath_report, "evaluated_ids") == hotpath_expected,
+            "hotpath profile evaluates all four configured microsecond budgets",
+            &mut checks,
+            &mut failures,
+        );
+        let hotpath_results = hotpath_report
+            .get("slos")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let hotpath_units: BTreeSet<String> = hotpath_results
+            .iter()
+            .filter_map(|entry| entry.get("unit").and_then(|v| v.as_str()).map(|unit| unit.to_string()))
+            .collect();
+        let hotpath_targets: BTreeSet<String> = hotpath_results
+            .iter()
+            .filter_map(|entry| entry.get("target").and_then(|v| v.as_f64()).map(|target| format!("{target:.0}")))
+            .collect();
+        record(
+            hotpath_results.len() == 4
+                && hotpath_units == BTreeSet::from(["us".to_string()])
+                && hotpath_targets
+                    == BTreeSet::from([
+                        "10".to_string(),
+                        "20".to_string(),
+                        "30".to_string(),
+                        "60".to_string(),
+                    ]),
+            "hotpath budgets appear in microseconds with the configured thresholds",
+            &mut checks,
+            &mut failures,
+        );
+        let hotpath_meta = hotpath_report.get("snapshot").cloned().unwrap_or(Value::Null);
+        record(
+            hotpath_meta.get("profile").and_then(|v| v.as_str()) == Some("hotpath")
+                && hotpath_meta.get("source").and_then(|v| v.as_str())
+                    == Some("bottest/tests/slo_budget_test.rs")
+                && hotpath_meta.get("measured_at_epoch_s").and_then(|v| v.as_u64())
+                    == Some(1_700_000_000)
+                && hotpath_meta.get("status").and_then(|v| v.as_str()) == Some("provisional")
+                && hotpath_meta.get("provisional").and_then(|v| v.as_bool()) == Some(true),
+            "report carries snapshot profile, source, measurement time and provisional status",
+            &mut checks,
+            &mut failures,
+        );
+        let mut partial_hotpath_metrics = hotpath_metrics.clone();
+        if let Some(metrics) = partial_hotpath_metrics.as_object_mut() {
+            metrics.remove("hotpath.regex_cache_us");
+        }
+        let partial_hotpath_snapshot = json_obj(vec![
+            ("profile", Value::String("hotpath".into())),
+            ("metrics", partial_hotpath_metrics),
+        ]);
+        let partial_hotpath = evaluate(
+            &config,
+            &partial_hotpath_snapshot,
+            None,
+            None,
+            true,
+            Some("hotpath"),
+            None,
+        )?;
+        let partial_hotpath_warned = partial_hotpath
+            .get("warnings")
+            .and_then(|v| v.as_array())
+            .map(|warnings| {
+                warnings.iter().any(|warning| {
+                    warning
+                        .as_str()
+                        .map(|text| text.contains("hotpath_regex_cache_us") && text.contains("skipped"))
+                        .unwrap_or(false)
+                })
+            })
+            .unwrap_or(false);
+        record(
+            partial_hotpath.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                && partial_hotpath.get("evaluated").and_then(|v| v.as_u64()) == Some(3)
+                && partial_hotpath.get("skipped").and_then(|v| v.as_u64()) == Some(1)
+                && partial_hotpath.get("complete").and_then(|v| v.as_bool()) == Some(false)
+                && partial_hotpath.get("completeness").and_then(|v| v.as_str()) == Some("incomplete")
+                && partial_hotpath_warned
+                && report_ids(&partial_hotpath, "skipped_ids")
+                    == BTreeSet::from(["hotpath_regex_cache_us".to_string()]),
+            "one unavailable hotpath measurement reports its reason and incomplete state",
+            &mut checks,
+            &mut failures,
+        );
+
+        let mut partial_metrics = passing
+            .get("metrics")
+            .cloned()
+            .unwrap_or_else(|| Value::Object(Map::new()));
+        if let Some(metrics) = partial_metrics.as_object_mut() {
+            metrics.remove("queue.wait_ms");
+        }
+        let partial_snapshot = json_obj(vec![
+            ("profile", Value::String("local-mock".into())),
+            ("metrics", partial_metrics),
+        ]);
+        let partial_strict = evaluate(&config, &partial_snapshot, None, None, false, None, None)?;
+        let partial_missing_has_detail = partial_strict
+            .get("breaches")
+            .and_then(|v| v.as_array())
+            .map(|breaches| {
+                breaches.iter().any(|breach| {
+                    breach.get("kind").and_then(|v| v.as_str()) == Some("missing")
+                        && breach
+                            .get("detail")
+                            .and_then(|v| v.as_str())
+                            .map(|detail| detail.contains("not present"))
+                            .unwrap_or(false)
+                })
+            })
+            .unwrap_or(false);
+        record(
+            partial_strict.get("ok").and_then(|v| v.as_bool()) == Some(false)
+                && partial_strict.get("evaluated").and_then(|v| v.as_u64())
+                    == Some((local.len() - 1) as u64)
+                && partial_strict.get("skipped").and_then(|v| v.as_u64()) == Some(1)
+                && partial_strict.get("completeness").and_then(|v| v.as_str()) == Some("incomplete")
+                && partial_missing_has_detail,
+            "one unavailable local-mock measurement fails closed with a visible reason",
+            &mut checks,
+            &mut failures,
+        );
+        let partial_tolerant = evaluate(&config, &partial_snapshot, None, None, true, None, None)?;
+        let partial_tolerant_warned = partial_tolerant
+            .get("warnings")
+            .and_then(|v| v.as_array())
+            .map(|warnings| {
+                warnings.iter().any(|warning| {
+                    warning
+                        .as_str()
+                        .map(|text| text.contains("queue_p95") && text.contains("skipped"))
+                        .unwrap_or(false)
+                })
+            })
+            .unwrap_or(false);
+        record(
+            partial_tolerant.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                && partial_tolerant.get("skipped").and_then(|v| v.as_u64()) == Some(1)
+                && partial_tolerant.get("complete").and_then(|v| v.as_bool()) == Some(false)
+                && partial_tolerant.get("completeness").and_then(|v| v.as_str()) == Some("incomplete")
+                && partial_tolerant_warned,
+            "diagnostic mode keeps a partial measurement warning and incomplete state",
+            &mut checks,
+            &mut failures,
+        );
+
+        // Selector and input errors never pass with zero checks.
+        record(
+            evaluate(&config, &passing, None, None, false, None, Some("apii")).is_err(),
+            "misspelled class selector is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            evaluate(&config, &passing, None, None, false, Some("hotpth"), None).is_err(),
+            "unknown profile selector is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            evaluate(
+                &config,
+                &hotpath_snapshot,
+                None,
+                None,
+                false,
+                Some("hotpath"),
+                Some("api"),
+            )
+            .is_err(),
+            "empty profile and class intersection is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        let unknown_profile_snapshot = json_obj(vec![
+            ("profile", Value::String("staging".into())),
+            (
+                "metrics",
+                passing
+                    .get("metrics")
+                    .cloned()
+                    .unwrap_or_else(|| Value::Object(Map::new())),
+            ),
+        ]);
+        record(
+            evaluate(&config, &unknown_profile_snapshot, None, None, false, None, None).is_err(),
+            "undeclared snapshot profile is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        let malformed_snapshot = json_obj(vec![
+            ("profile", Value::String("local-mock".into())),
+            (
+                "metrics",
+                json_obj(vec![(
+                    "rest.api_ms",
+                    json_obj(vec![("p95", Value::String("slow".into()))]),
+                )]),
+            ),
+        ]);
+        record(
+            evaluate(&config, &malformed_snapshot, None, None, false, None, Some("api")).is_err(),
+            "malformed metric value is an input error, not an over-budget result",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            api_above.get("ok").and_then(|v| v.as_bool()) == Some(false),
+            "a valid over-budget value produces a failed comparison report",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            evaluate(&config, &passing, None, None, false, Some(""), None).is_err(),
+            "empty profile selector is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            evaluate(&config, &passing, None, None, false, None, Some("")).is_err(),
+            "empty class selector is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        let bad_profile_snapshot = json_obj(vec![
+            ("profile", Value::from(7u64)),
+            ("metrics", Value::Object(Map::new())),
+        ]);
+        record(
+            evaluate(&config, &bad_profile_snapshot, None, None, false, None, None).is_err(),
+            "non-string snapshot profile is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            parse_simple_yaml("version: 1\nstray: value\n  nested: nope\n").is_err(),
+            "YAML subset parser rejects unconsumed indented content",
+            &mut checks,
+            &mut failures,
+        );
+        let quoted_hash = parse_simple_yaml("owner: 'on#call'\n")
+            .ok()
+            .and_then(|parsed| y_get(&parsed, "owner").map(y_str));
+        record(
+            quoted_hash == Some("on#call".to_string()),
+            "YAML subset parser keeps a '#' inside single quotes",
+            &mut checks,
+            &mut failures,
+        );
+        let config_error = |yaml: &str| parse_simple_yaml(yaml).and_then(expand_objectives).is_err();
+        record(
+            config_error("objective.bad.metric: latnecy\nobjective.bad.target: 0.99\n"),
+            "unrecognized metric kind is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            config_error("objective.bad.metric: error_rate\nobjective.bad.target: 1.5\n"),
+            "out-of-range target ratio is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            config_error("objective.bad.metric: hotpath_latency\nobjective.bad.threshold_us: 10\nobjective.bad.threshold_ms: 10\n"),
+            "hotpath objective with both microsecond and millisecond thresholds is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        record(
+            config_error("objective..target: 0.99\n"),
+            "objective key with an empty identifier is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        let bad_op_config = parse_simple_yaml(
+            "slos:\n  - id: demo\n    target: 500\n    op: lt\n",
+        )?;
+        record(
+            evaluate(
+                &bad_op_config,
+                &json_obj(vec![
+                    ("profile", Value::String("local-mock".into())),
+                    ("metrics", json_obj(vec![("demo", jnum(1.0)?)])),
+                ]),
+                None,
+                None,
+                false,
+                None,
+                None,
+            )
+            .is_err(),
+            "unsupported comparison op is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        let explicit_slos_config = parse_simple_yaml(
+            "slos:\n  - id: demo\n    source: rest.api_ms\n    stat: p95\n    op: lte\n    target: 500\n",
+        )?;
+        let explicit_slos_report =
+            evaluate(&explicit_slos_config, &passing, None, None, false, None, None)?;
+        record(
+            explicit_slos_report.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                && explicit_slos_report.get("selected").and_then(|v| v.as_u64()) == Some(1)
+                && explicit_slos_report.get("profile").and_then(|v| v.as_str())
+                    == Some("local-mock"),
+            "explicit slos list without a profile defaults to local-mock",
+            &mut checks,
+            &mut failures,
+        );
+        let mut malformed_cost = json_obj(vec![
+            ("metrics", Value::Object(Map::new())),
+            ("cost", Value::String("gpt-4o-mini".into())),
+        ]);
+        record(
+            apply_cost(&mut malformed_cost, &config).is_err(),
+            "malformed snapshot cost block is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        let bad_pricing_config = parse_simple_yaml("pricing:\n  models:\n    mock: free\n")?;
+        let mut bad_pricing_snapshot = json_obj(vec![
+            ("metrics", Value::Object(Map::new())),
+            ("cost", json_obj(vec![
+                ("model", Value::String("mock".into())),
+                ("conversations", Value::from(1u64)),
+                ("tokens_in", Value::from(1u64)),
+                ("tokens_out", Value::from(1u64)),
+            ])),
+        ]);
+        record(
+            apply_cost(&mut bad_pricing_snapshot, &bad_pricing_config).is_err(),
+            "non-mapping model price entry is rejected",
+            &mut checks,
+            &mut failures,
+        );
+        let zero_baseline = api_snapshot(0.0)?;
+        let zero_candidate = api_snapshot(10.0)?;
+        let zero_baseline_report = evaluate(
+            &config,
+            &zero_candidate,
+            Some(&zero_baseline),
+            None,
+            false,
+            None,
+            Some("api"),
+        )?;
+        let zero_baseline_regression = zero_baseline_report
+            .get("breaches")
+            .and_then(|v| v.as_array())
+            .map(|breaches| {
+                breaches.iter().any(|breach| {
+                    breach.get("kind").and_then(|v| v.as_str()) == Some("regression")
+                        && breach.get("baseline").and_then(|v| v.as_f64()) == Some(0.0)
+                })
+            })
+            .unwrap_or(false);
+        record(
+            zero_baseline_report.get("ok").and_then(|v| v.as_bool()) == Some(false)
+                && zero_baseline_regression,
+            "a rise from a zero baseline is reported as a regression breach",
+            &mut checks,
+            &mut failures,
+        );
+
         let mut priced = json_obj(vec![
             ("profile", Value::String("local-mock".into())),
             ("metrics", passing.get("metrics").cloned().unwrap_or_else(|| Value::Object(Map::new()))),
@@ -975,6 +2006,76 @@ fn self_test(config_path: &Path) -> i32 {
         record((actual - expected).abs() < 1e-9, "cost per conversation follows the price table", &mut checks, &mut failures);
         let priced_report = evaluate(&config, &priced, None, None, false, None, None)?;
         record(priced_report.get("ok").and_then(|v| v.as_bool()) == Some(true), "a priced run inside the cost budget passes", &mut checks, &mut failures);
+        let mut priced_over = priced.clone();
+        if let Some(metrics) = priced_over.get_mut("metrics").and_then(|m| m.as_object_mut()) {
+            metrics.insert("cost.conversation_usd".into(), jnum(0.02)?);
+        }
+        let priced_over_report = evaluate(&config, &priced_over, None, None, false, None, None)?;
+        let conversation_breach = priced_over_report
+            .get("breaches")
+            .and_then(|v| v.as_array())
+            .map(|breaches| {
+                breaches.iter().any(|breach| {
+                    breach.get("kind").and_then(|v| v.as_str()) == Some("budget")
+                        && breach.get("id").and_then(|v| v.as_str())
+                            == Some("cost.conversation_usd")
+                })
+            })
+            .unwrap_or(false);
+        record(
+            priced_over_report.get("ok").and_then(|v| v.as_bool()) == Some(false)
+                && conversation_breach,
+            "cost per conversation above its budget fails closed",
+            &mut checks,
+            &mut failures,
+        );
+        let mut tenant_alert = priced.clone();
+        if let Some(metrics) = tenant_alert.get_mut("metrics").and_then(|m| m.as_object_mut()) {
+            metrics.insert("cost.tenant_day_usd".into(), jnum(8.0)?);
+        }
+        let tenant_alert_report = evaluate(&config, &tenant_alert, None, None, false, None, None)?;
+        let tenant_alert_warned = tenant_alert_report
+            .get("warnings")
+            .and_then(|v| v.as_array())
+            .map(|warnings| {
+                warnings.iter().any(|warning| {
+                    warning
+                        .as_str()
+                        .map(|text| text.contains("cost.tenant_day_usd") && text.contains("80%"))
+                        .unwrap_or(false)
+                })
+            })
+            .unwrap_or(false);
+        record(
+            tenant_alert_report.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                && tenant_alert_warned,
+            "tenant daily cost exactly at the alert percentage warns without breaching",
+            &mut checks,
+            &mut failures,
+        );
+        let mut tenant_over = priced.clone();
+        if let Some(metrics) = tenant_over.get_mut("metrics").and_then(|m| m.as_object_mut()) {
+            metrics.insert("cost.tenant_day_usd".into(), jnum(11.0)?);
+        }
+        let tenant_over_report = evaluate(&config, &tenant_over, None, None, false, None, None)?;
+        let tenant_breach = tenant_over_report
+            .get("breaches")
+            .and_then(|v| v.as_array())
+            .map(|breaches| {
+                breaches.iter().any(|breach| {
+                    breach.get("kind").and_then(|v| v.as_str()) == Some("budget")
+                        && breach.get("id").and_then(|v| v.as_str())
+                            == Some("cost.tenant_day_usd")
+                })
+            })
+            .unwrap_or(false);
+        record(
+            tenant_over_report.get("ok").and_then(|v| v.as_bool()) == Some(false)
+                && tenant_breach,
+            "tenant daily cost above the hard quota fails closed",
+            &mut checks,
+            &mut failures,
+        );
         let mut unknown = json_obj(vec![
             ("profile", Value::String("local-mock".into())),
             ("metrics", passing.get("metrics").cloned().unwrap_or_else(|| Value::Object(Map::new()))),
@@ -991,10 +2092,91 @@ fn self_test(config_path: &Path) -> i32 {
             ("metrics", Value::Object(Map::new())),
         ]);
         let missing_report = evaluate(&config, &empty_metrics, None, None, false, None, None)?;
-        record(missing_report.get("ok").and_then(|v| v.as_bool()) == Some(false), "missing metrics fail closed", &mut checks, &mut failures);
+        let missing_incomplete = missing_report
+            .get("breaches")
+            .and_then(|v| v.as_array())
+            .map(|breaches| {
+                breaches.iter().any(|breach| {
+                    breach.get("kind").and_then(|v| v.as_str()) == Some("incomplete")
+                })
+            })
+            .unwrap_or(false);
+        record(
+            missing_report.get("ok").and_then(|v| v.as_bool()) == Some(false)
+                && missing_report.get("evaluated").and_then(|v| v.as_u64()) == Some(0)
+                && missing_report.get("completeness").and_then(|v| v.as_str()) == Some("empty")
+                && missing_incomplete,
+            "missing metrics fail closed with empty completeness evidence",
+            &mut checks,
+            &mut failures,
+        );
         let tolerant = evaluate(&config, &empty_metrics, None, None, true, None, None)?;
         let has_warnings = tolerant.get("warnings").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false);
-        record(tolerant.get("ok").and_then(|v| v.as_bool()) == Some(true) && has_warnings, "--allow-missing downgrades to warnings", &mut checks, &mut failures);
+        let tolerant_incomplete = tolerant
+            .get("breaches")
+            .and_then(|v| v.as_array())
+            .map(|breaches| {
+                breaches.iter().any(|breach| {
+                    breach.get("kind").and_then(|v| v.as_str()) == Some("incomplete")
+                })
+            })
+            .unwrap_or(false);
+        record(
+            tolerant.get("ok").and_then(|v| v.as_bool()) == Some(false)
+                && tolerant.get("evaluated").and_then(|v| v.as_u64()) == Some(0)
+                && tolerant.get("completeness").and_then(|v| v.as_str()) == Some("empty")
+                && tolerant_incomplete
+                && has_warnings,
+            "--allow-missing still fails when every selected metric is missing",
+            &mut checks,
+            &mut failures,
+        );
+
+        let fixture_path = repo_root().join("perf").join("baselines").join("local-mock.json");
+        let fixture_present = fixture_path.is_file();
+        record(
+            fixture_present,
+            "committed local-mock fixture is present",
+            &mut checks,
+            &mut failures,
+        );
+        if fixture_present {
+            let fixture = load_snapshot(&fixture_path.to_string_lossy())?;
+            let fixture_report = evaluate(&config, &fixture, None, None, false, None, None)?;
+            record(
+                fixture_report.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                    && fixture_report.get("selected").and_then(|v| v.as_u64())
+                        == Some(local.len() as u64)
+                    && fixture_report.get("evaluated").and_then(|v| v.as_u64())
+                        == Some(local.len() as u64)
+                    && fixture_report.get("skipped").and_then(|v| v.as_u64()) == Some(0)
+                    && fixture_report.get("completeness").and_then(|v| v.as_str())
+                        == Some("complete")
+                    && report_ids(&fixture_report, "evaluated_ids") == local_ids,
+                "committed local-mock fixture evaluates the current objectives",
+                &mut checks,
+                &mut failures,
+            );
+            let fixture_meta = fixture_report.get("snapshot").cloned().unwrap_or(Value::Null);
+            record(
+                fixture_meta.get("profile").and_then(|v| v.as_str()) == Some("local-mock")
+                    && fixture_meta.get("status").and_then(|v| v.as_str()) == Some("provisional")
+                    && fixture_meta.get("provisional").and_then(|v| v.as_bool()) == Some(true)
+                    && fixture_meta
+                        .get("measured_at")
+                        .and_then(|v| v.as_str())
+                        .map(|value| !value.is_empty())
+                        .unwrap_or(false)
+                    && fixture_meta
+                        .get("source")
+                        .and_then(|v| v.as_str())
+                        .map(|value| !value.is_empty())
+                        .unwrap_or(false),
+                "committed local-mock fixture retains measured time and provisional metadata",
+                &mut checks,
+                &mut failures,
+            );
+        }
         Ok(())
     })();
     if let Err(e) = body {
@@ -1015,6 +2197,7 @@ struct Args {
     max_regression_pct: Option<f64>,
     profile: Option<String>,
     klass: Option<String>,
+    expect_ids: Vec<String>,
     allow_missing: bool,
     json: bool,
     self_test: bool,
@@ -1050,6 +2233,7 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
         max_regression_pct: None,
         profile: None,
         klass: None,
+        expect_ids: Vec::new(),
         allow_missing: false,
         json: false,
         self_test: false,
@@ -1079,6 +2263,12 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
             }
             "--profile" => args.profile = Some(option_value(argv, &mut index, &inline, "--profile")?),
             "--class" => args.klass = Some(option_value(argv, &mut index, &inline, "--class")?),
+            "--expect-id" => args.expect_ids.push(option_value(
+                argv,
+                &mut index,
+                &inline,
+                "--expect-id",
+            )?),
             "--allow-missing" if inline.is_none() => args.allow_missing = true,
             "--json" if inline.is_none() => args.json = true,
             "--self-test" if inline.is_none() => args.self_test = true,
@@ -1101,6 +2291,7 @@ fn run(argv: &[String]) -> i32 {
         return self_test(Path::new(&args.config));
     }
     let outcome: Result<(Value, bool), String> = (|| {
+        validate_baseline_inputs(&args.snapshot, args.baseline.as_deref())?;
         let config = load_config(Path::new(&args.config))?;
         let mut snapshot = load_snapshot(&args.snapshot)?;
         let cost = apply_cost(&mut snapshot, &config)?;
@@ -1120,6 +2311,22 @@ fn run(argv: &[String]) -> i32 {
             args.profile.as_deref(),
             args.klass.as_deref(),
         )?;
+        if !args.expect_ids.is_empty() {
+            let evaluated_ids = report_ids(&report, "evaluated_ids");
+            let missing: Vec<String> = args
+                .expect_ids
+                .iter()
+                .filter(|expected| !evaluated_ids.contains(*expected))
+                .cloned()
+                .collect();
+            if !missing.is_empty() {
+                return Err(format!(
+                    "expected SLO id(s) were not evaluated: {} (evaluated: [{}])",
+                    missing.join(", "),
+                    fmt_set(&evaluated_ids)
+                ));
+            }
+        }
         let ok = report.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
         Ok((report, ok))
     })();

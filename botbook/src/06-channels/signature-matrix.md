@@ -21,7 +21,7 @@ mounted in `botserver/src/main_module/routes/feature_routers/make_saas_router.rs
 Channels without an inbound HTTP handler: Slack and Discord are outbound only,
 Facebook declares an anonymous path but registers no handler, e-mail inbound is
 an IMAP poller, and the Twilio SMS module is a payload parser with no route.
-`scripts/check_webhook_auth.py --list` prints this enumeration from the code.
+`cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-pinning`
 
 ## The fails-closed rule
 
@@ -37,7 +37,7 @@ follows it since #2142.
 | Telegram | **Webhook Secret** on the Telegram connection (Vault; legacy key `telegram-webhook-secret`) | every POST refused, one config error per bot | `503` |
 | Instagram / Messenger | **App Secret** (POST) and **Webhook Verify Token** (GET) on the Instagram connection | every POST and handshake refused | `503` |
 
-The gate is executable: `scripts/check_webhook_auth.py` discovers every inbound
+The gate is executable: `cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-webhook-auth` discovers every inbound
 route, requires its handler (or the function it delegates to) to call a verifier,
 and rejects an empty secret that returns accept. Its allowlist
 (`scripts/webhook_auth_allowlist.txt`) is shrink-only.
@@ -54,7 +54,8 @@ Two details make the WhatsApp gate hard to bypass accidentally:
 (`set whatsapp_app_secret`) instead of reporting a generic signature failure.
 
 All four hardened paths are pinned by regression tests, which the readiness gates
-`security-webhooks` and `webhook-auth` look for before they report `PASS`
+`security-webhooks` reports as source **PRESENT** (never `PASS` without execution)
+and `webhook-auth` checks in the offline rerun
 (`botwhatsapp/src/utils_tests.rs`, `botmsteams/src/auth/tests.rs`,
 `bottelegram/src/webhook_gate_tests.rs`, `botinstagram/src/auth_tests.rs` — all
 four crates run in the `workspace-tests` CI matrix; see

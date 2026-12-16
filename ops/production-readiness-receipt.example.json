@@ -1,0 +1,19 @@
+{
+  "schema": "production-readiness-receipt/1",
+  "evidence_class": "ci-job",
+  "job": "data-integrity",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "run_id": "1234567890",
+  "job_conclusion": "success",
+  "counts": {
+    "migrations": 137,
+    "tables": 47,
+    "rows": 1200,
+    "tenant_probes": 84
+  },
+  "results": {
+    "migration": "pass",
+    "restore": "pass",
+    "tenancy": "pass"
+  }
+}

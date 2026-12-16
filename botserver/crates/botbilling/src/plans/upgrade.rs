@@ -214,6 +214,14 @@ fn term_days(term: BillingPeriod) -> i64 {
     }
 }
 
+fn next_revision(snapshot: &SubscriptionSnapshot, now: &DateTime<Utc>) -> DateTime<Utc> {
+    if now > &snapshot.revision {
+        now.clone()
+    } else {
+        snapshot.revision + Duration::microseconds(1)
+    }
+}
+
 /// Evaluates whether this exact subscription can move to Standard and what
 /// the server-computed price/trial would be. Existing Standard/Shared
 /// subscriptions return their unchanged continuity snapshot.
@@ -272,7 +280,7 @@ pub fn evaluate_standard_upgrade(
     if let Some(expired_at) = request
         .quote_expires_at
         .as_ref()
-        .filter(|at| request.now > **at)
+        .filter(|at| request.now >= **at)
         .cloned()
     {
         return UpgradeEligibility::Rejected(UpgradeRejection::QuoteExpired { expired_at });
@@ -286,7 +294,11 @@ pub fn evaluate_standard_upgrade(
     else {
         return UpgradeEligibility::Rejected(UpgradeRejection::PlanHasNoFixedPrice);
     };
-    if *period != request.term || !currency.eq_ignore_ascii_case(request.currency.trim()) {
+    if *period != request.term
+        || !currency
+            .trim()
+            .eq_ignore_ascii_case(request.currency.trim())
+    {
         return UpgradeEligibility::Rejected(UpgradeRejection::PriceNotPublished {
             plan_id: "shared".to_string(),
             term: request.term,
@@ -313,7 +325,7 @@ pub fn evaluate_standard_upgrade(
             plan.name.clone()
         },
         term: *period,
-        currency: currency.to_ascii_uppercase(),
+        currency: currency.trim().to_ascii_uppercase(),
         recurring_amount_minor: *amount,
         amount_due_today_minor: if trial_ends_at.is_some() { 0 } else { *amount },
         trial_days,
@@ -356,6 +368,7 @@ pub fn plan_standard_upgrade(
                     UpgradeRejection::TrialDecisionRequired,
                 );
             };
+            let new_revision = next_revision(snapshot, &request.now);
             StandardUpgradeDecision::Apply(StandardUpgradeMutation {
                 subscription_id: snapshot.subscription_id,
                 org_id: snapshot.org_id,
@@ -372,10 +385,11 @@ pub fn plan_standard_upgrade(
                     trial_days,
                     trial_ends_at: trial_end,
                 },
-                new_revision: request.now.clone(),
+                new_revision,
             })
         }
         UpgradeEligibility::PaidEligible { quote, .. } => {
+            let new_revision = next_revision(snapshot, &request.now);
             StandardUpgradeDecision::Apply(StandardUpgradeMutation {
                 subscription_id: snapshot.subscription_id,
                 org_id: snapshot.org_id,
@@ -387,12 +401,12 @@ pub fn plan_standard_upgrade(
                 term: quote.term,
                 status: "active".to_string(),
                 next_invoice_at: request.now.clone() + Duration::days(term_days(quote.term)),
-                trial_end: snapshot.trial_end.clone(),
+                trial_end: None,
                 activation: ActivationBasis::SettlementConfirmed {
                     amount_due_today_minor: quote.amount_due_today_minor,
                     quote_id: quote.quote_id,
                 },
-                new_revision: request.now.clone(),
+                new_revision,
             })
         }
     }

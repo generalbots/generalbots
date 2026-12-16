@@ -1,0 +1,21 @@
+{
+  "schema": "production-readiness-receipt/1",
+  "evidence_class": "operator-exercise",
+  "job": "operator-quarterly-exercise",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "quarter": "2026-Q4",
+  "operator": "platform-oncall",
+  "completed_at": "2026-12-15T00:00:00Z",
+  "evidence_ref": "restricted://operations/recovery/2026-Q4-restore-drill",
+  "counts": {
+    "migrations": 137,
+    "tables": 47,
+    "rows": 1200,
+    "tenant_probes": 84
+  },
+  "results": {
+    "migration": "pass",
+    "restore": "pass",
+    "tenancy": "pass"
+  }
+}

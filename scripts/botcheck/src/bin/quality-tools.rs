@@ -5251,7 +5251,7 @@ fn unit_coverage_page(root: &Path, config: Option<&Path>) -> Result<String, Stri
         }
         None => root.join(workspace_tests::DEFAULT_CONFIG).is_file(),
     };
-    if !config_exists && config.is_none() && !root.join(".github/workflows/ci.yml").is_file() {
+    if !config_exists && config.is_none() {
         let inventory = workspace_tests::load_inventory(root)?;
         return Ok(workspace_tests::render_inventory_only_page(&inventory));
     }

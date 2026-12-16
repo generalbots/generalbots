@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/ops/production-readiness-receipt.schema.json",
+  "title": "General Bots production-readiness execution receipt",
+  "description": "Allowlisted, redacted evidence for a completed production-readiness execution claim (#4160). A CI receipt records one data-integrity job for one commit and workflow run; an operator exercise is a separate evidence class and is never satisfied by a CI receipt. Receipts contain identifiers, conclusions, nonzero check counts and separate migration/restore/tenancy results only: never dump contents, connection strings, tenant records, credentials or raw job logs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "evidence_class",
+    "job",
+    "commit",
+    "counts",
+    "results"
+  ],
+  "properties": {
+    "schema": {
+      "const": "production-readiness-receipt/1"
+    },
+    "evidence_class": {
+      "enum": ["ci-job", "operator-exercise"],
+      "description": "ci-job is a workflow job receipt valid for one run. operator-exercise is the quarterly human drill class and is reported separately."
+    },
+    "job": {
+      "enum": ["data-integrity", "operator-quarterly-exercise"]
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 7,
+      "maxLength": 40,
+      "pattern": "^[0-9a-fA-F]+$",
+      "description": "Candidate source commit evaluated by the job or exercise."
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[0-9]+$"
+    },
+    "job_conclusion": {
+      "enum": ["success", "failure", "cancelled", "skipped"]
+    },
+    "quarter": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-Q[1-4]$"
+    },
+    "operator": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "completed_at": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 64
+    },
+    "evidence_ref": {
+      "type": "string",
+      "pattern": "^(restricted|private):"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["migrations", "tables", "rows", "tenant_probes"],
+      "properties": {
+        "migrations": {"type": "integer", "minimum": 0},
+        "tables": {"type": "integer", "minimum": 0},
+        "rows": {"type": "integer", "minimum": 0},
+        "tenant_probes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "results": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["migration", "restore", "tenancy"],
+      "properties": {
+        "migration": {"enum": ["pass", "fail", "skipped", "cancelled"]},
+        "restore": {"enum": ["pass", "fail", "skipped", "cancelled"]},
+        "tenancy": {"enum": ["pass", "fail", "skipped", "cancelled"]}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"evidence_class": {"const": "ci-job"}}},
+      "then": {
+        "required": ["run_id", "job_conclusion"],
+        "properties": {"job": {"const": "data-integrity"}}
+      }
+    },
+    {
+      "if": {"properties": {"evidence_class": {"const": "operator-exercise"}}},
+      "then": {
+        "required": ["quarter", "operator", "completed_at", "evidence_ref"],
+        "properties": {"job": {"const": "operator-quarterly-exercise"}}
+      }
+    }
+  ]
+}

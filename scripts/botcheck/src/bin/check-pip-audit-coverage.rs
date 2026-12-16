@@ -24,14 +24,23 @@ use std::path::Path;
 use std::process::ExitCode;
 
 const REQ_FILE: &str = "botmodels/requirements.txt";
+const REQ_FILES: [&str; 3] = [
+    "botmodels/requirements.txt",
+    "botmodels/requirements-barcode.txt",
+    "botmodels/requirements-jupyter.txt",
+];
 const BAD_FLAGS: [&str; 2] = ["--disable-pip", "--no-deps"];
 
 const SELF_REQS: &str = "# comment\nfastapi==0.115.0\nemail-validator>=2.2.0\n\nav>=16,<19\nrequests\n";
+const SELF_BARCODE: &str = "# optional barcode extra\npyzbar==0.1.9\n";
+const SELF_JUPYTER: &str = "# optional notebook extra\njupyterlab>=4.2\nnotebook>=7.2\nipykernel>=6.29\n";
 
 const GOOD_STEP: &str = r#"      - name: Audit all runtime requirements
         run: |
           /tmp/audit-venv/bin/pip-audit \
             --requirement botmodels/requirements.txt \
+            --requirement botmodels/requirements-barcode.txt \
+            --requirement botmodels/requirements-jupyter.txt \
             --progress-spinner off \
             --ignore-vuln GHSA-4j2p-28q2-5m79
 "#;
@@ -144,7 +153,7 @@ fn has_bounded_token(haystack: &str, needle: &str) -> bool {
     false
 }
 
-fn check(workflow_text: &str, requirements_text: &str) -> Result<Vec<String>, regex::Error> {
+fn check(workflow_text: &str, requirements: &[(&str, &str)]) -> Result<Vec<String>, regex::Error> {
     let mut problems = Vec::new();
 
     let Some(python_job) = job_block(workflow_text, "python")? else {
@@ -161,11 +170,13 @@ fn check(workflow_text: &str, requirements_text: &str) -> Result<Vec<String>, re
         .collect::<Vec<_>>()
         .join("\n");
 
-    let req_pattern = Regex::new(&format!(r"(?:--requirement|-r)\s+{}\b", regex::escape(REQ_FILE)))?;
-    if !req_pattern.is_match(&code) {
-        problems.push(format!(
-            "pip-audit step does not pass the full {REQ_FILE} via --requirement/-r"
-        ));
+    for &(path, _) in requirements {
+        let req_pattern = Regex::new(&format!(r"(?:--requirement|-r)\s+{}\b", regex::escape(path)))?;
+        if !req_pattern.is_match(&code) {
+            problems.push(format!(
+                "pip-audit step does not pass the full {path} via --requirement/-r"
+            ));
+        }
     }
 
     for flag in BAD_FLAGS {
@@ -188,15 +199,16 @@ fn check(workflow_text: &str, requirements_text: &str) -> Result<Vec<String>, re
         problems.push("the `python` job sets continue-on-error: true".to_string());
     }
 
-    let reqs = requirement_lines(requirements_text);
-    let non_pinned: Vec<&String> = reqs.iter().filter(|line| !line.contains("==")).collect();
-    if reqs.is_empty() {
-        problems.push(format!("{REQ_FILE} has no runtime dependencies"));
-    }
-    if non_pinned.is_empty() {
-        problems.push(format!(
-            "{REQ_FILE} has no non-'==' specifier; add one or retire this guard"
-        ));
+    for &(path, requirements_text) in requirements {
+        let reqs = requirement_lines(requirements_text);
+        if reqs.is_empty() {
+            problems.push(format!("{path} has no runtime dependencies"));
+        }
+        if path == REQ_FILE && !reqs.iter().any(|line| !line.contains("==")) {
+            problems.push(format!(
+                "{path} has no non-'==' specifier; add one or retire this guard"
+            ));
+        }
     }
 
     Ok(problems)
@@ -214,11 +226,16 @@ fn self_test() -> Result<bool, regex::Error> {
         *failures += 1;
         eprintln!("self-test: FAILED: {message}");
     };
+    let self_files = [
+        (REQ_FILES[0], SELF_REQS),
+        (REQ_FILES[1], SELF_BARCODE),
+        (REQ_FILES[2], SELF_JUPYTER),
+    ];
 
-    if !check(&wrap(GOOD_STEP, "python"), SELF_REQS)?.is_empty() {
+    if !check(&wrap(GOOD_STEP, "python"), &self_files)?.is_empty() {
         fail("good step should pass", &mut failures);
     }
-    let bad = check(&wrap(BAD_STEP, "python"), SELF_REQS)?;
+    let bad = check(&wrap(BAD_STEP, "python"), &self_files)?;
     for expected in [
         "does not pass the full",
         "--disable-pip",
@@ -229,22 +246,39 @@ fn self_test() -> Result<bool, regex::Error> {
             fail(&format!("bad step not flagged for {expected:?}"), &mut failures);
         }
     }
-    if check("jobs: {}\n", SELF_REQS)?.is_empty() {
+    if check("jobs: {}\n", &self_files)?.is_empty() {
         fail("missing job should be flagged", &mut failures);
     }
-    if check(&wrap(GOOD_STEP, "python"), "fastapi==0.115.0\n")?.is_empty() {
+    let pinned_base = [
+        (REQ_FILES[0], "fastapi==0.115.0\n"),
+        (REQ_FILES[1], SELF_BARCODE),
+        (REQ_FILES[2], SELF_JUPYTER),
+    ];
+    if check(&wrap(GOOD_STEP, "python"), &pinned_base)?.is_empty() {
         fail("vacuous guard should be flagged", &mut failures);
+    }
+    let missing_profile = [
+        (REQ_FILES[0], SELF_REQS),
+        (REQ_FILES[1], SELF_BARCODE),
+        (REQ_FILES[2], SELF_JUPYTER),
+    ];
+    let without_jupyter = GOOD_STEP.replace(
+        "            --requirement botmodels/requirements-jupyter.txt \\\n",
+        "",
+    );
+    if check(&wrap(&without_jupyter, "python"), &missing_profile)?.is_empty() {
+        fail("missing packaged profile should be flagged", &mut failures);
     }
     let with_or_true = GOOD_STEP.replace(
         "            --progress-spinner off",
         "            --progress-spinner off || true",
     );
-    if check(&wrap(&with_or_true, "python"), SELF_REQS)?.is_empty() {
+    if check(&wrap(&with_or_true, "python"), &self_files)?.is_empty() {
         fail("`|| true` should be flagged", &mut failures);
     }
     let with_continue = wrap(GOOD_STEP, "python")
         .replace("    runs-on:", "    continue-on-error: true\n    runs-on:");
-    if check(&with_continue, SELF_REQS)?.is_empty() {
+    if check(&with_continue, &self_files)?.is_empty() {
         fail("continue-on-error should be flagged", &mut failures);
     }
     let expected_lines = [
@@ -278,7 +312,6 @@ fn usage() -> &'static str {
 fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let workflow = root.join(".github").join("workflows").join("security.yml");
-    let requirements = root.join("botmodels").join("requirements.txt");
     let args: Vec<String> = env::args().skip(1).collect();
 
     let mut self_test_flag = false;
@@ -309,11 +342,23 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
 
     let workflow_text = fs::read_to_string(&workflow)
         .map_err(|error| format!("cannot read {}: {error}", workflow.display()))?;
-    let requirements_text = fs::read_to_string(&requirements)
-        .map_err(|error| format!("cannot read {}: {error}", requirements.display()))?;
-    let problems = check(&workflow_text, &requirements_text)?;
+    let mut requirement_texts = Vec::new();
+    for relative in REQ_FILES {
+        let path = root.join(relative);
+        let text = fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        requirement_texts.push((relative, text));
+    }
+    let requirement_inputs: Vec<(&str, &str)> = requirement_texts
+        .iter()
+        .map(|(path, text)| (*path, text.as_str()))
+        .collect();
+    let problems = check(&workflow_text, &requirement_inputs)?;
     if problems.is_empty() {
-        println!("OK: pip-audit audits the full {REQ_FILE} (all specifiers, all deps)");
+        println!(
+            "OK: pip-audit audits the full packaged profiles ({}) with whole-file semantics",
+            REQ_FILES.join(", ")
+        );
         Ok(ExitCode::SUCCESS)
     } else {
         for problem in problems {

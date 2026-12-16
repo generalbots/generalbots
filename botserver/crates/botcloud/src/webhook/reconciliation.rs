@@ -96,6 +96,11 @@ pub fn resolve_subscription_mapping(
         return MappingResolution::Unmatched;
     }
 
+    let customer_id = lookup
+        .external_customer_id
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+
     let matches: Vec<&SubscriptionMapping> = if let Some(external_subscription_id) =
         lookup
             .external_subscription_id
@@ -107,15 +112,15 @@ pub fn resolve_subscription_mapping(
             .filter(|mapping| {
                 mapping.is_well_formed()
                     && mapping.processor == *lookup.processor
-                    && mapping.external_subscription_id.as_deref() == Some(external_subscription_id)
+                    && mapping.external_subscription_id.as_deref().map(str::trim)
+                        == Some(external_subscription_id)
+                    && customer_id
+                        .map(|customer| mapping.external_customer_id.trim() == customer)
+                        .unwrap_or(true)
             })
             .collect()
     } else {
-        let Some(external_customer_id) = lookup
-            .external_customer_id
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        else {
+        let Some(external_customer_id) = customer_id else {
             return MappingResolution::Unmatched;
         };
         mappings
@@ -123,7 +128,7 @@ pub fn resolve_subscription_mapping(
             .filter(|mapping| {
                 mapping.is_well_formed()
                     && mapping.processor == *lookup.processor
-                    && mapping.external_customer_id == external_customer_id
+                    && mapping.external_customer_id.trim() == external_customer_id
             })
             .collect()
     };

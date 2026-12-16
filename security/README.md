@@ -13,6 +13,7 @@ the authoritative locale; English is the second locale.
 | `feeds/` | Atom/RSS feeds generated from advisory front matter |
 | `advisories/` | Advisory template instances (single source of truth) |
 | `policy/` | CVE strategy, subscriptions, mirrors, LGPD reporter data, API contract |
+| `audit/` | Dependency audit input inventory, update ownership and sanitized coverage schema/report docs (#4164) |
 | `offline/` | Air-gapped bundle instructions |
 | `ADVISORY-TEMPLATE.md`, `EDITORIAL-CHECKLIST.md` | Front-matter schema and two-person review gate |
 | `FORUM-BOUNDARY.md` | The forum is discussion; this tree is authoritative |

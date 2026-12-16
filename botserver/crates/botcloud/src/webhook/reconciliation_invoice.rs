@@ -218,7 +218,7 @@ pub fn reconcile_invoice_event(
                         local_subscription_id: event.subscription_id,
                         external_invoice_id: external_invoice_id.to_string(),
                         amount_minor: *amount_due_minor,
-                        currency: currency.to_ascii_uppercase(),
+                        currency: currency.trim().to_ascii_uppercase(),
                     }),
                     ..ReconciliationPlan::default()
                 }),
@@ -250,7 +250,8 @@ pub fn reconcile_invoice_event(
             }
             let reference = external_payment_id
                 .as_deref()
-                .filter(|value| !value.trim().is_empty())
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
                 .unwrap_or(external_invoice_id)
                 .to_string();
             match current {
@@ -259,7 +260,7 @@ pub fn reconcile_invoice_event(
                         local_subscription_id: event.subscription_id,
                         external_invoice_id: external_invoice_id.to_string(),
                         amount_minor: *amount_paid_minor,
-                        currency: currency.to_ascii_uppercase(),
+                        currency: currency.trim().to_ascii_uppercase(),
                     }),
                     record_payment: Some(PaymentPosting {
                         amount_minor: *amount_paid_minor,
@@ -318,7 +319,8 @@ pub fn reconcile_invoice_event(
             }
             let reference = attempt_id
                 .as_deref()
-                .filter(|value| !value.trim().is_empty())
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
                 .unwrap_or(external_invoice_id)
                 .to_string();
             match current {
@@ -327,7 +329,7 @@ pub fn reconcile_invoice_event(
                         local_subscription_id: event.subscription_id,
                         external_invoice_id: external_invoice_id.to_string(),
                         amount_minor: *amount_due_minor,
-                        currency: currency.to_ascii_uppercase(),
+                        currency: currency.trim().to_ascii_uppercase(),
                     }),
                     record_failed_attempt: Some(PaymentPosting {
                         amount_minor: *amount_due_minor,
@@ -367,7 +369,8 @@ pub fn reconcile_invoice_event(
             currency,
             ..
         } => {
-            if *amount_minor <= 0 || external_refund_id.trim().is_empty() {
+            let external_refund_id = external_refund_id.trim();
+            if *amount_minor <= 0 || external_refund_id.is_empty() {
                 return ReconciliationDecision::NeedsReview;
             }
             let Some(invoice) = current else {
@@ -378,6 +381,13 @@ pub fn reconcile_invoice_event(
             }
             if invoice.status == InvoiceLifecycleStatus::Void || invoice.amount_paid_minor <= 0 {
                 return ReconciliationDecision::NeedsReview;
+            }
+            // A fully refunded invoice never refunds twice; a replay of any
+            // refund on it is already reflected in its settled state.
+            if invoice.status == InvoiceLifecycleStatus::Refunded
+                && invoice.amount_refunded_minor >= invoice.amount_paid_minor
+            {
+                return ReconciliationDecision::AlreadyApplied;
             }
             let cumulative = invoice
                 .amount_refunded_minor
@@ -394,7 +404,7 @@ pub fn reconcile_invoice_event(
             ReconciliationDecision::Apply(ReconciliationPlan {
                 record_refund: Some(RefundPosting {
                     amount_minor: *amount_minor,
-                    external_reference: external_refund_id.clone(),
+                    external_reference: external_refund_id.to_string(),
                 }),
                 mark_refunded: Some(cumulative == invoice.amount_paid_minor),
                 ..ReconciliationPlan::default()

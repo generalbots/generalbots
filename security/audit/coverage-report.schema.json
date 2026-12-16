@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/security/schema/dependency-audit-coverage-1.0.json",
+  "title": "Sanitized dependency audit coverage summary (#4164)",
+  "description": "Counts and reviewed coverage decisions only. Real advisory ids, affected versions and incident details stay in the established private/allowlist process.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "issue",
+    "status",
+    "reviewed_revision",
+    "counts",
+    "missing_owner_decisions",
+    "workflows_checked",
+    "dispositions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://generalbots.org/security/schema/dependency-audit-coverage-1.0.json"
+    },
+    "issue": { "const": 4164 },
+    "status": { "enum": ["pass", "fail"] },
+    "reviewed_revision": { "type": "string", "minLength": 1 },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_inputs",
+        "reviewed_inputs",
+        "fixture_only_inputs",
+        "by_ecosystem",
+        "by_purpose",
+        "fixture_by_ecosystem",
+        "fixture_by_purpose",
+        "missing_owner_decisions"
+      ],
+      "properties": {
+        "total_inputs": { "type": "integer", "minimum": 0 },
+        "reviewed_inputs": { "type": "integer", "minimum": 0 },
+        "fixture_only_inputs": { "type": "integer", "minimum": 0 },
+        "by_ecosystem": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "by_purpose": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "fixture_by_ecosystem": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "fixture_by_purpose": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "missing_owner_decisions": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "missing_owner_decisions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "workflows_checked": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "requirements", "optional", "platforms"],
+        "properties": {
+          "id": { "type": "string" },
+          "requirements": { "type": "array", "items": { "type": "string" } },
+          "optional": { "type": "boolean" },
+          "platforms": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "dispositions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "ecosystem", "purpose", "product", "owner", "fixture_only", "audit_policy", "update_policy"],
+        "properties": {
+          "path": { "type": "string" },
+          "ecosystem": { "type": "string" },
+          "purpose": { "type": "string" },
+          "product": { "type": "string" },
+          "owner": { "type": "string" },
+          "fixture_only": { "type": "boolean" },
+          "audit_policy": { "type": "array", "items": { "type": "string" } },
+          "update_policy": { "type": "string" }
+        }
+      }
+    },
+    "problems": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

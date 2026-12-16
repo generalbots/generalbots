@@ -119,6 +119,13 @@ evidence to attach to the incident or the release.
 The same drill runs unattended in CI: the `data-integrity` job in
 `.github/workflows/ci.yml` loads a deterministic dataset, runs the Rust
 integrity suite, then runs `scripts/restore_drill.sh` against that database.
+The job writes an allowlisted, redacted production-readiness receipt
+(`ops/production-readiness-receipt.schema.json`) with commit, run ID, job
+conclusion, nonzero check counts and separate migration/restore/tenancy
+results; the `prod-readiness` job consumes that receipt for the current run and
+keeps the committed scoreboard deterministic. A quarterly operator exercise is
+a separate `operator-exercise` evidence class and is never completed by this CI
+fixture.
 
 ## Recovery objectives report
 

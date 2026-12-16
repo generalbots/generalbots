@@ -6,8 +6,9 @@ exact point where each number is measured, and the CI gate that fails a build
 when a budget is breached.
 
 The machine-readable copy of every number below lives in `ops/slo.yaml`. That
-file — not this page — is what `scripts/check_slo.py` reads, so a target can
-never drift between the documentation and the gate.
+file — not this page — is what the Rust `check-slo` binary in
+`scripts/botcheck` reads, so a target can never drift between the documentation
+and the gate.
 
 ## Table of Contents
 
@@ -37,22 +38,23 @@ A target never rises silently to hide a regression.
 
 | SLO | Class | Statistic | Target | Window | Measured at |
 |-----|-------|-----------|--------|--------|-------------|
-| First visible token | chat | p95 / p99 | ≤ 2000 ms / ≤ 4000 ms | 7 days | `chat.first_token_ms` — WS receive → first streamed chunk |
-| Complete answer (300 tokens) | chat | p95 / p99 | ≤ 15000 ms / ≤ 30000 ms | 7 days | `chat.complete_ms` — WS receive → stream end |
-| Tool call | chat | p95 / p99 | ≤ 3000 ms / ≤ 6000 ms | 7 days | `chat.tool_call_ms` — TOOL_EXEC dispatch → result persisted |
-| REST API (non-LLM) | api | p95 / p99 | ≤ 300 ms / ≤ 900 ms | 7 days | `rest.api_ms` — request received → response written |
-| WebSocket stability | ws | rate | ≤ 0.5 % unexpected disconnects per 1 000 sessions | 7 days | `ws.unexpected_disconnect_pct` |
-| Turn error rate | chat | rate | ≤ 1 % of turns end in an unhandled error | 7 days | `turn.error_pct` |
-| Queue / backlog wait | chat | p95 | ≤ 2000 ms at rated load | 7 days | `queue.wait_ms` — admitted → worker picked up |
-| Provider errors | llm | rate | ≤ 2 % 5xx/429 from the provider | 7 days | `llm.provider_error_pct` |
-| Provider retries | llm | rate | ≤ 5 % of calls retried | 7 days | `llm.provider_retry_pct` |
-| Database query | dependency | p95 | ≤ 50 ms | 7 days | `dep.db_ms` |
-| Cache (Valkey) | dependency | p95 | ≤ 10 ms | 7 days | `dep.cache_ms` |
-| Drive (OtterIO/S3) | dependency | p95 | ≤ 100 ms | 7 days | `dep.drive_ms` |
-| Cost per conversation | cost | mean | ≤ USD 0.010 | 1 day rolling | `cost.conversation_usd` — computed from tokens in/out |
-| Cost per tenant per day | cost | total | ≤ USD 10.00 hard quota, alert at 80 % | 1 day rolling | `cost.tenant_day_usd` |
-| Soak RSS growth | soak | relative | ≤ 10 % over a 60-minute soak | 60-minute run | `soak.rss_growth_pct` |
-| Soak file-descriptor growth | soak | relative | ≤ 5 % over a 60-minute soak | 60-minute run | `soak.fd_growth_pct` |
+| First visible token | chat | p95 | ≤ 2000 ms | 30 days | `chat.first_token_ms` — WS receive → first streamed chunk |
+| Complete answer | chat | p95 | ≤ 15000 ms | 30 days | `chat.complete_ms` — WS receive → stream end |
+| Tool call | chat | p95 | ≤ 3000 ms | 30 days | `chat.tool_call_ms` — TOOL_EXEC dispatch → result persisted |
+| REST API (non-LLM) | api | p95 | ≤ 500 ms | 30 days | `rest.api_ms` — request received → response written |
+| WebSocket stability | chat | rate | ≤ 0.5 % unexpected disconnects | 30 days | `ws.unexpected_disconnect_pct` |
+| Turn error rate | chat | rate | ≤ 1 % of turns end in an unhandled error | 30 days | `turn.error_pct` |
+| Queue / backlog wait | queue | p95 | ≤ 2500 ms at rated load | 30 days | `queue.wait_ms` — admitted → worker picked up |
+| Provider errors | llm | rate | ≤ 2 % 5xx/429 from the provider | 30 days | `llm.provider_error_pct` |
+| Database query | deps | p95 | ≤ 100 ms | 30 days | `dep.db_ms` |
+| Cache (Valkey) | deps | p95 | ≤ 50 ms | 30 days | `dep.cache_ms` |
+| Drive (OtterIO/S3) | deps | p95 | ≤ 250 ms | 30 days | `dep.drive_ms` |
+| Cost per conversation | cost | mean | ≤ USD 0.010 | rolling day | `cost.conversation_usd` — computed from tokens in/out |
+| Cost per tenant per day | cost | total | ≤ USD 10.00 hard quota, alert at 80 % | rolling day | `cost.tenant_day_usd` |
+
+Snapshots also carry `llm.provider_retry_pct`, `soak.rss_growth_pct` and
+`soak.fd_growth_pct` for the load/soak report; they are not gate objectives in
+`ops/slo.yaml` and therefore do not carry a gate budget here.
 
 The chat targets are split by profile on purpose. On the `local-mock` profile
 (`scripts/mock_llm.py`) the provider is not in the loop, so the first-token
@@ -64,35 +66,55 @@ fix and it is not deterministic.
 ## Objective names and metric names
 
 `ops/slo.yaml` gives every objective a dashboard name (`api_p95`, `queue_p95`,
-`provider_error_rate`) and points it at the snapshot metric that measures it
-through `objective.<id>.source`. The two names differ on purpose: the id is
-stable in the UI, the source is the name the load adapter and
-`perf/baselines/` publish.
+`provider_error_rate`), an explicit selector `class` (`api`, `chat`, `deps`,
+`queue`, `llm`, `hotpath`) and `profile` (`local-mock` or `hotpath`), and points
+it at the snapshot metric that measures it through `objective.<id>.source`. The
+two names differ on purpose: the id is stable in the UI, the source is the name
+the load adapter and `perf/baselines/` publish. `api_p95` (the Analytics id) and
+`rest_p95` (the #2115 gate id) are intentional aliases of the same REST p95
+claim; both carry `class: api`, so the k6 API selector evaluates both ids
+instead of selecting nothing.
 
-| Objective | Snapshot metric | Statistic | Budget |
-|-----------|-----------------|-----------|--------|
-| `api_p95` | `rest.api_ms` | p95 | ≤ 500 ms |
-| `rest_p95` | `rest.api_ms` | p95 | ≤ 500 ms |
-| `first_token_p95` | `chat.first_token_ms` | p95 | ≤ 2000 ms |
-| `answer_p95` | `chat.complete_ms` | p95 | ≤ 15000 ms |
-| `tool_call_p95` | `chat.tool_call_ms` | p95 | ≤ 3000 ms |
-| `queue_p95` | `queue.wait_ms` | p95 | ≤ 2500 ms |
-| `db_p95` | `dep.db_ms` | p95 | ≤ 100 ms |
-| `cache_p95` | `dep.cache_ms` | p95 | ≤ 50 ms |
-| `storage_p95` | `dep.drive_ms` | p95 | ≤ 250 ms |
-| `error_rate` | `turn.error_pct` | rate | ≤ 1 % |
-| `turn_error_rate` | `turn.error_pct` | rate | ≤ 1 % |
-| `ws_disconnect_rate` | `ws.unexpected_disconnect_pct` | rate | ≤ 0.5 % |
-| `ws_handshake` | `ws.unexpected_disconnect_pct` | rate | ≤ 1 % |
-| `provider_error_rate` | `llm.provider_error_pct` | rate | ≤ 2 % |
+| Objective | Class | Profile | Snapshot metric | Statistic | Budget |
+|-----------|-------|---------|-----------------|-----------|--------|
+| `api_p95` | `api` | `local-mock` | `rest.api_ms` | p95 | ≤ 500 ms |
+| `rest_p95` | `api` | `local-mock` | `rest.api_ms` | p95 | ≤ 500 ms |
+| `first_token_p95` | `chat` | `local-mock` | `chat.first_token_ms` | p95 | ≤ 2000 ms |
+| `answer_p95` | `chat` | `local-mock` | `chat.complete_ms` | p95 | ≤ 15000 ms |
+| `tool_call_p95` | `chat` | `local-mock` | `chat.tool_call_ms` | p95 | ≤ 3000 ms |
+| `queue_p95` | `queue` | `local-mock` | `queue.wait_ms` | p95 | ≤ 2500 ms |
+| `db_p95` | `deps` | `local-mock` | `dep.db_ms` | p95 | ≤ 100 ms |
+| `cache_p95` | `deps` | `local-mock` | `dep.cache_ms` | p95 | ≤ 50 ms |
+| `storage_p95` | `deps` | `local-mock` | `dep.drive_ms` | p95 | ≤ 250 ms |
+| `error_rate` | `chat` | `local-mock` | `turn.error_pct` | rate | ≤ 1 % |
+| `turn_error_rate` | `chat` | `local-mock` | `turn.error_pct` | rate | ≤ 1 % |
+| `ws_disconnect_rate` | `chat` | `local-mock` | `ws.unexpected_disconnect_pct` | rate | ≤ 0.5 % |
+| `ws_handshake` | `chat` | `local-mock` | `ws.unexpected_disconnect_pct` | rate | ≤ 1 % |
+| `provider_error_rate` | `llm` | `local-mock` | `llm.provider_error_pct` | rate | ≤ 2 % |
+
+The four in-process hotpath budgets are declared in the same file under
+`profile: hotpath` with `metric: hotpath_latency` and a microsecond
+`threshold_us`. That metric kind is deliberately not a dashboard histogram; the
+dashboard parser skips it so millisecond histogram boundary constraints stay
+separate. `bottest/tests/slo_budget_test.rs` keeps the independent measured
+assertions and a parity test fails if its `BUDGETS` table and the YAML
+thresholds or sources drift apart.
+
+| Objective | Class | Profile | Snapshot metric | Statistic | Budget |
+|-----------|-------|---------|-----------------|-----------|--------|
+| `hotpath_locale_parse_us` | `hotpath` | `hotpath` | `hotpath.locale_parse_us` | p95 | ≤ 20 µs |
+| `hotpath_locale_negotiate_us` | `hotpath` | `hotpath` | `hotpath.locale_negotiate_us` | p95 | ≤ 10 µs |
+| `hotpath_i18n_message_us` | `hotpath` | `hotpath` | `hotpath.i18n_message_us` | p95 | ≤ 60 µs |
+| `hotpath_regex_cache_us` | `hotpath` | `hotpath` | `hotpath.regex_cache_us` | p95 | ≤ 30 µs |
 
 The budget column is derived, never duplicated: a latency objective is gated on
-its `threshold_ms`, a rate objective on `(1 - target) * 100`, because the
-snapshot publishes measurements (milliseconds, bad-event percentages) and not
-the good ratio the dashboard shows. `error_rate` and `ws_handshake` borrow the
-closest rate the snapshot carries — the API error counter and a
-handshake-rejection counter are not exported yet — while the objective id keeps
-the panel label honest in the meantime.
+its `threshold_ms` (or `threshold_us` for `hotpath_latency`), a rate objective
+on `(1 - target) * 100`, because the snapshot publishes measurements
+(milliseconds, microseconds, bad-event percentages) and not the good ratio the
+dashboard shows. `error_rate` and `ws_handshake` borrow the closest rate the
+snapshot carries — the API error counter and a handshake-rejection counter are
+not exported yet — while the objective id keeps the panel label honest in the
+meantime.
 
 ## Measurement points
 
@@ -148,24 +170,29 @@ in-process budgets — locale resolution, translation, the regex memo — are
 asserted by `bottest/tests/slo_budget_test.rs`, which needs no server and runs on
 every pull request:
 
-| Hot path | p95 budget |
-|----------|------------|
-| `Locale::new` on a BCP-47 tag | ≤ 20 µs |
-| `Locale::negotiate` over the catalogue | ≤ 10 µs |
-| Catalogue lookup plus placeholder interpolation | ≤ 60 µs |
-| Memoised runtime regex lookup | ≤ 30 µs |
+| Hot path | Snapshot metric | p95 budget |
+|----------|-----------------|------------|
+| `Locale::new` on a BCP-47 tag | `hotpath.locale_parse_us` | ≤ 20 µs |
+| `Locale::negotiate` over the catalogue | `hotpath.locale_negotiate_us` | ≤ 10 µs |
+| Catalogue lookup plus placeholder interpolation | `hotpath.i18n_message_us` | ≤ 60 µs |
+| Memoised runtime regex lookup | `hotpath.regex_cache_us` | ≤ 30 µs |
 
 A load run never calls a paid provider: the mock (`scripts/mock_llm.py`) and the
 free gateway model are priced at zero in `ops/slo.yaml`, and the smoke profile
 runs against anonymous endpoints only.
 
-The k6 summary is not the snapshot format, so `scripts/load/k6_to_snapshot.py`
-is the one adapter between them:
+The k6 summary is not the snapshot format, so the `perf-tools` Rust adapter is
+the one bridge between them:
 
 ```bash
 k6 run -e SCENARIO=smoke --summary-export=/tmp/k6.json scripts/load/k6_http.js
-python3 scripts/load/k6_to_snapshot.py --summary /tmp/k6.json --out /tmp/slo.json --class api
-python3 scripts/check_slo.py --snapshot /tmp/slo.json --class api
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin perf-tools -- \
+  k6_to_snapshot --summary /tmp/k6.json --out /tmp/slo.json --class api
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin check-slo -- \
+  --snapshot /tmp/slo.json --class api \
+  --expect-id api_p95 --expect-id rest_p95
 ```
 
 ## Vertical capacity envelope
@@ -226,27 +253,55 @@ the two telemetry routes to watch are in the
 
 ## How the gate works
 
-`scripts/check_slo.py` reads a metrics snapshot (JSON, from a file or standard
-input), resolves each SLO from `ops/slo.yaml`, and exits non-zero when a budget
-is breached:
+The Rust `check-slo` binary in `scripts/botcheck` reads a metrics snapshot
+(JSON, from a file or standard input), resolves each SLO from `ops/slo.yaml`,
+and exits non-zero when a budget is breached:
 
 ```bash
+CHECK='cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --'
+
 # Validate a snapshot produced by a load run
-python3 scripts/check_slo.py --snapshot /tmp/slo-snapshot.json
+$CHECK --snapshot /tmp/slo-snapshot.json
 
 # Machine-readable output for a dashboard or a nightly report
-python3 scripts/check_slo.py --snapshot /tmp/slo-snapshot.json --json
+$CHECK --snapshot /tmp/slo-snapshot.json --json
 
-# Regression gate: fail when a statistic grows more than 20 % over the baseline
-python3 scripts/check_slo.py --snapshot /tmp/run.json --baseline perf/baselines/local-mock.json
+# Select one profile or class and require the expected IDs to be evaluated
+$CHECK --snapshot /tmp/slo-snapshot.json --class api \
+  --expect-id api_p95 --expect-id rest_p95
+$CHECK --profile hotpath --snapshot target/slo/hotpath.json
+
+# Regression gate: fail when a statistic grows more than 20 % over a baseline
+$CHECK --snapshot /tmp/run.json --baseline perf/baselines/local-mock.json
 
 # Prove the checker itself still fails closed
-python3 scripts/check_slo.py --self-test
+$CHECK --self-test
 ```
 
-CI runs the checker against the committed baseline and its self-test on every
-pull request. A breach fails the build; a baseline may only be refreshed by a
-reviewed pull request that also updates this page when a target changes.
+Selectors are validated against the declared `profile`/`class` values: an
+unknown selector, an empty profile/class intersection, or a selection with no
+measured values is an error, never a green run with zero checks. The JSON report
+tracks `selected`, `evaluated`, `skipped` and `breached` separately, carries
+`complete`/`completeness` (`complete`, `incomplete` or `empty`) plus
+`selected_ids`/`evaluated_ids`/`skipped_ids`, and copies the snapshot's
+`profile`, `source`, measurement time and provisional status into its
+`snapshot` object. A missing optional metric is shown with its reason and
+`incomplete` state; `--allow-missing` is diagnostic and still fails when every
+selected metric is absent. The `cost_budgets` limits are enforced as failed
+`budget` breaches for `cost.conversation_usd` and the `cost.tenant_day_usd` hard
+quota, with a warning once the tenant day reaches `alert_at_pct`. Malformed JSON,
+non-numeric metric values, malformed cost or pricing entries and unknown
+selectors exit with an input error, distinct from a valid over-budget
+measurement (which produces a failed comparison report). A regression comparison
+requires a distinct candidate and a compatible baseline profile;
+`perf/baselines/local-mock.json` is a provisional fixture for threshold
+validation, not a measured regression reference.
+
+CI runs the checker self-test, the committed baseline, the synthetic k6 adapter
+pipeline, and the in-process hotpath snapshot on every pull request, asserting
+the expected evaluated IDs and counts as well as the exit status. A breach fails
+the build; a baseline may only be refreshed by a reviewed pull request that also
+updates this page when a target changes.
 
 ## What a breach means
 

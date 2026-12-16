@@ -1,9 +1,13 @@
-//! Prove the supply-chain audits run on BOTH CI hosts (#2744).
+//! Prove the supply-chain audits run on BOTH CI hosts (#2744), and that the
+//! actual scanner input arguments match the reviewed inventory on both hosts
+//! and in both advisory-draft workflows (#4164).
 //!
 //! Port of scripts/check_supply_chain_gates.py. Parses the GitHub and Forgejo
-//! security manifests and asserts every blocking audit job is reachable off
+//! security manifests, asserts every blocking audit job is reachable off
 //! github.com, only the SARIF uploads are GitHub-gated, parity holds across
 //! both manifests, and neither references repository secrets.
+#[path = "../audit_inputs.rs"]
+mod audit_inputs;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -12,9 +16,9 @@ use std::path::{Path, PathBuf};
 use std::process::{self, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
 const AUDIT_JOBS: [&str; 6] = ["supply-chain", "osv", "secrets", "python", "sbom", "workflow-lint"];
-const PARITY_MARKERS: [(&str, &str); 15] = [
+const PARITY_MARKERS: [(&str, &str); 16] = [
     ("cargo-deny --all-features check advisories bans licenses sources", "cargo-deny advisories/bans/licenses/sources"),
-    ("audit-report.py", "RustSec advisory DB record"),
+    ("--bin ops-tools -- audit-report", "RustSec advisory DB record"),
     ("--bin check-osv-allowlist", "OSV dated allowlist gate"),
     ("scripts/osv_allowlist_npm.txt", "npm lockfile advisory baseline"),
     ("gitleaks git", "full-history secret scan"),
@@ -28,11 +32,12 @@ const PARITY_MARKERS: [(&str, &str); 15] = [
     ("--bin check-third-party-licenses", "third-party license entries"),
     ("--bin check-workflow-downloads", "download checksum verification"),
     ("--bin check-supply-chain-gates", "this parity gate"),
+    ("--bin check-dependency-audit", "dependency audit inventory coverage"),
 ];
 const SERVER_URL: &str = "github.server_url";
 const GITHUB_ONLY: &str = "github.server_url == 'https://github.com'";
 const SARIF_ACTION: &str = "github/codeql-action/upload-sarif";
-const USAGE: &str = "usage: check-supply-chain-gates [-h] [--github GITHUB] [--forgejo FORGEJO] [--self-test]";
+const USAGE: &str = "usage: check-supply-chain-gates [-h] [--github GITHUB] [--forgejo FORGEJO] [--github-draft GITHUB_DRAFT] [--forgejo-draft FORGEJO_DRAFT] [--inventory INVENTORY] [--self-test]";
 enum Scalar { Str(String), Other(String) }
 impl Scalar {
     fn as_str(&self) -> Option<&str> {
@@ -337,7 +342,77 @@ fn check_no_secrets(gh_text: &str, fj_text: &str) -> Vec<String> {
     }
     errors
 }
-fn collect(gh_path: &Path, fj_path: &Path) -> Result<Vec<String>, String> {
+fn expected_inputs(inventory: &Path) -> Result<(Vec<Vec<String>>, Vec<String>), String> {
+    let text = fs::read_to_string(inventory)
+        .map_err(|error| format!("{}: {error}", inventory.display()))?;
+    let document: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|error| format!("{}: {error}", inventory.display()))?;
+    let inputs = document
+        .get("inputs")
+        .and_then(|value| value.as_array())
+        .ok_or_else(|| format!("{}: missing inputs array", inventory.display()))?;
+    let mut rust_lockfiles = Vec::new();
+    let mut npm_lockfiles = Vec::new();
+    let mut pip_requirements = Vec::new();
+    for entry in inputs {
+        if entry.get("fixture_only").and_then(|value| value.as_bool()).unwrap_or(false) {
+            continue;
+        }
+        let path = entry.get("path").and_then(|value| value.as_str()).unwrap_or("");
+        let ecosystem = entry.get("ecosystem").and_then(|value| value.as_str()).unwrap_or("");
+        let policies: Vec<&str> = entry
+            .get("audit_policy")
+            .and_then(|value| value.as_array())
+            .map(|values| values.iter().filter_map(|value| value.as_str()).collect())
+            .unwrap_or_default();
+        for policy in policies {
+            if policy == "osv-rust" && path.ends_with("Cargo.lock") {
+                rust_lockfiles.push(path.to_string());
+            } else if policy == "osv-npm" && path.ends_with("package-lock.json") {
+                npm_lockfiles.push(path.to_string());
+            } else if policy == "pip-audit" && ecosystem == "pip" {
+                pip_requirements.push(path.to_string());
+            }
+        }
+    }
+    rust_lockfiles.sort();
+    rust_lockfiles.dedup();
+    npm_lockfiles.sort();
+    npm_lockfiles.dedup();
+    pip_requirements.sort();
+    pip_requirements.dedup();
+    let mut expected_osv = Vec::new();
+    if !rust_lockfiles.is_empty() {
+        expected_osv.push(rust_lockfiles);
+    }
+    if !npm_lockfiles.is_empty() {
+        expected_osv.push(npm_lockfiles);
+    }
+    Ok((expected_osv, pip_requirements))
+}
+
+fn check_workflow_inputs(
+    label: &str,
+    path: &Path,
+    expected_osv: &[Vec<String>],
+    expected_pip: &[String],
+) -> Vec<String> {
+    if !path.is_file() {
+        return vec![format!("{label}: missing workflow manifest {}", path.display())];
+    }
+    match fs::read_to_string(path) {
+        Ok(text) => audit_inputs::audit_coverage_errors(label, &text, expected_osv, expected_pip),
+        Err(error) => vec![format!("{label}: cannot read {}: {error}", path.display())],
+    }
+}
+
+fn collect(
+    gh_path: &Path,
+    fj_path: &Path,
+    gh_draft_path: &Path,
+    fj_draft_path: &Path,
+    inventory_path: &Path,
+) -> Result<Vec<String>, String> {
     let mut errors = check_github(gh_path)?;
     errors.extend(check_forgejo(fj_path)?);
     if gh_path.is_file() && fj_path.is_file() {
@@ -345,6 +420,15 @@ fn collect(gh_path: &Path, fj_path: &Path) -> Result<Vec<String>, String> {
         let fj_text = fs::read_to_string(fj_path).map_err(|e| format!("{}: {e}", fj_path.display()))?;
         errors.extend(check_parity(&gh_text, &fj_text));
         errors.extend(check_no_secrets(&gh_text, &fj_text));
+    }
+    let (expected_osv, expected_pip) = expected_inputs(inventory_path)?;
+    for (label, path) in [
+        ("github security", gh_path),
+        ("forgejo security", fj_path),
+        ("github advisory-draft", gh_draft_path),
+        ("forgejo advisory-draft", fj_draft_path),
+    ] {
+        errors.extend(check_workflow_inputs(label, path, &expected_osv, &expected_pip));
     }
     Ok(errors)
 }
@@ -365,35 +449,108 @@ fn create_temp_dir() -> Result<PathBuf, String> {
     }
     Err("cannot create temporary directory".to_string())
 }
-fn run_self_test(gh_path: &Path, fj_path: &Path) -> Result<i32, String> {
+fn run_self_test(
+    gh_path: &Path,
+    fj_path: &Path,
+    gh_draft_path: &Path,
+    fj_draft_path: &Path,
+    inventory_path: &Path,
+) -> Result<i32, String> {
     let tmp = create_temp_dir()?;
     let _cleanup = TempCleanup { path: tmp.clone() };
     let gh_copy = tmp.join("security.github.yml");
     let fj_copy = tmp.join("security.forgejo.yml");
-    fs::copy(gh_path, &gh_copy).map_err(|e| format!("{}: {e}", gh_path.display()))?;
-    fs::copy(fj_path, &fj_copy).map_err(|e| format!("{}: {e}", fj_path.display()))?;
-    let baseline = collect(&gh_copy, &fj_copy)?;
+    let gh_draft_copy = tmp.join("advisory-draft.github.yml");
+    let fj_draft_copy = tmp.join("advisory-draft.forgejo.yml");
+    let gh_original = fs::read_to_string(gh_path).map_err(|e| format!("{}: {e}", gh_path.display()))?;
+    let fj_original = fs::read_to_string(fj_path).map_err(|e| format!("{}: {e}", fj_path.display()))?;
+    let gh_draft_original = fs::read_to_string(gh_draft_path).map_err(|e| format!("{}: {e}", gh_draft_path.display()))?;
+    let fj_draft_original = fs::read_to_string(fj_draft_path).map_err(|e| format!("{}: {e}", fj_draft_path.display()))?;
+    let write_all = |gh: &str, fj: &str, gh_draft: &str, fj_draft: &str| -> Result<(), String> {
+        fs::write(&gh_copy, gh).map_err(|e| format!("{}: {e}", gh_copy.display()))?;
+        fs::write(&fj_copy, fj).map_err(|e| format!("{}: {e}", fj_copy.display()))?;
+        fs::write(&gh_draft_copy, gh_draft).map_err(|e| format!("{}: {e}", gh_draft_copy.display()))?;
+        fs::write(&fj_draft_copy, fj_draft).map_err(|e| format!("{}: {e}", fj_draft_copy.display()))?;
+        Ok(())
+    };
+    write_all(&gh_original, &fj_original, &gh_draft_original, &fj_draft_original)?;
+    let baseline = collect(&gh_copy, &fj_copy, &gh_draft_copy, &fj_draft_copy, inventory_path)?;
     if !baseline.is_empty() {
         println!("self-test: clean manifests unexpectedly failed:");
         for error in baseline { println!("  {error}"); }
         return Ok(1);
     }
+
     let needle = "  supply-chain:\n    name: cargo-deny (advisories, bans, licenses, sources)\n";
-    let text = fs::read_to_string(&gh_copy).map_err(|e| format!("{}: {e}", gh_copy.display()))?;
-    if !text.contains(needle) {
+    if !gh_original.contains(needle) {
         println!("self-test: cannot locate the supply-chain job fixture");
         return Ok(1);
     }
     let injected = format!("{needle}    if: ${{{{ {GITHUB_ONLY} }}}}\n");
-    fs::write(&gh_copy, text.replacen(needle, &injected, 1))
-        .map_err(|e| format!("{}: {e}", gh_copy.display()))?;
-    let mutated = collect(&gh_copy, &fj_copy)?;
+    write_all(&gh_original.replacen(needle, &injected, 1), &fj_original, &gh_draft_original, &fj_draft_original)?;
+    let mutated = collect(&gh_copy, &fj_copy, &gh_draft_copy, &fj_draft_copy, inventory_path)?;
     let expected = "github: audit job 'supply-chain' is skipped off GitHub";
     if !mutated.iter().any(|error| error == expected) {
         println!("self-test: gate did not catch the injected non-GitHub skip");
         return Ok(1);
     }
-    println!("self-test: clean manifests PASS, injected server_url skip detected PASS");
+
+    let docs_flag = "            --lockfile botbook/site/package-lock.json \\\n";
+    if !fj_original.contains(docs_flag) {
+        println!("self-test: cannot locate the npm lockfile input fixture");
+        return Ok(1);
+    }
+    let comment_only = fj_original.replace(
+        docs_flag,
+        "            # --lockfile botbook/site/package-lock.json\n",
+    );
+    write_all(&gh_original, &comment_only, &gh_draft_original, &fj_draft_original)?;
+    let missing_on_host = collect(&gh_copy, &fj_copy, &gh_draft_copy, &fj_draft_copy, inventory_path)?;
+    if !missing_on_host.iter().any(|error| {
+        error.contains("forgejo security") && error.contains("botbook/site/package-lock.json")
+    }) {
+        println!("self-test: missing input on one host was not named (or a comment satisfied it)");
+        for error in missing_on_host { println!("  {error}"); }
+        return Ok(1);
+    }
+
+    let reordered = gh_draft_original
+        .replace(
+            "            --lockfile botui/package-lock.json \\\n            --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n            --lockfile botbook/site/package-lock.json \\\n",
+            "            --lockfile botbook/site/package-lock.json --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n            --lockfile botui/package-lock.json \\\n",
+        )
+        .replace(
+            "            --requirement botmodels/requirements.txt \\\n            --requirement botmodels/requirements-barcode.txt \\\n            --requirement botmodels/requirements-jupyter.txt \\\n",
+            "            --requirement botmodels/requirements-jupyter.txt \\\n            --requirement botmodels/requirements.txt \\\n            --requirement botmodels/requirements-barcode.txt \\\n",
+        );
+    if reordered == gh_draft_original {
+        println!("self-test: cannot locate advisory-draft input fixture for reorder test");
+        return Ok(1);
+    }
+    write_all(&gh_original, &fj_original, &reordered, &fj_draft_original)?;
+    let reordered_errors = collect(&gh_copy, &fj_copy, &gh_draft_copy, &fj_draft_copy, inventory_path)?;
+    if !reordered_errors.is_empty() {
+        println!("self-test: reordering/wrapping inputs should preserve equality:");
+        for error in reordered_errors { println!("  {error}"); }
+        return Ok(1);
+    }
+
+    if !gh_draft_original.contains(docs_flag) {
+        println!("self-test: cannot locate advisory-draft npm input fixture");
+        return Ok(1);
+    }
+    let missing_draft = gh_draft_original.replace(docs_flag, "");
+    write_all(&gh_original, &fj_original, &missing_draft, &fj_draft_original)?;
+    let draft_errors = collect(&gh_copy, &fj_copy, &gh_draft_copy, &fj_draft_copy, inventory_path)?;
+    if !draft_errors.iter().any(|error| {
+        error.contains("github advisory-draft") && error.contains("botbook/site/package-lock.json")
+    }) {
+        println!("self-test: missing input in a draft workflow was not named");
+        for error in draft_errors { println!("  {error}"); }
+        return Ok(1);
+    }
+
+    println!("self-test: clean manifests PASS; server_url skip, host drift, comment path, missing draft input and reorder/wrap cases PASS");
     Ok(0)
 }
 fn usage_error(message: &str) -> ExitCode {
@@ -402,37 +559,50 @@ fn usage_error(message: &str) -> ExitCode {
     ExitCode::from(2)
 }
 fn print_help() {
-    println!("{USAGE}\n\nProve the supply-chain audits run on BOTH CI hosts (#2744).\n\noptions:\n  -h, --help         show this help message and exit\n  --github GITHUB    GitHub workflow manifest to inspect\n  --forgejo FORGEJO  Forgejo mirror workflow manifest to inspect\n  --self-test        prove the gate fails closed");
+    println!("{USAGE}\n\nProve the supply-chain audits run on BOTH CI hosts (#2744) and match reviewed inputs (#4164).\n\noptions:\n  -h, --help                      show this help message and exit\n  --github GITHUB                 GitHub security workflow manifest\n  --forgejo FORGEJO               Forgejo mirror security workflow manifest\n  --github-draft GITHUB_DRAFT     GitHub advisory-draft workflow manifest\n  --forgejo-draft FORGEJO_DRAFT   Forgejo advisory-draft workflow manifest\n  --inventory INVENTORY           Reviewed dependency inventory JSON\n  --self-test                     prove the gate fails closed");
 }
 fn run(args: &[String]) -> ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut github = root.join(".github").join("workflows").join("security.yml");
     let mut forgejo = root.join(".forgejo").join("workflows").join("security.yml");
+    let mut github_draft = root.join(".github").join("workflows").join("advisory-draft.yml");
+    let mut forgejo_draft = root.join(".forgejo").join("workflows").join("advisory-draft.yml");
+    let mut inventory = root.join("security").join("audit").join("dependency-inventory.json");
     let mut self_test = false;
     let mut index = 0usize;
     while index < args.len() {
         let arg = &args[index];
         if arg == "--self-test" { self_test = true; }
         else if arg == "-h" || arg == "--help" { print_help(); return ExitCode::SUCCESS; }
-        else if arg == "--github" || arg == "--forgejo" {
+        else if arg == "--github" || arg == "--forgejo" || arg == "--github-draft"
+            || arg == "--forgejo-draft" || arg == "--inventory" {
             index += 1;
             let Some(value) = args.get(index) else {
                 return usage_error(&format!("argument {arg}: expected one argument"));
             };
-            if arg == "--github" { github = PathBuf::from(value); } else { forgejo = PathBuf::from(value); }
+            match arg.as_str() {
+                "--github" => github = PathBuf::from(value),
+                "--forgejo" => forgejo = PathBuf::from(value),
+                "--github-draft" => github_draft = PathBuf::from(value),
+                "--forgejo-draft" => forgejo_draft = PathBuf::from(value),
+                _ => inventory = PathBuf::from(value),
+            }
         } else if let Some(value) = arg.strip_prefix("--github=") { github = PathBuf::from(value); }
         else if let Some(value) = arg.strip_prefix("--forgejo=") { forgejo = PathBuf::from(value); }
+        else if let Some(value) = arg.strip_prefix("--github-draft=") { github_draft = PathBuf::from(value); }
+        else if let Some(value) = arg.strip_prefix("--forgejo-draft=") { forgejo_draft = PathBuf::from(value); }
+        else if let Some(value) = arg.strip_prefix("--inventory=") { inventory = PathBuf::from(value); }
         else { return usage_error(&format!("unrecognized arguments: {arg}")); }
         index += 1;
     }
     if self_test {
-        return match run_self_test(&github, &forgejo) {
+        return match run_self_test(&github, &forgejo, &github_draft, &forgejo_draft, &inventory) {
             Ok(0) => ExitCode::SUCCESS,
             Ok(_) => ExitCode::FAILURE,
             Err(error) => { eprintln!("error: {error}"); ExitCode::FAILURE }
         };
     }
-    let errors = match collect(&github, &forgejo) {
+    let errors = match collect(&github, &forgejo, &github_draft, &forgejo_draft, &inventory) {
         Ok(errors) => errors,
         Err(error) => {
             eprintln!("error: cannot validate CI manifests: {error}");
@@ -444,7 +614,7 @@ fn run(args: &[String]) -> ExitCode {
         println!("\n{} supply-chain gate violation(s)", errors.len());
         return ExitCode::FAILURE;
     }
-    println!("supply-chain gates: {} audit jobs, {} parity checks -- clean on GitHub and Forgejo", AUDIT_JOBS.len(), PARITY_MARKERS.len());
+    println!("supply-chain gates: {} audit jobs, {} parity checks, 4 workflow input sets -- clean on GitHub and Forgejo", AUDIT_JOBS.len(), PARITY_MARKERS.len());
     ExitCode::SUCCESS
 }
 fn main() -> ExitCode { run(&env::args().skip(1).collect::<Vec<String>>()) }

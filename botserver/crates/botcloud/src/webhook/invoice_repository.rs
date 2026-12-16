@@ -66,6 +66,7 @@ pub(super) fn resolve_recurring_for_event(
         .map(str::trim)
         .filter(|value| !value.is_empty())
     {
+        let external_sub = external_sub.trim();
         let rows: Vec<InvoiceNotesRow> = diesel::sql_query(
             "SELECT id, notes FROM billing_invoices \
              WHERE branch_id = $1 AND notes LIKE $2 \
@@ -85,7 +86,7 @@ pub(super) fn resolve_recurring_for_event(
                 continue;
             };
             if marker.processor == *identity
-                && marker.external_subscription_id.as_str() == external_sub
+                && marker.external_subscription_id.trim() == external_sub
             {
                 ids.insert(marker.local_subscription_id);
             }
@@ -116,7 +117,12 @@ pub(super) fn resolve_recurring_for_event(
         .map_err(|e| format!("branch subscriptions lookup: {e}"))?;
     let candidates: Vec<BillingRecurring> = rows
         .into_iter()
-        .filter(|row| matches!(row.status.as_str(), "active" | "trialing" | "past_due"))
+        .filter(|row| {
+            matches!(
+                row.status.to_ascii_lowercase().as_str(),
+                "active" | "trialing" | "past_due"
+            )
+        })
         .collect();
     if candidates.len() == 1 {
         Ok(candidates.into_iter().next())
@@ -132,6 +138,10 @@ pub(super) fn find_invoice_by_external_id(
     branch_id: Uuid,
     external_invoice_id: &str,
 ) -> diesel::result::QueryResult<Option<BillingInvoice>> {
+    let external_invoice_id = external_invoice_id.trim();
+    if external_invoice_id.is_empty() {
+        return Ok(None);
+    }
     let rows: Vec<InvoiceNotesRow> = diesel::sql_query(
         "SELECT id, notes FROM billing_invoices \
          WHERE branch_id = $1 AND notes LIKE $2 \
@@ -148,7 +158,9 @@ pub(super) fn find_invoice_by_external_id(
         let Some(marker) = find_invoice_marker(notes) else {
             continue;
         };
-        if marker.processor == *identity && marker.external_invoice_id == external_invoice_id {
+        if marker.processor == *identity
+            && marker.external_invoice_id.trim() == external_invoice_id
+        {
             let invoice = billing_invoices::table
                 .filter(billing_invoices::id.eq(row.id))
                 .filter(billing_invoices::branch_id.eq(branch_id))
@@ -386,13 +398,12 @@ pub(super) fn update_recurring_after_invoice(
     now: chrono::DateTime<chrono::Utc>,
     count_invoice: bool,
 ) -> diesel::result::QueryResult<()> {
+    if !count_invoice {
+        return Ok(());
+    }
     let due_days = if recurring.frequency == "yearly" { 365 } else { 30 };
     let next_invoice_date = now.date_naive() + chrono::Duration::days(due_days);
-    let invoices_generated = if count_invoice {
-        recurring.invoices_generated + 1
-    } else {
-        recurring.invoices_generated
-    };
+    let invoices_generated = recurring.invoices_generated + 1;
     diesel::update(
         billing_recurring::table
             .filter(billing_recurring::id.eq(recurring.id))

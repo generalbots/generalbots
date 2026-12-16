@@ -308,11 +308,13 @@ reported.
 
 Each gate carries a `--self-test` that proves its rules fire. The ones wired
 into `.github/workflows/ci.yml` run in the `guard` job.
-`scripts/prod_readiness.py` aggregates the readiness checks registered in
-`scripts/prod_readiness_gates.py` and prints one row per check; `SKIP` is never
-a pass. The scoreboard is generated into
-[Production Readiness Gate](../10-configuration-deployment/production-readiness.md)
-— regenerate it instead of editing it.
+The Rust `ops-tools prod_readiness` runner aggregates the readiness checks in
+one model: source evidence is **PRESENT**, missing or unexecuted evidence is
+**GAP**, failures are **FAIL**, and **PASS** is only claimed for work that ran.
+`prod_readiness_gates --json` prints the registry. The scoreboard is generated
+into [Production Readiness Gate](../10-configuration-deployment/production-readiness.md)
+— regenerate it instead of editing it. Execution receipts are allowlisted and
+redacted; see `ops/production-readiness-receipt.schema.json`.
 
 ## Verification
 
@@ -321,7 +323,7 @@ python3 scripts/check_security_headers.py --check
 python3 scripts/check_ssrf.py --check
 python3 scripts/check_upload_validation.py --check
 python3 scripts/check_jwt_secret.py --check
-python3 scripts/prod_readiness.py
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness --only security-auth --only security-mfa --only security-webhooks
 ```
 
 ## See also

@@ -64,6 +64,11 @@ pub fn summarize_seller_currency(
         if entry.org_id != org_id || entry.branch_id != branch_id {
             continue;
         }
+        if from.map(|start| entry.occurred_at < start).unwrap_or(false)
+            || to.map(|end| entry.occurred_at >= end).unwrap_or(false)
+        {
+            continue;
+        }
         if !entry.matched {
             if entry.currency.trim().is_empty() || same_currency(&entry.currency, currency) {
                 summary.unmatched_event_count += 1;
@@ -71,11 +76,6 @@ pub fn summarize_seller_currency(
             continue;
         }
         if !same_currency(&entry.currency, currency) {
-            continue;
-        }
-        if from.map(|start| entry.occurred_at < start).unwrap_or(false)
-            || to.map(|end| entry.occurred_at >= end).unwrap_or(false)
-        {
             continue;
         }
         match entry.kind {

@@ -200,6 +200,18 @@ fn refunds_apply_to_original_invoice_without_rewriting_totals() {
         reconcile_invoice_event(Some(&partially_refunded), &late_failure),
         ReconciliationDecision::IgnoreStale
     );
+
+    // Replaying the refund after the invoice is fully refunded is idempotent.
+    let fully_refunded = LocalInvoiceState {
+        status: InvoiceLifecycleStatus::Refunded,
+        amount_paid_minor: 1000,
+        amount_refunded_minor: 1000,
+        ..invoice
+    };
+    assert_eq!(
+        reconcile_invoice_event(Some(&fully_refunded), &full_event),
+        ReconciliationDecision::AlreadyApplied
+    );
 }
 
 #[test]
@@ -308,4 +320,7 @@ fn seller_currency_summary_reconciles_by_sign_convention_without_cross_seller_bl
     );
     assert_eq!(later.invoiced_minor, 0);
     assert_eq!(later.closing_minor, 1000);
+    // Unmatched entries outside the period are not counted either.
+    assert_eq!(usd.unmatched_event_count, 1);
+    assert_eq!(later.unmatched_event_count, 0);
 }

@@ -58,10 +58,10 @@ pub struct EntitlementInput {
 }
 
 pub fn entitlement_snapshot(input: &EntitlementInput) -> EntitlementSnapshot {
-    let cancel_at = match (input.cancel_at_period_end, input.canceled_at) {
-        (true, Some(at)) => Some(at),
-        (true, None) => Some(input.period_end),
-        (false, at) => at,
+    let cancel_at = if input.cancel_at_period_end {
+        Some(input.period_end)
+    } else {
+        input.canceled_at
     };
     let in_grace = input
         .grace_until
@@ -163,7 +163,10 @@ impl EntitlementEventLog {
         if event.subscription_id != next.subscription_id {
             return Err(LifecycleApplyError::SubscriptionMismatch);
         }
-        if self.applied.contains_key(&event.event_id) {
+        if let Some(owner) = self.applied.get(&event.event_id) {
+            if *owner != event.subscription_id {
+                return Err(LifecycleApplyError::SubscriptionMismatch);
+            }
             let current = self
                 .snapshots
                 .get(&event.subscription_id)
@@ -286,6 +289,50 @@ mod tests {
         assert_eq!(
             log.apply_event(&empty, applied),
             Err(LifecycleApplyError::EmptyEventId)
+        );
+    }
+
+    #[test]
+    fn cancel_at_period_end_ignores_the_request_timestamp() {
+        let now = Utc::now();
+        let mut scheduled = input(SubscriptionStatus::Active, now);
+        scheduled.cancel_at_period_end = true;
+        scheduled.canceled_at = Some(now - Duration::days(5));
+        let snap = entitlement_snapshot(&scheduled);
+        assert_eq!(snap.cancel_at, Some(scheduled.period_end));
+        assert_eq!(snap.access, AccessState::CancelledAtPeriodEnd);
+        assert_eq!(snap.collection, CollectionState::CancelPending);
+
+        let mut immediate = input(SubscriptionStatus::Active, now);
+        immediate.canceled_at = Some(now - Duration::seconds(1));
+        let immediate_snap = entitlement_snapshot(&immediate);
+        assert_eq!(immediate_snap.access, AccessState::Cancelled);
+        assert_eq!(immediate_snap.collection, CollectionState::Cancelled);
+    }
+
+    #[test]
+    fn an_event_id_cannot_be_replayed_onto_another_subscription() {
+        let now = Utc::now();
+        let mut log = EntitlementEventLog::default();
+        let first = entitlement_snapshot(&input(SubscriptionStatus::Active, now));
+        let event = LifecycleEventRecord {
+            event_id: "evt_shared_1".to_string(),
+            subscription_id: first.subscription_id,
+            event_type: LifecycleEventType::Activated,
+            occurred_at: now,
+        };
+        assert!(log.apply_event(&event, first.clone()).is_ok());
+
+        let mut other_input = input(SubscriptionStatus::Active, now);
+        other_input.subscription_id = Uuid::from_bytes([2; 16]);
+        let other_snapshot = entitlement_snapshot(&other_input);
+        let mismatched = LifecycleEventRecord {
+            subscription_id: other_snapshot.subscription_id,
+            ..event
+        };
+        assert_eq!(
+            log.apply_event(&mismatched, other_snapshot),
+            Err(LifecycleApplyError::SubscriptionMismatch)
         );
     }
 }

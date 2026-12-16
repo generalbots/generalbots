@@ -26,7 +26,7 @@ pub fn decide_trial_eligibility(
     {
         return TrialDecision::NotEligible {
             reason: TrialIneligibility::PreviouslyUsed {
-                previous_trial_end: now,
+                previous_trial_end: snapshot.previous_trial_end.clone().unwrap_or(now),
             },
         };
     }
@@ -64,6 +64,7 @@ pub fn apply_upgrade_mutation(
     if mutation.subscription_id != snapshot.subscription_id
         || mutation.branch_id != snapshot.branch_id
         || mutation.org_id != snapshot.org_id
+        || mutation.from_plan_id != snapshot.plan_id
     {
         return None;
     }
@@ -90,10 +91,17 @@ pub fn apply_upgrade_mutation(
 /// key for another subscription is rejected.
 #[derive(Debug, Default)]
 pub struct StandardUpgradeLedger {
-    receipts: HashMap<String, (Uuid, StandardUpgradeDecision)>,
+    receipts: HashMap<(Uuid, String), (Uuid, StandardUpgradeDecision)>,
 }
 
 impl StandardUpgradeLedger {
+    fn key(request: &StandardUpgradeRequest) -> (Uuid, String) {
+        (
+            request.account_branch_id,
+            request.idempotency_key.trim().to_string(),
+        )
+    }
+
     pub fn execute(
         &mut self,
         request: &StandardUpgradeRequest,
@@ -102,7 +110,8 @@ impl StandardUpgradeLedger {
         if request.idempotency_key.trim().is_empty() {
             return StandardUpgradeDecision::Rejected(UpgradeRejection::EmptyIdempotencyKey);
         }
-        if let Some((subscription_id, stored)) = self.receipts.get(&request.idempotency_key) {
+        let key = Self::key(request);
+        if let Some((subscription_id, stored)) = self.receipts.get(&key) {
             if *subscription_id != request.subscription_id {
                 return StandardUpgradeDecision::Rejected(
                     UpgradeRejection::IdempotencyKeyReused {
@@ -112,14 +121,19 @@ impl StandardUpgradeLedger {
             }
             return stored.clone();
         }
-        self.receipts.insert(
-            request.idempotency_key.clone(),
-            (request.subscription_id, decision.clone()),
-        );
+        if matches!(decision, StandardUpgradeDecision::Rejected(_)) {
+            return decision;
+        }
+        self.receipts
+            .insert(key, (request.subscription_id, decision.clone()));
         decision
     }
 
     pub fn receipt(&self, idempotency_key: &str) -> Option<&StandardUpgradeDecision> {
-        self.receipts.get(idempotency_key).map(|(_, decision)| decision)
+        let key = idempotency_key.trim();
+        self.receipts
+            .iter()
+            .find(|((_, stored_key), _)| stored_key.as_str() == key)
+            .map(|(_, (_, decision))| decision)
     }
 }
