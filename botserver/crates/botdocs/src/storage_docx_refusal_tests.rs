@@ -4,6 +4,48 @@
 use super::test_support::*;
 use super::*;
 
+#[derive(Debug)]
+struct UnreadableOrigin {
+    package_key: String,
+}
+
+impl DocxSourceStore for UnreadableOrigin {
+    fn read(&self, key: &str) -> BoxFutureVecU8 {
+        let error = if key == self.package_key {
+            "missing object"
+        } else {
+            "connection timed out"
+        };
+        Box::pin(async move { Err(error.to_string()) })
+    }
+
+    fn write(&self, _key: &str, _bytes: Vec<u8>, _content_type: &str) -> BoxFutureUnit {
+        panic!("an uncertain source must not be written")
+    }
+}
+
+#[tokio::test]
+async fn missing_source_with_unreadable_origin_is_never_rebuilt() {
+    let doc_id = new_doc_id("unreadable-origin");
+    let store = UnreadableOrigin {
+        package_key: docx_path("bob", &doc_id),
+    };
+    let result = bytes_with_fidelity_from(
+        &store,
+        "bob",
+        &doc_id,
+        "Report",
+        "<p>Edited</p>",
+        DocxRegenerate::Allow,
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(DocxSourceError::Refused(report))
+            if report.warning_codes() == "docx_source_read_failed"
+    ));
+}
+
 /// #3264 — an unreadable stored package is refused with a typed reason and is
 /// left untouched; the save does not quietly replace it with a rebuild.
 #[tokio::test]

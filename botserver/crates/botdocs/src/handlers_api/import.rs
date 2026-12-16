@@ -271,6 +271,21 @@ pub async fn handle_import_document(
     doc.content = content;
     doc.owner_id = user_id.clone();
 
+    // Record the origin before making the editable document visible. An
+    // interrupted import must never leave a DOCX looking like a new document.
+    if format == "docx" {
+        crate::storage_docx_source::mark_docx_source_history(&state, &user_id, &doc.id, &doc.content)
+            .await
+            .map_err(|error| (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
+                        &error, "botdocs::import", None
+                    )
+                })),
+            ))?;
+    }
+
     if let Err(e) = save_document(&state, &user_id, &doc).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -294,19 +309,6 @@ pub async fn handle_import_document(
         .await
         {
             log::warn!("docs import: could not store the original DOCX: {e}");
-            // #4255 — preserve the origin marker even when the package write
-            // failed, so a later save refuses instead of regenerating over an
-            // imported document's recoverable source.
-            if let Err(marker_error) = crate::storage_docx_source::mark_docx_source_history(
-                &state,
-                &user_id,
-                &doc.id,
-                &doc.content,
-            )
-            .await
-            {
-                log::warn!("docs import: could not store the DOCX origin marker: {marker_error}");
-            }
         }
     }
 

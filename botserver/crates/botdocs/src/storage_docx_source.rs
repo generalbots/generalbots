@@ -128,27 +128,31 @@ async fn source_history_exists(
     store: &dyn DocxSourceStore,
     user_identifier: &str,
     doc_id: &str,
-) -> bool {
-    if let Ok(bytes) = store.read(&source_fingerprint_path(user_identifier, doc_id)).await {
-        if !bytes.is_empty() {
-            return true;
-        }
-    }
-    if let Ok(bytes) = store.read(&doc_meta_path(user_identifier, doc_id)).await {
-        if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-            if value.get("docx_origin").is_some() {
-                return true;
+) -> Result<bool, String> {
+    let fingerprint = match store.read(&source_fingerprint_path(user_identifier, doc_id)).await {
+        Ok(_) => return Ok(true),
+        Err(error) if error_looks_missing(&error) => Ok(false),
+        Err(error) => Err(error),
+    };
+    match store.read(&doc_meta_path(user_identifier, doc_id)).await {
+        Ok(bytes) => {
+            let metadata: serde_json::Value = serde_json::from_slice(&bytes)
+                .map_err(|error| format!("invalid document metadata: {error}"))?;
+            if metadata.get("docx_origin").is_some() {
+                return Ok(true);
             }
+            fingerprint
         }
+        Err(error) if error_looks_missing(&error) => fingerprint,
+        Err(error) => Err(error),
     }
-    false
 }
 
 pub(crate) async fn has_source_history(
     state: &DocState,
     user_identifier: &str,
     doc_id: &str,
-) -> bool {
+) -> Result<bool, String> {
     let store = DriveDocxSourceStore::from_state(state);
     source_history_exists(&store, user_identifier, doc_id).await
 }
@@ -172,27 +176,25 @@ async fn lookup_original_docx(
             cache_document_bytes(doc_id, bytes.clone()).await;
             SourceLookup::Found(bytes)
         }
-        Err(error) => {
-            if source_history_exists(store, user_identifier, doc_id).await {
-                log::warn!("docs: stored source for {doc_id} is unavailable: {error}");
-                if error_looks_missing(&error) {
-                    SourceLookup::Unavailable(DocxPatchWarning::SourceMissing {
-                        detail: "stored package missing".to_string(),
-                    })
-                } else {
+        Err(error) if error_looks_missing(&error) => {
+            match source_history_exists(store, user_identifier, doc_id).await {
+                Ok(false) => SourceLookup::None,
+                Ok(true) => SourceLookup::Unavailable(DocxPatchWarning::SourceMissing {
+                    detail: "stored package missing".to_string(),
+                }),
+                Err(error) => {
+                    log::warn!("docs: could not verify source history for {doc_id}: {error}");
                     SourceLookup::Unavailable(DocxPatchWarning::SourceReadFailed {
-                        detail: "stored package read failed".to_string(),
+                        detail: "source history could not be verified".to_string(),
                     })
                 }
-            } else if error_looks_missing(&error) {
-                log::debug!("docs: no stored DOCX for {doc_id}: {error}");
-                SourceLookup::None
-            } else {
-                log::warn!("docs: package read failed for {doc_id} without cached origin: {error}");
-                SourceLookup::Unavailable(DocxPatchWarning::SourceReadFailed {
-                    detail: "stored package read failed".to_string(),
-                })
             }
+        }
+        Err(error) => {
+            log::warn!("docs: package read failed for {doc_id}: {error}");
+            SourceLookup::Unavailable(DocxPatchWarning::SourceReadFailed {
+                detail: "stored package read failed".to_string(),
+            })
         }
     }
 }

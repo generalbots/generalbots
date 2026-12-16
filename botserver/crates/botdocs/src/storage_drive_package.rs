@@ -83,7 +83,10 @@ pub(crate) async fn refresh_package(
                 .await,
             Ok(true)
         )
-        || crate::storage_docx_source::has_source_history(state, user_identifier, doc_id).await;
+        || !matches!(
+            crate::storage_docx_source::has_source_history(state, user_identifier, doc_id).await,
+            Ok(false)
+        );
     if !has_source_package {
         return None;
     }
