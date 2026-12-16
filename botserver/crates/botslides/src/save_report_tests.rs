@@ -4,7 +4,8 @@
 //! dropped `skip_serializing_if` fails here before a user sees a silent save.
 
 use crate::types::{
-    PptxPatchReport, PptxPatchWarning, PresentationSaveResponse, SaveTargetInfo,
+    PptxPatchReport, PptxPatchWarning, PresentationSaveResponse, SaveTargetInfo, SourceBinding,
+    SourceVersion,
 };
 
 fn value(response: &PresentationSaveResponse) -> serde_json::Value {
@@ -149,4 +150,43 @@ fn a_refused_patch_names_its_code_and_writes_nothing() {
         Some("table_structure_changed")
     );
     assert_eq!(body["patch"]["re_emitted"].as_u64(), Some(0));
+}
+
+#[test]
+fn legacy_source_bindings_parse_with_backward_compatible_defaults() {
+    let binding: SourceBinding = serde_json::from_str(
+        r#"{"bucket":"notes","path":"users/user-a/deck.pptx"}"#,
+    )
+    .expect("legacy binding");
+    assert_eq!(binding.bucket, "notes");
+    assert_eq!(binding.path, "users/user-a/deck.pptx");
+    assert!(binding.version.is_none());
+    assert!(binding.etag.is_none());
+    assert!(binding.digest.is_none());
+    assert!(binding.model_revision.is_none());
+    assert!(binding.baseline_revision.is_none());
+    assert!(!binding.pending_edits);
+    assert!(!binding.resolved_server_side);
+}
+
+#[test]
+fn source_version_comparison_prefers_digest_then_version_and_etag() {
+    let stored = SourceVersion {
+        version: Some("v1".to_string()),
+        etag: Some("etag-a".to_string()),
+        digest: Some("digest-a".to_string()),
+    };
+    let same_content_new_marker = SourceVersion {
+        version: Some("v2".to_string()),
+        etag: Some("etag-b".to_string()),
+        digest: Some("digest-a".to_string()),
+    };
+    assert!(!stored.differs_from(&same_content_new_marker));
+    assert!(stored.matches(&same_content_new_marker));
+    let replacement = SourceVersion {
+        digest: Some("digest-b".to_string()),
+        ..SourceVersion::default()
+    };
+    assert!(stored.differs_from(&replacement));
+    assert!(!stored.matches(&replacement));
 }

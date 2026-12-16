@@ -20,96 +20,130 @@
 <link rel="stylesheet" href="/suite/slides/slides-ai.css" />
 
 <div class="gb-app slides-app" id="slides-app" data-touch-target="self" data-gb-app="slides" hx-ext="json-enc">
-    <div class="slides-toolbar" role="toolbar" aria-label="Presentation toolbar">
-        <div class="slides-toolbar-row slides-toolbar-row-main">
-            <div class="toolbar-left">
-                <input type="text" class="slides-title-input" id="presTitle" name="name" value="Untitled Presentation" spellcheck="false" hx-post="/api/slides/save" hx-trigger="blur changed" hx-vals='{"id":"current","action":"rename"}' hx-swap="none" />
+    <div class="slides-toolbar" role="toolbar" aria-label="Slides" data-i18n-aria-label="slides-title">
+        <div class="slides-document-bar" role="group" aria-label="Slides" data-i18n-aria-label="slides-title">
+            <button type="button" class="btn-secondary slides-doc-btn slides-file-btn" id="slidesFileBtn" aria-controls="slides-sidebar" title="File" aria-label="File" data-i18n-title="gb-intake-file" data-i18n-aria-label="gb-intake-file">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <span class="slides-doc-btn-label" data-i18n="gb-intake-file">File</span>
+            </button>
+            <div class="slides-doc-identity">
+                <label class="sr-only" for="presTitle" data-i18n="label-name">Name</label>
+                <input type="text" class="slides-title-input" id="presTitle" name="name" value="Untitled Presentation" spellcheck="false" autocomplete="off" hx-post="/api/slides/save" hx-trigger="blur changed" hx-vals='{"id":"current","action":"rename"}' hx-swap="none" aria-label="Name" data-i18n-aria-label="label-name" />
+                <div class="slides-doc-meta">
+                    <span class="slides-doc-destination" id="slidesDestination" data-destination="local" title="Local only" data-i18n-title="slides-outline-local-only">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 18v3"></path></svg>
+                        <span class="slides-doc-destination-text" data-destination-label data-i18n="slides-outline-local-only">Local only</span>
+                    </span>
+                    <span class="slides-save-state" id="slidesSaveState" role="status" aria-live="polite" aria-atomic="true" data-state="local">
+                        <span class="slides-state-dot" aria-hidden="true"></span>
+                        <span class="slides-state-label" data-state-label="local" data-i18n="slides-outline-local-only">Local only</span>
+                        <span class="slides-state-label" data-state-label="saving" data-i18n="label-saving">Saving...</span>
+                        <span class="slides-state-label" data-state-label="saved" data-i18n="office-save-title-saved">Saved</span>
+                        <span class="slides-state-label" data-state-label="offline" data-i18n="status-offline">Offline</span>
+                        <span class="slides-state-label" data-state-label="failed" data-i18n="office-save-title-failed">Save failed</span>
+                    </span>
+                    <span class="slides-collab-state" id="slidesCollabState" role="status" aria-live="polite" data-collab="online" title="Online" data-i18n-title="status-online">
+                        <span class="slides-state-dot" aria-hidden="true"></span>
+                        <span class="slides-collab-label" data-i18n="status-online">Online</span>
+                    </span>
+                </div>
+                <span class="slides-tools-status" id="slides-tools-status" role="status" aria-live="polite"></span>
             </div>
-            <div class="toolbar-center">
-                <div class="toolbar-group">
-                    <button class="btn-icon" id="slidesUndoBtn" data-gb-command="slides.undo" aria-keyshortcuts="Control+Z" data-i18n-title="command-undo" data-i18n-aria-label="command-undo" type="button" disabled>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
-                    </button>
-                    <button class="btn-icon" id="slidesRedoBtn" data-gb-command="slides.redo" aria-keyshortcuts="Control+Y Control+Shift+Z" data-i18n-title="command-redo" data-i18n-aria-label="command-redo" type="button" disabled>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
-                    </button>
-                </div>
-                <span class="toolbar-divider"></span>
-                <div class="toolbar-group">
-                    <button class="btn-icon" id="newSlideBtn" hx-post="/suite/slides/modals/new-slide" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="New Slide" aria-label="New Slide">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2"></rect><line x1="12" y1="6" x2="12" y2="18"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
-                    </button>
-                    <button class="btn-icon" id="notesBtn" hx-post="/suite/slides/forms/notes" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Notes" aria-label="Notes" data-i18n-title="xrm-notes" data-i18n-aria-label="xrm-notes">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                    </button>
-                    <button class="btn-icon" id="backgroundBtn" hx-post="/suite/slides/forms/background" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Background" aria-label="Background" data-i18n-title="canvas-prop-background" data-i18n-aria-label="canvas-prop-background">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>
-                    </button>
-                    <button class="btn-icon" id="transitionBtn" hx-post="/suite/slides/forms/transition" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Transition" aria-label="Transition">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline></svg>
-                    </button>
-                    <button class="btn-icon" id="animationBtn" hx-post="/suite/slides/forms/animation" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Animation" aria-label="Animation">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                    </button>
-                </div>
-                <span class="toolbar-divider"></span>
-                <div class="toolbar-group">
-                    <button class="btn-icon" id="themeBtn" hx-post="/suite/slides/fragments/themes-picker" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Theme" aria-label="Theme" data-i18n-title="settings-theme" data-i18n-aria-label="settings-theme">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="21.17" y1="8" x2="12" y2="8"></line><line x1="3.95" y1="6.06" x2="8.54" y2="14"></line><line x1="10.88" y1="21.94" x2="15.46" y2="14"></line></svg>
-                    </button>
-                    <button class="btn-icon" id="slMastersBtn" type="button" data-i18n-title="slides-masters-open" data-i18n-aria-label="slides-masters-open-aria">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="12" rx="2"/><path d="M3 9h18M8 19h8M12 15v4"/></svg>
-                    </button>
-                    <button class="btn-icon" id="exportBtn" hx-post="/suite/slides/forms/export" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Export" aria-label="Export" data-i18n-title="action-export" data-i18n-aria-label="action-export">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    </button>
-                    <button class="btn-icon" id="slidesSavePptxBtn" type="button" title="Save PPTX" aria-label="Save PPTX" aria-keyshortcuts="Control+Shift+S">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                    </button>
-                </div>
-                <span class="toolbar-divider"></span>
-                <div class="toolbar-group">
-                    <button class="btn-icon" id="presenterBtn" hx-post="/suite/slides/fragments/presenter" hx-vals='{"presentation_id":"current","current_slide":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Presenter View" aria-label="Presenter View">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h20M2 21h20M5 3v18M19 3v18"></path><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg>
-                    </button>
-                    <button class="btn-icon" id="slDeliveryConsoleBtn" type="button" data-i18n-title="slides-delivery-console-open" data-i18n-aria-label="slides-delivery-console-open">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
-                    </button>
-                    <button class="btn-icon" id="slDeliveryToolsBtn" type="button" data-i18n-title="slides-delivery-tools-open" data-i18n-aria-label="slides-delivery-tools-open">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.56V21h-4v-.04A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3v-4h.04A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06L7.03 4.24l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3h4v.04A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.15.6.68 1.03 1.3 1.04H21v4h-.3A1.7 1.7 0 0 0 19.4 15z"></path></svg>
-                    </button>
-                    <button class="btn-icon" id="slAnalyticsConsoleBtn" type="button" data-i18n-title="slides-analytics-console-open" data-i18n-aria-label="slides-analytics-open">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>
-                    </button>
-                    <button class="btn-icon" id="slAnalyticsToolsBtn" type="button" data-i18n-title="slides-analytics-tools" data-i18n-aria-label="slides-analytics-tools">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
-                    </button>
-                    <button class="btn-icon" id="slChartsBtn" type="button" data-i18n-title="slides-charts-open" data-i18n-aria-label="slides-charts-open">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-                    </button>
-                    <button class="btn-icon" id="sorterBtn" hx-post="/suite/slides/fragments/sorter" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Slide sorter" aria-label="Slide sorter" data-i18n-title="slides-sorter" data-i18n-aria-label="slides-sorter">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="14" y2="6"></line><line x1="4" y1="12" x2="14" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line><polyline points="18 8 21 11 18 14"></polyline><line x1="21" y1="11" x2="17" y2="11"></line></svg>
-                    </button>
-                </div>
-            </div>
-            <div class="toolbar-right">
-                <button type="button" class="btn-icon gb-command-sheet-toggle" id="slidesCreateToggle" popovertarget="slidesCreateSheet" title="Describe a deck" aria-label="Describe a deck" data-i18n-title="slides-deck-prompt-label" data-i18n-aria-label="slides-deck-prompt-label">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"></path><path d="M5 17l1 2.5L8.5 21 6 22l-1-2.5L2.5 18z"></path></svg>
+            <div class="slides-doc-actions">
+                <button class="btn-icon slides-doc-btn" id="slidesUndoBtn" data-gb-command="slides.undo" aria-keyshortcuts="Control+Z" data-i18n-title="command-undo" data-i18n-aria-label="command-undo" type="button" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                    <span class="slides-doc-btn-label" data-i18n="command-undo">Undo</span>
                 </button>
-                <div class="collaborators" id="collaborators" data-max-avatars="6"></div>
-                <button class="btn-icon" id="followBtn" title="Collaborators & follow" aria-label="Collaborators and follow" onclick="event.stopPropagation(); window.GBCollabFollow && window.GBCollabFollow.toggle(this, function(){ return window.SlidesPresence; })"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
-                <button class="btn-icon" id="activityBtn" data-gb-command="slides.activity" data-i18n-title="command-activity" data-i18n-aria-label="command-activity" onclick="event.stopPropagation(); openSlidesActivity()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
-                <button class="btn-icon" id="versionsBtn" data-gb-command="slides.versions" data-i18n-title="command-versions" data-i18n-aria-label="command-versions" onclick="event.stopPropagation(); openSlidesVersions()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 7 7 7"/><polyline points="12 8 12 13 15.5 15"/></svg></button>
-                <button class="btn-icon" id="commentsBtn" data-gb-command="slides.comments" onclick="openSlidesComments()" data-i18n-title="command-comments" data-i18n-aria-label="command-comments">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                <button class="btn-icon slides-doc-btn" id="slidesRedoBtn" data-gb-command="slides.redo" aria-keyshortcuts="Control+Y Control+Shift+Z" data-i18n-title="command-redo" data-i18n-aria-label="command-redo" type="button" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+                    <span class="slides-doc-btn-label" data-i18n="command-redo">Redo</span>
                 </button>
-                <button class="btn-icon" id="shareBtn" data-gb-command="slides.share" data-i18n-title="command-share" data-i18n-aria-label="command-share" onclick="openSlidesShare()">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                <button class="btn-icon slides-doc-btn" id="shareBtn" data-gb-command="slides.share" data-i18n-title="command-share" data-i18n-aria-label="command-share" onclick="openSlidesShare()" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                    <span class="slides-doc-btn-label" data-i18n="command-share">Share</span>
+                </button>
+                <button type="button" class="btn-primary slides-present-btn" id="slidesPresentBtn" title="Present" aria-label="Present" data-i18n-title="analytics-docs-value-present" data-i18n-aria-label="analytics-docs-value-present" hx-post="/api/slides/presenter/start" hx-vals='{"presentation_id":"current"}' hx-swap="none">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                    <span class="slides-present-label" data-i18n="analytics-docs-value-present">Present</span>
                 </button>
             </div>
         </div>
-        <div class="slides-tools-panel-host" id="slides-tools-panel-host"></div>
-        <div class="slides-tools-status" id="slides-tools-status" role="status" aria-live="polite"></div>
+
+        <div class="slides-toolbar-row slides-toolbar-row-main">
+            <div class="toolbar-left"></div>
+            <div class="toolbar-center">
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Home" data-i18n-aria-label="nav-home" data-group="home">
+                    <button class="btn-icon slides-cmd-btn" id="newSlideBtn" type="button" hx-post="/suite/slides/modals/new-slide" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="New Slide" aria-label="New Slide" data-command-priority="10">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="2"></rect><line x1="12" y1="6" x2="12" y2="18"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                    </button>
+                    <button class="btn-icon slides-cmd-btn" id="slMastersBtn" type="button" data-i18n-title="slides-masters-open-aria" data-i18n-aria-label="slides-masters-open-aria" data-command-priority="11">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="12" rx="2"/><path d="M3 9h18M8 19h8M12 15v4"/></svg>
+                    </button>
+                    <button class="btn-icon slides-cmd-btn" id="notesBtn" type="button" hx-post="/suite/slides/forms/notes" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Notes" aria-label="Notes" data-i18n-title="xrm-notes" data-i18n-aria-label="xrm-notes" data-command-priority="12">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                    </button>
+                    <button class="btn-icon sl-fmt" id="slBoldBtn" type="button" data-gb-command="slides.bold" data-slides-style="font_weight:bold" aria-keyshortcuts="Control+B" data-i18n-title="command-bold" data-i18n-aria-label="command-bold" aria-pressed="false" data-command-priority="13"><strong>B</strong></button>
+                    <button class="btn-icon sl-fmt" id="slItalicBtn" type="button" data-gb-command="slides.italic" data-slides-style="font_style:italic" aria-keyshortcuts="Control+I" data-i18n-title="command-italic" data-i18n-aria-label="command-italic" aria-pressed="false" data-command-priority="14"><em>I</em></button>
+                </div>
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Insert" data-i18n-aria-label="slides-insert-open" data-group="insert">
+                    <button type="button" class="btn-icon gb-command-sheet-toggle slides-cmd-btn" id="slidesFormatToggle" popovertarget="slidesFormatSheet" aria-controls="slidesFormatSheet" aria-expanded="false" title="Insert" aria-label="Open the Insert hub" data-i18n-title="slides-insert-open" data-i18n-aria-label="slides-insert-open-aria" data-command-priority="20">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    </button>
+                </div>
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Theme" data-i18n-aria-label="settings-theme" data-group="design">
+                    <button class="btn-icon" id="themeBtn" type="button" hx-post="/suite/slides/fragments/themes-picker" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Theme" aria-label="Theme" data-i18n-title="settings-theme" data-i18n-aria-label="settings-theme" data-command-priority="30">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="21.17" y1="8" x2="12" y2="8"></line><line x1="3.95" y1="6.06" x2="8.54" y2="14"></line><line x1="10.88" y1="21.94" x2="15.46" y2="14"></line></svg>
+                    </button>
+                    <button class="btn-icon" id="backgroundBtn" type="button" hx-post="/suite/slides/forms/background" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Background" aria-label="Background" data-i18n-title="canvas-prop-background" data-i18n-aria-label="canvas-prop-background" data-command-priority="31">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>
+                    </button>
+                    <button class="btn-icon" id="transitionBtn" type="button" hx-post="/suite/slides/forms/transition" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Transitions" aria-label="Transitions" data-i18n-title="slides-trans-toolbar" data-i18n-aria-label="slides-trans-toolbar" data-command-priority="32">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline></svg>
+                    </button>
+                    <button class="btn-icon" id="animationBtn" type="button" hx-post="/suite/slides/forms/animation" hx-vals='{"presentation_id":"current","slide_index":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Animation" aria-label="Animation" data-i18n-title="slides-anim-toolbar" data-i18n-aria-label="slides-anim-toolbar" data-command-priority="33">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    </button>
+                    <button class="btn-icon" id="slChartsBtn" type="button" data-i18n-title="slides-charts-open" data-i18n-aria-label="slides-charts-open" data-command-priority="34">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+                    </button>
+                </div>
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Arrange" data-i18n-aria-label="notes-arrange" data-group="arrange">
+                    <div class="toolbar-group slides-zoom-controls" role="group" aria-label="Zoom">
+                        <button type="button" class="btn-icon" id="slZoomFitBtn" aria-pressed="true" title="Fit slide" aria-label="Fit slide" data-i18n-title="preview-fit" data-i18n-aria-label="preview-fit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m0 8v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3m0-8V5a2 2 0 0 0-2-2h-3"/></svg></button>
+                        <button type="button" class="btn-icon" id="slZoomOutBtn" title="Zoom out" aria-label="Zoom out" data-i18n-title="preview-zoom-out" data-i18n-aria-label="preview-zoom-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                        <button type="button" class="sl-zoom-pct" id="slZoomPct" title="100%" aria-label="Zoom level">100%</button>
+                        <button type="button" class="btn-icon" id="slZoomInBtn" title="Zoom in" aria-label="Zoom in" data-i18n-title="preview-zoom-in" data-i18n-aria-label="preview-zoom-in"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><line x1="12" y1="5" x2="12" y2="19"/></svg></button>
+                    </div>
+                    <button type="button" class="btn-icon" id="slDeleteBtn" title="Delete element" aria-label="Delete element" data-command-priority="42"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+                </div>
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Review" data-i18n-aria-label="slides-outline-menu" data-group="review">
+                    <button class="btn-icon" id="versionsBtn" type="button" data-gb-command="slides.versions" data-i18n-title="command-versions" data-i18n-aria-label="command-versions" onclick="event.stopPropagation(); openSlidesVersions()" data-command-priority="50"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 7 7 7"/><polyline points="12 8 12 13 15.5 15"/></svg></button>
+                    <button class="btn-icon" id="commentsBtn" type="button" data-gb-command="slides.comments" onclick="openSlidesComments()" data-i18n-title="command-comments" data-i18n-aria-label="command-comments" data-command-priority="51"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></button>
+                    <button class="btn-icon" id="sorterBtn" type="button" hx-post="/suite/slides/fragments/sorter" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Slide sorter" aria-label="Slide sorter" data-i18n-title="slides-sorter" data-i18n-aria-label="slides-sorter" data-command-priority="52"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="6" x2="14" y2="6"></line><line x1="4" y1="12" x2="14" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line><polyline points="18 8 21 11 18 14"></polyline><line x1="21" y1="11" x2="17" y2="11"></line></svg></button>
+                    <button class="btn-icon" id="activityBtn" type="button" data-gb-command="slides.activity" data-i18n-title="command-activity" data-i18n-aria-label="command-activity" onclick="event.stopPropagation(); openSlidesActivity()" data-command-priority="53"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
+                </div>
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Export" data-i18n-aria-label="action-export" data-group="export">
+                    <button class="btn-icon" id="slidesSavePptxBtn" type="button" title="Save a copy" aria-label="Save a copy" data-i18n-title="docs-save-copy" data-i18n-aria-label="docs-save-copy" aria-keyshortcuts="Control+Shift+S" data-command-priority="60"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
+                    <button class="btn-icon" id="exportBtn" type="button" hx-post="/suite/slides/forms/export" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Export" aria-label="Export" data-i18n-title="action-export" data-i18n-aria-label="action-export" data-command-priority="61"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>
+                </div>
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Delivery tools" data-i18n-aria-label="slides-delivery-tools-open" data-group="delivery">
+                    <button class="btn-icon" id="presenterBtn" type="button" hx-post="/suite/slides/fragments/presenter" hx-vals='{"presentation_id":"current","current_slide":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Presenter View" aria-label="Presenter View" data-command-priority="62"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 3h20M2 21h20M5 3v18M19 3v18"></path><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg></button>
+                    <button class="btn-icon" id="slDeliveryConsoleBtn" type="button" data-i18n-title="slides-delivery-console-open" data-i18n-aria-label="slides-delivery-console-open" data-command-priority="63"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg></button>
+                    <button class="btn-icon" id="slDeliveryToolsBtn" type="button" data-i18n-title="slides-delivery-tools-open" data-i18n-aria-label="slides-delivery-tools-open" data-command-priority="64"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.56V21h-4v-.04A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3v-4h.04A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06L7.03 4.24l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3h4v.04A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.15.6.68 1.03 1.3 1.04H21v4h-.3A1.7 1.7 0 0 0 19.4 15z"></path></svg></button>
+                </div>
+                <div class="toolbar-group slides-command-group" role="group" aria-label="Audience and analytics" data-i18n-aria-label="slides-analytics-open" data-group="analytics">
+                    <button class="btn-icon" id="slAnalyticsConsoleBtn" type="button" data-i18n-title="slides-analytics-console-open" data-i18n-aria-label="slides-analytics-open" data-command-priority="65"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button>
+                    <button class="btn-icon" id="slAnalyticsToolsBtn" type="button" data-i18n-title="slides-analytics-tools" data-i18n-aria-label="slides-analytics-tools" data-command-priority="66"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></button>
+                </div>
+            </div>
+            <div class="toolbar-right">
+                <button type="button" class="btn-icon gb-command-sheet-toggle" id="slidesCreateToggle" popovertarget="slidesCreateSheet" aria-controls="slidesCreateSheet" aria-expanded="false" title="Describe a deck" aria-label="Describe a deck" data-i18n-title="slides-deck-prompt-label" data-i18n-aria-label="slides-deck-prompt-label" data-command-priority="70">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"></path><path d="M5 17l1 2.5L8.5 21 6 22l-1-2.5L2.5 18z"></path></svg>
+                </button>
+                <div class="collaborators" id="collaborators" data-max-avatars="6"></div>
+                <button type="button" class="btn-icon" id="followBtn" title="Collaborators & follow" aria-label="Collaborators and follow" onclick="event.stopPropagation(); window.GBCollabFollow && window.GBCollabFollow.toggle(this, function(){ return window.SlidesPresence; })"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
+            </div>
+        </div>
 
         <div class="gb-command-sheet slides-create-sheet" id="slidesCreateSheet" popover role="dialog" aria-label="Describe a deck" data-i18n-aria-label="slides-deck-prompt-label">
           <div class="gb-command-sheet-body" role="group" aria-label="Describe a deck" data-i18n-aria-label="slides-deck-prompt-label">
@@ -117,96 +151,67 @@
             <div class="toolbar-group slides-deck-prompt" role="search" aria-labelledby="slidesDeckPromptLabel">
               <label class="slides-deck-prompt-label" id="slidesDeckPromptLabel" for="slidesDeckPrompt" data-i18n="slides-deck-prompt-label">Describe a deck</label>
               <input type="text" class="slides-deck-prompt-input" id="slidesDeckPrompt" name="prompt" spellcheck="false" data-i18n-placeholder="slides-deck-prompt-placeholder">
-              <input type="number" class="slides-deck-prompt-count" id="slidesDeckPageCount" name="page_count" min="1" max="40" step="1" data-i18n-placeholder="slides-deck-page-count-placeholder" data-i18n-aria-label="slides-deck-page-count-placeholder">
-              <input type="text" class="slides-deck-prompt-audience" id="slidesDeckAudience" name="audience" spellcheck="false" data-i18n-placeholder="slides-deck-audience-placeholder">
-              <button type="button" class="btn-icon" id="slidesDeckGenerateBtn" title="Generate deck and poster" aria-label="Generate deck and poster" data-i18n-title="slides-deck-generate" data-i18n-aria-label="slides-deck-generate" data-i18n="slides-deck-generate">Generate</button>
+              <input type="number" class="slides-deck-prompt-count" id="slidesDeckPageCount" name="page_count" min="1" max="40" step="1" data-i18n-placeholder="slides-deck-page-count-placeholder" data-i18n-aria-label="slides-deck-page-count-placeholder" aria-label="Slides">
+              <input type="text" class="slides-deck-prompt-audience" id="slidesDeckAudience" name="audience" spellcheck="false" data-i18n-placeholder="slides-deck-audience-placeholder" data-i18n-aria-label="slides-deck-audience-placeholder" aria-label="e.g. the board">
+              <button type="button" class="btn-icon slides-sheet-btn slides-deck-generate-btn" id="slidesDeckGenerateBtn" title="Generate deck and poster" aria-label="Generate deck and poster" data-i18n-title="slides-deck-generate" data-i18n-aria-label="slides-deck-generate" data-i18n="slides-deck-generate">Generate</button>
             </div>
             <div class="slides-deck-refine">
               <label class="slides-deck-prompt-label" for="slidesDeckRefine" data-i18n="slides-deck-refine-label">Refine one slide</label>
               <input type="text" class="slides-deck-prompt-input" id="slidesDeckRefine" name="command" spellcheck="false" data-i18n-placeholder="slides-deck-refine-placeholder">
-              <button type="button" class="btn-icon" id="slidesDeckRefineBtn" title="Apply the refinement" aria-label="Apply the refinement" data-i18n-title="slides-deck-refine-apply" data-i18n-aria-label="slides-deck-refine-apply" data-i18n="slides-deck-refine-apply">Apply</button>
+              <button type="button" class="btn-icon slides-sheet-btn slides-deck-refine-btn" id="slidesDeckRefineBtn" title="Apply the refinement" aria-label="Apply the refinement" data-i18n-title="slides-deck-refine-apply" data-i18n-aria-label="slides-deck-refine-apply" data-i18n="slides-deck-refine-apply">Apply</button>
             </div>
           </div>
         </div>
         <div class="slides-deck-prompt-status" id="slidesDeckPromptStatus" role="status" aria-live="polite"></div>
 
-        <div class="slides-toolbar-row slides-toolbar-row-format">
-            <div class="toolbar-format">
-                <div class="toolbar-group">
-                    <button class="btn-icon sl-fmt" id="slBoldBtn" data-gb-command="slides.bold" data-slides-style="font_weight:bold" aria-keyshortcuts="Control+B" data-i18n-title="command-bold" data-i18n-aria-label="command-bold" aria-pressed="false"><strong>B</strong></button>
-                    <button class="btn-icon sl-fmt" id="slItalicBtn" data-gb-command="slides.italic" data-slides-style="font_style:italic" aria-keyshortcuts="Control+I" data-i18n-title="command-italic" data-i18n-aria-label="command-italic" aria-pressed="false"><em>I</em></button>
-                </div>
-                <button type="button" class="btn-icon gb-command-sheet-toggle" id="slidesFormatToggle" popovertarget="slidesFormatSheet" title="More commands" aria-label="More commands" data-i18n-title="slides-overflow-more" data-i18n-aria-label="slides-overflow-more">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline><polyline points="4 6 10 12 4 18"></polyline></svg>
-                </button>
-                <div class="gb-command-sheet slides-format-sheet" id="slidesFormatSheet" popover role="dialog" aria-label="More commands" data-i18n-aria-label="slides-overflow-more">
-                    <div class="gb-command-sheet-body" role="group" aria-label="More commands" data-i18n-aria-label="slides-overflow-more">
-                        <p class="gb-command-sheet-title" data-i18n="slides-overflow-more">More commands</p>
-                        <div class="toolbar-group">
-                            <button class="btn-icon" id="slAlignLeftBtn" data-gb-command="slides.align-left" data-slides-align="left" data-i18n-title="command-align-left" data-i18n-aria-label="command-align-left"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="14" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg></button>
-                            <button class="btn-icon" id="slAlignCenterBtn" data-gb-command="slides.align-center" data-slides-align="center" data-i18n-title="command-align-center" data-i18n-aria-label="command-align-center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
-                            <button class="btn-icon" id="slAlignRightBtn" data-gb-command="slides.align-right" data-slides-align="right" data-i18n-title="command-align-right" data-i18n-aria-label="command-align-right"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg></button>
-                        </div>
-                        <span class="toolbar-divider"></span>
-                        <div class="toolbar-group slides-font-controls">
-                            <select class="sl-select sl-font-family" id="slFontFamily" title="Font family" aria-label="Font family" data-i18n-title="slides-font-family" data-i18n-aria-label="slides-font-family">
-                                <option value="" data-i18n="slides-font-identity-any">Font</option>
-                                <option value="var(--id-font-heading)" data-i18n="slides-font-identity-heading">Heading</option>
-                                <option value="var(--id-font-sans)" data-i18n="slides-font-identity-body">Body</option>
-                                <option value="var(--id-font-mono)" data-i18n="slides-font-identity-mono">Monospace</option>
-                            </select>
-                            <input class="sl-select sl-font-size" id="slFontSize" type="text" inputmode="decimal" title="Font size" aria-label="Font size" placeholder="18" data-i18n-title="slides-font-size" data-i18n-aria-label="slides-font-size" style="width:64px;" />
-                            <span class="sl-color gb-cp-wrap" title="Text colour">
-                                <input type="hidden" id="slTextColor" value="var(--id-ink)" />
-                                <button type="button" class="gb-cp-trigger" data-gb-color-for="slTextColor" title="Text colour" aria-label="Text colour"><span style="font-weight:700;">A</span><span class="gb-cp-swatch"></span></button>
-                            </span>
-                            <span class="sl-color gb-cp-wrap" title="Shape fill">
-                                <input type="hidden" id="slFillColor" value="var(--id-accent)" />
-                                <button type="button" class="gb-cp-trigger" data-gb-color-for="slFillColor" title="Shape fill" aria-label="Shape fill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2z"/><path d="M7 11V5a2 2 0 0 1 4 0v6"/></svg><span class="gb-cp-swatch"></span></button>
-                            </span>
-                        </div>
-                        <span class="toolbar-divider"></span>
-                        <div class="toolbar-group" id="rotation-group" style="display:none;">
-                            <label style="color:var(--id-muted);font-size:var(--id-text-xs);margin-right:4px;" data-i18n="slides-rotate-label">Rotate</label>
-                            <input type="number" id="rotationInput" value="0" min="-180" max="180" step="15" class="sl-rotation-input" title="Rotation degrees">
-                            <span style="color:var(--id-muted);font-size:var(--id-text-xs);">°</span>
-                            <button class="btn-icon" id="resetRotationBtn" title="Reset rotation" style="margin-left:2px;" aria-label="Reset rotation">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
-                            </button>
-                        </div>
-                        <span class="toolbar-divider"></span>
-                        <div class="toolbar-group" role="group" data-i18n-aria-label="slides-insert-open-aria">
-                            <button class="btn-icon sl-insert-open-btn" id="slidesInsertBtn" type="button" data-i18n-title="slides-insert-open-aria" data-i18n-aria-label="slides-insert-open-aria">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                <span data-i18n="slides-insert-open"></span>
-                            </button>
-                        </div>
-                        <span class="toolbar-divider"></span>
-                        <div class="toolbar-group" role="group" data-i18n-aria-label="slides-stm-open-aria">
-                            <button class="btn-icon" id="slTableMediaBtn" type="button" data-i18n-title="slides-stm-open" data-i18n-aria-label="slides-stm-open-aria">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M3 9h18M9 9v8M15 9v8M8 21h8"/></svg>
-                                <span data-i18n="slides-stm-open"></span>
-                            </button>
-                        </div>
-                        <span class="toolbar-divider"></span>
-                        <div class="toolbar-group" role="group" data-i18n-aria-label="slides-om-open-aria">
-                            <button class="btn-icon" id="slObjectModelBtn" type="button" data-i18n-title="slides-om-open" data-i18n-aria-label="slides-om-open-aria">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/><circle cx="17" cy="8" r="4"/><path d="M8 16v5M5 18.5h6M14 17h7"/></svg>
-                                <span data-i18n="slides-om-open"></span>
-                            </button>
-                        </div>
-                    </div>
+        <div class="gb-command-sheet slides-format-sheet" id="slidesFormatSheet" popover role="dialog" aria-label="More commands" data-i18n-aria-label="slides-overflow-more">
+            <div class="gb-command-sheet-body" role="group" aria-label="More commands" data-i18n-aria-label="slides-overflow-more">
+                <p class="gb-command-sheet-title" data-i18n="slides-overflow-more">More commands</p>
+                <div class="toolbar-group slides-sheet-group" role="group" aria-label="Insert" data-i18n-aria-label="slides-insert-open-aria">
+                    <button class="btn-icon slides-sheet-btn sl-insert-open-btn" id="slidesInsertBtn" type="button" data-i18n-title="slides-insert-open-aria" data-i18n-aria-label="slides-insert-open-aria">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span data-i18n="slides-insert-open">Insert</span>
+                    </button>
+                    <button class="btn-icon slides-sheet-btn" id="slTableMediaBtn" type="button" data-i18n-title="slides-stm-open" data-i18n-aria-label="slides-stm-open-aria">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M3 9h18M9 9v8M15 9v8M8 21h8"/></svg>
+                        <span data-i18n="slides-stm-open">Table &amp; Media</span>
+                    </button>
+                    <button class="btn-icon slides-sheet-btn" id="slObjectModelBtn" type="button" data-i18n-title="slides-om-open" data-i18n-aria-label="slides-om-open-aria">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/><circle cx="17" cy="8" r="4"/><path d="M8 16v5M5 18.5h6M14 17h7"/></svg>
+                        <span data-i18n="slides-om-open">Objects</span>
+                    </button>
                 </div>
                 <span class="toolbar-divider"></span>
-                <div class="toolbar-group slides-zoom-controls" role="group" aria-label="Zoom">
-                    <button type="button" class="btn-icon" id="slZoomFitBtn" aria-pressed="true" title="Fit slide" aria-label="Fit slide" data-i18n-title="slides-zoom-fit" data-i18n-aria-label="slides-zoom-fit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m0 8v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3m0-8V5a2 2 0 0 0-2-2h-3"/></svg></button>
-                    <button type="button" class="btn-icon" id="slZoomOutBtn" title="Zoom out" aria-label="Zoom out" data-i18n-title="slides-zoom-out" data-i18n-aria-label="slides-zoom-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-                    <button type="button" class="sl-zoom-pct" id="slZoomPct" title="100%" aria-label="Zoom level">100%</button>
-                    <button type="button" class="btn-icon" id="slZoomInBtn" title="Zoom in" aria-label="Zoom in" data-i18n-title="slides-zoom-in" data-i18n-aria-label="slides-zoom-in"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><line x1="12" y1="5" x2="12" y2="19"/></svg></button>
+                <div class="toolbar-group slides-sheet-group" role="group" aria-label="Align" data-i18n-aria-label="slides-om-align-label">
+                    <button class="btn-icon" id="slAlignLeftBtn" type="button" data-gb-command="slides.align-left" data-slides-align="left" data-i18n-title="command-align-left" data-i18n-aria-label="command-align-left"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="14" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg></button>
+                    <button class="btn-icon" id="slAlignCenterBtn" type="button" data-gb-command="slides.align-center" data-slides-align="center" data-i18n-title="command-align-center" data-i18n-aria-label="command-align-center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+                    <button class="btn-icon" id="slAlignRightBtn" type="button" data-gb-command="slides.align-right" data-slides-align="right" data-i18n-title="command-align-right" data-i18n-aria-label="command-align-right"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg></button>
                 </div>
                 <span class="toolbar-divider"></span>
-                <div class="toolbar-group" role="group" aria-label="Element">
-                    <button class="btn-icon" id="slDeleteBtn" title="Delete element" aria-label="Delete element"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+                <div class="toolbar-group slides-sheet-group slides-font-controls" role="group" aria-label="Text formatting" data-i18n-aria-label="command-bold">
+                    <select class="sl-select sl-font-family" id="slFontFamily" title="Font family" aria-label="Font family" data-i18n-title="slides-font-family" data-i18n-aria-label="slides-font-family">
+                        <option value="" data-i18n="slides-font-identity-any">Font</option>
+                        <option value="var(--id-font-heading)" data-i18n="slides-font-identity-heading">Heading</option>
+                        <option value="var(--id-font-sans)" data-i18n="slides-font-identity-body">Body</option>
+                        <option value="var(--id-font-mono)" data-i18n="slides-font-identity-mono">Monospace</option>
+                    </select>
+                    <input class="sl-select sl-font-size" id="slFontSize" type="text" inputmode="decimal" title="Font size" aria-label="Font size" placeholder="18" data-i18n-title="slides-font-size" data-i18n-aria-label="slides-font-size" />
+                    <span class="sl-color gb-cp-wrap" title="Text colour">
+                        <input type="hidden" id="slTextColor" value="var(--id-ink)" />
+                        <button type="button" class="gb-cp-trigger" data-gb-color-for="slTextColor" title="Text colour" aria-label="Text colour"><span aria-hidden="true" style="font-weight:700;">A</span><span class="gb-cp-swatch"></span></button>
+                    </span>
+                    <span class="sl-color gb-cp-wrap" title="Shape fill">
+                        <input type="hidden" id="slFillColor" value="var(--id-accent)" />
+                        <button type="button" class="gb-cp-trigger" data-gb-color-for="slFillColor" title="Shape fill" aria-label="Shape fill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2z"/><path d="M7 11V5a2 2 0 0 1 4 0v6"/></svg><span class="gb-cp-swatch"></span></button>
+                    </span>
+                </div>
+                <div class="toolbar-group slides-sheet-group" id="rotation-group" role="group" aria-label="Rotate" data-i18n-aria-label="slides-rotate-label" style="display:none;">
+                    <label for="rotationInput" data-i18n="slides-rotate-label">Rotate</label>
+                    <input type="number" id="rotationInput" value="0" min="-180" max="180" step="15" class="sl-rotation-input" title="Rotation degrees" aria-label="Rotation degrees">
+                    <span aria-hidden="true">°</span>
+                    <button type="button" class="btn-icon" id="resetRotationBtn" title="Reset rotation" aria-label="Reset rotation">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+                    </button>
                 </div>
             </div>
         </div>

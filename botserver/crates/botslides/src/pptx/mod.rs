@@ -15,6 +15,7 @@ mod chart;
 mod export;
 mod geometry;
 mod import;
+mod master;
 mod merge;
 mod model;
 mod notes_create;
@@ -68,11 +69,22 @@ mod import_tests;
 mod issue_3812_tests;
 
 #[cfg(test)]
+#[path = "master_tests.rs"]
+mod master_tests;
+
+#[cfg(test)]
 #[path = "test_support.rs"]
 mod test_support;
 
 pub use export::export_to_pptx;
 pub use import::{load_pptx, read_pptx_slide_size};
+pub use master::{
+    apply_inherited_body, apply_inherited_text_style, contrast_ratio, legible_ink_for,
+    load_source_theme, resolve_text_color, BackgroundFill, ColorMap, InheritedElement,
+    InheritedElementKind, LayoutSummary, MasterChain, MasterSummary, PartKind, ResolvedBackground,
+    ResolvedBody, ResolvedFrame, ResolvedGradientStop, ResolvedInsets, ResolvedPlaceholder,
+    ResolvedSlide, ResolvedTextStyle, SourceTheme,
+};
 pub use model::{model_slides, slide_paragraphs, ModelShape, ModelSlide, ModelTable};
 pub use notes_create::notes_master;
 pub use alignment::{align_slides, SlideAlignment};

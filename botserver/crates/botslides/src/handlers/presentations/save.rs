@@ -1,16 +1,16 @@
-//! `POST /api/slides/save` and the rename route that delegates to it (#3270).
-//!
-//! Split out of `presentations.rs` to keep that module inside the project size
-//! limit. The save reports the Drive object it wrote and the fidelity it
-//! achieved, so the suite can never show a silent degradation.
+//! `POST /api/slides/save` and the rename route (#3270), reporting the Drive
+//! object written and the fidelity achieved so no silent degradation occurs.
 
 use crate::auth::SlidesUser;
 use crate::storage::{
     create_new_presentation, get_user_presentations_path, load_presentation_by_id,
-    save_presentation_to_drive, DriveOps, PRESENTATION_NOT_FOUND,
+    load_presentation_pptx_checked, load_source_binding, save_presentation_to_drive,
+    save_source_binding, storage_failure_kind, DriveOps, StorageFailureKind,
+    PRESENTATION_NOT_FOUND,
 };
 use crate::types::{
-    PptxPatchReport, Presentation, PresentationSaveResponse, SavePresentationRequest, SaveTargetInfo,
+    presentation_revision, PptxPatchReport, Presentation, PresentationSaveResponse,
+    SavePresentationRequest, SaveTargetInfo, SourceBinding, SourceConflict,
 };
 use crate::SlidesState;
 use axum::{extract::State, http::StatusCode, Json};
@@ -46,18 +46,15 @@ pub async fn handle_rename_presentation<D: DriveOps>(
             name: Some(req.title),
             slides: None,
             theme: None,
+            revision: None,
         }),
         false,
     )
     .await
 }
 
-/// Loads the deck a save must update.
-///
-/// #3734 — only a real "not found" may become a fresh deck. A read or parse
-/// failure must propagate: the old `.ok()` + `unwrap_or_else` turned a
-/// transient failure into a blank deck and then saved it over the edited one
-/// (a rename rewrites the stored JSON).
+/// Loads the deck a save must update (#3734): only a real not-found may
+/// become a fresh deck; a read/parse failure propagates.
 async fn load_stored_for_save<D: DriveOps>(
     drive: &D,
     owner_id: &str,
@@ -78,9 +75,8 @@ pub async fn handle_save_presentation<D: DriveOps>(
     handle_save_presentation_with_policy(State(state), user, Json(req), true).await
 }
 
-/// `allow_create` is false for a rename: a rename always requires the existing
-/// deck, so a missing/absent read can never resurrect a blank deck under the
-/// id the edited deck used (#3734).
+/// `allow_create` is false for a rename: a missing read never resurrects a
+/// blank deck under the id the edited deck used (#3734).
 async fn handle_save_presentation_with_policy<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -125,12 +121,14 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
         ));
     };
 
-    // Always start from the stored deck when it exists: that preserves the
-    // import source identity (needed for save-back to the .pptx) and the
-    // creation timestamp even when the client posts a full slides+theme
-    // payload (#1710).
+    // #3734 — never fabricate a blank deck for a failed read. The caller keeps
+    // the edited deck and retries; nothing is written.
+    let mut loaded_revision: Option<u64> = None;
     let mut presentation = match load_stored_for_save(drive, &storage_owner, &presentation_id).await {
-        Ok(Some(presentation)) => presentation,
+        Ok(Some(presentation)) => {
+            loaded_revision = Some(presentation_revision(&presentation));
+            presentation
+        }
         Ok(None) if allow_create => {
             let mut fresh = create_new_presentation(&storage_owner);
             fresh.id = presentation_id.clone();
@@ -151,9 +149,19 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
             log::warn!(
                 "slides save: refusing to replace deck {presentation_id}: read failed: {error}"
             );
-            return Err(super::deck_read_failure(error));
+            return Err(super::save_target::save_read_rejection(error));
         }
     };
+    if let (Some(expected), Some(current)) = (req.revision, loaded_revision) {
+        if expected != current {
+            log::warn!(
+                "slides save: stale revision for {presentation_id}: client {expected}, stored {current}"
+            );
+            return Err(super::save_target::stale_revision_rejection(
+                expected, current,
+            ));
+        }
+    }
     if let Some(name) = req.name {
         presentation.name = name;
     }
@@ -163,17 +171,62 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     if let Some(theme) = req.theme {
         presentation.theme = theme;
     }
-    presentation.updated_at = Utc::now();
+    let now = Utc::now();
+    presentation.updated_at = if now.timestamp_millis() > presentation.updated_at.timestamp_millis()
+    {
+        now
+    } else {
+        presentation.updated_at + chrono::Duration::milliseconds(1)
+    };
+    let model_revision = presentation_revision(&presentation);
 
-    // #3270 — the outcome of the Drive write-back, reported in the response
-    // instead of a server log only. `write_back` holds the object that was
-    // written plus its fidelity; `write_failure` holds why it could not be.
+    let has_source_identity =
+        presentation.source_bucket.is_some() || presentation.source_path.is_some();
+    let mut source_binding = if loaded_revision.is_some() || has_source_identity {
+        match load_source_binding(drive, &storage_owner, &presentation_id).await {
+            Ok(binding) => binding,
+            Err(error) => {
+                log::warn!("slides save: source state unreadable for {presentation_id}: {error}");
+                return Err(super::save_target::save_read_rejection(error));
+            }
+        }
+    } else {
+        None
+    };
+    if source_binding.is_none() {
+        if let (Some(bucket), Some(path)) = (
+            presentation.source_bucket.clone(),
+            presentation.source_path.clone(),
+        ) {
+            let baseline = loaded_revision.unwrap_or(model_revision);
+            source_binding = Some(SourceBinding {
+                bucket,
+                path,
+                model_revision: Some(baseline),
+                baseline_revision: Some(baseline),
+                pending_edits: false,
+                imported_at: Some(Utc::now()),
+                ..SourceBinding::default()
+            });
+        }
+    }
+    if let Some(binding) = source_binding.as_mut() {
+        let pending = binding.has_pending_edits(model_revision)
+            || binding
+                .baseline_revision
+                .is_some_and(|baseline| baseline != model_revision);
+        binding.model_revision = Some(model_revision);
+        binding.pending_edits = pending;
+        binding.updated_at = Some(Utc::now());
+    }
+
+    // #3270 — the write-back outcome, reported in the response.
     let mut write_back: Option<(SaveTargetInfo, &'static str, Option<&'static str>)> = None;
     let mut write_failure: Option<(&'static str, String)> = None;
+    let mut response_code: Option<(&'static str, bool)> = None;
+    let mut conflict: Option<SourceConflict> = None;
     // #3268 — what the PPTX patch preserved, re-emitted or refused.
     let mut patch: Option<PptxPatchReport> = None;
-    // #4140 — the deck's own Drive object, written below. A new/edited deck
-    // always has this identity even when it has no Office package to write back.
     let mut model_identity: Option<SaveTargetInfo> = None;
 
     if let Err(e) = save_presentation_to_drive(drive, &storage_owner, &presentation).await {
@@ -195,125 +248,140 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
         // opened file: the identity above is what the client must show.
         in_place: true,
     });
-    // Save-back (#1710, #3268): a deck imported from a Drive .pptx writes
-    // the package back to the object the user opened **when the patch can
-    // express every edit** (in place), and to the `{stem}.gbslides.pptx`
-    // sibling when the deck had to be rebuilt — a regeneration never
-    // replaces the upload, because it would silently drop what the model
-    // cannot express. A failure here never discards the deck JSON saved
-    // above.
-    //
-    // The source bucket arrived in the import request, so it is not
-    // trusted for a write: only the bot's own Drive bucket is accepted,
-    // which blocks cross-tenant writes from a crafted import.
-    // The slides state's get_default_bot returns the bot NAME together
-    // with the id; the id can be the nil fallback. Resolve the drive
-    // location by name so an org-hosted default bot maps to {org}.gborg
-    // (resolving the nil id used to yield `.gbai` and skip every
-    // save-back) (#1710).
+    // Save-back (#1710, #3268): preserved patches write back in place, rebuilt
+    // packages go to the `.gbslides.pptx` sibling; the destination is
+    // re-authorised against the bot bucket and the opened source version. A
+    // failure here never discards the deck JSON saved above.
     let bot_bucket = state.conn.get().ok().map(|mut conn| {
         let (_bot_id, bot_name) = (state.get_default_bot)(&mut conn);
         botbasic_core::utils::bot_drive_location_for_name(&mut conn, &bot_name).bucket
     });
-    if let (Some(bucket), Some(path)) = (
-        presentation.source_bucket.as_deref(),
-        presentation.source_path.as_deref(),
-    ) {
-        // #3268 — the destination is re-authorised on every save: a
-        // preserved package goes back to the opened object (in place), a
-        // rebuilt one to the sibling, and a bucket/path the caller may not
-        // write is refused with a typed code instead of being trusted
-        // because it was recorded at import time.
-        match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation).await
-        {
-            Ok(exported) => {
-                let fidelity = exported.fidelity;
-                let reason = exported.reason;
-                let warning_codes = exported.patch.warning_codes();
-                patch = Some(exported.patch);
-                if exported.refused {
-                    // A refused patch never writes a package: the source
-                    // stays untouched and the response names every edit it
-                    // could not represent.
-                    log::warn!(
-                        "slides save-back refused for {bucket}/{path} ({warning_codes}); the source package is untouched"
-                    );
-                    write_failure = Some((
-                        "patch_refused",
-                        format!("the original package cannot hold this edit ({warning_codes})"),
-                    ));
+    let source_package_ok = if presentation.source_bucket.is_some()
+        && presentation.source_path.is_some()
+    {
+        match load_presentation_pptx_checked(drive, &storage_owner, &presentation.id).await {
+            Ok(_) => true,
+            Err(error) => {
+                let kind = storage_failure_kind(&error);
+                let code = if kind == StorageFailureKind::Inaccessible {
+                    "source_inaccessible"
                 } else {
-                    let destination = super::save_target::destination(
-                        bucket,
-                        path,
-                        &storage_owner,
-                        bot_bucket.as_deref(),
-                        exported.in_place,
-                    );
-                    match destination {
-                        Ok(destination) => {
-                            log::info!(
-                                "slides save-back {bucket}/{}: {fidelity} package, in place: {} (reason: {})",
-                                destination.key,
-                                destination.in_place,
-                                reason.unwrap_or("none")
-                            );
-                            let target = SaveTargetInfo {
-                                bucket: bucket.to_string(),
-                                path: destination.key.clone(),
-                                in_place: destination.in_place,
-                            };
-                            // GHSA-7g4m-qrx4-c49j — the save-back rewrites
-                            // this key on every save, so its public links go
-                            // first. A failed revocation writes nothing.
-                            let revoke = |bucket: &str, key: &str| {
-                                botdrive::drive_handlers::revoke_links_for_pool(
-                                    &state.conn,
-                                    bucket,
-                                    key,
-                                )
-                            };
-                            match crate::storage::write_source_object(
-                                drive,
+                    "source_read_failed"
+                };
+                log::warn!(
+                    "slides save-back package read failed for {}: {error}",
+                    presentation.id
+                );
+                write_failure = Some((code, "the preserved package could not be read; try again".to_string()));
+                response_code = Some((code, kind == StorageFailureKind::Temporary));
+                false
+            }
+        }
+    } else {
+        true
+    };
+    if source_package_ok {
+        if let (Some(bucket), Some(path)) = (
+            presentation.source_bucket.as_deref(),
+            presentation.source_path.as_deref(),
+        ) {
+            // #3268/#4201 — the destination is re-authorised on every save and
+            // the write is conditional on the version the editor opened.
+            match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation).await
+            {
+                Ok(exported) => {
+                    let fidelity = exported.fidelity;
+                    let reason = exported.reason;
+                    let warning_codes = exported.patch.warning_codes();
+                    patch = Some(exported.patch);
+                    if exported.refused {
+                        log::warn!(
+                            "slides save-back refused for {bucket}/{path} ({warning_codes}); the source package is untouched"
+                        );
+                        write_failure = Some((
+                            "patch_refused",
+                            format!("the original package cannot hold this edit ({warning_codes})"),
+                        ));
+                    } else {
+                        let revoke = |bucket: &str, key: &str| {
+                            botdrive::drive_handlers::revoke_links_for_pool(
+                                &state.conn,
                                 bucket,
-                                &destination.key,
-                                exported.bytes,
-                                revoke,
+                                key,
                             )
-                            .await
-                            {
-                                Ok(()) => write_back = Some((target, fidelity, reason)),
-                                Err(e) => {
-                                    log::warn!("slides save-back skipped: {e}");
-                                    write_failure = Some(("write_failed", e));
+                        };
+                        match super::save_target::write_source_back(
+                            drive,
+                            bucket,
+                            path,
+                            &storage_owner,
+                            &presentation_id,
+                            bot_bucket.as_deref(),
+                            exported.in_place,
+                            exported.bytes,
+                            &mut source_binding,
+                            revoke,
+                        )
+                        .await
+                        {
+                            Ok(outcome) => {
+                                if outcome.in_place {
+                                    if let Some(binding) = source_binding.as_mut() {
+                                        binding.baseline_revision = Some(model_revision);
+                                        binding.pending_edits = false;
+                                    }
+                                }
+                                if outcome.used_unique_copy {
+                                    response_code = Some(("source_unique_copy", false));
+                                }
+                                log::info!(
+                                    "slides save-back {bucket}/{}: {fidelity} package, in place: {} (reason: {})",
+                                    outcome.target.path,
+                                    outcome.in_place,
+                                    reason.unwrap_or("none")
+                                );
+                                write_back = Some((outcome.target, fidelity, reason));
+                            }
+                            Err(error) => {
+                                let code = error.code;
+                                let retryable = error.retryable;
+                                let conflict_details = error.conflict;
+                                log::warn!(
+                                    "slides save-back skipped for {bucket}/{path}: {code}: {}",
+                                    error.detail
+                                );
+                                write_failure = Some((code, error.detail));
+                                response_code = Some((code, retryable));
+                                if conflict_details.is_some() {
+                                    conflict = conflict_details;
                                 }
                             }
                         }
-                        Err(code) => {
-                            log::warn!(
-                                "slides save-back refused {bucket}/{path} for {storage_owner}: {code}"
-                            );
-                            write_failure = Some((
-                                code,
-                                "the opened object cannot be re-authorised for this save"
-                                    .to_string(),
-                            ));
-                        }
                     }
                 }
-            }
-            Err(e) => {
-                log::warn!("slides save-back export failed for {bucket}/{path}: {e}");
-                write_failure = Some(("export_failed", e));
+                Err(e) => {
+                    log::warn!("slides save-back export failed for {bucket}/{path}: {e}");
+                    write_failure = Some(("export_failed", e));
+                }
             }
         }
     }
 
-    // Make the deck shareable from a fresh save: the collab dialog grants
-    // roles on top of an existing owner row.
+    if let Some(binding) = source_binding.as_ref() {
+        if let Err(error) =
+            save_source_binding(drive, &storage_owner, &presentation_id, binding).await
+        {
+            log::warn!("slides save: source binding save failed for {presentation_id}: {error}");
+            if response_code.is_none() {
+                response_code = Some(("source_state_save_failed", true));
+            }
+        }
+    }
+
+    // Make the deck shareable from a fresh save.
     crate::access::ensure_deck_owner(&state, &presentation_id, &user);
 
-    let response = match (write_back, write_failure) {
+    let mut response = match (write_back, write_failure) {
         (Some((target, fidelity, reason)), _) => {
             let path = target.path.clone();
             let in_place = target.in_place;
@@ -359,8 +427,16 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
             )
         }
     };
-    // #3268 — the counters and the typed warnings travel with the save, not
-    // only in a server log.
+    if let Some((code, retryable)) = response_code {
+        response = response.with_failure_code(code, retryable);
+    }
+    if let Some(conflict) = conflict {
+        response = response.with_conflict(conflict);
+    }
+    if let Some(binding) = source_binding.as_ref() {
+        response = response.with_source_binding(binding);
+    }
+    // #3268 — patch counters/warnings travel with the save response.
     match patch {
         Some(patch) => Ok(Json(response.with_patch(patch))),
         None => Ok(Json(response)),

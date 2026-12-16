@@ -42,7 +42,13 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         return Err(error.message());
     }
 
-    let theme = crate::utils::create_default_theme();
+    // #4198 — the package's own theme and inheritance chain (layout/master)
+    // drive imported page colours, placeholder geometry and typography.
+    let master_chain = super::master::MasterChain::load(bytes).ok();
+    let theme = master_chain
+        .as_ref()
+        .and_then(super::master::MasterChain::presentation_theme)
+        .unwrap_or_else(crate::utils::create_default_theme);
     // #3812 — a themed fill (`a:schemeClr`) is only a slot name; the colour
     // lives in the deck's own theme part, so read it once for every slide.
     let source_theme = ThemeColors::load(&mut archive);
@@ -57,7 +63,14 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
                 .map_err(|e| format!("read {name}: {e}"))?;
         }
         let rels = slide_rels(&mut archive, &name);
-        slides.push(parse_slide_xml(&content, &mut archive, &rels, &source_theme));
+        slides.push(parse_slide_xml(
+            &name,
+            &content,
+            &mut archive,
+            &rels,
+            &source_theme,
+            master_chain.as_ref(),
+        ));
     }
 
     let slide_size = read_slide_size(&mut archive);
@@ -145,18 +158,64 @@ fn slide_blocks(xml: &str) -> Vec<SlideBlock<'_>> {
         .collect()
 }
 
+fn apply_placeholder_inheritance(
+    element: &mut SlideElement,
+    shape_xml: &str,
+    resolved: &super::master::ResolvedSlide,
+) {
+    let Some(placeholder) = resolved.placeholder_for_shape_xml(shape_xml) else {
+        return;
+    };
+    if !shape_xml.contains("<a:xfrm") {
+        if let Some(frame) = placeholder.frame {
+            element.x = frame.x;
+            element.y = frame.y;
+            element.width = frame.width;
+            element.height = frame.height;
+            if frame.rotation != 0.0 {
+                element.rotation = frame.rotation;
+            }
+        }
+    }
+    let background = resolved.background.effective_color();
+    let level = shape_xml
+        .find("lvl=\"")
+        .and_then(|start| {
+            let rest = &shape_xml[start + 5..];
+            let end = rest.find('"')?;
+            rest[..end].trim().parse::<u8>().ok()
+        })
+        .map(|raw| raw.saturating_add(1).clamp(1, 9))
+        .unwrap_or(1);
+    if let Some(style) = placeholder.style_for_level_on_background(level, &background) {
+        super::master::apply_inherited_text_style(&style, &mut element.style, &background);
+    } else if element.style.color.as_deref().map(str::trim).unwrap_or("").is_empty() {
+        let (color, _) = super::master::resolve_text_color(None, &background);
+        element.style.color = Some(color);
+    }
+    super::master::apply_inherited_body(&placeholder.body, &mut element.style);
+}
+
 fn parse_slide_xml(
+    slide_part: &str,
     xml: &str,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     rels: &HashMap<String, String>,
     theme: &ThemeColors,
+    master_chain: Option<&super::master::MasterChain>,
 ) -> Slide {
+    let resolved = master_chain.map(|chain| chain.resolve_slide(slide_part, xml));
     // #4189 — walk the drawing tree once in authored paint order so a picture
     // placed before a shape or page number keeps its stacking order.
     let mut elements: Vec<SlideElement> = Vec::new();
     for (order, block) in slide_blocks(xml).into_iter().enumerate() {
         let element = match block {
-            SlideBlock::Shape(sp_xml) => parse_shape_element(sp_xml, theme),
+            SlideBlock::Shape(sp_xml) => parse_shape_element(sp_xml, theme).map(|mut element| {
+                if let Some(resolved) = resolved.as_ref() {
+                    apply_placeholder_inheritance(&mut element, sp_xml, resolved);
+                }
+                element
+            }),
             SlideBlock::Picture(pic_xml) => parse_pic_element(pic_xml, rels, archive),
             SlideBlock::GraphicFrame(frame_xml) => {
                 parse_table_element(frame_xml)
@@ -172,7 +231,10 @@ fn parse_slide_xml(
     // #3268 — the speaker notes are part of the deck the user sees, so the
     // model must carry them: a notes edit is patched back into the notes part.
     let notes = slide_notes(archive, rels);
-    let background = inherited_slide_background(xml, archive, rels, theme);
+    let background = resolved
+        .as_ref()
+        .map(|resolved| resolved.background.to_slide_background())
+        .unwrap_or_else(|| inherited_slide_background(xml, archive, rels, theme));
     Slide {
         id: uuid::Uuid::new_v4().to_string(),
         layout: "blank".to_string(),
@@ -182,7 +244,7 @@ fn parse_slide_xml(
         transition: None,
         transition_config: None,
         media: None,
-    }
+        }
 }
 
 fn background_color_from_xml(xml: &str, theme: &ThemeColors) -> Option<String> {

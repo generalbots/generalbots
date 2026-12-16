@@ -9,7 +9,55 @@
 
   M.buildLayoutPanel = function (api, state) {
     var box = M.section("slides-masters-section-layouts", "Layouts");
+    // #4198 — visual layout thumbnails before the raw geometry fields. Each
+    // card draws the real placeholder boxes from the layout definitions, and a
+    // click selects it for the raw editor below.
+    var gallery = document.createElement("div");
+    gallery.className = "sm-layout-gallery";
+    gallery.setAttribute("role", "listbox");
+    gallery.setAttribute("aria-label", t("slides-masters-layout-gallery", "Layouts"));
     var picker = M.selectField("slides-masters-layout-list", "Layouts", layoutOptions(state), state.layouts[0].id);
+    state.layouts.forEach(function (item) {
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "sm-layout-card" + (item.id === picker.controlNode.value ? " is-selected" : "");
+      card.setAttribute("data-layout-id", item.id);
+      card.setAttribute("role", "option");
+      card.setAttribute("aria-selected", item.id === picker.controlNode.value ? "true" : "false");
+      var mini = document.createElement("span");
+      mini.className = "sm-layout-mini";
+      mini.style.background = item.background || M.idValue("color.lt1") || "#ffffff";
+      Object.keys(item.placeholders || {}).forEach(function (role) {
+        var g = item.placeholders[role];
+        if (!g) return;
+        var cell = document.createElement("span");
+        cell.className = "sm-layout-box sm-layout-box-" + role;
+        cell.style.left = (Math.max(0, Number(g.x) || 0) / 960 * 100) + "%";
+        cell.style.top = (Math.max(0, Number(g.y) || 0) / 540 * 100) + "%";
+        cell.style.width = (Math.max(1, Number(g.w) || 1) / 960 * 100) + "%";
+        cell.style.height = (Math.max(1, Number(g.h) || 1) / 540 * 100) + "%";
+        cell.title = t("slides-masters-role-" + role, role);
+        mini.appendChild(cell);
+      });
+      card.appendChild(mini);
+      var name = document.createElement("span");
+      name.className = "sm-layout-card-name";
+      name.textContent = item.name;
+      card.appendChild(name);
+      var used = Object.keys(state.slides || {}).filter(function (key) {
+        return (state.slides[key] || {}).layoutId === item.id;
+      }).length;
+      var count = document.createElement("span");
+      count.className = "sm-layout-card-usage";
+      count.textContent = t("slides-masters-layout-usage", "{n} slide(s)", { n: used });
+      card.appendChild(count);
+      card.addEventListener("click", function () {
+        picker.controlNode.value = item.id;
+        api.rebuild();
+      });
+      gallery.appendChild(card);
+    });
+    box.appendChild(gallery);
     box.appendChild(picker);
     var actions = document.createElement("div");
     actions.className = "sm-row";

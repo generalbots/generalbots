@@ -68,6 +68,51 @@
     box.appendChild(actions);
 
     var active = M.view(state.themes[picker.controlNode.value] || state.themes[state.master.defaultThemeId]);
+    // #4198 — live theme sample before the raw token fields: the author sees
+    // heading/body typography, surface and accent colours the way the deck uses
+    // them instead of having to decode hex tokens first.
+    var sample = document.createElement("div");
+    sample.className = "sm-theme-sample";
+    sample.setAttribute("data-theme-id", active.id);
+    sample.setAttribute("aria-label", t("slides-masters-theme-preview", "Live theme preview"));
+    var ink = active.flat["color.dk1"] || "#0f172a";
+    var paper = active.flat["color.lt1"] || "#ffffff";
+    var accent = active.flat["color.accent1"] || "#2563eb";
+    var secondary = active.flat["color.accent2"] || accent;
+    sample.style.background = paper;
+    sample.style.color = ink;
+    var sampleHead = document.createElement("strong");
+    sampleHead.className = "sm-theme-sample-title";
+    sampleHead.style.fontFamily = active.flat["font.major"] || "inherit";
+    sampleHead.textContent = t("slides-masters-theme-sample-title", "Slide title");
+    sample.appendChild(sampleHead);
+    var sampleBody = document.createElement("span");
+    sampleBody.className = "sm-theme-sample-body";
+    sampleBody.style.fontFamily = active.flat["font.minor"] || "inherit";
+    sampleBody.textContent = t("slides-masters-theme-sample-body", "Body text sample");
+    sample.appendChild(sampleBody);
+    var swatches = document.createElement("span");
+    swatches.className = "sm-theme-swatches";
+    [["color.dk1", ink], ["color.lt1", paper], ["color.accent1", accent], ["color.accent2", secondary]]
+      .forEach(function (pair) {
+        var chip = document.createElement("span");
+        chip.className = "sm-theme-swatch";
+        chip.title = pair[0];
+        chip.style.backgroundColor = pair[1];
+        swatches.appendChild(chip);
+      });
+    sample.appendChild(swatches);
+    var inheriting = Object.keys(state.slides || {}).filter(function (key) {
+      var slide = state.slides[key] || {};
+      return (slide.themeId || state.master.defaultThemeId) === active.id;
+    }).length;
+    var usage = document.createElement("p");
+    usage.className = "sm-hint sm-theme-usage";
+    usage.textContent = t("slides-masters-theme-usage", "Inherited by {n} slide(s) with explicit theme assignment.",
+      { n: inheriting });
+    box.appendChild(sample);
+    box.appendChild(usage);
+
     var grid = document.createElement("div");
     grid.className = "sm-token-grid";
     M.TOKEN_KEYS.forEach(function (key) {

@@ -227,12 +227,8 @@ fn thumbnail_html(pres: &Presentation, index: usize, total: usize) -> String {
     let page_h = page.height.max(1.0);
     let thumb_w = 160.0_f64;
     let scale = thumb_w / page_w;
-    let bg = slide
-        .background
-        .color
-        .clone()
-        .unwrap_or_else(|| pres.theme.colors.background.clone());
-    let bg_css = super::sidebars::css_color(Some(&bg), "#ffffff");
+    let bg = super::sidebars::slide_background_css(slide, &pres.theme.colors.background);
+    let bg_css = html_escape(&bg);
     format!(
         r#"<div class="sl-thumb" data-index="{index}" data-slide="{index}" data-thumb-key="{key}" data-thumb-total="{total}" data-page-width="{pw}" data-page-height="{ph}"{classification} style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px;cursor:pointer;">
 <div style="position:absolute;top:4px;right:4px;display:flex;gap:2px;z-index:2;">
@@ -248,7 +244,7 @@ fn thumbnail_html(pres: &Presentation, index: usize, total: usize) -> String {
         pw = page_w,
         ph = page_h,
         scale = scale,
-        bg_css = html_escape(&bg_css),
+        bg_css = bg_css,
         preview = super::sidebars::render_slide_preview(slide),
         id = html_escape(&pres.id),
         key = html_escape(&key),

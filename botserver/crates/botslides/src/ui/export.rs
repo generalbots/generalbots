@@ -69,19 +69,21 @@ body {{ font-family: {}, sans-serif; background: {}; }}
     ));
 
     for slide in &presentation.slides {
-        let bg_color = slide
-            .background
-            .color
-            .as_deref()
-            .unwrap_or(&presentation.theme.colors.background);
+        let bg_css = crate::ui_fragments::sidebars::slide_background_css(
+            slide,
+            &presentation.theme.colors.background,
+        );
         // A poster page is a print sheet; the exported page carries its own size
         // so the printed sheet keeps the 1:√2 aspect ratio (#3095). Imported
         // decks keep their authored PowerPoint page size (#4192).
         let page = crate::layouts::page_for_slide_in(presentation, slide);
         html.push_str(&format!(
-            r#" <div class="slide" style="background-color: {}; width: {}px; height: {}px;">
+            r#" <div class="slide" style="background-color: {}; background: {}; width: {}px; height: {}px;">
 "#,
-            bg_color, page.width, page.height
+            xml_escape(slide.background.color.as_deref().unwrap_or(&presentation.theme.colors.background)),
+            xml_escape(&bg_css),
+            page.width,
+            page.height
         ));
 
         for element in &slide.elements {

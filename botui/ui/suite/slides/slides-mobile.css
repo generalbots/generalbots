@@ -1,14 +1,8 @@
-/* #3748 — Slides on a short screen keeps one compact command strip. The deck
-   creation bar and the secondary formatting tools move into named sheets, so
-   the canvas gets the height and width back. Desktop keeps the exact flow: a
-   closed sheet renders its body with display:contents and hides its summary. */
+/* #3748/#4195 — Slides on a short screen keeps one compact command strip. The
+   deck creation bar and the secondary formatting tools live in named popovers
+   on every size; the canvas gets the height and width back. */
 
 .slides-app { width: 100%; container: gb-office / size; }
-
-#slides-app .gb-command-sheet,
-#slides-app .gb-command-sheet > .gb-command-sheet-body { display: contents; }
-#slides-app .gb-command-sheet-toggle { display: none; }
-.gb-command-sheet .gb-command-sheet-title { display: none; }
 
 @container gb-office (max-width: 760px) or (max-height: 480px) {
   .slides-main {
@@ -22,6 +16,23 @@
     position: relative;
     overflow: visible;
   }
+
+  /* One 44px document bar: icon actions keep their 44px touch box and the
+     identity column keeps the editable name plus compact state row. */
+  .slides-document-bar {
+    flex-wrap: nowrap;
+    min-height: 48px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .slides-doc-identity { flex: 1 1 auto; min-width: 0; }
+  .slides-doc-meta { gap: 6px; }
+  .slides-doc-actions { gap: 2px; }
+  .slides-doc-btn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; flex: 0 0 44px; }
+  .slides-doc-btn-label,
+  .slides-present-label { display: none; }
+  .slides-present-btn { min-width: 44px; min-height: 44px; padding: 0 var(--id-space-2); }
+  .slides-file-btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
 
   /* One 44px identity row and one 44px formatting strip. The create summary
      sits in the identity row's reserved right gutter. */
@@ -61,7 +72,7 @@
   }
   .slides-title-input {
     min-width: 0;
-    width: auto;
+    width: 100%;
     max-width: none;
     flex: 1 1 auto;
     font-size: var(--id-text-md);
@@ -117,6 +128,8 @@
     left: anchor(--slides-canvas left);
     bottom: anchor(--slides-canvas bottom);
     width: anchor-size(--slides-canvas width);
+    min-width: 0;
+    max-width: none;
     z-index: var(--z-fixed);
     flex-direction: column;
     gap: 10px;
@@ -208,4 +221,5 @@
     min-height: 44px;
     height: 44px;
   }
+  .toolbar-overflow-menu .tb-overflow-search { min-height: 44px; font-size: var(--id-text-md); }
 }

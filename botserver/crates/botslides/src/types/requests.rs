@@ -82,6 +82,11 @@ pub struct SavePresentationRequest {
     pub slides: Option<Vec<Slide>>,
     #[serde(default)]
     pub theme: Option<PresentationTheme>,
+    /// #4201 — optional model revision the client edited. When present and the
+    /// stored deck advanced underneath it, the save is refused with
+    /// `409 stale_revision` instead of overwriting the other editor's work.
+    #[serde(default, deserialize_with = "deserialize_opt_u64")]
+    pub revision: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

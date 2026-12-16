@@ -151,7 +151,9 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
     let bg = current_slide
         .and_then(|slide| slide.background.color.clone())
         .unwrap_or_else(|| pres.theme.colors.background.clone());
-    let bg_css = css_color(Some(&bg), &pres.theme.colors.background);
+    let bg_css = current_slide
+        .map(|slide| slide_background_css(slide, &pres.theme.colors.background))
+        .unwrap_or_else(|| css_color(Some(&bg), &pres.theme.colors.background));
     let slide_html = current_slide.map_or_else(String::new, render_slide);
     format!(
         r##"<div class="sl-view" id="slides-view" data-presentation-id="{id}" data-current-slide="{cur0}" data-page-width="{pw}" data-page-height="{ph}">
@@ -211,6 +213,10 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         .as_ref()
         .and_then(|s| s.background.color.clone())
         .unwrap_or_else(|| "#0f172a".to_string());
+    let bg_css = slide
+        .as_ref()
+        .map(|s| slide_background_css(s, "#0f172a"))
+        .unwrap_or_else(|| "#0f172a".to_string());
     let page = slide
         .as_ref()
         .map(|s| {
@@ -223,7 +229,7 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
     let page_h = page.height;
     Html(format!(
         r##"<div class="sl-canvas-container sl-canvas-scroll" id="slides-canvas-container" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;overflow:auto;">
-<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" data-page-width="{pw}" data-page-height="{ph}" style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
+<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" data-page-width="{pw}" data-page-height="{ph}" style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
 </div>
 <input type="hidden" id="current-presentation" value="{pid}" />
 <input type="hidden" id="current-slide-index" value="{idx}" />"##,
@@ -231,6 +237,7 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         pw = page_w,
         ph = page_h,
         bg = html_escape(&bg),
+        bg_css = html_escape(&bg_css),
         slide_html = slide_html,
         pid = html_escape(pid)
     ))
@@ -443,6 +450,54 @@ fn shape_css(e: &crate::types::SlideElement, fill: &str) -> String {
         css.push_str(&format!("opacity:{};", opacity.clamp(0.0, 1.0)));
     }
     css
+}
+
+/// CSS background value for an authored slide background (#4198): solid,
+/// gradient or image. Invalid colours fall back to the deck theme.
+pub(crate) fn slide_background_css(slide: &Slide, fallback: &str) -> String {
+    let bg = &slide.background;
+    match bg.bg_type.as_str() {
+        "gradient" => {
+            if let Some(gradient) = &bg.gradient {
+                let stops: Vec<String> = gradient
+                    .stops
+                    .iter()
+                    .map(|stop| {
+                        format!(
+                            "{} {:.1}%",
+                            css_color(Some(&stop.color), fallback),
+                            (stop.position * 100.0).clamp(0.0, 100.0)
+                        )
+                    })
+                    .collect();
+                if !stops.is_empty() {
+                    return format!(
+                        "linear-gradient({}deg, {})",
+                        gradient.angle,
+                        stops.join(", ")
+                    );
+                }
+            }
+            css_color(bg.color.as_deref(), fallback)
+        }
+        "image" => {
+            if let Some(url) = bg.image_url.as_deref().filter(|url| !url.trim().is_empty()) {
+                let fit = match bg.image_fit.as_deref() {
+                    Some("contain") => "contain",
+                    Some("stretch") => "100% 100%",
+                    _ => "cover",
+                };
+                return format!(
+                    "url(\"{}\") center / {} no-repeat, {}",
+                    url.replace('"', "%22"),
+                    fit,
+                    css_color(bg.color.as_deref(), fallback)
+                );
+            }
+            css_color(bg.color.as_deref(), fallback)
+        }
+        _ => css_color(bg.color.as_deref(), fallback),
+    }
 }
 
 pub(crate) fn render_slide_scene(slide: &Slide) -> String {

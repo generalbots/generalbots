@@ -160,6 +160,7 @@ async fn a_save_without_drive_is_refused_instead_of_acknowledged() {
             name: Some("Renamed deck".to_string()),
             slides: None,
             theme: None,
+            revision: None,
         }),
     )
     .await;
@@ -184,6 +185,7 @@ async fn a_new_deck_save_reports_the_json_object_it_created() {
             name: Some("Quarterly Review".to_string()),
             slides: None,
             theme: None,
+            revision: None,
         }),
     )
     .await;
@@ -205,4 +207,50 @@ async fn a_new_deck_save_reports_the_json_object_it_created() {
     let stored: Presentation = serde_json::from_slice(&stored).expect("stored deck JSON");
     assert_eq!(stored.name, "Quarterly Review");
     assert_eq!(stored.id, "new-deck");
+}
+
+#[tokio::test]
+async fn a_stale_model_revision_save_is_refused_without_overwriting() {
+    let drive = MemoryDrive::default();
+    let mut deck = create_new_presentation("user-a");
+    deck.name = "Original".to_string();
+    save_presentation_to_drive(&drive, "user-a", &deck)
+        .await
+        .expect("seed deck");
+    let key = format!(
+        "gbo/{}/{}.json",
+        crate::storage::get_user_presentations_path("user-a"),
+        deck.id
+    );
+    let before = drive.get(&key).expect("seeded deck bytes");
+    let current_revision = deck.updated_at.timestamp_millis().max(0) as u64;
+    let result = handle_save_presentation(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(SavePresentationRequest {
+            id: Some(deck.id.clone()),
+            name: Some("Stale edit".to_string()),
+            slides: None,
+            theme: None,
+            revision: Some(current_revision.saturating_sub(1)),
+        }),
+    )
+    .await;
+    let (status, Json(body)) = match result {
+        Ok(_) => panic!("a stale revision must not save"),
+        Err(error) => error,
+    };
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "stale_revision");
+    assert_eq!(
+        body["revision"].as_u64(),
+        Some(current_revision.saturating_sub(1))
+    );
+    assert_eq!(body["current_revision"].as_u64(), Some(current_revision));
+    assert_eq!(body["retryable"], false);
+    assert_eq!(
+        drive.get(&key),
+        Some(before),
+        "a stale save must not touch the stored deck"
+    );
 }
