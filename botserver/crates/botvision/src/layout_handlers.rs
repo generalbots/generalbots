@@ -39,7 +39,7 @@ pub async fn submit_layout_job(
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, String)> {
     let data = decode_payload(&request)?;
     let queue = LayoutQueue::global();
-    let branch_id = resolve_branch(&headers)?;
+    let branch_id = resolve_branch(&headers);
     if let Some(document_id) = request.document_id.as_deref() {
         if let Some(existing) = queue.find_reusable(branch_id, document_id) {
             return Ok((
@@ -90,7 +90,7 @@ pub async fn get_layout_job(
     headers: HeaderMap,
     Path(job_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     let queue = LayoutQueue::global();
     let Some(job) = queue.get(job_id, branch) else {
         log::warn!("layout job {job_id} is unknown; answering a sanitized not-found");
@@ -120,7 +120,7 @@ pub async fn get_layout_job(
 /// The caller's recent layout jobs.
 pub async fn list_layout_jobs(headers: HeaderMap) -> Result<Json<Value>, (StatusCode, String)> {
     let queue = LayoutQueue::global();
-    let jobs = queue.list(resolve_branch(&headers)?, 100);
+    let jobs = queue.list(resolve_branch(&headers), 100);
     Ok(Json(json!({ "items": jobs })))
 }
 
