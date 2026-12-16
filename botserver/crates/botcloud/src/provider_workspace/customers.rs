@@ -13,9 +13,11 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::integration::{resolve_deep_links, TimelineLinkPermissions};
-use crate::provider_workspace::authz::{record_audit, require_provider, AuditEntry};
+use crate::provider_workspace::authz::{
+    record_audit, require_provider, require_provider_any, AuditEntry,
+};
 use crate::provider_workspace::model::{
-    detail_permissions, ProviderError, ProviderScope, ReasonBody,
+    detail_permissions_for_grant, ProviderError, ProviderScope, ReasonBody,
 };
 use crate::provider_workspace::settings::{load_provider_slug, load_settings, ProviderSettings};
 use crate::SaasService;
@@ -104,8 +106,6 @@ struct TimelineRow {
     status: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     offer_revision: Option<String>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
-    customer_branch_id: Option<Uuid>,
 }
 
 #[derive(QueryableByName)]
@@ -273,7 +273,7 @@ pub(crate) async fn get_provider_customer(
     let settings = require_settings(&mut conn, provider_org_id)?;
     ensure_customer_link(&mut conn, provider_org_id, customer_org_id)?;
     let name = load_customer_name(&mut conn, customer_org_id)?;
-    let perms = detail_permissions(authorized.grant.role);
+    let perms = detail_permissions_for_grant(&authorized.grant);
     let contacts: Vec<LinkListRow> = diesel::sql_query(
         "SELECT entity_id, customer_branch_id, metadata FROM provider_commercial_links \
           WHERE provider_org_id = $1 AND customer_org_id = $2 AND link_kind = 'contact' \
@@ -286,11 +286,15 @@ pub(crate) async fn get_provider_customer(
     let services: Vec<LinkListRow> = diesel::sql_query(
         "SELECT entity_id, customer_branch_id, metadata FROM provider_commercial_links \
           WHERE provider_org_id = $1 AND customer_org_id = $2 \
-            AND link_kind IN ('service', 'quote', 'invoice', 'order') \
+            AND (link_kind IN ('service', 'order') \
+                 OR (link_kind = 'quote' AND $3::bool) \
+                 OR (link_kind = 'invoice' AND $4::bool)) \
           ORDER BY created_at DESC LIMIT 50",
     )
     .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
     .bind::<diesel::sql_types::Uuid, _>(customer_org_id)
+    .bind::<diesel::sql_types::Bool, _>(perms.quotes)
+    .bind::<diesel::sql_types::Bool, _>(perms.invoices)
     .load::<LinkListRow>(&mut conn)
     .map_err(|_| ProviderError::Database)?;
     let invoices: Vec<serde_json::Value> = if perms.invoices {
@@ -405,7 +409,7 @@ fn load_timeline(
     let provider_slug = load_provider_slug(conn, provider_org_id)?;
     let entries = diesel::sql_query(
         "SELECT id, source_event_id, source, event_kind, occurred_at, quote_id, invoice_id, \
-                amount, currency, status, offer_revision, customer_branch_id \
+                amount, currency, status, offer_revision \
            FROM provider_commercial_events \
           WHERE provider_org_id = $1 AND customer_org_id = $2 \
           ORDER BY occurred_at DESC LIMIT 100",
@@ -422,7 +426,7 @@ fn load_timeline(
     Ok(entries
         .into_iter()
         .map(|row| {
-            let service_branch = row.customer_branch_id.or(Some(settings.operating_branch_id));
+            let service_branch = Some(settings.operating_branch_id);
             let links = resolve_deep_links(
                 "/suite",
                 &provider_slug,
@@ -504,11 +508,11 @@ pub(crate) async fn retry_provider_customer_sync(
     Json(body): Json<ReasonBody>,
 ) -> Result<Json<serde_json::Value>, ProviderError> {
     let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
-    let authorized = require_provider(
+    let authorized = require_provider_any(
         &mut conn,
         &headers,
         provider_org_id,
-        ProviderScope::SupportRetry,
+        &[ProviderScope::SupportRetry, ProviderScope::SyncRetry],
     )?;
     if body.reason.trim().chars().count() < 4 {
         return Err(ProviderError::InvalidInput(

@@ -136,6 +136,7 @@ signup-review-address-label = Endereço do bot
 signup-review-address-provisional = Prévia do endereço: {address}. A disponibilidade é confirmada ao criar a conta.
 signup-review-address-empty = Informe um nome de bot para ver o endereço.
 signup-review-address-invalid = Use pelo menos uma letra ou número no nome do bot.
+signup-review-address-too-long = Use 63 caracteres ou menos no nome do bot.
 signup-review-address-taken = Esse endereço já está em uso. Tente outro nome.
 signup-review-email-help = Enviaremos mensagens da conta e de verificação para cá.
 signup-review-password-help = Use pelo menos 8 caracteres.

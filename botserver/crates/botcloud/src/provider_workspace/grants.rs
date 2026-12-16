@@ -63,6 +63,8 @@ fn grant_json(conn: &mut PgConnection, provider_org_id: Uuid) -> Result<Vec<serd
                         items
                             .iter()
                             .filter_map(serde_json::Value::as_str)
+                            .filter_map(ProviderScope::parse)
+                            .map(ProviderScope::as_str)
                             .map(str::to_string)
                             .collect::<Vec<_>>()
                     })
@@ -123,7 +125,10 @@ pub(crate) async fn upsert_provider_grant(
     for raw in &body.extra_scopes {
         let scope = ProviderScope::parse(raw)
             .ok_or_else(|| ProviderError::InvalidInput("Unknown provider scope.".to_string()))?;
-        extra.push(scope.as_str().to_string());
+        let canonical = scope.as_str().to_string();
+        if !extra.contains(&canonical) {
+            extra.push(canonical);
+        }
     }
     if body.reason.trim().chars().count() < 4 {
         return Err(ProviderError::InvalidInput(
@@ -232,7 +237,8 @@ pub(crate) async fn revoke_provider_grant(
         }
         let admins = diesel::sql_query(
             "SELECT COUNT(*) AS count FROM provider_workspace_grants \
-              WHERE provider_org_id = $1 AND role = 'admin' AND revoked_at IS NULL",
+              WHERE provider_org_id = $1 AND revoked_at IS NULL \
+                AND lower(role) IN ('admin', 'provider_admin', 'provider-admin')",
         )
         .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
         .get_result::<CountRow>(&mut conn)

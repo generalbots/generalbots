@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/security/assurance/release-evidence-inventory.schema.json",
+  "title": "General Bots candidate release evidence inventory",
+  "description": "Traceable per-candidate inventory for #4172. The expected package and app inventory is derived from the candidate revision (workspace Cargo.toml members and the app registry ownership table). Every package and app requires collected, current, passing evidence for the exact candidate source commit, plus availability, recovery and deployment component evidence. Missing, failed, skipped and stale observations never default to collected; samples prove no release.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "sample",
+    "candidate",
+    "policy",
+    "inventory_changes",
+    "entries"
+  ],
+  "properties": {
+    "schema": {
+      "const": "generalbots.release-evidence-inventory/1.0"
+    },
+    "sample": {
+      "type": "boolean",
+      "description": "True only for synthetic committed examples. Operator records derived from actual candidate evidence must be false."
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "release_tag",
+        "source_commit",
+        "repository",
+        "ref",
+        "build_run",
+        "inventory_basis"
+      ],
+      "properties": {
+        "release_tag": {
+          "type": "string",
+          "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9._-]+)?$"
+        },
+        "source_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_run": {
+          "$ref": "#/$defs/build_run"
+        },
+        "inventory_basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "workspace_manifest",
+            "app_registry",
+            "package_count",
+            "app_count"
+          ],
+          "properties": {
+            "workspace_manifest": {
+              "const": "Cargo.toml"
+            },
+            "app_registry": {
+              "const": "botserver/src/apps/registry/ownership.rs"
+            },
+            "package_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "app_count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_age_days"],
+      "properties": {
+        "max_age_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365,
+          "description": "Collected evidence older than this many days from the check date must be recorded as stale and cannot satisfy the candidate."
+        }
+      }
+    },
+    "inventory_changes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["new", "renamed", "merged", "retired"],
+      "description": "Explicit accounting for every new, renamed, merged or retired component relative to the previous record. Retired identifiers must not still appear in the candidate revision.",
+      "properties": {
+        "new": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject_change"
+          }
+        },
+        "renamed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "kind", "reason"],
+            "properties": {
+              "from": {"type": "string", "minLength": 1},
+              "to": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/subject_kind"},
+              "reason": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "merged": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "into", "kind", "reason"],
+            "properties": {
+              "from": {
+                "type": "array",
+                "minItems": 2,
+                "items": {"type": "string", "minLength": 1}
+              },
+              "into": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/subject_kind"},
+              "reason": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "retired": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject_change"
+          }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/evidence_entry"
+      }
+    }
+  },
+  "$defs": {
+    "subject_kind": {
+      "enum": ["package", "app", "component"]
+    },
+    "subject_change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "reason"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "kind": {"$ref": "#/$defs/subject_kind"},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "build_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workflow", "run_id", "run_attempt", "conclusion"],
+      "properties": {
+        "workflow": {"type": "string", "minLength": 1},
+        "run_id": {"type": "string", "pattern": "^[0-9]+$"},
+        "run_attempt": {"type": "string", "pattern": "^[0-9]+$"},
+        "conclusion": {
+          "enum": ["success", "failure", "cancelled", "skipped", "in_progress", "unknown"]
+        },
+        "job": {"type": "string", "minLength": 1},
+        "artifact_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "evidence_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject_kind",
+        "subject_id",
+        "category",
+        "owner",
+        "supported_status",
+        "required_evidence_class",
+        "evidence_class",
+        "selected_check",
+        "check_kind",
+        "revision",
+        "result",
+        "date",
+        "state",
+        "reference",
+        "reason"
+      ],
+      "properties": {
+        "subject_kind": {"$ref": "#/$defs/subject_kind"},
+        "subject_id": {"type": "string", "minLength": 1},
+        "category": {
+          "enum": ["availability", "recovery", "package", "app", "deployment"]
+        },
+        "owner": {"type": "string", "minLength": 1},
+        "supported_status": {
+          "enum": ["supported", "preview", "hidden", "deprecated"]
+        },
+        "required_evidence_class": {
+          "enum": [
+            "measured_behavior",
+            "measured_hardware",
+            "ci_test",
+            "source_check",
+            "manual_exercise",
+            "written_procedure"
+          ]
+        },
+        "evidence_class": {
+          "enum": [
+            "measured_behavior",
+            "measured_hardware",
+            "ci_test",
+            "source_check",
+            "manual_exercise",
+            "written_procedure"
+          ]
+        },
+        "selected_check": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Selected job name/id or approved manual check; a workflow or runbook name alone is not execution evidence."
+        },
+        "check_kind": {
+          "enum": ["ci_job", "manual_check", "local_fixture"]
+        },
+        "revision": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "result": {
+          "enum": ["pass", "fail", "incomplete", "skipped"]
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "state": {
+          "enum": ["collected", "missing", "stale"]
+        },
+        "reference": {
+          "type": ["string", "null"],
+          "pattern": "^(restricted://|ci://|https://|synthetic://|local://)[^\\s@]+$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"state": {"const": "collected"}},
+            "required": ["state"]
+          },
+          "then": {
+            "properties": {
+              "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+              "reference": {
+                "type": "string",
+                "pattern": "^(restricted://|ci://|https://|synthetic://|local://)[^\\s@]+$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"state": {"const": "missing"}},
+            "required": ["state"]
+          },
+          "then": {
+            "properties": {
+              "result": {"enum": ["incomplete", "skipped"]}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"state": {"const": "stale"}},
+            "required": ["state"]
+          },
+          "then": {
+            "properties": {
+              "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

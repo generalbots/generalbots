@@ -31,6 +31,8 @@
     "private-vps": true
   };
   var SUPPORTED_LOCALES = ["en", "pt-BR", "de", "es", "fr", "it", "ja", "ko", "ru", "zh-CN"];
+  var MAX_BOT_NAME_LEN = 120;
+  var MAX_BOT_ADDRESS_LEN = 63;
   var STEP_KEYS = [
     ["signup-review-step-host", "Choose your host and plan"],
     ["signup-review-step-purpose", "What will your bot do?"],
@@ -149,7 +151,9 @@
   }
 
   function setText(el, text) {
-    if (el) el.textContent = text === undefined || text === null ? "" : String(text);
+    if (!el) return;
+    var next = text === undefined || text === null ? "" : String(text);
+    if (el.textContent !== next) el.textContent = next;
   }
 
   function setHidden(el, hidden) {
@@ -183,14 +187,26 @@
     return null;
   }
 
-  function eventInside(ev, selector) {
-    var node = ev && ev.target;
-    while (node && node.nodeType === 1) {
-      if (node.matches && node.matches(selector)) return node;
-      if (node.classList && node.classList.contains(selector.replace(/^\./, ""))) return node;
-      node = node.parentElement;
-    }
+  function followingRadioButton(ev, button) {
+    if (!ev || !ev.key) return null;
+    var parent = button && button.parentElement;
+    if (!parent || !parent.querySelectorAll) return null;
+    var list = Array.prototype.slice.call(parent.querySelectorAll('[role="radio"]'));
+    var index = list.indexOf(button);
+    if (index === -1 || list.length < 2) return null;
+    if (ev.key === "ArrowRight" || ev.key === "ArrowDown") return list[(index + 1) % list.length];
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") return list[(index - 1 + list.length) % list.length];
+    if (ev.key === "Home") return list[0];
+    if (ev.key === "End") return list[list.length - 1];
     return null;
+  }
+
+  function handleRadioKey(ev, button) {
+    var next = followingRadioButton(ev, button);
+    if (!next) return;
+    if (typeof ev.preventDefault === "function") ev.preventDefault();
+    if (typeof next.focus === "function") next.focus();
+    if (typeof next.click === "function") next.click();
   }
 
   function ensureStylesheet(doc) {
@@ -224,6 +240,17 @@
     var trimmed = String(raw == null ? "" : raw).trim();
     var candidate = trimmed || String(email == null ? "" : email).split("@")[0].toLowerCase();
     return normalizeBotAddress(candidate);
+  }
+
+  function codePointLength(value) {
+    var text = String(value == null ? "" : value);
+    if (typeof Array.from === "function") return Array.from(text).length;
+    return text.length;
+  }
+
+  function isBotAddressTooLong(raw, address) {
+    return codePointLength(String(raw == null ? "" : raw).trim()) > MAX_BOT_NAME_LEN ||
+      codePointLength(address || "") > MAX_BOT_ADDRESS_LEN;
   }
 
   /* ── Public query preservation ─────────────────────────────────────── */
@@ -687,7 +714,6 @@
       missingOffer: false,
       template: "",
       templateQuery: "",
-      botNameTouched: String(botInput.value || "").trim().length > 0,
       locale: normalizeLocale(queryParams.get("locale") || detectLocale(win)),
       busy: false,
       retry: false,
@@ -871,7 +897,7 @@
     step1.section.appendChild(purposeBotWrap);
 
     var optionsSection = makeEl(doc, "section", "signup-options");
-    optionsSection.setAttribute("aria-labelledby", "signup-review-purpose-heading");
+    optionsSection.setAttribute("aria-labelledby", step1.heading.id);
     var recommendedHeading = makeEl(doc, "h3", "signup-review-subheading", "");
     recommendedHeading.id = "signup-review-recommended-heading";
     optionsSection.appendChild(recommendedHeading);
@@ -897,7 +923,7 @@
     optionsSection.appendChild(templateCount);
     var templateResults = makeEl(doc, "div", "signup-template-grid");
     templateResults.id = "template-results";
-    templateResults.setAttribute("role", "group");
+    templateResults.setAttribute("role", "radiogroup");
     templateResults.setAttribute("aria-labelledby", "signup-review-all-templates-heading");
     var allResultsHeading = makeEl(doc, "h3", "signup-review-subheading", "");
     allResultsHeading.id = "signup-review-all-templates-heading";
@@ -1089,6 +1115,15 @@
       });
       return cards;
     }
+    function focusRadioByData(container, attr, value) {
+      if (!container || !container.querySelectorAll) return;
+      var buttons = container.querySelectorAll('[role="radio"]');
+      for (var i = 0; i < buttons.length; i += 1) {
+        if (buttons[i].getAttribute(attr) !== value) continue;
+        try { if (typeof buttons[i].focus === "function") buttons[i].focus(); } catch (_) { /* ignore */ }
+        return;
+      }
+    }
     function makeTemplateButton(rec, extraClass) {
       var button = makeEl(doc, "button", "signup-template-card" + (extraClass ? " " + extraClass : ""));
       button.setAttribute("type", "button");
@@ -1099,7 +1134,12 @@
       if (rec.example) button.appendChild(makeEl(doc, "span", "signup-template-example", rec.example));
       if (rec.label && rec.label !== rec.title) button.appendChild(makeEl(doc, "span", "signup-template-original", rec.label));
       button.addEventListener("click", function () {
+        var container = button.parentElement;
         chooseTemplate(rec.value);
+        focusRadioByData(container, "data-template", rec.value);
+      });
+      button.addEventListener("keydown", function (ev) {
+        handleRadioKey(ev, button);
       });
       return button;
     }
@@ -1133,9 +1173,9 @@
       setText(templateCount, t(win, "signup-review-template-count", "{count} templates", { count: filtered.length }));
     }
     function chooseTemplate(id) {
-      if (!id) return;
+      if (!id) return false;
       var values = optionValues();
-      if (values.length && values.indexOf(id) === -1) return;
+      if (values.length && values.indexOf(id) === -1) return false;
       state.template = id;
       syncNativeTemplate(id);
       clearErrors();
@@ -1143,6 +1183,7 @@
       renderAllTemplates();
       renderReviewSummary();
       renderActionLabel();
+      return true;
     }
 
     /* ── Offer helpers ────────────────────────────────────────────────── */
@@ -1220,7 +1261,7 @@
           detail = makeEl(doc, "div", "signup-offer-detail");
           detail.id = "signup-offer-detail-" + plan.replace(/[^a-z0-9-]/gi, "-");
           label.appendChild(detail);
-          label.setAttribute("aria-describedby", detail.id);
+          input.setAttribute("aria-describedby", detail.id);
         }
         detail.textContent = "";
         var displayOffer = chosenOfferVariant(plan) || variants[0];
@@ -1241,6 +1282,7 @@
             var modeButton = makeEl(doc, "button", "signup-offer-mode");
             modeButton.setAttribute("type", "button");
             modeButton.setAttribute("role", "radio");
+            modeButton.setAttribute("data-offer-id", variant.id);
             modeButton.setAttribute("aria-checked", currentOffer() && currentOffer().id === variant.id ? "true" : "false");
             var presentation = actionPresentation(variant, { win: win });
             modeButton.textContent = presentation.cta;
@@ -1248,6 +1290,10 @@
               if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
               if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
               selectOffer(variant.id);
+              focusRadioByData(label.querySelector(".signup-offer-modes"), "data-offer-id", variant.id);
+            });
+            modeButton.addEventListener("keydown", function (ev) {
+              handleRadioKey(ev, modeButton);
             });
             modes.appendChild(modeButton);
           });
@@ -1325,6 +1371,9 @@
         message = t(win, "signup-review-address-empty", "Enter a bot name to see its address.");
       } else if (!address) {
         message = t(win, "signup-review-address-invalid", "Use at least one letter or digit in the bot name.");
+        isError = true;
+      } else if (isBotAddressTooLong(raw, address)) {
+        message = t(win, "signup-review-address-too-long", "Use 63 characters or fewer in the bot name.");
         isError = true;
       } else if (isTakenAddress(address)) {
         message = t(win, "signup-review-address-taken", "That address is already taken. Try another name.");
@@ -1550,6 +1599,14 @@
           step: 1
         };
       }
+      if (isBotAddressTooLong(raw, address)) {
+        return {
+          key: "signup-review-address-too-long",
+          fallback: "Use 63 characters or fewer in the bot name.",
+          target: "signup-botname",
+          step: 1
+        };
+      }
       if (isTakenAddress(address)) {
         return {
           key: "signup-review-address-taken",
@@ -1690,7 +1747,7 @@
         ref.section.classList.toggle("is-active", active);
         ref.section.classList.toggle("is-hidden", !active);
         setHidden(ref.section, !active);
-        ref.heading.setAttribute("tabindex", active ? "-1" : "-1");
+        ref.heading.setAttribute("tabindex", "-1");
       });
     }
     function renderAll() {
@@ -1734,13 +1791,11 @@
     });
 
     botInput.addEventListener("input", function () {
-      state.botNameTouched = true;
       renderBotAddress();
       if (state.error && state.error.target === "signup-botname") clearErrors();
       renderActionLabel();
     });
     botInput.addEventListener("change", function () {
-      state.botNameTouched = true;
       renderBotAddress();
     });
     nameInput.addEventListener("input", function () {
@@ -1787,6 +1842,16 @@
         if (typeof ev.preventDefault === "function") ev.preventDefault();
         if (target === searchInput) return;
         nextStep();
+        return;
+      }
+      if (state.busy || (btn && btn.disabled)) {
+        if (typeof ev.preventDefault === "function") ev.preventDefault();
+        return;
+      }
+      var error = firstValidationError();
+      if (error) {
+        if (typeof ev.preventDefault === "function") ev.preventDefault();
+        showError(error);
       }
     });
 
@@ -1794,7 +1859,7 @@
      * stops a premature/invalid submit and paints the shared busy label. */
     if (btn) {
       btn.addEventListener("click", function (ev) {
-        if (state.step !== 3) {
+        if (state.step !== 3 || state.busy) {
           if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
           return;
         }
@@ -1816,7 +1881,13 @@
         syncFromDom();
       });
       try {
-        observer.observe(btn, { attributes: true, attributeFilter: ["class", "disabled", "aria-busy"] });
+        observer.observe(btn, {
+          attributes: true,
+          attributeFilter: ["class", "disabled", "aria-busy"],
+          childList: true,
+          characterData: true,
+          subtree: true
+        });
         var serverErrorEl = doc.getElementById("signup-error");
         if (serverErrorEl) {
           observer.observe(serverErrorEl, { attributes: true, attributeFilter: ["style"], childList: true, characterData: true, subtree: true });
@@ -1901,8 +1972,7 @@
         return ok;
       },
       chooseTemplate: function (id) {
-        chooseTemplate(id);
-        return true;
+        return chooseTemplate(id);
       },
       setLocale: function (locale) {
         state.locale = normalizeLocale(locale);
@@ -1935,6 +2005,7 @@
     validateAccount: validateAccount,
     sanitizePublicQuery: sanitizePublicQuery,
     preservePublicQuery: preservePublicQuery,
+    MAX_BOT_ADDRESS_LEN: MAX_BOT_ADDRESS_LEN,
     STYLESHEET_HREF: STYLESHEET_HREF
   };
 });

@@ -74,7 +74,7 @@
   }
 
   function markActive(locale) {
-    var links = document.querySelectorAll("[data-locale]");
+    var links = document.querySelectorAll(".language-switcher [data-locale]");
     for (var i = 0; i < links.length; i += 1) {
       if (links[i].getAttribute("data-locale") === locale) {
         links[i].setAttribute("aria-current", "true");

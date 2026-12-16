@@ -502,10 +502,10 @@ fn add_activity(
         "INSERT INTO xrm_activities \
          (id, org_id, bot_id, contact_id, lead_id, opportunity_id, account_id, activity_type, \
           subject, description, due_date, completed_at, outcome, owner_id, created_at, branch_id) \
-         VALUES ($1, $2, $3, $4, NULL, $5, $6, $7, $8, $9, NULL, $10, NULL, $11, $10, $2)",
+         VALUES ($1, $2, $3, $4, NULL, $5, $6, $7, $8, $9, NULL, $10, NULL, $11, $10, $12)",
     )
     .bind::<DieselUuid, _>(activity_id)
-    .bind::<DieselUuid, _>(branch_id)
+    .bind::<DieselUuid, _>(event.provider_org_id)
     .bind::<DieselUuid, _>(bot_id)
     .bind::<Nullable<DieselUuid>, _>(contact_id)
     .bind::<Nullable<DieselUuid>, _>(opportunity_id)
@@ -515,6 +515,7 @@ fn add_activity(
     .bind::<Text, _>(&detail)
     .bind::<Timestamptz, _>(now)
     .bind::<Nullable<DieselUuid>, _>(event.responsible_owner_id)
+    .bind::<DieselUuid, _>(branch_id)
     .execute(conn)
     .map_err(|e| format!("Insert commercial activity: {e}"))?;
     upsert_link(
@@ -621,7 +622,25 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
     };
     let opportunity_id = match &purchase_key {
         Some(key) if !branch_id.is_nil() => {
-            link_entity(conn, event.provider_org_id, key, "opportunity")?
+            match link_entity(conn, event.provider_org_id, key, "opportunity")? {
+                Some(id) => Some(id),
+                None => match existing_deal_for_intent(conn, branch_id, key, &event)? {
+                    Some(id) => {
+                        upsert_link(
+                            conn,
+                            &event,
+                            branch_id,
+                            key,
+                            "opportunity",
+                            Some(id),
+                            None,
+                            &json!({ "purchase_intent_key": key }),
+                        )?;
+                        Some(id)
+                    }
+                    None => None,
+                },
+            }
         }
         _ => None,
     };
@@ -747,6 +766,7 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
                 diesel::sql_query(
                     "UPDATE xrm_deals SET stage = $3, updated_at = NOW() \
                       WHERE id = $1 AND branch_id = $2 \
+                        AND COALESCE(won, false) = false \
                         AND COALESCE(stage, '') NOT IN ('lost', 'closed', 'won') \
                         AND closed_at IS NULL",
                 )

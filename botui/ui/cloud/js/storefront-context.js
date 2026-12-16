@@ -133,7 +133,7 @@
 
   function validatePublicQueryValue(key, value) {
     if (typeof value !== "string" || !value || value.length > 512) return false;
-    if (/[\u0000-\u001f\u007f\\@]/.test(value)) return false;
+    if (/[\u0000-\u001f\u007f-\u009f\\@]/.test(value)) return false;
     if (key === "provider" || key === "offer" || key === "plan" || key === "locale") {
       return value.length <= 80 && /^[a-z0-9._-]+$/i.test(value);
     }
@@ -149,11 +149,12 @@
     var value = raw.trim();
     if (!value || value.length > 512) return null;
     if (value.charAt(0) !== "/" || value.indexOf("//") === 0) return null;
-    if (/[\u0000-\u0020\u007f\\#]/.test(value)) return null;
-    var split = value.split("?");
-    var path = split[0];
-    var rawQuery = split.length > 1 ? split[1] : "";
+    if (/[\u0000-\u0020\u007f-\u009f\\#]/.test(value) || /\s/.test(value)) return null;
+    var queryIndex = value.indexOf("?");
+    var path = queryIndex === -1 ? value : value.slice(0, queryIndex);
+    var rawQuery = queryIndex === -1 ? "" : value.slice(queryIndex + 1);
     if (path.indexOf("..") !== -1 || path.indexOf("//") !== -1) return null;
+    if (path.indexOf("%") !== -1) return null;
     var allowed = APPROVED_PATHS.some(function (base) {
       return path === base || path.indexOf(base + "/") === 0;
     });
@@ -231,7 +232,7 @@
       currentRevision: source.current_revision === undefined ? null : source.current_revision,
       chooseAnotherOffer: Boolean(source.choose_another_offer) || code === "offer_unavailable",
       correctionRequired: Boolean(source.correction_required) || code === "provider_conflict",
-      requiresReview: Boolean(source.requires_review) || code === "offer_revision_stale" || code === "selection_mismatch",
+      requiresReview: Boolean(source.requires_review) || code === "provider_conflict" || code === "offer_revision_stale" || code === "selection_mismatch",
       recoverable: code !== "internal_error"
     };
   }
@@ -292,10 +293,18 @@
       state.offer = normalizeHandle(sel.offer_handle);
       state.offerRevision = sel.offer_revision === undefined ? null : sel.offer_revision;
       state.locale = normalizeLocale(sel.locale) || state.locale || "en";
-      state.term = sel.term || state.term || "monthly";
-      state.currency = sel.currency || "";
-      state.priceBasis = sel.price_basis || "";
-      state.approvedDestination = sel.approved_destination || null;
+      state.term = (sel.term === "monthly" || sel.term === "yearly" || sel.term === "one_time")
+        ? sel.term
+        : (state.term || "monthly");
+      state.currency = typeof sel.currency === "string" && /^[A-Za-z]{3}$/.test(sel.currency)
+        ? sel.currency.toUpperCase()
+        : "";
+      state.priceBasis = typeof sel.price_basis === "string" && sel.price_basis.length <= 64
+        ? sel.price_basis
+        : "";
+      state.approvedDestination = typeof sel.approved_destination === "string"
+        ? sanitizeReturnPath(sel.approved_destination)
+        : null;
       if (body && body.transition && body.transition.cleared_promotion) {
         state.promotion = null;
       }
@@ -314,6 +323,13 @@
       state.loading = false;
       if (described.action === "restart_selection") {
         clearSellerScopedState();
+        state.requiresReview = true;
+      } else if (described.action === "correct_provider") {
+        clearSellerScopedState();
+        state.requiresReview = true;
+      } else if (described.action === "choose_provider") {
+        clearSellerScopedState();
+        state.provider = null;
         state.requiresReview = true;
       } else if (described.chooseAnotherOffer) {
         // Preserve the chosen seller; only the unavailable offer/price is
@@ -427,7 +443,32 @@
             };
           }
           var body = result.body || {};
-          applySelection(body.selection || body, body, providerChanged);
+          var selection = body.selection || body;
+          var returnedProvider = normalizeHandle(selection.provider_handle);
+          var returnedOfferRaw = selection.offer_handle;
+          var returnedOffer = normalizeHandle(returnedOfferRaw);
+          var invalidOffer = returnedOfferRaw !== null &&
+            returnedOfferRaw !== undefined &&
+            String(returnedOfferRaw) !== "" &&
+            !returnedOffer;
+          if (invalidOffer || !returnedProvider || returnedProvider !== nextProvider || returnedOffer !== nextOffer) {
+            clearSellerScopedState();
+            var mismatch = applyError({
+              error: "selection_mismatch",
+              message: "The storefront selection did not match the selected seller and offer.",
+              provider_handle: returnedProvider || state.provider,
+              requested_provider_handle: nextProvider,
+              requires_review: true
+            }, true);
+            notify();
+            return {
+              ignored: false,
+              requestId: generation,
+              status: result.response.status,
+              error: mismatch
+            };
+          }
+          applySelection(selection, body, providerChanged);
           notify();
           return {
             ignored: false,

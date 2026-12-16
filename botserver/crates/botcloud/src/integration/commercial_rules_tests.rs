@@ -233,6 +233,49 @@ fn renewal_adds_activity_and_never_creates_or_wins_pipeline() {
 }
 
 #[test]
+fn settled_purchase_wins_new_open_opportunity_with_won_false() {
+    let mut ev = event(CommercialEventKind::PaymentSettled);
+    ev.purchase_intent_key = Some("purchase:invoice-1".to_string());
+    ev.invoice_id = Some(Uuid::from_u128(70));
+    let opp_id = Uuid::from_u128(80);
+    let context = ProjectionContext {
+        purchase_opportunity_id: Some(opp_id),
+        opportunity_stage: Some("qualification".to_string()),
+        opportunity_won: Some(false),
+        ..ProjectionContext::default()
+    };
+    let actions = plan_projection(&ev, &context, &settings());
+    assert!(actions.iter().any(|action| matches!(
+        action,
+        ProjectionAction::WinExactOpportunity { opportunity_id, .. } if *opportunity_id == opp_id
+    )));
+    assert!(!actions
+        .iter()
+        .any(|action| matches!(action, ProjectionAction::ProtectManualState { .. })));
+}
+
+#[test]
+fn quote_acceptance_updates_open_opportunity_with_won_false() {
+    let mut ev = event(CommercialEventKind::QuoteAccepted);
+    ev.quote_id = Some(Uuid::from_u128(40));
+    let opp_id = Uuid::from_u128(80);
+    let context = ProjectionContext {
+        purchase_opportunity_id: Some(opp_id),
+        opportunity_stage: Some("qualification".to_string()),
+        opportunity_won: Some(false),
+        ..ProjectionContext::default()
+    };
+    let actions = plan_projection(&ev, &context, &settings());
+    assert!(actions.iter().any(|action| matches!(
+        action,
+        ProjectionAction::UpdateOpportunityStage { opportunity_id, .. } if *opportunity_id == opp_id
+    )));
+    assert!(!actions
+        .iter()
+        .any(|action| matches!(action, ProjectionAction::ProtectManualState { .. })));
+}
+
+#[test]
 fn manual_owner_and_lost_status_are_protected_from_blind_replay() {
     let mut ev = event(CommercialEventKind::QuoteDeclined);
     ev.quote_id = Some(Uuid::from_u128(40));

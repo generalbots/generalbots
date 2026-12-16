@@ -180,6 +180,36 @@ fn string_list(spec: &Value, key: &str) -> Vec<String> {
     }
 }
 
+fn is_identifier_char(ch: char) -> bool {
+    ch.is_alphanumeric() || ch == '_'
+}
+
+fn contains_source_marker(text: &str, marker: &str) -> bool {
+    if marker.is_empty() {
+        return false;
+    }
+    let mut offset = 0usize;
+    while let Some(found) = text[offset..].find(marker) {
+        let start = offset + found;
+        let end = start + marker.len();
+        let before_ok = text[..start]
+            .chars()
+            .next_back()
+            .map(|ch| !is_identifier_char(ch))
+            .unwrap_or(true);
+        let after_ok = text[end..]
+            .chars()
+            .next()
+            .map(|ch| !is_identifier_char(ch))
+            .unwrap_or(true);
+        if before_ok && after_ok {
+            return true;
+        }
+        offset = end;
+    }
+    false
+}
+
 pub fn classify_command(
     spec: &Value,
     result: &(Option<i32>, String, String),
@@ -458,13 +488,14 @@ fn validate_visual(data: &Value, _spec: &Value) -> (Vec<String>, Vec<String>) {
     (gaps, Vec::new())
 }
 
-fn evaluate_artifact(spec: &Value, root: &Path, build: &Value) -> (String, String) {
+fn evaluate_artifact(spec: &Value, root: &Path, build: &Value) -> (String, String, Option<bool>) {
     let path_text = spec.get("path").and_then(Value::as_str).unwrap_or("");
     let path = root.join(path_text);
     if !path.is_file() {
         return (
             GAP.to_string(),
             format!("missing evidence artifact {path_text}"),
+            None,
         );
     }
     let data = match fs::read_to_string(&path)
@@ -472,10 +503,29 @@ fn evaluate_artifact(spec: &Value, root: &Path, build: &Value) -> (String, Strin
         .and_then(|text| serde_json::from_str::<Value>(&text).map_err(|error| error.to_string()))
     {
         Ok(data) => data,
-        Err(error) => return (GAP.to_string(), format!("artifact is unreadable: {error}")),
+        Err(error) => {
+            return (
+                GAP.to_string(),
+                format!("artifact is unreadable: {error}"),
+                None,
+            )
+        }
     };
     if !data.is_object() {
-        return (GAP.to_string(), "artifact must be a JSON object".to_string());
+        return (
+            GAP.to_string(),
+            "artifact must be a JSON object".to_string(),
+            None,
+        );
+    }
+    let mut revision_match: Option<bool> = None;
+    if let (Some(record_revision), Some(build_revision)) = (
+        get(&data, "build.revision").and_then(Value::as_str),
+        build.get("revision").and_then(Value::as_str),
+    ) {
+        if !build_revision.is_empty() && build_revision != "unknown" {
+            revision_match = Some(record_revision == build_revision);
+        }
     }
     let mut gaps = Vec::new();
     let mut fails = Vec::new();
@@ -569,12 +619,16 @@ fn evaluate_artifact(spec: &Value, root: &Path, build: &Value) -> (String, Strin
     gaps.extend(extra_gaps);
     fails.extend(extra_fails);
     if !fails.is_empty() {
-        return (FAIL.to_string(), fails.join("; "));
+        return (FAIL.to_string(), fails.join("; "), revision_match);
     }
     if !gaps.is_empty() {
-        return (GAP.to_string(), gaps.join("; "));
+        return (GAP.to_string(), gaps.join("; "), revision_match);
     }
-    (PASS.to_string(), "validated measured record".to_string())
+    (
+        PASS.to_string(),
+        "validated measured record".to_string(),
+        revision_match,
+    )
 }
 
 pub fn evaluate_evidence(
@@ -583,6 +637,7 @@ pub fn evaluate_evidence(
     run: bool,
     cache: &mut HashMap<Vec<String>, (Option<i32>, String, String)>,
     build: &Value,
+    ci_dir: Option<&Path>,
 ) -> Result<Value, String> {
     let id = spec.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     let kind = spec.get("kind").and_then(Value::as_str).unwrap_or("").to_string();
@@ -590,11 +645,14 @@ pub fn evaluate_evidence(
     let command = string_list(spec, "command");
     let mut status = GAP.to_string();
     let mut detail = "unknown evidence kind".to_string();
+    let mut evidence_state = "unverified".to_string();
+    let mut revision_match: Option<bool> = None;
     match kind.as_str() {
         "command" => {
             if !run {
                 status = UNRUN.to_string();
                 detail = "not executed (pass --run to execute offline checks)".to_string();
+                evidence_state = "unrun".to_string();
             } else {
                 let key = command.clone();
                 if !cache.contains_key(&key) {
@@ -609,6 +667,11 @@ pub fn evaluate_evidence(
                     let (classified_status, classified_detail) = classify_command(spec, result, root);
                     status = classified_status;
                     detail = classified_detail;
+                    evidence_state = match status.as_str() {
+                        PASS => "verified".to_string(),
+                        FAIL => "completed_negative".to_string(),
+                        _ => "unverified".to_string(),
+                    };
                 }
             }
         }
@@ -617,6 +680,7 @@ pub fn evaluate_evidence(
             let path = root.join(path_text);
             if !path.is_file() {
                 detail = format!("missing source file {path_text}");
+                evidence_state = "missing_input".to_string();
             } else {
                 let text = match fs::read(&path) {
                     Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
@@ -629,9 +693,11 @@ pub fn evaluate_evidence(
                 if !missing.is_empty() {
                     status = GAP.to_string();
                     detail = format!("missing marker(s): {}", missing.join(", "));
+                    evidence_state = "incomplete_source".to_string();
                 } else {
                     status = PRESENT.to_string();
                     detail = "file/markers present (source-only, not executed)".to_string();
+                    evidence_state = "source_only".to_string();
                 }
             }
         }
@@ -640,6 +706,7 @@ pub fn evaluate_evidence(
             let path = root.join(path_text);
             if !path.is_file() {
                 detail = format!("missing Rust regression test {path_text}");
+                evidence_state = "missing_input".to_string();
             } else {
                 let text = match fs::read(&path) {
                     Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
@@ -647,25 +714,48 @@ pub fn evaluate_evidence(
                 };
                 let missing: Vec<String> = string_list(spec, "markers")
                     .into_iter()
-                    .filter(|marker| !text.contains(marker.as_str()))
+                    .filter(|marker| !contains_source_marker(&text, marker.as_str()))
                     .collect();
                 if !missing.is_empty() {
                     status = GAP.to_string();
                     detail = format!("missing test marker(s): {}", missing.join(", "));
+                    evidence_state = "incomplete_source".to_string();
+                } else if let Some(dir) = ci_dir {
+                    let result = super::readiness_ci::evaluate_rust_test_ci(spec, dir, build);
+                    status = result.status;
+                    detail = result.detail;
+                    evidence_state = result.state;
+                    revision_match = result.revision_match;
                 } else {
                     status = GAP.to_string();
-                    detail = "Rust regression present but not executed (cargo is out of scope)".to_string();
+                    detail =
+                        "Rust regression present but not executed (cargo is out of scope)".to_string();
+                    evidence_state = "source_only".to_string();
                 }
             }
         }
         "artifact" => {
-            let (classified_status, classified_detail) = evaluate_artifact(spec, root, build);
+            let (classified_status, classified_detail, found_revision) =
+                evaluate_artifact(spec, root, build);
             status = classified_status;
             detail = classified_detail;
+            revision_match = found_revision;
+            evidence_state = if status == PASS {
+                "verified".to_string()
+            } else if status == FAIL {
+                "completed_negative".to_string()
+            } else if detail.starts_with("missing evidence artifact") {
+                "missing_input".to_string()
+            } else if detail.starts_with("artifact is unreadable") {
+                "unverified".to_string()
+            } else {
+                "unverified".to_string()
+            };
         }
         "external" => {
             status = GAP.to_string();
             detail = "opaque external attestation; this offline report cannot verify it".to_string();
+            evidence_state = "unverified".to_string();
         }
         _ => {}
     }
@@ -675,6 +765,8 @@ pub fn evaluate_evidence(
         "class": class,
         "status": status,
         "detail": detail,
+        "evidence_state": evidence_state,
+        "revision_match": revision_match,
         "command": command,
     }))
 }
@@ -701,6 +793,23 @@ fn claim_status(claim: &Value, required: &[Value]) -> (String, String) {
             .join("; ");
         return (FAIL.to_string(), detail);
     }
+    let required_class = claim
+        .get("required_class")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    for item in required {
+        if item.get("kind").and_then(Value::as_str) == Some("rust_test")
+            && required_class != "runtime"
+        {
+            return (
+                GAP.to_string(),
+                format!(
+                    "{}: CI rust_test result only satisfies a runtime claim",
+                    item.get("id").and_then(Value::as_str).unwrap_or("")
+                ),
+            );
+        }
+    }
     let gaps: Vec<&Value> = required
         .iter()
         .filter(|item| item.get("status").and_then(Value::as_str) != Some(PASS))
@@ -726,10 +835,6 @@ fn claim_status(claim: &Value, required: &[Value]) -> (String, String) {
             .unwrap_or(-1)
     };
     let best = required.iter().map(|item| rank_of(item)).max().unwrap_or(-1);
-    let required_class = claim
-        .get("required_class")
-        .and_then(Value::as_str)
-        .unwrap_or("");
     let required_rank = super::readiness_manifest::rank(required_class).unwrap_or(-1);
     if best < required_rank {
         let mut best_item = required
@@ -765,6 +870,16 @@ pub fn evaluate(
     run: bool,
     build: Option<&Value>,
 ) -> Result<Value, String> {
+    evaluate_with_ci(manifest, root, run, build, None)
+}
+
+pub fn evaluate_with_ci(
+    manifest: &Value,
+    root: &Path,
+    run: bool,
+    build: Option<&Value>,
+    ci_dir: Option<&Path>,
+) -> Result<Value, String> {
     let root = normalize_path(root);
     let build_value = match build {
         Some(value) => value.clone(),
@@ -774,23 +889,102 @@ pub fn evaluate(
     let mut evaluations: HashMap<String, Value> = HashMap::new();
     if let Some(evidence) = manifest.get("evidence").and_then(Value::as_array) {
         for spec in evidence {
-            let item = evaluate_evidence(spec, &root, run, &mut cache, &build_value)?;
+            let item = evaluate_evidence(spec, &root, run, &mut cache, &build_value, ci_dir)?;
             let id = item.get("id").and_then(Value::as_str).unwrap_or("").to_string();
             evaluations.insert(id, item);
         }
     }
+    let inventory_item = |item: &Value| -> Value {
+        json!({
+            "id": item.get("id").cloned().unwrap_or(Value::Null),
+            "kind": item.get("kind").cloned().unwrap_or(Value::Null),
+            "class": item.get("class").cloned().unwrap_or(Value::Null),
+            "status": item.get("status").cloned().unwrap_or(Value::Null),
+            "evidence_state": item.get("evidence_state").cloned().unwrap_or(Value::Null),
+            "revision_match": item.get("revision_match").cloned().unwrap_or(Value::Null),
+            "reason": item.get("detail").cloned().unwrap_or(Value::Null),
+        })
+    };
     let mut claims: Vec<Value> = Vec::new();
+    let mut inventory: Vec<Value> = Vec::new();
     if let Some(claim_list) = manifest.get("claims").and_then(Value::as_array) {
+        let missing_reference = |reference: &str| -> Value {
+            json!({
+                "id": reference,
+                "kind": "reference",
+                "class": Value::Null,
+                "status": GAP,
+                "detail": format!("unknown evidence reference {reference}"),
+                "evidence_state": "missing_input",
+                "revision_match": Value::Null,
+                "command": [],
+            })
+        };
         for claim in claim_list {
             let required: Vec<Value> = string_list(claim, "requires")
                 .into_iter()
-                .filter_map(|reference| evaluations.get(&reference).cloned())
+                .map(|reference| {
+                    evaluations
+                        .get(&reference)
+                        .cloned()
+                        .unwrap_or_else(|| missing_reference(&reference))
+                })
                 .collect();
             let support: Vec<Value> = string_list(claim, "support")
                 .into_iter()
-                .filter_map(|reference| evaluations.get(&reference).cloned())
+                .map(|reference| {
+                    evaluations
+                        .get(&reference)
+                        .cloned()
+                        .unwrap_or_else(|| missing_reference(&reference))
+                })
                 .collect();
             let (status, detail) = claim_status(claim, &required);
+            let required_states: Vec<&str> = required
+                .iter()
+                .filter_map(|item| item.get("evidence_state").and_then(Value::as_str))
+                .collect();
+            let inventory_state = if status == PASS {
+                "verified"
+            } else if status == FAIL {
+                "completed_negative"
+            } else if required_states.contains(&"missing_input")
+                || required_states.contains(&"incomplete_source")
+            {
+                "missing_input"
+            } else if required_states.contains(&"source_only") {
+                "source_only"
+            } else if required_states.contains(&"unrun") {
+                "unrun"
+            } else {
+                "unverified"
+            };
+            let revisions: Vec<Option<bool>> = required
+                .iter()
+                .map(|item| item.get("revision_match").and_then(Value::as_bool))
+                .collect();
+            let revision_match = if revisions.iter().any(|value| *value == Some(false)) {
+                Some(false)
+            } else if !revisions.is_empty() && revisions.iter().all(|value| *value == Some(true)) {
+                Some(true)
+            } else {
+                None
+            };
+            let required_inventory: Vec<Value> =
+                required.iter().map(|item| inventory_item(item)).collect();
+            let support_inventory: Vec<Value> =
+                support.iter().map(|item| inventory_item(item)).collect();
+            inventory.push(json!({
+                "id": claim.get("id").cloned().unwrap_or(Value::Null),
+                "section": claim.get("section").cloned().unwrap_or(Value::Null),
+                "required_class": claim.get("required_class").cloned().unwrap_or(Value::Null),
+                "owners": claim.get("owners").cloned().unwrap_or(Value::Null),
+                "revision_match": revision_match,
+                "evidence_state": inventory_state,
+                "reason": detail,
+                "required": required_inventory,
+                "support": support_inventory,
+            }));
             claims.push(json!({
                 "id": claim.get("id").cloned().unwrap_or(Value::Null),
                 "section": claim.get("section").cloned().unwrap_or(Value::Null),
@@ -884,6 +1078,7 @@ pub fn evaluate(
         },
         "result": result,
         "claims": claims,
+        "inventory": inventory,
         "gap_list": gap_list,
         "fail_list": fail_list,
     }))

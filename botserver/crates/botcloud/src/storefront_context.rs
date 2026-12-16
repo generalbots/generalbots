@@ -180,6 +180,11 @@ impl StorefrontContextError {
         self
     }
 
+    fn with_requested_provider(mut self, provider_handle: impl Into<String>) -> Self {
+        self.requested_provider_handle = Some(provider_handle.into());
+        self
+    }
+
     fn with_offer(mut self, offer_handle: Option<&str>) -> Self {
         self.offer_handle = offer_handle.map(str::to_string);
         self
@@ -205,9 +210,14 @@ impl StorefrontContextError {
     }
 
     pub fn public_json(&self) -> serde_json::Value {
+        let message = if self.code == StorefrontErrorCode::InternalError {
+            "The storefront service is temporarily unavailable.".to_string()
+        } else {
+            self.message.clone()
+        };
         serde_json::json!({
             "error": self.code.as_str(),
-            "message": self.message.clone(),
+            "message": message,
             "provider_handle": self.provider_handle.clone(),
             "requested_provider_handle": self.requested_provider_handle.clone(),
             "offer_handle": self.offer_handle.clone(),
@@ -583,6 +593,7 @@ fn resolve_provider_for_hint<'a>(
                     "This address belongs to a different seller. Review the verified seller for this address or choose explicitly on the neutral signup page.",
                 )
                 .with_provider(host_provider.handle.clone())
+                .with_requested_provider(requested_handle.to_string())
                 .correction_required());
             }
         }
@@ -624,6 +635,11 @@ fn resolve_entry_with_catalog(
 ) -> Result<EntryResolution, StorefrontContextError> {
     let locale = normalize_locale(hint.locale.as_deref())?;
     let requested_term = normalize_term(hint.term.as_deref())?;
+    let term_was_explicit = hint
+        .term
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|value| !value.is_empty());
     let provider = resolve_provider_for_hint(
         catalog,
         hint.host.as_deref(),
@@ -701,7 +717,7 @@ fn resolve_entry_with_catalog(
                 }
             }
             let offer_period = offer.normalized_period()?;
-            if hint.term.as_deref().is_some_and(|_| offer_period != requested_term) {
+            if term_was_explicit && offer_period != requested_term {
                 return Err(err(
                     StorefrontErrorCode::OfferUnavailable,
                     "That offer is not available with the selected term. Choose another offer from this seller.",
@@ -800,6 +816,16 @@ pub fn selection_transition(
             offer_changed: true,
             requires_review: true,
             cleared_offer: previous_offer.is_some(),
+            cleared_price: true,
+            cleared_promotion: true,
+        };
+    }
+    if previous_offer.is_some() && next_offer.is_none() {
+        return SelectionTransition {
+            provider_changed: false,
+            offer_changed: true,
+            requires_review: true,
+            cleared_offer: true,
             cleared_price: true,
             cleared_promotion: true,
         };
@@ -917,7 +943,13 @@ pub fn verify_selection_token(
     secret: &[u8],
     now: DateTime<Utc>,
 ) -> Result<VerifiedSelectionToken, StorefrontContextError> {
-    let mut parts = token.trim().split('.');
+    if token.is_empty() || token.len() > 512 || token.trim() != token {
+        return Err(err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection token is malformed.",
+        ));
+    }
+    let mut parts = token.split('.');
     let (Some(version), Some(id_part), Some(exp_part), Some(sig_part), None) =
         (parts.next(), parts.next(), parts.next(), parts.next(), parts.next())
     else {
@@ -938,12 +970,24 @@ pub fn verify_selection_token(
             "The storefront selection token is malformed.",
         )
     })?;
+    if id_part != selection_id.simple() {
+        return Err(err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection token is malformed.",
+        ));
+    }
     let expires_unix: i64 = exp_part.parse().map_err(|_| {
         err(
             StorefrontErrorCode::InvalidContext,
             "The storefront selection token is malformed.",
         )
     })?;
+    if expires_unix <= 0 || exp_part != expires_unix.to_string() {
+        return Err(err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection token is malformed.",
+        ));
+    }
     let signed_part = format!(
         "{}.{}.{}",
         STOREFRONT_TOKEN_VERSION,
@@ -981,6 +1025,14 @@ pub fn new_opaque_token() -> String {
     let mut bytes = [0u8; 32];
     rand::rng().fill_bytes(&mut bytes);
     URL_SAFE_NO_PAD.encode(bytes)
+}
+
+fn is_valid_opaque_token(raw: &str) -> bool {
+    let token = raw.trim();
+    (16..=128).contains(&token.len())
+        && token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
 pub fn sha256_hex(input: &[u8]) -> String {
@@ -1172,7 +1224,7 @@ pub fn safe_return_path(raw: &str) -> Option<String> {
             || (path.starts_with(allowed)
                 && path.as_bytes().get(allowed.len()).copied() == Some(b'/'))
     });
-    if !path_allowed || path.contains("//") || path.contains("..") {
+    if !path_allowed || path.contains("//") || path.contains("..") || path.contains('%') {
         return None;
     }
     let mut pairs: Vec<(String, String)> = Vec::new();
@@ -1339,9 +1391,11 @@ pub fn build_auth_handoff(
 /// SSO parent domain, so the HttpOnly selection cookie can cross the hop. A
 /// partner origin outside that parent never shares the cookie.
 pub fn handoff_cookies_shared(current_origin: &str, login_origin: &str) -> bool {
-    let current = url::Url::parse(current_origin.trim()).ok();
-    let login = url::Url::parse(login_origin.trim()).ok();
-    let (Some(current), Some(login)) = (current, login) else {
+    let (Ok(current), Ok(login)) = (normalize_origin(current_origin), normalize_origin(login_origin))
+    else {
+        return false;
+    };
+    let (Ok(current), Ok(login)) = (url::Url::parse(&current), url::Url::parse(&login)) else {
         return false;
     };
     if current.origin().ascii_serialization() == login.origin().ascii_serialization() {
@@ -1628,6 +1682,12 @@ fn revalidate_selection_against_catalog(
     row: &SelectionRow,
     catalog: &StorefrontCatalog,
 ) -> Result<ValidatedSelection, StorefrontContextError> {
+    if row.installation_id != catalog.installation_id {
+        return Err(err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection is not valid for this installation.",
+        ));
+    }
     let provider = catalog.provider_by_id(row.provider_id).ok_or_else(|| {
         err(
             StorefrontErrorCode::ProviderUnavailable,
@@ -1707,6 +1767,19 @@ fn revalidate_selection_against_catalog(
         None => (None, None, String::new(), row.term.clone(), String::new()),
     };
 
+    let locale = normalize_locale(Some(row.locale.as_str())).map_err(|_| {
+        err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection locale is invalid.",
+        )
+    })?;
+    let approved_destination = approved_destination_for(
+        Some(row.approved_destination.as_str()),
+        &provider.handle,
+        offer_handle.as_deref(),
+        &locale,
+    )?;
+
     Ok(ValidatedSelection {
         id: row.id,
         installation_id: row.installation_id,
@@ -1715,11 +1788,11 @@ fn revalidate_selection_against_catalog(
         provider_handle: provider.handle.clone(),
         offer_handle,
         offer_revision,
-        locale: row.locale.clone(),
+        locale,
         currency,
         term,
         price_basis,
-        approved_destination: row.approved_destination.clone(),
+        approved_destination,
         expires_at: row.expires_at,
         requires_review: false,
     })
@@ -1750,6 +1823,12 @@ pub fn load_validated_selection(
             "The storefront selection was not found. Start again from the seller link.",
         )
     })?;
+    if row.installation_id != local_installation_id() {
+        return Err(err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection is not valid for this installation.",
+        ));
+    }
     let expected_hash = hash_selection_token(token);
     if !botsecurity::constant_time::eq_str(&row.token_hash, &expected_hash) {
         return Err(err(
@@ -1978,7 +2057,7 @@ pub fn issue_selection(
     let token_hash = hash_selection_token(&token);
     let (flow_token, new_flow_token) = match existing_flow_token
         .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .filter(|value| is_valid_opaque_token(value))
     {
         Some(token) => (token.to_string(), false),
         None => (new_opaque_token(), true),
@@ -2064,7 +2143,7 @@ pub fn consume_selection(
     selection_id: Uuid,
     now: DateTime<Utc>,
 ) -> Result<(), StorefrontContextError> {
-    diesel::sql_query(
+    let affected = diesel::sql_query(
         "UPDATE storefront_selections SET status = 'consumed', consumed_at = $1 \
           WHERE id = $2 AND status = 'active'",
     )
@@ -2072,6 +2151,13 @@ pub fn consume_selection(
     .bind::<diesel::sql_types::Uuid, _>(selection_id)
     .execute(conn)
     .map_err(|error| StorefrontContextError::internal(format!("storefront consume: {error}")))?;
+    if affected != 1 {
+        return Err(err(
+            StorefrontErrorCode::SelectionMismatch,
+            "The storefront selection is no longer active. Choose the seller and offer again.",
+        )
+        .review());
+    }
     Ok(())
 }
 
@@ -2079,13 +2165,19 @@ pub fn consume_selection(
 // HTTP handlers (router wiring is intentionally kept in api/mod.rs)
 // ─────────────────────────────────────────────────────────────────────────────
 
-pub fn service_signing_secret(service: &SaasService) -> Vec<u8> {
-    if let Ok(raw) = std::env::var("GB_STOREFRONT_CONTEXT_SECRET") {
-        if !raw.trim().is_empty() {
-            return derive_signing_secret(raw.trim().as_bytes());
-        }
+fn signing_secret_from_sources(env_secret: Option<&str>, jwt_secret: &str) -> Vec<u8> {
+    if let Some(raw) = env_secret.map(str::trim).filter(|value| !value.is_empty()) {
+        return derive_signing_secret(raw.as_bytes());
     }
-    derive_signing_secret(service.config.jwt_secret.as_bytes())
+    if jwt_secret.is_empty() || jwt_secret.trim().is_empty() {
+        return Vec::new();
+    }
+    derive_signing_secret(jwt_secret.as_bytes())
+}
+
+pub fn service_signing_secret(service: &SaasService) -> Vec<u8> {
+    let env_secret = std::env::var("GB_STOREFRONT_CONTEXT_SECRET").ok();
+    signing_secret_from_sources(env_secret.as_deref(), &service.config.jwt_secret)
 }
 
 fn request_host(headers: &HeaderMap) -> Option<String> {

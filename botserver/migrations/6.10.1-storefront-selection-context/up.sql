@@ -72,11 +72,23 @@ CREATE TABLE IF NOT EXISTS storefront_selections (
         CHECK (status IN ('active', 'consumed', 'superseded', 'cleared')),
     CONSTRAINT ck_storefront_selection_term
         CHECK (term IN ('monthly', 'yearly', 'one_time')),
+    CONSTRAINT ck_storefront_selection_provider_handle
+        CHECK (provider_handle = lower(provider_handle)
+            AND provider_handle ~ '^[a-z0-9](?:[a-z0-9-]{0,118}[a-z0-9])?$'),
+    CONSTRAINT ck_storefront_selection_offer_handle
+        CHECK (offer_handle IS NULL OR (offer_handle = lower(offer_handle)
+            AND offer_handle ~ '^[a-z0-9](?:[a-z0-9-]{0,118}[a-z0-9])?$')),
+    CONSTRAINT ck_storefront_selection_expiry
+        CHECK (expires_at > created_at),
+    CONSTRAINT ck_storefront_selection_hashes
+        CHECK (length(token_hash) > 0 AND length(flow_hash) > 0),
     CONSTRAINT ck_storefront_selection_offer_pair
         CHECK ((offer_id IS NULL) = (offer_handle IS NULL)),
     CONSTRAINT ck_storefront_selection_offer_revision
         CHECK ((offer_handle IS NULL AND offer_revision IS NULL)
             OR (offer_handle IS NOT NULL AND offer_revision IS NOT NULL)),
+    CONSTRAINT fk_storefront_selection_superseded
+        FOREIGN KEY (superseded_by) REFERENCES storefront_selections (id) ON DELETE SET NULL,
     CONSTRAINT fk_storefront_selection_provider
         FOREIGN KEY (installation_id, provider_id)
         REFERENCES saas_providers (installation_id, id) ON DELETE CASCADE

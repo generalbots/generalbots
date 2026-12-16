@@ -252,7 +252,29 @@ pub struct DetailPermissions {
 
 #[must_use]
 pub fn detail_permissions(role: ProviderRole) -> DetailPermissions {
-    let scopes = role.base_scopes();
+    detail_permissions_for_scopes(role, &role.base_scopes())
+}
+
+#[must_use]
+pub fn detail_permissions_for_grant(grant: &ProviderGrant) -> DetailPermissions {
+    if grant.revoked {
+        return DetailPermissions {
+            contacts: false,
+            quotes: false,
+            invoices: false,
+            documents: false,
+            usage: false,
+            audit: false,
+            retry: false,
+        };
+    }
+    detail_permissions_for_scopes(grant.role, &grant.scopes())
+}
+
+fn detail_permissions_for_scopes(
+    role: ProviderRole,
+    scopes: &BTreeSet<ProviderScope>,
+) -> DetailPermissions {
     DetailPermissions {
         contacts: scopes.contains(&ProviderScope::CustomersDetail),
         quotes: scopes.contains(&ProviderScope::BillingRead),

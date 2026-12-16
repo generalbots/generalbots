@@ -29,6 +29,10 @@
   min-inline-size: 0;
 }
 
+.signup-review [hidden] {
+  display: none !important;
+}
+
 .signup-review-steps {
   display: flex;
   flex-wrap: wrap;

@@ -89,10 +89,14 @@ struct QuoteEventRow {
     customer_name: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     customer_email: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    status: String,
     #[diesel(sql_type = diesel::sql_types::Numeric)]
     total: bigdecimal::BigDecimal,
     #[diesel(sql_type = diesel::sql_types::Text)]
     currency: String,
+    #[diesel(sql_type = diesel::sql_types::Date)]
+    valid_until: NaiveDate,
 }
 
 #[derive(QueryableByName)]
@@ -313,11 +317,22 @@ pub(crate) async fn create_provider_quote(
     let currency = validate_currency(&body.currency)?;
     let now = Utc::now();
     let issue_date = now.date_naive();
-    let valid_until = body
+    let valid_until = match body
         .valid_until
         .as_deref()
-        .and_then(|value| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok())
-        .unwrap_or_else(|| issue_date + chrono::Duration::days(30));
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| {
+            ProviderError::InvalidInput("valid_until must be a YYYY-MM-DD date.".to_string())
+        })?,
+        None => issue_date + chrono::Duration::days(30),
+    };
+    if valid_until < issue_date {
+        return Err(ProviderError::InvalidInput(
+            "valid_until cannot be before the issue date.".to_string(),
+        ));
+    }
     let bot_id = diesel::sql_query(
         "SELECT id FROM bots WHERE branch_id = $1 ORDER BY is_default_for_branch DESC LIMIT 1",
     )
@@ -449,9 +464,15 @@ async fn quote_transition_response(
     let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
     let authorized =
         require_provider(&mut conn, headers, provider_org_id, ProviderScope::QuotesWrite)?;
+    if body.reason.trim().chars().count() < 4 {
+        return Err(ProviderError::InvalidInput(
+            "A quote transition reason is required.".to_string(),
+        ));
+    }
     let settings = provider_settings(&mut conn, provider_org_id)?;
     let quote = diesel::sql_query(
-        "SELECT quote_number, customer_name, customer_email, total, currency \
+        "SELECT quote_number, customer_name, customer_email, status, total, currency, \
+                valid_until \
            FROM billing_quotes WHERE id = $1 AND branch_id = $2 LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(quote_id)
@@ -461,7 +482,33 @@ async fn quote_transition_response(
     .map_err(|_| ProviderError::Database)?
     .ok_or_else(|| ProviderError::NotFound("Quote not found.".to_string()))?;
     let link = quote_customer_link(&mut conn, provider_org_id, quote_id)?;
-    let status = if accept { "accepted" } else { "rejected" };
+    let transitioned = if accept {
+        match botbilling::quote_order::evaluate_acceptance(
+            &quote.status,
+            quote.valid_until,
+            Utc::now().date_naive(),
+        ) {
+            Ok(status) => status,
+            Err(botbilling::quote_order::QuoteTransitionError::Expired { valid_until }) => {
+                diesel::sql_query(
+                    "UPDATE billing_quotes SET status = 'expired', updated_at = NOW() \
+                      WHERE id = $1 AND branch_id = $2",
+                )
+                .bind::<diesel::sql_types::Uuid, _>(quote_id)
+                .bind::<diesel::sql_types::Uuid, _>(settings.operating_branch_id)
+                .execute(&mut conn)
+                .map_err(|_| ProviderError::Database)?;
+                return Err(ProviderError::Conflict(format!(
+                    "Quote expired on {valid_until}; a revised quote must be explicitly accepted."
+                )));
+            }
+            Err(error) => return Err(ProviderError::Conflict(error.to_string())),
+        }
+    } else {
+        botbilling::quote_order::evaluate_rejection(&quote.status)
+            .map_err(|error| ProviderError::Conflict(error.to_string()))?
+    };
+    let status = transitioned.as_str();
     diesel::sql_query(
         "UPDATE billing_quotes SET status = $3, \
             accepted_at = CASE WHEN $3 = 'accepted' THEN NOW() ELSE accepted_at END, \

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/ops/office-ci-result-v1.schema.json",
+  "title": "Office readiness CI test result receipt",
+  "description": "Small, redacted, machine-readable receipt emitted by the trusted CI job for one exact candidate build and one Rust test target. It contains no raw logs, source contents or operator details. Missing, stale, skipped, untrusted or incomplete receipts never satisfy a #3727 claim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "producer",
+    "workflow",
+    "job",
+    "run_id",
+    "run_attempt",
+    "commit",
+    "dirty",
+    "crate",
+    "target",
+    "features",
+    "tests",
+    "counts",
+    "conclusion"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ci-result-v1"
+    },
+    "producer": {
+      "const": "generalbots/ci.yml"
+    },
+    "workflow": {
+      "const": "CI"
+    },
+    "job": {
+      "const": "workspace-tests"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$",
+      "minLength": 1
+    },
+    "run_attempt": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,64}$"
+    },
+    "dirty": {
+      "const": false
+    },
+    "crate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": ["passed", "failed", "skipped"]
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["executed", "passed", "failed", "skipped"],
+      "properties": {
+        "executed": { "type": "integer", "minimum": 1 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "conclusion": {
+      "enum": ["success", "failure", "cancelled", "skipped"]
+    }
+  }
+}

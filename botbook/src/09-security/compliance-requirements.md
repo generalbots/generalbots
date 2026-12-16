@@ -86,6 +86,26 @@ the deployed revision **cannot** count as operating evidence. A code reference,
 a green CI result and an approved process are three separate claims; none of
 them promotes a control to operating over time.
 
+### Candidate release evidence inventory (#4172)
+
+Candidate release evidence is recorded in
+`security/assurance/release-evidence-inventory.schema.json`
+(`generalbots.release-evidence-inventory/1.0`) with a synthetic partial example
+in `security/assurance/release-evidence-inventory.example.json`. The record is
+bound to one exact candidate revision and build run and uses the explicit
+`collected`, `missing` and `stale` states. The Rust gate
+`scripts/botcheck/src/bin/check-release-evidence-inventory.rs` derives the
+expected inventory from the candidate checkout — the root `Cargo.toml`
+workspace members and the app registry ownership/entries tables — and requires
+collected, current, passing evidence for every package and app plus
+availability, recovery and deployment component evidence.
+
+A missing, skipped, failed or stale observation fails closed; a written
+procedure, workflow name or previous candidate's result cannot satisfy required
+evidence. Entries record owner, supported status, required evidence class,
+selected check, revision, result, date and a sanitized reference only. The
+committed example is synthetic and proves no release or execution result.
+
 ---
 
 ## Network & Web Server (Caddy)

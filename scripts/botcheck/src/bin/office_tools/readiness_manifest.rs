@@ -246,8 +246,77 @@ pub fn validate_manifest(manifest: &Value) -> Vec<String> {
                 if evidence_class != Some("runtime") {
                     problems.push(format!("{label}: rust_test evidence must be runtime"));
                 }
-                if !is_list_of_strings(spec_object.get("markers")) {
-                    problems.push(format!("{label}: markers must be a list of strings"));
+                let markers_ok = match spec_object.get("markers").and_then(Value::as_array) {
+                    Some(items) if !items.is_empty() => {
+                        let mut seen = BTreeSet::new();
+                        let mut valid = true;
+                        for item in items {
+                            match item.as_str() {
+                                Some(marker)
+                                    if !marker.trim().is_empty() && marker.trim() == marker =>
+                                {
+                                    if !seen.insert(marker.to_string()) {
+                                        valid = false;
+                                    }
+                                }
+                                _ => valid = false,
+                            }
+                        }
+                        valid
+                    }
+                    _ => false,
+                };
+                if !markers_ok {
+                    problems.push(format!(
+                        "{label}: markers must be a non-empty list of unique non-empty strings"
+                    ));
+                }
+                let crate_ok = spec_object
+                    .get("crate")
+                    .and_then(Value::as_str)
+                    .map(|text| !text.is_empty() && text.trim() == text)
+                    .unwrap_or(false);
+                if !crate_ok {
+                    problems.push(format!("{label}: crate must be a non-empty string"));
+                }
+                let target_ok = spec_object
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .map(|text| !text.is_empty() && text.trim() == text)
+                    .unwrap_or(false);
+                if !target_ok {
+                    problems.push(format!("{label}: target must be a non-empty string"));
+                }
+                let features_ok = match spec_object.get("features").and_then(Value::as_array) {
+                    Some(items) => {
+                        let mut seen = BTreeSet::new();
+                        let mut valid = true;
+                        for item in items {
+                            match item.as_str() {
+                                Some(feature)
+                                    if !feature.trim().is_empty()
+                                        && feature.trim() == feature =>
+                                {
+                                    if !seen.insert(feature.to_string()) {
+                                        valid = false;
+                                    }
+                                }
+                                _ => valid = false,
+                            }
+                        }
+                        valid
+                    }
+                    None => false,
+                };
+                if !features_ok {
+                    problems.push(format!(
+                        "{label}: features must be a list of unique non-empty strings"
+                    ));
+                }
+                if let Some(problem) =
+                    path_problem(spec_object.get("ci_receipt"), &format!("{label}.ci_receipt"))
+                {
+                    problems.push(problem);
                 }
             }
             Some("artifact") => {

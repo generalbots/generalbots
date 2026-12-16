@@ -569,3 +569,232 @@ fn handles_locales_and_terms_reject_ambiguous_input() {
         StorefrontErrorCode::InvalidInput
     );
 }
+
+#[test]
+fn internal_errors_redact_details_and_conflicts_name_the_requested_seller() {
+    let leaked = StorefrontContextError::internal("storefront providers: password=secret");
+    let json = leaked.public_json();
+    assert_eq!(json["error"], "internal_error");
+    assert_eq!(
+        json["message"],
+        "The storefront service is temporarily unavailable."
+    );
+    assert!(!json.to_string().contains("secret"));
+    assert!(!json.to_string().contains("password"));
+
+    let conflict = resolve_entry(
+        &fixture(),
+        &EntryHint {
+            host: Some("alpha.example".into()),
+            provider: Some("beta".into()),
+            ..EntryHint::default()
+        },
+    )
+    .expect_err("host conflict");
+    assert_eq!(conflict.provider_handle.as_deref(), Some("alpha"));
+    assert_eq!(conflict.requested_provider_handle.as_deref(), Some("beta"));
+}
+
+#[test]
+fn selection_tokens_reject_noncanonical_encodings_and_empty_secret_sources() {
+    let secret = b"unit-test-storefront-secret";
+    let now = Utc.with_ymd_and_hms(2026, 12, 16, 12, 0, 0).single().expect("timestamp");
+    let id = uuid(900);
+    let expires = now + Duration::seconds(300);
+    let token = sign_selection_token(id, expires, secret).expect("sign");
+    let parts: Vec<&str> = token.split('.').collect();
+    assert_eq!(parts.len(), 4);
+
+    let hyphenated = format!("v1.{}.{}.{}", id.hyphenated(), parts[2], parts[3]);
+    assert_eq!(
+        verify_selection_token(&hyphenated, secret, now)
+            .expect_err("hyphenated id must be rejected")
+            .code,
+        StorefrontErrorCode::InvalidContext
+    );
+    let padded_expiry = format!("v1.{}.0{}.{}", parts[1], parts[2], parts[3]);
+    assert_eq!(
+        verify_selection_token(&padded_expiry, secret, now)
+            .expect_err("padded expiry must be rejected")
+            .code,
+        StorefrontErrorCode::InvalidContext
+    );
+    let spaced = format!(" {token} ");
+    assert_eq!(
+        verify_selection_token(&spaced, secret, now)
+            .expect_err("whitespace must be rejected")
+            .code,
+        StorefrontErrorCode::InvalidContext
+    );
+    let negative_expiry = format!("v1.{}.{}.{}", parts[1], "-1", parts[3]);
+    assert_eq!(
+        verify_selection_token(&negative_expiry, secret, now)
+            .expect_err("negative expiry must be rejected")
+            .code,
+        StorefrontErrorCode::InvalidContext
+    );
+    assert_eq!(
+        sign_selection_token(Uuid::nil(), expires, secret)
+            .expect_err("nil id must be rejected")
+            .code,
+        StorefrontErrorCode::InvalidInput
+    );
+
+    assert_eq!(
+        signing_secret_from_sources(Some(" override "), "jwt"),
+        derive_signing_secret(b"override")
+    );
+    assert_eq!(
+        signing_secret_from_sources(Some("   "), "jwt"),
+        derive_signing_secret(b"jwt")
+    );
+    assert!(signing_secret_from_sources(None, "").is_empty());
+    assert!(signing_secret_from_sources(Some(""), "   ").is_empty());
+    assert_ne!(
+        signing_secret_from_sources(Some("a"), "jwt"),
+        signing_secret_from_sources(None, "a")
+    );
+}
+
+#[test]
+fn return_paths_reject_encoded_traversal_and_opaque_tokens_are_strict() {
+    for bad in [
+        "/signup/%2e%2e/admin",
+        "/signup/%2E%2E/admin",
+        "/signup/%2fadmin",
+        "/signup/%5cadmin",
+        "/signup/%00",
+        "/signup/anything%",
+    ] {
+        assert!(safe_return_path(bad).is_none(), "{bad}");
+    }
+    let with_encoded_query =
+        safe_return_path("/signup?template=a%2Fb&provider=alpha").expect("encoded query is safe");
+    assert!(
+        with_encoded_query.contains("template=a%2Fb")
+            || with_encoded_query.contains("template=a/b"),
+        "{with_encoded_query}"
+    );
+    assert!(with_encoded_query.contains("provider=alpha"));
+
+    let token = new_opaque_token();
+    assert!(is_valid_opaque_token(&token));
+    for bad in ["", "short", "has space", "abc/def+ghi1234567890", "abc.def1234567890"] {
+        assert!(!is_valid_opaque_token(bad), "{bad}");
+    }
+    let too_long = "a".repeat(129);
+    assert!(!is_valid_opaque_token(&too_long));
+}
+
+#[test]
+fn clearing_an_offer_clears_price_and_promotion_and_empty_term_keeps_offer_period() {
+    let removed = selection_transition(Some("alpha"), Some("standard-monthly"), "alpha", None);
+    assert!(!removed.provider_changed);
+    assert!(removed.offer_changed);
+    assert!(removed.requires_review);
+    assert!(removed.cleared_offer);
+    assert!(removed.cleared_price);
+    assert!(removed.cleared_promotion);
+
+    let resolved = resolve_entry(
+        &fixture(),
+        &EntryHint {
+            provider: Some("beta".into()),
+            offer: Some("standard-yearly".into()),
+            term: Some("   ".into()),
+            ..EntryHint::default()
+        },
+    )
+    .expect("blank term should not override the offer billing period");
+    match resolved {
+        EntryResolution::Resolved {
+            offer_handle,
+            term,
+            ..
+        } => {
+            assert_eq!(offer_handle.as_deref(), Some("standard-yearly"));
+            assert_eq!(term, "yearly");
+        }
+        other => panic!("unexpected resolution: {other:?}"),
+    }
+}
+
+#[test]
+fn revalidation_recomputes_public_offer_fields_and_rejects_unsafe_stored_state() {
+    let catalog = fixture();
+    let now = Utc.with_ymd_and_hms(2026, 12, 16, 12, 0, 0).single().expect("timestamp");
+    let mut row = SelectionRow {
+        id: uuid(50),
+        installation_id: local_installation_id(),
+        provider_id: uuid(1),
+        provider_handle: "alpha".into(),
+        offer_id: Some(uuid(101)),
+        offer_handle: Some("standard-monthly".into()),
+        offer_revision: Some(2),
+        locale: "en".into(),
+        currency: "EUR".into(),
+        term: "yearly".into(),
+        price_basis: "EUR/yearly".into(),
+        approved_destination:
+            "/signup?provider=beta&offer=old&token=secret&template=demo".into(),
+        flow_hash: "flow".into(),
+        token_hash: "token".into(),
+        status: "active".into(),
+        expires_at: now + Duration::seconds(300),
+    };
+    let validated =
+        revalidate_selection_against_catalog(&row, &catalog).expect("valid selection row");
+    assert_eq!(validated.provider_handle, "alpha");
+    assert_eq!(validated.offer_handle.as_deref(), Some("standard-monthly"));
+    assert_eq!(validated.currency, "USD");
+    assert_eq!(validated.term, "monthly");
+    assert_eq!(validated.price_basis, "USD/monthly");
+    assert!(validated.approved_destination.contains("provider=alpha"));
+    assert!(validated.approved_destination.contains("offer=standard-monthly"));
+    assert!(validated.approved_destination.contains("template=demo"));
+    assert!(!validated.approved_destination.contains("token"));
+    assert!(!validated.approved_destination.contains("beta"));
+
+    row.approved_destination = "https://evil.example/signup".into();
+    assert_eq!(
+        revalidate_selection_against_catalog(&row, &catalog)
+            .expect_err("foreign destination must not survive revalidation")
+            .code,
+        StorefrontErrorCode::HandoffRejected
+    );
+    row.approved_destination = "/signup?provider=alpha".into();
+    row.locale = "en us".into();
+    assert_eq!(
+        revalidate_selection_against_catalog(&row, &catalog)
+            .expect_err("invalid locale must not survive revalidation")
+            .code,
+        StorefrontErrorCode::InvalidContext
+    );
+    row.locale = "en".into();
+    row.installation_id = uuid(999);
+    assert_eq!(
+        revalidate_selection_against_catalog(&row, &catalog)
+            .expect_err("foreign installation must not survive revalidation")
+            .code,
+        StorefrontErrorCode::InvalidContext
+    );
+
+    assert!(!handoff_cookies_shared(
+        "https://user:pass@cloud.generalbots.org",
+        "https://login.generalbots.org"
+    ));
+    assert!(!handoff_cookies_shared("not a url", "https://login.generalbots.org"));
+}
+
+#[test]
+fn js_helper_hardens_paths_and_rejects_seller_response_mismatch() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../botui/ui/cloud/js/storefront-context.js");
+    let source = std::fs::read_to_string(&path).expect("storefront-context.js");
+    assert!(source.contains("path.indexOf(\"%\") !== -1"));
+    assert!(source.contains("returnedProvider !== nextProvider"));
+    assert!(source.contains("returnedOffer !== nextOffer"));
+    assert!(source.contains("sanitizeReturnPath(sel.approved_destination)"));
+    assert!(source.contains("described.action === \"choose_provider\""));
+    assert!(source.contains("described.action === \"correct_provider\""));
+}

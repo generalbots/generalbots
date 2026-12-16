@@ -136,6 +136,7 @@ signup-review-address-label = 봇 주소
 signup-review-address-provisional = 주소 미리보기: {address}. 사용 가능 여부는 계정 생성 시 확인됩니다.
 signup-review-address-empty = 봇 이름을 입력하면 주소가 표시됩니다.
 signup-review-address-invalid = 봇 이름에 글자나 숫자를 하나 이상 사용하세요.
+signup-review-address-too-long = 봇 이름은 63자 이하로 입력하세요.
 signup-review-address-taken = 그 주소는 이미 사용 중입니다. 다른 이름을 시도하세요.
 signup-review-email-help = 계정 및 확인 메시지를 여기로 보냅니다.
 signup-review-password-help = 8자 이상 사용하세요.

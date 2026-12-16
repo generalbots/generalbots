@@ -73,7 +73,10 @@ fn is_provider_staff_for_customer(
             SELECT 1 FROM provider_workspace_grants g \
             JOIN provider_commercial_links l ON l.provider_org_id = g.provider_org_id \
             WHERE g.revoked_at IS NULL \
-              AND lower(g.user_email) = lower($1) \
+              AND (lower(g.user_email) = lower($1) \
+                   OR g.user_id = (SELECT id FROM users \
+                                    WHERE lower(email) = lower($1) \
+                                      AND is_active = true LIMIT 1)) \
               AND l.customer_org_id = $2 \
           ) OR EXISTS( \
             SELECT 1 FROM saas_provider_grants g \
@@ -82,6 +85,7 @@ fn is_provider_staff_for_customer(
             JOIN saas_customer_accounts a \
               ON a.provider_id = p.id AND a.installation_id = p.installation_id \
             WHERE g.status = 'active' \
+              AND u.is_active = true \
               AND lower(u.email) = lower($1) \
               AND a.customer_org_id = $2 \
           ) AS present",
@@ -97,21 +101,21 @@ fn is_buyer_member(
     conn: &mut PgConnection,
     email: &str,
     customer_org_id: Uuid,
-    customer_branch_id: Uuid,
 ) -> Result<bool, diesel::result::Error> {
+    // Membership is an explicit organization relationship. Being recorded as a
+    // contact email inside a buyer's CRM branch never grants buyer membership:
+    // otherwise a provider staff member could add their own email as a contact
+    // and bypass the seller/buyer isolation boundary.
     let row = diesel::sql_query(
         "SELECT EXISTS( \
             SELECT 1 FROM user_organizations uo \
             JOIN users u ON u.id = uo.user_id \
             WHERE lower(u.email) = lower($1) AND uo.org_id = $2 \
-          ) OR EXISTS( \
-            SELECT 1 FROM xrm_contacts c \
-            WHERE lower(c.email) = lower($1) AND c.branch_id = $3 \
+              AND u.is_active = true \
           ) AS present",
     )
     .bind::<diesel::sql_types::Text, _>(email)
     .bind::<diesel::sql_types::Uuid, _>(customer_org_id)
-    .bind::<diesel::sql_types::Uuid, _>(customer_branch_id)
     .get_result::<ExistsRow>(conn)?
     .present;
     Ok(row)
@@ -147,7 +151,7 @@ pub fn isolation_decision(
             buyer_member: false,
         });
     }
-    let buyer_member = is_buyer_member(conn, &email, org_id, target_branch_id)?;
+    let buyer_member = is_buyer_member(conn, &email, org_id)?;
     Ok(IsolationDecision {
         provider_staff,
         buyer_member,

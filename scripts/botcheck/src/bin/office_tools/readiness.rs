@@ -1,6 +1,6 @@
 //! Build metadata, rendering and CLI for the #3727 release-readiness report.
 
-pub use super::readiness_eval::evaluate;
+pub use super::readiness_eval::{evaluate, evaluate_with_ci};
 use super::codec::normalize_path;
 use super::core::sha256_hex;
 use super::readiness_manifest::{load_manifest, validate_manifest, PASS};
@@ -159,6 +159,107 @@ pub fn render_text(report: &Value) -> String {
     lines.join("\n")
 }
 
+pub fn render_inventory(report: &Value) -> String {
+    let build = match report.get("build") {
+        Some(value) => value,
+        None => &NULL_VALUE,
+    };
+    let dirty = match build.get("dirty") {
+        Some(Value::Bool(true)) => "dirty",
+        _ => "clean",
+    };
+    let manifest_hash = match report
+        .get("manifest")
+        .and_then(Value::as_object)
+        .and_then(|manifest| manifest.get("sha256"))
+        .and_then(Value::as_str)
+    {
+        Some(hash) => hash.chars().take(16).collect::<String>(),
+        None => "?".to_string(),
+    };
+    let mut lines = vec![
+        "Office and SaaS readiness inventory — #3727".to_string(),
+        format!(
+            "build: {} ({dirty}) | manifest: {manifest_hash}",
+            text_of(build.get("revision"), "unknown")
+        ),
+        "Inventory only: no command or external record was executed or fetched.".to_string(),
+        "-".repeat(78),
+    ];
+    if let Some(items) = report.get("inventory").and_then(Value::as_array) {
+        for item in items {
+            let state = item.get("evidence_state").and_then(Value::as_str).unwrap_or("");
+            let id = item.get("id").and_then(Value::as_str).unwrap_or("");
+            let class = item.get("required_class").and_then(Value::as_str).unwrap_or("");
+            let owners = item
+                .get("owners")
+                .and_then(Value::as_array)
+                .map(|owners| {
+                    owners
+                        .iter()
+                        .filter_map(Value::as_i64)
+                        .map(|owner| owner.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                })
+                .unwrap_or_default();
+            let revision = match item.get("revision_match").and_then(Value::as_bool) {
+                Some(true) => "match",
+                Some(false) => "mismatch",
+                None => "n/a",
+            };
+            lines.push(format!(
+                "[{state}] {id} — class={class} owners={owners} revision={revision}"
+            ));
+            lines.push(format!(
+                "        {}",
+                item.get("reason").and_then(Value::as_str).unwrap_or("")
+            ));
+            for key in ["required", "support"] {
+                if let Some(records) = item.get(key).and_then(Value::as_array) {
+                    for record in records {
+                        let record_state = record
+                            .get("evidence_state")
+                            .and_then(Value::as_str)
+                            .unwrap_or("");
+                        let record_rev = match record.get("revision_match").and_then(Value::as_bool)
+                        {
+                            Some(true) => "match",
+                            Some(false) => "mismatch",
+                            None => "n/a",
+                        };
+                        lines.push(format!(
+                            "        {key}: {} ({}/{}) [{record_state}] revision={record_rev} — {}",
+                            record.get("id").and_then(Value::as_str).unwrap_or(""),
+                            record.get("kind").and_then(Value::as_str).unwrap_or(""),
+                            record.get("class").and_then(Value::as_str).unwrap_or(""),
+                            record.get("reason").and_then(Value::as_str).unwrap_or("")
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    lines.push("-".repeat(78));
+    let counts = match report.get("counts") {
+        Some(value) => value,
+        None => &NULL_VALUE,
+    };
+    let count = |key: &str| counts.get(key).and_then(Value::as_i64).unwrap_or(0);
+    lines.push(format!(
+        "SUMMARY: claims={} pass={} fail={} gap={}",
+        count("claims"),
+        count("PASS"),
+        count("FAIL"),
+        count("GAP")
+    ));
+    lines.push(format!(
+        "RESULT: {}",
+        report.get("result").and_then(Value::as_str).unwrap_or("")
+    ));
+    lines.join("\n")
+}
+
 fn need(args: &[String], index: &mut usize, flag: &str, inline: &Option<String>) -> Result<String, i32> {
     if let Some(value) = inline {
         return Ok(value.clone());
@@ -173,12 +274,16 @@ fn need(args: &[String], index: &mut usize, flag: &str, inline: &Option<String>)
 
 pub fn cli(args: &[String]) -> i32 {
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
-        println!("usage: office_readiness_3727 [--manifest PATH] [--root PATH] [--run] [--json] [--report PATH]");
+        println!(
+            "usage: office_readiness_3727 [--manifest PATH] [--root PATH] [--ci-evidence-dir PATH] [--run] [--inventory] [--json] [--report PATH]"
+        );
         return 0;
     }
     let mut manifest_path = default_manifest();
     let mut root = repo_root();
+    let mut ci_evidence_dir: Option<PathBuf> = None;
     let mut run = false;
+    let mut inventory = false;
     let mut json_output = false;
     let mut report_path: Option<PathBuf> = None;
     let mut index = 0usize;
@@ -192,6 +297,7 @@ pub fn cli(args: &[String]) -> i32 {
         };
         match flag {
             "--run" => run = true,
+            "--inventory" => inventory = true,
             "--json" => json_output = true,
             "--manifest" => match need(args, &mut index, "--manifest", &inline) {
                 Ok(value) => manifest_path = PathBuf::from(value),
@@ -199,6 +305,10 @@ pub fn cli(args: &[String]) -> i32 {
             },
             "--root" => match need(args, &mut index, "--root", &inline) {
                 Ok(value) => root = PathBuf::from(value),
+                Err(code) => return code,
+            },
+            "--ci-evidence-dir" => match need(args, &mut index, "--ci-evidence-dir", &inline) {
+                Ok(value) => ci_evidence_dir = Some(PathBuf::from(value)),
                 Err(code) => return code,
             },
             "--report" => match need(args, &mut index, "--report", &inline) {
@@ -213,6 +323,11 @@ pub fn cli(args: &[String]) -> i32 {
         index += 1;
     }
     let root = normalize_path(&root);
+    if inventory {
+        // Inventory is strictly read-only: never execute offline commands.
+        run = false;
+    }
+    let ci_evidence_dir = ci_evidence_dir.map(|path| normalize_path(&path));
     let manifest = match load_manifest(&manifest_path) {
         Ok(value) => value,
         Err(error) => {
@@ -228,7 +343,13 @@ pub fn cli(args: &[String]) -> i32 {
         }
         return 2;
     }
-    let mut report = match evaluate(&manifest, &root, run, None) {
+    let mut report = match evaluate_with_ci(
+        &manifest,
+        &root,
+        run,
+        None,
+        ci_evidence_dir.as_deref(),
+    ) {
         Ok(report) => report,
         Err(error) => {
             eprintln!("office-readiness: {error}");
@@ -276,6 +397,8 @@ pub fn cli(args: &[String]) -> i32 {
                 return 2;
             }
         }
+    } else if inventory {
+        println!("{}", render_inventory(&report));
     } else {
         println!("{}", render_text(&report));
     }

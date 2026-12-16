@@ -138,7 +138,6 @@ fn locked_opportunity(event: &ProjectionEvent, ctx: &ProjectionContext) -> Optio
             ctx.opportunity_stage.as_deref(),
             Some("lost") | Some("closed")
         )
-        || ctx.opportunity_won == Some(false)
     {
         return Some(format!("opportunity {opportunity_id} is closed or lost"));
     }

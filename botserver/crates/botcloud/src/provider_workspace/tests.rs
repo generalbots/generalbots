@@ -3,8 +3,8 @@ use uuid::Uuid;
 
 use super::authz::authorize_financial_change;
 use super::model::{
-    detail_permissions, grant_matrix, HandoffTarget, MetricCount, ProviderError, ProviderGrant,
-    ProviderRole, ProviderScope,
+    detail_permissions, detail_permissions_for_grant, grant_matrix, HandoffTarget, MetricCount,
+    ProviderError, ProviderGrant, ProviderRole, ProviderScope,
 };
 use super::settings::{
     build_onboarding_readiness, resolve_handoff_url, ProviderSettings,
@@ -79,6 +79,30 @@ fn financial_change_requires_dedicated_finance_scope_confirmation_and_reason() {
 
     let admin_with_dedicated = grant(ProviderRole::Admin, vec![ProviderScope::FinanceWrite]);
     assert!(authorize_financial_change(&admin_with_dedicated, true, true, "approved").is_ok());
+}
+
+#[test]
+fn extra_grant_scopes_expand_detail_permissions_and_retry() {
+    let catalog = grant(
+        ProviderRole::CatalogEditor,
+        vec![ProviderScope::BillingRead, ProviderScope::SyncRetry],
+    );
+    let perms = detail_permissions_for_grant(&catalog);
+    assert!(perms.quotes);
+    assert!(perms.invoices);
+    assert!(perms.retry);
+    assert!(!perms.documents);
+    assert!(catalog.allows(ProviderScope::SyncRetry));
+    assert!(catalog.allows(ProviderScope::BillingRead));
+
+    let revoked = ProviderGrant {
+        revoked: true,
+        ..catalog
+    };
+    assert!(!revoked.allows(ProviderScope::SyncRetry));
+    let revoked_perms = detail_permissions_for_grant(&revoked);
+    assert!(!revoked_perms.quotes);
+    assert!(!revoked_perms.retry);
 }
 
 #[test]

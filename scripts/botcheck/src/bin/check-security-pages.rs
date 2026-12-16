@@ -299,6 +299,20 @@ fn find_ci(haystack: &str, from: usize, needle_lower: &str) -> Option<usize> {
     None
 }
 
+fn inline_attribute_value(attrs: &Attrs, attribute: &str) -> String {
+    let target = match attribute {
+        "data-i18n-aria-label" => "aria-label",
+        "data-i18n-title" => "title",
+        "data-i18n-placeholder" => "placeholder",
+        _ => return String::new(),
+    };
+    attrs
+        .get(target)
+        .and_then(|value| value.as_ref())
+        .cloned()
+        .unwrap_or_default()
+}
+
 enum Markup {
     Start(String, Attrs, bool, usize),
     End(String, usize),
@@ -604,6 +618,35 @@ impl PageParser {
         if let Some(Some(locale)) = attrs.get("data-locale") {
             if !locale.is_empty() {
                 self.switcher_locales.insert(locale.clone());
+                if tag != "a" {
+                    self.errors.push(format!(
+                        "data-locale {} must be on a language switcher link",
+                        py_repr(locale)
+                    ));
+                }
+                let expected_query = format!("lang={locale}");
+                let href_matches = attrs
+                    .get("href")
+                    .and_then(|value| value.as_deref())
+                    .map(|href| href.contains(expected_query.as_str()))
+                    .unwrap_or(false);
+                if !href_matches {
+                    self.errors.push(format!(
+                        "language switcher link for {locale} must point to ?lang={locale}"
+                    ));
+                }
+                if attrs.get("hreflang").and_then(|value| value.as_deref())
+                    != Some(locale.as_str())
+                {
+                    self.errors.push(format!(
+                        "language switcher link for {locale} must declare hreflang={locale}"
+                    ));
+                }
+                if attrs.get("lang").and_then(|value| value.as_deref()) != Some(locale.as_str()) {
+                    self.errors.push(format!(
+                        "language switcher link for {locale} must declare lang={locale}"
+                    ));
+                }
             }
         }
         if tag == "main"
@@ -628,10 +671,17 @@ impl PageParser {
                         .push(format!("invalid i18n key {} in {attribute}", py_repr(key)));
                 } else {
                     self.keys.insert(key.clone());
+                    if attribute == "data-i18n" {
+                        for link in &mut self.link_stack {
+                            link.i18n = true;
+                        }
+                    }
                 }
                 if attribute != "data-i18n" {
-                    self.inline_attrs
-                        .insert((key.clone(), attribute.to_string()), String::new());
+                    self.inline_attrs.insert(
+                        (key.clone(), attribute.to_string()),
+                        inline_attribute_value(&attrs, attribute),
+                    );
                 }
             }
         }
@@ -721,6 +771,7 @@ impl PageParser {
             Some(key) => {
                 self.inline_text.entry(key).or_default().push_str(data);
                 for link in &mut self.link_stack {
+                    link.i18n = true;
                     link.text.push_str(data);
                 }
             }
@@ -772,6 +823,60 @@ fn css_variables(css: &str) -> Result<BTreeMap<String, String>, regex::Error> {
         }
     }
     Ok(variables)
+}
+
+fn check_catalog_fallbacks(
+    catalogs: &BTreeMap<String, BTreeMap<String, String>>,
+    errors: &mut Vec<String>,
+) {
+    if let (Some(en), Some(pt)) = (
+        catalogs.get(SECOND_LOCALE),
+        catalogs.get(AUTHORITATIVE),
+    ) {
+        if en == pt {
+            errors.push(
+                "en and pt-BR catalogues are identical; EN translation is missing"
+                    .to_string(),
+            );
+        }
+    }
+    let authoritative = catalogs.get(AUTHORITATIVE);
+    let fallback = catalogs.get(SECOND_LOCALE);
+    for (locale, catalog) in catalogs {
+        if locale == AUTHORITATIVE || locale == SECOND_LOCALE {
+            continue;
+        }
+        if let Some(pt) = authoritative {
+            if catalog == pt {
+                errors.push(format!(
+                    "{locale} catalogue duplicates authoritative pt-BR; translation is missing"
+                ));
+            }
+        }
+        if let Some(en) = fallback {
+            if catalog == en {
+                errors.push(format!(
+                    "{locale} catalogue duplicates en fallback; translation is missing"
+                ));
+            }
+        }
+    }
+    for (locale, catalog) in catalogs {
+        let badge = match catalog.get("status-example-badge") {
+            Some(value) if !value.trim().is_empty() => value,
+            _ => continue,
+        };
+        for key in ["status-example-note", "status-list-intro"] {
+            if let Some(text) = catalog.get(key) {
+                if !text.contains(badge.as_str()) {
+                    errors.push(format!(
+                        "{locale}.json: {key} does not include localized status-example-badge {} (fallback text?)",
+                        py_repr(badge)
+                    ));
+                }
+            }
+        }
+    }
 }
 
 fn check_catalogs(
@@ -869,7 +974,10 @@ fn check_catalogs(
             .iter()
             .map(|(locale, data)| (locale.clone(), data.keys().cloned().collect()))
             .collect();
-        let reference: BTreeSet<String> = match key_sets.get(AUTHORITATIVE) {
+        let reference: BTreeSet<String> = match key_sets
+            .get(AUTHORITATIVE)
+            .or_else(|| key_sets.get(SECOND_LOCALE))
+        {
             Some(keys) => keys.clone(),
             None => key_sets.values().next().cloned().unwrap_or_default(),
         };
@@ -878,23 +986,15 @@ fn check_catalogs(
                 let missing: Vec<String> = reference.difference(keys).cloned().collect();
                 let extra: Vec<String> = keys.difference(&reference).cloned().collect();
                 errors.push(format!(
-                    "{locale}.json key set differs: missing={} extra={}",
+                    "{locale}.json key set differs: missing={} extra={} (count {} vs {})",
                     py_list(&missing),
-                    py_list(&extra)
+                    py_list(&extra),
+                    keys.len(),
+                    reference.len()
                 ));
             }
         }
-        if let (Some(en), Some(pt)) = (
-            catalogs.get(SECOND_LOCALE),
-            catalogs.get(AUTHORITATIVE),
-        ) {
-            if en == pt {
-                errors.push(
-                    "en and pt-BR catalogues are identical; EN translation is missing"
-                        .to_string(),
-                );
-            }
-        }
+        check_catalog_fallbacks(&catalogs, errors);
     }
     catalogs
 }
@@ -1145,6 +1245,10 @@ fn check_loader(root: &Path, errors: &mut Vec<String>) -> Result<(), Box<dyn std
         "\"en\"",
         "root.lang = locale",
         "data-authoritative-locale",
+        "var authoritative = \"pt-BR\"",
+        "var fallback = \"en\"",
+        "hasCatalog",
+        ".language-switcher [data-locale]",
     ] {
         if !script.contains(needle) {
             errors.push(format!(
@@ -1152,6 +1256,19 @@ fn check_loader(root: &Path, errors: &mut Vec<String>) -> Result<(), Box<dyn std
                 py_repr(needle)
             ));
         }
+    }
+    for locale in REQUIRED_LOCALES {
+        let needle = format!("\"{locale}\"");
+        if !script.contains(&needle) {
+            errors.push(format!(
+                "{relative_js}: loader supported locales missing {locale}"
+            ));
+        }
+    }
+    if script.contains("querySelectorAll(\"[data-locale]\")") {
+        errors.push(format!(
+            "{relative_js}: markActive must scope [data-locale] to language-switcher links, not the document root"
+        ));
     }
     Ok(())
 }
@@ -1190,6 +1307,94 @@ fn self_test() -> Result<bool, Box<dyn std::error::Error>> {
         r#"<html lang="pt-BR"><body><p>bare</p><a href="x" data-i18n="click-here">here</a></body></html>"#,
     );
     if bad.errors.is_empty() {
+        ok = false;
+    }
+    let mut nested = PageParser::new();
+    nested.parse(
+        r#"<html lang="pt-BR"><body><a href="x"><span data-i18n="link-label">Ir</span></a></body></html>"#,
+    );
+    if !nested.errors.is_empty()
+        || !nested
+            .links
+            .iter()
+            .all(|(_, _, has_i18n)| *has_i18n)
+    {
+        ok = false;
+    }
+    let mut switcher = PageParser::new();
+    switcher.parse(
+        r##"<html lang="pt-BR"><body><nav class="language-switcher"><a href="?lang=en" hreflang="en" lang="en" data-locale="en" data-i18n="locale-name-en">English</a></nav></body></html>"##,
+    );
+    if !switcher.errors.is_empty() || !switcher.switcher_locales.contains("en") {
+        ok = false;
+    }
+    let mut attr_parser = PageParser::new();
+    attr_parser.parse(
+        r#"<html lang="pt-BR"><body><nav aria-label="Idioma" data-i18n-aria-label="language-label"></nav></body></html>"#,
+    );
+    let attr_key = (
+        "language-label".to_string(),
+        "data-i18n-aria-label".to_string(),
+    );
+    if attr_parser.inline_attrs.get(&attr_key).map(|value| value.as_str()) != Some("Idioma") {
+        ok = false;
+    }
+    let mut bad_switcher = PageParser::new();
+    bad_switcher.parse(
+        r##"<html lang="pt-BR"><body><a href="?lang=fr" hreflang="en" lang="en" data-locale="en" data-i18n="locale-name-en">English</a></body></html>"##,
+    );
+    if bad_switcher.errors.is_empty() {
+        ok = false;
+    }
+    let mut pt_catalog = BTreeMap::new();
+    pt_catalog.insert(
+        "status-example-badge".to_string(),
+        "EXEMPLO".to_string(),
+    );
+    pt_catalog.insert(
+        "status-example-note".to_string(),
+        "EXEMPLO identifica registros ilustrativos.".to_string(),
+    );
+    pt_catalog.insert(
+        "status-list-intro".to_string(),
+        "A marca EXEMPLO indica esquema.".to_string(),
+    );
+    let mut en_catalog = pt_catalog.clone();
+    en_catalog.insert("status-example-badge".to_string(), "EXAMPLE".to_string());
+    en_catalog.insert(
+        "status-example-note".to_string(),
+        "EXAMPLE marks illustrative records.".to_string(),
+    );
+    en_catalog.insert(
+        "status-list-intro".to_string(),
+        "The EXAMPLE mark indicates schema.".to_string(),
+    );
+    let mut fallback_catalogs = BTreeMap::new();
+    fallback_catalogs.insert(AUTHORITATIVE.to_string(), pt_catalog.clone());
+    fallback_catalogs.insert(SECOND_LOCALE.to_string(), en_catalog.clone());
+    fallback_catalogs.insert("fr".to_string(), pt_catalog.clone());
+    let mut fallback_errors = Vec::new();
+    check_catalog_fallbacks(&fallback_catalogs, &mut fallback_errors);
+    if !fallback_errors
+        .iter()
+        .any(|message| message.contains("fr catalogue duplicates authoritative"))
+    {
+        ok = false;
+    }
+    fallback_errors.clear();
+    let mut ja_catalog = en_catalog.clone();
+    ja_catalog.insert("status-example-badge".to_string(), "例".to_string());
+    ja_catalog.insert(
+        "status-example-note".to_string(),
+        "EXEMPLO はスキーマの例を示します。".to_string(),
+    );
+    fallback_catalogs.remove("fr");
+    fallback_catalogs.insert("ja".to_string(), ja_catalog);
+    check_catalog_fallbacks(&fallback_catalogs, &mut fallback_errors);
+    if !fallback_errors
+        .iter()
+        .any(|message| message.contains("status-example-note"))
+    {
         ok = false;
     }
     if let Ok(css) = css_variables(":root { --gb-bg: #ffffff; --gb-text: #1a1a1a; }") {
@@ -1252,10 +1457,11 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
         Ok(ExitCode::from(1))
     } else {
-        let key_count = match catalogs.values().next() {
-            Some(data) => data.len(),
-            None => 0,
-        };
+        let key_count = catalogs
+            .get(AUTHORITATIVE)
+            .or_else(|| catalogs.values().next())
+            .map(|data| data.len())
+            .unwrap_or(0);
         println!(
             "OK: {} catalogues / {key_count} keys, {} pages, skip link, one h1, sequential headings, details/summary, authoritative marker, contact link, contrast and focus",
             catalogs.len(),

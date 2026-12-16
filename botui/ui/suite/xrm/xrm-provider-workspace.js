@@ -44,14 +44,16 @@
   function scopesForGrant(grant) {
     if (!grant || !grant.role) return [];
     var base = (ROLE_SCOPES[grant.role] || []).slice();
-    (grant.extra_scopes || []).forEach(function (scope) {
+    var extra = Array.isArray(grant.extra_scopes) ? grant.extra_scopes : [];
+    extra.forEach(function (scope) {
       if (base.indexOf(scope) === -1) base.push(scope);
     });
     return base;
   }
 
   function can(grant, scope) {
-    return !grant || !grant.revoked ? scopesForGrant(grant).indexOf(scope) !== -1 : false;
+    if (!grant || grant.revoked) return false;
+    return scopesForGrant(grant).indexOf(scope) !== -1;
   }
 
   function translate(t, key, fallback) {
@@ -141,6 +143,12 @@
 
     function track(key, promise) {
       pending.set(key, promise);
+      if (promise && typeof promise.then === "function") {
+        var clear = function () {
+          if (pending.get(key) === promise) pending.delete(key);
+        };
+        promise.then(clear, clear);
+      }
       return promise;
     }
 

@@ -136,6 +136,7 @@ signup-review-address-label = ボットのアドレス
 signup-review-address-provisional = アドレス予定: {address}。利用可否はアカウント作成時に確認されます。
 signup-review-address-empty = ボット名を入力するとアドレスが表示されます。
 signup-review-address-invalid = ボット名に文字か数字を1つ以上使ってください。
+signup-review-address-too-long = ボット名は 63 文字以内で入力してください。
 signup-review-address-taken = そのアドレスは既に使われています。別の名前にしてください。
 signup-review-email-help = アカウントと確認のメッセージをここに送ります。
 signup-review-password-help = 8文字以上を使ってください。

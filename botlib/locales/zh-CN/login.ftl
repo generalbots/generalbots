@@ -136,6 +136,7 @@ signup-review-address-label = 机器人地址
 signup-review-address-provisional = 地址预览：{address}。可用性将在创建账户时确认。
 signup-review-address-empty = 输入机器人名称以查看地址。
 signup-review-address-invalid = 机器人名称中至少包含一个字母或数字。
+signup-review-address-too-long = 机器人名称请使用 63 个字符以内。
 signup-review-address-taken = 该地址已被占用。请尝试其他名称。
 signup-review-email-help = 我们会将账户和验证消息发送到这里。
 signup-review-password-help = 至少使用 8 个字符。

@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS provider_workspace_settings (
     provider_org_id UUID PRIMARY KEY REFERENCES organizations(org_id) ON DELETE CASCADE,
-    operating_branch_id UUID NOT NULL REFERENCES branches(id) ON DELETE RESTRICT,
+    operating_branch_id UUID NOT NULL,
     timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
     default_currency VARCHAR(3) NOT NULL DEFAULT 'USD',
     lead_policy VARCHAR(32) NOT NULL DEFAULT 'activity',
@@ -15,7 +15,10 @@ CREATE TABLE IF NOT EXISTS provider_workspace_settings (
     first_offer_id UUID NULL,
     offer_share_slug VARCHAR(120) NULL,
     last_sync_at TIMESTAMPTZ NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_provider_workspace_settings_branch
+        FOREIGN KEY (provider_org_id, operating_branch_id)
+        REFERENCES branches (org_id, id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS provider_workspace_grants (
@@ -72,7 +75,10 @@ CREATE TABLE IF NOT EXISTS provider_commercial_events (
     processed_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (provider_org_id, source_event_id)
+    UNIQUE (provider_org_id, source_event_id),
+    CONSTRAINT fk_provider_commercial_events_branch
+        FOREIGN KEY (provider_org_id, provider_branch_id)
+        REFERENCES branches (org_id, id) ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS idx_provider_commercial_events_customer
@@ -84,7 +90,7 @@ CREATE INDEX IF NOT EXISTS idx_provider_commercial_events_status
 CREATE TABLE IF NOT EXISTS provider_commercial_links (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_org_id UUID NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
-    provider_branch_id UUID NOT NULL REFERENCES branches(id) ON DELETE RESTRICT,
+    provider_branch_id UUID NOT NULL,
     customer_org_id UUID NOT NULL,
     customer_branch_id UUID NULL,
     relationship_key VARCHAR(255) NOT NULL,
@@ -94,7 +100,10 @@ CREATE TABLE IF NOT EXISTS provider_commercial_links (
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (provider_org_id, relationship_key, link_kind)
+    UNIQUE (provider_org_id, relationship_key, link_kind),
+    CONSTRAINT fk_provider_commercial_links_branch
+        FOREIGN KEY (provider_org_id, provider_branch_id)
+        REFERENCES branches (org_id, id) ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS idx_provider_commercial_links_customer
@@ -137,7 +146,7 @@ CREATE INDEX IF NOT EXISTS idx_provider_audit_provider_created
 CREATE TABLE IF NOT EXISTS provider_offers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_org_id UUID NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
-    provider_branch_id UUID NOT NULL REFERENCES branches(id) ON DELETE RESTRICT,
+    provider_branch_id UUID NOT NULL,
     product_id UUID NULL,
     plan VARCHAR(120) NOT NULL,
     name VARCHAR(255) NOT NULL,
@@ -151,5 +160,8 @@ CREATE TABLE IF NOT EXISTS provider_offers (
     created_by UUID NULL,
     created_by_email VARCHAR(255) NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (provider_org_id, plan, revision)
+    UNIQUE (provider_org_id, plan, revision),
+    CONSTRAINT fk_provider_offers_branch
+        FOREIGN KEY (provider_org_id, provider_branch_id)
+        REFERENCES branches (org_id, id) ON DELETE RESTRICT
 );

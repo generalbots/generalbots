@@ -9,12 +9,16 @@
 # Evidence classes:
 #   static   - a file/marker exists (recorded PRESENT, never PASS)
 #   offline  - a node/python harness over shipped code in this checkout
+#   runtime  - a Rust test target evidenced by a verified CI result receipt
+#              supplied through --ci-evidence-dir for this exact build
 #   browser  - a real browser comparison (not runnable by this report)
 #   staging  - sustained load / measured UAT / decision record
 #
 # Workload decision records belong in ops/evidence/3727/. See the README there
-# for the shape. Performance thresholds are copied from the provisional rubric in
-# ops/office-slo.yaml; they are reference targets, not ratified release budgets.
+# for the shape. CI result receipts use the ci-result-v1 schema described there
+# (ops/office-ci-result-v1.schema.json). Performance thresholds are copied from
+# the provisional rubric in ops/office-slo.yaml; they are reference targets, not
+# ratified release budgets.
 
 version: 1
 issue: 3727
@@ -22,7 +26,7 @@ title: "Office and SaaS readiness — five editors, large files, 10k sessions, P
 baseline_revision: "1921c5f1f"
 baseline_note: "Review baseline named in #3727. This report records the actual build it evaluated and flags drift; it never relabels old evidence as current."
 browser_evidence: "not runnable by this report; browser and staging claims require a decision record or opaque attestation"
-cargo_evidence: "Rust regression tests are linked by source but not executed here; they stay GAP"
+cargo_evidence: "Rust regression tests are linked by source and never run by this offline reporter; they remain GAP unless --ci-evidence-dir supplies a verified CI result for this exact build"
 
 claims:
   - id: correctness-docs-paste
@@ -432,10 +436,14 @@ evidence:
     kind: rust_test
     class: runtime
     path: botserver/crates/botproject/src/import/import_xml_fidelity_tests.rs
+    crate: botproject
+    target: lib
+    features: []
+    ci_receipt: botproject-ci-result.json
     markers:
       - "a_half_day_lag_keeps_its_exact_ticks_and_discloses_the_day_value"
       - "the_export_preserves_hours_calendar_exact_duration_lag_and_work"
-    note: "Committed regression test; cargo is out of scope for this report, so it remains GAP until executed."
+    note: "Committed regression test; GAP until a verified CI receipt for this exact build is supplied through --ci-evidence-dir. The offline reporter never runs Cargo."
 
   - id: ev-cmd-sheet-formula
     kind: command
@@ -772,6 +780,7 @@ evidence:
       - "decision-v1"
       - "control-evidence-v1"
       - "visual-comparison-v1"
+      - "ci-result-v1"
     note: "Location and shape of the evidence this checklist consumes."
 
   - id: ev-artifact-capacity-envelope

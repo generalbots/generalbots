@@ -1,0 +1,118 @@
+{
+  "schema": "generalbots.release-evidence-inventory/1.0",
+  "sample": true,
+  "candidate": {
+    "release_tag": "v7.1.2",
+    "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "repository": "generalbots/generalbots",
+    "ref": "refs/tags/v7.1.2",
+    "build_run": {
+      "workflow": ".github/workflows/release.yml",
+      "run_id": "123456789",
+      "run_attempt": "1",
+      "conclusion": "success"
+    },
+    "inventory_basis": {
+      "workspace_manifest": "Cargo.toml",
+      "app_registry": "botserver/src/apps/registry/ownership.rs",
+      "package_count": 124,
+      "app_count": 71
+    }
+  },
+  "policy": {
+    "max_age_days": 30
+  },
+  "inventory_changes": {
+    "new": [],
+    "renamed": [],
+    "merged": [],
+    "retired": []
+  },
+  "entries": [
+    {
+      "subject_kind": "package",
+      "subject_id": "botlib",
+      "category": "package",
+      "owner": "platform",
+      "supported_status": "supported",
+      "required_evidence_class": "measured_behavior",
+      "evidence_class": "measured_behavior",
+      "selected_check": "synthetic:botlib-control",
+      "check_kind": "local_fixture",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result": "incomplete",
+      "date": "2026-12-16",
+      "state": "missing",
+      "reference": null,
+      "reason": "Synthetic partial example; no package execution result was collected for this candidate."
+    },
+    {
+      "subject_kind": "app",
+      "subject_id": "chat",
+      "category": "app",
+      "owner": "chat-ai",
+      "supported_status": "supported",
+      "required_evidence_class": "manual_exercise",
+      "evidence_class": "manual_exercise",
+      "selected_check": "synthetic:chat-offline-fixture",
+      "check_kind": "manual_check",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result": "incomplete",
+      "date": "2026-12-16",
+      "state": "missing",
+      "reference": null,
+      "reason": "Synthetic partial example; no app-level fixture outcome was collected for this candidate."
+    },
+    {
+      "subject_kind": "component",
+      "subject_id": "service-availability",
+      "category": "availability",
+      "owner": "platform",
+      "supported_status": "supported",
+      "required_evidence_class": "measured_behavior",
+      "evidence_class": "measured_behavior",
+      "selected_check": "synthetic:readiness-availability",
+      "check_kind": "local_fixture",
+      "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "result": "pass",
+      "date": "2026-11-01",
+      "state": "stale",
+      "reference": "synthetic://previous-candidate/availability",
+      "reason": "Synthetic stale entry from a previous candidate; it never carries forward by name."
+    },
+    {
+      "subject_kind": "component",
+      "subject_id": "service-recovery",
+      "category": "recovery",
+      "owner": "platform",
+      "supported_status": "supported",
+      "required_evidence_class": "manual_exercise",
+      "evidence_class": "manual_exercise",
+      "selected_check": "synthetic:restore-and-resume",
+      "check_kind": "manual_check",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result": "incomplete",
+      "date": "2026-12-16",
+      "state": "missing",
+      "reference": null,
+      "reason": "Synthetic partial example; no recovery exercise outcome was collected for this candidate."
+    },
+    {
+      "subject_kind": "component",
+      "subject_id": "release-deployment",
+      "category": "deployment",
+      "owner": "platform",
+      "supported_status": "supported",
+      "required_evidence_class": "ci_test",
+      "evidence_class": "ci_test",
+      "selected_check": "synthetic:deployment-profile-check",
+      "check_kind": "ci_job",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result": "incomplete",
+      "date": "2026-12-16",
+      "state": "missing",
+      "reference": null,
+      "reason": "Synthetic partial example; no deployment check outcome was collected for this candidate."
+    }
+  ]
+}

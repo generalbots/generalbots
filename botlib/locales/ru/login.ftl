@@ -136,6 +136,7 @@ signup-review-address-label = Адрес бота
 signup-review-address-provisional = Предпросмотр адреса: {address}. Доступность подтверждается при создании учетной записи.
 signup-review-address-empty = Введите имя бота, чтобы увидеть адрес.
 signup-review-address-invalid = Используйте в имени бота хотя бы одну букву или цифру.
+signup-review-address-too-long = Используйте не более 63 символов в имени бота.
 signup-review-address-taken = Этот адрес уже занят. Попробуйте другое имя.
 signup-review-email-help = Сюда мы будем отправлять сообщения об учетной записи и подтверждении.
 signup-review-password-help = Используйте не менее 8 символов.

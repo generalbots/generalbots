@@ -135,11 +135,24 @@ pub fn require_provider(
     provider_org_id: Uuid,
     scope: ProviderScope,
 ) -> Result<AuthorizedProvider, ProviderError> {
+    require_provider_any(conn, headers, provider_org_id, &[scope])
+}
+
+pub fn require_provider_any(
+    conn: &mut PgConnection,
+    headers: &HeaderMap,
+    provider_org_id: Uuid,
+    scopes: &[ProviderScope],
+) -> Result<AuthorizedProvider, ProviderError> {
     let actor = resolve_actor(conn, headers)?;
     let grant = find_active_grant(conn, provider_org_id, &actor)?
         .ok_or(ProviderError::Forbidden)?;
-    if !grant.allows(scope) {
-        return Err(ProviderError::ScopeDenied(scope));
+    if !scopes.iter().any(|scope| grant.allows(*scope)) {
+        let required = scopes
+            .first()
+            .copied()
+            .unwrap_or(ProviderScope::WorkspaceRead);
+        return Err(ProviderError::ScopeDenied(required));
     }
     Ok(AuthorizedProvider { actor, grant })
 }
