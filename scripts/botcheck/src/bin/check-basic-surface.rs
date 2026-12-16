@@ -327,7 +327,7 @@ fn statements(line: &str) -> Vec<String> {
     starts.dedup();
     starts
         .into_iter()
-        .map(|start| code[start..].iter().collect())
+        .map(|start| code[start..].iter().copied().collect())
         .collect()
 }
 
@@ -508,8 +508,8 @@ fn parse_unavailable(keywords_mod: &Path, unsupported: &Path) -> Result<Vec<Unav
     }
     let cont_re = Regex::new(r"\\\s+")?;
     let clean = |value: &str| -> String {
-        cont_re
-            .replace_all(value, " ")
+        let replaced = cont_re.replace_all(value, " ");
+        replaced
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")
@@ -630,7 +630,7 @@ fn array_strings(text: &str, start_byte: usize) -> Vec<String> {
             if depth == 1 && index + 1 <= chars.len() {
                 let stop = end.min(chars.len());
                 if index + 1 <= stop {
-                    items.push(chars[index + 1..stop].iter().collect());
+                    items.push(chars[index + 1..stop].iter().copied().collect());
                 }
             }
             index = end + 1;
@@ -1276,9 +1276,12 @@ fn statement_pairs(line: &str) -> Vec<(String, String)> {
     starts
         .into_iter()
         .map(|start| {
-            let masked: String = code_chars[start..].iter().collect();
+            let masked: String = code_chars[start..].iter().copied().collect();
             let stop = start.max(end).min(original.len());
-            let orig: String = original[start.min(original.len())..stop].iter().collect();
+            let orig: String = original[start.min(original.len())..stop]
+                .iter()
+                .copied()
+                .collect();
             (masked, orig)
         })
         .collect()

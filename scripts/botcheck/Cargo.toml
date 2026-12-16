@@ -290,3 +290,203 @@ required-features = ["tools"]
 name = "check-pip-audit-coverage"
 path = "src/bin/check-pip-audit-coverage.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-boot-budget"
+path = "src/bin/check-boot-budget.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-clippy-baseline"
+path = "src/bin/check-clippy-baseline.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-component-checksums"
+path = "src/bin/check-component-checksums.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-config-csv-retired"
+path = "src/bin/check-config-csv-retired.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-coverage"
+path = "src/bin/check-coverage.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-enterprise-readiness"
+path = "src/bin/check-enterprise-readiness.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-graphics-driver-audit"
+path = "src/bin/check-graphics-driver-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-graphics-support"
+path = "src/bin/check-graphics-support.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-iso27001-assurance"
+path = "src/bin/check-iso27001-assurance.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-laptop-gate-audit"
+path = "src/bin/check-laptop-gate-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-malware-clamav-gates"
+path = "src/bin/check-malware-clamav-gates.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-admission-fairness"
+path = "src/bin/check-office-admission-fairness.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-enterprise-audit"
+path = "src/bin/check-office-enterprise-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-interop-audit"
+path = "src/bin/check-office-interop-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-memory"
+path = "src/bin/check-office-memory.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-scale-audit"
+path = "src/bin/check-office-scale-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-toolbar-parity"
+path = "src/bin/check-office-toolbar-parity.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-verb-bindings"
+path = "src/bin/check-office-verb-bindings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-offline-first-boot-audit"
+path = "src/bin/check-offline-first-boot-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-os-verifier-audit"
+path = "src/bin/check-os-verifier-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-recovered-content"
+path = "src/bin/check-recovered-content.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-route-contract"
+path = "src/bin/check-route-contract.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-rust-error-ratchet"
+path = "src/bin/check-rust-error-ratchet.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-sales-route-contract"
+path = "src/bin/check-sales-route-contract.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-secure-boot-audit"
+path = "src/bin/check-secure-boot-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-directives"
+path = "src/bin/check-security-directives.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-exceptions"
+path = "src/bin/check-security-exceptions.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-headers"
+path = "src/bin/check-security-headers.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-pages"
+path = "src/bin/check-security-pages.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-status-pages"
+path = "src/bin/check-security-status-pages.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-sharing-acl-audit"
+path = "src/bin/check-sharing-acl-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-slo"
+path = "src/bin/check-slo.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-ssrf"
+path = "src/bin/check-ssrf.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-stress-lab-audit"
+path = "src/bin/check-stress-lab-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-supply-chain-gates"
+path = "src/bin/check-supply-chain-gates.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-telemetry-pii-audit"
+path = "src/bin/check-telemetry-pii-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-type-scale"
+path = "src/bin/check-type-scale.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-upload-validation"
+path = "src/bin/check-upload-validation.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-viewports"
+path = "src/bin/check-viewports.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-webhook-auth"
+path = "src/bin/check-webhook-auth.rs"
+required-features = ["tools"]

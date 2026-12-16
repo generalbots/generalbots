@@ -90,8 +90,8 @@ jobs:
         # can honour them; expired entries fail closed.
         run: |
           set -euo pipefail
-          python3 scripts/check_security_exceptions.py --self-test
-          python3 scripts/check_security_exceptions.py --report /tmp/security-exceptions.json --require-decisions
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions --report /tmp/security-exceptions.json --require-decisions
       - name: Install osv-scanner 2.7.0 (checksum verified)
         run: |
           set -euo pipefail
@@ -230,9 +230,9 @@ jobs:
       - name: Every `uses:` must be a commit SHA
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-pinning
       - name: Component checksums are pinned
-        run: python3 scripts/check_component_checksums.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-component-checksums
       - name: Vendored JavaScript assets are hash-pinned (#2742)
-        run: python3 scripts/check_component_checksums.py --js-manifest botui/ui/suite/js/vendor/vendored-js.toml
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-component-checksums --js-manifest botui/ui/suite/js/vendor/vendored-js.toml
       - name: Every bundled component has a license entry
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-third-party-licenses
       - name: Every workflow download is verified
@@ -241,4 +241,4 @@ jobs:
         # Guards the GitHub manifest AND this mirror: fails if a job is
         # server_url-gated, a SARIF upload loses its GitHub-only guard, or the
         # two manifests drift apart in the audit set they enforce.
-        run: python3 scripts/check_supply_chain_gates.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-supply-chain-gates

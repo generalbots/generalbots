@@ -537,8 +537,8 @@ jobs:
       - name: SSRF fetch-site guard (#2131)
         run: |
           set -euo pipefail
-          python3 scripts/check_ssrf.py --check
-          python3 scripts/check_ssrf.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-ssrf --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-ssrf --self-test
 
       # #2140 — exactly one SaaS JWT secret resolver, no public fallback in
       # production code, and every consumer (routes, settings, Vibe) calls the
@@ -559,8 +559,8 @@ jobs:
       - name: Security header guards (IMP-09)
         run: |
           set -euo pipefail
-          python3 scripts/check_security_headers.py --check
-          python3 scripts/check_security_headers.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-headers --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-headers --self-test
 
       # #2327 — a target="_blank" anchor without rel="noopener noreferrer"
       # hands the destination a live window.opener handle back to the suite
@@ -589,8 +589,8 @@ jobs:
       - name: Route contract guard (#2546)
         run: |
           set -euo pipefail
-          python3 scripts/check_route_contract.py --self-test
-          python3 scripts/check_route_contract.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-route-contract --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-route-contract
 
       # #2540 — /api/sales/* is tombstoned in favour of /api/xrm/*. The guard
       # proves no first-party UI calls the retired prefix, every retired path
@@ -598,8 +598,8 @@ jobs:
       - name: Sales route contract guard (#2540)
         run: |
           set -euo pipefail
-          python3 scripts/check_sales_route_contract.py --self-test
-          python3 scripts/check_sales_route_contract.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-sales-route-contract --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-sales-route-contract --check
 
       # #2935 — the ten /suite/settings/partials/*.html files must ship in the
       # tree, be requested by the Settings boot document without a query string,
@@ -622,10 +622,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          python3 scripts/check_rust_error_ratchet.py --self-test
-          python3 scripts/check_rust_error_ratchet.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet
           if [ -n "${BASE_SHA:-}" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            python3 scripts/check_rust_error_ratchet.py --check-baseline-diff --base "$BASE_SHA"
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet --check-baseline-diff --base "$BASE_SHA"
           else
             echo "no usable base commit; skipping baseline history check"
           fi
@@ -658,8 +658,8 @@ jobs:
       - name: Type scale guard (#2322)
         run: |
           set -euo pipefail
-          python3 scripts/check_type_scale.py --self-test
-          python3 scripts/check_type_scale.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-type-scale --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-type-scale --check
 
       # #2323/#2324 — the design-system sweeps removed 99 !important rules and
       # ~1 280 raw hex literals from component CSS. The shrink-only budget
@@ -712,8 +712,8 @@ jobs:
       - name: CSRF + rate-limit guards (IMP-08, IMP-07)
         run: |
           set -euo pipefail
-          python3 scripts/check_security_directives.py --check
-          python3 scripts/check_security_directives.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-directives --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-directives --self-test
 
       # #2673 / IMP-10 — crypto/security deps must use exact '=' versions;
       # Cargo.lock alone is not a substitute. Self-test proves the gate fails
@@ -771,8 +771,8 @@ jobs:
       - name: "Guard: upload validation on every upload handler (#2132)"
         run: |
           set -euo pipefail
-          python3 scripts/check_upload_validation.py --self-test
-          python3 scripts/check_upload_validation.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-upload-validation --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-upload-validation --check
 
       # #2674 — documentation must not commit real production IP literals.
       # The self-test proves the gate fails on an added literal (and accepts
@@ -819,8 +819,8 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          python3 scripts/check_office_toolbar_parity.py --self-test
-          python3 scripts/check_office_toolbar_parity.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-toolbar-parity --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-toolbar-parity
 
       # #2459 — real, PR-blocking budget gate for the office performance
       # budgets. The boot-graph half is the strict check_boot_budget.py ratchet
@@ -835,7 +835,7 @@ jobs:
       - name: "Guard: office budget gate — memory ceilings (#2459/#2530)"
         run: |
           set -euo pipefail
-          python3 scripts/check_office_memory.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --check
           python3 -c '
           import sys
           sys.path.insert(0, "scripts")
@@ -900,14 +900,14 @@ jobs:
       - name: "Guard: office static evidence audits (#2476/#2463/#2534)"
         run: |
           set -euo pipefail
-          python3 scripts/check_office_enterprise_audit.py
-          python3 scripts/check_office_interop_audit.py
-          python3 scripts/check_office_scale_audit.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-enterprise-audit
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-interop-audit
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-scale-audit
           # #3717 — one process-wide gate, one shared peak budget, one tenant
           # share and a queue bounded by bytes; the self-test proves the guard
           # fails closed when any of those invariants is removed.
-          python3 scripts/check_office_admission_fairness.py --self-test
-          python3 scripts/check_office_admission_fairness.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-admission-fairness --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-admission-fairness
 
       # #2481 — the OS image must keep Mesa/VA-API packages and the software
       # (swrast/GBM) fallback for WebKit. The guard's self-test covers its own
@@ -915,8 +915,8 @@ jobs:
       - name: "Guard: graphics driver recipe and software fallback (#2481)"
         run: |
           set -euo pipefail
-          python3 scripts/check_graphics_support.py --self-test
-          python3 scripts/check_graphics_support.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-graphics-support --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-graphics-support --check
 
       # #3283 — the vertical-capacity envelope is derived from the admission
       # gates, so the numbers the operations chapter publishes must be the
@@ -993,7 +993,7 @@ jobs:
           set -euo pipefail
           cargo clippy --workspace --exclude botapp \
             --message-format=json > /tmp/clippy-baseline.json 2>/tmp/clippy-baseline.err
-          python3 scripts/check_clippy_baseline.py /tmp/clippy-baseline.json
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-clippy-baseline /tmp/clippy-baseline.json
 
   reindex:
     name: Verify the committed BotBook
@@ -1030,8 +1030,8 @@ jobs:
         # Python: the owner table is read as data, so no cargo is needed.
         run: |
           set -euo pipefail
-          python3 scripts/check_config_csv_retired.py --self-test
-          python3 scripts/check_config_csv_retired.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired
       - name: Router merges (#3096 follow-up)
         # A router merged twice panics at boot with "Overlapping method route"
         # (axum routing/path_router.rs) - it compiled, deployed and exited with
@@ -1332,12 +1332,12 @@ jobs:
       # fails on a decrease; the per-crate `unit-coverage` jobs then enforce it
       # against `issues/coverage/baseline.json`.
       - name: Coverage ratchet self-test (#2119)
-        run: python3 scripts/check_coverage.py --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage --self-test
 
       # #2421 — the viewport matrix is a browser gate, but its argument parsing
       # and compact JSON shape must stay checkable offline. No CDP, no browser.
       - name: Viewport checker self-test (#2421)
-        run: python3 scripts/check_viewports.py --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-viewports --self-test
 
       # #2421 — the mobile-budget ratchet is shrink-only; prove that a raised
       # count fails and that its baseline file parses, without a browser.
@@ -1351,8 +1351,8 @@ jobs:
       # and only lets the ceilings fall; Lighthouse timing stays a browser gate.
       - name: Boot budget ratchet (#2495)
         run: |
-          python3 scripts/check_boot_budget.py --self-test
-          python3 scripts/check_boot_budget.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-boot-budget --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-boot-budget
 
       # #2335 — the suite UI characterization guards are blocking, not
       # advisory: a new hardcoded literal, i18n/aria regression or route
@@ -1741,11 +1741,11 @@ jobs:
       - name: "Guard: OS appliance static audits (#2440/#2441/#2470/#2471/#2478)"
         run: |
           set -euo pipefail
-          python3 scripts/check_os_verifier_audit.py
-          python3 scripts/check_offline_first_boot_audit.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-os-verifier-audit
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-offline-first-boot-audit
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-data-protection-audit
-          python3 scripts/check_laptop_gate_audit.py
-          python3 scripts/check_secure_boot_audit.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-laptop-gate-audit
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-secure-boot-audit
 
       # #3588/#3589 — production change provenance and record retention are
       # asserted from the committed sources: request -> deploy -> rollback on
@@ -1827,8 +1827,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 --version
-          python3 scripts/check_enterprise_readiness.py --self-test
-          python3 scripts/check_enterprise_readiness.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-enterprise-readiness --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-enterprise-readiness
 
   static-precheck:
     name: Lighthouse static pre-check
@@ -2621,7 +2621,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo test -p bottest --test slo_budget_test
-          python3 scripts/check_slo.py --profile hotpath --snapshot target/slo/hotpath.json
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --profile hotpath --snapshot target/slo/hotpath.json
 
   # #2602 — a real ClamAV scan on a hostile-file upload. Deliberately has NO
   # `github.server_url` guard: this gate must run on every host that executes
@@ -2669,7 +2669,7 @@ jobs:
           cargo test -p botsheet --lib hostile_import_tests
           cargo test -p botslides --lib hostile_corpus
       - name: Both CI hosts carry the identical, ungated malware gate
-        run: python3 scripts/check_malware_clamav_gates.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-malware-clamav-gates
 
   # #2115 — performance budgets. The numbers live in `ops/slo.yaml`, the table
   # in `botbook/src/11-hardware-scaling/slo.md`; this job proves the gate fails
@@ -2683,7 +2683,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Checker self-test (must fail closed)
-        run: python3 scripts/check_slo.py --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --self-test
       # #2530 — the Office large-file corpus is synthetic-only and byte-for-byte
       # deterministic; the gate validates it plus the declared RSS ceilings.
       # The 4 GB cgroup soak needs a measured --snapshot, so runtime criteria are
@@ -2692,8 +2692,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/office_largefile_corpus.py --self-test
-          python3 scripts/check_office_memory.py --self-test
-          python3 scripts/check_office_memory.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --check
       # #2531 — the load-stress harness validates its own logic offline and emits
       # an explicit SKIP here (a shared runner has no server or writable cgroup).
       # On a hardware job a measured report is supplied to --gate, which then
@@ -2709,7 +2709,7 @@ jobs:
       - name: Committed baseline satisfies every budget
         run: |
           set -euo pipefail
-          python3 scripts/check_slo.py --snapshot perf/baselines/local-mock.json --json \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --snapshot perf/baselines/local-mock.json --json \
             > /tmp/slo-report.json
           python3 -c 'import json; report = json.load(open("/tmp/slo-report.json")); print("checked", report["checked"], "SLOs, breaches", len(report["breaches"]))'
       - name: k6 summary converts into a checkable snapshot
@@ -2720,7 +2720,7 @@ jobs:
           python3 -c 'import json; json.dump({"metrics": {"http_req_duration": {"values": {"p(50)": 70, "p(95)": 210, "p(99)": 480}}, "http_req_failed": {"values": {"rate": 0.003}}}}, open("/tmp/k6-summary.json", "w"))'
           python3 scripts/load/k6_to_snapshot.py --summary /tmp/k6-summary.json \
             --out /tmp/slo-api.json --class api
-          python3 scripts/check_slo.py --snapshot /tmp/slo-api.json --class api
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --snapshot /tmp/slo-api.json --class api
       - name: Upload the SLO report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2747,8 +2747,8 @@ jobs:
         id: plan
         run: |
           set -euo pipefail
-          python3 scripts/check_coverage.py --self-test
-          python3 scripts/check_coverage.py --list-crates >> "$GITHUB_OUTPUT"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage --list-crates >> "$GITHUB_OUTPUT"
 
   # One crate per matrix entry: `cargo llvm-cov --workspace` exceeds the memory
   # budget, and a per-crate run keeps each job inside it (issue #2074).
@@ -2800,7 +2800,7 @@ jobs:
           # fails when the crate measures below `issues/coverage/baseline.json`
           # even while still above its floor. Raise it deliberately with
           # `--record-baseline` in the PR that adds the tests.
-          python3 scripts/check_coverage.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage \
             --crate "${{ matrix.crate }}" \
             --json "coverage/${{ matrix.crate }}.json" \
             --baseline issues/coverage/baseline.json

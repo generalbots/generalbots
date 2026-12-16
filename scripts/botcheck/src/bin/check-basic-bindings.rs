@@ -303,7 +303,7 @@ fn array_strings(text: &str, start_byte: usize) -> Vec<String> {
             if depth == 1 && index + 1 <= chars.len() {
                 let stop = end.min(chars.len());
                 if index + 1 <= stop {
-                    items.push(chars[index + 1..stop].iter().collect());
+                    items.push(chars[index + 1..stop].iter().copied().collect());
                 }
             }
             index = end + 1;
@@ -611,8 +611,8 @@ fn parse_unavailable(keywords_mod: &Path, unsupported: &Path) -> Result<Vec<Unav
     }
     let cont_re = Regex::new(r"\\\s+")?;
     let clean = |value: &str| -> String {
-        cont_re
-            .replace_all(value, " ")
+        let replaced = cont_re.replace_all(value, " ");
+        replaced
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")
