@@ -21,12 +21,14 @@
     var expr = app.state.expr || "";
     if (!input || typeof input.selectionStart !== "number") {
       app.state.expr = expr + text;
+      app.state.justEvaluated = false;
       app.renderScreen();
       return;
     }
     var start = input.selectionStart;
     var end = input.selectionEnd;
     app.state.expr = expr.slice(0, start) + text + expr.slice(end);
+    app.state.justEvaluated = false;
     app.renderScreen();
     try {
       input.focus();
@@ -72,6 +74,7 @@
       app.renderTabs();
     }
     app.state.selectedHistory = index;
+    app.state.justEvaluated = false;
     app.renderAngle();
     app.renderScreen();
     app.renderHistory();
@@ -84,6 +87,7 @@
     var item = app.history[index];
     if (!item) return;
     app.state.selectedHistory = index;
+    app.state.justEvaluated = false;
     insertAtCaret(historyValue(item));
     app.renderHistory();
   }

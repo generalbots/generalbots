@@ -104,7 +104,6 @@
             openAfterOauth(root, state);
         } catch (error) {
             if (requestId === state.connectedRequest) {
-                state.connectors = [];
                 state.connectedStatus = "error";
                 var status = error && typeof error.status === "number" ? " HTTP " + error.status : "";
                 console.warn("[integrations] connected status request failed:" + status + " " + url, error);

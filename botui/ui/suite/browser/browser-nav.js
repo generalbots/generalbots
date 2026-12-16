@@ -94,13 +94,22 @@
                 core.setPageStatus(page, t("browser-done", "Done"), "ready");
                 core.setPageInfo(page, page.title);
                 ctx.updateTabs();
+                if (page === activePage()) core.defaultContext();
             };
             iframe.onerror = function () {
                 if (page.loadToken !== token) return;
+                iframe.onload = null;
+                iframe.onerror = null;
+                if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+                cancelPage(page);
                 core.showEmbedFailure(host, "unavailable", t("browser-embed-failed", "The page did not load."), url, page);
             };
             page.timer = setTimeout(function () {
                 if (page.loadToken !== token) return;
+                iframe.onload = null;
+                iframe.onerror = null;
+                page.timer = null;
+                cancelPage(page);
                 core.showEmbedFailure(host, "unavailable", t("browser-load-timeout", "The page did not respond. Loading has stopped."), url, page);
             }, LOAD_TIMEOUT_MS);
             iframe.removeAttribute("srcdoc");
@@ -194,6 +203,12 @@
                 core.setSecurityInfo(url);
                 if (urlInput) urlInput.value = url;
             }
+            page.timer = setTimeout(function () {
+                if (page.loadToken !== token) return;
+                page.timer = null;
+                cancelPage(page);
+                core.showEmbedFailure(host, "unavailable", t("browser-load-timeout", "The page did not respond. Loading has stopped."), url, page);
+            }, LOAD_TIMEOUT_MS);
             try {
                 var response = await fetch(API_BASE + "/proxy?url=" + encodeURIComponent(url), {
                     headers: authHeaders(),
@@ -245,7 +260,7 @@
                     core.setSecurityInfo(page.url);
                 }
                 ctx.updateTabs();
-                core.defaultContext();
+                if (page === activePage()) core.defaultContext();
             } catch (error) {
                 if (page.loadToken !== token) return;
                 if (error && error.name === "AbortError") {
@@ -255,6 +270,7 @@
                 }
                 core.showEmbedFailure(host, "unavailable", error && error.message, url, page);
             } finally {
+                if (page.timer) { clearTimeout(page.timer); page.timer = null; }
                 if (page.abort === controller) page.abort = null;
             }
         }

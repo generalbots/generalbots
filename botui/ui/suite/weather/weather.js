@@ -267,9 +267,12 @@
       .then(function (wx) {
         const byCoords = params.lat !== undefined && params.lon !== undefined;
         const label = byCoords
-          ? t("weather-current-location", "Current location")
+          ? (safeStr(params.city) || t("weather-current-location", "Current location"))
           : (wx.city || params.city || t("weather-current-location", "Current location"));
-        return mapForecast(wx, label, byCoords ? params : null);
+        const coordinates = byCoords
+          ? { lat: Number(params.lat), lon: Number(params.lon) }
+          : null;
+        return mapForecast(wx, label, coordinates);
       });
   }
 
@@ -282,7 +285,12 @@
     const generation = ++discoverGeneration;
     GBWeatherRender.setStatus(t("weather-searching", "Searching…"), null, false);
 
-    return fetchForecastProxy({ city: label })
+    const request = { city: label };
+    if (options && options.coords && Number.isFinite(Number(options.coords.lat)) && Number.isFinite(Number(options.coords.lon))) {
+      request.lat = Number(options.coords.lat);
+      request.lon = Number(options.coords.lon);
+    }
+    return fetchForecastProxy(request)
       .catch(function () {
         // Several places can share a name; ask for five and let the user pick
         // instead of guessing one and leaving cached figures under it (#3548).
@@ -307,7 +315,7 @@
         const stamped = writeCache(data);
         const confirmed = safeStr(data.city) || label;
         if (!options || options.persist !== false) writeCity(confirmed);
-        syncInput(label, confirmed);
+        syncInput(label, confirmed, !!(options && options.syncInput));
         // Render the stamped record so the header can name the observation
         // time and freshness of the figures on screen (#3548).
         render(stamped || data);
@@ -317,7 +325,10 @@
         if (error && error.hits) {
           GBWeatherRender.clearStatus();
           GBWeatherRender.renderMatches(error.hits, function (hit) {
-            search(GBWeatherRender.matchLabel(hit), options);
+            search(GBWeatherRender.matchLabel(hit), Object.assign({}, options, {
+              syncInput: true,
+              coords: { lat: hit.latitude, lon: hit.longitude }
+            }));
           });
           return;
         }
@@ -326,9 +337,10 @@
       });
   }
 
-  function syncInput(typed, confirmed) {
+  function syncInput(typed, confirmed, force) {
     const input = document.getElementById("weatherCity");
-    if (input && input.value.trim() === typed) input.value = confirmed;
+    if (!input) return;
+    if (force || input.value.trim() === typed) input.value = confirmed || typed;
   }
 
   function searchFailed(city, retry) {
@@ -471,7 +483,7 @@
     if (btn) btn.addEventListener("click", doSearch);
     renderPlaces();
     if (savedPlaces) savedPlaces.addEventListener("change", function () {
-      if (savedPlaces.value) search(savedPlaces.value, { persist: false });
+      if (savedPlaces.value) search(savedPlaces.value, { syncInput: true });
       savedPlaces.value = "";
     });
     if (savePlace) savePlace.addEventListener("click", function () {

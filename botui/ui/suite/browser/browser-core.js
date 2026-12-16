@@ -291,7 +291,7 @@
                     setPageStatus(page, t("status-ready", "Ready"), "ready");
                     setPageInfo(page, "");
                 }
-                defaultContext();
+                if (!page || page === activePage()) defaultContext();
             });
             box.appendChild(actions);
             if (page === activePage()) {
@@ -303,6 +303,7 @@
         function showEmbedFailure(host, kind, message, url, page) {
             if (!host) return;
             page = page || activePage();
+            if (!page) return;
             var iframe = ensureIframe(host);
             if (iframe) { iframe.removeAttribute("srcdoc"); iframe.removeAttribute("src"); }
             page.embedKind = kind || "unavailable";
@@ -310,7 +311,7 @@
             setPageLoading(page, false);
             setPageStatus(page, errorStatus(kind), kind === "empty" ? "warn" : "error");
             setPageInfo(page, page.info);
-            setErrorContext(page.embedKind);
+            if (page === activePage()) setErrorContext(page.embedKind);
             notice(host, page.embedKind, message, url, page);
         }
 
