@@ -68,6 +68,7 @@ pub(crate) async fn run_website_via_proxy(
 pub(crate) async fn preview_vm_app(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
+    Extension(lifecycle): Extension<Arc<VmLifecycle>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     Query(query): Query<VmPreviewQuery>,
@@ -95,10 +96,26 @@ pub(crate) async fn preview_vm_app(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     };
     let port = query.port;
-    if !(DEV_VM_PORT_MIN..DEV_VM_PORT_MAX).contains(&port) {
+    if !(DEV_VM_PORT_MIN..DEV_VM_PORT_MAX).contains(&port) || port != project_run_port(&project) {
         log::warn!("Vibe vm-preview {}: out-of-range port {port}", project.name);
         return (StatusCode::BAD_REQUEST, "invalid dev-vm port").into_response();
     }
+    // Count foreground navigation and actual app actions, without letting
+    // periodic fetches or static asset loads keep the VM alive.
+    let destination = request_headers.get("sec-fetch-dest").and_then(|value| value.to_str().ok());
+    let foreground = matches!(destination, Some("document" | "iframe" | "frame"))
+        || matches!(method.as_str(), "POST" | "PUT" | "PATCH" | "DELETE");
+    let _activity = if foreground {
+        match lifecycle.lookup(&project_id, "development") {
+            Ok(vm) if vm.status == "running" => match crate::vm_lifecycle::hold_vm_activity(&vm.container_name) {
+                Ok(activity) => Some(activity),
+                Err(error) => return (StatusCode::CONFLICT, error).into_response(),
+            },
+            _ => return (StatusCode::BAD_GATEWAY, "development VM not running").into_response(),
+        }
+    } else {
+        None
+    };
     let path = query.path.as_deref().unwrap_or("/");
     // The vibe-http proxy device binds on the Incus HOST (`0.0.0.0:{port}`).
     // When botserver runs directly on the host (dev machines) `127.0.0.1` is

@@ -164,6 +164,7 @@ impl VmLifecycle {
             self.mark_unavailable(&inst, &error)?;
             return Err(error);
         }
+        let _activity = super::hold_vm_activity(&inst.container_name)?;
 
         // A concurrent request may have inserted the winning row. Provision
         // the persisted identity and tier, so every request converges on it.
@@ -325,9 +326,7 @@ impl VmLifecycle {
         Ok(rows.into_iter().map(|row| row.into_vm()).collect())
     }
 
-    /// Idle reaper (#1181 / #1167, corrected by #2570). Stops VMs that have been
-    /// idle (no `updated_at` change) longer than `idle_secs` and returns the
-    /// container names affected so the caller can log them.
+    /// Stops only running dev VMs without recent or in-flight activity.
     ///
     /// #2570 — a project is never destroyed by the clock. The previous sweep
     /// deleted every non-production VM older than seven days, so a user who
@@ -337,26 +336,38 @@ impl VmLifecycle {
     /// `delete_all_for_project`).
     pub fn reap(&self, idle_secs: i64) -> Result<Vec<String>, String> {
         let vms = self.list_all()?;
-        let now = chrono::Utc::now();
+        let idle = std::time::Duration::from_secs(idle_secs.max(1) as u64);
         let mut reaped: Vec<String> = Vec::new();
         for vm in vms {
-            if vm.status == "stopped" {
+            if vm.status != "running" || vm.env == "production" {
                 continue;
             }
-            // #1271 — production VMs are never reaped: they run forever once
-            // deployed (the prod-VM guard keeps them up).
-            if vm.env == "production" {
+            let Ok(_operation) = vm_operation(vm.project_id, &vm.env) else {
                 continue;
-            }
-            let idle = now.signed_duration_since(vm.updated_at).num_seconds();
-            if idle > idle_secs {
-                // Idle: stop the container, keep the record and its disks.
-                match self.stop(vm.id) {
-                    Ok(_) => reaped.push(format!("{} (idle, stopped)", vm.container_name)),
-                    Err(e) => {
-                        log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name)
-                    }
+            };
+            let current = match self.lookup_by_id(&vm.id) {
+                Ok(current) => current,
+                Err(error) => {
+                    log::warn!("Vibe reaper: could not reload VM {}: {error}", vm.id);
+                    continue;
                 }
+            };
+            if current.status != "running" || current.updated_at != vm.updated_at {
+                continue;
+            }
+            let Some(_idle_stop) = super::activity::claim_idle_stop(&vm.container_name, idle) else {
+                continue;
+            };
+            let observed = self.provider_state(&vm.container_name);
+            if !matches!(observed, Ok(super::recovery::ProviderState::Running)) {
+                if let Err(error) = self.reconcile_snapshot(current, observed) {
+                    log::warn!("Vibe reaper: could not reconcile VM {}: {error}", vm.id);
+                }
+                continue;
+            }
+            match self.stop_observed(current) {
+                Ok(_) => reaped.push(format!("{} (idle, stopped)", vm.container_name)),
+                Err(e) => log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name),
             }
         }
         Ok(reaped)

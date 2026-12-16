@@ -230,6 +230,10 @@ impl VmLifecycle {
         let inst = self.lookup_by_id(&vm_id)?;
         let _operation = vm_operation(inst.project_id, &inst.env)?;
         let inst = self.lookup_by_id(&vm_id)?;
+        self.stop_observed(inst)
+    }
+
+    pub(super) fn stop_observed(&self, inst: VmInstance) -> Result<VmInstance, String> {
         match self.provider_state(&inst.container_name) {
             Ok(ProviderState::Stopped) => {}
             Ok(ProviderState::Running) => {

@@ -11,11 +11,14 @@
 //! ALM mapping: ALM org = branch short id, ALM repo = project name
 //! (mirrors g.tmp #744: ALM org=branch, repo=project).
 
+mod activity;
 mod lifecycle;
 mod reap;
 mod recovery;
 #[cfg(test)]
 mod tests;
+
+pub use activity::hold_vm_activity;
 
 use crate::schema::ensure_schema_sql;
 use crate::types::DbPool;

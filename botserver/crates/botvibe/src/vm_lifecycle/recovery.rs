@@ -48,6 +48,7 @@ impl VmLifecycle {
     ) -> Result<String, String> {
         let _operation = vm_operation(prepared.project_id, &prepared.env)?;
         let vm = self.lookup_by_id(&prepared.id)?;
+        let _activity = super::hold_vm_activity(&vm.container_name)?;
         if vm.updated_at != prepared.updated_at || vm.status != "running" {
             return Err("The VM changed during startup. Run the project again.".to_string());
         }

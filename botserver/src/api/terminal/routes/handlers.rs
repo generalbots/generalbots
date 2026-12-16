@@ -243,6 +243,17 @@ pub(super) async fn terminal_ws(
 }
 
 async fn terminal_ws_loop(mut socket: WebSocket, session: Arc<super::super::TerminalSession>) {
+    // A live terminal can be running a long command without keyboard input.
+    // Hold activity for the authenticated socket, and release it on disconnect.
+    #[cfg(feature = "vibe")]
+    let _activity = match session.container.as_deref().map(botvibe::vm_lifecycle::hold_vm_activity).transpose() {
+        Ok(activity) => activity,
+        Err(error) => {
+            let payload = serde_json::json!({ "type": "output", "data": error });
+            let _ = socket.send(Message::Text(payload.to_string())).await;
+            return;
+        }
+    };
     authz::send_history(&session, &mut socket).await;
     let mut events_rx = session.events.subscribe();
     loop {
