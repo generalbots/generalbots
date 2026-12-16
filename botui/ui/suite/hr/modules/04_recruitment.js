@@ -1,6 +1,6 @@
 (function (app) {
 'use strict';
-const { fetchApi, esc, escAttr, showFeedback, loadStats, loadTraining, loadPayroll,
+const { fetchApi, esc, escAttr, createModal, showFeedback, loadStats, loadTraining, loadPayroll,
   reviewCycleDraft, reviewCyclePromptLabel, reviewCycleStartedMessage,
   reviewCycleStartFailedMessage } = app;
 
@@ -55,33 +55,6 @@ function statusLabel(status) {
   return raw;
 }
 
-function createModal(id, html) {
-  const existing = document.getElementById(id);
-  if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay open';
-  overlay.id = id;
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.innerHTML = html;
-  document.body.appendChild(overlay);
-  const close = function () {
-    document.removeEventListener('keydown', onKey);
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-  };
-  const onKey = function (event) {
-    if (event.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKey);
-  overlay.addEventListener('click', function (event) {
-    if (event.target === overlay) close();
-  });
-  Array.prototype.forEach.call(overlay.querySelectorAll('[data-hr-modal-close]'), function (button) {
-    button.addEventListener('click', close);
-  });
-  return { overlay: overlay, close: close };
-}
-
 async function loadRecruitment() {
   const list = document.getElementById('jobList');
   if (list) list.textContent = t('xrm-loading', 'Loading…');
@@ -129,6 +102,9 @@ function renderJobs(jobs) {
     const candidates = job.candidate_count === null
       ? t('status-unavailable', 'Unavailable')
       : t('hr-vacancy-candidates', '{count} candidates', { count: job.candidate_count });
+    const viewLabel = t('hr-vacancy-view-details', 'View vacancy: {title}', {
+      title: job.title || t('status-unavailable', 'Unavailable')
+    });
     return `
 <div class="job-card" data-job-id="${escAttr(job.id)}">
 <div class="job-info">
@@ -142,7 +118,7 @@ function renderJobs(jobs) {
 <div class="job-candidates">${esc(candidates)}</div>
 <div class="job-actions">
 <span class="badge badge-neutral">${esc(statusLabel(job.status))}</span>
-<button class="btn-outline btn-view" data-id="${escAttr(job.id)}">${esc(t('action-view', 'View'))}</button>
+<button type="button" class="btn-outline btn-view" data-id="${escAttr(job.id)}" aria-label="${escAttr(viewLabel)}">${esc(t('action-view', 'View'))}</button>
 </div>
 </div>
 `;
