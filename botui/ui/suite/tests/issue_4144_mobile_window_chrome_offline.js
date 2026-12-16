@@ -228,5 +228,17 @@ try {
     check(false, "runtime sheet geometry executes offline", error && error.stack ? error.stack : error);
 }
 
+/* #4184 — desktop caption controls are larger and have a comfortable target. */
+const winRoot = read("botui/ui/suite/css/desktop/windows-partials/01_root.css");
+const winDot = read("botui/ui/suite/css/desktop/windows-partials/02_window-dot.css");
+check(/--win-control-w:\s*44px/.test(winRoot), "caption controls are 44px wide");
+check(/--win-control-h:\s*36px/.test(winRoot), "desktop caption controls are at least 36px tall");
+check(/font-size:\s*17px/.test(winDot) && /font-size:\s*16px/.test(winDot),
+    "caption glyphs are visibly larger");
+check(/pointer:\s*coarse\)[\s\S]*?\.window-dot[\s\S]*?min-height:\s*44px/.test(winDot),
+    "coarse-pointer caption controls reach 44px");
+check(/\.window-dot:focus-visible[\s\S]*?outline:\s*2px solid/.test(winDot),
+    "caption controls keep a visible focus ring");
+
 console.log(passed + " passed, " + failed + " failed");
 if (failed) process.exitCode = 1;

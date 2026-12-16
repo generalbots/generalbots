@@ -14,12 +14,12 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     flex-wrap: nowrap;
-    row-gap: var(--id-space-2);
+    row-gap: var(--id-space-1);
     width: 100%;
     max-width: 760px;
     min-height: 0;
     margin: 0 auto;
-    padding: var(--id-space-2) var(--id-space-3) var(--id-space-3);
+    padding: var(--id-space-2) var(--id-space-3);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-panel);
     background: var(--id-surface-solid);
@@ -58,6 +58,7 @@
     flex: 1 1 auto;
     width: 100%;
     min-width: 0;
+    height: 44px;
     min-height: 44px;
     max-height: 180px;
     padding: var(--id-space-1) var(--id-space-2);
@@ -69,6 +70,8 @@
     font-size: var(--id-text-base);
     line-height: 1.55;
     resize: none;
+    field-sizing: content;
+    overflow-y: auto;
 }
 
 #chat-app #chatForm.chat-composer #messageInput::placeholder {
@@ -111,10 +114,24 @@
     align-items: center;
     gap: var(--id-space-2);
     min-width: 0;
+    flex-wrap: nowrap;
+}
+
+/* Exactly one Add control is laid out at every width: the desktop file
+   picker normally, the phone intake sheet at <=768px or in compact shell
+   mode. Both live in the DOM for handlers/tests, but the hidden one never
+   participates in the grid (which used to add an implicit second row). */
+#chat-app #chatForm.chat-composer .composer-actions > #fileBtn {
+    display: inline-flex;
+}
+
+#chat-app #chatForm.chat-composer .composer-actions > #gbIntakeBtn {
+    display: none;
 }
 
 #chat-app #chatForm.chat-composer .composer-actions-spacer {
     min-width: 0;
+    overflow: hidden;
 }
 
 #chat-app #chatForm.chat-composer .composer-primary {
@@ -392,6 +409,10 @@
 /* touch-targets.css hides the legacy toggles in compact shell mode. The
    composer now owns those controls: Add, Voice and every overflow row stay
    reachable at wide compact widths as well. */
+html[data-shell-mode="compact"] #chat-app #chatForm #composerActions #fileBtn {
+    display: none;
+}
+
 html[data-shell-mode="compact"] #chat-app #chatForm #composerActions #gbIntakeBtn,
 html[data-shell-mode="compact"] #chat-app #chatForm #composerActions #voiceBtn,
 html[data-shell-mode="compact"] #chat-app #chatForm #chatControlsPanel #composerMoreActions .composer-more-item {

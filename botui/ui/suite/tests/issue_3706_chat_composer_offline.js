@@ -149,9 +149,13 @@ test("primary targets are 44px and the row is a non-scrolling grid", function ()
   assert(/@media \(max-width: 768px\)/.test(css), "narrow layout has its own rule");
   assert(/\.composer-actions > #fileBtn/.test(css) && /display:\s*none/.test(css),
     "phone replaces the local-file Add with the intake Add");
+  assert(/\.composer-actions > #gbIntakeBtn[\s\S]*?display:\s*none/.test(css),
+    "the phone Add is hidden on desktop before the narrow rule");
   assert(/\.composer-actions > #voiceBtn/.test(css), "phone keeps Voice in the primary row");
   assert(/chatControlsPanel #composerMoreActions \.composer-more-item/.test(css),
     "compact shell keeps overflow rows reachable");
+  assert(/composerActions #fileBtn[\s\S]*?display:\s*none/.test(css),
+    "compact shell also hides the desktop Add so only one Add participates");
   assert(/\.has-agent::after/.test(css), "enabled Agent is shown as a quiet status dot");
 });
 

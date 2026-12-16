@@ -83,11 +83,9 @@
                     }, reveal);
             })();
 
-            /* Signal the Tauri splash to close. */
-            if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
-                try {
-                    history.replaceState(null, "", location.pathname + location.search + "#gb-boot-ready");
-                } catch (e) { /* history unavailable */ }
+            /* Signal the Tauri splash to close without polluting the URL. */
+            if (window.GBTAURI && typeof window.GBTAURI.signalBootReady === "function") {
+                window.GBTAURI.signalBootReady();
             }
         </script>
     </body>

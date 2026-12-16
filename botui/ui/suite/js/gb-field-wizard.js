@@ -50,8 +50,19 @@
     var tools = window.GBAiTools;
     var start = field && typeof field.selectionStart === "number" ? field.selectionStart : 0;
     var end = field && typeof field.selectionEnd === "number" ? field.selectionEnd : start;
-    if (tools && typeof tools.scope === "function") return tools.scope(fieldValue(field), start, end);
-    return { kind: end > start ? "selection" : "field", start: start, end: end, text: fieldValue(field), counts: { selection: end - start, field: fieldValue(field).length } };
+    var value = fieldValue(field);
+    var info = tools && typeof tools.scope === "function" ? tools.scope(value, start, end) : null;
+    if (!info || !info.counts) {
+      var kind = end > start ? "selection" : "field";
+      info = {
+        kind: kind,
+        start: kind === "selection" ? start : 0,
+        end: kind === "selection" ? end : value.length,
+        text: kind === "selection" ? value.slice(start, end) : value,
+        counts: { selection: Math.max(0, end - start), field: value.length },
+      };
+    }
+    return info;
   }
 
   function ai() { return window.GB && window.GB.ai; }
@@ -81,8 +92,25 @@
     anchor.innerHTML = ICON;
     anchor.addEventListener("click", function (event) {
       if (event && event.preventDefault) event.preventDefault();
+      if (event && event.stopPropagation) event.stopPropagation();
       state.anchor = anchor;
-      open(field);
+      if (state.menu && state.field === field) {
+        close(true);
+        return;
+      }
+      try {
+        open(field);
+      } catch (error) {
+        /* Never leave a click looking dead: mount the shell menu even if an
+           optional adapter (footer/scope/ranking) fails. */
+        var fallback = make("div", MENU);
+        setAttr(fallback, "role", "menu");
+        setAttr(fallback, "aria-label", t("field-wizard-menu-label", "Field actions"));
+        fallback.appendChild(make("div", "gb-field-wizard-empty", t("field-wizard-status-semantics", "Not available for this field")));
+        (document.body || document.documentElement).appendChild(fallback);
+        state.menu = fallback;
+        setAttr(anchor, "aria-expanded", "true");
+      }
     });
     anchor.addEventListener("keydown", function (event) {
       if (event && (event.key === "Enter" || event.key === " ")) {
@@ -209,7 +237,14 @@
     setAttr(menu, "role", "menu");
     setAttr(menu, "aria-label", t("field-wizard-menu-label", "Field actions"));
     setAttr(menu, "id", "gb-field-wizard-menu-" + (state.sequence += 1));
-    addScopeRow(menu, field, state.scope);
+    /* Mount before populating so a failure in one optional section cannot
+       leave the click with no visible menu at all. */
+    (document.body || document.documentElement).appendChild(menu);
+    state.menu = menu;
+    if (state.anchor) setAttr(state.anchor, "aria-expanded", "true");
+    try {
+      addScopeRow(menu, field, state.scope);
+    } catch (error) { /* scope row is optional */ }
     var filter = make("input", "gb-field-wizard-filter");
     setAttr(filter, "type", "search");
     setAttr(filter, "placeholder", t("field-wizard-filter", "Filter actions"));
@@ -261,13 +296,18 @@
       next = Math.max(0, Math.min(buttons.length - 1, next));
       if (buttons[next] && buttons[next].focus) buttons[next].focus();
     });
-    (document.body || document.documentElement).appendChild(menu);
-    state.menu = menu;
+    if (state.menu && menu.parentNode === null) {
+      (document.body || document.documentElement).appendChild(menu);
+    }
     if (field && typeof field.getBoundingClientRect === "function") {
       try {
         var rect = field.getBoundingClientRect();
-        menu.style.left = Math.max(4, rect.left + (window.pageXOffset || 0)) + "px";
-        menu.style.top = (rect.bottom + (window.pageYOffset || 0) + 2) + "px";
+        menu.style.position = "fixed";
+        var width = menu.offsetWidth || 320;
+        var available = (window.innerWidth || document.documentElement.clientWidth || 1024);
+        var left = Math.min(Math.max(4, rect.left), Math.max(4, available - width - 4));
+        menu.style.left = left + "px";
+        menu.style.top = (rect.bottom + 2) + "px";
       } catch (error) { /* harness fields have no layout */ }
     }
     if (state.anchor) setAttr(state.anchor, "aria-expanded", "true");
@@ -411,6 +451,18 @@
     });
     document.addEventListener("htmx:afterSwap", function () { mount(document); });
     document.addEventListener("gb:locale", function () { mount(document); });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && state.menu) {
+        if (event.preventDefault) event.preventDefault();
+        close(true);
+      }
+    });
+    document.addEventListener("click", function (event) {
+      if (!state.menu || !event.target) return;
+      if (state.menu.contains && state.menu.contains(event.target)) return;
+      if (state.anchor && (state.anchor === event.target || (state.anchor.contains && state.anchor.contains(event.target)))) return;
+      close(false);
+    });
     if (window.MutationObserver && document.body) {
       var scheduled = false;
       new window.MutationObserver(function () {

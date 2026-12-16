@@ -325,6 +325,16 @@ test("the wizard mounts one anchor and skips excluded fields", function () {
   assert(anchor && anchor.getAttribute("aria-haspopup") === "menu", "menu trigger");
   assert(anchor.getAttribute("aria-label") === "Open field actions", "localized fallback");
   assert(s.context.GB.fieldWizard.mount(root) === 0, "idempotent mount");
+  /* #4181 — clicking the star itself must open the menu, not only mount it. */
+  anchor.click();
+  var opened = doc.body.querySelectorAll(".gb-field-wizard-menu");
+  assert(opened.length === 1, "clicking the anchor opens one menu");
+  assert(anchor.getAttribute("aria-expanded") === "true", "anchor reports expanded after click");
+  assert(opened[0].getAttribute("role") === "menu", "clicked menu has role=menu");
+  assert(opened[0].querySelector(".gb-field-wizard-filter"), "clicked menu has the filter");
+  anchor.click();
+  assert(doc.body.querySelectorAll(".gb-field-wizard-menu").length === 0, "second click closes the menu");
+  assert(anchor.getAttribute("aria-expanded") === "false", "anchor collapses again");
 });
 
 test("the menu exposes scope, a filter and the shared action catalog", function () {
@@ -441,7 +451,7 @@ test("the chat composer keeps zero wizard affordances (source guard)", function 
   assert(catalog.indexOf("gb-composer-inner") >= 0, "catalog hard-excludes the composer");
   var css = readRepo("botui/ui/suite/css/gb-field-wizard.css");
   assert(css.indexOf("--id-paper") >= 0 && css.indexOf("--id-shadow-float") >= 0, "design tokens");
-  assert(css.indexOf("z-index: 300") >= 0, "popup layer 300");
+  assert(css.indexOf("z-index: var(--z-popover") >= 0, "popup layer sits above app windows (400)");
   var desktop = readRepo("botui/ui/suite/desktop.html");
   assert(desktop.indexOf("gb-ai-transform.js") >= 0 && desktop.indexOf("gb-field-wizard.js") >= 0, "shell loads the bus and wizard");
 });

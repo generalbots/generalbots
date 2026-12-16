@@ -64,7 +64,7 @@ textarea + .gb-field-wizard-anchor {
 
 .gb-field-wizard-menu {
   position: absolute;
-  z-index: 300;
+  z-index: var(--z-popover, 1100);
   display: grid;
   grid-template-columns: repeat(3, minmax(88px, 1fr));
   gap: 2px;
@@ -221,7 +221,7 @@ textarea + .gb-field-wizard-anchor {
 .gb-field-wizard-brush,
 .gb-field-wizard-paste {
   position: fixed;
-  z-index: 300;
+  z-index: var(--z-popover, 1100);
   display: flex;
   flex-wrap: wrap;
   gap: 2px;

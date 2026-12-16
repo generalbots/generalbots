@@ -7,7 +7,7 @@
     z-index: var(--id-z-header);
     display: flex;
     align-items: center;
-    height: 34px;
+    height: 40px;
     padding: 0 4px 0 12px;
     background: var(--id-surface-solid);
     border-bottom: 1px solid var(--id-line);
@@ -80,23 +80,37 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 28px;
+    width: 44px;
+    height: 36px;
+    min-width: 44px;
+    min-height: 36px;
     border: none;
-    border-radius: 4px;
+    border-radius: 6px;
     background: transparent;
     color: var(--id-text, #4b5563);
     cursor: pointer;
     padding: 0;
     transition: background 120ms ease;
 }
+.gb-titlebar-btn:active {
+    background: var(--id-line, rgba(229, 231, 235, 1));
+}
 .gb-titlebar-btn:focus-visible {
-    outline: none;
+    outline: 2px solid var(--id-accent-text, #b45309);
+    outline-offset: -2px;
     box-shadow: 0 0 0 2px var(--id-accent-text, #b45309);
 }
-.gb-titlebar-btn--close:hover {
+.gb-titlebar-btn--close:hover,
+.gb-titlebar-btn--close:active {
     background: #e81123;
     color: #ffffff;
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+    .gb-titlebar-btn {
+        min-height: 44px;
+        height: 44px;
+    }
 }
 
 /* Hidden when not in Tauri */

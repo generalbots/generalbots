@@ -4,9 +4,8 @@
     var A = window.GBAssistant;
 
     function signalBootReady() {
-        if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
-            try { window.history.replaceState(null, "", "#gb-boot-ready"); }
-            catch (e) {   }
+        if (window.GBTAURI && typeof window.GBTAURI.signalBootReady === "function") {
+            window.GBTAURI.signalBootReady();
         }
     }
     window.addEventListener("load", function () {
@@ -121,9 +120,8 @@
         var input = document.getElementById("gbInputDock");
         if (input) { input.focus(); }
 
-        if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
-            try { window.history.replaceState(null, "", "#gb-boot-ready"); }
-            catch (e) {   }
+        if (window.GBTAURI && typeof window.GBTAURI.signalBootReady === "function") {
+            window.GBTAURI.signalBootReady();
         }
     });
 

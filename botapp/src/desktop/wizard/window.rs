@@ -261,8 +261,8 @@ fn reveal_suite_with_token(app: &tauri::AppHandle, token: Option<&str>) {
         let _ = window.show();
         let _ = window.set_focus();
         // #1830 — the suite is still booting (product config, catalog, default
-        // app). Keep the splash on top of it and let the `gb-boot-ready`
-        // fragment decide when the splash closes.
+        // app). Keep the splash on top of it and let the title boot-ready
+        // marker decide when the splash closes.
         crate::desktop::splash::raise(&splash_app);
         crate::desktop::splash::watch_boot_ready(&splash_app.clone());
     });
