@@ -55,6 +55,9 @@ pub fn test_run() -> ToolHandler {
                 .get("timeout_secs")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(300);
+            if command.trim().is_empty() && !argv.is_empty() {
+                return err("Test arguments require an explicit test command".to_string());
+            }
             let cwd = match ensure_workspace(&project) {
                 Ok(p) => p,
                 Err(e) => return err(e),

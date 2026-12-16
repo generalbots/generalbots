@@ -31,14 +31,14 @@ impl ToolRegistry {
             let schema = ToolSchema::new(name, desc)
                 .with_parameters(serde_json::json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "properties": {
                         "app_name": {"type": "string", "description": "Name of the project/app"},
                         "org": {"type": "string", "description": "ALM organization name"},
                         "project_type": {"type": "string", "enum": ["bot", "app-htmx", "app-react", "app-vue", "site"], "description": "Project type: bot, app-*, or site"},
-                        "environment": {"type": "string", "enum": ["development", "staging", "production"], "description": "Deployment environment"},
+                        "environment": {"type": "string", "enum": ["development", "staging", "production"], "default": "development", "description": "Deployment environment"},
                         "framework": {"type": "string", "description": "Framework for apps (htmx, react, vue)"},
-                        "custom_domain": {"type": "string", "description": "Optional custom domain"},
-                        "files": {"type": "object", "description": "Files to deploy {path: content}"}
+                        "custom_domain": {"type": "string", "description": "Optional custom domain"}
                     },
                     "required": ["app_name", "org", "project_type"]
                 }))
@@ -208,6 +208,14 @@ pub(crate) fn deploy_app_handler(
     move |args: serde_json::Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
+            if args.get("files").is_some() {
+                return VibeToolResult {
+                    success: false,
+                    data: serde_json::Value::Null,
+                    error: Some("deploy_app does not accept inline files. Use the project publish workflow to deploy workspace files.".to_string()),
+                    latency_ms: 0,
+                };
+            }
             let app_name = args
                 .get("app_name")
                 .and_then(|v| v.as_str())
