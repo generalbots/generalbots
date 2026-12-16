@@ -382,3 +382,11 @@ cloud-store-no-auto-provision = A compra e o provisionamento automáticos não e
 # Dashboard: organization stat tooltip
 # -----------------------------------------------------------------------------
 cloud-manage-organizations = Gerenciar organizações
+cloud-loading-bots = Carregando bots…
+cloud-retry-load = Tentar novamente
+cloud-fragment-failed = Não foi possível carregar esta seção. Tente novamente.
+cloud-conflict-retry = Isto mudou em outra aba ou janela. Atualize e tente novamente.
+cloud-rate-limited-retry = Muitas solicitações. Aguarde um momento e tente novamente.
+cloud-validation-error = Verifique os campos destacados e tente novamente.
+cloud-refresh-status = A solicitação não foi concluída. Atualize a página para verificar o estado atual.
+cloud-session-expired = Sua sessão expirou. Entre novamente para continuar.

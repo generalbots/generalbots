@@ -40,6 +40,7 @@
     { id: "notifications", group: "personal", depth: "advanced", editions: ALL, scope: "personal" },
 
     { id: "storage", group: "workspace", depth: "advanced", editions: ALL, scope: "personal" },
+    { id: "sample", group: "workspace", depth: "essential", editions: ALL, scope: "personal" },
     { id: "network", group: "workspace", depth: "advanced", editions: ["os"], scope: "personal", control: "shell" },
     { id: "shared-links", group: "workspace", depth: "essential", editions: ["os"], scope: "personal", control: "shell", requires: "p2p" },
     { id: "integrations", group: "workspace", depth: "essential", editions: ALL, scope: "personal" },

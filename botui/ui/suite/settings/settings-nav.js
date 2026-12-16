@@ -149,6 +149,10 @@
         typeof window.GBWebaBuilder.refresh === "function") {
       try { window.GBWebaBuilder.refresh(); } catch (e) {   }
     }
+    if (section === "sample" && window.GBSettingsSample &&
+        typeof window.GBSettingsSample.activate === "function") {
+      try { window.GBSettingsSample.activate(); } catch (e) {   }
+    }
     if (section === "updates" && window.GBUpdate &&
         typeof window.GBUpdate.renderSettings === "function") {
       try { window.GBUpdate.renderSettings(); } catch (e) {   }
@@ -234,6 +238,11 @@
   function initFromHash() {
     if (!/\/settings(\/|$)/.test(window.location.pathname)) return;
     var section = (window.location.hash || "").slice(1);
+    if (!section) {
+      try {
+        section = new URLSearchParams(window.location.search || "").get("section") || "";
+      } catch (e) { section = ""; }
+    }
     if (!section) return;
     if (!document.getElementById(section + "-section")) return;
     activate(section, null);

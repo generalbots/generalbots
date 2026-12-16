@@ -430,3 +430,6 @@ palette-draft-keep = Weiter schreiben
 palette-draft-insert = An Cursorposition einfügen
 palette-draft-replace = Entwurf ersetzen
 palette-draft-stale = Der Chat-Entwurf wurde geändert, daher wurde der Prompt nicht eingefügt.
+
+window-menu = Fenster-Menü
+window-restore = Wiederherstellen

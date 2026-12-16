@@ -430,3 +430,6 @@ palette-draft-keep = 書き続ける
 palette-draft-insert = カーソル位置に挿入
 palette-draft-replace = 下書きを置き換え
 palette-draft-stale = チャットの下書きが変更されたため、プロンプトは挿入されませんでした。
+
+window-menu = ウィンドウメニュー
+window-restore = 元に戻す

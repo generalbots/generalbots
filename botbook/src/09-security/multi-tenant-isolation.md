@@ -377,11 +377,19 @@ server plan on boot and sends the suite token on every call.
 The branch-level rule above says who owns a row. The per-app inventory says
 which boundary each suite resource actually uses: `user`, `bot`, `branch`,
 `organization`, `shared catalog` or browser `local`. It lives in
-`security/assurance/suite-data-scope.md` and is checked by
-`scripts/suite_data_scope_check.py`; the guard validates registry coverage,
-duplicate rows, labels, cited files and that a classified row cites a source
-naming its boundary. Rows still marked `unclassified` are reported by name and
-are the remaining audit queue.
+`security/assurance/suite-data-scope.md` and checked by the Rust
+`suite-tools suite_data_scope_check` guard
+(`scripts/botcheck/src/bin/suite_tools/suite_data_scope.rs`), with the reviewed
+baseline, app-contract QA fields and fixture states in
+`security/assurance/suite-data-scope.toml` and
+`issues/app-contracts/apps.toml`. The guard validates registry, contract and
+inventory coverage, duplicate resource IDs, labels, cited files, baseline
+classification loss and deletion, and that a classified row cites a source
+naming its boundary. Rows still marked `unclassified` are reported by name
+with an owner and tracking issue and are the remaining audit queue. Its
+`--json` report lists app ID, resource ID, operation category, scope,
+decision status, owning team, evidence type and opaque source reference; it
+claims no runtime pass for authored fixtures.
 
 Office documents, Slides and Paper are `user`-owned under
 `users/{verified owner}/…`; Docs sharing is a grant inside the organization ACL,

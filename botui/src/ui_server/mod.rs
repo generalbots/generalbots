@@ -77,8 +77,9 @@ pub use self::suite_ops::*;
 pub use self::ws::*;
 
 use axum::{
-    extract::DefaultBodyLimit,
-    response::Redirect,
+    extract::{DefaultBodyLimit, OriginalUri, Request, State},
+    http::{header, HeaderValue, Method, StatusCode},
+    response::{IntoResponse, Redirect, Response},
     routing::{any, get},
     Router,
 };
@@ -156,6 +157,61 @@ fn create_apps_router() -> Router<AppState> {
 
 fn create_ui_router() -> Router<AppState> {
     Router::new().route("/*path", any(proxy_api))
+}
+
+/// Narrow proxy for the Cloud/Login HTMX fragments (#4241). Only GET/HEAD to
+/// an allowlisted fragment path reaches the owning botserver router; static
+/// sidebar assets keep working, unknown paths are 404 and writes are 405.
+/// Personalized fragments always carry `Cache-Control: no-store`.
+async fn segment_fragment_proxy(
+    state: AppState,
+    uri: OriginalUri,
+    req: Request<axum::body::Body>,
+    sidebar: bool,
+) -> Response {
+    if !matches!(*req.method(), Method::GET | Method::HEAD) {
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    let path = uri.path().to_string();
+    if path == "/cloud/partials/sidebar.html" {
+        let sidebar_path = "partials/sidebar.html".to_string();
+        return if sidebar {
+            login::serve_login_cloud(axum::extract::Path(sidebar_path)).await
+        } else {
+            cloud::serve_cloud(axum::extract::Path(sidebar_path), OriginalUri(uri)).await
+        };
+    }
+    let Some(policy) = cloud::cloud_fragment_policy(&path) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mut response = proxy_api(State(state), OriginalUri(uri), req).await;
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    // The policy is enforced here; the backend still resolves auth/CSRF itself.
+    if matches!(policy, cloud::CloudFragmentPolicy::Protected) {
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("Cookie"));
+    }
+    response
+}
+
+async fn cloud_fragment_proxy(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    req: Request<axum::body::Body>,
+) -> Response {
+    segment_fragment_proxy(state, OriginalUri(uri), req, false).await
+}
+
+async fn login_fragment_proxy(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    req: Request<axum::body::Body>,
+) -> Response {
+    segment_fragment_proxy(state, OriginalUri(uri), req, true).await
 }
 
 async fn legacy_crm_redirect() -> Redirect {
@@ -389,6 +445,8 @@ pub fn configure_cloud_router() -> Router {
             .route("/cloud/login/", get(redirect_to_login))
             .route("/cloud/signup", get(redirect_to_signup))
             .route("/cloud/signup/", get(redirect_to_signup))
+            // #4241 — narrow fragment routes win over the asset fallback.
+            .route("/cloud/partials/*path", any(cloud_fragment_proxy))
             .route("/cloud/*path", get(serve_cloud))
             // #2942: shared suite CSS and the site-root PWA manifest are
             // requested from the cloud origin too. Literal routes keep the
@@ -423,9 +481,15 @@ pub fn configure_login_router() -> Router {
         Router::new()
             .route("/health", get(health))
             .route("/", get(serve_login_index))
+            .route("/login", get(serve_login_index))
+            .route("/login/", get(serve_login_index))
             .route("/signup", get(serve_login_signup))
+            .route("/signup/", get(serve_login_signup))
             .route("/js/*path", get(serve_login_js))
             .route("/images/*path", get(serve_login_images))
+            // #4241 — allowlisted public/signup/protected fragments are proxied
+            // before the cloud static asset fallback.
+            .route("/cloud/partials/*path", any(login_fragment_proxy))
             .route("/cloud/*path", get(serve_login_cloud))
             .route("/suite/:dir/*path", get(serve_login_suite))
             .nest("/api", create_api_router())

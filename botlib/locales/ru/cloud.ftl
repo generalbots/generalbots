@@ -382,3 +382,11 @@ cloud-store-no-auto-provision = Автоматическое приобрете�
 # Dashboard: organization stat tooltip
 # -----------------------------------------------------------------------------
 cloud-manage-organizations = Управление организациями
+cloud-loading-bots = Загрузка ботов…
+cloud-retry-load = Повторить
+cloud-fragment-failed = Не удалось загрузить этот раздел. Попробуйте снова.
+cloud-conflict-retry = Это было изменено в другой вкладке или окне. Обновите страницу и попробуйте снова.
+cloud-rate-limited-retry = Слишком много запросов. Подождите немного и попробуйте снова.
+cloud-validation-error = Проверьте выделенные поля и попробуйте снова.
+cloud-refresh-status = Запрос не завершён. Обновите страницу, чтобы проверить текущее состояние.
+cloud-session-expired = Сессия истекла. Войдите снова, чтобы продолжить.

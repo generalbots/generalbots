@@ -237,7 +237,7 @@
       : "";
     const safeTitle = escapeText(title);
     return `<div class="window-header-glass">
-      <div class="window-header-lead">${appIcon(id)}</div>
+      <div class="window-header-lead window-system-menu-trigger" data-system-menu-window="${id}" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false" title="Window menu" data-i18n-title="window-menu" aria-label="Window menu" data-i18n-aria-label="window-menu" onclick="event.stopPropagation(); window.WindowManager.toggleSystemMenu('${id}', this, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.WindowManager.toggleSystemMenu('${id}', this, event);}else if(event.key==='Escape'){event.preventDefault();window.WindowManager.closeSystemMenu(true);}" ondblclick="event.preventDefault(); event.stopPropagation(); window.WindowManager.handleSystemMenuDoubleClick('${id}', this);">${appIcon(id)}</div>
       <div class="window-title" title="${safeTitle}">${safeTitle}</div>
       <div class="window-dot-controls">
         ${this._chatButton(id)}

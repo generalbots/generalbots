@@ -431,3 +431,6 @@ palette-draft-keep = Continua a scrivere
 palette-draft-insert = Inserisci nel cursore
 palette-draft-replace = Sostituisci bozza
 palette-draft-stale = La bozza della chat è cambiata, quindi il prompt non è stato inserito.
+
+window-menu = Menu finestra
+window-restore = Ripristina

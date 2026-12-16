@@ -430,3 +430,6 @@ palette-draft-keep = Seguir escribiendo
 palette-draft-insert = Insertar en el cursor
 palette-draft-replace = Reemplazar borrador
 palette-draft-stale = El borrador de Chat cambió, así que el mensaje no se insertó.
+
+window-menu = Menú de ventana
+window-restore = Restaurar

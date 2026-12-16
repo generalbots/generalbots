@@ -380,3 +380,11 @@ cloud-store-purchase = Purchase:
 # Dashboard: organization stat tooltip
 # -----------------------------------------------------------------------------
 cloud-manage-organizations = 組織の管理
+cloud-loading-bots = ボットを読み込み中…
+cloud-retry-load = 再試行
+cloud-fragment-failed = このセクションを読み込めませんでした。もう一度お試しください。
+cloud-conflict-retry = 別のタブまたはウィンドウで変更されました。更新してもう一度お試しください。
+cloud-rate-limited-retry = リクエストが多すぎます。少し待ってから再試行してください。
+cloud-validation-error = 強調表示された項目を確認して再試行してください。
+cloud-refresh-status = リクエストが完了しませんでした。ページを更新して現在の状態を確認してください。
+cloud-session-expired = セッションの有効期限が切れました。続けるには再度サインインしてください。

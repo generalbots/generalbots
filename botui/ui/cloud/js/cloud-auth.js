@@ -41,7 +41,16 @@ async function handleLogin(e) {
     localStorage.setItem('management_token', data.token);
     localStorage.setItem('management_email', data.email || email);
     localStorage.setItem('management_name',  data.name  || '');
-    window.location.href = gbHandoff(CLOUD_CONFIG.baseUrl + '/dashboard', data.token, data.email || email, data.name || '');
+    var loginDest = CLOUD_CONFIG.baseUrl + '/dashboard';
+    try {
+      var lp = new URLSearchParams();
+      ['provider', 'offer', 'plan', 'template'].forEach(function (key) {
+        var value = new URLSearchParams(window.location.search).get(key) || '';
+        if (value && /^[A-Za-z0-9._:-]{1,80}$/.test(value)) lp.set(key, value);
+      });
+      if (lp.toString()) loginDest += '?' + lp.toString();
+    } catch (_) {   }
+    window.location.href = gbHandoff(loginDest, data.token, data.email || email, data.name || '');
   } catch (err) {
     errEl.textContent = gbT('cloud-settings-network-error', 'Network error:') + ' ' + err.message;
     errEl.style.display = 'block';
@@ -88,7 +97,16 @@ async function handleSignup(e) {
     localStorage.setItem('management_bot_id', data.bot_id || '');
     localStorage.setItem('management_bot_name', botName);
     localStorage.setItem('management_plan', data.plan || 'free');
-    const dest = plan === 'private-cloud' ? '/store' : '/dashboard';
+    var offerQuery = '';
+    try {
+      var publicParams = new URLSearchParams();
+      ['provider', 'offer', 'plan', 'template'].forEach(function (key) {
+        var value = new URLSearchParams(window.location.search).get(key) || '';
+        if (value && /^[A-Za-z0-9._:-]{1,80}$/.test(value)) publicParams.set(key, value);
+      });
+      if (publicParams.toString()) offerQuery = '?' + publicParams.toString();
+    } catch (_) {   }
+    const dest = (plan === 'private-cloud' ? '/store' : '/dashboard') + offerQuery;
     window.location.href = gbHandoff(CLOUD_CONFIG.baseUrl + dest, token, emailOut, data.account?.name || name);
   } catch (err) {
     errEl.textContent = gbT('cloud-settings-network-error', 'Network error:') + ' ' + err.message;

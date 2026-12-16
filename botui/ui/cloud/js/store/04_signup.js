@@ -17,6 +17,8 @@ function switchEmbeddedAuth(mode) {
   if (!iframe) return;
   var title = document.getElementById('signup-modal-title');
   if (title) title.textContent = mode === 'signup' ? 'Create Free Account' : 'Sign In';
+  var extra = window.GBCloudHx ? window.GBCloudHx.publicAuthSearch(window.location.search) : '';
+  if (extra) path += '&' + extra.slice(1);
   iframe.src = loginBase + path + '&redirect=' + encodeURIComponent(window.location.origin + '/dashboard');
   document.getElementById('signup-modal').classList.add('open');
 }

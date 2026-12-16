@@ -1,0 +1,342 @@
+# Suite QA ownership decisions and fixture result tracking (#4163).
+#
+# This file is the reviewed baseline for `security/assurance/suite-data-scope.md`.
+# The registry remains the app denominator: app IDs, owning teams and app
+# contract entries are read from the Rust registry and `apps.toml`, never
+# listed as a separate app registry here.
+#
+# Decision states:
+#   decided - the resource group has a source-backed scope in the inventory
+#   pending - acknowledged unclassified resource group with an owner and issue
+#
+# Fixture dimensions stay separate so source review never becomes a runtime
+# pass claim:
+#   authored / source_checked - fixture code exists and its source was reviewed
+#   executed_pass / executed_fail / skipped - only with a recorded revision and
+#     matching fixture result; none are recorded in this baseline
+#   browser_pending - browser evidence has not been produced
+
+version = 1
+issue = 4163
+
+[meta]
+inventory = "security/assurance/suite-data-scope.md"
+registry = "botserver/src/apps/registry"
+contracts = "issues/app-contracts/apps.toml"
+decision_states = ["decided", "pending"]
+fixture_states = ["pending", "authored", "executed_pass", "executed_fail", "skipped"]
+execution_states = ["not_run", "awaiting_execution", "passed", "failed", "skipped"]
+browser_states = ["pending", "passed", "failed", "skipped"]
+pending_tracking_issue = 4163
+decided_tracking_issue = 3664
+required_fixture_outcomes = [
+  "owner",
+  "approved_collaborator",
+  "different_branch",
+  "different_organization",
+  "revoked_grant",
+  "list",
+  "detail",
+  "pagination",
+  "export",
+  "denied_edit_unchanged",
+  "delayed_task",
+  "branch_change",
+]
+
+[baseline]
+decided = [
+  "attendant/roster-list",
+  "automations/classic-trigger-execution",
+  "automations/schedule-management-history",
+  "banking/accounts-statements",
+  "billing/statistics-quotes",
+  "calculator/state-preferences",
+  "calendar/calendars-events",
+  "campaigns/campaign-list-create",
+  "clock/state-preferences",
+  "docs/documents-sharing-autosave-translation",
+  "drive/personal-file-reads",
+  "drive/bot-storage-location",
+  "events/dead-letters-publish-replay",
+  "fraud/alerts-rules",
+  "goals/org-units",
+  "goals/business-plan-versions",
+  "goals/objectives-export",
+  "handoff/queues-transfers-transcripts",
+  "hr/employees-directory",
+  "integrations/transfers-mcp-tokens",
+  "kyc/verifications-signatures-certificates",
+  "lists/crud-segment-previews",
+  "mail/account-list",
+  "meet/conversations-trunks-moderation",
+  "memory/owned-items-import-export",
+  "memory/branch-shared-visibility",
+  "minutes/lists-rendered-views",
+  "minutes/forms-updates-templates",
+  "minutes/template-gallery",
+  "notepad/content-recovery-export",
+  "notes/sticky-notes",
+  "paper/documents-search-export",
+  "people/records-directory-export",
+  "photos/drive-photos-shares",
+  "plan/plans-tasks-content",
+  "pos/orders-products",
+  "products/product-core-changes",
+  "products/public-storefront-catalog",
+  "research/collections-saved-answers",
+  "research/recent-searches-trending",
+  "retail/branches-stock-promotions",
+  "slides/presentations-media-generated",
+  "store/built-in-metadata",
+  "store/installed-browser-list",
+  "tasks/tasks-autotasks-goal-links",
+  "tax/fiscal-documents-calculations",
+  "tax/active-branch-rates",
+  "tax/shared-billing-rates",
+  "tickets/api-cards-detail-counts",
+  "timeclock/entries-hr-lookup",
+  "timer/state-routines-preferences",
+  "translation/picker-metadata",
+  "translation/drafts-glossaries-results",
+  "vault/credential-metadata-import",
+  "vault/reveal-rotation",
+  "vision/analysis-history-images",
+  "vision/queued-layout-runs",
+  "vision/immediate-layout-parsing",
+  "weather/public-forecast",
+  "weather/profile-location",
+  "weather/browser-cache-preferences",
+  "workspace/list-create-selection",
+  "xrm/contacts-attachments",
+  "xrm/deal-counts-fragments",
+  "xrm/recipient-suggestions",
+]
+pending = [
+  "about/product-metadata",
+  "analytics/reports-document-analytics",
+  "approvals/requests-references-sla",
+  "attendant/queue-actions-streams",
+  "banking/reconciliation-refresh-reports",
+  "billing/detail-fragments-mutations",
+  "browser/sessions-vm-memory",
+  "calendar/import-availability-notifications",
+  "campaigns/recipients-delivery-history",
+  "canvas/canvases-collaborators-files",
+  "chat/conversations-settings-attachments",
+  "database/connections-schema-rows",
+  "designer/artifacts-file-reads-saves",
+  "desktop/connections-sessions",
+  "drive/lists-versions-connectors",
+  "editor/buffers-projects-writes",
+  "goals/key-results-reports-suggestions",
+  "jukebox/audio-jobs",
+  "learn/courses-progress-certifications",
+  "lists/members-search-refresh",
+  "mail/messages-accounts-drafts-attachments",
+  "memory/delegated-chat-attachments",
+  "migration/jobs-source-data",
+  "minutes/parent-references-export",
+  "monitoring/metrics-resources-alerts-exports",
+  "o365/connectors-calendar-drives-sync",
+  "paper/bot-bucket-ai-actions",
+  "people/hr-xrm-lookups-fragments",
+  "player/playlists-playback-media",
+  "plugins/fragments-management",
+  "preview/file-preview-save",
+  "products/services-inventory-prices",
+  "project/projects-tasks-imports",
+  "recycle/drive-trash-restore",
+  "research/search-export-paper",
+  "settings/account-model-system-protection",
+  "sheet/workbooks-worksheets-drive-imports",
+  "social/posts-feeds-communities",
+  "store/install-popularity-tiles",
+  "tax/referenced-services-chat",
+  "terminal/sessions-projects",
+  "tickets/side-effects-attachments-slas",
+  "translation/linked-source-destinations",
+  "vault/share-recipient-binding",
+  "vibe/projects-runs-sessions",
+  "video/jobs-exports-cameras",
+  "vision/ocr-provider-rechecks",
+  "workspace/detail-members-pages",
+  "xrm/accounts-exports-changes",
+]
+
+[mappings]
+# Reviewed split, merge or rename mapping. Keys are retired baseline IDs and
+# values are the current resource IDs that replace them, for example:
+#   "old-app/old-id" = ["old-app/new-id-a", "old-app/new-id-b"]
+# The old ID must disappear from the inventory, every target must exist, and
+# the mapping keeps the old ID's evidence history attributable after the split.
+
+[owner_overrides]
+# Optional service-owner overrides. Without an override the owning team comes
+# from `botserver/src/apps/registry/ownership.rs`, so the team table is not
+# duplicated here.
+
+[fixture]
+pending = [
+  "about",
+  "analytics",
+  "approvals",
+  "attendant",
+  "automations",
+  "banking",
+  "billing",
+  "browser",
+  "calculator",
+  "calendar",
+  "campaigns",
+  "canvas",
+  "chat",
+  "clock",
+  "database",
+  "designer",
+  "desktop",
+  "docs",
+  "drive",
+  "editor",
+  "fraud",
+  "handoff",
+  "hr",
+  "integrations",
+  "jukebox",
+  "kyc",
+  "learn",
+  "lists",
+  "mail",
+  "meet",
+  "memory",
+  "migration",
+  "minutes",
+  "monitoring",
+  "notepad",
+  "notes",
+  "o365",
+  "paper",
+  "people",
+  "photos",
+  "plan",
+  "player",
+  "plugins",
+  "pos",
+  "preview",
+  "products",
+  "project",
+  "recycle",
+  "research",
+  "retail",
+  "settings",
+  "sheet",
+  "slides",
+  "social",
+  "store",
+  "tasks",
+  "tax",
+  "terminal",
+  "tickets",
+  "timeclock",
+  "timer",
+  "translation",
+  "vault",
+  "vibe",
+  "video",
+  "vision",
+  "weather",
+  "workspace",
+  "xrm",
+]
+authored = ["events", "goals"]
+source_checked = ["events", "goals"]
+executed_pass = []
+executed_fail = []
+skipped = []
+browser_pending = [
+  "about",
+  "analytics",
+  "approvals",
+  "attendant",
+  "automations",
+  "banking",
+  "billing",
+  "browser",
+  "calculator",
+  "calendar",
+  "campaigns",
+  "canvas",
+  "chat",
+  "clock",
+  "database",
+  "designer",
+  "desktop",
+  "docs",
+  "drive",
+  "editor",
+  "events",
+  "fraud",
+  "goals",
+  "handoff",
+  "hr",
+  "integrations",
+  "jukebox",
+  "kyc",
+  "learn",
+  "lists",
+  "mail",
+  "meet",
+  "memory",
+  "migration",
+  "minutes",
+  "monitoring",
+  "notepad",
+  "notes",
+  "o365",
+  "paper",
+  "people",
+  "photos",
+  "plan",
+  "player",
+  "plugins",
+  "pos",
+  "preview",
+  "products",
+  "project",
+  "recycle",
+  "research",
+  "retail",
+  "settings",
+  "sheet",
+  "slides",
+  "social",
+  "store",
+  "tasks",
+  "tax",
+  "terminal",
+  "tickets",
+  "timeclock",
+  "timer",
+  "translation",
+  "vault",
+  "vibe",
+  "video",
+  "vision",
+  "weather",
+  "workspace",
+  "xrm",
+]
+
+[fixture.evidence.events]
+tracking_issue = 4162
+evidence_type = "test_source"
+evidence_ref = "botserver/crates/botevents/src/office/runtime_tenant_tests.rs"
+assertions = "Two branches of one organization and one branch of another each see their own stream IDs, cursor pages and dead-letter counts. The same actor publishes in both branches of the first organization. Delayed replay stays in the issuing branch and leaves the other queues intact."
+browser_evidence = "pending"
+
+[fixture.evidence.goals]
+tracking_issue = 4162
+evidence_type = "test_source"
+evidence_ref = "botserver/crates/botanalytics/src/goals/export_roundtrip_tests.rs"
+assertions = "The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A workspace-shared objective stays in its issuing branch and a foreign organization is excluded."
+browser_evidence = "pending"

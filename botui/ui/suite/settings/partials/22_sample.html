@@ -1,0 +1,148 @@
+<!-- Settings → Sample (#4244). Ten localized industry templates, six
+     independent app groups, preview before Apply and a personal per-workspace
+     selection. All writes go through /api/settings/sample with expected_revision. -->
+<section id="sample-section" class="settings-section" data-section="sample" aria-labelledby="sample-heading">
+    <div class="section-header">
+        <h1 id="sample-heading" data-i18n="sample-title">Sample templates</h1>
+        <p class="subtitle" data-i18n="sample-subtitle">Explore a believable business scenario across apps, then return to your real workspace in one click.</p>
+        <button type="button" class="btn-secondary btn-sm" id="sample-choose-template-command"
+            data-gb-command="settings.sample.open" data-i18n="sample-choose-template-command"
+            onclick="window.GBSettingsSample && window.GBSettingsSample.open()">Choose from template</button>
+    </div>
+
+    <div class="setting-card sample-intro" id="sample-intro-card">
+        <div class="sample-meta">
+            <span class="sample-chip" id="sample-current-locale" data-i18n="sample-current-language">Current language: English</span>
+            <span class="sample-chip sample-personal" data-i18n="sample-personal-workspace">Personal to this workspace</span>
+            <span class="sample-badge" data-i18n="sample-badge">Sample</span>
+        </div>
+        <div class="form-group sample-search-wrap">
+            <label class="form-label" for="sample-search-input" data-i18n="sample-search-label">Search templates</label>
+            <input id="sample-search-input" class="form-input" type="search" autocomplete="off"
+                placeholder="Search industries, folders or tasks" data-i18n-placeholder="sample-search-placeholder"
+                aria-controls="sample-templates" />
+        </div>
+        <div id="sample-error" class="sample-alert note" role="alert" aria-live="assertive" aria-atomic="true" hidden></div>
+        <button type="button" class="btn-secondary btn-sm" id="sample-global-retry" data-i18n="sample-retry" hidden>Retry</button>
+        <div id="sample-status" class="sample-status note" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>
+
+    <div class="setting-card" id="sample-templates-card">
+        <div class="card-header">
+            <h2 data-i18n="sample-template-section">Choose an industry</h2>
+            <span class="subtitle" data-i18n="sample-template-hint">Selecting, searching and previewing writes nothing. Default is off.</span>
+        </div>
+        <div id="sample-templates" class="sample-templates" role="radiogroup"
+            aria-label="Sample industry templates" data-i18n-aria-label="sample-template-section"></div>
+        <p id="sample-filter-empty" class="note" data-i18n="sample-filter-none" hidden>No templates match your search.</p>
+    </div>
+
+    <div class="setting-card" id="sample-preview-card" hidden aria-live="polite">
+        <div class="card-header">
+            <h2 data-i18n="sample-preview-title">Preview</h2>
+            <span class="sample-badge" data-i18n="sample-badge">Sample</span>
+            <span class="subtitle" id="sample-preview-name"></span>
+        </div>
+        <p class="subtitle" id="sample-preview-task"></p>
+        <div id="sample-preview-items" class="sample-preview-items"></div>
+        <div id="sample-preview-counts" class="sample-preview-counts note"></div>
+        <div class="sample-actions">
+            <button type="button" class="btn-primary btn-sm" id="sample-apply-btn" data-i18n="sample-apply">Apply</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-cancel-btn" data-i18n="sample-cancel">Cancel</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-retry-btn" data-i18n="sample-retry" hidden>Retry</button>
+        </div>
+    </div>
+
+    <div class="setting-card" id="sample-groups-card">
+        <div class="card-header">
+            <h2 data-i18n="sample-groups-section">App groups</h2>
+            <span class="subtitle" data-i18n="sample-groups-hint">Choose which parts of the scenario are visible. Groups are independent.</span>
+        </div>
+        <div class="setting-row sample-all-row">
+            <div class="setting-info">
+                <label class="setting-title" for="sample-all-toggle" data-i18n="sample-all-data">All sample data</label>
+                <span class="setting-desc" data-i18n="sample-all-data-desc">Turn every available group on or off. The last template stays selected when everything is off.</span>
+            </div>
+            <input type="checkbox" id="sample-all-toggle" class="sample-switch" role="switch" aria-checked="false" />
+        </div>
+        <div id="sample-groups" class="sample-groups">
+            <label class="sample-group-row" data-sample-group-row="collaboration">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="collaboration" id="sample-group-collaboration" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-collaboration-name">Collaboration</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-collaboration-desc">Drive and Calendar samples.</span>
+                    <span class="sample-group-reason" data-sample-reason="collaboration" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="billing">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="billing" id="sample-group-billing" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-billing-name">Billing</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-billing-desc">One draft invoice sample.</span>
+                    <span class="sample-group-reason" data-sample-reason="billing" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="xrm">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="xrm" id="sample-group-xrm" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-xrm-name">XRM &amp; People</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-xrm-desc">Fictional contacts and one organization.</span>
+                    <span class="sample-group-reason" data-sample-reason="xrm" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="store">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="store" id="sample-group-store" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-store-name">Store</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-store-desc">Read-only products, simulated sale and return.</span>
+                    <span class="sample-group-reason" data-sample-reason="store" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="utilities">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="utilities" id="sample-group-utilities" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-utilities-name">Timer &amp; Notepad</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-utilities-desc">A suggested routine and a short checklist.</span>
+                    <span class="sample-group-reason" data-sample-reason="utilities" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="support">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="support" id="sample-group-support" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-support-name">Support</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-support-desc">Two requests with different statuses.</span>
+                    <span class="sample-group-reason" data-sample-reason="support" hidden></span>
+                </span>
+            </label>
+        </div>
+        <div class="sample-actions">
+            <button type="button" class="btn-secondary btn-sm" id="sample-select-all" data-i18n="sample-select-all">Select all</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-clear-all" data-i18n="sample-clear-all">Clear all</button>
+        </div>
+        <div class="sample-affected">
+            <span class="setting-title" data-i18n="sample-affected-apps">Apps that will change</span>
+            <span id="sample-affected-apps" class="note"></span>
+        </div>
+    </div>
+
+    <div class="setting-card" id="sample-active-card" hidden>
+        <div class="card-header">
+            <h2 data-i18n="sample-active-title">Active samples</h2>
+            <span class="sample-badge" data-i18n="sample-badge">Sample</span>
+            <span class="sample-chip" id="sample-active-locale"></span>
+            <button type="button" class="btn-secondary btn-sm" id="sample-use-current-language"
+                data-i18n="sample-use-current-language" hidden>Use current language</button>
+        </div>
+        <div id="sample-active-items" class="sample-active-items"></div>
+        <p class="note" id="sample-active-empty" data-i18n="sample-none" hidden>No sample data is active.</p>
+    </div>
+
+    <div class="setting-card" id="sample-detail-card" hidden>
+        <div class="card-header">
+            <h2 id="sample-detail-title"></h2>
+            <span class="sample-badge" data-i18n="sample-badge">Sample</span>
+            <button type="button" class="btn-secondary btn-sm" id="sample-detail-close" data-i18n="sample-close">Close</button>
+        </div>
+        <div id="sample-detail-body"></div>
+    </div>
+</section>

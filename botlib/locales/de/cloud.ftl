@@ -380,3 +380,11 @@ cloud-store-purchase = Purchase:
 # Dashboard: organization stat tooltip
 # -----------------------------------------------------------------------------
 cloud-manage-organizations = Organisationen verwalten
+cloud-loading-bots = Bots werden geladen…
+cloud-retry-load = Erneut versuchen
+cloud-fragment-failed = Dieser Bereich konnte nicht geladen werden. Versuchen Sie es erneut.
+cloud-conflict-retry = Dies wurde in einem anderen Tab oder Fenster geändert. Aktualisieren und erneut versuchen.
+cloud-rate-limited-retry = Zu viele Anfragen. Warten Sie einen Moment und versuchen Sie es erneut.
+cloud-validation-error = Bitte prüfen Sie die markierten Felder und versuchen Sie es erneut.
+cloud-refresh-status = Die Anfrage wurde nicht abgeschlossen. Aktualisieren Sie die Seite, um den aktuellen Stand zu prüfen.
+cloud-session-expired = Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.

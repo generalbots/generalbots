@@ -380,3 +380,11 @@ cloud-store-purchase = Purchase:
 # Dashboard: organization stat tooltip
 # -----------------------------------------------------------------------------
 cloud-manage-organizations = 조직 관리
+cloud-loading-bots = 봇을 불러오는 중…
+cloud-retry-load = 다시 시도
+cloud-fragment-failed = 이 섹션을 불러오지 못했습니다. 다시 시도하세요.
+cloud-conflict-retry = 다른 탭이나 창에서 변경되었습니다. 새로 고친 후 다시 시도하세요.
+cloud-rate-limited-retry = 요청이 너무 많습니다. 잠시 후 다시 시도하세요.
+cloud-validation-error = 강조 표시된 필드를 확인하고 다시 시도하세요.
+cloud-refresh-status = 요청이 완료되지 않았습니다. 페이지를 새로 고쳐 현재 상태를 확인하세요.
+cloud-session-expired = 세션이 만료되었습니다. 계속하려면 다시 로그인하세요.

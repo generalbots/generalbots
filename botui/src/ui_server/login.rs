@@ -214,7 +214,11 @@ pub async fn serve_login_cloud(axum::extract::Path(path): axum::extract::Path<St
 pub async fn serve_login_suite(
     axum::extract::Path((dir, path)): axum::extract::Path<(String, String)>,
 ) -> Response {
-    if !matches!(dir.as_str(), "css" | "assets" | "identity") || !is_safe_relative_path(&path) {
+    // #4241 — only the bundled HTMX runtime and the shared identity/icon
+    // assets are exposed; no wildcard access to unrelated Suite files.
+    let allowed = matches!(dir.as_str(), "css" | "assets" | "identity")
+        || (dir == "js" && path == "vendor/htmx.min.js");
+    if !allowed || !is_safe_relative_path(&path) {
         return StatusCode::NOT_FOUND.into_response();
     }
     let suite_root = get_ui_root().join("suite");

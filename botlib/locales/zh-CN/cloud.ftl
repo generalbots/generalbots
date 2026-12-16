@@ -380,3 +380,11 @@ cloud-store-purchase = Purchase:
 # Dashboard: organization stat tooltip
 # -----------------------------------------------------------------------------
 cloud-manage-organizations = 管理组织
+cloud-loading-bots = 正在加载机器人…
+cloud-retry-load = 重试
+cloud-fragment-failed = 无法加载此部分。请重试。
+cloud-conflict-retry = 此内容已在其他标签页或窗口中更改。请刷新后重试。
+cloud-rate-limited-retry = 请求过多。请稍候再试。
+cloud-validation-error = 请检查高亮字段后重试。
+cloud-refresh-status = 请求未完成。请刷新页面以检查当前状态。
+cloud-session-expired = 会话已过期。请重新登录以继续。

@@ -77,9 +77,29 @@ function gbSsoConsume(state, ts, opts) {
   return ok;
 }
 
+var GB_PUBLIC_AUTH_KEYS = ["provider", "offer", "plan", "template", "locale", "embedded", "authRequestID", "authRequest", "redirect", "return_to", "ref", "campaign", "source", "app"];
+
+function gbSsoPublicSearch(search) {
+  var source = new URLSearchParams(String(search || ""));
+  var out = new URLSearchParams();
+  GB_PUBLIC_AUTH_KEYS.forEach(function (key) {
+    if (!source.has(key)) return;
+    var value = source.get(key) || "";
+    if (!value || value.length > 512) return;
+    if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
+    if (key === "redirect" || key === "return_to") {
+      if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+    }
+    out.set(key, value);
+  });
+  var text = out.toString();
+  return text ? "?" + text : "";
+}
+
 function gbSsoDestination(dest, identity, handoff, origin) {
   var target = new URL(dest.href || dest, origin);
-  target.search = "";
+  var publicSearch = gbSsoPublicSearch(target.search);
+  target.search = publicSearch;
   target.hash = "";
   var params = new URLSearchParams();
   params.set("gb_token", identity.token || "");

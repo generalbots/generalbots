@@ -176,10 +176,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const banner = document.createElement('div');
         banner.className = 'anon-cta-banner';
         const loginBase = window.GB_LOGIN_URL || '/login';
+        const authSearch = window.GBCloudHx ? window.GBCloudHx.publicAuthSearch(location.search) : '';
+        const redirectSep = authSearch ? '&' : '?';
         banner.innerHTML = '<div class="anon-cta-content">' +
           '<span>' + escapeHtml(gbT('cloud-anon-banner', 'Browse freely — <strong>create a free account</strong> to manage bots, domains and services.')) + '</span>' +
-          '<a href="' + loginBase + '?redirect=' + encodeURIComponent(location.href) + '" class="anon-cta-btn">' + escapeHtml(gbT('cloud-signin', 'Sign In')) + '</a>' +
-          '<a href="' + loginBase + '/signup' + '" class="anon-cta-btn" style="background:var(--accent2, var(--palette-00d4aa));color:var(--palette-052e1c)">' + escapeHtml(gbT('cloud-create-free-account', 'Create Free Account')) + '</a>' +
+          '<a href="' + loginBase + '/login' + authSearch + redirectSep + 'redirect=' + encodeURIComponent(location.href) + '" class="anon-cta-btn">' + escapeHtml(gbT('cloud-signin', 'Sign In')) + '</a>' +
+          '<a href="' + loginBase + '/signup' + authSearch + '" class="anon-cta-btn" style="background:var(--accent2, var(--palette-00d4aa));color:var(--palette-052e1c)">' + escapeHtml(gbT('cloud-create-free-account', 'Create Free Account')) + '</a>' +
           '</div>';
         main.insertBefore(banner, main.firstChild);
       }

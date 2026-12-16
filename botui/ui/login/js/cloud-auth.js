@@ -93,6 +93,12 @@ function buildAuthDestination(dest, identity, handoff, originOverride, preferCoo
   var origin = originOverride || window.location.origin;
   var target = isAllowedOrigin(dest, origin, null, cookieDomainOverride)
     ? dest : defaultDestination('/dashboard', origin);
+  try {
+    var currentSearch = typeof window !== 'undefined' && window.location ? window.location.search : '';
+    if (currentSearch && window.GB_AUTH_OFFER && typeof window.GB_AUTH_OFFER.carryPublicQuery === 'function') {
+      target = window.GB_AUTH_OFFER.carryPublicQuery(target, currentSearch);
+    }
+  } catch (_) {   }
   var domain = ssoCookieDomain(cookieDomainOverride);
   var originHost = '';
   try { originHost = new URL(origin).hostname; } catch (_) { originHost = ''; }
@@ -107,10 +113,59 @@ function buildAuthDestination(dest, identity, handoff, originOverride, preferCoo
   return SSO.destination(target, identity, state, origin);
 }
 
+var PUBLIC_AUTH_KEYS = ["provider", "offer", "plan", "template", "locale", "embedded",
+  "authRequestID", "authRequest", "redirect", "return_to", "ref", "campaign", "source", "app"];
+function publicAuthQuery(search) {
+  var source;
+  try { source = new URLSearchParams(String(search || "")); } catch (_) { return ""; }
+  var out = new URLSearchParams();
+  PUBLIC_AUTH_KEYS.forEach(function (key) {
+    if (!source.has(key)) return;
+    var value = source.get(key) || "";
+    if (!value || value.length > 512) return;
+    if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
+    if (key === "redirect" || key === "return_to") {
+      if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+    }
+    out.set(key, value);
+  });
+  return out.toString();
+}
+function carryPublicQuery(target, sourceSearch) {
+  var u = new URL(target.href || target, window.location.origin);
+  var source = new URLSearchParams(String(sourceSearch || ""));
+  PUBLIC_AUTH_KEYS.forEach(function (key) {
+    if (!source.has(key) || u.searchParams.has(key)) return;
+    var value = source.get(key) || "";
+    if (!value || value.length > 512) return;
+    if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
+    if (key === "redirect" || key === "return_to") {
+      if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+    }
+    u.searchParams.set(key, value);
+  });
+  return u;
+}
+function selectedOfferPayload() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var out = {};
+    ["provider", "offer", "plan", "template"].forEach(function (key) {
+      var value = params.get(key) || "";
+      if (value && value.length <= 80 && /^[A-Za-z0-9._:-]+$/.test(value)) out[key] = value;
+    });
+    return out;
+  } catch (_) { return {}; }
+}
+
 function cloudTargetOrigin() {
   var configured = (window.CLOUD_CONFIG && window.CLOUD_CONFIG.baseUrl) ||
     window.GB_CLOUD_URL || window.location.origin;
   return SSO.trustedOrigin(configured, window.location.origin) || window.location.origin;
+}
+
+if (typeof window !== 'undefined') {
+  window.GB_AUTH_OFFER = { publicAuthQuery: publicAuthQuery, carryPublicQuery: carryPublicQuery, selectedOfferPayload: selectedOfferPayload };
 }
 
 function notifyParentSuccess(token, email, name, handoff) {
@@ -387,6 +442,8 @@ async function handleSignup(e) {
       body: JSON.stringify({
         email, name, bot_name: botName, password, plan, template,
         locale: currentLocale(),
+        ...(window.GB_AUTH_OFFER && typeof window.GB_AUTH_OFFER.selectedOfferPayload === 'function'
+          ? window.GB_AUTH_OFFER.selectedOfferPayload() : {}),
       }),
     });
     const text = await res.text();
@@ -576,6 +633,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     validateRedirect: validateRedirect,
     resolveRedirect: resolveRedirect,
+    publicAuthQuery: typeof publicAuthQuery === 'function' ? publicAuthQuery : null,
     runRedirectSelfTest: runRedirectSelfTest,
     buildAuthDestination: buildAuthDestination,
     cloudTargetOrigin: cloudTargetOrigin,

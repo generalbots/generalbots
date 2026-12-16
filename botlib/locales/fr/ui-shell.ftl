@@ -430,3 +430,6 @@ palette-draft-keep = Continuer à écrire
 palette-draft-insert = Insérer au curseur
 palette-draft-replace = Remplacer le brouillon
 palette-draft-stale = Le brouillon de chat a changé, le prompt n'a donc pas été inséré.
+
+window-menu = Menu de la fenêtre
+window-restore = Restaurer

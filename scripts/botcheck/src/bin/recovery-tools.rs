@@ -351,6 +351,7 @@ struct Objective {
     degraded: Vec<String>,
     rto_minutes: i64,
     rpo_minutes: i64,
+    rpo_policy: String,
     runbook: String,
     rehearsal: String,
     tier: i64,
@@ -557,6 +558,46 @@ fn load_objectives(path: &Path) -> Result<Vec<Objective>, String> {
         if rpo < 0 {
             return Err(format!("objective {} must not declare a negative RPO", identifier));
         }
+        let rpo_policy = match fields.get("rpo_policy") {
+            Some(Value::Null) | None => {
+                if rpo > 0 { "backup".to_string() } else { "not_applicable".to_string() }
+            }
+            Some(value) => {
+                let text = match value {
+                    Value::String(s) => s.trim().to_string(),
+                    other => py_display(other).trim().to_string(),
+                };
+                if text.is_empty() {
+                    if rpo > 0 { "backup".to_string() } else { "not_applicable".to_string() }
+                } else {
+                    text
+                }
+            }
+        };
+        match rpo_policy.as_str() {
+            "not_applicable" | "zero_loss" => {
+                if rpo != 0 {
+                    return Err(format!(
+                        "objective {} with rpo_policy {} must declare rpo_minutes: 0",
+                        identifier, rpo_policy
+                    ));
+                }
+            }
+            "backup" => {
+                if rpo <= 0 {
+                    return Err(format!(
+                        "objective {} with rpo_policy backup must declare a positive rpo_minutes",
+                        identifier
+                    ));
+                }
+            }
+            other => {
+                return Err(format!(
+                    "objective {} has unknown rpo_policy {:?}",
+                    identifier, other
+                ));
+            }
+        }
         let field_str = |name: &str| -> String {
             fields.get(name).map(py_display).unwrap_or_else(|| "None".to_string())
         };
@@ -577,6 +618,7 @@ fn load_objectives(path: &Path) -> Result<Vec<Objective>, String> {
             degraded,
             rto_minutes: rto,
             rpo_minutes: rpo,
+            rpo_policy,
             runbook: field_str("runbook"),
             rehearsal,
             tier,
@@ -1257,6 +1299,27 @@ fn validate_contract(objectives: &[Objective], root: &Path) -> Vec<String> {
         if !seen.insert(objective.id.clone()) {
             problems.push(format!("{}: duplicated objective id", objective.id));
         }
+        match objective.rpo_policy.as_str() {
+            "not_applicable" | "zero_loss" => {
+                if objective.rpo_minutes != 0 {
+                    problems.push(format!(
+                        "{}: rpo_policy {} requires rpo_minutes: 0",
+                        objective.id, objective.rpo_policy
+                    ));
+                }
+            }
+            "backup" => {
+                if objective.rpo_minutes <= 0 {
+                    problems.push(format!(
+                        "{}: rpo_policy backup requires a positive rpo_minutes",
+                        objective.id
+                    ));
+                }
+            }
+            other => {
+                problems.push(format!("{}: unknown rpo_policy {:?}", objective.id, other));
+            }
+        }
         match route_contract(&objective.endpoint) {
             None => problems.push(format!(
                 "{}: endpoint {:?} is not a known health route",
@@ -1337,19 +1400,61 @@ fn validate_contract(objectives: &[Objective], root: &Path) -> Vec<String> {
             }
         }
         if !objective.rehearsal.is_empty() {
-            let rehearsal = objective.rehearsal.split_whitespace().next().unwrap_or("");
-            let rehearsal_path = root.join(rehearsal);
-            if !rehearsal_path.is_file() {
-                problems.push(format!("{}: rehearsal {:?} does not exist", objective.id, rehearsal));
+            let tokens: Vec<&str> = objective.rehearsal.split_whitespace().collect();
+            let rehearsal = tokens.first().copied().unwrap_or("");
+            if rehearsal == "cargo" {
+                let mut manifest: Option<&str> = None;
+                let mut bin: Option<&str> = None;
+                let mut index = 0usize;
+                while index < tokens.len() {
+                    match tokens[index] {
+                        "--manifest-path" => {
+                            manifest = tokens.get(index + 1).copied();
+                            index += 2;
+                        }
+                        "--bin" => {
+                            bin = tokens.get(index + 1).copied();
+                            index += 2;
+                        }
+                        _ => index += 1,
+                    }
+                }
+                match manifest {
+                    Some(relative) if root.join(relative).is_file() => {}
+                    _ => problems.push(format!(
+                        "{}: rehearsal {:?} has no existing --manifest-path",
+                        objective.id, objective.rehearsal
+                    )),
+                }
+                match bin {
+                    Some(name) if root.join(format!("scripts/botcheck/src/bin/{}.rs", name)).is_file() => {}
+                    _ => problems.push(format!(
+                        "{}: rehearsal {:?} has no existing --bin",
+                        objective.id, objective.rehearsal
+                    )),
+                }
+                if !objective.rehearsal.contains("--self-test")
+                    && !objective.rehearsal.contains("--verify-only")
+                {
+                    problems.push(format!(
+                        "{}: rehearsal {:?} has no offline self-test",
+                        objective.id, objective.rehearsal
+                    ));
+                }
             } else {
-                let extension = rehearsal_path.extension().and_then(|s| s.to_str()).unwrap_or("");
-                if extension == "py" || extension == "sh" {
-                    let text = fs::read_to_string(&rehearsal_path).unwrap_or_default();
-                    if !text.contains("--self-test") && !text.contains("--verify-only") {
-                        problems.push(format!(
-                            "{}: rehearsal {:?} has no offline self-test",
-                            objective.id, rehearsal
-                        ));
+                let rehearsal_path = root.join(rehearsal);
+                if !rehearsal_path.is_file() {
+                    problems.push(format!("{}: rehearsal {:?} does not exist", objective.id, rehearsal));
+                } else {
+                    let extension = rehearsal_path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                    if extension == "py" || extension == "sh" {
+                        let text = fs::read_to_string(&rehearsal_path).unwrap_or_default();
+                        if !text.contains("--self-test") && !text.contains("--verify-only") {
+                            problems.push(format!(
+                                "{}: rehearsal {:?} has no offline self-test",
+                                objective.id, rehearsal
+                            ));
+                        }
                     }
                 }
             }
@@ -3794,8 +3899,356 @@ fn recovery_exercise_run(args: &[String], out: &mut dyn Write, err: &mut dyn Wri
 }
 
 // ---------------------------------------------------------------------------
-// Recovery objectives contract + drill (scripts/recovery_objectives.py).
+// Recovery objectives contract + drill (#3586, #4165; ported from Python in #4175).
 // ---------------------------------------------------------------------------
+#[derive(Clone, Debug)]
+struct BackupObservation {
+    age_minutes: i64,
+    source: String,
+    observed_at: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+struct BackupInputs {
+    scalar: Option<i64>,
+    ages: Vec<(String, String)>,
+    observed: Vec<(String, String)>,
+    metadata: Option<Value>,
+}
+
+#[derive(Clone, Debug)]
+struct FreshnessEvaluation {
+    status: String,
+    age_minutes: Option<i64>,
+    detail: String,
+}
+
+fn evaluate_backup_freshness(
+    objective: &Objective,
+    observation: Option<&BackupObservation>,
+) -> FreshnessEvaluation {
+    match objective.rpo_policy.as_str() {
+        "not_applicable" => FreshnessEvaluation {
+            status: "not_applicable".to_string(),
+            age_minutes: None,
+            detail: format!(
+                "backup freshness not_applicable: policy not_applicable (RPO {} min)",
+                objective.rpo_minutes
+            ),
+        },
+        "backup" | "zero_loss" => match observation {
+            None => FreshnessEvaluation {
+                status: "missing".to_string(),
+                age_minutes: None,
+                detail: format!(
+                    "backup freshness missing: no backup observation supplied for {}; RPO {} min ({})",
+                    objective.id, objective.rpo_minutes, objective.rpo_policy
+                ),
+            },
+            Some(obs) => {
+                let source_note = match obs.observed_at.as_deref() {
+                    Some(timestamp) => format!("{} observed_at={}", obs.source, timestamp),
+                    None => obs.source.clone(),
+                };
+                if obs.age_minutes <= objective.rpo_minutes {
+                    FreshnessEvaluation {
+                        status: "met".to_string(),
+                        age_minutes: Some(obs.age_minutes),
+                        detail: format!(
+                            "backup freshness met: age {} min <= RPO {} min ({}, {})",
+                            obs.age_minutes, objective.rpo_minutes, objective.rpo_policy, source_note
+                        ),
+                    }
+                } else {
+                    FreshnessEvaluation {
+                        status: "breached".to_string(),
+                        age_minutes: Some(obs.age_minutes),
+                        detail: format!(
+                            "backup freshness breached: age {} min > RPO {} min ({}, {})",
+                            obs.age_minutes, objective.rpo_minutes, objective.rpo_policy, source_note
+                        ),
+                    }
+                }
+            }
+        },
+        other => FreshnessEvaluation {
+            status: "missing".to_string(),
+            age_minutes: None,
+            detail: format!("backup freshness missing: unknown rpo_policy {:?}", other),
+        },
+    }
+}
+
+fn synthetic_backup_map(entries: &[(&str, i64)]) -> HashMap<String, BackupObservation> {
+    let mut map = HashMap::new();
+    for (id, age) in entries {
+        map.insert(
+            (*id).to_string(),
+            BackupObservation {
+                age_minutes: *age,
+                source: "synthetic_age".to_string(),
+                observed_at: None,
+            },
+        );
+    }
+    map
+}
+
+fn parse_age_minutes_text(id: &str, text: &str) -> Result<i64, String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(format!(
+            "invalid backup age for objective '{}': expected a non-negative integer number of minutes",
+            id
+        ));
+    }
+    trimmed.parse::<i64>().map_err(|_| {
+        format!("invalid backup age for objective '{}': out of range", id)
+    })
+}
+
+fn strict_json_age(id: &str, value: &Value) -> Result<i64, String> {
+    match value {
+        Value::Number(number) => {
+            if let Some(integer) = number.as_i64() {
+                if integer < 0 {
+                    return Err(format!(
+                        "invalid backup age {} for objective '{}': expected a non-negative integer",
+                        integer, id
+                    ));
+                }
+                Ok(integer)
+            } else if let Some(unsigned) = number.as_u64() {
+                if unsigned <= i64::MAX as u64 {
+                    Ok(unsigned as i64)
+                } else {
+                    Err(format!("invalid backup age for objective '{}': out of range", id))
+                }
+            } else {
+                Err(format!(
+                    "invalid backup age {} for objective '{}': expected an integer number of minutes",
+                    number, id
+                ))
+            }
+        }
+        Value::String(text) => parse_age_minutes_text(id, text),
+        _ => Err(format!(
+            "invalid backup age for objective '{}': expected a non-negative integer",
+            id
+        )),
+    }
+}
+
+fn age_from_observed_at(id: &str, text: &str, now: Moment) -> Result<(i64, String), String> {
+    let moment = parse_iso_ts(text.trim(), true).map_err(|error| {
+        format!(
+            "invalid observation timestamp for objective '{}': {}",
+            id, error
+        )
+    })?;
+    let diff = now.micros as i128 - moment.micros as i128;
+    if diff < 0 {
+        return Err(format!(
+            "observation timestamp for objective '{}' is in the future",
+            id
+        ));
+    }
+    let minutes = (diff + 59_999_999) / 60_000_000;
+    if minutes > i64::MAX as i128 {
+        return Err(format!(
+            "observation timestamp for objective '{}' is out of range",
+            id
+        ));
+    }
+    Ok((minutes as i64, format_iso_utc(moment, true)))
+}
+
+fn insert_backup_observation(
+    evidence: &mut HashMap<String, BackupObservation>,
+    objectives: &[Objective],
+    id: &str,
+    observation: BackupObservation,
+) -> Result<(), String> {
+    let objective = objectives
+        .iter()
+        .find(|objective| objective.id.as_str() == id)
+        .ok_or_else(|| format!("unknown objective id {:?} in backup evidence", id))?;
+    if objective.rpo_policy == "not_applicable" {
+        return Err(format!(
+            "objective '{}' has rpo_policy not_applicable and does not accept backup freshness evidence",
+            id
+        ));
+    }
+    if evidence.contains_key(id) {
+        return Err(format!(
+            "duplicate or conflicting backup evidence for objective '{}'",
+            id
+        ));
+    }
+    evidence.insert(id.to_string(), observation);
+    Ok(())
+}
+
+fn resolve_backup_evidence(
+    objectives: &[Objective],
+    selected_ids: &[String],
+    inputs: &BackupInputs,
+    now: Moment,
+) -> Result<HashMap<String, BackupObservation>, String> {
+    let mut evidence: HashMap<String, BackupObservation> = HashMap::new();
+    for (id, raw_age) in &inputs.ages {
+        let age = parse_age_minutes_text(id, raw_age)?;
+        insert_backup_observation(
+            &mut evidence,
+            objectives,
+            id,
+            BackupObservation {
+                age_minutes: age,
+                source: "synthetic_age".to_string(),
+                observed_at: None,
+            },
+        )?;
+    }
+    for (id, raw_timestamp) in &inputs.observed {
+        let (age, observed_at) = age_from_observed_at(id, raw_timestamp, now)?;
+        insert_backup_observation(
+            &mut evidence,
+            objectives,
+            id,
+            BackupObservation {
+                age_minutes: age,
+                source: "observed_at".to_string(),
+                observed_at: Some(observed_at),
+            },
+        )?;
+    }
+    if let Some(metadata) = &inputs.metadata {
+        let map = metadata.as_object().ok_or_else(|| {
+            "backup metadata must be a JSON object keyed by objective id".to_string()
+        })?;
+        for (id, value) in map {
+            let observation = match value {
+                Value::Number(_) | Value::String(_) => BackupObservation {
+                    age_minutes: strict_json_age(id, value)?,
+                    source: "metadata_age".to_string(),
+                    observed_at: None,
+                },
+                Value::Object(fields) => {
+                    for key in fields.keys() {
+                        if key != "age_minutes" && key != "observed_at" {
+                            return Err(format!(
+                                "backup metadata for objective '{}' has unknown field {:?}",
+                                id, key
+                            ));
+                        }
+                    }
+                    let has_age = fields.contains_key("age_minutes");
+                    let has_observed = fields.contains_key("observed_at");
+                    if has_age && has_observed {
+                        return Err(format!(
+                            "backup metadata for objective '{}' has both age_minutes and observed_at",
+                            id
+                        ));
+                    }
+                    if !has_age && !has_observed {
+                        return Err(format!(
+                            "backup metadata for objective '{}' needs age_minutes or observed_at",
+                            id
+                        ));
+                    }
+                    if let Some(age_value) = fields.get("age_minutes") {
+                        BackupObservation {
+                            age_minutes: strict_json_age(id, age_value)?,
+                            source: "metadata_age".to_string(),
+                            observed_at: None,
+                        }
+                    } else {
+                        let timestamp_value = match fields.get("observed_at") {
+                            Some(value) => value,
+                            None => {
+                                return Err(format!(
+                                    "backup metadata for objective '{}' needs observed_at",
+                                    id
+                                ));
+                            }
+                        };
+                        let timestamp = timestamp_value.as_str().ok_or_else(|| {
+                            format!(
+                                "observed_at for objective '{}' must be an ISO-8601 string with timezone",
+                                id
+                            )
+                        })?;
+                        let (age, observed_at) = age_from_observed_at(id, timestamp, now)?;
+                        BackupObservation {
+                            age_minutes: age,
+                            source: "metadata_observed_at".to_string(),
+                            observed_at: Some(observed_at),
+                        }
+                    }
+                }
+                _ => {
+                    return Err(format!(
+                        "backup metadata for objective '{}' must be a non-negative integer or object",
+                        id
+                    ));
+                }
+            };
+            insert_backup_observation(&mut evidence, objectives, id, observation)?;
+        }
+    }
+    if let Some(scalar) = inputs.scalar {
+        if scalar < 0 {
+            return Err(format!(
+                "invalid backup age {} for objective --last-backup-minutes-ago: expected a non-negative integer",
+                scalar
+            ));
+        }
+        let applicable: Vec<&str> = selected_ids
+            .iter()
+            .filter_map(|id| {
+                let objective = objectives
+                    .iter()
+                    .find(|objective| objective.id.as_str() == id.as_str())?;
+                if objective.rpo_policy == "not_applicable" {
+                    None
+                } else {
+                    Some(objective.id.as_str())
+                }
+            })
+            .collect();
+        if applicable.is_empty() {
+            return Err(
+                "scalar --last-backup-minutes-ago requires an objective with an applicable backup freshness requirement"
+                    .to_string(),
+            );
+        }
+        if applicable.len() > 1 {
+            return Err(format!(
+                "scalar --last-backup-minutes-ago is ambiguous for multiple objectives ({}); pass per-objective backup evidence",
+                applicable.join(", ")
+            ));
+        }
+        let id = applicable[0];
+        if evidence.contains_key(id) {
+            return Err(format!(
+                "duplicate or conflicting backup evidence for objective '{}'",
+                id
+            ));
+        }
+        insert_backup_observation(
+            &mut evidence,
+            objectives,
+            id,
+            BackupObservation {
+                age_minutes: scalar,
+                source: "scalar".to_string(),
+                observed_at: None,
+            },
+        )?;
+    }
+    Ok(evidence)
+}
+
 #[derive(Clone, Debug)]
 struct ObjectiveResult {
     objective: String,
@@ -3806,6 +4259,16 @@ struct ObjectiveResult {
     elapsed_ms: i64,
     rto_ms: i64,
     rpo_minutes: i64,
+    rpo_policy: String,
+    health_status: String,
+    health_ok: bool,
+    recovery_time_status: String,
+    recovery_time_ok: bool,
+    backup_freshness_status: String,
+    backup_age_minutes: Option<i64>,
+    backup_source: Option<String>,
+    backup_observed_at: Option<String>,
+    completeness_status: String,
     rpo_ok: Option<bool>,
     passes: bool,
     evidence: Vec<String>,
@@ -3822,6 +4285,21 @@ impl ObjectiveResult {
             "elapsed_ms": self.elapsed_ms,
             "rto_ms": self.rto_ms,
             "rpo_minutes": self.rpo_minutes,
+            "rpo_policy": self.rpo_policy.clone(),
+            "health_status": self.health_status.clone(),
+            "health_ok": self.health_ok,
+            "recovery_time_status": self.recovery_time_status.clone(),
+            "recovery_time_ok": self.recovery_time_ok,
+            "backup_freshness_status": self.backup_freshness_status.clone(),
+            "backup_freshness": {
+                "status": self.backup_freshness_status.clone(),
+                "policy": self.rpo_policy.clone(),
+                "age_minutes": self.backup_age_minutes,
+                "rpo_minutes": self.rpo_minutes,
+                "source": self.backup_source.clone(),
+                "observed_at": self.backup_observed_at.clone(),
+            },
+            "completeness_status": self.completeness_status.clone(),
             "rpo_ok": self.rpo_ok,
             "passes": self.passes,
             "evidence": self.evidence.clone(),
@@ -3835,7 +4313,7 @@ fn run_drill<P, C, T, R>(
     mut clock: C,
     mut tick: T,
     mut recover: R,
-    last_backup_minutes_ago: Option<i64>,
+    backup_evidence: &HashMap<String, BackupObservation>,
     max_wait_ms: Option<i64>,
 ) -> Vec<ObjectiveResult>
 where
@@ -3882,29 +4360,52 @@ where
             }
         }
         let elapsed = clock() - started;
-        let mut rpo_ok: Option<bool> = None;
-        if objective.rpo_minutes > 0 {
-            if let Some(last_backup) = last_backup_minutes_ago {
-                let ok = last_backup <= objective.rpo_minutes;
-                rpo_ok = Some(ok);
-                if !ok {
-                    evidence.push(format!(
-                        "backup is {} min old; RPO is {} min",
-                        last_backup, objective.rpo_minutes
-                    ));
-                }
+        let backup_observation = backup_evidence.get(&objective.id);
+        let freshness = evaluate_backup_freshness(objective, backup_observation);
+        evidence.push(freshness.detail.clone());
+        let health_ok = recovered;
+        let recovery_time_ok = recovered && elapsed <= objective.rto_ms();
+        let freshness_ok = freshness.status == "met" || freshness.status == "not_applicable";
+        let rpo_ok = match freshness.status.as_str() {
+            "met" => Some(true),
+            "breached" => Some(false),
+            _ => None,
+        };
+        let completeness_status = if freshness.status == "missing" {
+            "incomplete".to_string()
+        } else {
+            "complete".to_string()
+        };
+        let passes = health_ok && recovery_time_ok && freshness_ok;
+        let (backup_source, backup_observed_at) = match backup_observation {
+            Some(observation) if freshness.status != "not_applicable" => {
+                (Some(observation.source.clone()), observation.observed_at.clone())
             }
-        }
-        let passes = recovered && elapsed <= objective.rto_ms() && rpo_ok != Some(false);
+            _ => (None, None),
+        };
         results.push(ObjectiveResult {
             objective: objective.id.clone(),
             tier: objective.tier,
             initial: initial_state,
-            final_state,
+            final_state: final_state.clone(),
             recovered,
             elapsed_ms: elapsed,
             rto_ms: objective.rto_ms(),
             rpo_minutes: objective.rpo_minutes,
+            rpo_policy: objective.rpo_policy.clone(),
+            health_status: final_state,
+            health_ok,
+            recovery_time_status: if recovery_time_ok {
+                "met".to_string()
+            } else {
+                "breached".to_string()
+            },
+            recovery_time_ok,
+            backup_freshness_status: freshness.status,
+            backup_age_minutes: freshness.age_minutes,
+            backup_source,
+            backup_observed_at,
+            completeness_status,
             rpo_ok,
             passes,
             evidence,
@@ -3913,26 +4414,257 @@ where
     results
 }
 
-fn render_text_results(results: &[ObjectiveResult], problems: &[String]) -> String {
+#[derive(Clone, Debug)]
+struct ReportSummary {
+    contract_only: bool,
+    assessment: String,
+    health_ok: Option<bool>,
+    complete: bool,
+    all_objectives_passed: bool,
+    requested_ids: Vec<String>,
+    evaluated_ids: Vec<String>,
+    skipped_ids: Vec<String>,
+    skipped_reasons: BTreeMap<String, String>,
+    incomplete_ids: Vec<String>,
+    incomplete_reasons: BTreeMap<String, String>,
+    failed_ids: Vec<String>,
+    failed_reasons: BTreeMap<String, String>,
+}
+
+fn build_report_summary(
+    requested_ids: &[String],
+    results: &[ObjectiveResult],
+    skipped: &BTreeMap<String, String>,
+    problems: &[String],
+    contract_only: bool,
+) -> ReportSummary {
+    let evaluated_ids: Vec<String> = results.iter().map(|r| r.objective.clone()).collect();
+    if contract_only {
+        return ReportSummary {
+            contract_only: true,
+            assessment: if problems.is_empty() {
+                "contract_ok".to_string()
+            } else {
+                "failed".to_string()
+            },
+            health_ok: None,
+            complete: false,
+            all_objectives_passed: false,
+            requested_ids: requested_ids.to_vec(),
+            evaluated_ids: Vec::new(),
+            skipped_ids: Vec::new(),
+            skipped_reasons: BTreeMap::new(),
+            incomplete_ids: Vec::new(),
+            incomplete_reasons: BTreeMap::new(),
+            failed_ids: Vec::new(),
+            failed_reasons: BTreeMap::new(),
+        };
+    }
+    let mut skipped_ids: Vec<String> = Vec::new();
+    let mut skipped_reasons: BTreeMap<String, String> = BTreeMap::new();
+    let mut incomplete_ids: Vec<String> = Vec::new();
+    let mut incomplete_reasons: BTreeMap<String, String> = BTreeMap::new();
+    let mut failed_ids: Vec<String> = Vec::new();
+    let mut failed_reasons: BTreeMap<String, String> = BTreeMap::new();
+    for id in requested_ids {
+        if let Some(reason) = skipped.get(id) {
+            skipped_ids.push(id.clone());
+            skipped_reasons.insert(id.clone(), reason.clone());
+        }
+        if let Some(result) = results
+            .iter()
+            .find(|result| result.objective.as_str() == id.as_str())
+        {
+            let mut failure_reasons: Vec<String> = Vec::new();
+            if !result.health_ok {
+                failure_reasons.push(format!("health is {}", result.health_status));
+            }
+            if !result.recovery_time_ok {
+                failure_reasons.push(format!(
+                    "recovery time breached: {}ms > RTO {}ms",
+                    result.elapsed_ms, result.rto_ms
+                ));
+            }
+            if result.backup_freshness_status == "breached" {
+                let age = match result.backup_age_minutes {
+                    Some(minutes) => format!("{} min", minutes),
+                    None => "unknown".to_string(),
+                };
+                failure_reasons.push(format!(
+                    "backup freshness breached: age {} > RPO {} min",
+                    age, result.rpo_minutes
+                ));
+            }
+            if !failure_reasons.is_empty() {
+                failed_ids.push(id.clone());
+                failed_reasons.insert(id.clone(), failure_reasons.join("; "));
+            }
+            let mut incomplete_reason: Option<String> = None;
+            if result.backup_freshness_status == "missing" {
+                incomplete_reason = Some(format!(
+                    "backup freshness missing: no observation supplied; RPO {} min",
+                    result.rpo_minutes
+                ));
+            }
+            if let Some(reason) = skipped.get(id) {
+                let skipped_text = format!("skipped: {}", reason);
+                incomplete_reason = Some(match incomplete_reason {
+                    Some(previous) => format!("{}; {}", previous, skipped_text),
+                    None => skipped_text,
+                });
+            }
+            if let Some(reason) = incomplete_reason {
+                incomplete_ids.push(id.clone());
+                incomplete_reasons.insert(id.clone(), reason);
+            }
+        } else if let Some(reason) = skipped.get(id) {
+            incomplete_ids.push(id.clone());
+            incomplete_reasons.insert(id.clone(), format!("skipped: {}", reason));
+        } else {
+            incomplete_ids.push(id.clone());
+            incomplete_reasons.insert(id.clone(), "not evaluated".to_string());
+        }
+    }
+    let health_ok = if results.is_empty() {
+        None
+    } else {
+        Some(results.iter().all(|result| result.health_ok))
+    };
+    let complete = problems.is_empty()
+        && skipped.is_empty()
+        && incomplete_ids.is_empty()
+        && results.len() == requested_ids.len()
+        && results
+            .iter()
+            .all(|result| result.completeness_status == "complete");
+    let assessment = if !problems.is_empty() || !failed_ids.is_empty() {
+        "failed".to_string()
+    } else if !complete {
+        "incomplete".to_string()
+    } else {
+        "ok".to_string()
+    };
+    let all_objectives_passed = assessment == "ok" && !requested_ids.is_empty();
+    ReportSummary {
+        contract_only: false,
+        assessment,
+        health_ok,
+        complete,
+        all_objectives_passed,
+        requested_ids: requested_ids.to_vec(),
+        evaluated_ids,
+        skipped_ids,
+        skipped_reasons,
+        incomplete_ids,
+        incomplete_reasons,
+        failed_ids,
+        failed_reasons,
+    }
+}
+
+fn report_to_json(
+    summary: &ReportSummary,
+    results: &[ObjectiveResult],
+    problems: &[String],
+) -> Value {
+    let result_values: Vec<Value> = results.iter().map(ObjectiveResult::to_json).collect();
+    json!({
+        "problems": problems.to_vec(),
+        "contract_only": summary.contract_only,
+        "contract_ok": problems.is_empty(),
+        "assessment": summary.assessment.clone(),
+        "health_ok": summary.health_ok,
+        "health_check": {
+            "status": match summary.health_ok {
+                Some(true) => "pass",
+                Some(false) => "fail",
+                None => "not_evaluated",
+            },
+            "ok": summary.health_ok,
+            "evaluated": summary.evaluated_ids.len(),
+            "ids": summary.evaluated_ids.clone(),
+        },
+        "complete": summary.complete,
+        "all_objectives_passed": summary.all_objectives_passed,
+        "requested": {
+            "count": summary.requested_ids.len(),
+            "ids": summary.requested_ids.clone(),
+        },
+        "evaluated": {
+            "count": summary.evaluated_ids.len(),
+            "ids": summary.evaluated_ids.clone(),
+        },
+        "skipped": {
+            "count": summary.skipped_ids.len(),
+            "ids": summary.skipped_ids.clone(),
+            "reasons": summary.skipped_reasons.clone(),
+        },
+        "incomplete": {
+            "count": summary.incomplete_ids.len(),
+            "ids": summary.incomplete_ids.clone(),
+            "reasons": summary.incomplete_reasons.clone(),
+        },
+        "failed": {
+            "count": summary.failed_ids.len(),
+            "ids": summary.failed_ids.clone(),
+            "reasons": summary.failed_reasons.clone(),
+        },
+        "results": result_values,
+    })
+}
+
+fn objectives_exit_code(problems: &[String], summary: &ReportSummary) -> i32 {
+    if !problems.is_empty() {
+        1
+    } else if summary.contract_only {
+        0
+    } else if summary.assessment == "ok" {
+        0
+    } else {
+        1
+    }
+}
+
+fn ids_display(ids: &[String]) -> String {
+    format!("[{}]", ids.join(", "))
+}
+
+fn render_text_results(
+    results: &[ObjectiveResult],
+    problems: &[String],
+    summary: &ReportSummary,
+) -> String {
     let mut lines: Vec<String> = Vec::new();
     if !problems.is_empty() {
         lines.push(format!("recovery objectives: {} contract problem(s)", problems.len()));
         for problem in problems {
             lines.push(format!("  DRIFT {}", problem));
         }
-    }
-    if results.is_empty() && problems.is_empty() {
+    } else if summary.contract_only && results.is_empty() {
         lines.push("recovery objectives: contract ok".to_string());
     }
     for result in results {
-        let status = if result.passes { "PASS" } else { "FAIL" };
-        let rpo = match result.rpo_ok {
-            None => "n/a",
-            Some(true) => "PASS",
-            Some(false) => "FAIL",
+        let status = if result.passes {
+            "PASS"
+        } else if result.backup_freshness_status == "missing"
+            && result.health_ok
+            && result.recovery_time_ok
+        {
+            "INCOMPLETE"
+        } else {
+            "FAIL"
+        };
+        let age_text = match (result.backup_age_minutes, result.backup_freshness_status.as_str()) {
+            (Some(minutes), _) => format!("{} min", minutes),
+            (None, "not_applicable") => "not_applicable".to_string(),
+            _ => "missing".to_string(),
+        };
+        let source_text = match &result.backup_source {
+            Some(source) => format!(" source={}", source),
+            None => String::new(),
         };
         lines.push(format!(
-            "  {} {} tier={} {}→{} {}ms (RTO {}ms, RPO {})",
+            "  {} {} tier={} {}→{} {}ms (RTO {}ms, RPO {} min) health={} recovery_time={} backup_freshness={} age={}{} completeness={}",
             status,
             result.objective,
             result.tier,
@@ -3940,7 +4672,13 @@ fn render_text_results(results: &[ObjectiveResult], problems: &[String]) -> Stri
             result.final_state,
             result.elapsed_ms,
             result.rto_ms,
-            rpo
+            result.rpo_minutes,
+            result.health_status,
+            result.recovery_time_status,
+            result.backup_freshness_status,
+            age_text,
+            source_text,
+            result.completeness_status
         ));
         if !result.passes {
             let start = result.evidence.len().saturating_sub(4);
@@ -3949,13 +4687,86 @@ fn render_text_results(results: &[ObjectiveResult], problems: &[String]) -> Stri
             }
         }
     }
-    if !results.is_empty() {
-        let passed = results.iter().filter(|r| r.passes).count();
+    lines.push(format!(
+        "  REQUESTED: {} {}",
+        summary.requested_ids.len(),
+        ids_display(&summary.requested_ids)
+    ));
+    lines.push(format!(
+        "  EVALUATED: {} {}",
+        summary.evaluated_ids.len(),
+        ids_display(&summary.evaluated_ids)
+    ));
+    lines.push(format!(
+        "  SKIPPED: {} {}",
+        summary.skipped_ids.len(),
+        ids_display(&summary.skipped_ids)
+    ));
+    for id in &summary.skipped_ids {
+        if let Some(reason) = summary.skipped_reasons.get(id) {
+            lines.push(format!("    {}: {}", id, reason));
+        }
+    }
+    lines.push(format!(
+        "  INCOMPLETE: {} {}",
+        summary.incomplete_ids.len(),
+        ids_display(&summary.incomplete_ids)
+    ));
+    for id in &summary.incomplete_ids {
+        if let Some(reason) = summary.incomplete_reasons.get(id) {
+            lines.push(format!("    {}: {}", id, reason));
+        }
+    }
+    let health_label = match summary.health_ok {
+        Some(true) => "PASS".to_string(),
+        Some(false) => "FAIL".to_string(),
+        None => "not evaluated".to_string(),
+    };
+    if !summary.contract_only {
         lines.push(format!(
-            "RESULT: {} ({}/{} objectives)",
-            if passed == results.len() && problems.is_empty() { "ok" } else { "FAILED" },
+            "  HEALTH CHECK: {} ({}/{} evaluated)",
+            health_label,
+            summary.evaluated_ids.len(),
+            summary.requested_ids.len()
+        ));
+    }
+    let passed = results.iter().filter(|result| result.passes).count();
+    if summary.contract_only {
+        if problems.is_empty() {
+            lines.push(format!(
+                "RESULT: contract ok (requested {}, evaluated 0, skipped 0, incomplete 0)",
+                summary.requested_ids.len()
+            ));
+        } else {
+            lines.push(format!(
+                "RESULT: FAILED ({} contract problem(s))",
+                problems.len()
+            ));
+        }
+    } else if summary.assessment == "ok" {
+        lines.push(format!(
+            "RESULT: ok ({}/{} objectives passed; complete)",
             passed,
-            results.len()
+            summary.requested_ids.len()
+        ));
+    } else if summary.assessment == "incomplete" {
+        lines.push(format!(
+            "RESULT: INCOMPLETE ({}/{} objectives passed; {} incomplete; {} skipped; health check {})",
+            passed,
+            summary.requested_ids.len(),
+            summary.incomplete_ids.len(),
+            summary.skipped_ids.len(),
+            health_label
+        ));
+    } else {
+        lines.push(format!(
+            "RESULT: FAILED ({}/{} objectives passed; {} failed; {} incomplete; {} skipped; health check {})",
+            passed,
+            summary.requested_ids.len(),
+            summary.failed_ids.len(),
+            summary.incomplete_ids.len(),
+            summary.skipped_ids.len(),
+            health_label
         ));
     }
     lines.join("\n")
@@ -4039,6 +4850,7 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
             degraded: Vec::new(),
             rto_minutes: 5,
             rpo_minutes: 0,
+            rpo_policy: "not_applicable".to_string(),
             runbook: first_runbook.clone(),
             rehearsal: String::new(),
             tier: 2,
@@ -4063,6 +4875,7 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
             degraded: Vec::new(),
             rto_minutes: 5,
             rpo_minutes: 5,
+            rpo_policy: "backup".to_string(),
             runbook: first_runbook.clone(),
             rehearsal: String::new(),
             tier: 2,
@@ -4094,6 +4907,7 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
                 degraded: vec!["not_configured".to_string()],
                 rto_minutes: 10,
                 rpo_minutes: 0,
+                rpo_policy: "not_applicable".to_string(),
                 runbook: String::new(),
                 rehearsal: String::new(),
                 tier: 1,
@@ -4108,7 +4922,7 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
             || clock.now(),
             || clock.advance(15_000),
             |_objective| fixture.healthy(),
-            None,
+            &HashMap::new(),
             Some(vault.rto_ms()),
         );
         check(
@@ -4134,7 +4948,7 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
             || clock2.now(),
             || clock2.advance(15_000),
             |_objective| {},
-            None,
+            &HashMap::new(),
             None,
         );
         check(
@@ -4164,6 +4978,25 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
 
         fixture.healthy();
         if let Some(database) = by_id.get("database") {
+            let missing_clock = FakeClock::new();
+            let missing = run_drill(
+                &[database.clone()],
+                |objective| http_get(&fixture.base_url(), &objective.endpoint, None, 2.0),
+                || missing_clock.now(),
+                || {},
+                |_objective| {},
+                &HashMap::new(),
+                None,
+            );
+            check(
+                missing.first().map_or(false, |r| {
+                    !r.passes
+                        && r.health_ok
+                        && r.backup_freshness_status == "missing"
+                        && r.completeness_status == "incomplete"
+                }),
+                "missing backup evidence is incomplete and never passes",
+            );
             let stale_clock = FakeClock::new();
             let stale = run_drill(
                 &[database.clone()],
@@ -4171,12 +5004,14 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
                 || stale_clock.now(),
                 || {},
                 |_objective| {},
-                Some(20),
+                &synthetic_backup_map(&[("database", 6)]),
                 None,
             );
             check(
-                stale.first().map_or(false, |r| !r.passes),
-                "a backup older than the RPO fails the database objective",
+                stale.first().map_or(false, |r| {
+                    !r.passes && r.backup_freshness_status == "breached"
+                }),
+                "a backup older than the RPO breaching the boundary fails the database objective",
             );
             let fresh_clock = FakeClock::new();
             let fresh = run_drill(
@@ -4185,12 +5020,52 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
                 || fresh_clock.now(),
                 || {},
                 |_objective| {},
-                Some(1),
+                &synthetic_backup_map(&[("database", 5)]),
                 None,
             );
             check(
-                fresh.first().map_or(false, |r| r.passes),
-                "a backup inside the RPO passes the database objective",
+                fresh.first().map_or(false, |r| {
+                    r.passes && r.backup_freshness_status == "met"
+                }),
+                "a backup at the RPO boundary passes the database objective",
+            );
+        }
+        if let (Some(database), Some(drive)) = (by_id.get("database"), by_id.get("drive")) {
+            let boundary_clock = FakeClock::new();
+            let boundary = run_drill(
+                &[database.clone(), drive.clone()],
+                |objective| http_get(&fixture.base_url(), &objective.endpoint, None, 2.0),
+                || boundary_clock.now(),
+                || {},
+                |_objective| {},
+                &synthetic_backup_map(&[("database", 5), ("drive", 15)]),
+                None,
+            );
+            check(
+                boundary.iter().all(|r| r.passes && r.backup_freshness_status == "met"),
+                "per-objective backup ages pass each store at its own boundary",
+            );
+            let partial_clock = FakeClock::new();
+            let partial = run_drill(
+                &[database.clone(), drive.clone()],
+                |objective| http_get(&fixture.base_url(), &objective.endpoint, None, 2.0),
+                || partial_clock.now(),
+                || {},
+                |_objective| {},
+                &synthetic_backup_map(&[("drive", 1)]),
+                None,
+            );
+            check(
+                partial.iter().any(|r| {
+                    r.objective == "database"
+                        && r.backup_freshness_status == "missing"
+                        && !r.passes
+                }) && partial.iter().any(|r| {
+                    r.objective == "drive"
+                        && r.backup_freshness_status == "met"
+                        && r.passes
+                }),
+                "one store's age is never borrowed for the other store",
             );
         }
 
@@ -4219,6 +5094,23 @@ fn recovery_objectives_self_test(objectives_path: &Path) -> i32 {
     if failures.is_empty() { 0 } else { 1 }
 }
 
+fn parse_key_value_arg(flag: &str, raw: &str) -> Result<(String, String), String> {
+    match raw.split_once('=') {
+        Some((id, value)) => {
+            let id = id.trim();
+            let value = value.trim();
+            if id.is_empty() {
+                return Err(format!("{} expects ID=VALUE", flag));
+            }
+            if value.is_empty() {
+                return Err(format!("{} expects a value for objective '{}'", flag, id));
+            }
+            Ok((id.to_string(), value.to_string()))
+        }
+        None => Err(format!("{} expects ID=VALUE", flag)),
+    }
+}
+
 fn recovery_objectives_run(args: &[String]) -> i32 {
     let mut objectives_path = default_objectives_path().display().to_string();
     let mut live = false;
@@ -4226,6 +5118,9 @@ fn recovery_objectives_run(args: &[String]) -> i32 {
     let mut token = env::var("GB_TOKEN").unwrap_or_default();
     let mut wait_seconds: i64 = 0;
     let mut last_backup: Option<i64> = None;
+    let mut backup_ages: Vec<(String, String)> = Vec::new();
+    let mut backup_observed: Vec<(String, String)> = Vec::new();
+    let mut backup_metadata_path: Option<String> = None;
     let mut objective_filters: Vec<String> = Vec::new();
     let mut as_json = false;
     let mut self_test = false;
@@ -4267,13 +5162,51 @@ fn recovery_objectives_run(args: &[String]) -> i32 {
                 None => return 2,
             },
             "--last-backup-minutes-ago" => match value_for(args, &mut i, "--last-backup-minutes-ago") {
-                Some(v) => match v.parse::<i64>() {
-                    Ok(n) => last_backup = Some(n),
+                Some(v) => match parse_age_minutes_text("scalar", &v) {
+                    Ok(n) => {
+                        if last_backup.is_some() {
+                            eprintln!("error: duplicate --last-backup-minutes-ago input");
+                            return 2;
+                        }
+                        last_backup = Some(n);
+                    }
                     Err(_) => {
-                        eprintln!("error: argument --last-backup-minutes-ago: invalid int value: '{}'", v);
+                        eprintln!(
+                            "error: argument --last-backup-minutes-ago: expected a non-negative integer value"
+                        );
                         return 2;
                     }
                 },
+                None => return 2,
+            },
+            "--backup-age" => match value_for(args, &mut i, "--backup-age") {
+                Some(v) => match parse_key_value_arg("--backup-age", &v) {
+                    Ok(pair) => backup_ages.push(pair),
+                    Err(error) => {
+                        eprintln!("error: {}", error);
+                        return 2;
+                    }
+                },
+                None => return 2,
+            },
+            "--backup-observed-at" => match value_for(args, &mut i, "--backup-observed-at") {
+                Some(v) => match parse_key_value_arg("--backup-observed-at", &v) {
+                    Ok(pair) => backup_observed.push(pair),
+                    Err(error) => {
+                        eprintln!("error: {}", error);
+                        return 2;
+                    }
+                },
+                None => return 2,
+            },
+            "--backup-metadata" => match value_for(args, &mut i, "--backup-metadata") {
+                Some(v) => {
+                    if backup_metadata_path.is_some() {
+                        eprintln!("error: duplicate --backup-metadata input");
+                        return 2;
+                    }
+                    backup_metadata_path = Some(v);
+                }
                 None => return 2,
             },
             "--objective" => match value_for(args, &mut i, "--objective") {
@@ -4301,24 +5234,78 @@ fn recovery_objectives_run(args: &[String]) -> i32 {
         }
     };
     let problems = validate_contract(&objectives, &repo_root());
-    let mut selected: Vec<Objective> = objectives
+    let unknown_filters: Vec<String> = objective_filters
+        .iter()
+        .filter(|filter| !objectives.iter().any(|objective| &objective.id == *filter))
+        .cloned()
+        .collect();
+    if !unknown_filters.is_empty() {
+        let formatted: Vec<String> = unknown_filters.iter().map(|f| py_repr_string(f)).collect();
+        eprintln!("recovery_objectives: unknown objective named [{}]", formatted.join(", "));
+        return 2;
+    }
+    let requested: Vec<Objective> = objectives
         .iter()
         .filter(|o| objective_filters.is_empty() || objective_filters.contains(&o.id))
         .cloned()
         .collect();
-    if !objective_filters.is_empty() && selected.is_empty() {
+    if !objective_filters.is_empty() && requested.is_empty() {
         let formatted: Vec<String> = objective_filters.iter().map(|f| py_repr_string(f)).collect();
         eprintln!("recovery_objectives: no objective named [{}]", formatted.join(", "));
         return 2;
     }
+    let requested_ids: Vec<String> = requested.iter().map(|objective| objective.id.clone()).collect();
+    let metadata = match &backup_metadata_path {
+        Some(path) => match fs::read_to_string(path) {
+            Ok(text) => match serde_json::from_str::<Value>(&text) {
+                Ok(value) => Some(value),
+                Err(error) => {
+                    eprintln!("recovery_objectives: invalid backup metadata JSON: {}", error);
+                    return 2;
+                }
+            },
+            Err(error) => {
+                eprintln!("recovery_objectives: cannot read backup metadata file: {}", error);
+                return 2;
+            }
+        },
+        None => None,
+    };
+    let backup_inputs = BackupInputs {
+        scalar: last_backup,
+        ages: backup_ages,
+        observed: backup_observed,
+        metadata,
+    };
+    let backup_evidence = match resolve_backup_evidence(
+        &objectives,
+        &requested_ids,
+        &backup_inputs,
+        now_utc(),
+    ) {
+        Ok(evidence) => evidence,
+        Err(error) => {
+            eprintln!("recovery_objectives: {}", error);
+            return 2;
+        }
+    };
     let mut results: Vec<ObjectiveResult> = Vec::new();
+    let mut skipped: BTreeMap<String, String> = BTreeMap::new();
     if live {
         if wait_seconds < 0 {
             eprintln!("recovery_objectives: --wait-seconds cannot be negative");
             return 2;
         }
+        let wait_ms = match wait_seconds.checked_mul(1000) {
+            Some(value) => value,
+            None => {
+                eprintln!("recovery_objectives: --wait-seconds is out of range");
+                return 2;
+            }
+        };
+        let mut evaluated_objectives = requested.clone();
         if token.is_empty() {
-            let protected: Vec<String> = selected
+            let protected: Vec<String> = requested
                 .iter()
                 .filter(|o| o.needs_authentication())
                 .map(|o| o.id.clone())
@@ -4329,37 +5316,39 @@ fn recovery_objectives_run(args: &[String]) -> i32 {
                     protected.join(", ")
                 );
             }
-            selected = selected.into_iter().filter(|o| !o.needs_authentication()).collect();
-            if selected.is_empty() {
-                eprintln!(
-                    "recovery_objectives: nothing to probe without a token (/api/health is public, /api/ready and /api/ops are authenticated)"
+            for objective in requested.iter().filter(|objective| objective.needs_authentication()) {
+                skipped.insert(
+                    objective.id.clone(),
+                    "no --token/GB_TOKEN; authenticated endpoint skipped".to_string(),
                 );
-                return 2;
+            }
+            evaluated_objectives.retain(|objective| !objective.needs_authentication());
+            if evaluated_objectives.is_empty() {
+                eprintln!(
+                    "recovery_objectives: warning — nothing to probe without a token (/api/health is public, /api/ready and /api/ops are authenticated)"
+                );
             }
         }
         let started = Instant::now();
         let token_opt = if token.is_empty() { None } else { Some(token.as_str()) };
         results = run_drill(
-            &selected,
+            &evaluated_objectives,
             |objective| http_get(&base_url, &objective.endpoint, token_opt, 2.0),
             || started.elapsed().as_millis() as i64,
             || thread::sleep(Duration::from_millis(250)),
             |_objective| {},
-            last_backup,
-            Some(wait_seconds * 1000),
+            &backup_evidence,
+            Some(wait_ms),
         );
     }
+    let summary = build_report_summary(&requested_ids, &results, &skipped, &problems, !live);
     if as_json {
-        let result_values: Vec<Value> = results.iter().map(ObjectiveResult::to_json).collect();
-        let payload = json!({"problems": problems.clone(), "results": result_values});
+        let payload = report_to_json(&summary, &results, &problems);
         println!("{}", serde_json::to_string_pretty(&payload).unwrap_or_default());
     } else {
-        println!("{}", render_text_results(&results, &problems));
+        println!("{}", render_text_results(&results, &problems, &summary));
     }
-    if !problems.is_empty() {
-        return 1;
-    }
-    if results.iter().all(|r| r.passes) { 0 } else { 1 }
+    objectives_exit_code(&problems, &summary)
 }
 
 // ---------------------------------------------------------------------------
@@ -6173,6 +7162,7 @@ fn objective_to_json(objective: &Objective) -> Value {
         "degraded": objective.degraded.clone(),
         "rto_minutes": objective.rto_minutes,
         "rpo_minutes": objective.rpo_minutes,
+        "rpo_policy": objective.rpo_policy.clone(),
         "runbook": objective.runbook.clone(),
         "rehearsal": objective.rehearsal.clone(),
         "tier": objective.tier,
@@ -6254,6 +7244,7 @@ fn recovery_common_run(args: &[String]) -> i32 {
             degraded: vec!["degraded".to_string()],
             rto_minutes: 5,
             rpo_minutes: 0,
+            rpo_policy: "not_applicable".to_string(),
             runbook: String::new(),
             rehearsal: String::new(),
             tier: 2,
@@ -6902,5 +7893,461 @@ mod tests {
     #[test]
     fn restore_drill_self_test_passes() {
         assert_eq!(restore_fixture_self_test(), 0);
+    }
+
+    fn objective_pair() -> (Objective, Objective) {
+        let map = objectives_map();
+        let database = match map.get("database") {
+            Some(objective) => objective.clone(),
+            None => panic!("database objective missing"),
+        };
+        let drive = match map.get("drive") {
+            Some(objective) => objective.clone(),
+            None => panic!("drive objective missing"),
+        };
+        (database, drive)
+    }
+
+    fn evaluate_live_fixture(
+        fixture: &HealthFixture,
+        objectives: &[Objective],
+        backups: &HashMap<String, BackupObservation>,
+    ) -> (Vec<ObjectiveResult>, ReportSummary, Value, String, i32) {
+        let clock = FakeClock::new();
+        let results = run_drill(
+            objectives,
+            |objective| http_get(&fixture.base_url(), &objective.endpoint, None, 2.0),
+            || clock.now(),
+            || {},
+            |_objective| {},
+            backups,
+            None,
+        );
+        let requested_ids: Vec<String> = objectives.iter().map(|o| o.id.clone()).collect();
+        let problems: Vec<String> = Vec::new();
+        let skipped: BTreeMap<String, String> = BTreeMap::new();
+        let summary = build_report_summary(&requested_ids, &results, &skipped, &problems, false);
+        let report = report_to_json(&summary, &results, &problems);
+        let text = render_text_results(&results, &problems, &summary);
+        let exit = objectives_exit_code(&problems, &summary);
+        (results, summary, report, text, exit)
+    }
+
+    fn assert_text_json_exit_agree(
+        summary: &ReportSummary,
+        report: &Value,
+        text: &str,
+        exit: i32,
+    ) {
+        assert_eq!(report["assessment"].as_str(), Some(summary.assessment.as_str()));
+        assert_eq!(report["complete"].as_bool(), Some(summary.complete));
+        assert_eq!(
+            report["all_objectives_passed"].as_bool(),
+            Some(summary.all_objectives_passed)
+        );
+        assert_eq!(
+            report["requested"]["count"].as_u64(),
+            Some(summary.requested_ids.len() as u64)
+        );
+        assert_eq!(
+            report["evaluated"]["count"].as_u64(),
+            Some(summary.evaluated_ids.len() as u64)
+        );
+        assert_eq!(
+            report["skipped"]["count"].as_u64(),
+            Some(summary.skipped_ids.len() as u64)
+        );
+        assert_eq!(
+            report["incomplete"]["count"].as_u64(),
+            Some(summary.incomplete_ids.len() as u64)
+        );
+        if summary.contract_only {
+            assert_eq!(exit, 0);
+            assert!(text.contains("contract ok"));
+        } else if summary.assessment == "ok" {
+            assert_eq!(exit, 0);
+            assert!(text.contains("RESULT: ok"));
+        } else if summary.assessment == "incomplete" {
+            assert_eq!(exit, 1);
+            assert!(text.contains("RESULT: INCOMPLETE"));
+        } else {
+            assert_eq!(exit, 1);
+            assert!(text.contains("RESULT: FAILED"));
+        }
+        assert!(text.contains(&format!("REQUESTED: {}", summary.requested_ids.len())));
+        assert!(text.contains(&format!("EVALUATED: {}", summary.evaluated_ids.len())));
+        assert!(text.contains(&format!("SKIPPED: {}", summary.skipped_ids.len())));
+        assert!(text.contains(&format!("INCOMPLETE: {}", summary.incomplete_ids.len())));
+    }
+
+    #[test]
+    fn recovery_objectives_missing_backup_evidence_is_incomplete_not_pass() {
+        let fixture = match HealthFixture::new() {
+            Ok(fixture) => fixture,
+            Err(error) => {
+                assert!(false, "fixture failed to start: {}", error);
+                return;
+            }
+        };
+        fixture.healthy();
+        let (database, drive) = objective_pair();
+        let (results, summary, report, text, exit) =
+            evaluate_live_fixture(&fixture, &[database, drive], &HashMap::new());
+        assert_eq!(summary.health_ok, Some(true));
+        assert_eq!(summary.assessment, "incomplete");
+        assert!(!summary.complete);
+        assert!(!summary.all_objectives_passed);
+        assert_eq!(
+            summary.incomplete_ids,
+            vec!["database".to_string(), "drive".to_string()]
+        );
+        assert_eq!(results.len(), 2);
+        for result in &results {
+            assert_eq!(result.health_status, "healthy");
+            assert_eq!(result.recovery_time_status, "met");
+            assert_eq!(result.backup_freshness_status, "missing");
+            assert_eq!(result.rpo_ok, None);
+            assert_eq!(result.completeness_status, "incomplete");
+            assert!(!result.passes);
+        }
+        assert!(text.contains("HEALTH CHECK: PASS"));
+        assert!(text.contains("backup_freshness=missing"));
+        assert!(!text.contains("backup_freshness=n/a"));
+        assert!(text.contains("RESULT: INCOMPLETE"));
+        assert_eq!(report["health_ok"].as_bool(), Some(true));
+        assert_eq!(report["incomplete"]["count"].as_u64(), Some(2));
+        assert_eq!(report["all_objectives_passed"].as_bool(), Some(false));
+        assert_eq!(report["results"][0]["backup_freshness"]["status"].as_str(), Some("missing"));
+        assert_text_json_exit_agree(&summary, &report, &text, exit);
+    }
+
+    #[test]
+    fn recovery_objectives_per_store_freshness_boundaries_and_breaches() {
+        let fixture = match HealthFixture::new() {
+            Ok(fixture) => fixture,
+            Err(error) => {
+                assert!(false, "fixture failed to start: {}", error);
+                return;
+            }
+        };
+        fixture.healthy();
+        let (database, drive) = objective_pair();
+        let cases: [(i64, i64, &str, &str, &str, Vec<&str>); 3] = [
+            (5, 15, "met", "met", "ok", Vec::<&str>::new()),
+            (6, 14, "breached", "met", "failed", vec!["database"]),
+            (4, 16, "met", "breached", "failed", vec!["drive"]),
+        ];
+        for (database_age, drive_age, database_status, drive_status, assessment, failed_ids) in cases {
+            let backups = synthetic_backup_map(&[("database", database_age), ("drive", drive_age)]);
+            let (results, summary, report, text, exit) = evaluate_live_fixture(
+                &fixture,
+                &[database.clone(), drive.clone()],
+                &backups,
+            );
+            let database_result = match results.iter().find(|result| result.objective == "database") {
+                Some(result) => result,
+                None => panic!("database result missing"),
+            };
+            let drive_result = match results.iter().find(|result| result.objective == "drive") {
+                Some(result) => result,
+                None => panic!("drive result missing"),
+            };
+            assert_eq!(database_result.backup_freshness_status, database_status);
+            assert_eq!(drive_result.backup_freshness_status, drive_status);
+            assert_eq!(summary.assessment, assessment);
+            assert_eq!(summary.failed_ids.len(), failed_ids.len());
+            for failed in failed_ids {
+                assert!(summary.failed_ids.contains(&failed.to_string()));
+                assert!(text.contains(failed));
+            }
+            if assessment == "ok" {
+                assert!(summary.complete);
+                assert!(summary.all_objectives_passed);
+                assert!(database_result.passes && drive_result.passes);
+                assert_eq!(summary.health_ok, Some(true));
+            } else {
+                assert!(!summary.all_objectives_passed);
+            }
+            assert_text_json_exit_agree(&summary, &report, &text, exit);
+        }
+    }
+
+    #[test]
+    fn recovery_objectives_never_borrow_one_store_age_for_another() {
+        let fixture = match HealthFixture::new() {
+            Ok(fixture) => fixture,
+            Err(error) => {
+                assert!(false, "fixture failed to start: {}", error);
+                return;
+            }
+        };
+        fixture.healthy();
+        let (database, drive) = objective_pair();
+        let backups = synthetic_backup_map(&[("drive", 1)]);
+        let (results, summary, report, text, exit) =
+            evaluate_live_fixture(&fixture, &[database, drive], &backups);
+        let database_result = match results.iter().find(|result| result.objective == "database") {
+            Some(result) => result,
+            None => panic!("database result missing"),
+        };
+        let drive_result = match results.iter().find(|result| result.objective == "drive") {
+            Some(result) => result,
+            None => panic!("drive result missing"),
+        };
+        assert_eq!(database_result.backup_freshness_status, "missing");
+        assert!(!database_result.passes);
+        assert_eq!(drive_result.backup_freshness_status, "met");
+        assert!(drive_result.passes);
+        assert_eq!(summary.assessment, "incomplete");
+        assert_eq!(summary.incomplete_ids, vec!["database".to_string()]);
+        assert_eq!(report["incomplete"]["ids"][0].as_str(), Some("database"));
+        assert_text_json_exit_agree(&summary, &report, &text, exit);
+    }
+
+    #[test]
+    fn recovery_objectives_requested_skipped_is_counted_with_reason() {
+        let fixture = match HealthFixture::new() {
+            Ok(fixture) => fixture,
+            Err(error) => {
+                assert!(false, "fixture failed to start: {}", error);
+                return;
+            }
+        };
+        fixture.healthy();
+        let (database, drive) = objective_pair();
+        let backups = synthetic_backup_map(&[("database", 5), ("drive", 1)]);
+        let clock = FakeClock::new();
+        let results = run_drill(
+            &[database],
+            |objective| http_get(&fixture.base_url(), &objective.endpoint, None, 2.0),
+            || clock.now(),
+            || {},
+            |_objective| {},
+            &backups,
+            None,
+        );
+        let requested_ids = vec!["database".to_string(), "drive".to_string()];
+        let mut skipped: BTreeMap<String, String> = BTreeMap::new();
+        skipped.insert(
+            "drive".to_string(),
+            "no --token/GB_TOKEN; authenticated endpoint skipped".to_string(),
+        );
+        let problems: Vec<String> = Vec::new();
+        let summary =
+            build_report_summary(&requested_ids, &results, &skipped, &problems, false);
+        let report = report_to_json(&summary, &results, &problems);
+        let text = render_text_results(&results, &problems, &summary);
+        let exit = objectives_exit_code(&problems, &summary);
+        assert_eq!(summary.requested_ids.len(), 2);
+        assert_eq!(summary.evaluated_ids, vec!["database".to_string()]);
+        assert_eq!(summary.skipped_ids, vec!["drive".to_string()]);
+        assert_eq!(summary.incomplete_ids, vec!["drive".to_string()]);
+        assert_eq!(summary.assessment, "incomplete");
+        assert!(text.contains("SKIPPED: 1 [drive]"));
+        assert!(text.contains("no --token/GB_TOKEN; authenticated endpoint skipped"));
+        assert!(text.contains("REQUESTED: 2 [database, drive]"));
+        assert_eq!(report["requested"]["count"].as_u64(), Some(2));
+        assert_eq!(report["evaluated"]["count"].as_u64(), Some(1));
+        assert_eq!(report["skipped"]["count"].as_u64(), Some(1));
+        assert!(report["skipped"]["reasons"]["drive"].is_string());
+        assert_text_json_exit_agree(&summary, &report, &text, exit);
+    }
+
+    #[test]
+    fn recovery_objectives_input_errors_are_deterministic() {
+        let map = objectives_map();
+        let objectives: Vec<Objective> = map.into_iter().map(|(_, objective)| objective).collect();
+        let selected = vec!["database".to_string(), "drive".to_string()];
+        let now = match parse_iso_ts("2026-12-16T12:00:00Z", true) {
+            Ok(moment) => moment,
+            Err(error) => {
+                assert!(false, "fixed timestamp invalid: {}", error);
+                return;
+            }
+        };
+        let empty = || BackupInputs {
+            scalar: None,
+            ages: Vec::new(),
+            observed: Vec::new(),
+            metadata: None,
+        };
+
+        let mut scalar_multi = empty();
+        scalar_multi.scalar = Some(5);
+        assert!(resolve_backup_evidence(&objectives, &selected, &scalar_multi, now)
+            .err()
+            .map_or(false, |error| error.contains("ambiguous")));
+
+        let database_only = vec!["database".to_string()];
+        let scalar_single = match resolve_backup_evidence(&objectives, &database_only, &scalar_multi, now) {
+            Ok(evidence) => evidence,
+            Err(error) => {
+                assert!(false, "single-target scalar should resolve: {}", error);
+                return;
+            }
+        };
+        assert_eq!(scalar_single.get("database").map(|obs| obs.age_minutes), Some(5));
+        assert_eq!(
+            scalar_single.get("database").map(|obs| obs.source.as_str()),
+            Some("scalar")
+        );
+
+        for invalid in ["-1", "abc", "5.5", ""] {
+            let mut inputs = empty();
+            inputs.ages.push(("database".to_string(), invalid.to_string()));
+            assert!(
+                resolve_backup_evidence(&objectives, &selected, &inputs, now).is_err(),
+                "invalid age {} must be rejected",
+                invalid
+            );
+        }
+
+        let mut duplicate = empty();
+        duplicate.ages.push(("database".to_string(), "5".to_string()));
+        duplicate.ages.push(("database".to_string(), "5".to_string()));
+        assert!(resolve_backup_evidence(&objectives, &selected, &duplicate, now)
+            .err()
+            .map_or(false, |error| error.contains("duplicate")));
+
+        let mut conflicting = empty();
+        conflicting.ages.push(("database".to_string(), "5".to_string()));
+        conflicting
+            .observed
+            .push(("database".to_string(), "2026-12-16T11:55:00Z".to_string()));
+        assert!(resolve_backup_evidence(&objectives, &selected, &conflicting, now).is_err());
+
+        let mut unknown = empty();
+        unknown.metadata = Some(json!({"unknown_store": 5}));
+        assert!(resolve_backup_evidence(&objectives, &selected, &unknown, now)
+            .err()
+            .map_or(false, |error| error.contains("unknown objective id")));
+
+        let mut cache_evidence = empty();
+        cache_evidence.metadata = Some(json!({"cache": 5}));
+        assert!(resolve_backup_evidence(&objectives, &selected, &cache_evidence, now).is_err());
+
+        let mut future = empty();
+        future.observed.push((
+            "database".to_string(),
+            "2026-12-16T12:01:00Z".to_string(),
+        ));
+        assert!(resolve_backup_evidence(&objectives, &selected, &future, now)
+            .err()
+            .map_or(false, |error| error.contains("future")));
+
+        let mut metadata_conflict = empty();
+        metadata_conflict.metadata = Some(json!({
+            "database": {"age_minutes": 5, "observed_at": "2026-12-16T11:55:00Z"}
+        }));
+        assert!(resolve_backup_evidence(&objectives, &selected, &metadata_conflict, now).is_err());
+
+        let mut metadata_unknown_field = empty();
+        metadata_unknown_field.metadata = Some(json!({
+            "database": {"age_minutes": 5, "backup_path": "/private/dump"}
+        }));
+        assert!(resolve_backup_evidence(&objectives, &selected, &metadata_unknown_field, now).is_err());
+
+        let mut metadata_bad_age = empty();
+        metadata_bad_age.metadata = Some(json!({"database": {"age_minutes": -1}}));
+        assert!(resolve_backup_evidence(&objectives, &selected, &metadata_bad_age, now).is_err());
+        metadata_bad_age.metadata = Some(json!({"database": {"age_minutes": 5.5}}));
+        assert!(resolve_backup_evidence(&objectives, &selected, &metadata_bad_age, now).is_err());
+
+        let mut metadata_timestamp = empty();
+        metadata_timestamp.metadata = Some(json!({
+            "database": {"observed_at": "2026-12-16T11:55:00Z"},
+            "drive": {"observed_at": "2026-12-16T11:45:00Z"}
+        }));
+        let resolved = match resolve_backup_evidence(&objectives, &selected, &metadata_timestamp, now) {
+            Ok(evidence) => evidence,
+            Err(error) => {
+                assert!(false, "valid timestamp metadata should resolve: {}", error);
+                return;
+            }
+        };
+        assert_eq!(resolved.get("database").map(|obs| obs.age_minutes), Some(5));
+        assert_eq!(resolved.get("drive").map(|obs| obs.age_minutes), Some(15));
+        assert_eq!(
+            resolved.get("database").map(|obs| obs.source.as_str()),
+            Some("metadata_observed_at")
+        );
+    }
+
+    #[test]
+    fn recovery_objectives_zero_loss_and_not_applicable_policies_are_distinct() {
+        let zero_loss = Objective {
+            id: "zero_loss_store".to_string(),
+            service: "vault".to_string(),
+            endpoint: "/api/ready".to_string(),
+            probe: "dependencies.vault.status".to_string(),
+            healthy: vec!["ok".to_string()],
+            degraded: vec!["not_configured".to_string()],
+            rto_minutes: 10,
+            rpo_minutes: 0,
+            rpo_policy: "zero_loss".to_string(),
+            runbook: String::new(),
+            rehearsal: String::new(),
+            tier: 1,
+        };
+        assert_eq!(
+            evaluate_backup_freshness(&zero_loss, None).status,
+            "missing"
+        );
+        let zero_age = BackupObservation {
+            age_minutes: 0,
+            source: "synthetic_age".to_string(),
+            observed_at: None,
+        };
+        assert_eq!(
+            evaluate_backup_freshness(&zero_loss, Some(&zero_age)).status,
+            "met"
+        );
+        let one_minute = BackupObservation {
+            age_minutes: 1,
+            source: "synthetic_age".to_string(),
+            observed_at: None,
+        };
+        assert_eq!(
+            evaluate_backup_freshness(&zero_loss, Some(&one_minute)).status,
+            "breached"
+        );
+
+        let map = objectives_map();
+        let cache = match map.get("cache") {
+            Some(objective) => objective,
+            None => {
+                assert!(false, "cache objective missing");
+                return;
+            }
+        };
+        assert_eq!(cache.rpo_policy, "not_applicable");
+        assert_eq!(
+            evaluate_backup_freshness(cache, None).status,
+            "not_applicable"
+        );
+    }
+
+    #[test]
+    fn recovery_objectives_contract_only_remains_usable_without_service() {
+        let objectives = match load_objectives(&default_objectives_path()) {
+            Ok(list) => list,
+            Err(error) => {
+                assert!(false, "load objectives failed: {}", error);
+                return;
+            }
+        };
+        let requested_ids: Vec<String> = objectives.iter().map(|o| o.id.clone()).collect();
+        let skipped: BTreeMap<String, String> = BTreeMap::new();
+        let problems: Vec<String> = Vec::new();
+        let summary = build_report_summary(&requested_ids, &[], &skipped, &problems, true);
+        let report = report_to_json(&summary, &[], &problems);
+        let text = render_text_results(&[], &problems, &summary);
+        let exit = objectives_exit_code(&problems, &summary);
+        assert_eq!(summary.assessment, "contract_ok");
+        assert_eq!(report["contract_only"].as_bool(), Some(true));
+        assert_eq!(report["requested"]["count"].as_u64(), Some(requested_ids.len() as u64));
+        assert_eq!(report["evaluated"]["count"].as_u64(), Some(0));
+        assert_eq!(report["health_check"]["status"].as_str(), Some("not_evaluated"));
+        assert_text_json_exit_agree(&summary, &report, &text, exit);
     }
 }
