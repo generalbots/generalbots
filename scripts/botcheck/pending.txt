@@ -1083,3 +1083,4 @@ botui/ui/suite/tests/webtest_uat_gaps.js
 botui/ui/suite/tests/webtest_video.js
 botui/ui/suite/video/tests/3519_camera_review_test.js
 botui/ui/suite/tests/issue_4190_slides_canvas_scene_offline.js
+botui/ui/suite/tests/issue_4174_settings_model_providers_offline.js
