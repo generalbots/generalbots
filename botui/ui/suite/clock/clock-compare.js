@@ -137,6 +137,18 @@
         if (status) status.textContent = '';
     }
 
+    function showDraftStale() {
+        var refresh = el('gb-clock-refresh-draft');
+        if (refresh) refresh.hidden = false;
+        showStatus(t('clock-draft-stale',
+            'The selected time changed. Refresh the time block to keep your manual notes.'));
+    }
+
+    function clearDraftStale() {
+        var refresh = el('gb-clock-refresh-draft');
+        if (refresh) refresh.hidden = true;
+    }
+
     function setInstant(next, live) {
         if (!(next instanceof Date) || isNaN(next.getTime())) return;
         var draftPanel = el('gb-clock-calendar-draft');
@@ -149,18 +161,18 @@
             if (draftWasGenerated || !draftField.value) {
                 state.draftGenerated = draftText();
                 draftField.value = state.draftGenerated;
+                clearDraftStale();
             } else {
-                showStatus(t('clock-draft-stale',
-                    'The selected time changed. Refresh the time block to keep your manual notes.'));
+                showDraftStale();
             }
         }
         updateChat();
     }
 
     function now() {
-        setInstant(new Date(), true);
         var status = el('gb-clock-compare-status');
         if (status) status.textContent = '';
+        setInstant(new Date(), true);
     }
 
     function formatLocal(instant) {
@@ -188,12 +200,30 @@
         if (!text.value || text.value === state.draftGenerated) {
             state.draftGenerated = draftText();
             text.value = state.draftGenerated;
+            clearDraftStale();
         } else if (text.value !== state.draftGenerated) {
-            showStatus(t('clock-draft-stale',
-                'The selected time changed. Refresh the time block to keep your manual notes.'));
+            showDraftStale();
         }
         panel.hidden = false;
         text.focus();
+    }
+
+    /* #4053 — refresh only the generated time/zone block. Every character the
+       user added after it is carried over once, and the snapshot is advanced
+       so Copy now uses the selected instant. */
+    function refreshDraft() {
+        var text = el('gb-clock-draft-text');
+        var panel = el('gb-clock-calendar-draft');
+        if (!text || (panel && panel.hidden)) return;
+        var current = text.value;
+        var previous = state.draftGenerated;
+        var note = "";
+        if (previous && current.indexOf(previous) === 0) note = current.slice(previous.length);
+        else if (current && current !== previous) note = "\n" + current;
+        state.draftGenerated = draftText();
+        text.value = state.draftGenerated + note;
+        clearDraftStale();
+        showStatus(t('clock-draft-updated', 'Time block updated. Your notes were kept.'));
     }
 
     function chatZones() {
@@ -299,6 +329,7 @@
         var exact = el('gb-clock-exact');
         var calendar = el('gb-clock-calendar');
         var copy = el('gb-clock-copy-draft');
+        var refresh = el('gb-clock-refresh-draft');
         var open = el('gb-clock-open-calendar');
         if (pin) pin.addEventListener('click', pinZone);
         if (back) back.addEventListener('click', now);
@@ -312,6 +343,7 @@
             if (!isNaN(next.getTime())) setInstant(next);
         });
         if (calendar) calendar.addEventListener('click', openDraft);
+        if (refresh) refresh.addEventListener('click', refreshDraft);
         if (copy) copy.addEventListener('click', copyDraft);
         if (open) open.addEventListener('click', openCalendar);
         bindChat();
@@ -331,6 +363,7 @@
 
     window.GBClockCompare = {
         draftText: draftText,
+        refreshDraft: refreshDraft,
         chatContext: chatContext,
         setInstant: setInstant,
         get state() { return state; },
