@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/vault/vault.css?v=2" />
+<link rel="stylesheet" href="/suite/vault/vault.css?v=3" />
 <div class="gb-app vault-app" data-gb-app="vault">
   <header class="vault-header">
     <div class="vault-heading">
@@ -15,6 +15,9 @@
       </span>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-ask-chat"
               data-i18n="vault-ask-chat" data-i18n-aria-label="vault-ask-chat">Ask about this workflow</button>
+      <button type="button" class="vault-btn vault-btn-ghost" id="vault-review-open"
+              aria-expanded="false" aria-controls="vault-review-panel"
+              data-i18n="vault-review-open">Upcoming reviews</button>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-refresh" data-i18n="vault-refresh">Refresh</button>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-import-open" data-admin-only data-i18n="vault-import">Import</button>
       <button type="button" class="vault-btn vault-btn-primary" id="vault-new" data-i18n="vault-new">New credential</button>
@@ -28,6 +31,33 @@
     <button type="button" class="vault-summary-item" data-vault-summary="review" aria-pressed="false"><strong>0</strong> <span data-i18n="vault-summary-review">Review required</span></button>
     <button type="button" class="vault-summary-item" data-vault-summary="available" aria-pressed="false"><strong>0</strong> <span data-i18n="vault-summary-available">Available</span></button>
     <button type="button" class="vault-summary-item" data-vault-summary="inaccessible" aria-pressed="false"><strong>0</strong> <span data-i18n="vault-summary-inaccessible">Inaccessible</span></button>
+  </section>
+
+  <section class="vault-review-panel" id="vault-review-panel" aria-labelledby="vault-review-title" hidden>
+    <div class="vault-review-head">
+      <div>
+        <h2 id="vault-review-title" data-i18n="vault-review-title">Upcoming reviews</h2>
+        <p class="vault-review-hint" data-i18n="vault-review-hint">Plan review dates by owner or week. Review dates are kept separately from record expiry and never change it.</p>
+      </div>
+      <div class="vault-review-controls">
+        <label class="vault-field">
+          <span class="vault-label" data-i18n="vault-review-group">Group by</span>
+          <select id="vault-review-group">
+            <option value="owner" data-i18n="vault-review-group-owner">Owner</option>
+            <option value="week" data-i18n="vault-review-group-week">Week</option>
+          </select>
+        </label>
+        <label class="vault-field">
+          <span class="vault-label" data-i18n="vault-review-workspace">Workspace</span>
+          <select id="vault-review-workspace"></select>
+        </label>
+      </div>
+    </div>
+    <div class="vault-review-summary" id="vault-review-summary" role="status" aria-live="polite"></div>
+    <div class="vault-review-agenda" id="vault-review-agenda"></div>
+    <p class="vault-review-error" id="vault-review-error" role="alert" hidden></p>
+    <button type="button" class="vault-btn" id="vault-review-retry" data-i18n="vault-review-retry" hidden>Retry</button>
+    <div class="sr-only" id="vault-review-status" role="status" aria-live="polite" aria-atomic="true"></div>
   </section>
 
   <div class="vault-toolbar" role="search">
@@ -88,4 +118,6 @@
 <script src="/suite/vault/modules/02_render.js"></script>
 <script src="/suite/vault/modules/03_events.js"></script>
 <script src="/suite/vault/modules/05_triage_access.js"></script>
+<script src="/suite/vault/modules/06_review_plan.js"></script>
+<script src="/suite/vault/modules/07_review_plan_render.js"></script>
 <script src="/suite/vault/modules/99_init.js"></script>

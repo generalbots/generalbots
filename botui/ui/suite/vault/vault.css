@@ -356,3 +356,73 @@
   .vault-chat-host { margin: 0 12px 12px; }
   .vault-summary-item { flex: 1 1 calc(50% - 8px); justify-content: center; }
 }
+
+/* #4101 — review agenda: owner/week sections, 44px targets, no page scroll. */
+.vault-review-panel {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-surface-solid);
+  padding: 16px;
+  box-shadow: var(--id-shadow-card);
+}
+.vault-review-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.vault-review-head h2 { margin: 0; font-size: var(--id-text-xl); }
+.vault-review-hint { margin: 4px 0 0; max-width: 62ch; color: var(--id-muted); font-size: var(--id-text-sm); }
+.vault-review-controls { display: flex; flex-wrap: wrap; gap: 12px; }
+.vault-review-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.vault-review-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+.vault-review-count strong { color: var(--id-ink); }
+.vault-review-agenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.vault-review-section {
+  border: 1px solid var(--id-line-soft);
+  border-radius: var(--id-radius-control);
+  background: var(--id-paper);
+  padding: 12px;
+  min-width: 0;
+}
+.vault-review-section h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: var(--id-text-sm); }
+.vault-review-section[data-vault-review-section="overdue"] h3 { color: var(--id-danger-text); }
+.vault-review-section[data-vault-review-section="upcoming"] h3 { color: var(--id-warn-text); }
+.vault-review-list, .vault-review-rows { list-style: none; margin: 0; padding: 0; }
+.vault-review-rows { display: flex; flex-direction: column; gap: 8px; }
+.vault-review-group + .vault-review-group { margin-top: 12px; }
+.vault-review-group h4 { margin: 0 0 6px; color: var(--id-muted); font-size: var(--id-text-xs); text-transform: uppercase; letter-spacing: .04em; }
+.vault-review-row {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.vault-review-row.is-selected { border-color: var(--id-accent); }
+.vault-review-label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--id-text-sm); }
+.vault-review-badge { padding: 1px 8px; border-radius: var(--id-radius-pill); background: var(--id-success-soft); color: var(--id-success-text); font-size: var(--id-text-xs); }
+.vault-review-meta { display: grid; gap: 4px; margin: 8px 0; }
+.vault-review-meta div { display: flex; justify-content: space-between; gap: 8px; }
+.vault-review-meta dt { color: var(--id-muted); font-size: var(--id-text-xs); }
+.vault-review-meta dd { margin: 0; text-align: right; font-size: var(--id-text-xs); }
+.vault-review-preview { margin: 4px 0 0; color: var(--id-accent); font-size: var(--id-text-xs); }
+.vault-review-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.vault-review-date { flex: 1 1 9rem; min-width: 0; }
+.vault-review-actions .vault-btn, .vault-review-date input { min-height: 44px; }
+.vault-review-actions .vault-btn:focus-visible, .vault-review-date input:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.vault-review-history { margin: 8px 0; color: var(--id-muted); font-size: var(--id-text-xs); }
+.vault-review-history summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.vault-review-empty { margin: 0; color: var(--id-muted); font-size: var(--id-text-sm); }
+.vault-review-error { margin: 8px 0 0; color: var(--id-danger-text); font-size: var(--id-text-sm); }
+
+@media (max-width: 600px) {
+  .vault-review-panel { padding: 12px; }
+  .vault-review-agenda { grid-template-columns: minmax(0, 1fr); }
+  .vault-review-actions .vault-btn, .vault-review-date { flex: 1 1 100%; }
+}
