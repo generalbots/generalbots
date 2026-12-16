@@ -6,7 +6,7 @@
 
 CREATE TABLE IF NOT EXISTS signup_attempts (
     id UUID PRIMARY KEY,
-    idempotency_key TEXT NOT NULL UNIQUE,
+    idempotency_key TEXT NOT NULL,
     resume_token_hash TEXT NOT NULL UNIQUE,
     request_fingerprint TEXT NOT NULL,
     email TEXT NOT NULL,
@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS signup_attempts (
     invoice_id UUID,
     workspace_id UUID,
     directory_user_id TEXT,
+    directory_identity_owned BOOLEAN NOT NULL DEFAULT FALSE,
     org_slug TEXT,
     bucket TEXT,
     provider_id UUID,
@@ -60,11 +61,14 @@ CREATE INDEX IF NOT EXISTS idx_signup_attempts_status
     ON signup_attempts (status);
 CREATE INDEX IF NOT EXISTS idx_signup_attempts_expires
     ON signup_attempts (expires_at);
--- One non-cancelled attempt per address: retries reuse the row even when the
--- client lost its idempotency key or response. Starting over cancels it first.
+-- One active attempt per address: cancelled and expired attempts stay as
+-- tombstones but must not block starting over.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_signup_attempts_one_per_email
     ON signup_attempts (LOWER(email))
-    WHERE status <> 'cancelled';
+    WHERE status NOT IN ('cancelled', 'expired');
+CREATE UNIQUE INDEX IF NOT EXISTS idx_signup_attempts_active_idempotency
+    ON signup_attempts (idempotency_key)
+    WHERE status NOT IN ('cancelled', 'expired');
 
 CREATE TABLE IF NOT EXISTS signup_attempt_stages (
     attempt_id UUID NOT NULL REFERENCES signup_attempts(id) ON DELETE CASCADE,

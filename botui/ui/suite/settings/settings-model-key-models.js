@@ -117,7 +117,7 @@
       say("", t("mdl-km-saving", "Saving…"));
       C.json("/api/llm/accounts", { method: "PUT", body: JSON.stringify(r) })
         .then(function () {
-          account = { id: ctx.id, has_key: !!ctx.key() || storedKey(), enabled: r.enabled };
+          account = { id: ctx.id, has_key: !!String(ctx.key() || "").trim() || storedKey(), enabled: r.enabled };
           say("gb-prov-ok", t("mdl-km-saved", "Models saved. The ones switched on appear in the chat menu."));
         })
         .catch(function (e) {

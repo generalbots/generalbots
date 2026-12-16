@@ -230,3 +230,111 @@ fn simultaneous_address_reservations_conflict_and_expired_ones_are_reusable() {
         ReservationAction::Acquire
     );
 }
+
+#[test]
+fn bot_host_validates_the_label_before_concatenating() {
+    assert_eq!(bot_host("bad_label", "generalbots.org"), Err(SignupAddressError::InvalidLabel));
+    assert_eq!(bot_host("bad/label", "generalbots.org"), Err(SignupAddressError::InvalidLabel));
+    assert_eq!(bot_host("-bad", "generalbots.org"), Err(SignupAddressError::InvalidLabel));
+    assert_eq!(bot_host("BAD", "generalbots.org"), Err(SignupAddressError::InvalidLabel));
+    assert_eq!(bot_host("", "generalbots.org"), Err(SignupAddressError::InvalidLabel));
+    assert_eq!(
+        bot_host(&"a".repeat(64), "generalbots.org"),
+        Err(SignupAddressError::InvalidLabel)
+    );
+    assert_eq!(
+        bot_host("my-bot", "generalbots.org.").expect("normalized host"),
+        "my-bot.generalbots.org"
+    );
+}
+
+#[test]
+fn directory_user_ids_cannot_inject_url_paths() {
+    assert!(directory_user_id_is_safe("1234567890"));
+    assert!(directory_user_id_is_safe("zitadel-abc123"));
+    assert!(directory_user_id_is_safe("8f14e45f-ea2c-4f70-9f0e-123456789abc"));
+    assert!(!directory_user_id_is_safe(""));
+    assert!(!directory_user_id_is_safe("."));
+    assert!(!directory_user_id_is_safe(".."));
+    assert!(!directory_user_id_is_safe("../users"));
+    assert!(!directory_user_id_is_safe("user/password"));
+    assert!(!directory_user_id_is_safe("user?x=1"));
+    assert!(!directory_user_id_is_safe("user#frag"));
+    assert!(!directory_user_id_is_safe("user%2fadmin"));
+    assert!(!directory_user_id_is_safe("user\n"));
+    assert!(!directory_user_id_is_safe(&"a".repeat(201)));
+}
+
+#[test]
+fn start_over_is_limited_to_recoverable_states() {
+    assert!(can_start_over_status(SignupStatus::AwaitingVerification));
+    assert!(can_start_over_status(SignupStatus::Failed));
+    assert!(can_start_over_status(SignupStatus::NeedsTemplateChoice));
+    assert!(can_start_over_status(SignupStatus::Expired));
+    assert!(!can_start_over_status(SignupStatus::VerifiedSetupPending));
+    assert!(!can_start_over_status(SignupStatus::Provisioning));
+    assert!(!can_start_over_status(SignupStatus::Ready));
+    assert!(!can_start_over_status(SignupStatus::QuoteRequested));
+    assert!(!can_start_over_status(SignupStatus::Cancelled));
+    let mut snap = snapshot(SignupStatus::Provisioning);
+    snap.verification_state = VerificationState::Verified;
+    let public = build_public_status(&snap, Utc::now());
+    assert!(!public.can_start_over);
+}
+
+#[test]
+fn a_future_resend_window_never_reports_more_than_one_hour() {
+    let now = Utc::now();
+    let future = now + chrono::Duration::hours(2);
+    assert_eq!(
+        resend_decision(now, None, Some(future), RESEND_MAX_PER_WINDOW),
+        ResendDecision::WindowExhausted {
+            retry_after_seconds: chrono::Duration::seconds(RESEND_WINDOW_SECONDS).num_seconds()
+        }
+    );
+}
+
+#[test]
+fn migration_allows_new_attempts_after_cancel_or_expiry() {
+    let sql = include_str!("../../../../migrations/6.9.71-signup-resume/up.sql");
+    assert!(sql.contains("directory_identity_owned BOOLEAN NOT NULL DEFAULT FALSE"));
+    assert!(!sql.contains("idempotency_key TEXT NOT NULL UNIQUE"));
+    assert!(sql.contains("WHERE status NOT IN ('cancelled', 'expired')"));
+    assert!(sql.contains("idx_signup_attempts_active_idempotency"));
+}
+
+#[test]
+fn stored_queries_and_claims_ignore_inactive_attempts() {
+    let store = include_str!("store.rs");
+    assert!(store.contains("WHERE idempotency_key = $1 AND status NOT IN ('cancelled', 'expired')"));
+    assert!(store.contains("WHERE LOWER(email) = LOWER($1) AND status NOT IN ('cancelled', 'expired')"));
+    assert!(store.contains("expires_at > $2"));
+    assert!(store.contains("verification_state <> 'verified'"));
+    assert!(store.contains("resend_count_in_window < 5"));
+    let api = include_str!("../../api/signup_resume.rs");
+    assert!(api.contains("claim_resend_slot"));
+    assert!(api.contains("directory_identity_owned"));
+    assert!(api.contains("parsed_verification() != VerificationState::Verified"));
+}
+
+#[test]
+fn unverified_failures_are_not_offered_manual_setup_retry() {
+    let failed = snapshot(SignupStatus::Failed);
+    let public = build_public_status(&failed, Utc::now());
+    assert!(!public.can_retry);
+    assert!(public.can_start_over);
+    let mut verified = snapshot(SignupStatus::Failed);
+    verified.verification_state = VerificationState::Verified;
+    let public = build_public_status(&verified, Utc::now());
+    assert!(public.can_retry);
+}
+
+#[test]
+fn new_tokens_are_url_safe_and_fit_the_cookie_value() {
+    let token = new_resume_token();
+    assert_eq!(token.len(), 43);
+    assert!(token
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    assert_eq!(hash_resume_token(&token).len(), 64);
+}

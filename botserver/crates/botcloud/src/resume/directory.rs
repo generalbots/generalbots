@@ -8,7 +8,8 @@ use crate::api::{directory_url_allows_password, signup_email_verified};
 use crate::SaasService;
 
 use super::model::VerificationState;
-use super::store::AttemptRow;
+use super::rules::directory_user_id_is_safe;
+use super::store::{mark_directory_identity_owned, AttemptRow};
 
 pub(crate) enum DirectoryStageOutcome {
     Provisioned { user_id: String, verified: bool },
@@ -63,6 +64,30 @@ async fn search_directory_user_id(
         .and_then(|user| user.get("id"))
         .and_then(|id| id.as_str())
         .map(str::to_string))
+}
+
+async fn probe_directory_password(
+    client: &reqwest::Client,
+    dir_url: &str,
+    token: &str,
+    external_domain: Option<&str>,
+    email: &str,
+    password: &str,
+) -> bool {
+    let probe = with_dir_headers(
+        client.post(format!("{dir_url}/v2/sessions")),
+        token,
+        external_domain,
+    )
+    .json(&serde_json::json!({
+        "checks": {
+            "user": { "loginName": email },
+            "password": { "password": password }
+        }
+    }))
+    .send()
+    .await;
+    matches!(probe, Ok(response) if response.status().is_success())
 }
 
 /// Creates or reconciles the directory identity. A retry after a lost
@@ -194,45 +219,62 @@ pub(crate) async fn provision_directory_identity(
             verification: VerificationState::Unknown,
         };
     };
+    if !directory_user_id_is_safe(&user_id) {
+        return DirectoryStageOutcome::Failed {
+            code: "identity_provisioning_failed",
+            verification: VerificationState::Unknown,
+        };
+    }
 
     if let Some(password) = password.map(str::trim).filter(|p| !p.is_empty()) {
-        let pw_request = with_dir_headers(
-            client.post(format!("{dir_url}/management/v1/users/{user_id}/password")),
-            dir_token,
-            external,
-        )
-        .json(&serde_json::json!({ "password": password }));
-        let pw_result = pw_request.send().await;
-        let pw_ok = match pw_result {
-            Ok(response) if response.status().is_success() => {
-                let probe = with_dir_headers(
-                    client.post(format!("{dir_url}/v2/sessions")),
-                    dir_token,
-                    external,
-                )
-                .json(&serde_json::json!({
-                    "checks": {
-                        "user": { "loginName": attempt.email },
-                        "password": { "password": password }
-                    }
-                }))
-                .send()
-                .await;
-                matches!(probe, Ok(probe_response) if probe_response.status().is_success())
+        let mut pw_ok = false;
+        if created_here {
+            let pw_request = with_dir_headers(
+                client.post(format!("{dir_url}/management/v1/users/{user_id}/password")),
+                dir_token,
+                external,
+            )
+            .json(&serde_json::json!({ "password": password }));
+            match pw_request.send().await {
+                Ok(response) if response.status().is_success() => {
+                    pw_ok = probe_directory_password(
+                        &client,
+                        dir_url,
+                        dir_token,
+                        external,
+                        &attempt.email,
+                        password,
+                    )
+                    .await;
+                }
+                Ok(response) => {
+                    tracing::error!(
+                        "signup: Zitadel password set returned {} for attempt {}",
+                        response.status(),
+                        attempt.id
+                    );
+                }
+                Err(_) => {
+                    tracing::error!(
+                        "signup: Zitadel password set transport error for attempt {}",
+                        attempt.id
+                    );
+                }
             }
-            Ok(response) => {
-                tracing::error!(
-                    "signup: Zitadel password set returned {} for attempt {}",
-                    response.status(),
-                    attempt.id
-                );
-                false
-            }
-            Err(_) => {
-                tracing::error!("signup: Zitadel password set transport error for attempt {}", attempt.id);
-                false
-            }
-        };
+        } else {
+            // Never overwrite the credential of an identity that predates this
+            // call. A successful probe only proves a retry of an import that
+            // already carried this password.
+            pw_ok = probe_directory_password(
+                &client,
+                dir_url,
+                dir_token,
+                external,
+                &attempt.email,
+                password,
+            )
+            .await;
+        }
         if !pw_ok {
             if created_here {
                 let delete = with_dir_headers(
@@ -255,6 +297,30 @@ pub(crate) async fn provision_directory_identity(
                 verification: VerificationState::Unknown,
             };
         }
+    } else if !created_here {
+        return DirectoryStageOutcome::Failed {
+            code: "identity_reauthentication_required",
+            verification: VerificationState::Unknown,
+        };
+    }
+
+    if created_here {
+        match service.pool().get() {
+            Ok(mut conn) => {
+                if let Err(error) = mark_directory_identity_owned(&mut conn, attempt.id) {
+                    tracing::warn!(
+                        "signup: identity ownership mark failed for attempt {}: {error}",
+                        attempt.id
+                    );
+                }
+            }
+            Err(error) => {
+                tracing::warn!(
+                    "signup: identity ownership pool error for attempt {}: {error}",
+                    attempt.id
+                );
+            }
+        }
     }
 
     DirectoryStageOutcome::Provisioned {
@@ -274,6 +340,12 @@ pub(crate) async fn delete_directory_identity(service: &SaasService, user_id: &s
     ) else {
         return;
     };
+    if !directory_user_id_is_safe(user_id)
+        || !directory_url_allows_password(dir_url, service.config.directory_allow_insecure_http)
+    {
+        tracing::warn!("signup start-over identity cleanup skipped for unsafe target");
+        return;
+    }
     let Ok(client) = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
@@ -285,8 +357,17 @@ pub(crate) async fn delete_directory_identity(service: &SaasService, user_id: &s
         dir_token,
         service.config.directory_external_domain.as_deref(),
     );
-    if let Err(error) = request.send().await {
-        tracing::warn!("signup start-over identity cleanup transport error: {error}");
+    match request.send().await {
+        Ok(response) if !response.status().is_success() => {
+            tracing::warn!(
+                "signup start-over identity cleanup returned {}",
+                response.status()
+            );
+        }
+        Ok(_) => {}
+        Err(error) => {
+            tracing::warn!("signup start-over identity cleanup transport error: {error}");
+        }
     }
 }
 
@@ -300,6 +381,15 @@ pub(crate) async fn request_verification_email(service: &SaasService, attempt: &
     ) else {
         return false;
     };
+    if !directory_user_id_is_safe(user_id)
+        || !directory_url_allows_password(dir_url, service.config.directory_allow_insecure_http)
+    {
+        tracing::warn!(
+            "signup verification resend skipped for unsafe directory target on attempt {}",
+            attempt.id
+        );
+        return false;
+    }
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()

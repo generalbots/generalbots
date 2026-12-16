@@ -16,6 +16,7 @@ const BUCKET: &str = "bot.gbai";
 #[derive(Clone, Default)]
 struct MemoryDrive {
     objects: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    revoked: Arc<Mutex<Vec<String>>>,
 }
 
 impl MemoryDrive {
@@ -25,6 +26,18 @@ impl MemoryDrive {
             .get(&format!("{BUCKET}/{key}"))
             .cloned()
             .unwrap_or_default()
+    }
+
+    fn revoked_keys(&self) -> Vec<String> {
+        self.revoked.lock().expect("revoked").clone()
+    }
+
+    fn revoke(&self, bucket: &str, key: &str) -> Result<(), String> {
+        self.revoked
+            .lock()
+            .map_err(|e| e.to_string())?
+            .push(format!("{bucket}/{key}"));
+        Ok(())
     }
 }
 
@@ -257,4 +270,138 @@ async fn a_backend_without_conditional_writes_saves_a_unique_copy() {
             .expect("unique copy"),
         b"patched"
     );
+}
+
+#[tokio::test]
+async fn a_stale_conflict_or_missing_precondition_does_not_revoke_the_newer_object_links() {
+    let drive = MemoryDrive::default();
+    let key = "users/user-1/deck.pptx";
+    drive
+        .put_object(BUCKET, key, b"newer external".to_vec(), "application/pptx")
+        .await
+        .expect("seed newer");
+    let expected = SourceVersion {
+        version: None,
+        etag: None,
+        digest: Some(content_digest(b"opened version")),
+    };
+    let error = write_source_object(
+        &drive,
+        BUCKET,
+        key,
+        b"stale patch".to_vec(),
+        Some(&expected),
+        |bucket, key| drive.revoke(bucket, key),
+    )
+    .await
+    .expect_err("a stale version must be refused");
+    assert!(matches!(error, ConditionalWriteError::Conflict { .. }));
+    assert!(
+        drive.revoked_keys().is_empty(),
+        "a refused write must not strip the sharing of the newer object"
+    );
+    assert_eq!(drive.get(key), b"newer external");
+
+    let error = write_source_object(
+        &drive,
+        BUCKET,
+        key,
+        b"stale patch".to_vec(),
+        Some(&SourceVersion::default()),
+        |bucket, key| drive.revoke(bucket, key),
+    )
+    .await
+    .expect_err("an unknown precondition must be refused");
+    assert_eq!(error, ConditionalWriteError::MissingPrecondition);
+    assert!(drive.revoked_keys().is_empty());
+}
+
+#[tokio::test]
+async fn a_changed_sibling_falls_back_to_a_unique_copy_without_touching_it() {
+    let drive = MemoryDrive::default();
+    let source = "users/user-1/deck.pptx";
+    let sibling = "users/user-1/deck.gbslides.pptx";
+    drive
+        .put_object(BUCKET, sibling, b"newer sibling".to_vec(), "application/pptx")
+        .await
+        .expect("seed sibling");
+    let mut binding = Some(SourceBinding {
+        bucket: BUCKET.to_string(),
+        path: source.to_string(),
+        sibling_path: Some(sibling.to_string()),
+        sibling_digest: Some(content_digest(b"opened sibling")),
+        ..SourceBinding::default()
+    });
+    let outcome = write_source_back(
+        &drive,
+        BUCKET,
+        source,
+        OWNER,
+        "deck-1",
+        Some(BUCKET),
+        false,
+        b"rebuilt".to_vec(),
+        &mut binding,
+        |_, _| Ok(()),
+    )
+    .await
+    .expect("changed sibling uses a unique copy");
+    assert!(outcome.used_unique_copy);
+    assert!(!outcome.in_place);
+    assert_ne!(outcome.target.path, sibling);
+    assert!(outcome.target.path.contains(".gbslides-"));
+    assert_eq!(
+        drive.get(sibling),
+        b"newer sibling",
+        "the existing sibling must not be overwritten"
+    );
+    assert_eq!(
+        drive
+            .get_object(BUCKET, &outcome.target.path)
+            .await
+            .expect("unique copy"),
+        b"rebuilt"
+    );
+    let stored = binding.expect("binding updated");
+    assert_eq!(
+        stored.sibling_path.as_deref(),
+        Some(outcome.target.path.as_str())
+    );
+    assert_eq!(
+        stored.sibling_digest.as_deref(),
+        Some(content_digest(b"rebuilt").as_str())
+    );
+}
+
+#[tokio::test]
+async fn save_back_trims_source_coordinates_before_authorising_and_writing() {
+    let drive = MemoryDrive::default();
+    let source = "users/user-1/deck.pptx";
+    drive
+        .put_object(BUCKET, source, b"opened".to_vec(), "application/pptx")
+        .await
+        .expect("seed source");
+    let mut binding = Some(SourceBinding {
+        bucket: BUCKET.to_string(),
+        path: source.to_string(),
+        digest: Some(content_digest(b"opened")),
+        ..SourceBinding::default()
+    });
+    let outcome = write_source_back(
+        &drive,
+        "  bot.gbai  ",
+        "  users/user-1/deck.pptx  ",
+        OWNER,
+        "deck-1",
+        Some(BUCKET),
+        true,
+        b"patched".to_vec(),
+        &mut binding,
+        |_, _| Ok(()),
+    )
+    .await
+    .expect("trimmed save-back");
+    assert_eq!(outcome.target.bucket, BUCKET);
+    assert_eq!(outcome.target.path, source);
+    assert_eq!(drive.get(source), b"patched");
 }

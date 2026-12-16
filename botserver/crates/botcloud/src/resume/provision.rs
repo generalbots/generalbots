@@ -19,7 +19,8 @@ use super::model::{
 };
 use super::rules::{build_public_status, effective_status, hash_resume_token, new_resume_token};
 use super::store::{
-    finish_stage, load_attempt_by_email, save_attempt, stage_status, start_stage, AttemptRow,
+    finish_stage, load_attempt_by_email, release_reservation, save_attempt, stage_status,
+    start_stage, AttemptRow,
 };
 
 #[derive(QueryableByName)]
@@ -82,6 +83,7 @@ pub(crate) fn advance_verified_attempt(
     if status == SignupStatus::Expired && attempt.parsed_status() != SignupStatus::Expired {
         attempt.status = SignupStatus::Expired.as_str().to_string();
         attempt.updated_at = now;
+        release_reservation(conn, attempt.id, now)?;
         save_attempt(conn, attempt)?;
         return Ok(());
     }
@@ -109,6 +111,7 @@ pub(crate) fn advance_verified_attempt(
         attempt.last_safe_error = None;
         attempt.completed_at = Some(now);
         attempt.updated_at = now;
+        release_reservation(conn, attempt.id, now)?;
         save_attempt(conn, attempt)?;
         return Ok(());
     }
@@ -207,6 +210,7 @@ pub(crate) fn advance_verified_attempt(
     attempt.completed_at = Some(now);
     attempt.last_safe_error = None;
     attempt.updated_at = now;
+    release_reservation(conn, attempt.id, now)?;
     save_attempt(conn, attempt)?;
     Ok(())
 }

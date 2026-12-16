@@ -4,8 +4,9 @@
 
 use super::*;
 use crate::storage::{
-    content_digest, get_presentation_pptx_path, get_user_presentations_path,
-    list_presentations_from_drive, load_presentation_by_id, save_presentation_to_drive,
+    content_digest, get_presentation_pptx_path, get_presentation_source_path,
+    get_user_presentations_path, list_presentations_from_drive, load_presentation_by_id,
+    save_presentation_to_drive,
 };
 use crate::types::Presentation;
 use axum::http::StatusCode;
@@ -258,4 +259,129 @@ async fn a_server_side_drive_reference_requires_an_authorised_bucket() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "source_not_writable");
     assert!(drive.keys().is_empty());
+}
+
+fn multipart_request_with_source(
+    filename: &str,
+    content_type: &str,
+    bytes: &[u8],
+    bucket: &str,
+    path: &str,
+) -> axum::http::Request<axum::body::Body> {
+    let boundary = "----gbSlidesSourceCoordinates";
+    let mut body = Vec::new();
+    body.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: {content_type}\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(bytes);
+    body.extend_from_slice(
+        format!(
+            "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"bucket\"\r\n\r\n{bucket}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n{path}\r\n--{boundary}--\r\n"
+        )
+        .as_bytes(),
+    );
+    axum::http::Request::builder()
+        .method("POST")
+        .uri("/api/slides/import")
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .header("content-length", body.len())
+        .body(axum::body::Body::from(body))
+        .expect("coordinate request")
+}
+
+#[tokio::test]
+async fn source_coordinates_are_trimmed_before_stable_id_and_binding() {
+    let drive = MemoryDrive::default();
+    let bytes = pptx_fixture(false);
+    let (status, first) = run_import(drive.clone(), &bytes).await;
+    assert_eq!(status, StatusCode::OK);
+    let id = first["id"].as_str().expect("presentation id").to_string();
+
+    install_clean_scanner();
+    let app = import_app(slides_state(drive.clone()));
+    let response = app
+        .oneshot(multipart_request_with_source(
+            "deck.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            &bytes,
+            " notes ",
+            " deck.pptx ",
+        ))
+        .await
+        .expect("trimmed import response");
+    let (status, second) = parse(response).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(second["id"], id, "trimmed coordinates resolve the same deck");
+    assert_eq!(second["source_state"], "resumed");
+    let binding = crate::storage::load_source_binding(&drive, "user-a", &id)
+        .await
+        .expect("binding read")
+        .expect("binding present");
+    assert_eq!(binding.bucket, "notes");
+    assert_eq!(binding.path, "deck.pptx");
+    let listed = list_presentations_from_drive(&drive, "user-a")
+        .await
+        .expect("list");
+    assert_eq!(listed.len(), 1, "trimmed coordinates must not duplicate the deck");
+}
+
+#[tokio::test]
+async fn legacy_deck_without_sidecar_migrates_a_pending_sidecar_and_keeps_the_package() {
+    let drive = MemoryDrive::default();
+    let bytes = pptx_fixture(false);
+    let (status, first) = run_import(drive.clone(), &bytes).await;
+    assert_eq!(status, StatusCode::OK);
+    let id = first["id"].as_str().expect("presentation id").to_string();
+    let sidecar = get_presentation_source_path("user-a", &id);
+    drive
+        .delete_object("gbo", &sidecar)
+        .await
+        .expect("remove legacy sidecar");
+
+    let mut edited = load_presentation_by_id(&drive, "user-a", &id)
+        .await
+        .expect("stored deck");
+    edited.name = "Edited legacy".to_string();
+    edited.updated_at = edited.updated_at + chrono::Duration::seconds(3);
+    save_presentation_to_drive(&drive, "user-a", &edited)
+        .await
+        .expect("seed legacy edit");
+    let package_path = get_presentation_pptx_path("user-a", &id);
+    let marker = b"legacy kept package".to_vec();
+    drive
+        .put_object("gbo", &package_path, marker.clone(), "application/octet-stream")
+        .await
+        .expect("seed kept package");
+
+    let (status, second) = run_import(drive.clone(), &bytes).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(second["id"], id);
+    assert_eq!(second["source_state"], "resumed");
+    assert_eq!(second["pending_edits"], true);
+    let digest = content_digest(&bytes);
+    assert_eq!(second["source_digest"].as_str(), Some(digest.as_str()));
+    assert_eq!(
+        drive.get(&format!("gbo/{package_path}")),
+        Some(marker),
+        "migrating the sidecar must preserve the kept package"
+    );
+    let binding = crate::storage::load_source_binding(&drive, "user-a", &id)
+        .await
+        .expect("binding read")
+        .expect("migrated sidecar");
+    assert_eq!(binding.bucket, "notes");
+    assert_eq!(binding.path, "deck.pptx");
+    assert_eq!(binding.digest.as_deref(), Some(digest.as_str()));
+    assert_eq!(binding.model_revision, binding.baseline_revision);
+    assert_eq!(
+        binding.model_revision,
+        Some(crate::types::presentation_revision(&edited))
+    );
+    assert!(binding.pending_edits);
 }

@@ -764,6 +764,10 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     })
 }
 
+#[cfg(test)]
+#[path = "ui_issue_regressions.rs"]
+mod issue_regressions;
+
 fn main() -> ExitCode {
     match run() {
         Ok(code) => code,

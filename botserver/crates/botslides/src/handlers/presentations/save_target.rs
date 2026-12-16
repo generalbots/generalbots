@@ -199,6 +199,8 @@ pub async fn write_source_back<D: DriveOps>(
     binding: &mut Option<SourceBinding>,
     revoke: impl Fn(&str, &str) -> Result<(), String>,
 ) -> Result<SourceWriteOutcome, SourceWriteError> {
+    let source_bucket = source_bucket.trim();
+    let source_path = source_path.trim();
     let destination =
         destination(source_bucket, source_path, owner_id, bot_bucket, preserved).map_err(
             |code| SourceWriteError {
@@ -310,23 +312,10 @@ pub async fn write_source_back<D: DriveOps>(
                 used_unique_copy: false,
             })
         }
-        Err(ConditionalWriteError::Conflict { current }) => {
-            let expected_version = expected.clone().unwrap_or_default();
-            Err(SourceWriteError {
-                code: SOURCE_VERSION_CONFLICT,
-                detail: "the sibling Drive copy changed after it was written".to_string(),
-                conflict: Some(SourceConflict::for_save_conflict(
-                    presentation_id,
-                    source_bucket,
-                    &destination.key,
-                    &expected_version,
-                    &current,
-                    binding.as_ref().and_then(|b| b.model_revision),
-                )),
-                retryable: false,
-            })
-        }
-        Err(ConditionalWriteError::Unsupported)
+        // A sibling that already changed is a derived copy, not the opened
+        // object: write a unique safe copy instead of overwriting it.
+        Err(ConditionalWriteError::Conflict { .. })
+        | Err(ConditionalWriteError::Unsupported)
         | Err(ConditionalWriteError::MissingPrecondition) => {
             write_unique_copy(
                 drive,

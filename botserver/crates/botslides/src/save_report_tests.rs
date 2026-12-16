@@ -3,9 +3,11 @@
 //! the serialised contract the suite UI renders, so a rename of a field or a
 //! dropped `skip_serializing_if` fails here before a user sees a silent save.
 
+use crate::storage::{content_digest, is_not_found_error, storage_failure_kind, StorageFailureKind};
 use crate::types::{
     PptxPatchReport, PptxPatchWarning, PresentationSaveResponse, SaveTargetInfo, SourceBinding,
-    SourceVersion,
+    SourceConflict, SourceVersion, CONFLICT_OPTION_RELOAD, CONFLICT_OPTION_REVIEW,
+    CONFLICT_OPTION_SAVE_COPY, SOURCE_CHANGED_CONFLICT, SOURCE_VERSION_CONFLICT,
 };
 
 fn value(response: &PresentationSaveResponse) -> serde_json::Value {
@@ -189,4 +191,141 @@ fn source_version_comparison_prefers_digest_then_version_and_etag() {
     };
     assert!(stored.differs_from(&replacement));
     assert!(!stored.matches(&replacement));
+}
+
+#[test]
+fn applying_a_new_source_version_replaces_and_clears_stale_markers() {
+    let mut binding = SourceBinding {
+        version: Some("v1".to_string()),
+        etag: Some("etag-old".to_string()),
+        digest: Some("digest-old".to_string()),
+        ..SourceBinding::default()
+    };
+    binding.apply_source_version(&SourceVersion {
+        version: Some("v2".to_string()),
+        etag: None,
+        digest: Some("digest-new".to_string()),
+    });
+    assert_eq!(binding.version.as_deref(), Some("v2"));
+    assert!(
+        binding.etag.is_none(),
+        "a marker absent from the new version must not survive as stale state"
+    );
+    assert_eq!(binding.digest.as_deref(), Some("digest-new"));
+    binding.apply_source_version(&SourceVersion {
+        digest: Some("digest-only".to_string()),
+        ..SourceVersion::default()
+    });
+    assert!(binding.version.is_none());
+    assert!(binding.etag.is_none());
+    assert_eq!(binding.digest.as_deref(), Some("digest-only"));
+}
+
+#[test]
+fn source_conflicts_publish_stable_codes_and_recovery_options() {
+    let stored = SourceVersion {
+        version: Some("v1".to_string()),
+        etag: Some("etag-1".to_string()),
+        digest: Some("digest-1".to_string()),
+    };
+    let incoming = SourceVersion {
+        version: Some("v2".to_string()),
+        etag: Some("etag-2".to_string()),
+        digest: Some("digest-2".to_string()),
+    };
+    let reopen = SourceConflict::for_reopen(
+        "deck-1",
+        "bot.gbai",
+        "users/user-a/deck.pptx",
+        &stored,
+        &incoming,
+        42,
+        Some(10),
+    );
+    assert_eq!(reopen.code, SOURCE_CHANGED_CONFLICT);
+    assert_eq!(
+        reopen.options,
+        vec![
+            CONFLICT_OPTION_REVIEW.to_string(),
+            CONFLICT_OPTION_RELOAD.to_string(),
+            CONFLICT_OPTION_SAVE_COPY.to_string(),
+        ]
+    );
+    assert_eq!(reopen.stored_digest.as_deref(), Some("digest-1"));
+    assert_eq!(reopen.incoming_digest.as_deref(), Some("digest-2"));
+    assert_eq!(reopen.model_revision, Some(42));
+    assert_eq!(reopen.baseline_revision, Some(10));
+    assert!(reopen.pending_edits);
+
+    let save = SourceConflict::for_save_conflict(
+        "deck-1",
+        "bot.gbai",
+        "users/user-a/deck.pptx",
+        &stored,
+        &incoming,
+        Some(43),
+    );
+    assert_eq!(save.code, SOURCE_VERSION_CONFLICT);
+    for option in [
+        CONFLICT_OPTION_SAVE_COPY,
+        CONFLICT_OPTION_RELOAD,
+        CONFLICT_OPTION_REVIEW,
+    ] {
+        assert!(save.options.iter().any(|value| value == option));
+    }
+    assert_eq!(save.stored_digest.as_deref(), Some("digest-1"));
+    assert_eq!(save.incoming_digest.as_deref(), Some("digest-2"));
+    assert_eq!(save.model_revision, Some(43));
+    assert!(save.pending_edits);
+}
+
+#[test]
+fn storage_errors_are_classified_missing_inaccessible_or_temporary() {
+    for error in [
+        "404 Not Found",
+        "NoSuchKey",
+        "NotFound",
+        "no such object users/user-a/deck.pptx",
+        "No such file: deck.pptx",
+    ] {
+        assert_eq!(
+            storage_failure_kind(error),
+            StorageFailureKind::Missing,
+            "{error}"
+        );
+    }
+    for error in [
+        "403 AccessDenied",
+        "401 Unauthorized",
+        "Forbidden",
+        "permission denied",
+        "SignatureDoesNotMatch",
+    ] {
+        assert_eq!(
+            storage_failure_kind(error),
+            StorageFailureKind::Inaccessible,
+            "{error}"
+        );
+    }
+    for error in [
+        "connection reset by peer",
+        "request timed out after 30s",
+        "503 Service Unavailable",
+    ] {
+        assert_eq!(
+            storage_failure_kind(error),
+            StorageFailureKind::Temporary,
+            "{error}"
+        );
+    }
+    assert!(is_not_found_error("NotFound"));
+    assert!(!is_not_found_error("403 AccessDenied"));
+}
+
+#[test]
+fn content_digest_is_stable_and_sensitive_to_the_bytes() {
+    let first = content_digest(b"deck bytes");
+    assert_eq!(first, content_digest(b"deck bytes"));
+    assert_ne!(first, content_digest(b"changed deck bytes"));
+    assert!(first.starts_with("v5:"));
 }

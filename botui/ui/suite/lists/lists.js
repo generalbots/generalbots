@@ -375,13 +375,15 @@ async function saveListForm(form) {
     const name = String(data.name || '').trim();
     if (!name) {
         setFormStatus(t('lists-name-required', 'Enter a name for this list.'), 'error');
-        const input = document.getElementById('list-form-name');
-        if (input && typeof input.focus === 'function') input.focus();
+        const input = document.getElementById('list-form-name'); if (input && typeof input.focus === 'function') input.focus();
         return;
     }
+    let segment = null;
+    try { segment = data.segment_json ? JSON.parse(data.segment_json) : null; } catch (err) { segment = null; }
+    if (!segment || typeof segment !== 'object' || Array.isArray(segment)) segment = null;
     const payload = { name: name, list_type: data.list_type === 'dynamic' ? 'dynamic' : 'static', query_text: data.query_text || '' };
-    const submit = document.getElementById('list-form-submit');
-    const original = submit ? submit.textContent : '';
+    if (segment && payload.list_type === 'dynamic') payload.segment = segment;
+    const submit = document.getElementById('list-form-submit'), original = submit ? submit.textContent : '';
     if (submit) { submit.disabled = true; submit.textContent = t('lists-saving', 'Saving…'); }
     setFormStatus(t('lists-saving', 'Saving…'), '');
     const url = id ? '/api/xrm/lists/' + encodeURIComponent(id) : '/api/xrm/lists';
@@ -403,10 +405,8 @@ async function saveListForm(form) {
         await loadLists();
         if (savedId && selectedList()) selectList(savedId);
     } catch (err) {
-        console.error('saveList:', err);
         const msg = t('lists-save-failed', 'Could not save the list. Check the details and try again.');
-        setFormStatus(msg, 'error');
-        toast(msg, 'error');
+        console.error('saveList:', err); setFormStatus(msg, 'error'); toast(msg, 'error');
     } finally {
         if (submit) { submit.disabled = false; submit.textContent = original; }
     }

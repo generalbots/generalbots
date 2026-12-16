@@ -239,7 +239,7 @@ function authErrorMessage(status, data, fallbackKey, fallbackText) {
         ? 'The account service is temporarily unavailable. Try again in a moment; if it persists, contact your administrator.'
         : 'The sign-in service is temporarily unavailable. Try again in a moment; if it persists, contact your administrator.');
   }
-  var raw = data && typeof data === 'object' ? (data.detail || data.error || '') : '';
+  var raw = data && typeof data === 'object' ? (data.detail || data.message || data.error || '') : '';
   if (typeof raw === 'string' && raw.trim()) return raw.trim();
   return _t(fallbackKey, fallbackText);
 }
@@ -248,7 +248,7 @@ function authErrorMessage(status, data, fallbackKey, fallbackText) {
  * keyboard dismisses. Without a deadline the button stayed disabled forever and
  * every later tap was a silent no-op. */
 var AUTH_TIMEOUT_MS = 20000;
-var loginBusy = false;
+var loginBusy = false, signupBusy = false;
 
 function loginInput(id) {
   var el = document.getElementById(id);
@@ -414,7 +414,9 @@ function signupSubmitLabel() {
 }
 
 async function handleSignup(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (signupBusy) return;
+  signupBusy = true;
   const btn    = document.getElementById('signup-btn');
   const errEl  = document.getElementById('signup-error');
   const liveEl = document.getElementById('signup-live');
@@ -428,23 +430,18 @@ async function handleSignup(e) {
   const creating = _t('signup-creating', 'Creating account…');
   const progress = _t('signup-auth-progress', 'Creating your account, please wait…');
 
-  errEl.textContent = '';
-  errEl.style.display = 'none';
+  if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
   announce(liveEl, progress);
-  btn.disabled = true;
-  showBusy(btn, creating);
+  if (btn) btn.disabled = true;
+  if (btn) showBusy(btn, creating);
 
   var succeeded = false;
   try {
-    const res = await fetch(`${API_BASE}/auth/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email, name, bot_name: botName, password, plan, template,
-        locale: currentLocale(),
-        ...(window.GB_AUTH_OFFER && typeof window.GB_AUTH_OFFER.selectedOfferPayload === 'function'
-          ? window.GB_AUTH_OFFER.selectedOfferPayload() : {}),
-      }),
+    const res = await authRequestPath(`${API_BASE}/auth/signup`, {
+      email, name, bot_name: botName, password, plan, template,
+      locale: currentLocale(),
+      ...(window.GB_AUTH_OFFER && typeof window.GB_AUTH_OFFER.selectedOfferPayload === 'function'
+        ? window.GB_AUTH_OFFER.selectedOfferPayload() : {}),
     });
     const text = await res.text();
     let data = {};
@@ -489,12 +486,15 @@ async function handleSignup(e) {
     }
     succeeded = true;
   } catch (err) {
-    showFormError(errEl, liveEl, _t('login-error-network', 'Network error: {error}', { error: err.message }));
+    showFormError(errEl, liveEl, isAbort(err)
+      ? _t('login-error-timeout', 'The sign-in request timed out. Try again.')
+      : _t('login-error-network', 'Network error: {error}', { error: err && err.message ? err.message : String(err) }));
   } finally {
-    btn.disabled = false;
+    signupBusy = false;
+    if (btn) btn.disabled = false;
     if (!succeeded) {
       clearBusy(btn, signupSubmitLabel());
-      btn.focus();
+      if (btn && typeof btn.focus === 'function') btn.focus();
     }
   }
 }
@@ -532,10 +532,11 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pageshow', function () {
     loginBusy = false;
-    var pageBtn = document.getElementById('login-btn');
+    signupBusy = false;
+    var pageBtn = document.getElementById('login-btn') || document.getElementById('signup-btn');
     if (pageBtn) {
       pageBtn.disabled = false;
-      clearBusy(pageBtn, _t('login-submit', 'Sign In'));
+      clearBusy(pageBtn, pageBtn.id === 'signup-btn' ? signupSubmitLabel() : _t('login-submit', 'Sign In'));
     }
   });
 }

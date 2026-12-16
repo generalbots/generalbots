@@ -1,6 +1,6 @@
 use crate::auth::SlidesUser;
 use crate::storage::DriveOps;
-use crate::types::{presentation_revision, Presentation, SourceBinding};
+use crate::types::{presentation_revision, Presentation, SourceBinding, SourceVersion};
 use crate::utils::{create_default_theme, slides_from_markdown};
 use crate::SlidesState;
 use axum::{extract::State, http::StatusCode, Json};
@@ -110,7 +110,6 @@ pub async fn handle_import_presentation<D: DriveOps>(
         return Err(upload_policy::rejection_json(&error, &headers));
     }
     let import_started = Instant::now();
-
     let mut file_bytes: Option<Vec<u8>> = None;
     let mut filename = "import.pptx".to_string();
     let mut content_type = String::new();
@@ -163,6 +162,8 @@ pub async fn handle_import_presentation<D: DriveOps>(
         }
     }
 
+    let source_bucket = source_bucket.trim().to_string();
+    let source_path = source_path.trim().to_string();
     // #4201 — resolve a Drive reference server-side when no browser upload was
     // attached. The fetched bytes still pass through every upload/admission
     // gate below.
@@ -196,14 +197,12 @@ pub async fn handle_import_presentation<D: DriveOps>(
             ))
         }
     };
-
     // #3576 — shared size/count/time gate; `load_pptx` re-checks the slide count.
     let guard = ImportGuard::new(DocumentImportKind::Slides);
     if let Err(error) = guard.check_bytes(bytes.len() as u64) {
         log::warn!("botslides::import: import gate refused: {}", error.code());
         return Err((error.status_code(), Json(error.json_body())));
     }
-
     // #2522 — strip executable parts *before* the shared gate so a
     // macro-enabled deck imports with macros removed and the caller receives a
     // machine-readable notice. The original bytes are never modified.
@@ -260,7 +259,6 @@ pub async fn handle_import_presentation<D: DriveOps>(
         upload.malware_scan
     );
     let filename = upload.filename;
-
     // #2530 — admit before any format parser materialises the deck. The permit
     // is held for the parse below and released by RAII on every exit.
     let permit = crate::handlers::admission::admit(
@@ -332,15 +330,13 @@ pub async fn handle_import_presentation<D: DriveOps>(
     let bytes_transferred = bytes.len() as u64;
     let elapsed_ms = import_started.elapsed().as_millis() as u64;
     let resolved_server_side = server_version.is_some();
-    let mut incoming_version = server_version.unwrap_or_default();
-    if incoming_version.version.is_none() {
-        incoming_version.version = Some(version_field.trim().to_string())
-            .filter(|value| !value.is_empty());
-    }
-    if incoming_version.etag.is_none() {
-        incoming_version.etag =
-            Some(etag_field.trim().to_string()).filter(|value| !value.is_empty());
-    }
+    // A server-resolved object's version markers are authoritative; client
+    // form fields may only describe a browser upload that has no server read.
+    let mut incoming_version = server_version.unwrap_or_else(|| SourceVersion {
+        version: Some(version_field.trim().to_string()).filter(|value| !value.is_empty()),
+        etag: Some(etag_field.trim().to_string()).filter(|value| !value.is_empty()),
+        digest: None,
+    });
     incoming_version.digest = Some(source_digest);
 
     // #3576 — fail closed when the parse overran its budget.

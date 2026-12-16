@@ -219,7 +219,6 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
         binding.pending_edits = pending;
         binding.updated_at = Some(Utc::now());
     }
-
     // #3270 — the write-back outcome, reported in the response.
     let mut write_back: Option<(SaveTargetInfo, &'static str, Option<&'static str>)> = None;
     let mut write_failure: Option<(&'static str, String)> = None;
@@ -228,7 +227,6 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     // #3268 — what the PPTX patch preserved, re-emitted or refused.
     let mut patch: Option<PptxPatchReport> = None;
     let mut model_identity: Option<SaveTargetInfo> = None;
-
     if let Err(e) = save_presentation_to_drive(drive, &storage_owner, &presentation).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -302,6 +300,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
                             "patch_refused",
                             format!("the original package cannot hold this edit ({warning_codes})"),
                         ));
+                        response_code = Some(("patch_refused", false));
                     } else {
                         let revoke = |bucket: &str, key: &str| {
                             botdrive::drive_handlers::revoke_links_for_pool(
@@ -361,7 +360,9 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
                 }
                 Err(e) => {
                     log::warn!("slides save-back export failed for {bucket}/{path}: {e}");
+                    let retryable = storage_failure_kind(&e) == StorageFailureKind::Temporary;
                     write_failure = Some(("export_failed", e));
+                    response_code = Some(("export_failed", retryable));
                 }
             }
         }

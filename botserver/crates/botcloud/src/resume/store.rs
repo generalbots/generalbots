@@ -17,7 +17,7 @@ pub(crate) const ATTEMPT_COLUMNS: &str = "id, idempotency_key, resume_token_hash
 email, display_name, bot_name, bot_slug, bot_host, provider, offer, plan, template, locale, \
 request_summary, status, verification_state, setup_stage, last_safe_error, support_reference, \
 tenant_id, org_id, branch_id, bot_id, contact_id, subscription_id, invoice_id, workspace_id, \
-directory_user_id, org_slug, bucket, provider_id, provider_slug, customer_account_id, \
+directory_user_id, directory_identity_owned, org_slug, bucket, provider_id, provider_slug, customer_account_id, \
 first_bot_ready, ready_at, verified_at, notification_count, \
 last_notification_at, resend_window_started_at, resend_count_in_window, refresh_count, retry_count, \
 created_at, updated_at, expires_at, completed_at";
@@ -83,6 +83,8 @@ pub struct AttemptRow {
     pub workspace_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<SqlText>)]
     pub directory_user_id: Option<String>,
+    #[diesel(sql_type = Bool)]
+    pub directory_identity_owned: bool,
     #[diesel(sql_type = Nullable<SqlText>)]
     pub org_slug: Option<String>,
     #[diesel(sql_type = Nullable<SqlText>)]
@@ -194,7 +196,7 @@ pub(crate) fn load_attempt_by_email(
 ) -> Result<Option<AttemptRow>, String> {
     let sql = format!(
         "SELECT {ATTEMPT_COLUMNS} FROM signup_attempts \
-         WHERE LOWER(email) = LOWER($1) AND status <> 'cancelled' \
+         WHERE LOWER(email) = LOWER($1) AND status NOT IN ('cancelled', 'expired') \
          ORDER BY created_at DESC LIMIT 1"
     );
     query_attempt(conn, &sql, email)
@@ -205,7 +207,9 @@ pub(crate) fn load_attempt_by_idempotency_for_update(
     key: &str,
 ) -> Result<Option<AttemptRow>, String> {
     let sql = format!(
-        "SELECT {ATTEMPT_COLUMNS} FROM signup_attempts WHERE idempotency_key = $1 FOR UPDATE"
+        "SELECT {ATTEMPT_COLUMNS} FROM signup_attempts \
+         WHERE idempotency_key = $1 AND status NOT IN ('cancelled', 'expired') \
+         ORDER BY created_at DESC LIMIT 1 FOR UPDATE"
     );
     query_attempt(conn, &sql, key)
 }
@@ -216,7 +220,7 @@ pub(crate) fn load_attempt_by_email_for_update(
 ) -> Result<Option<AttemptRow>, String> {
     let sql = format!(
         "SELECT {ATTEMPT_COLUMNS} FROM signup_attempts \
-         WHERE LOWER(email) = LOWER($1) AND status <> 'cancelled' \
+         WHERE LOWER(email) = LOWER($1) AND status NOT IN ('cancelled', 'expired') \
          ORDER BY created_at DESC LIMIT 1 FOR UPDATE"
     );
     query_attempt(conn, &sql, email)
@@ -233,7 +237,7 @@ pub(crate) fn save_attempt(conn: &mut PgConnection, row: &AttemptRow) -> Result<
          first_bot_ready = $21, ready_at = $22, verified_at = $23, notification_count = $24, \
          last_notification_at = $25, resend_window_started_at = $26, resend_count_in_window = $27, \
          refresh_count = $28, retry_count = $29, updated_at = $30, expires_at = $31, \
-         completed_at = $32 WHERE id = $1",
+         completed_at = $32, directory_identity_owned = $33 WHERE id = $1",
     )
     .bind::<SqlUuid, _>(row.id)
     .bind::<SqlText, _>(&row.resume_token_hash)
@@ -267,9 +271,76 @@ pub(crate) fn save_attempt(conn: &mut PgConnection, row: &AttemptRow) -> Result<
     .bind::<Timestamptz, _>(row.updated_at)
     .bind::<Timestamptz, _>(row.expires_at)
     .bind::<Nullable<Timestamptz>, _>(row.completed_at)
+    .bind::<Bool, _>(row.directory_identity_owned)
     .execute(conn)
     .map_err(|e| format!("signup attempt save: {e}"))?;
     Ok(())
+}
+
+pub(crate) fn expire_attempt_and_release(
+    conn: &mut PgConnection,
+    attempt_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
+    diesel::sql_query(
+        "UPDATE signup_attempts SET status = 'expired', updated_at = $2 \
+         WHERE id = $1 AND status NOT IN ('ready', 'quote_requested', 'cancelled', 'expired')",
+    )
+    .bind::<SqlUuid, _>(attempt_id)
+    .bind::<Timestamptz, _>(now)
+    .execute(conn)
+    .map_err(|e| format!("signup attempt expiry: {e}"))?;
+    release_reservation(conn, attempt_id, now)
+}
+
+pub(crate) fn mark_directory_identity_owned(
+    conn: &mut PgConnection,
+    attempt_id: Uuid,
+) -> Result<(), String> {
+    diesel::sql_query(
+        "UPDATE signup_attempts SET directory_identity_owned = true, updated_at = NOW() \
+         WHERE id = $1",
+    )
+    .bind::<SqlUuid, _>(attempt_id)
+    .execute(conn)
+    .map_err(|e| format!("signup identity ownership: {e}"))?;
+    Ok(())
+}
+
+/// Atomically consumes one resend slot so concurrent requests cannot bypass
+/// the cooldown or hourly window. Only awaiting, unexpired, unverified rows
+/// qualify.
+pub(crate) fn claim_resend_slot(
+    conn: &mut PgConnection,
+    attempt_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<bool, String> {
+    let affected = diesel::sql_query(
+        "UPDATE signup_attempts SET \
+         resend_window_started_at = CASE \
+           WHEN resend_window_started_at IS NOT NULL \
+             AND resend_window_started_at > $2 - interval '3600 seconds' \
+           THEN resend_window_started_at ELSE $2 END, \
+         resend_count_in_window = CASE \
+           WHEN resend_window_started_at IS NOT NULL \
+             AND resend_window_started_at > $2 - interval '3600 seconds' \
+           THEN resend_count_in_window + 1 ELSE 1 END, \
+         notification_count = notification_count + 1, \
+         last_notification_at = $2, updated_at = $2 \
+         WHERE id = $1 AND status = 'awaiting_verification' \
+           AND verification_state <> 'verified' AND completed_at IS NULL \
+           AND expires_at > $2 \
+           AND (last_notification_at IS NULL \
+                OR last_notification_at <= $2 - interval '60 seconds') \
+           AND (resend_window_started_at IS NULL \
+                OR resend_window_started_at <= $2 - interval '3600 seconds' \
+                OR resend_count_in_window < 5)",
+    )
+    .bind::<SqlUuid, _>(attempt_id)
+    .bind::<Timestamptz, _>(now)
+    .execute(conn)
+    .map_err(|e| format!("signup resend claim: {e}"))?;
+    Ok(affected > 0)
 }
 
 pub(crate) fn start_stage(

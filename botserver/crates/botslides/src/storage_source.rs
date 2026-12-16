@@ -76,9 +76,12 @@ pub fn storage_failure_kind(error: &str) -> StorageFailureKind {
     let lower = error.to_ascii_lowercase();
     if lower.contains("404")
         || lower.contains("not found")
+        || lower.contains("notfound")
         || lower.contains("nosuchkey")
         || lower.contains("no such key")
         || lower.contains("nosuchobject")
+        || lower.contains("no such object")
+        || lower.contains("no such file")
     {
         return StorageFailureKind::Missing;
     }
@@ -88,12 +91,22 @@ pub fn storage_failure_kind(error: &str) -> StorageFailureKind {
         || lower.contains("forbidden")
         || lower.contains("unauthorized")
         || lower.contains("invalidaccesskey")
+        || lower.contains("invalid access key")
+        || lower.contains("signaturedoesnotmatch")
         || lower.contains("permission denied")
         || lower.contains("inaccessible")
     {
         return StorageFailureKind::Inaccessible;
     }
     StorageFailureKind::Temporary
+}
+
+/// True when both versions expose at least one authoritative field that can be
+/// compared. Without a shared field a preflight read cannot prove a mismatch.
+fn versions_comparable(expected: &SourceVersion, current: &SourceVersion) -> bool {
+    (expected.digest.is_some() && current.digest.is_some())
+        || (expected.version.is_some() && current.version.is_some())
+        || (expected.etag.is_some() && current.etag.is_some())
 }
 
 pub fn is_not_found_error(error: &str) -> bool {
@@ -172,6 +185,33 @@ pub async fn write_source_object<D: DriveOps>(
         if !expected.is_known() {
             return Err(ConditionalWriteError::MissingPrecondition);
         }
+    }
+    // Preflight the current object before revoking its public links: a stale
+    // or create-only conflict must not strip the sharing of an object this
+    // save is not replacing.
+    match drive.get_object_versioned(bucket, key).await {
+        Ok(current) => {
+            let conflict = match expected {
+                None => true,
+                Some(expected) => {
+                    versions_comparable(expected, &current.version)
+                        && !expected.matches(&current.version)
+                }
+            };
+            if conflict {
+                return Err(ConditionalWriteError::Conflict {
+                    current: current.version,
+                });
+            }
+        }
+        Err(error) if is_not_found_error(&error) => {
+            if expected.is_some() {
+                return Err(ConditionalWriteError::Conflict {
+                    current: SourceVersion::default(),
+                });
+            }
+        }
+        Err(error) => return Err(ConditionalWriteError::Failed(error)),
     }
     revoke(bucket, key).map_err(ConditionalWriteError::Failed)?;
     drive

@@ -1,9 +1,8 @@
 //! Transactional creation/reservation of signup attempts (#4230).
 
 use chrono::{DateTime, Duration, Utc};
-use diesel::deserialize::QueryableByName;
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Nullable, Text as SqlText, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{Nullable, Text as SqlText, Timestamptz, Uuid as SqlUuid};
 use diesel::RunQueryDsl;
 use uuid::Uuid;
 
@@ -11,9 +10,11 @@ use super::model::{
     SetupStage, SignupStatus, StageStatus, VerificationState, SIGNUP_ATTEMPT_TTL_SECONDS,
     STAGE_BOT_FILES, STAGE_DIRECTORY, STAGE_ROUTE, STAGE_WORKSPACE,
 };
+use super::rules::effective_status;
+use super::store_address::{reserve_address, routing_namespace_in_use};
 use super::store::{
-    load_attempt_by_email_for_update, load_attempt_by_id, load_attempt_by_idempotency_for_update,
-    AttemptRow,
+    expire_attempt_and_release, load_attempt_by_email_for_update, load_attempt_by_id,
+    load_attempt_by_idempotency_for_update, AttemptRow,
 };
 
 pub(crate) struct CreateAttemptInput {
@@ -48,72 +49,6 @@ pub(crate) enum CreateAttemptOutcome {
 enum TxError {
     Db(String),
     AddressUnavailable,
-}
-
-#[derive(QueryableByName)]
-struct CountRow {
-    #[diesel(sql_type = BigInt)]
-    n: i64,
-}
-
-fn routing_namespace_in_use(
-    conn: &mut PgConnection,
-    bot_slug: &str,
-    bot_host: &str,
-) -> Result<bool, TxError> {
-    let bots: CountRow = diesel::sql_query(
-        "SELECT COUNT(*) AS n FROM bots \
-         WHERE is_active = true AND (LOWER(name) = LOWER($1) OR LOWER(slug) = LOWER($1))",
-    )
-    .bind::<SqlText, _>(bot_slug)
-    .get_result(conn)
-    .map_err(|e| TxError::Db(format!("signup address bots check: {e}")))?;
-    if bots.n > 0 {
-        return Ok(true);
-    }
-    let domains: CountRow = diesel::sql_query(
-        "SELECT COUNT(*) AS n FROM bot_domains WHERE LOWER(domain) = LOWER($1)",
-    )
-    .bind::<SqlText, _>(bot_host)
-    .get_result(conn)
-    .map_err(|e| TxError::Db(format!("signup address domains check: {e}")))?;
-    Ok(domains.n > 0)
-}
-
-fn reserve_address(
-    conn: &mut PgConnection,
-    attempt_id: Uuid,
-    host: &str,
-    bot_slug: &str,
-    now: DateTime<Utc>,
-    expires_at: DateTime<Utc>,
-) -> Result<usize, TxError> {
-    diesel::sql_query(
-        r#"INSERT INTO signup_address_reservations
-               (host, attempt_id, bot_slug, status, expires_at, created_at, updated_at)
-           VALUES ($1, $2, $3, 'reserved', $4, $5, $5)
-           ON CONFLICT (host) DO UPDATE SET
-               attempt_id = EXCLUDED.attempt_id,
-               bot_slug = EXCLUDED.bot_slug,
-               status = 'reserved',
-               expires_at = EXCLUDED.expires_at,
-               updated_at = EXCLUDED.updated_at
-           WHERE signup_address_reservations.attempt_id = EXCLUDED.attempt_id
-              OR signup_address_reservations.expires_at <= $5
-              OR signup_address_reservations.status <> 'reserved'
-              OR EXISTS (
-                  SELECT 1 FROM signup_attempts old
-                  WHERE old.id = signup_address_reservations.attempt_id
-                    AND (old.status IN ('expired', 'cancelled') OR old.expires_at <= $5)
-              )"#,
-    )
-    .bind::<SqlText, _>(host)
-    .bind::<SqlUuid, _>(attempt_id)
-    .bind::<SqlText, _>(bot_slug)
-    .bind::<Timestamptz, _>(expires_at)
-    .bind::<Timestamptz, _>(now)
-    .execute(conn)
-    .map_err(|e| TxError::Db(format!("signup address reservation: {e}")))
 }
 
 fn create_free_invoice_inner(
@@ -253,25 +188,42 @@ pub(crate) fn create_or_resume_attempt(
                 if let Some(existing) =
                     load_attempt_by_idempotency_for_update(conn, &idempotency_key)?
                 {
-                    let outcome = if existing.request_fingerprint == fingerprint {
-                        CreateAttemptOutcome::Existing(existing)
-                    } else {
-                        CreateAttemptOutcome::ReviewRequired(existing)
-                    };
-                    return Ok(outcome);
+                    return Ok(replay_outcome(existing, &fingerprint));
                 }
                 if let Some(existing) = load_attempt_by_email_for_update(conn, &email)? {
-                    let outcome = if existing.request_fingerprint == fingerprint {
-                        CreateAttemptOutcome::Existing(existing)
-                    } else {
-                        CreateAttemptOutcome::ReviewRequired(existing)
-                    };
-                    return Ok(outcome);
+                    return Ok(replay_outcome(existing, &fingerprint));
                 }
             }
             Err(message)
         }
     }
+}
+
+fn replay_outcome(existing: AttemptRow, fingerprint: &str) -> CreateAttemptOutcome {
+    if existing.request_fingerprint == fingerprint {
+        CreateAttemptOutcome::Existing(existing)
+    } else {
+        CreateAttemptOutcome::ReviewRequired(existing)
+    }
+}
+
+fn reuse_or_expire(
+    conn: &mut PgConnection,
+    existing: AttemptRow,
+    fingerprint: &str,
+    now: DateTime<Utc>,
+) -> Result<Option<CreateAttemptOutcome>, TxError> {
+    let state = effective_status(
+        existing.parsed_status(),
+        existing.completed_at,
+        existing.expires_at,
+        now,
+    );
+    if state != SignupStatus::Expired {
+        return Ok(Some(replay_outcome(existing, fingerprint)));
+    }
+    expire_attempt_and_release(conn, existing.id, now).map_err(TxError::Db)?;
+    Ok(None)
 }
 
 fn create_or_resume_inner(
@@ -282,22 +234,20 @@ fn create_or_resume_inner(
     if let Some(existing) = load_attempt_by_idempotency_for_update(conn, &input.idempotency_key)
         .map_err(TxError::Db)?
     {
-        let outcome = if existing.request_fingerprint == input.request_fingerprint {
-            CreateAttemptOutcome::Existing(existing)
-        } else {
-            CreateAttemptOutcome::ReviewRequired(existing)
-        };
-        return Ok((outcome, true));
+        if let Some(outcome) =
+            reuse_or_expire(conn, existing, &input.request_fingerprint, now)?
+        {
+            return Ok((outcome, true));
+        }
     }
     if let Some(existing) = load_attempt_by_email_for_update(conn, &input.email).map_err(TxError::Db)? {
-        let outcome = if existing.request_fingerprint == input.request_fingerprint {
-            CreateAttemptOutcome::Existing(existing)
-        } else {
-            CreateAttemptOutcome::ReviewRequired(existing)
-        };
-        return Ok((outcome, true));
+        if let Some(outcome) =
+            reuse_or_expire(conn, existing, &input.request_fingerprint, now)?
+        {
+            return Ok((outcome, true));
+        }
     }
-    if routing_namespace_in_use(conn, &input.bot_slug, &input.bot_host)? {
+    if routing_namespace_in_use(conn, &input.bot_slug, &input.bot_host).map_err(TxError::Db)? {
         return Ok((CreateAttemptOutcome::AddressUnavailable, false));
     }
 
@@ -335,7 +285,8 @@ fn create_or_resume_inner(
     .execute(conn)
     .map_err(|e| TxError::Db(format!("signup attempt insert: {e}")))?;
 
-    let reserved = reserve_address(conn, attempt_id, &input.bot_host, &input.bot_slug, now, expires_at)?;
+    let reserved = reserve_address(conn, attempt_id, &input.bot_host, &input.bot_slug, now, expires_at)
+        .map_err(TxError::Db)?;
     if reserved == 0 {
         return Err(TxError::AddressUnavailable);
     }

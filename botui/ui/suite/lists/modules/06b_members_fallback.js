@@ -42,12 +42,14 @@
     if (!content || !id) return;
     try {
       var resp = await fetch("/api/xrm/lists/" + encodeURIComponent(id) + "/members");
+      if (membersListId && String(id) !== String(membersListId)) return;
       if (!resp.ok) {
         content.innerHTML = '<div style="color:var(--id-danger-icon)">' +
           esc(t("lists-load-failed", "Failed to load lists.")) + "</div>";
         return;
       }
       var data = await resp.json();
+      if (membersListId && String(id) !== String(membersListId)) return;
       var members = Array.isArray(data) ? data : (data && Array.isArray(data.members) ? data.members : []);
       if (members.length === 0) {
         content.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px">' +
@@ -66,6 +68,7 @@
         });
       });
     } catch (error) {
+      if (membersListId && String(id) !== String(membersListId)) return;
       content.innerHTML = '<div style="color:var(--id-danger-icon)">Error loading members.</div>';
     }
   }
@@ -120,6 +123,8 @@
     var list = (window.allLists || []).filter(function (item) { return String(item.id) === String(listId); })[0];
     var title = document.getElementById("members-modal-title");
     if (title) title.textContent = (list ? list.name : t("lists-unnamed", "List")) + " " + t("lists-members-title", "Members");
+    var content = document.getElementById("members-content");
+    if (content) content.innerHTML = '<p class="lm-empty" role="status">' + esc(t("lists-members-loading", "Loading members…")) + "</p>";
     modal.style.display = "flex";
     loadMembers(listId);
   }

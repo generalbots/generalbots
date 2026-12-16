@@ -20,19 +20,24 @@
   function classify(body) {
     var data = body && typeof body === "object" ? body : {};
     var state = typeof data.state === "string" && data.state ? data.state : "failed";
+    var quoteOnly = data.quote_only === true;
     var verificationRequired = data.verification_required === true || state === "awaiting_verification";
     var setupPending = data.setup_pending === true ||
       state === "verified_setup_pending" ||
       state === "provisioning" ||
       state === "needs_template_choice" ||
       state === "failed";
-    var ready = data.ready === true && state === "ready" && !verificationRequired && !setupPending;
+    var ready = data.ready === true && state === "ready" && !quoteOnly &&
+      !verificationRequired && !setupPending;
     var terminal = data.terminal === true || TERMINAL[state] === true;
+    var request = data.private_cloud_request;
+    var privateCloudRequest = quoteOnly && request &&
+      typeof request === "object" && !Array.isArray(request) ? request : null;
     return {
       state: state,
       verificationRequired: verificationRequired,
       setupPending: setupPending,
-      quoteOnly: data.quote_only === true,
+      quoteOnly: quoteOnly,
       ready: ready,
       terminal: terminal,
       pollingPaused: data.polling_paused === true,
@@ -41,10 +46,10 @@
       canStartOver: data.can_start_over === true,
       nextAction: typeof data.next_action === "string" ? data.next_action : (ready ? "open_home" : "verify_email"),
       firstBotId: ready && typeof data.first_bot_id === "string" ? data.first_bot_id : null,
-      privateCloudRequest: data.quote_only === true && data.private_cloud_request &&
-        typeof data.private_cloud_request === "object" ? data.private_cloud_request : null,
+      privateCloudRequest: privateCloudRequest,
       supportReference: typeof data.support_reference === "string" ? data.support_reference : "",
-      resendAfterSeconds: typeof data.resend_after_seconds === "number" ? data.resend_after_seconds : null
+      resendAfterSeconds: typeof data.resend_after_seconds === "number" &&
+        isFinite(data.resend_after_seconds) ? data.resend_after_seconds : null
     };
   }
 
@@ -65,19 +70,35 @@
   function nextPollDelayMs(body, clientPolls) {
     var c = classify(body);
     if (c.terminal || c.pollingPaused || c.ready) return null;
-    var polls = typeof clientPolls === "number" && clientPolls > 0 ? clientPolls : 0;
+    var polls = typeof clientPolls === "number" && isFinite(clientPolls) && clientPolls > 0
+      ? clientPolls
+      : 0;
     if (polls >= 60) return null;
-    var serverSeconds = typeof body === "object" && body && typeof body.refresh_after_seconds === "number"
+    var serverSeconds = typeof body === "object" && body &&
+      typeof body.refresh_after_seconds === "number" &&
+      isFinite(body.refresh_after_seconds)
       ? body.refresh_after_seconds
       : 5;
     return Math.max(1000, Math.min(serverSeconds * 1000, 30000));
   }
 
+  var BLOCKED_KEYS = ["__proto__", "constructor", "prototype"];
+  var SECRET_KEY_MARKERS = ["token", "password", "passwd", "secret", "authorization",
+    "cookie", "credential", "session"];
+
+  function isUnsafeKey(key) {
+    var lower = String(key).toLowerCase();
+    if (BLOCKED_KEYS.indexOf(lower) !== -1) return true;
+    return SECRET_KEY_MARKERS.some(function (marker) {
+      return lower.indexOf(marker) !== -1;
+    });
+  }
+
   function actionPayload(action, extra) {
     var payload = { action: action };
-    if (extra && typeof extra === "object") {
+    if (extra && typeof extra === "object" && !Array.isArray(extra)) {
       Object.keys(extra).forEach(function (key) {
-        if (key === "token" || key === "password") return;
+        if (isUnsafeKey(key)) return;
         payload[key] = extra[key];
       });
     }

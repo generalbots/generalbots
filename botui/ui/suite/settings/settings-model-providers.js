@@ -164,7 +164,7 @@
       return '<a class="gb-prov-link" href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(t(key, fallback)) + " ↗</a>";
     }
     var sent = !p ? t("mdl-prov-key-opt", "Leave empty if the server needs no key.")
-      : (same && cfg.has_key ? t("mdl-prov-key-again", "A key is stored. Paste the key again to save.")
+      : (storedKey ? t("mdl-prov-key-again", "A key is stored. Paste the key again to save.")
       : t("mdl-prov-sent", "What you write and attach goes to %h, outside this computer.").replace("%h", host(p.url)));
     el.innerHTML = '<div class="gb-prov gb-prov-setup">' +
       '<button type="button" class="btn-secondary btn-sm gb-prov-back">‹ ' + esc(t("mdl-prov-back", "All providers")) + "</button>" +
@@ -344,6 +344,7 @@
       var v = read();
       if (!check(v)) return;
       var body = { mode: "own_key", endpoint: v.url, model: v.model };
+      if (p) body.provider = p.id;
       if (v.key) body.api_key = v.key;
       C.saveConfig(body, el.querySelector("#gbProvSave"));
       el.querySelector("#gbProvKey").value = "";

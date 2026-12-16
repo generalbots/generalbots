@@ -124,16 +124,13 @@ impl SourceBinding {
         }
     }
 
+    /// Replaces the recorded source markers with a newly written object's
+    /// authoritative version. Markers the new version does not expose are
+    /// cleared instead of keeping stale values from the previous revision.
     pub fn apply_source_version(&mut self, source: &SourceVersion) {
-        if source.version.is_some() {
-            self.version = source.version.clone();
-        }
-        if source.etag.is_some() {
-            self.etag = source.etag.clone();
-        }
-        if source.digest.is_some() {
-            self.digest = source.digest.clone();
-        }
+        self.version = source.version.clone();
+        self.etag = source.etag.clone();
+        self.digest = source.digest.clone();
     }
 
     pub fn apply_sibling_version(&mut self, version: &SourceVersion) {

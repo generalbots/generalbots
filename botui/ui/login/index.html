@@ -196,11 +196,8 @@ function gbCloudBaseUrl() {
   if (window.GB_CLOUD_URL) return window.GB_CLOUD_URL;
   try {
     var u = new URL(window.location.origin);
-    if (u.port === '5000') { u.port = '4000'; return u.origin; }
-    if (/^login\./i.test(u.hostname)) {
-      u.hostname = 'cloud.' + u.hostname.slice('login.'.length);
-      return u.origin;
-    }
+    if (/^login\./i.test(u.hostname)) u.hostname = 'cloud.' + u.hostname.slice('login.'.length);
+    if (u.port === '5000') u.port = '4000';
     return u.origin;
   } catch (_) {
     return window.location.origin;

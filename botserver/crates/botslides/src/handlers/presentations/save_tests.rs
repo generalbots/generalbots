@@ -254,3 +254,39 @@ async fn a_stale_model_revision_save_is_refused_without_overwriting() {
         "a stale save must not touch the stored deck"
     );
 }
+
+#[tokio::test]
+async fn a_matching_revision_save_is_applied_and_publishes_the_new_revision() {
+    let drive = MemoryDrive::default();
+    let mut deck = create_new_presentation("user-a");
+    deck.name = "Original".to_string();
+    save_presentation_to_drive(&drive, "user-a", &deck)
+        .await
+        .expect("seed deck");
+    let key = format!(
+        "gbo/{}/{}.json",
+        crate::storage::get_user_presentations_path("user-a"),
+        deck.id
+    );
+    let current_revision = deck.updated_at.timestamp_millis().max(0) as u64;
+    let Json(body) = handle_save_presentation(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(SavePresentationRequest {
+            id: Some(deck.id.clone()),
+            name: Some("Updated".to_string()),
+            slides: None,
+            theme: None,
+            revision: Some(current_revision),
+        }),
+    )
+    .await
+    .expect("a save built on the current revision succeeds");
+    assert!(body.success);
+    let new_revision = body.model_revision.expect("new revision");
+    assert!(new_revision > current_revision);
+    let stored: Presentation =
+        serde_json::from_slice(&drive.get(&key).expect("stored deck")).expect("deck JSON");
+    assert_eq!(stored.name, "Updated");
+    assert_eq!(crate::types::presentation_revision(&stored), new_revision);
+}

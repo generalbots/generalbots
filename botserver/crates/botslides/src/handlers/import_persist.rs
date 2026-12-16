@@ -110,13 +110,22 @@ pub(super) async fn reopen_source<D: DriveOps>(
     let now = Utc::now();
     binding.bucket = source.bucket.clone();
     binding.path = source.path.clone();
-    binding.version = source.version.version.clone();
-    binding.etag = source.version.etag.clone();
-    binding.digest = source
-        .version
-        .digest
-        .clone()
-        .or_else(|| binding.digest.clone());
+    if changed {
+        binding.version = source.version.version.clone();
+        binding.etag = source.version.etag.clone();
+        binding.digest = source.version.digest.clone();
+    } else {
+        // Same content: keep older markers the incoming upload did not carry.
+        if source.version.version.is_some() {
+            binding.version = source.version.version.clone();
+        }
+        if source.version.etag.is_some() {
+            binding.etag = source.version.etag.clone();
+        }
+        if source.version.digest.is_some() {
+            binding.digest = source.version.digest.clone();
+        }
+    }
     binding.imported_at = binding.imported_at.or(Some(now));
     binding.updated_at = Some(now);
     binding.bytes_transferred = Some(source.bytes_transferred);

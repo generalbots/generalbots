@@ -58,25 +58,29 @@ pub fn normalize_template(raw: Option<&str>) -> Result<Option<String>, &'static 
     Ok(Some(value.to_string()))
 }
 
+fn is_valid_bot_label(label: &str) -> bool {
+    !label.is_empty()
+        && label.len() <= 63
+        && label
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && label
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+        && label
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+}
+
 /// Applies DNS label rules and refuses reserved platform subdomains.
 pub fn normalize_address_label(bot_name: &str) -> Result<String, SignupAddressError> {
     let label = slugify(bot_name);
     if label.is_empty() {
         return Err(SignupAddressError::Empty);
     }
-    if label.len() > 63
-        || !label
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-        || !label
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_alphanumeric())
-        || !label
-            .chars()
-            .last()
-            .is_some_and(|c| c.is_ascii_alphanumeric())
-    {
+    if !is_valid_bot_label(&label) {
         return Err(SignupAddressError::InvalidLabel);
     }
     if RESERVED_BOT_LABELS.contains(&label.as_str()) {
@@ -87,6 +91,9 @@ pub fn normalize_address_label(bot_name: &str) -> Result<String, SignupAddressEr
 
 /// Builds `{label}.{platform_domain}` after validating both DNS names.
 pub fn bot_host(label: &str, platform_domain: &str) -> Result<String, SignupAddressError> {
+    if !is_valid_bot_label(label) {
+        return Err(SignupAddressError::InvalidLabel);
+    }
     let domain = platform_domain.trim().trim_end_matches('.').to_ascii_lowercase();
     if domain.is_empty()
         || domain.len() > 253
@@ -174,6 +181,18 @@ pub fn hash_resume_token(token: &str) -> String {
     sha256_hex(token.as_bytes())
 }
 
+/// Directory user ids are interpolated into Zitadel REST paths; accept only
+/// opaque single-segment identifiers.
+pub fn directory_user_id_is_safe(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 200
+        && value != "."
+        && value != ".."
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@' | ':'))
+}
+
 pub fn new_support_reference() -> String {
     let raw = Uuid::new_v4().simple().to_string();
     format!("SG-{}", raw[..8].to_ascii_uppercase())
@@ -224,7 +243,7 @@ pub fn resend_decision(
             let remaining =
                 (window_start + Duration::seconds(RESEND_WINDOW_SECONDS) - now).num_seconds();
             return ResendDecision::WindowExhausted {
-                retry_after_seconds: remaining.max(1),
+                retry_after_seconds: remaining.clamp(1, RESEND_WINDOW_SECONDS),
             };
         }
     }
@@ -280,6 +299,16 @@ pub fn reservation_action(
     }
 }
 
+pub const fn can_start_over_status(state: SignupStatus) -> bool {
+    matches!(
+        state,
+        SignupStatus::AwaitingVerification
+            | SignupStatus::Failed
+            | SignupStatus::NeedsTemplateChoice
+            | SignupStatus::Expired
+    )
+}
+
 pub fn build_public_status(snapshot: &SignupStatusSnapshot, now: DateTime<Utc>) -> PublicSignupStatus {
     let state = effective_status(
         snapshot.status,
@@ -288,13 +317,14 @@ pub fn build_public_status(snapshot: &SignupStatusSnapshot, now: DateTime<Utc>) 
         now,
     );
     let quote_only = snapshot.plan.as_str() == "private-cloud";
-    let can_retry = matches!(
-        state,
-        SignupStatus::VerifiedSetupPending
-            | SignupStatus::Provisioning
-            | SignupStatus::NeedsTemplateChoice
-            | SignupStatus::Failed
-    );
+    let can_retry = snapshot.verification_state == VerificationState::Verified
+        && matches!(
+            state,
+            SignupStatus::VerifiedSetupPending
+                | SignupStatus::Provisioning
+                | SignupStatus::NeedsTemplateChoice
+                | SignupStatus::Failed
+        );
     let can_resend = state == SignupStatus::AwaitingVerification
         && snapshot.verification_state != VerificationState::Verified;
     let resend_after_seconds = if can_resend {
@@ -341,13 +371,7 @@ pub fn build_public_status(snapshot: &SignupStatusSnapshot, now: DateTime<Utc>) 
         terminal,
         can_retry,
         can_resend,
-        can_start_over: matches!(
-            state,
-            SignupStatus::AwaitingVerification
-                | SignupStatus::Failed
-                | SignupStatus::NeedsTemplateChoice
-                | SignupStatus::Expired
-        ),
+        can_start_over: can_start_over_status(state),
         resend_after_seconds,
         refresh_after_seconds,
         polling_paused: budget.paused,

@@ -17,6 +17,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 type R<T> = Result<T, String>;
 
+#[path = "security_tools/cloud_epic_audit.rs"]
+mod cloud_epic_audit;
+
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn repo_root() -> PathBuf {
@@ -6721,6 +6724,7 @@ fn print_usage() {
     println!("  build-offline-bundle     build/verify/check-parity signed offline bundle");
     println!("  csaf-records             CSAF 2.0 record renderer");
     println!("  csaf-sync                CSAF feed generate/check/--self-test");
+    println!("  cloud-epic-audit         offline #4223 Cloud/Suite epic source audit");
     println!("  cve-json5                CVE JSON 5.0 record from advisory front matter");
     println!("  gb-audit                 installation affected check");
     println!("  gen-feeds                Atom/RSS advisory feeds");
@@ -6757,6 +6761,7 @@ fn main() -> ExitCode {
             match normalized.as_str() {
                 "advisory-source" => advisory_source_cli(rest),
                 "build-offline-bundle" => build_offline_bundle_cli(rest),
+                "cloud-epic-audit" => cloud_epic_audit::run(rest),
                 "csaf-records" => csaf_records_cli(rest),
                 "csaf-sync" => csaf_sync_cli(rest),
                 "cve-json5" => cve_json5_cli(rest),
