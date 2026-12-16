@@ -79,9 +79,9 @@ impl Patterns {
 }
 type Bodies = Vec<(String, String)>;
 fn bget<'a>(bodies: &'a Bodies, name: &str) -> Option<&'a str> {
-    bodies.iter().find(|(key, _)| key == name).map(|(_, body)| body.as_str())
+    bodies.iter().find(|(key, _)| key.as_str() == name).map(|(_, body)| body.as_str())
 }
-fn bhas(bodies: &Bodies, name: &str) -> bool { bodies.iter().any(|(key, _)| key == name) }
+fn bhas(bodies: &Bodies, name: &str) -> bool { bodies.iter().any(|(key, _)| key.as_str() == name) }
 fn bset(bodies: &mut Bodies, name: String, body: String) {
     if let Some(entry) = bodies.iter_mut().find(|(key, _)| *key == name) { entry.1 = body; }
     else { bodies.push((name, body)); }
@@ -185,9 +185,9 @@ fn has_verifier(body: &str, bodies: &Bodies, depth: usize) -> bool {
     if VERIFIERS.iter().any(|token| body.contains(token)) { return true; }
     if depth >= 2 { return false; }
     for (name, called_body) in bodies.iter() {
-        let pattern = format!(r"\b{}\s*\(", regex::escape(name));
+        let pattern = format!(r"\b{}\s*\(", regex::escape(name.as_str()));
         if let Ok(re) = Regex::new(&pattern) {
-            if re.is_match(body) && has_verifier(called_body, bodies, depth + 1) { return true; }
+            if re.is_match(body) && has_verifier(called_body.as_str(), bodies, depth + 1) { return true; }
         }
     }
     false
@@ -197,7 +197,7 @@ fn load_allowlist(path: &Path) -> Vec<String> {
     let Ok(text) = fs::read_to_string(path) else { return entries };
     for raw in text.lines() {
         let key = raw.split_once('#').map(|(head, _)| head).unwrap_or(raw).trim();
-        if !key.is_empty() && !entries.iter().any(|entry| entry == key) { entries.push(key.to_string()); }
+        if !key.is_empty() && !entries.iter().any(|entry| entry.as_str() == key) { entries.push(key.to_string()); }
     }
     entries
 }

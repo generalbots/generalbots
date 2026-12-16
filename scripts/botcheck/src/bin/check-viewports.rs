@@ -248,7 +248,7 @@ impl WsClient {
         else { frame.push(0x80 | 127); frame.extend_from_slice(&(len as u64).to_be_bytes()); }
         let mask = pseudo_bytes(4);
         frame.extend_from_slice(&mask);
-        for (index, byte) in payload.iter().enumerate() { frame.push(byte ^ mask[index % 4]); }
+        for (index, byte) in payload.iter().enumerate() { frame.push(*byte ^ mask[index % 4]); }
         self.stream.write_all(&frame).map_err(|e| e.to_string())?;
         self.stream.flush().map_err(|e| e.to_string())
     }
@@ -324,7 +324,8 @@ fn to_i64(value: &Value) -> Option<i64> {
 }
 fn read_metrics(session: &mut TabSession) -> Result<Metrics, String> {
     let response = session.call("Runtime.evaluate", json!({"expression": METRICS_JS, "returnByValue": true}))?;
-    let value = response.get("result").and_then(|r| r.get("value")).unwrap_or(&Value::Null);
+    let null = Value::Null;
+    let value = response.get("result").and_then(|r| r.get("value")).unwrap_or(&null);
     let object = match value { Value::Object(map) => map, _ => return Err("CDP Runtime.evaluate did not return metrics".into()) };
     let field = |key: &str| -> Option<i64> { object.get(key).and_then(to_i64) };
     match (field("inner_width"), field("inner_height"), field("scroll_width"), field("client_width")) {
@@ -374,9 +375,9 @@ fn check_viewport(cdp: &str, target_url: &str, vp: &Viewport, out_dir: &Path) ->
     let (record, ok) = match outcome {
         Ok((metrics, screenshot)) => {
             let ok = metrics.scroll_width <= metrics.inner_width;
-            (make_record(vp, target_url, Some(&metrics), Some(&screenshot), None), ok)
+            (make_record(vp, target_url, Some(&metrics), Some(screenshot.as_str()), None), ok)
         }
-        Err(error) => (make_record(vp, target_url, None, None, Some(&error)), false),
+        Err(error) => (make_record(vp, target_url, None, None, Some(error.as_str())), false),
     };
     emit(&record);
     if let Some(mut ws_session) = session.take() { ws_session.close(); }
@@ -404,7 +405,10 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let parsed = match parse_args(&args) {
         Ok(parsed) => parsed,
         Err(ParseErr::Help) => {
-            println!(concat!("{}\nFragmented CDP viewport gate (#2421).\n\noptions:\n", "  -h, --help   show this help message and exit\n", "  --cdp CDP    Chrome CDP endpoint (default: {DEFAULT_CDP})\n", "  --url URL    page to open in each new tab (default: {DEFAULT_URL})\n", "  --out-dir OUT_DIR  screenshot destination (default: {DEFAULT_OUT})\n", "  --self-test  validate args and JSON shape without a browser"), usage());
+            println!(
+                "{}\nFragmented CDP viewport gate (#2421).\n\noptions:\n  -h, --help   show this help message and exit\n  --cdp CDP    Chrome CDP endpoint (default: {DEFAULT_CDP})\n  --url URL    page to open in each new tab (default: {DEFAULT_URL})\n  --out-dir OUT_DIR  screenshot destination (default: {DEFAULT_OUT})\n  --self-test  validate args and JSON shape without a browser",
+                usage()
+            );
             return Ok(ExitCode::SUCCESS);
         }
         Err(ParseErr::Usage(message)) => { eprint!("{}", usage()); eprintln!("check-viewports: error: {message}"); return Ok(ExitCode::from(2)); }
