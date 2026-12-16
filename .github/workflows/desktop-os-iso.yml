@@ -145,11 +145,11 @@ jobs:
         # no record in that tree to stage — skip instead of failing the build.
         run: |
           set -euo pipefail
-          if [ ! -f scripts/check_third_party_licenses.py ]; then
+          if [ ! -f scripts/botcheck/src/bin/check-third-party-licenses.rs ]; then
             echo "::warning::pinned tag predates the license record (#2480); skipping license staging"
             exit 0
           fi
-          python3 scripts/check_third_party_licenses.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-third-party-licenses
           dest=desktop/os/mkosi.extra/usr/share/doc/general-bots/licenses
           install -d "$dest"
           install -m 0644 LICENSE "$dest/LICENSE"

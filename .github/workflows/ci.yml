@@ -527,8 +527,8 @@ jobs:
       - name: Dev-login backdoor guard (#2759)
         run: |
           set -euo pipefail
-          python3 scripts/check_dev_login_backdoor.py --check
-          python3 scripts/check_dev_login_backdoor.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dev-login-backdoor -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dev-login-backdoor -- --self-test
 
       # #2131 — every server-side fetch of a caller-supplied URL must go
       # through botsecurity_core::validation::fetch_user_url. The gate lists

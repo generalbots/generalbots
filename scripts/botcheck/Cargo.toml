@@ -165,3 +165,13 @@ required-features = ["tools"]
 name = "check-z-index-scale"
 path = "src/bin/check-z-index-scale.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-dev-login-backdoor"
+path = "src/bin/check-dev-login-backdoor.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-third-party-licenses"
+path = "src/bin/check-third-party-licenses.rs"
+required-features = ["tools"]
