@@ -20,34 +20,12 @@
   function t(key, fallback, params) { return M.t(key, fallback, params); }
   function esc(value) { return M.esc(value); }
 
-  function parseCsvLine(line) {
-    // RFC 4180 style: a comma inside a quoted cell is data, not a separator,
-    // and a doubled quote inside a quoted cell is a literal quote.
-    var cells = [];
-    var value = "";
-    var quoted = false;
-    for (var i = 0; i < line.length; i += 1) {
-      var ch = line.charAt(i);
-      if (ch === '"') {
-        if (quoted && line.charAt(i + 1) === '"') { value += '"'; i += 1; }
-        else { quoted = !quoted; }
-      } else if (ch === "," && !quoted) {
-        cells.push(value.trim());
-        value = "";
-      } else {
-        value += ch;
-      }
-    }
-    cells.push(value.trim());
-    return cells;
-  }
-
   function parseCsv(text) {
     var lines = String(text || "").split(/\r?\n/).filter(function (line) { return line.trim(); });
     var rows = [];
     lines.forEach(function (line, index) {
       var clean = line.replace(/^\uFEFF/, "");
-      var cols = parseCsvLine(clean);
+      var cols = clean.split(",").map(function (cell) { return cell.replace(/^"|"$/g, "").trim(); });
       if (index === 0 && /name/i.test(cols[0] || "") && /email/i.test(cols[1] || "")) return;
       rows.push({ name: cols[0] || "", email: (cols[1] || "").toLowerCase(), line: index + 1 });
     });
@@ -61,60 +39,115 @@
       !/[\s,;<>]/.test(value) && !/[\u0000-\u001f\u007f]/.test(value);
   }
 
-  function previewImport(rows, listId, known) {
+  function knownReason(value) {
+    if (value === "suppressed" || value === "duplicate" || value === true) {
+      return value === "suppressed" ? "suppressed" : "list";
+    }
+    return value ? String(value) : "";
+  }
+
+  function classifyRows(rows, known) {
     var seen = {};
     var valid = [];
     var duplicates = [];
+    var suppressed = [];
     var invalid = [];
-    rows.forEach(function (row) {
+    (rows || []).forEach(function (row) {
       if (!usableEmail(row.email)) { invalid.push(row); return; }
       if (seen[row.email]) { duplicates.push(Object.assign({ reason: "file" }, row)); return; }
-      if (known[row.email]) { duplicates.push(Object.assign({ reason: "list" }, row)); return; }
+      var reason = knownReason(known[row.email]);
+      if (reason === "suppressed") {
+        suppressed.push(Object.assign({ reason: "optout" }, row));
+        return;
+      }
+      if (reason) { duplicates.push(Object.assign({ reason: "list" }, row)); return; }
       seen[row.email] = true;
       valid.push(row);
     });
-    importState = { listId: listId, valid: valid, duplicates: duplicates, invalid: invalid, failed: [] };
+    return { valid: valid, duplicates: duplicates, suppressed: suppressed, invalid: invalid };
+  }
+
+  function previewImport(rows, listId, known, meta) {
+    var classified = classifyRows(rows, known);
+    var valid = classified.valid;
+    var duplicates = classified.duplicates;
+    var suppressed = classified.suppressed;
+    var invalid = classified.invalid;
+    importState = {
+      listId: listId, valid: valid, duplicates: duplicates, suppressed: suppressed,
+      invalid: invalid, failed: [], undoCount: 0,
+      source: meta && meta.source ? String(meta.source) : "",
+      calculatedAt: meta && meta.calculatedAt ? meta.calculatedAt : Date.now(),
+    };
     var host = document.getElementById("import-preview");
     if (!host) return;
+    var sourceLine = importState.source
+      ? t("lists-import-source", "Source: {source}", { source: importState.source }) : "";
+    if (importState.calculatedAt) {
+      sourceLine += (sourceLine ? " · " : "") + t("lists-import-calculated",
+        "Calculated {time}", { time: new Date(importState.calculatedAt).toLocaleTimeString() });
+    }
+    var counts = [
+      ["valid", valid.length, t("lists-import-included", "{count} included", { count: valid.length })],
+      ["duplicates", duplicates.length, t("lists-import-dupes", "{count} duplicates", { count: duplicates.length })],
+      ["suppressed", suppressed.length, t("lists-import-suppressed", "{count} suppressed", { count: suppressed.length })],
+      ["invalid", invalid.length, t("lists-import-invalids", "{count} invalid", { count: invalid.length })],
+    ];
     var html = '<h3>' + esc(t("lists-import-preview-title", "Preview")) + "</h3>";
-    html += '<p class="lm-count" role="status" aria-live="polite">' +
-      esc(t("lists-import-preview-count",
-        "{valid} ready · {duplicates} duplicates · {invalid} invalid", {
-          valid: valid.length, duplicates: duplicates.length, invalid: invalid.length,
-        })) + "</p>";
-    if (valid.length) {
-      html += '<ul class="lm-import-list">';
-      valid.slice(0, 8).forEach(function (row) {
-        html += "<li>" + esc(row.name || row.email) + " · " + esc(row.email) + "</li>";
-      });
-      if (valid.length > 8) {
-        html += "<li>" + esc(t("lists-import-more", "+{count} more",
-          { count: valid.length - 8 })) + "</li>";
-      }
-      html += "</ul>";
+    if (sourceLine) html += '<p class="lm-import-source">' + esc(sourceLine) + "</p>";
+    html += '<div class="lm-import-counts" role="group" aria-label="' +
+      esc(t("lists-import-counts-label", "Import row counts")) + '">';
+    counts.forEach(function (entry) {
+      html += '<button type="button" class="lm-import-count" data-import-filter="' + entry[0] +
+        '" aria-pressed="' + (entry[0] === "valid") + '">' + esc(entry[2]) + "</button>";
+    });
+    html += "</div>";
+    html += '<div class="lm-import-rows" id="lm-import-rows">';
+    html += '<section data-import-section="valid"' + (valid.length ? "" : " hidden") +
+      '><ul class="lm-import-list">';
+    valid.slice(0, 8).forEach(function (row) {
+      html += "<li>" + esc(row.name || row.email) + " · " + esc(row.email) + "</li>";
+    });
+    if (valid.length > 8) {
+      html += "<li>" + esc(t("lists-import-more", "+{count} more",
+        { count: valid.length - 8 })) + "</li>";
     }
-    if (invalid.length) {
-      html += '<details><summary>' + esc(t("lists-import-invalid", "Invalid rows ({count})",
-        { count: invalid.length })) + '</summary><ul class="lm-import-list">';
-      invalid.slice(0, 20).forEach(function (row) {
-        html += "<li>" + esc(t("lists-import-line", "Line {line}: no valid e-mail",
-          { line: row.line })) + "</li>";
-      });
-      html += "</ul></details>";
-    }
-    if (duplicates.length) {
-      html += '<details><summary>' + esc(t("lists-import-duplicates", "Duplicates ({count})",
-        { count: duplicates.length })) + '</summary><ul class="lm-import-list">';
-      duplicates.slice(0, 20).forEach(function (row) {
-        html += "<li>" + esc(row.email) + " · " + esc(row.reason === "file"
-          ? t("lists-import-dup-file", "repeated in the file")
-          : t("lists-import-dup-list", "already in this list")) + "</li>";
-      });
-      html += "</ul></details>";
-    }
-    html += '<button type="button" class="lm-btn lm-btn-primary" id="lm-import-run">' +
+    html += "</ul></section>";
+    html += '<section data-import-section="duplicates" hidden><ul class="lm-import-list">';
+    duplicates.slice(0, 20).forEach(function (row) {
+      html += "<li>" + esc(row.email) + " · " + esc(row.reason === "file"
+        ? t("lists-import-dup-file", "repeated in the file")
+        : t("lists-import-dup-list", "already in this list")) + "</li>";
+    });
+    html += "</ul></section>";
+    html += '<section data-import-section="suppressed" hidden><ul class="lm-import-list">';
+    suppressed.slice(0, 20).forEach(function (row) {
+      html += "<li>" + esc(row.email) + " · " +
+        esc(t("lists-import-dup-optout", "already opted out; kept suppressed")) + "</li>";
+    });
+    html += "</ul></section>";
+    html += '<section data-import-section="invalid" hidden><ul class="lm-import-list">';
+    invalid.slice(0, 20).forEach(function (row) {
+      html += "<li>" + esc(t("lists-import-line", "Line {line}: no valid e-mail",
+        { line: row.line })) + "</li>";
+    });
+    html += "</ul></section></div>";
+    html += '<button type="button" class="lm-btn lm-btn-primary" id="lm-import-run"' +
+      (valid.length ? "" : " disabled") + '>' +
       esc(t("lists-import-run", "Import {count} rows", { count: valid.length })) + "</button>";
     host.innerHTML = html;
+    var filterButtons = host.querySelectorAll("[data-import-filter]");
+    Array.prototype.forEach.call(filterButtons, function (button) {
+      button.addEventListener("click", function () {
+        var wanted = button.getAttribute("data-import-filter");
+        Array.prototype.forEach.call(filterButtons, function (other) {
+          other.setAttribute("aria-pressed", String(other === button));
+        });
+        Array.prototype.forEach.call(host.querySelectorAll("[data-import-section]"), function (section) {
+          section.hidden = section.getAttribute("data-import-section") !== wanted;
+        });
+      });
+    });
     var run = document.getElementById("lm-import-run");
     if (run) run.addEventListener("click", runImport);
   }
@@ -126,20 +159,33 @@
     });
   }
 
+  function recordImportUndo(listId, row, data) {
+    var contactId = data && (data.contact_id || data.contactId);
+    if (!contactId) return false;
+    M.undoStackFor(listId).push({
+      listId: listId, op: "add", contactId: contactId, email: row.email, name: row.name,
+    });
+    return true;
+  }
+
   function runImport() {
     if (!importState || !importState.valid.length) return Promise.resolve();
     var state = importState;
     var failures = [];
+    var undos = 0;
     var chain = Promise.resolve();
     state.valid.forEach(function (row) {
       chain = chain.then(function () {
-        return postRow(state.listId, row).catch(function (error) {
+        return postRow(state.listId, row).then(function (data) {
+          if (recordImportUndo(state.listId, row, data)) undos += 1;
+        }).catch(function (error) {
           failures.push({ row: row, reason: error && error.message ? error.message : String(error) });
         });
       });
     });
     return chain.then(function () {
       state.failed = failures;
+      state.undoCount = undos;
       return M.request("/api/xrm/lists/" + encodeURIComponent(state.listId) + "/members")
         .then(function (data) {
           var unique = (data && data.unique_count != null)
@@ -163,11 +209,17 @@
             html += '<button type="button" class="lm-btn" id="lm-import-retry">' +
               esc(t("lists-import-retry", "Retry failed rows")) + "</button>";
           }
+          if (undos) {
+            html += '<button type="button" class="lm-btn" id="lm-import-undo">' +
+              esc(t("lists-import-undo", "Undo import ({count})", { count: undos })) + "</button>";
+          }
           html += '<button type="button" class="lm-btn lm-btn-primary" id="lm-import-done">' +
             esc(t("action-close", "Close")) + "</button>";
           host.innerHTML = html;
           var retry = document.getElementById("lm-import-retry");
           if (retry) retry.addEventListener("click", retryFailed);
+          var undo = document.getElementById("lm-import-undo");
+          if (undo) undo.addEventListener("click", undoImport);
           var done = document.getElementById("lm-import-done");
           if (done) done.addEventListener("click", function () {
             if (window.hideImportModal) window.hideImportModal();
@@ -183,6 +235,35 @@
             reason: error && error.message ? error.message : String(error),
           });
       }
+    });
+  }
+
+  function undoImport() {
+    if (!importState || !importState.undoCount) return Promise.resolve();
+    var state = importState;
+    var stack = M.undoStackFor(state.listId);
+    var count = Math.min(state.undoCount, stack.length);
+    var entries = stack.splice(stack.length - count, count);
+    var failed = [];
+    var chain = Promise.resolve();
+    entries.slice().reverse().forEach(function (entry) {
+      chain = chain.then(function () {
+        return M.request("/api/xrm/lists/" + encodeURIComponent(entry.listId) + "/members/" +
+          encodeURIComponent(entry.contactId), { method: "DELETE" })
+          .catch(function () { failed.push(entry); });
+      });
+    });
+    return chain.then(function () {
+      Array.prototype.push.apply(stack, failed);
+      state.undoCount = failed.length;
+      var host = document.getElementById("import-preview");
+      if (host) {
+        host.innerHTML = '<h3>' + esc(t("lists-import-result-title", "Import result")) + "</h3>" +
+          '<p class="lm-count" role="status" aria-live="polite">' +
+          esc(t("lists-import-undone", "Import undone. Existing memberships were not changed.")) +
+          "</p>";
+      }
+      return M.load(state.listId);
     });
   }
 
@@ -206,9 +287,15 @@
         .then(function (data) {
           var known = {};
           ((data && data.members) || []).forEach(function (member) {
-            known[String(member.email || "").toLowerCase()] = true;
+            var email = String(member.email || "").toLowerCase();
+            if (!email) return;
+            known[email] = member.subscribed === false ||
+              String(member.status || member.lifecycle_status || "").toLowerCase() === "unsubscribed"
+              ? "suppressed" : "duplicate";
           });
-          previewImport(parseCsv(event.target.result), listId, known);
+          previewImport(parseCsv(event.target.result), listId, known, {
+            source: file.name, calculatedAt: Date.now(),
+          });
         })
         .catch(function () {
           var host = document.getElementById("import-preview");
@@ -221,4 +308,5 @@
 
   window.processImport = processImport;
   M.importPreview = previewImport;
+  M.classifyImport = classifyRows;
 })(window, document);

@@ -273,3 +273,44 @@
     .social-inline textarea{resize:none;min-height:7.5em}
     .social-inline-refine,.social-inline-publish{min-height:44px}
 }
+
+/* #3686 — the publishing header, tabs and layout must follow the app window,
+   not the browser viewport, so a 360px window keeps every control reachable. */
+[data-gb-app="social"] { container: social-content / inline-size; }
+@container social-content (max-width: 900px) {
+  [data-gb-app="social"] .social-layout { grid-template-columns: minmax(0, 1fr); }
+  [data-gb-app="social"] .social-sidebar,
+  [data-gb-app="social"] .social-right-sidebar { display: none; }
+}
+@container social-content (max-width: 600px) {
+  [data-gb-app="social"] .social-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--id-space-3);
+  }
+  [data-gb-app="social"] .social-tabs {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  [data-gb-app="social"] .social-tab span { display: none; }
+  [data-gb-app="social"] .social-actions { width: 100%; }
+  [data-gb-app="social"] .btn-new-post { width: 100%; justify-content: center; }
+  [data-gb-app="social"] .btn-new-post span { display: none; }
+  [data-gb-app="social"] .modal-content {
+    margin: var(--id-space-4);
+    max-height: calc(100vh - var(--id-space-8));
+    overflow-y: auto;
+  }
+}
+@container social-content (max-width: 520px) {
+  .social-inline { padding: var(--id-space-2); }
+  .social-inline-head { flex-direction: column; align-items: flex-start; gap: var(--id-space-1); }
+  .social-inline-destination { flex-direction: column; gap: var(--id-space-2); width: 100%; }
+  .social-inline-destination label { width: 100%; }
+  .social-inline-destination select { width: 100%; max-width: 100%; }
+  .social-inline-actions { align-items: stretch; flex-wrap: wrap; }
+  .social-inline-status { flex: 1 1 100%; }
+  .social-inline-count { margin-left: 0; }
+}
