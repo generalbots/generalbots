@@ -47,7 +47,7 @@ pub async fn export_presentation_pptx<D: DriveOps>(
     export_pptx_with_original(presentation, original.as_deref())
 }
 
-pub(crate) fn export_pptx_with_original(
+pub fn export_pptx_with_original(
     presentation: &Presentation,
     original: Option<&[u8]>,
 ) -> Result<ExportedPptx, String> {
