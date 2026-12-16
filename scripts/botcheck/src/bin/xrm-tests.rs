@@ -2828,7 +2828,7 @@ fn finance_parse_args(args: &[String]) -> Result<FinanceArgs, String> {
     let mut index = 0usize;
     while index < args.len() {
         let arg = args[index].as_str();
-        let mut take = |name: &str, index: &mut usize| -> Result<String, String> {
+        let take = |name: &str, index: &mut usize| -> Result<String, String> {
             *index += 1;
             args.get(*index)
                 .cloned()
@@ -4879,8 +4879,8 @@ fn migration_fixture_checks(root: &Path) -> Result<(), String> {
     ];
     let mut counts_tables = 0u64;
     let mut counts_rows = 0u64;
-    let mut duplicates = 1u64;
-    let mut rejects = 0u64;
+    let duplicates = 1u64;
+    let rejects = 0u64;
     let mut unsupported = 0u64;
     for (_, rows, archive_only) in tables {
         counts_tables += 1;
@@ -5097,7 +5097,6 @@ fn integrity_normalize_tags(value: Option<&Value>) -> String {
                 .iter()
                 .map(|item| value_py_str(Some(item)).trim().to_string())
                 .collect();
-            parsed_list = true;
         }
         _ => {
             let text = value
@@ -5794,7 +5793,7 @@ fn pipeline_plan_stages(
             if raw_prob != probability {
                 values.insert("probability".into(), json!(probability));
             }
-            let mut is_won = pipeline_flag(stage.get("is_won"));
+            let is_won = pipeline_flag(stage.get("is_won"));
             let mut is_lost = pipeline_flag(stage.get("is_lost"));
             if is_won && is_lost {
                 is_lost = false;
@@ -7425,16 +7424,7 @@ fn validate_report_text(report: &Value) -> String {
             }
         }
     }
-    CliOutcome {
-        code: report
-            .get("totals")
-            .and_then(|t| t.get("unrepairable"))
-            .and_then(Value::as_i64)
-            .map(|n| if n > 0 { 1 } else { 0 })
-            .unwrap_or(0),
-        stdout: out,
-        stderr: String::new(),
-    }
+    out
 }
 
 fn validate_cli(args: &[String]) -> CliOutcome {
@@ -7471,9 +7461,11 @@ fn validate_cli(args: &[String]) -> CliOutcome {
             stderr: String::new(),
         }
     } else {
-        let mut outcome = validate_report_text(&report);
-        outcome.code = code;
-        outcome
+        CliOutcome {
+            code,
+            stdout: validate_report_text(&report),
+            stderr: String::new(),
+        }
     }
 }
 
@@ -9851,16 +9843,13 @@ fn check_people_cli_flags_json() -> Result<(), String> {
     let tmp = TempDir::new("xrm-people-cli")?;
     let target = tmp.path().join("json_dry_run.db");
     let fixture = fixture_path(&root, "sample_people.jsonl");
-    let outcome = people_cli(
-        &[
-            "--source".to_string(),
-            fixture.to_string_lossy().into_owned(),
-            "--target".to_string(),
-            target.to_string_lossy().into_owned(),
-            "--json".to_string(),
-        ],
-        &root,
-    );
+    let outcome = people_cli(&[
+        "--source".to_string(),
+        fixture.to_string_lossy().into_owned(),
+        "--target".to_string(),
+        target.to_string_lossy().into_owned(),
+        "--json".to_string(),
+    ]);
     ensure!(outcome.code == 0, "people CLI exit {}", outcome.code);
     let report: Value = serde_json::from_str(&outcome.stdout).map_err(|e| e.to_string())?;
     ensure!(jb(&report, &["dry_run"]), "CLI dry_run");

@@ -1,7 +1,8 @@
 //! Build metadata, rendering and CLI for the #3727 release-readiness report.
 
 pub use super::readiness_eval::evaluate;
-use super::codec::{normalize_path, sha256_hex};
+use super::codec::normalize_path;
+use super::core::sha256_hex;
 use super::readiness_manifest::{load_manifest, validate_manifest, PASS};
 use serde_json::Value;
 use std::fs;

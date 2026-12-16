@@ -2529,7 +2529,7 @@ fn build_bindings(inv: &Inventory, repo: &Path) -> Result<Bindings, Box<dyn Erro
         let prefix_only = longer_prefix(&name, &syntax_by_prefix);
         let extra_word = shorter_prefix(&name, &syntax_by_prefix);
         let unavailable_entry = unavailable.get(&name).map(|entry| (*entry).clone());
-        let row = Row {
+        let mut row = Row {
             name: advertised.clone(),
             normalized: name.clone(),
             bindings,

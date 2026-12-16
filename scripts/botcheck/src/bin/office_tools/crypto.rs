@@ -394,7 +394,7 @@ pub fn aes256_encrypt_block(key: &[u8; 32], input: &[u8; 16]) -> [u8; 16] {
     s
 }
 
-fn gf_mul(mut x: u128, mut y: u128) -> u128 {
+fn gf_mul(mut x: u128, y: u128) -> u128 {
     let mut z = 0u128;
     let mut v = y;
     for _ in 0..128 {
