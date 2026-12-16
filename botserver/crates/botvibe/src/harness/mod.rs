@@ -194,6 +194,37 @@ pub fn write_rel_file(project: &str, rel: &str, bytes: &[u8]) -> Result<(), Stri
     std::fs::write(&path, bytes).map_err(|e| format!("write {rel}: {e}"))
 }
 
+/// Write a starter file only when the path does not exist yet (#3927).
+///
+/// Starter creation must never replace a file the scaffold, an import or the
+/// agent already produced. Returns `Ok(false)` when the path exists; the
+/// existing bytes are left untouched.
+pub fn write_rel_file_new(project: &str, rel: &str, bytes: &[u8]) -> Result<bool, String> {
+    let path = resolve_workspace_path(project, rel)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
+    }
+    if bytes.len() > 4 * 1024 * 1024 {
+        return Err("file exceeds 4 MiB write limit".into());
+    }
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+    {
+        Ok(mut file) => match std::io::Write::write_all(&mut file, bytes) {
+            Ok(()) => Ok(true),
+            Err(e) => {
+                drop(file);
+                let _ = std::fs::remove_file(&path);
+                Err(format!("write {rel}: {e}"))
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+        Err(e) => Err(format!("write {rel}: {e}")),
+    }
+}
+
 /// List entries under a workspace dir, recursively with depth limit.
 pub fn list_rel(project: &str, rel: &str, depth: u8) -> Result<Vec<String>, String> {
     let dir = resolve_workspace_path(project, rel)?;
@@ -281,6 +312,29 @@ mod tests {
         let entries = list_rel(project, "", 0).expect("list");
         assert!(entries.iter().any(|e| e == "src/"));
         assert!(entries.iter().any(|e| e == "README.md"));
+
+        let _ = std::fs::remove_dir_all(&tmp);
+        restore_workspace_root(previous);
+    }
+
+    #[tokio::test]
+    async fn write_new_preserves_an_existing_file() {
+        let _guard = WORKSPACE_ENV_LOCK.lock().await;
+        let tmp = std::env::temp_dir().join(format!("vibe-harness-test-{}", uuid::Uuid::new_v4()));
+        let previous = set_workspace_root(&tmp);
+        let project = "proj-new";
+
+        ensure_workspace(project).expect("ensure workspace");
+        assert!(
+            write_rel_file_new(project, "project.draw", b"hand-authored").expect("create starter"),
+            "a missing path is created"
+        );
+        assert!(
+            !write_rel_file_new(project, "project.draw", b"starter").expect("second create"),
+            "an existing path must not be replaced"
+        );
+        let bytes = read_rel_file(project, "project.draw", 1024).expect("read");
+        assert_eq!(bytes, b"hand-authored");
 
         let _ = std::fs::remove_dir_all(&tmp);
         restore_workspace_root(previous);

@@ -53,8 +53,6 @@ function plStopPlayback() {
     const video = plElement("video-element");
     const audio = plElement("audio-element");
     plSaveCurrentPosition();
-    PL.timeline?.reset();
-    PL.markerSeekTarget = null;
     if (PL.loadAbort) {
         try { PL.loadAbort.abort(); } catch (e) { /* already complete */ }
         PL.loadAbort = null;
@@ -63,7 +61,6 @@ function plStopPlayback() {
         if (!media) return;
         media.onerror = null;
         media.onended = null;
-        media.onpause = null;
         media.ontimeupdate = null;
         media.onloadedmetadata = null;
         try {
@@ -125,14 +122,9 @@ function plBindMedia(media) {
         plUpdateCaptionsButton();
         PL.seekable = isFinite(media.duration) && media.duration > 0 && (!media.seekable || media.seekable.length > 0);
         plUpdateSeekAvailability(media);
-        PL.timeline?.sync();
     };
     media.ontimeupdate = () => {
         plUpdateProgress(media);
-        PL.timeline?.updateCurrent(media);
-        if (PL.markerSeekTarget != null && !media.paused && !media.seeking && media.currentTime >= PL.markerSeekTarget + 1) {
-            PL.markerSeekTarget = null;
-        }
         plMaybeSavePosition(media);
     };
     media.onplay = () => {
@@ -141,7 +133,6 @@ function plBindMedia(media) {
         plAnnounce(plTr("player-now-playing", "Now playing: {name}", { name: PL.current ? PL.current.name : "" }));
     };
     media.onpause = () => {
-        if (PL.player !== media) return;
         const icon = plElement("play-icon");
         if (icon) icon.innerHTML = window.GBIcons ? window.GBIcons.html("play", 18) : "▶";
         plSaveCurrentPosition();
@@ -189,7 +180,7 @@ function plShowVideo(url) {
     if (attempt && typeof attempt.catch === "function") {
         attempt.catch(() => {
             const button = plElement("play-pause-btn");
-            if (button && PL.player === video && !PL.timeline?.isOpen()) button.focus();
+            if (button) button.focus();
         });
     }
 }
@@ -211,7 +202,7 @@ function plShowAudio(url) {
     if (attempt && typeof attempt.catch === "function") {
         attempt.catch(() => {
             const button = plElement("play-pause-btn");
-            if (button && PL.player === audio && !PL.timeline?.isOpen()) button.focus();
+            if (button) button.focus();
         });
     }
 }
@@ -267,10 +258,10 @@ function plShowTextDocument(value, name) {
 
 async function plPlayEntry(entry) {
     if (!entry || !entry.path) return;
-    const requestId = ++PL.mediaRequest;
+    PL.mediaRequest = (Number(PL.mediaRequest) || 0) + 1;
+    const requestId = PL.mediaRequest;
     plStopPlayback();
     PL.current = entry;
-    PL.timeline?.begin(entry);
     const queued = PL.queue.findIndex((item) => (item.path || item.media_path) === entry.path);
     if (queued === -1) {
         // Playing from the library: the filtered list becomes the queue, so
@@ -374,7 +365,6 @@ async function plPlayEntry(entry) {
                 plAnnounce(plTr("player-document-ready", "Showing {name}.", { name: entry.name }));
             }
         }
-        if (entry.kind === "audio" || entry.kind === "video") PL.timeline?.attach(PL.player, blob, ext);
     } catch (error) {
         if ((error && error.name === "AbortError") || documentController.signal.aborted || requestId !== PL.mediaRequest) return;
         if (error && error.status === 404) {
@@ -410,7 +400,6 @@ function plSyncControls() {
         if (speed) speed.value = String(PL.playbackRate || 1);
         plUpdateCaptionsButton();
     }
-    PL.timeline?.sync();
 }
 
 function plMarkCurrent() {
@@ -458,7 +447,6 @@ function plSeekBy(seconds) {
         return;
     }
     const duration = isFinite(PL.player.duration) ? PL.player.duration : 0;
-    PL.markerSeekTarget = null;
     PL.player.currentTime = Math.min(duration, Math.max(0, PL.player.currentTime + seconds));
 }
 
@@ -470,7 +458,6 @@ function plSeekToRatio(ratio) {
     }
     if (!isFinite(PL.player.duration) || PL.player.duration <= 0) return;
     const clamped = Math.min(1, Math.max(0, ratio));
-    PL.markerSeekTarget = null;
     PL.player.currentTime = clamped * PL.player.duration;
 }
 
