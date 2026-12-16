@@ -4,6 +4,7 @@
 //!   office_key_lifecycle_3721   (also the helper-module stems)
 //!   office_largefile_corpus
 //!   office_readiness_3727
+//!   office_readiness_ci_receipt
 
 #[path = "office_tools/codec.rs"]
 mod codec;
@@ -19,6 +20,8 @@ mod largefile;
 mod lifecycle;
 #[path = "office_tools/readiness.rs"]
 mod readiness;
+#[path = "office_tools/readiness_ci.rs"]
+mod readiness_ci;
 #[path = "office_tools/readiness_eval.rs"]
 mod readiness_eval;
 #[path = "office_tools/readiness_manifest.rs"]
@@ -68,6 +71,7 @@ fn main() -> ExitCode {
         ) => report::lifecycle_cli(&args[1..]),
         Some("office_largefile_corpus") => largefile::cli(&args[1..]),
         Some("office_readiness_3727") => readiness::cli(&args[1..]),
+        Some("office_readiness_ci_receipt") => readiness_ci::ci_receipt_cli(&args[1..]),
         Some("test_office_key_lifecycle_3721") => {
             println!("test_office_key_lifecycle_3721 is compiled as #[cfg(test)] tests; run cargo test --bin office-tools");
             0
@@ -86,7 +90,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "usage: office-tools <office_key_lifecycle_3721|office_largefile_corpus|office_readiness_3727> [args...]"
+                "usage: office-tools <office_key_lifecycle_3721|office_largefile_corpus|office_readiness_3727|office_readiness_ci_receipt> [args...]"
             );
             2
         }
