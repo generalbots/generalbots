@@ -108,7 +108,7 @@ fn canvas_targets_resolve_to_the_active_canvas_not_a_clone() {
     contains(&outline, "function soCanvas()", "outline reads the active canvas");
     contains(
         &sidebars,
-        "data-preview-id=\"{}\"",
+        r#"data-preview-id=\"{}\""#,
         "preview elements carry a preview id, not an editor id",
     );
     contains(
