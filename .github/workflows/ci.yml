@@ -1315,7 +1315,7 @@ jobs:
           set -euo pipefail
           python3 scripts/smoke_app_surfaces.py --self-test
           python3 scripts/smoke_app_surfaces.py --contracts
-          python3 scripts/check_app_tests.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-tests
 
       # #3462 — a per-app gate: every app the product profiles advertise must
       # answer 200 and contain its known root selector. A throwaway static
@@ -1360,8 +1360,8 @@ jobs:
       - name: Suite UI standards guards (#2335)
         run: |
           set -euo pipefail
-          python3 scripts/check_app_transport.py --self-test
-          python3 scripts/check_app_transport.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-transport -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-transport
           python3 scripts/check_suite_infrastructure.py --check-reference-apps
           python3 botui/ui/suite/audit/app-404-smoke.py --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size

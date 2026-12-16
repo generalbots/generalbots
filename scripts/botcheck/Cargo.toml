@@ -140,3 +140,13 @@ required-features = ["tools"]
 name = "check-dependency-pins"
 path = "src/bin/check-dependency-pins.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-app-tests"
+path = "src/bin/check-app-tests.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-app-transport"
+path = "src/bin/check-app-transport.rs"
+required-features = ["tools"]
