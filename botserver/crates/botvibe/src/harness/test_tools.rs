@@ -61,25 +61,24 @@ pub fn test_run() -> ToolHandler {
             };
             // Auto-detect the test command when none is provided (the deploy
             // pipeline's BuildTest stage injects only project context). If the
-            // project has no tests at all, report a clean pass so the pipeline
-            // can continue to commit/publish instead of failing on an empty
-            // command (#8xx).
+            // project has no tests, return a skipped outcome so optional
+            // tests do not block publishing or count as passing.
             let (command, argv) = if command.is_empty() {
                 if cwd.join("package.json").exists() {
-                    let has_test = std::fs::read_to_string(cwd.join("package.json"))
-                        .ok()
-                        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                        .and_then(|v| {
-                            v.get("scripts")
-                                .and_then(|s| s.get("test"))
-                                .and_then(|t| t.as_str())
-                                .map(|t| !t.is_empty())
-                        })
-                        .unwrap_or(false);
+                    let pkg = match std::fs::read_to_string(cwd.join("package.json")) {
+                        Ok(text) => match serde_json::from_str::<serde_json::Value>(&text) {
+                            Ok(pkg) => pkg,
+                            Err(error) => return err(format!("Invalid package.json: {error}")),
+                        },
+                        Err(error) => return err(format!("Unable to read package.json: {error}")),
+                    };
+                    let has_test = pkg.pointer("/scripts/test").and_then(|t| t.as_str())
+                        .is_some_and(|script| !script.trim().is_empty());
                     if !has_test {
                         return ok(json!({
-                            "passed": true,
+                            "passed": false,
                             "skipped": true,
+                            "reason": "no_test_script",
                             "message": "No test script in package.json — nothing to run",
                         }));
                     }
@@ -93,8 +92,9 @@ pub fn test_run() -> ToolHandler {
                     )
                 } else {
                     return ok(json!({
-                        "passed": true,
+                        "passed": false,
                         "skipped": true,
+                        "reason": "no_test_framework",
                         "message": "No test framework detected — nothing to run",
                     }));
                 }

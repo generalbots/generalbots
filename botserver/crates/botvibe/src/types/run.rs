@@ -307,6 +307,7 @@ pub enum VibeTelemetryEventType {
     ToolCallStarted,
     ToolCallCompleted,
     ToolCallFailed,
+    ToolCallSkipped,
     ApprovalRequested,
     ApprovalGranted,
     ApprovalDenied,

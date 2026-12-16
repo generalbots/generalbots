@@ -70,6 +70,8 @@ pub(crate) fn stage_approval(
 pub enum StageStatus {
     Completed,
     Failed,
+    /// The test tool found no configured suite to run.
+    NoTests,
     /// vibe33 #812 — stage not executed because a previous fail-fast stage
     /// aborted the pipeline (e.g. publish skipped when tests failed).
     Skipped,
@@ -279,6 +281,18 @@ impl PipelineEngine {
                     StageStatus::TimedOut,
                     Some(budget.timeout_message(&stage.name, trace.artifacts())),
                 ),
+                BudgetOutcome::Completed { .. }
+                    if stage.kind == PipelineStageKind::BuildTest
+                        && tool_call.result.as_ref().is_some_and(|result| {
+                            result.success && result.data["skipped"].as_bool() == Some(true)
+                        }) =>
+                {
+                    let reason = tool_call.result.as_ref()
+                        .and_then(|result| result.data["message"].as_str())
+                        .unwrap_or("No tests were run")
+                        .to_string();
+                    (StageStatus::NoTests, Some(reason))
+                }
                 BudgetOutcome::Completed { .. } => stage_outcome(
                     &Ok(()),
                     tool_call.result.as_ref().map(|r| r.success),
@@ -289,12 +303,13 @@ impl PipelineEngine {
             let trace_status = match status {
                 StageStatus::Completed => TraceStatus::Ok,
                 StageStatus::TimedOut => TraceStatus::TimedOut,
+                StageStatus::NoTests => TraceStatus::Skipped,
                 StageStatus::Failed | StageStatus::Skipped => TraceStatus::Error,
             };
             let finish_detail = error.clone().unwrap_or_else(String::new);
             let _ = trace.finish(&stage.name, trace_status, &finish_detail);
             let status_word = stage_status_word(status);
-            let finished_progress = if status == StageStatus::Completed {
+            let finished_progress = if matches!(status, StageStatus::Completed | StageStatus::NoTests) {
                 (((stage_index + 1) * 100) / total_stages) as u8
             } else {
                 ((stage_index * 100) / total_stages) as u8
@@ -422,6 +437,11 @@ impl PipelineEngine {
                 took_ms,
                 error: error.clone(),
             });
+            if status == StageStatus::NoTests {
+                // The stage event above already carries this outcome. A tool
+                // success or error record would distort execution counters.
+                continue;
+            }
             let mut metadata = HashMap::new();
             metadata.insert("pipeline_stage_id".to_string(), stage.id.clone());
             metadata.insert("pipeline_stage_name".to_string(), stage.name.clone());
@@ -464,6 +484,7 @@ fn stage_status_word(status: StageStatus) -> &'static str {
     match status {
         StageStatus::Completed => "completed",
         StageStatus::Failed => "failed",
+        StageStatus::NoTests => "no_tests",
         StageStatus::Skipped => "skipped",
         StageStatus::TimedOut => "timed_out",
     }
@@ -499,6 +520,7 @@ async fn record_stage_event(telemetry: &VibeTelemetry, event: StageEvent<'_>) {
     let event_type = match stage_status {
         "running" => VibeTelemetryEventType::ToolCallStarted,
         "completed" => VibeTelemetryEventType::ToolCallCompleted,
+        "no_tests" => VibeTelemetryEventType::ToolCallSkipped,
         _ => VibeTelemetryEventType::ToolCallFailed,
     };
     let mut metadata = HashMap::new();

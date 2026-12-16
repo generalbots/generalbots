@@ -39,7 +39,8 @@
         if (!state.pipeline || !Array.isArray(state.pipeline.stages) || !state.pipeline.stages.length) return;
         var stages = state.pipeline.stages;
         var completed = stages.filter(function (stage) {
-            return stageEntry(stage).status === "completed";
+            var status = stageEntry(stage).status;
+            return status === "completed" || status === "no_tests";
         }).length;
         var overall = Math.floor((completed * 100) / stages.length);
         if (state.run && ["completed"].indexOf(String(state.run.state)) !== -1) overall = 100;
@@ -168,7 +169,7 @@
                     state: entry.status === "completed" ? "done"
                         : entry.status === "running" ? "active"
                         : entry.status === "failed" || entry.status === "timed_out" ? "failed"
-                        : entry.status === "skipped" ? "skipped" : "pending"
+                        : entry.status === "skipped" || entry.status === "no_tests" ? "skipped" : "pending"
                 };
             });
         }
@@ -246,12 +247,14 @@
         var stages = Array.isArray(state.pipeline.stages) ? state.pipeline.stages : [];
         strip.innerHTML = stages.map(function (st) {
             var entry = stageEntry(st);
-            var cls = entry.status === "pending" ? "pending" : entry.status;
-            var statusLabel = entry.status ? " · " + entry.status : "";
+            var cls = entry.status === "no_tests" ? "skipped" : entry.status;
+            var outcome = entry.status === "no_tests"
+                ? vibeT("vibe-run-no-tests", "No tests ran") : entry.status.replace("_", " ");
+            var statusLabel = outcome ? " · " + outcome : "";
             return '<span class="vibe-stage-chip ' + vibeRunEsc(cls) + '" data-stage-id="' + vibeRunEsc(st.id) +
                 '" data-stage-status="' + vibeRunEsc(entry.status) + '" title="' + vibeRunEsc(entry.label + statusLabel + (entry.error ? " — " + entry.error : "")) + '">' +
-                vibeRunEsc(st.name || st.id) + (entry.status === "failed" || entry.status === "timed_out" || entry.status === "skipped"
-                    ? ' <span class="vibe-stage-outcome">' + vibeRunEsc(entry.status.replace("_", " ")) + "</span>" : "") + "</span>";
+                vibeRunEsc(st.name || st.id) + (entry.status === "failed" || entry.status === "timed_out" || cls === "skipped"
+                    ? ' <span class="vibe-stage-outcome">' + vibeRunEsc(outcome) + "</span>" : "") + "</span>";
         }).join("");
     }
 

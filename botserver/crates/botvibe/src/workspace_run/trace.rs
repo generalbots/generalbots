@@ -37,6 +37,8 @@ pub enum TraceStatus {
     Ok,
     /// Finished with a failure reported by the program.
     Error,
+    /// The task had no work to execute.
+    Skipped,
     /// Cut off by the run budget (no finish marker arrived).
     TimedOut,
 }
@@ -48,6 +50,7 @@ impl TraceStatus {
             Self::Running => "running",
             Self::Ok => "ok",
             Self::Error => "error",
+            Self::Skipped => "skipped",
             Self::TimedOut => "timed_out",
         }
     }
@@ -61,6 +64,7 @@ impl TraceStatus {
         match word.to_ascii_lowercase().as_str() {
             "ok" | "done" | "finished" | "complete" | "completed" | "success" => Self::Ok,
             "error" | "failed" | "fail" => Self::Error,
+            "skipped" => Self::Skipped,
             "timed_out" | "timeout" => Self::TimedOut,
             _ => Self::Running,
         }

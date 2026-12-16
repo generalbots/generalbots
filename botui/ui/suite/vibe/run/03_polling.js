@@ -84,7 +84,7 @@
     }
 
     function isTerminalStageStatus(status) {
-        return ["completed", "failed", "timed_out", "skipped"].indexOf(status) !== -1;
+        return ["completed", "failed", "timed_out", "skipped", "no_tests"].indexOf(status) !== -1;
     }
 
     function mergeStageState(stageId, status, sequence, error, name) {
@@ -120,11 +120,13 @@
         if (!status) {
             var tokens = message.split("·").map(function (part) { return part.trim(); });
             var match = tokens.find(function (part) {
-                return ["running", "completed", "failed", "timed_out", "skipped"].indexOf(normalizeStageStatus(part)) !== -1;
+                var candidate = normalizeStageStatus(part);
+                return candidate === "running" || isTerminalStageStatus(candidate);
             });
             if (match) status = normalizeStageStatus(match);
             var errorIndex = tokens.findIndex(function (part) { return normalizeStageStatus(part) === "failed" || normalizeStageStatus(part) === "timed_out"; });
             if (errorIndex !== -1 && tokens.length > errorIndex + 3) error = tokens.slice(errorIndex + 3).join(" · ");
+            if (status === "no_tests" && tokens.length > 7) error = tokens.slice(7).join(" · ");
         }
         return {
             stageId: eventData.stage_id || stageId,
@@ -308,8 +310,9 @@
             var stageInfo = eventStageInfo(e);
             if (stageInfo && stageInfo.stageId) {
                 var st = normalizeStageStatus(stageInfo.status);
-                icon = st === "completed" ? "✅" : st === "failed" || st === "timed_out" ? "❌" : st === "skipped" ? "↷" : "⚙️";
-                label = "stage " + (stageInfo.name || stageInfo.stageId) + " · " + (st || "running");
+                icon = st === "completed" ? "✅" : st === "failed" || st === "timed_out" ? "❌" : st === "skipped" || st === "no_tests" ? "↷" : "⚙️";
+                var stageLabel = st === "no_tests" ? vibeT("vibe-run-no-tests", "No tests ran") : st || "running";
+                label = "stage " + (stageInfo.name || stageInfo.stageId) + " · " + stageLabel;
                 if (stageInfo.error) label += " — " + String(stageInfo.error).substring(0, 120);
             } else if (e.tool_name === "llm/chat") {
                 icon = "🧠";
