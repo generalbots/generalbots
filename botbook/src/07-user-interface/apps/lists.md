@@ -50,16 +50,22 @@ Lists is a contact management and segmentation system within General Bots Suite.
 The import is previewed before anything is written
 (`botui/ui/suite/lists/modules/07_membership.js`). The file is parsed in the
 browser and classified into rows ready to import, duplicates (repeated inside
-the file or already in the list) and invalid rows (no usable e-mail). Only the
-ready rows are posted; a failure is kept in a retryable list, and the summary
-reports the resulting unique member count returned by the API.
+the file or already in the list), suppressed rows (the contact already opted
+out) and invalid rows (no usable e-mail). The preview names the file, the time
+it was calculated and one selectable count per class; each count opens its
+rows with a safe reason. Only ready rows are posted; a failure is kept in a
+retryable list, and the result can undo exactly the memberships the import
+added without touching an unrelated subscription.
 
 | Feature | Description |
 |---------|-------------|
 | **Upload** | File picker |
+| **Source** | File name and calculation time |
 | **Validation** | Invalid rows are listed separately, never imported |
 | **Duplicate Handling** | Duplicates are counted and skipped |
+| **Suppression** | Already opted-out contacts stay suppressed, never imported |
 | **Retry** | Failed rows can be retried without re-uploading the file |
+| **Undo** | Removes only the memberships added by this import |
 | **Result** | Imported, failed and unique member counts |
 
 ### Membership editing
