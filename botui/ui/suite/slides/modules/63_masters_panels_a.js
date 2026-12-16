@@ -34,8 +34,18 @@
 
   M.buildThemePanel = function (api, state) {
     var box = M.section("slides-masters-section-theme", "Theme tokens");
-    var picker = M.selectField("slides-masters-theme-select", "Theme", themeOptions(state), state.master.defaultThemeId);
+    var themeIds = Object.keys(state.themes);
+    var selectedTheme = M.selectedThemeId;
+    if (!selectedTheme || !state.themes[selectedTheme]) {
+      selectedTheme = state.themes[state.master.defaultThemeId] ? state.master.defaultThemeId : themeIds[0];
+    }
+    M.selectedThemeId = selectedTheme;
+    var picker = M.selectField("slides-masters-theme-select", "Theme", themeOptions(state), selectedTheme);
     picker.controlNode.className = "sm-theme-select";
+    picker.controlNode.addEventListener("change", function () {
+      M.selectedThemeId = picker.controlNode.value;
+      api.rebuild();
+    });
     box.appendChild(picker);
     var actions = document.createElement("div");
     actions.className = "sm-row";
@@ -49,36 +59,41 @@
       M.mutate(function (s) {
         s.themes[id] = { id: id, name: name, followIdentity: true, flat: M.defaultFlat() };
       });
+      M.selectedThemeId = id;
       M.status(api, "slides-masters-status-theme-new", "Theme created");
       api.rebuild();
     }, "primary"));
     actions.appendChild(M.button("slides-masters-theme-dup", "Duplicate theme", function () {
       var id = picker.controlNode.value;
+      var src = state.themes[id];
+      if (!src) return;
+      var copyId = M.uid("theme");
       M.mutate(function (s) {
-        var src = s.themes[id];
-        var copyId = M.uid("theme");
         s.themes[copyId] = {
           id: copyId, name: src.name + " copy", followIdentity: src.followIdentity !== false,
           flat: M.clone(src.flat)
         };
       });
+      M.selectedThemeId = copyId;
       M.status(api, "slides-masters-status-theme-dup", "Theme duplicated");
       api.rebuild();
     }));
     box.appendChild(actions);
 
-    var active = M.view(state.themes[picker.controlNode.value] || state.themes[state.master.defaultThemeId]);
+    var active = M.view(state.themes[picker.controlNode.value] || state.themes[state.master.defaultThemeId] || state.themes[themeIds[0]]);
+    if (!active) return box;
     // #4198 — live theme sample before the raw token fields: the author sees
     // heading/body typography, surface and accent colours the way the deck uses
     // them instead of having to decode hex tokens first.
     var sample = document.createElement("div");
     sample.className = "sm-theme-sample";
+    sample.setAttribute("role", "group");
     sample.setAttribute("data-theme-id", active.id);
     sample.setAttribute("aria-label", t("slides-masters-theme-preview", "Live theme preview"));
-    var ink = active.flat["color.dk1"] || "#0f172a";
-    var paper = active.flat["color.lt1"] || "#ffffff";
-    var accent = active.flat["color.accent1"] || "#2563eb";
-    var secondary = active.flat["color.accent2"] || accent;
+    var ink = active.flat["color.dk1"] || M.idValue("color.dk1") || "var(--id-ink)";
+    var paper = active.flat["color.lt1"] || M.idValue("color.lt1") || "var(--id-surface-solid)";
+    var accent = active.flat["color.accent1"] || M.idValue("color.accent1") || "var(--id-accent-text)";
+    var secondary = active.flat["color.accent2"] || M.idValue("color.accent2") || accent;
     sample.style.background = paper;
     sample.style.color = ink;
     var sampleHead = document.createElement("strong");
@@ -149,12 +164,21 @@
     var options = (keys.length ? keys : ["0"]).map(function (k) {
       return { value: k, label: t("slides-masters-apply-row", "Slide {n}", { n: Number(k) + 1 }) };
     });
-    var picker = M.selectField("slides-masters-apply-scope", "Apply to", options, String(currentIndex()));
+    var selectedKey = String(M.selectedInspectSlide != null ? M.selectedInspectSlide : currentIndex());
+    if (keys.length && keys.indexOf(selectedKey) < 0) selectedKey = String(currentIndex());
+    if (!options.some(function (option) { return option.value === selectedKey; })) selectedKey = options[0].value;
+    M.selectedInspectSlide = selectedKey;
+    var picker = M.selectField("slides-masters-apply-scope", "Apply to", options, selectedKey);
+    picker.controlNode.addEventListener("change", function () {
+      M.selectedInspectSlide = picker.controlNode.value;
+      api.rebuild();
+    });
     box.appendChild(picker);
     var table = document.createElement("div");
     table.className = "sm-inherit-grid";
     M.TOKEN_KEYS.forEach(function (key) {
       var res = M.resolve(state, picker.controlNode.value, key);
+
       var row = document.createElement("div");
       row.className = "sm-inherit-row";
       row.appendChild(M.el("span", "sm-inherit-prop", M.tokenLabelKey(key), key));

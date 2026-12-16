@@ -73,14 +73,20 @@ async fn serve_ui_asset(path: &str) -> Option<Response> {
     ) {
         return None;
     }
-    if path
-        .split('/')
-        .any(|part| part.is_empty() || part == "." || part == "..")
+    if path.contains('\\')
+        || path
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == ".." || part.contains('\0'))
     {
         return None;
     }
     let full = ui_root()?.join("slides").join(path);
-    let bytes = tokio::fs::read(&full).await.ok()?;
+    let canonical_root = tokio::fs::canonicalize(ui_root()?.join("slides")).await.ok()?;
+    let canonical_full = tokio::fs::canonicalize(&full).await.ok()?;
+    if !canonical_full.starts_with(&canonical_root) {
+        return None;
+    }
+    let bytes = tokio::fs::read(&canonical_full).await.ok()?;
     let mime = match ext.as_str() {
         "html" => "text/html; charset=utf-8",
         "css" => "text/css; charset=utf-8",

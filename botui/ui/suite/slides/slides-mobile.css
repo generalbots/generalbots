@@ -223,3 +223,31 @@
   }
   .toolbar-overflow-menu .tb-overflow-search { min-height: 44px; font-size: var(--id-text-md); }
 }
+
+/* #4195 — Slides runs inside a desktop window: the container can be narrow
+   while the viewport is wide, so the drawer/touch geometry must follow the
+   app container, not only the viewport media query. */
+@container gb-office (max-width: 760px) {
+  .slides-main { position: relative; flex-direction: row; }
+  .slides-main > .slides-sidebar {
+    position: absolute !important; left: 0; right: 0; bottom: 0; top: auto;
+    width: 100% !important; max-width: 100%; height: min(62vh, 420px); max-height: 62vh;
+    z-index: var(--z-fixed); transform: translateY(102%); transition: transform 0.2s ease;
+    border-right: 0; border-radius: var(--id-radius-bar) var(--id-radius-bar) 0 0;
+    box-shadow: 0 -10px 30px color-mix(in srgb, var(--id-ink) 45%, transparent);
+  }
+  .slides-main.sidebar-open > .slides-sidebar { transform: translateY(0); }
+  .slides-backdrop { display: none; position: absolute; inset: 0; z-index: var(--z-sticky); background: color-mix(in srgb, var(--id-ink) 60%, transparent); }
+  .slides-main.sidebar-open > .slides-backdrop { display: block; }
+  .gb-mobile-sidebar-toggle { display: inline-flex; }
+  .gb-mobile-sidebar-close { width: 44px; height: 44px; flex: 0 0 44px; }
+  .sidebar-tab, .sidebar-panel-btn { min-height: 44px; padding: 10px 12px; }
+  .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
+  .toolbar-overflow-menu .tb-overflow-item { min-height: 44px; padding: 10px 14px; }
+  .sl-handle { width: 24px !important; height: 24px !important; transform: translate(-8px, -8px); }
+  .sl-handle::after, .sl-rotator::after { content: ""; position: absolute; inset: -10px; }
+  .sl-rotator { width: 24px !important; height: 24px !important; transform: translate(-7px, -7px); }
+  .sl-canvas-scroll { padding: 12px !important; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+  .sl-element { touch-action: none; }
+  .slides-content { min-width: 0; overflow-x: hidden; }
+}

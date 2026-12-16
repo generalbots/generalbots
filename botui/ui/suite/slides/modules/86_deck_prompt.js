@@ -61,6 +61,7 @@
   }
 
   function generate() {
+    if (generateButton.disabled || generateButton.getAttribute("aria-busy") === "true") return;
     var prompt = read("slidesDeckPrompt");
     if (!prompt) {
       say(t("slides-deck-prompt-needed", "Describe the deck first."), "error");
@@ -69,7 +70,12 @@
     var payload = { prompt: prompt };
     var pageCount = read("slidesDeckPageCount");
     var audience = read("slidesDeckAudience");
-    if (pageCount) payload.page_count = Number(pageCount);
+    if (pageCount) {
+      var parsedCount = Number(pageCount);
+      if (Number.isFinite(parsedCount) && parsedCount > 0) {
+        payload.page_count = Math.max(1, Math.min(40, Math.round(parsedCount)));
+      }
+    }
     if (audience) payload.audience = audience;
     var tokens = identity();
     if (tokens) payload.identity = tokens;
@@ -114,6 +120,7 @@
   }
 
   function refine() {
+    if (refineButton.disabled || refineButton.getAttribute("aria-busy") === "true") return;
     var command = read("slidesDeckRefine");
     if (!command) {
       say(t("slides-deck-refine-needed", "Write the refinement command first."), "error");
@@ -162,7 +169,7 @@
             refused ? "slides-deck-prompt-refused" : "slides-deck-refine-error",
             refused
               ? "The refinement was refused. Try a different instruction."
-              : "The refinement was refused.",
+              : "The refinement could not be applied. Try again.",
           ),
           "error",
         );
@@ -181,7 +188,7 @@
     var node = document.getElementById(id);
     if (!node || typeof node.addEventListener !== "function") return;
     node.addEventListener("keydown", function (event) {
-      if (!event || event.key !== "Enter") return;
+      if (!event || event.key !== "Enter" || event.isComposing) return;
       if (event.preventDefault) event.preventDefault();
       action();
     });

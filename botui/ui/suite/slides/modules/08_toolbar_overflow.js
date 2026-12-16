@@ -84,8 +84,8 @@
   function deriveSaveState() {
     if (isOffline()) return "offline";
     if (pendingWrites() > 0) return "saving";
-    if (isLocalDeck()) return "local";
     if (lastSaveResult === "failed") return "failed";
+    if (isLocalDeck()) return "local";
     var meta = deckMeta();
     if (meta.id && meta.persisted !== false) return "saved";
     return "local";
@@ -310,6 +310,18 @@
         openFiles();
       });
     }
+    docOn("click", function (event) {
+      var target = event && event.target;
+      var tab = target && typeof target.closest === "function"
+        ? target.closest("[data-sidebar-tab]") : null;
+      if (!tab) return;
+      later(function () {
+        var tabs = queryAll(".sidebar-tab");
+        for (var i = 0; i < tabs.length; i += 1) {
+          tabs[i].setAttribute("aria-selected", tabs[i] === tab ? "true" : "false");
+        }
+      }, 0);
+    });
     bindSheets();
     installFetchWatch();
     bindDocumentEvents();

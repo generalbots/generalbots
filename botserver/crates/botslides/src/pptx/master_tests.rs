@@ -6,8 +6,9 @@
 
 use super::test_support::package;
 use super::{
-    apply_inherited_text_style, contrast_ratio, legible_ink_for, resolve_text_color, BackgroundFill,
-    InheritedElementKind, MasterChain, PartKind, ResolvedTextStyle,
+    apply_inherited_text_style, contrast_ratio, legible_ink_for, model_slides, preserve_pptx,
+    resolve_text_color, BackgroundFill, InheritedElementKind, MasterChain, PartKind,
+    PreservedPptx, ResolvedTextStyle, SourceTexts,
 };
 use crate::types::ElementStyle;
 
@@ -716,4 +717,221 @@ fn unresolved_text_colour_falls_back_legibly_on_dark_and_light_pages() {
     let mut inherited_local = ElementStyle::default();
     apply_inherited_text_style(&dark_style, &mut inherited_local, "#ffffff");
     assert_eq!(inherited_local.color.as_deref(), Some("#123456"));
+}
+
+#[test]
+fn master_color_map_drives_presentation_theme_and_missing_theme_falls_back() {
+    let theme = theme_xml("Mapped", &default_palette(), "Aptos Display", "Aptos");
+    let master = r##"<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld name="Dark Master"><p:spTree/></p:cSld>
+<p:clrMap bg1="dk1" tx1="lt1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+</p:sldMaster>"##
+        .to_string();
+    let bytes = entries(vec![
+        ("ppt/presentation.xml", presentation_xml(0, 1)),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels_xml(&[
+                ("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
+                ("rId2", "theme", "theme/theme1.xml"),
+            ]),
+        ),
+        ("ppt/theme/theme1.xml", theme.clone()),
+        ("ppt/slideMasters/slideMaster1.xml", master.clone()),
+        (
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            rels_xml(&[("rId1", "theme", "../theme/theme1.xml")]),
+        ),
+    ]);
+    let chain = MasterChain::load(&bytes).expect("load");
+    let mapped = chain.presentation_theme().expect("mapped theme");
+    assert_eq!(mapped.colors.background, "#101820");
+    assert_eq!(mapped.colors.text, "#fafbfd");
+
+    // A dangling presentation theme relationship must not hide the master theme.
+    let dangling = entries(vec![
+        ("ppt/presentation.xml", presentation_xml(0, 1)),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels_xml(&[
+                ("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
+                ("rId2", "theme", "theme/missing.xml"),
+            ]),
+        ),
+        ("ppt/theme/theme1.xml", theme),
+        ("ppt/slideMasters/slideMaster1.xml", master),
+        (
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            rels_xml(&[("rId1", "theme", "../theme/theme1.xml")]),
+        ),
+    ]);
+    let chain = MasterChain::load(&dangling).expect("load");
+    let fallback = chain.presentation_theme().expect("master theme fallback");
+    assert_eq!(fallback.name, "Mapped");
+}
+
+#[test]
+fn master_placeholder_lookup_prefers_the_matching_index() {
+    let theme = theme_xml("Indexed", &default_palette(), "Aptos Display", "Aptos");
+    let master = format!(
+        r##"<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld name="Indexed Master"><p:spTree>
+<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>
+<p:sp><p:nvSpPr><p:cNvPr id="2" name="Body One"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr>{one}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>
+<p:sp><p:nvSpPr><p:cNvPr id="3" name="Body Two"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="7"/></p:nvPr></p:nvSpPr><p:spPr>{two}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>
+</p:spTree></p:cSld>
+<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+</p:sldMaster>"##,
+        one = xfrm(60, 180, 500, 300),
+        two = xfrm(70, 200, 400, 250),
+    );
+    let slide = r##"<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld><p:spTree>
+<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>
+<p:sp><p:nvSpPr><p:cNvPr id="2" name="Body"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="7"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>
+</p:spTree></p:cSld></p:sld>"##
+        .to_string();
+    let bytes = entries(vec![
+        ("ppt/presentation.xml", presentation_xml(1, 1)),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels_xml(&[
+                ("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
+                ("rId2", "slide", "slides/slide1.xml"),
+                ("rId3", "theme", "theme/theme1.xml"),
+            ]),
+        ),
+        ("ppt/theme/theme1.xml", theme),
+        ("ppt/slideMasters/slideMaster1.xml", master),
+        (
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            rels_xml(&[("rId1", "theme", "../theme/theme1.xml")]),
+        ),
+        ("ppt/slides/slide1.xml", slide.clone()),
+        (
+            "ppt/slides/_rels/slide1.xml.rels",
+            rels_xml(&[("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")]),
+        ),
+    ]);
+    let chain = MasterChain::load(&bytes).expect("load");
+    let resolved = chain.resolve_slide("ppt/slides/slide1.xml", &slide);
+    let body = resolved.placeholders.first().expect("body placeholder");
+    assert_eq!(body.frame_source, Some(PartKind::Master));
+    let frame = body.frame.expect("master frame");
+    assert!((frame.x - 70.0).abs() < 0.01);
+    assert!((frame.y - 200.0).abs() < 0.01);
+    assert!((frame.width - 400.0).abs() < 0.01);
+    assert!((frame.height - 250.0).abs() < 0.01);
+}
+
+#[test]
+fn explicit_no_fill_on_master_artwork_is_not_replaced_by_style_fill() {
+    let theme = theme_xml("NoFill", &default_palette(), "Aptos Display", "Aptos");
+    let master = format!(
+        r##"<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld name="NoFill Master"><p:spTree>
+<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>
+<p:sp><p:nvSpPr><p:cNvPr id="2" name="Hollow"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{frame}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:style><a:fillRef idx="1"><a:schemeClr val="accent1"/></a:fillRef></p:style></p:sp>
+<p:sp><p:nvSpPr><p:cNvPr id="3" name="Filled"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{frame}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:style><a:fillRef idx="1"><a:schemeClr val="accent1"/></a:fillRef></p:style></p:sp>
+</p:spTree></p:cSld>
+<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+</p:sldMaster>"##,
+        frame = xfrm(10, 10, 100, 40),
+    );
+    let slide = r##"<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree/></p:cSld></p:sld>"##.to_string();
+    let bytes = entries(vec![
+        ("ppt/presentation.xml", presentation_xml(1, 1)),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels_xml(&[
+                ("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
+                ("rId2", "slide", "slides/slide1.xml"),
+                ("rId3", "theme", "theme/theme1.xml"),
+            ]),
+        ),
+        ("ppt/theme/theme1.xml", theme),
+        ("ppt/slideMasters/slideMaster1.xml", master),
+        (
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            rels_xml(&[("rId1", "theme", "../theme/theme1.xml")]),
+        ),
+        ("ppt/slides/slide1.xml", slide.clone()),
+        (
+            "ppt/slides/_rels/slide1.xml.rels",
+            rels_xml(&[("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")]),
+        ),
+    ]);
+    let chain = MasterChain::load(&bytes).expect("load");
+    let resolved = chain.resolve_slide("ppt/slides/slide1.xml", &slide);
+    let hollow = resolved
+        .inherited_elements
+        .iter()
+        .find(|element| element.name.as_deref() == Some("Hollow"))
+        .expect("hollow artwork");
+    let filled = resolved
+        .inherited_elements
+        .iter()
+        .find(|element| element.name.as_deref() == Some("Filled"))
+        .expect("filled artwork");
+    assert_eq!(hollow.fill, None);
+    assert_eq!(filled.fill.as_deref(), Some("#2563eb"));
+}
+
+#[test]
+fn invalid_authored_colour_is_replaced_while_css_colours_survive() {
+    let (broken, broken_approx) = resolve_text_color(Some("rgb(broken"), "#ffffff");
+    assert!(broken_approx);
+    assert_eq!(broken, "#0f172a");
+
+    let mut style = ElementStyle {
+        color: Some("not-a-colour".to_string()),
+        ..ElementStyle::default()
+    };
+    let approximated = apply_inherited_text_style(&ResolvedTextStyle::default(), &mut style, "#0b1220");
+    assert!(approximated);
+    assert_eq!(style.color.as_deref(), Some("#f8fafc"));
+
+    let mut css = ElementStyle {
+        color: Some("hsl(200, 50%, 40%)".to_string()),
+        ..ElementStyle::default()
+    };
+    let approximated = apply_inherited_text_style(&ResolvedTextStyle::default(), &mut css, "#0b1220");
+    assert!(!approximated);
+    assert_eq!(css.color.as_deref(), Some("hsl(200, 50%, 40%)"));
+
+    let base = ResolvedTextStyle {
+        color: Some("#123456".to_string()),
+        ..ResolvedTextStyle::default()
+    };
+    let mut inherited = ElementStyle {
+        color: Some("bogus".to_string()),
+        ..ElementStyle::default()
+    };
+    apply_inherited_text_style(&base, &mut inherited, "#ffffff");
+    assert_eq!(inherited.color.as_deref(), Some("#123456"));
+}
+
+#[test]
+fn untouched_inherited_placeholders_keep_the_original_package() {
+    let (bytes, _) = fixture_a();
+    let imported = super::load_pptx(&bytes).expect("import fixture");
+    let title = imported.slides[0]
+        .elements
+        .iter()
+        .find(|element| element.element_type == "text")
+        .expect("title element");
+    assert_eq!(title.style.color.as_deref(), Some("#fafbfd"));
+    assert_eq!(title.style.font_weight.as_deref(), Some("bold"));
+    assert!((title.width - 900.0).abs() < 0.01);
+
+    let parsed = crate::ooxml::load_pptx_preserving(&bytes).expect("preserve scan");
+    let source = SourceTexts::of(&parsed);
+    let model = model_slides(&imported);
+    match preserve_pptx(&bytes, &source, &model).expect("preserve") {
+        PreservedPptx::Unchanged(output, report) => {
+            assert_eq!(output, bytes);
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+        }
+        other => panic!("an untouched inherited deck must stay byte-identical: {other:?}"),
+    }
 }

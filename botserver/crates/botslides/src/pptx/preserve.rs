@@ -65,6 +65,54 @@ pub fn preserve_pptx(
     let mut report = PptxPatchReport::new();
     let alignment = align_slides(source, model);
 
+    // #4198 — import now completes placeholder typography/colour from the
+    // master/layout chain so inherited text is legible. Those completed fields
+    // are not local edits: comparing them against the slide's own XML would
+    // rewrite an untouched deck and duplicate inherited formatting into every
+    // placeholder run. Normalise the model against a fresh import of the same
+    // package before planning, leaving real user overrides intact.
+    let mut normalized = model.to_vec();
+    if let Ok(baseline_presentation) = super::import::load_pptx(original) {
+        let baseline = super::model::model_slides(&baseline_presentation);
+        for (model_index, source_index) in &alignment.pairs {
+            let (Some(model_slide), Some(baseline_slide), Some(source_slide)) = (
+                normalized.get_mut(*model_index),
+                baseline.get(*source_index),
+                source.slides.get(*source_index),
+            ) else {
+                continue;
+            };
+            if model_slide.shapes.len() != baseline_slide.shapes.len()
+                || source_slide.shapes.len() != baseline_slide.shapes.len()
+            {
+                continue;
+            }
+            for (index, shape) in model_slide.shapes.iter_mut().enumerate() {
+                let imported = &baseline_slide.shapes[index];
+                let authored = source_slide.shapes[index].format.baseline();
+                if authored.bold.is_none() && shape.format.bold == imported.format.bold {
+                    shape.format.bold = None;
+                }
+                if authored.italic.is_none() && shape.format.italic == imported.format.italic {
+                    shape.format.italic = None;
+                }
+                if authored.size_px.is_none() && shape.format.size_px == imported.format.size_px {
+                    shape.format.size_px = None;
+                }
+                if authored.color.is_none() && shape.format.color == imported.format.color {
+                    shape.format.color = None;
+                }
+                if authored.font.is_none() && shape.format.font == imported.format.font {
+                    shape.format.font = None;
+                }
+                if authored.align.is_none() && shape.format.align == imported.format.align {
+                    shape.format.align = None;
+                }
+            }
+        }
+    }
+    let model: &[ModelSlide] = &normalized;
+
     if model.is_empty() {
         // Deleting every slide leaves a presentation PowerPoint will not open.
         report.warn(PptxPatchWarning::EmptyPresentation);

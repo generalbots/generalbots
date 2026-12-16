@@ -111,7 +111,8 @@
   color: var(--id-ink);
 }
 
-.sidebar-tab.active {
+.sidebar-tab.active,
+.sidebar-tab[aria-selected="true"] {
   background: var(--id-selected-bg);
   color: var(--id-selected-text);
 }
@@ -122,6 +123,16 @@
 }
 
 @media (max-width: 760px) {
+  #slides-app .slides-main > .slides-sidebar { resize: none; }
+  .sidebar-tab {
+    min-height: 44px;
+    padding: var(--id-space-3);
+  }
+}
+
+/* #4195 — narrow desktop windows are sized by the app container, not the
+   browser viewport, so the drawer must not stay resizable there. */
+@container gb-office (max-width: 760px) {
   #slides-app .slides-main > .slides-sidebar { resize: none; }
   .sidebar-tab {
     min-height: 44px;

@@ -793,17 +793,8 @@ pub fn legible_ink_for(background: &str) -> String {
 /// values choose a legible neutral for `background` and set `approximated`.
 pub fn resolve_text_color(explicit: Option<&str>, background: &str) -> (String, bool) {
     if let Some(value) = explicit.map(str::trim).filter(|value| !value.is_empty()) {
-        if let Some(hex) = normalize_hex(value) {
-            return (hex, false);
-        }
-        let lower = value.to_ascii_lowercase();
-        if lower.starts_with("rgb(")
-            || lower.starts_with("rgba(")
-            || lower.starts_with("hsl(")
-            || lower.starts_with("hsla(")
-            || lower.starts_with("var(")
-        {
-            return (value.to_string(), false);
+        if let Some(color) = authored_css_color(value) {
+            return (color, false);
         }
     }
     (legible_ink_for(background), true)
@@ -890,7 +881,13 @@ impl SourceTheme {
     /// presentation's own name, palette and fonts instead of replacing them
     /// with the application default theme.
     pub fn to_presentation_theme(&self) -> PresentationTheme {
-        let map = ColorMap::master_default();
+        self.to_presentation_theme_with_map(&ColorMap::master_default())
+    }
+
+    /// Maps the source theme using a master's `p:clrMap`, so a deck whose
+    /// master swaps `bg1`/`tx1` imports with the effective page and ink rather
+    /// than the OOXML slot defaults.
+    fn to_presentation_theme_with_map(&self, map: &ColorMap) -> PresentationTheme {
         let scheme = |name: &str| -> Option<String> {
             let slot = map.resolve_slot(name);
             self.colors
@@ -1229,13 +1226,8 @@ pub fn apply_inherited_text_style(
     if style.line_height.is_none() {
         style.line_height = base.line_height;
     }
-    if style
-        .color
-        .as_deref()
-        .map(str::trim)
-        .unwrap_or("")
-        .is_empty()
-    {
+    let local_color = style.color.as_deref().map(str::trim).unwrap_or("");
+    if local_color.is_empty() {
         if let Some(color) = &base.color {
             style.color = Some(color.clone());
             base.color_approximated
@@ -1244,22 +1236,40 @@ pub fn apply_inherited_text_style(
             style.color = Some(color);
             approximated
         }
-    } else {
-        // Respect intentionally authored local colours. Only normalize a
-        // legacy RRGGBB value for the HTML boundary; keep other CSS forms.
-        if let Some(normalized) = normalise_style_color(style.color.as_deref().unwrap_or("")) {
-            style.color = Some(normalized);
-        }
+    } else if let Some(normalized) = authored_css_color(local_color) {
+        // Respect intentionally authored local colours (including low-contrast
+        // ones), normalising a legacy RRGGBB value for the HTML boundary.
+        style.color = Some(normalized);
         false
+    } else if let Some(color) = &base.color {
+        // An invalid local value is not an authored colour: inherit or fall
+        // back so the canvas never receives a CSS value the browser drops.
+        style.color = Some(color.clone());
+        base.color_approximated
+    } else {
+        let (color, approximated) = resolve_text_color(None, background);
+        style.color = Some(color);
+        approximated
     }
 }
 
-fn normalise_style_color(value: &str) -> Option<String> {
+fn authored_css_color(value: &str) -> Option<String> {
     let trimmed = value.trim();
-    if trimmed.starts_with('#') || trimmed.to_ascii_lowercase().starts_with("rgb") {
+    if trimmed.is_empty() {
         return None;
     }
-    normalize_hex(trimmed).map(|hex| format!("#{hex}"))
+    if let Some(hex) = normalize_hex(trimmed) {
+        return Some(hex);
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let valid_function = ["rgb(", "rgba(", "hsl(", "hsla(", "var("]
+        .iter()
+        .any(|prefix| lower.starts_with(prefix))
+        && trimmed.ends_with(')');
+    if valid_function {
+        return Some(trimmed.to_string());
+    }
+    None
 }
 
 /// Fills vertical alignment from inherited placeholder body properties.
@@ -1376,10 +1386,13 @@ impl ResolvedSlide {
             .find(|ph| ph.ph_type.eq_ignore_ascii_case(&normalized))
     }
 
-    /// Parses one `p:sp` fragment and returns the matching resolved placeholder.
+    /// Parses one `p:sp` / `p:pic` fragment and returns the matching resolved
+    /// placeholder.
     pub fn placeholder_for_shape_xml(&self, sp_xml: &str) -> Option<&ResolvedPlaceholder> {
         let doc = parse_xml(sp_xml);
-        let node = root_element(&doc, "sp").unwrap_or(&doc);
+        let node = root_element(&doc, "sp")
+            .or_else(|| root_element(&doc, "pic"))
+            .unwrap_or(&doc);
         let (raw_type, idx) = placeholder_info(node)?;
         let ph_type = normalize_ph_type(raw_type.as_deref());
         self.placeholder_for(&ph_type, idx.as_deref())
@@ -1623,20 +1636,41 @@ impl MasterChain {
         let part = self
             .presentation_theme
             .as_deref()
-            .or_else(|| self.master_parts.iter().find_map(|part| {
-                self.master_theme_part(part)
-                    .filter(|theme| self.themes.contains_key(theme))
-            }))
-            .or_else(|| self.themes.keys().next().map(String::as_str));
-        part.and_then(|part| self.themes.get(part))
-            .map(SourceTheme::to_presentation_theme)
+            .filter(|part| self.themes.contains_key(*part))
+            .map(str::to_string)
+            .or_else(|| {
+                self.master_parts.iter().find_map(|part| {
+                    self.master_theme_part(part)
+                        .filter(|theme| self.themes.contains_key(theme))
+                })
+            })
+            .or_else(|| self.themes.keys().next().cloned())?;
+        let theme = self.themes.get(&part)?;
+        let map = self
+            .master_parts
+            .iter()
+            .find(|master| self.master_theme_part(master).as_deref() == Some(part.as_str()))
+            .and_then(|master| self.masters.get(master))
+            .map(|master| &master.clr_map);
+        Some(match map {
+            Some(map) => theme.to_presentation_theme_with_map(map),
+            None => theme.to_presentation_theme(),
+        })
     }
 
     /// A source theme mapped to the editor theme model for a given theme part.
     pub fn sample_theme(&self, theme_part: &str) -> Option<PresentationTheme> {
-        self.themes
-            .get(theme_part)
-            .map(SourceTheme::to_presentation_theme)
+        let theme = self.themes.get(theme_part)?;
+        let map = self
+            .master_parts
+            .iter()
+            .find(|master| self.master_theme_part(master).as_deref() == Some(theme_part))
+            .and_then(|master| self.masters.get(master))
+            .map(|master| &master.clr_map);
+        Some(match map {
+            Some(map) => theme.to_presentation_theme_with_map(map),
+            None => theme.to_presentation_theme(),
+        })
     }
 
     /// Every parsed source theme.
@@ -1651,7 +1685,12 @@ impl MasterChain {
     fn theme_for_master(&self, master_part: &str) -> Option<&SourceTheme> {
         let part = self
             .master_theme_part(master_part)
-            .or_else(|| self.presentation_theme.clone())
+            .filter(|part| self.themes.contains_key(part))
+            .or_else(|| {
+                self.presentation_theme
+                    .clone()
+                    .filter(|part| self.themes.contains_key(part))
+            })
             .or_else(|| self.themes.keys().next().cloned())?;
         self.themes.get(&part)
     }
@@ -1709,7 +1748,12 @@ impl MasterChain {
         let theme_part = master_part
             .as_deref()
             .and_then(|part| self.master_theme_part(part))
-            .or_else(|| self.presentation_theme.clone())
+            .filter(|part| self.themes.contains_key(part))
+            .or_else(|| {
+                self.presentation_theme
+                    .clone()
+                    .filter(|part| self.themes.contains_key(part))
+            })
             .or_else(|| self.themes.keys().next().cloned());
         let theme = theme_part
             .as_deref()
@@ -1906,6 +1950,7 @@ impl MasterChain {
             .map(str::to_string);
         let is_picture = node.is("pic");
         let sp_pr = node.children.iter().find(|child| child.is("spPr"));
+        let explicit_no_fill = sp_pr.is_some_and(|props| props.children.iter().any(|c| c.is("noFill")));
         let preset = sp_pr
             .and_then(|props| props.child("prstGeom"))
             .and_then(|geom| geom.attr("prst"))
@@ -1913,7 +1958,7 @@ impl MasterChain {
         let (mut fill, opacity) = sp_pr
             .map(|props| shape_fill_color(props, theme, map, None))
             .unwrap_or((None, None));
-        if fill.is_none() {
+        if fill.is_none() && !explicit_no_fill {
             fill = node
                 .child("style")
                 .and_then(|style| style.child("fillRef"))
@@ -2404,7 +2449,7 @@ fn sp_tree_shapes(sp_tree: Option<&Node>) -> Vec<Node> {
     sp_tree
         .children
         .iter()
-        .filter(|child| child.is("sp") || child.is("pic"))
+        .filter(|child| child.is("sp") || child.is("pic") || child.is("cxnSp"))
         .cloned()
         .collect()
 }
@@ -2485,8 +2530,17 @@ fn find_layout_placeholder<'a>(
 
 fn find_master_placeholder<'a>(
     placeholders: &'a [PlaceholderShape],
+    ph_idx: Option<&str>,
     ph_type: &str,
 ) -> Option<&'a PlaceholderShape> {
+    if let Some(idx) = ph_idx {
+        if let Some(found) = placeholders
+            .iter()
+            .find(|placeholder| placeholder.ph_idx.as_deref() == Some(idx))
+        {
+            return Some(found);
+        }
+    }
     if let Some(found) = placeholders
         .iter()
         .find(|placeholder| placeholder.ph_type.eq_ignore_ascii_case(ph_type))
@@ -2614,8 +2668,6 @@ fn apply_run_properties(
                 if let Some(color) = resolve_color(fill, theme, Some(map), None) {
                     style.color = Some(color);
                     style.color_approximated = false;
-                } else {
-                    style.color = None;
                 }
             }
             "gradFill" => {
@@ -2823,8 +2875,16 @@ fn resolve_placeholders(
         let master_lookup_type = layout_placeholder
             .map(|placeholder| placeholder.ph_type.as_str())
             .unwrap_or(ph_type.as_str());
-        let master_placeholder = master
-            .and_then(|master| find_master_placeholder(&master.placeholders, master_lookup_type));
+        let master_lookup_idx = layout_placeholder
+            .and_then(|placeholder| placeholder.ph_idx.as_deref())
+            .or(ph_idx.as_deref());
+        let master_placeholder = master.and_then(|master| {
+            find_master_placeholder(
+                &master.placeholders,
+                master_lookup_idx,
+                master_lookup_type,
+            )
+        });
 
         let (frame, frame_source) = if let Some(frame) = shape_frame(shape) {
             (Some(frame), Some(PartKind::Slide))

@@ -16,7 +16,16 @@
     gallery.className = "sm-layout-gallery";
     gallery.setAttribute("role", "listbox");
     gallery.setAttribute("aria-label", t("slides-masters-layout-gallery", "Layouts"));
-    var picker = M.selectField("slides-masters-layout-list", "Layouts", layoutOptions(state), state.layouts[0].id);
+    var selectedLayout = M.selectedLayoutId;
+    if (!selectedLayout || !state.layouts.some(function (l) { return l.id === selectedLayout; })) {
+      selectedLayout = state.layouts[0].id;
+    }
+    M.selectedLayoutId = selectedLayout;
+    var picker = M.selectField("slides-masters-layout-list", "Layouts", layoutOptions(state), selectedLayout);
+    picker.controlNode.addEventListener("change", function () {
+      M.selectedLayoutId = picker.controlNode.value;
+      api.rebuild();
+    });
     state.layouts.forEach(function (item) {
       var card = document.createElement("button");
       card.type = "button";
@@ -26,7 +35,7 @@
       card.setAttribute("aria-selected", item.id === picker.controlNode.value ? "true" : "false");
       var mini = document.createElement("span");
       mini.className = "sm-layout-mini";
-      mini.style.background = item.background || M.idValue("color.lt1") || "#ffffff";
+      mini.style.background = item.background || M.idValue("color.lt1") || "var(--id-surface-solid)";
       Object.keys(item.placeholders || {}).forEach(function (role) {
         var g = item.placeholders[role];
         if (!g) return;
@@ -52,6 +61,7 @@
       count.textContent = t("slides-masters-layout-usage", "{n} slide(s)", { n: used });
       card.appendChild(count);
       card.addEventListener("click", function () {
+        M.selectedLayoutId = item.id;
         picker.controlNode.value = item.id;
         api.rebuild();
       });
@@ -67,12 +77,14 @@
     actions.appendChild(M.button("slides-masters-layout-add", "New layout", function () {
       var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
-      M.addLayout(name);
+      var created = M.addLayout(name);
+      if (created && created.id) M.selectedLayoutId = created.id;
       M.status(api, "slides-masters-status-layout-added", "Layout created");
       api.rebuild();
     }, "primary"));
     actions.appendChild(M.button("slides-masters-layout-duplicate", "Duplicate layout", function () {
-      M.duplicateLayout(picker.controlNode.value);
+      var copy = M.duplicateLayout(picker.controlNode.value);
+      if (copy && copy.id) M.selectedLayoutId = copy.id;
       M.status(api, "slides-masters-status-layout-dup", "Layout duplicated");
       api.rebuild();
     }));
@@ -84,7 +96,9 @@
       api.rebuild();
     }));
     actions.appendChild(M.button("slides-masters-layout-delete", "Delete layout", function () {
-      var ok = M.deleteLayout(picker.controlNode.value);
+      var deleting = picker.controlNode.value;
+      var ok = M.deleteLayout(deleting);
+      if (ok && M.selectedLayoutId === deleting) M.selectedLayoutId = null;
       M.status(api, ok ? "slides-masters-status-layout-deleted" : "slides-masters-status-layout-last",
         ok ? "Layout deleted" : "At least one layout is required");
       api.rebuild();
@@ -113,6 +127,7 @@
       M.setLayoutField(layout.id, "footer", footer.controlNode.value);
       M.setLayoutField(layout.id, "number", num.checked);
       M.status(api, "slides-masters-status-layout-saved", "Layout saved");
+      api.rebuild();
     }, "primary"));
 
     box.appendChild(M.el("h3", "sm-subtitle", "slides-masters-layout-placeholder", "Placeholder geometry"));
