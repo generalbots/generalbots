@@ -691,19 +691,6 @@ vision-table-exported = Selected rows exported as UTF-8 CSV.
 vision-table-updated = Table review updated.
 vision-table-no-table = No structured table was returned
 vision-table-text-fallback = The original text is preserved below; export is unavailable until a table is detected.
-vision-selection-choose = Scegli area
-vision-selection-reset = Reimposta area
-vision-selection-read = Leggi selezione
-vision-selection-hint = Trascina sull’immagine o modifica i numeri. Solo l’area selezionata viene inviata per la lettura.
-vision-selection-invalid = L’area deve restare dentro l’immagine ed essere larga e alta almeno l’1%.
-vision-selection-summary = Area: {width}% × {height}% in {left}%, {top}%
-vision-selection-area-label = Area selezionata
-vision-selection-left = Sinistra (%)
-vision-selection-top = Alto (%)
-vision-selection-width = Larghezza (%)
-vision-selection-height = Altezza (%)
-vision-selection-stale = L’area è cambiata dopo questo risultato; rileggi l’area per aggiornarlo.
-vision-selection-empty = Scegli un’area prima di leggerla.
 
 # #4062 — human inspection record for a damaged delivery.
 vision-inspect-title = Ispezione
