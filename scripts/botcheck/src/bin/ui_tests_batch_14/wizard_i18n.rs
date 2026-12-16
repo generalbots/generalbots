@@ -1,0 +1,120 @@
+use super::common::{find_root, read_rel, Checks};
+use serde_json::Value;
+use std::collections::HashMap;
+
+const LOCALES: [&str; 10] = ["en", "pt-BR", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN"];
+
+fn parse_dictionary(locale: &str) -> HashMap<String, String> {
+    let file = format!("botui/ui/wizard/i18n/{locale}.js");
+    let text = read_rel(&file);
+    let start = text.find('{').unwrap_or_else(|| panic!("no object in {file}"));
+    let end = text.rfind('}').unwrap_or_else(|| panic!("no closing brace in {file}"));
+    let json_text = &text[start..=end];
+    let value: Value = serde_json::from_str(json_text).unwrap_or_else(|e| panic!("{file}: {e}"));
+    value
+        .as_object()
+        .unwrap_or_else(|| panic!("{file}: not an object"))
+        .iter()
+        .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+        .collect()
+}
+
+struct WizardI18n {
+    dictionaries: HashMap<String, HashMap<String, String>>,
+    current: String,
+    locales: Vec<String>,
+}
+
+impl WizardI18n {
+    fn normalize(&self, locale: &str) -> String {
+        if locale.is_empty() {
+            return "en".to_string();
+        }
+        if self.dictionaries.contains_key(locale) {
+            return locale.to_string();
+        }
+        let short = locale.split('-').next().unwrap_or(locale);
+        for id in &self.locales {
+            if id.split('-').next() == Some(short) {
+                return id.clone();
+            }
+        }
+        "en".to_string()
+    }
+
+    fn set_locale(&mut self, locale: &str) {
+        self.current = self.normalize(locale);
+    }
+
+    fn t(&self, key: &str, params: &[(&str, &str)]) -> String {
+        let dict = self.dictionaries.get(&self.current);
+        let mut text = dict
+            .and_then(|d| d.get(key))
+            .or_else(|| {
+                self.dictionaries
+                    .get("en")
+                    .and_then(|d| d.get(key))
+            })
+            .cloned()
+            .unwrap_or_else(|| key.to_string());
+        for (name, value) in params {
+            text = text
+                .split(&format!("{{{name}}}"))
+                .collect::<Vec<_>>()
+                .join(value);
+        }
+        text
+    }
+}
+
+#[test]
+fn wizard_i18n_contract() {
+    let mut checks = Checks::new();
+    let root = find_root();
+    let mut dictionaries: HashMap<String, HashMap<String, String>> = HashMap::new();
+    for locale in LOCALES {
+        let file = root.join(format!("botui/ui/wizard/i18n/{locale}.js"));
+        checks.check(file.exists(), &format!("dictionary exists: {locale}"));
+        dictionaries.insert(locale.to_string(), parse_dictionary(locale));
+    }
+    let i18n_source = read_rel("botui/ui/wizard/wizard-i18n.js");
+    checks.check(i18n_source.contains("window.GBWizardLocales"), "dictionaries registered on window");
+    checks.check(i18n_source.contains("window.WizardI18n"), "WizardI18n exported");
+    checks.check(i18n_source.contains("function normalize(locale)"), "normalize defined");
+
+    let mut i18n = WizardI18n {
+        dictionaries,
+        current: "en".to_string(),
+        locales: LOCALES.iter().map(|s| s.to_string()).collect(),
+    };
+    let english_keys: Vec<String> = i18n
+        .dictionaries
+        .get("en")
+        .map(|d| d.keys().cloned().collect())
+        .unwrap_or_default();
+    checks.check(english_keys.len() > 50, "English dictionary is populated");
+    for locale in LOCALES {
+        let dict = i18n.dictionaries.get(locale);
+        let missing: Vec<&String> = english_keys
+            .iter()
+            .filter(|key| dict.and_then(|d| d.get(*key)).is_none())
+            .collect();
+        checks.check(
+            missing.is_empty(),
+            &format!("{locale} defines every English key"),
+        );
+    }
+    checks.check_eq(i18n.locales.len(), LOCALES.len(), "selector lists all supported locales");
+    checks.check_eq(i18n.normalize("pt"), "pt-BR", "short locale codes resolve to full locale");
+    checks.check_eq(i18n.normalize("xx"), "en", "unknown locale falls back to English");
+    i18n.set_locale("en");
+    checks.check_eq(i18n.t("wizard.next", &[]), "Next", "English key resolves");
+    i18n.set_locale("pt-BR");
+    checks.check_eq(i18n.t("wizard.next", &[]), "Avançar", "Portuguese key resolves");
+    checks.check_eq(
+        i18n.t("wizard.foot-step", &[("current", "2"), ("total", "7")]),
+        "Etapa 2 de 7",
+        "parameters are substituted",
+    );
+    checks.finish("wizard_i18n");
+}
