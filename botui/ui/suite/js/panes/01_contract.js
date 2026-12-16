@@ -15,6 +15,7 @@
   var saved = new WeakMap();
   var observer = null;
   var fallbackBound = false;
+  var viewportBound = false;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -45,9 +46,25 @@
     return 0;
   }
 
+  function minViewport(root) {
+    var raw = root.getAttribute && root.getAttribute("data-gb-panes-min-viewport");
+    var value = Number(raw);
+    return value > 0 ? value : 0;
+  }
+
+  function desktopViewportForced(root) {
+    var min = minViewport(root);
+    if (!min) return false;
+    var width = typeof window.innerWidth === "number" ? window.innerWidth : 0;
+    return width > 0 && width >= min;
+  }
+
   function modeOf(root) {
     var width = paneWidth(root);
     if (!width) return "";
+    if (desktopViewportForced(root)) {
+      return width <= MEDIUM_MAX ? "medium" : "wide";
+    }
     if (width <= COMPACT_MAX) return "compact";
     if (width <= MEDIUM_MAX) return "medium";
     return "wide";
@@ -290,6 +307,17 @@
   }
 
 
+  function bindViewportGuard() {
+    if (viewportBound || typeof window.addEventListener !== "function") return;
+    viewportBound = true;
+    window.addEventListener("resize", function () {
+      /* Roots with a minimum desktop viewport (Mail #4183) change mode when
+       * the browser viewport crosses the threshold even if the app window
+       * keeps the same measured width. */
+      all("[data-gb-panes][data-gb-panes-min-viewport]").forEach(applyMode);
+    });
+  }
+
   function init(root) {
     if (initialized.has(root)) return;
 
@@ -307,6 +335,7 @@
     detail.classList.add("gb-pane", "gb-pane-detail");
 
     observe(root);
+    bindViewportGuard();
     applyMode(root);
     addBack(detail);
     addStatus(root);

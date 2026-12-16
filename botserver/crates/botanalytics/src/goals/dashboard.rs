@@ -161,7 +161,6 @@ pub async fn get_dashboard(
             let threshold = super::alerts_store::load_enabled_rules(&mut conn, org_id, branch_id)
                 .map(|rules| super::review_query::cadence_threshold(&rules))
                 .unwrap_or(super::cadence::DEFAULT_CADENCE_DAYS);
-            let today = Utc::now().date_naive();
             let objectives_by_id: std::collections::HashMap<Uuid, &ObjectiveRecord> =
                 visible.iter().map(|record| (record.id, record)).collect();
             let mut stale = 0_i64;

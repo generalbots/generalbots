@@ -211,7 +211,12 @@
     STATE.key = key;
     STATE.gen += 1;
     STATE.shown = false;
-    if (input) input.value = "";
+    if (input) {
+      input.value = "";
+      /* #4173 — a cleared/switched draft returns to the compact idle height,
+         not the previous multiline inline height. */
+      if (input.tagName === "TEXTAREA") input.style.height = "";
+    }
 
     var generation = STATE.gen;
     STATE.restoreTimer = window.setTimeout(function () {

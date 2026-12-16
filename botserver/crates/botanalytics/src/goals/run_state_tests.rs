@@ -406,3 +406,38 @@ async fn missing_evidence_and_binary_rounding_follow_the_shared_predicate() {
         "completed"
     );
 }
+
+#[test]
+fn run_slot_reached_target_is_unrounded_and_direction_aware() {
+    let reduction = RunSlot {
+        start_value: Some(60.0),
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Inverse,
+        ..real_run()
+    };
+    assert!(!reduction.reached_target(30.001), "unrounded near miss");
+    assert!(reduction.reached_target(30.0));
+    assert!(reduction.reached_target(25.0));
+    assert!(!reduction.reached_target(f64::NAN));
+
+    let linear_reduction = RunSlot {
+        start_value: Some(60.0),
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Linear,
+        ..real_run()
+    };
+    assert!(!linear_reduction.reached_target(30.001));
+    assert!(linear_reduction.reached_target(30.0));
+
+    // Without a stored baseline, a reduction target is still lower-is-better.
+    let no_baseline = RunSlot {
+        start_value: None,
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Inverse,
+        ..real_run()
+    };
+    assert!(!no_baseline.reached_target(31.0));
+    assert!(no_baseline.reached_target(30.0));
+    assert!(no_baseline.reached_target(25.0));
+    assert!(!no_baseline.reached_target(f64::INFINITY));
+}

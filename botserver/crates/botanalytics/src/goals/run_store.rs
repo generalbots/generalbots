@@ -266,6 +266,7 @@ pub fn record_run_slot(
             return Ok(());
         };
         note_checkpoint(conn, run, slot, outcome, Some(duration_ms))?;
+        let now = Utc::now();
         // #3249 — an archived objective is frozen. The checkpoint is still
         // recorded (history), but no auto check-in is written and the run is
         // paused with `objective_archived` instead of moving a read-only key
@@ -286,14 +287,13 @@ pub fn record_run_slot(
                             org_id: org,
                             branch_id: branch,
                             user_id: run.user_id,
-                            today: Utc::now().date_naive(),
+                            today: now.date_naive(),
                         },
                         objective_id,
                     )?;
                 }
             }
         }
-        let now = Utc::now();
         let next_due = run.next_due_at(now);
         diesel::sql_query(
             // A checkpoint that was in flight when the operator paused or

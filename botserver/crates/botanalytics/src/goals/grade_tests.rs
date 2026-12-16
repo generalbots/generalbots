@@ -307,3 +307,34 @@ fn overrides_and_terminal_states_survive_the_effective_projection() {
         assert!(status_filter_matches(terminal.status, status));
     }
 }
+
+#[test]
+fn writes_use_one_clock_for_the_record_and_the_grade_recompute() {
+    let check_in = include_str!("check_in.rs");
+    assert_eq!(
+        check_in.matches("Utc::now()").count(),
+        1,
+        "a check-in uses one timestamp for the row, alerts and grades"
+    );
+    let run_store = include_str!("run_store.rs");
+    assert_eq!(
+        run_store.matches("Utc::now()").count(),
+        1,
+        "a run checkpoint captures one timestamp for grading and scheduling"
+    );
+    assert!(
+        !run_store.contains("today: Utc::now().date_naive()"),
+        "a run checkpoint reuses its single clock for grading"
+    );
+}
+
+#[test]
+fn list_and_dashboard_share_the_effective_status_filter() {
+    let list = include_str!("list_objectives.rs");
+    let dashboard = include_str!("dashboard.rs");
+    assert!(list.contains("status_filter_matches(effective, filter)"));
+    assert!(list.contains("grade_views_for("));
+    assert!(dashboard.contains("grade_views_for("));
+    assert!(dashboard.contains("level.map(|level| record.level == level.as_str())"));
+    assert!(dashboard.contains("query.owner_id.map(|owner| record.owner_id == owner)"));
+}

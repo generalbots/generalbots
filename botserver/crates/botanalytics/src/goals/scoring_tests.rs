@@ -224,3 +224,23 @@ fn binary_missing_and_near_threshold_values_do_not_complete_early() {
     assert_eq!(key_result_score(&nearly_there), 1.0);
     assert!(!key_result_reached(ScoringType::Inverse, 60.0, 30.0, 30.001));
 }
+
+#[test]
+fn reduction_completion_and_progress_share_direction_and_unrounded_threshold() {
+    // Display progress rounds up near the target, but only the exact (or
+    // overshooting) value completes the reduction.
+    assert_eq!(key_result_progress_percent(ScoringType::Inverse, 60.0, 30.0, 30.001), 100);
+    assert!(!key_result_reached(ScoringType::Inverse, 60.0, 30.0, 30.001));
+    assert!(key_result_reached(ScoringType::Inverse, 60.0, 30.0, 30.0));
+    assert!(key_result_reached(ScoringType::Inverse, 60.0, 30.0, 25.0));
+
+    // A linear key result with a lower target uses the same direction.
+    assert_eq!(key_result_progress_percent(ScoringType::Linear, 60.0, 30.0, 45.0), 50);
+    assert!(!key_result_reached(ScoringType::Linear, 60.0, 30.0, 30.001));
+    assert!(key_result_reached(ScoringType::Linear, 60.0, 30.0, 30.0));
+
+    // Missing/non-finite evidence never reads as complete.
+    assert_eq!(key_result_progress_percent(ScoringType::Inverse, 60.0, 30.0, f64::NAN), 0);
+    assert!(!key_result_reached(ScoringType::Inverse, 60.0, 30.0, f64::INFINITY));
+    assert!(!key_result_reached(ScoringType::Linear, 0.0, 100.0, f64::NEG_INFINITY));
+}

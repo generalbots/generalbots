@@ -119,7 +119,7 @@
     '      <button type="button" class="btn-danger" onclick="deleteSelected()" data-i18n="action-delete" disabled>Delete</button>',
     '      <button type="button" class="btn-link" id="mail-bulk-clear" onclick="mailClearSelection()" data-i18n="mail-clear-selection" disabled>Clear</button>',
     '    </div>',
-    '    <div class="mail-panes gb-panes" data-gb-panes data-gb-panes-primary="#mail-list" data-gb-panes-detail="#mail-content" data-gb-panes-rows=".mail-item">',
+    '    <div class="mail-panes gb-panes" data-gb-panes data-gb-panes-min-viewport="721" data-gb-panes-primary="#mail-list" data-gb-panes-detail="#mail-content" data-gb-panes-rows=".mail-item">',
     '      <div id="mail-list" class="mail-list gb-pane gb-pane-primary" data-tour="mail.list" aria-live="polite" aria-atomic="false" tabindex="0">',
     '        <div class="loading-state" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><span data-i18n="mail-state-loading">Loading emails…</span></div>',
     '      </div>',

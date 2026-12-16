@@ -401,58 +401,61 @@
 }
 
 /* #4182 — the task-details drawer opens from the bottom at desktop widths
-   too, never as a right-hand column covering the workspace. The phone block
-   above mirrors the same geometry with touch-sized controls. */
-.project-app .details-panel {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    top: auto;
-    width: auto;
-    min-width: 0;
-    max-height: min(70vh, 520px);
-    z-index: 75;
-    border-left: 0;
-    border-top: 1px solid var(--border-color);
-    border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
-    box-shadow: var(--id-shadow-float);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    transform: translateY(0);
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-        transform var(--id-dur-fast, 0.2s) var(--id-ease, ease),
-        visibility var(--id-dur-fast, 0.2s) var(--id-ease, ease);
-}
+   too, never as a right-hand column covering the workspace. Keep this block
+   desktop-only so its higher specificity does not override the <=768px phone
+   sheet declared above (fixed positioning, 78vh cap, phone scrim). */
+@media (min-width: 769px) {
+    .project-app .details-panel {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto;
+        width: auto;
+        min-width: 0;
+        max-height: min(70vh, 520px);
+        z-index: 75;
+        border-left: 0;
+        border-top: 1px solid var(--border-color);
+        border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+        box-shadow: var(--id-shadow-float);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        transform: translateY(0);
+        visibility: visible;
+        pointer-events: auto;
+        transition:
+            transform var(--id-dur-fast, 0.2s) var(--id-ease, ease),
+            visibility var(--id-dur-fast, 0.2s) var(--id-ease, ease);
+    }
 
-.project-app .details-panel.collapsed {
-    width: auto;
-    transform: translateY(110%);
-    visibility: hidden;
-    pointer-events: none;
-}
+    .project-app .details-panel.collapsed {
+        width: auto;
+        transform: translateY(110%);
+        visibility: hidden;
+        pointer-events: none;
+    }
 
-.project-app .details-panel .panel-content {
-    height: auto;
-    max-height: calc(min(70vh, 520px) - 48px);
-    overflow-y: auto;
-}
+    .project-app .details-panel .panel-content {
+        height: auto;
+        max-height: calc(min(70vh, 520px) - 48px);
+        overflow-y: auto;
+    }
 
-.project-app .project-details-backdrop {
-    position: absolute;
-    inset: 0;
-    z-index: 74;
-    display: block;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: color-mix(in srgb, var(--id-ink) 40%, transparent);
-}
+    .project-app .project-details-backdrop {
+        position: absolute;
+        inset: 0;
+        z-index: 74;
+        display: block;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        background: color-mix(in srgb, var(--id-ink) 40%, transparent);
+    }
 
-.project-app .project-details-backdrop[hidden] {
-    display: none;
+    .project-app .project-details-backdrop[hidden] {
+        display: none;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

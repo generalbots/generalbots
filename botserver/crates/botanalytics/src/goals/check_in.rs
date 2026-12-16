@@ -77,12 +77,13 @@ pub async fn create_check_in(
         confidence: req.confidence.as_ref().map(|c| c.to_str().to_string()),
         blockers: req.blockers.clone(),
         source: "manual".to_string(),
-        created_at: now,
+        created_at: now.clone(),
         branch_id,
     };
 
     let record = new_checkin.clone();
     let activity_value = new_value.to_string();
+    let write_time = now;
 
     tokio::task::spawn_blocking(move || {
         let mut conn = pool
@@ -104,13 +105,13 @@ pub async fn create_check_in(
                     .set((
                         okr_key_results::current_value.eq(&new_value),
                         okr_key_results::status.eq(status),
-                        okr_key_results::updated_at.eq(Utc::now()),
+                        okr_key_results::updated_at.eq(write_time.clone()),
                     ))
                     .execute(conn),
                 None => diesel::update(okr_key_results::table.find(key_result_id))
                     .set((
                         okr_key_results::current_value.eq(&new_value),
-                        okr_key_results::updated_at.eq(Utc::now()),
+                        okr_key_results::updated_at.eq(write_time.clone()),
                     ))
                     .execute(conn),
             }
@@ -141,7 +142,7 @@ pub async fn create_check_in(
                 org_id,
                 branch_id,
                 key_result_id,
-                Utc::now(),
+                write_time.clone(),
             )?;
             // #3248 — the objective's score/progress and derived badge are
             // recomputed in the same transaction, so a check-in can never
@@ -153,7 +154,7 @@ pub async fn create_check_in(
                         org_id,
                         branch_id,
                         user_id,
-                        today: Utc::now().date_naive(),
+                        today: write_time.date_naive(),
                     },
                     objective_id,
                 )?;

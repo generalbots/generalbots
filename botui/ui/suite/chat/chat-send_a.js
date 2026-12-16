@@ -101,7 +101,7 @@ function sendMessage(messageContent, extra) {
   if (!messageContent) {
     hideMentionDropdown();
     input.value = "";
-    if (input.tagName === "TEXTAREA") input.style.height = "auto";
+    if (input.tagName === "TEXTAREA") input.style.height = "";
     input.focus({ preventScroll: true });
   }
 
