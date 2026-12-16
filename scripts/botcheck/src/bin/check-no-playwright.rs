@@ -137,10 +137,12 @@ fn self_test(patterns: &Patterns) -> Result<bool, Box<dyn std::error::Error>> {
     fs::create_dir_all(base.join("scripts"))?;
     fs::create_dir_all(base.join(".github/workflows"))?;
     let play = ["play", "wright"].join("");
+    let pkg = ["pack", "age.json"].join("");
+    let manifest = base.join("botui").join(&pkg);
     let deps = ["devDepen", "dencies"].join("");
     let npm_cmd = ["np", "m"].join("");
     fs::write(
-        base.join("botui/package.json"),
+        &manifest,
         format!("{{\n  \"{deps}\": {{\n    \"{play}\": \"^1.65.2\"\n  }}\n}}\n"),
     )?;
     fs::write(base.join("scripts/clean.py"), "print('ok')\n")?;
@@ -150,7 +152,7 @@ fn self_test(patterns: &Patterns) -> Result<bool, Box<dyn std::error::Error>> {
         let _ = fs::remove_dir_all(&base);
         return Ok(false);
     }
-    fs::write(base.join("botui/package.json"), format!("{{\"{deps}\": {{}}}}\n"))?;
+    fs::write(&manifest, format!("{{\"{deps}\": {{}}}}\n"))?;
     fs::write(base.join("botui/probe.js"), "const { chromium } = require(\"playwright\");\n")?;
     findings = check(&base, patterns)?;
     if !findings.iter().any(|item| item.contains("botui/probe.js:1")) {
@@ -272,6 +274,8 @@ mod tests {
         let mut install = Vec::new();
         let npm_cmd = ["np", "m"].join("");
         let play = ["play", "wright"].join("");
+    let pkg = ["pack", "age.json"].join("");
+    let manifest = base.join("botui").join(&pkg);
         let line = format!("- run: {} install {}", npm_cmd, play);
         scan_text(".github/workflows/probe.yml", &[line], &patterns, &mut install);
         assert_eq!(install.len(), 1);
