@@ -171,34 +171,41 @@ pub(crate) fn resolve_project(
                     // template). This resolver is synchronous, so the
                     // scaffold runs on a spawned thread (same bridge as
                     // daily_briefing); `run_project_app` re-seeds an empty
-                    // workspace on Run, so the guarantee holds even if the
-                    // scaffold is slow. (github-mode clones the caller's
-                    // repo instead — wired async in create_run below.)
+                    // workspace it owns on Run, so the guarantee holds even if
+                    // the scaffold is slow. A github/import checkout is wired
+                    // by the run handler after this resolver returns.
                     let key = crate::vm_lifecycle::VmLifecycle::alm_repo(&p.name);
-                    let scaffold_key = key.clone();
-                    let scaffold_name = p.name.clone();
-                    let scaffold_framework = p.framework.clone();
-                    let scaffold_intent = req.intent.clone();
-                    std::thread::spawn(move || {
-                        let rt = tokio::runtime::Builder::new_current_thread()
-                            .enable_all()
-                            .build();
-                        if let Ok(rt) = rt {
-                            if let Err(e) =
-                                rt.block_on(crate::scaffold::scaffold_project_workspace(
-                                    &scaffold_key,
-                                    &scaffold_name,
-                                    "apps",
-                                    scaffold_framework.as_deref(),
-                                    Some(&scaffold_intent),
-                                ))
-                            {
-                                log::warn!(
-                                    "Vibe run: auto-scaffold for '{scaffold_name}' failed: {e}"
-                                );
+                    // #3927 — a github/import project's workspace IS the
+                    // caller's checkout (cloned async right after this
+                    // resolver). Seeding a starter here races that clone and
+                    // injects generated files into the imported tree; only a
+                    // project Vibe owns the workspace of gets a starter.
+                    if crate::scaffold::vibe_owns_workspace(&p.source_control) {
+                        let scaffold_key = key.clone();
+                        let scaffold_name = p.name.clone();
+                        let scaffold_framework = p.framework.clone();
+                        let scaffold_intent = req.intent.clone();
+                        std::thread::spawn(move || {
+                            let rt = tokio::runtime::Builder::new_current_thread()
+                                .enable_all()
+                                .build();
+                            if let Ok(rt) = rt {
+                                if let Err(e) =
+                                    rt.block_on(crate::scaffold::scaffold_project_workspace(
+                                        &scaffold_key,
+                                        &scaffold_name,
+                                        "apps",
+                                        scaffold_framework.as_deref(),
+                                        Some(&scaffold_intent),
+                                    ))
+                                {
+                                    log::warn!(
+                                        "Vibe run: auto-scaffold for '{scaffold_name}' failed: {e}"
+                                    );
+                                }
                             }
-                        }
-                    });
+                        });
+                    }
                     // #1271 — an auto-created project must grant the caller
                     // ownership exactly like explicit creation (which calls
                     // `rbac.set_user_role`), otherwise the workspace-files API

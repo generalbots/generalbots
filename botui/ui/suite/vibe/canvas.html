@@ -98,9 +98,9 @@
             if (typeof window.VibeDesign.activate === "function") window.VibeDesign.activate("select");
             if (typeof window.VibeDesign.installChat === "function") window.VibeDesign.installChat(host);
             if (typeof window.VibeDesign.load === "function") window.VibeDesign.load();
-            if (window.VibeCanvasViews && typeof window.VibeCanvasViews.generateProjectDesign === "function") {
-                window.VibeCanvasViews.generateProjectDesign(false);
-            }
+            // #3927 — opening a project never writes project.draw. An imported
+            // repository may already carry a hand-authored drawing, so creation
+            // stays an explicit toolbar action (Generate Design / Generate LLM).
             var llmBtn = document.getElementById("vibeCanvasLlmBtn");
             if (llmBtn && window.VibeDesign && typeof window.VibeDesign.llmGenerate === "function") {
                 llmBtn.addEventListener("click", function () { window.VibeDesign.llmGenerate(); });
