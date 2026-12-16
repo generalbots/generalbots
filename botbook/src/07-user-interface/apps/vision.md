@@ -37,8 +37,9 @@ reaches BotModels over HTTP and is documented in
 ## What each tab asks for, and what it gets
 
 The four tabs all call the same handler. `image_url` is a data URL built in the
-browser from the selected file; `parameters` carries the tab name and the file
-name (`vision.js:192-263`).
+browser from the selected file; `parameters` carries the tab name, the file
+name and — when the user framed an area — the normalised region and the
+source digest (`vision.js:456-616`).
 
 | Tab (`kind`) | Request | What botserver does today |
 |---|---|---|
@@ -70,6 +71,18 @@ Consequences a reader will notice:
 - The gap is recorded in
   [Document Processing API](../../08-rest-api-tools/document-processing.md#defects-worth-knowing),
   so the unsupported tabs are a known limitation, not an undocumented deviation.
+
+**Choosing an area before reading.** The preview owns a selection rectangle
+before anything is sent (`botui/ui/suite/vision/modules/23_vision_selection.js`).
+The rectangle lives in normalised source space over the displayed,
+orientation-corrected image, so a rotated label keeps the frame the user drew.
+The crop is derived from the original file only when the user presses Read
+selection (`23_vision_selection_core.js::cropFile`); the OCR, barcode and table
+requests carry that crop instead of the full image. Choose area and Reset area
+change the rectangle without starting a request, moving it while a request is
+outstanding invalidates the answer, and the bounds are editable as percentages
+so keyboard and screen-reader users have the same control as the draggable
+handles. The copy ships in all ten locale catalogs.
 
 ---
 
@@ -106,11 +119,80 @@ of blocks:
 | `blocks[].bbox_source` | `text_layer` (glyph-measured), `engine` (reported by OCR), `reconstructed` (inferred) | `layout/types.rs:24-33,173` |
 | `blocks[].id` and `reading_order` | `p{page}-b{order}` and the zero-based order it was placed in | `layout/reading_order.rs:17` |
 | `blocks[].cells` | table cells with `row`, `column`, `text`, `bbox`, spans (currently always 1) | `layout/types.rs:152-161` |
+| `pages[].words` | word-level review units (text, normalised box, engine score or `null`) when the OCR engine returned words | `layout/types.rs`, `layout/analyze.rs` |
 | `pages[].error` | short, path-free reason when the page failed | `layout/errors.rs:25-40` |
 
 Reading order is two columns when a vertical gap is never crossed by a block
 with at least two blocks on each side; otherwise top-to-bottom, left-to-right
 (`layout/reading_order.rs:17-95`).
+
+---
+
+## Reopening a document scan
+
+The app's **Scan document** control queues a multi-page PDF or image through
+`POST /api/vision/layout` and keeps the accepted job id in `sessionStorage`
+(`vision/modules/24_scan_job_controller.js`). Reopening the app, switching to
+the tab again or pressing Refresh reads that job with
+`GET /api/vision/layout/jobs/{job_id}` — it never uploads the document a
+second time. When the POST was sent but its answer was lost, the stored
+`document_id` is matched against **Recent document jobs** instead of starting
+another job, and the server returns the existing job for a repeated
+`document_id` (`layout_handlers.rs:43-54`). Choosing a file is the only path
+that starts a new scan; that button carries the cost hint.
+
+The panel shows every page the server reported, the failed pages by number and
+the returned text, Markdown or JSON. A completed job with a failed page is
+labelled **Completed with failed pages** and carries an explicit "this document
+is not complete" warning; it is never presented as a full scan. A job the
+server no longer retains answers `404`, explains that jobs live in memory and
+offers **Retry status** — no automatic reprocessing. A failed status read does
+the same. Polling runs only while the page is visible, backs off from 0.6 s to
+4 s and stops at `completed`, `failed` or expiry. Two same-name jobs switch by
+id; every read carries a generation so the first response arriving last cannot
+replace the selected job (`24_scan_job_controller.js`), and a partial job shows
+only the outputs it returned.
+
+---
+
+## Reviewing uncertain OCR words
+
+An invoice reference such as `AB10` can be read as `AB1O`. The overall
+confidence number says a page may be wrong but not which character to check.
+Vision therefore carries the engine's words through the contract and adds a
+word-level review queue (`vision/modules/23_vision_word_review.js`).
+
+**The engine contract.** Both Tesseract routes in
+`botmodels/src/services/backends/ocr.py` and RapidOCR return a `words` array
+next to `text`: `id`, `text`, a source-pixel `box`, a normalised `confidence`
+and the `image` pixel size. Tesseract reports 0-100 and the backend divides it
+once; RapidOCR's polygon is reduced to a box. PaddleOCR-VL returns no word
+scores, so it returns no `words` at all. A word without a score keeps
+`confidence: null`; it is never coerced to zero.
+
+**The service contract.** `botvision::layout` parses those words into
+`ReviewWord` entries (`layout/analyze.rs`): `id` is `p{page}-w{index}`, the box
+is normalised to the page's visual frame and the optional score is preserved.
+`POST /api/vision/analyze` returns them as `words` and stores the same list as
+`evidence.ocr_words`, so reopening a history run restores the queue without a
+new engine call (`handlers.rs`). `/api/vision/history` and
+`/api/vision/history/{id}` expose `words` from that stored evidence.
+
+**Review state is client-side and bound to the run.** The reviewer's value
+lives in an edit map keyed by source digest + run id + word id. Two identical
+words at different positions therefore stay separate, a different run of the
+same file starts with no corrections, and the engine result is never
+overwritten. The panel offers Next uncertain word, Keep original, Correct, Undo
+and Redo, a threshold slider with its explanation, a remaining count, the
+original and current text, the source area, and a correction trail. Words
+without any score are listed for manual review instead of being ranked. The
+trail is exported as `{run_id, digest, threshold, engine_text, reviewed_text,
+corrections}` and is not sent to telemetry.
+
+An engine that returns no word list at all — PaddleOCR-VL answers with markdown
+and no per-word scores — therefore has no queue; its text is still reviewed in
+the recognized-text editor. The panel never invents words, boxes or scores to
+fill the gap.
 
 ---
 
