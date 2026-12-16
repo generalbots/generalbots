@@ -5,6 +5,8 @@
     C.isDrawing = false;
     C.startX = 0;
     C.startY = 0;
+    C.previewX = null;
+    C.previewY = null;
     C.points = [];
     C.elements = [];
     C.layers = [{ id: "layer_1", name: "Layer 1", hidden: false, locked: false }];
@@ -178,6 +180,8 @@
         const p = C.canvasPoint(e);
         C.startX = p.x;
         C.startY = p.y;
+        C.previewX = C.startX;
+        C.previewY = C.startY;
         C.points = [{ x: C.startX, y: C.startY }];
         C.isDrawing = true;
         C.dragMoved = false;
@@ -206,6 +210,10 @@
             C.redraw();
         } else if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser") {
             C.points.push(p);
+            C.redraw();
+        } else if (C.currentTool === "line" || C.currentTool === "arrow" || C.currentTool === "connector") {
+            C.previewX = p.x;
+            C.previewY = p.y;
             C.redraw();
         } else if (C.currentTool === "select" && C.dragSnapshot && C.dragSnapshot.length && !C.dragCancelled) {
             let dx = p.x - C.startX;
@@ -299,6 +307,18 @@
                 C.redraw();
             });
             return;
+        } else if (C.currentTool === "line" || C.currentTool === "arrow" || C.currentTool === "connector") {
+            element = Object.assign({}, base, {
+                type: C.currentTool,
+                x: Math.min(C.startX, endX),
+                y: Math.min(C.startY, endY),
+                width: Math.abs(endX - C.startX),
+                height: Math.abs(endY - C.startY),
+                x1: C.startX,
+                y1: C.startY,
+                x2: endX,
+                y2: endY,
+            });
         } else {
             element = Object.assign({}, base, {
                 type: C.currentTool,
