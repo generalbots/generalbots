@@ -38,6 +38,12 @@ struct Moment {
     micros: i64,
 }
 
+impl Moment {
+    fn seconds_since(&self, earlier: &Moment) -> f64 {
+        (self.micros - earlier.micros) as f64 / 1_000_000.0
+    }
+}
+
 fn is_leap(year: i64) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
@@ -8114,7 +8120,7 @@ mod tests {
             }
         };
         fixture.healthy();
-        let (database, drive) = objective_pair();
+        let database = objective_pair().0;
         let backups = synthetic_backup_map(&[("database", 5), ("drive", 1)]);
         let clock = FakeClock::new();
         let results = run_drill(
