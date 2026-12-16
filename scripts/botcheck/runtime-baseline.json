@@ -3061,7 +3061,6 @@
   "python-artifact 3554eb8bc5ec2644 scripts/check_ssrf.py": 1,
   "python-artifact 36acd58d8da7a600 botskills/research/last30days/scripts/lib/http.py": 1,
   "python-artifact 36bc015d19c90e6d botui/ui/suite/tests/issue_3728_explorer_browser.py": 1,
-  "python-artifact 376f185413fa80cc scripts/check_z_index_scale.py": 1,
   "python-artifact 377dac6864af6375 scripts/gblite_changelog.py": 1,
   "python-artifact 37a3149482fde45f scripts/app_styles.py": 1,
   "python-artifact 37fae039fffa5bb1 scripts/check_graphics_support.py": 1,

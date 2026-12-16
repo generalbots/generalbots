@@ -647,8 +647,8 @@ jobs:
       - name: Z-index scale guard (#2321)
         run: |
           set -euo pipefail
-          python3 scripts/check_z_index_scale.py --self-test
-          python3 scripts/check_z_index_scale.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-z-index-scale -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-z-index-scale -- --check
 
       # #2322 — the suite authored 2 821 px font-size literals (671 below 12px),
       # so type neither scaled with the user's zoom nor kept a rhythm. Every

@@ -160,3 +160,8 @@ required-features = ["tools"]
 name = "check-workflow-downloads"
 path = "src/bin/check-workflow-downloads.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-z-index-scale"
+path = "src/bin/check-z-index-scale.rs"
+required-features = ["tools"]
