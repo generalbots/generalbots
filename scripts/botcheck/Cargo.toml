@@ -185,3 +185,13 @@ required-features = ["tools"]
 name = "check-design-system"
 path = "src/bin/check-design-system.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-jwt-hardening"
+path = "src/bin/check-jwt-hardening.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-metrics-wiring"
+path = "src/bin/check-metrics-wiring.rs"
+required-features = ["tools"]

@@ -518,8 +518,8 @@ jobs:
       - name: JWT hardening guards (#2125)
         run: |
           set -euo pipefail
-          python3 scripts/check_jwt_hardening.py --check
-          python3 scripts/check_jwt_hardening.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-hardening -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-hardening -- --self-test
 
       # #2759 — no build may accept the hardcoded admin@localhost / "dev"
       # credential via BOTSERVER_DEV_MODE. Admin credential resolution must
@@ -802,11 +802,11 @@ jobs:
       - name: "Guard: office metric wiring and scrape route (#2459)"
         run: |
           set -euo pipefail
-          if [ ! -f scripts/check_metrics_wiring.py ]; then
-            echo "scripts/check_metrics_wiring.py is missing" >&2
+          if [ ! -f scripts/botcheck/src/bin/check-metrics-wiring.rs ]; then
+            echo "scripts/botcheck/src/bin/check-metrics-wiring.rs is missing" >&2
             exit 1
           fi
-          python3 scripts/check_metrics_wiring.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-metrics-wiring
 
       # #2448 criterion 6 — parity guard: every office toolbar data-verb /
       # dotted data-action must map to a cmd() verb in the chat catalog. The
