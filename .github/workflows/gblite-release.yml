@@ -77,32 +77,28 @@ jobs:
           } else {
             # Short inline semver bump: the highest existing gblite-v* tag is
             # the base, then none/patch/minor/major is applied to it.
-            $bumpCode = @'
-          import re, subprocess, sys
-          pattern = re.compile(r"^gblite-v(\d+)\.(\d+)\.(\d+)$")
-          tags = subprocess.run(
-              ["git", "tag", "--list", "gblite-v*"],
-              capture_output=True, text=True, check=True,
-          ).stdout.splitlines()
-          versions = []
-          for tag in tags:
-              match = pattern.match(tag.strip())
-              if match:
-                  versions.append(tuple(int(part) for part in match.groups()))
-          major, minor, patch = max(versions) if versions else (0, 0, 0)
-          bump = (sys.argv[1] if len(sys.argv) > 1 else "") or "patch"
-          if bump not in ("none", "patch", "minor", "major"):
-              raise SystemExit("unknown bump: " + bump)
-          if bump == "major":
-              major, minor, patch = major + 1, 0, 0
-          elif bump == "minor":
-              minor, patch = minor + 1, 0
-          elif bump == "patch":
-              patch += 1
-          print(f"{major}.{minor}.{patch}")
-          '@
-            $version = python -c $bumpCode $env:BUMP
-            if ($LASTEXITCODE -ne 0) { throw "could not compute the next Lite version" }
+            $major = 0; $minor = 0; $patch = 0
+            $versions = @()
+            foreach ($candidate in @(git tag --list 'gblite-v*')) {
+              if ($candidate.Trim() -match '^gblite-v(\d+)\.(\d+)\.(\d+)$') {
+                $versions += [pscustomobject]@{
+                  Major = [int]$Matches[1]; Minor = [int]$Matches[2]; Patch = [int]$Matches[3]
+                }
+              }
+            }
+            if ($versions.Count -gt 0) {
+              $base = $versions | Sort-Object Major, Minor, Patch | Select-Object -Last 1
+              $major = $base.Major; $minor = $base.Minor; $patch = $base.Patch
+            }
+            $bump = if ($env:BUMP) { $env:BUMP } else { 'patch' }
+            switch ($bump) {
+              'none' { }
+              'major' { $major += 1; $minor = 0; $patch = 0 }
+              'minor' { $minor += 1; $patch = 0 }
+              'patch' { $patch += 1 }
+              default { throw "unknown bump: $bump" }
+            }
+            $version = "$major.$minor.$patch"
             $tag = "gblite-v$version"
             $label = "gblite-build-$((git rev-parse --short HEAD).Trim())"
           }
