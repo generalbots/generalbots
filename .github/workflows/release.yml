@@ -1260,7 +1260,7 @@ jobs:
           #
           # Usage: ./install.sh [--with NAME] [--offline-wheels DIR] [--online]
           #                     [--yes] [--python PATH] [--site DIR]
-          #                     [-r EXTRA_REQ] [--help]
+          #                     [--system-site-packages] [-r EXTRA_REQ] [--help]
           #
           # Offline by default: this bundle ships ./wheelhouse, so pip runs with
           # --no-index --find-links ./wheelhouse. --online opts into PyPI and
@@ -1275,10 +1275,12 @@ jobs:
           # --python  interpreter used to create the venv (default: the bundled one)
           # --site    extra package tree to reuse (for example /opt/gbo/pylibs on
           #           a server, so torch and transformers are not downloaded twice)
+          # --system-site-packages  include the base interpreter's packages in a new venv
           set -euo pipefail
           ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
           VENV="$ROOT/.venv"
           PYTHON="$ROOT/python/bin/python3"
+          VENV_ARGS=(-m venv)
           EXTRAS=""
           PIP_ARGS=()
           HASH_FILES=("$ROOT/requirements.txt")
@@ -1295,7 +1297,8 @@ jobs:
           usage() {
             cat <<'USAGE'
           Usage: ./install.sh [--with NAME] [--offline-wheels DIR] [--online]
-                              [--yes] [--python PATH] [--site DIR] [-r EXTRA_REQ]
+                              [--yes] [--python PATH] [--site DIR]
+                              [--system-site-packages] [-r EXTRA_REQ] [--help]
 
             --with NAME          install requirements-NAME.txt (for example jupyter)
             --offline-wheels DIR install from DIR instead of ./wheelhouse
@@ -1303,6 +1306,8 @@ jobs:
             --yes                confirm the online download (or BOTMODELS_INSTALL_YES=1)
             --python PATH        interpreter used to create the venv
             --site DIR           extra package tree to reuse
+            --system-site-packages
+                                 include the base interpreter's site-packages in a new venv
             --help               show this help
           USAGE
           }
@@ -1337,6 +1342,7 @@ jobs:
                 [ $# -ge 2 ] || { echo "error: --site needs a directory" >&2; exit 2; }
                 SITE="$2"; shift 2
                 ;;
+              --system-site-packages) VENV_ARGS=(-m venv --system-site-packages); shift ;;
               -r)
                 [ $# -ge 2 ] || { echo "error: -r needs a file" >&2; exit 2; }
                 EXTRAS="${EXTRAS} -r $2"
@@ -1426,7 +1432,7 @@ jobs:
           fi
 
           if [ ! -x "$VENV/bin/python" ]; then
-            "$PYTHON" -m venv --system-site-packages "$VENV"
+            "$PYTHON" "${VENV_ARGS[@]}" "$VENV"
           fi
 
           if [ -n "$SITE" ]; then
