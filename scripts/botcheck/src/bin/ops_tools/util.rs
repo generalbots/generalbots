@@ -420,6 +420,7 @@ pub enum OJson {
     Bool(bool),
     Int(i64),
     Str(String),
+    Null,
     Array(Vec<OJson>),
     Object(Vec<(String, OJson)>),
 }
@@ -434,6 +435,7 @@ impl OJson {
             OJson::Bool(v) => v.to_string(),
             OJson::Int(v) => v.to_string(),
             OJson::Str(s) => serde_json::to_string(s).unwrap_or_default(),
+            OJson::Null => "null".to_string(),
             OJson::Array(items) => {
                 if items.is_empty() {
                     return "[]".to_string();

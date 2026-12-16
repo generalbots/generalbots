@@ -7,12 +7,12 @@
 use super::util::{normalize_long_equals, repo_root, take_value, OJson};
 use crate::prod_evidence::*;
 use crate::prod_receipt::{load_receipt_files, ReceiptContext};
-use crate::prod_summary::{deterministic_results, rollup_status, summarize};
+use crate::prod_summary::{deterministic_results, exit_code, rollup_status, summarize};
 use regex::Regex;
 use std::collections::BTreeSet;
 use std::env;
-use std::fs;
-use std::io::{OpenOptions, Read, Write};
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -184,8 +184,8 @@ static GATES: &[Gate] = &[
         ]],
         execution: None,
         min_files: 1,
-        ok_detail: "",
-        fixed_detail: false,
+        ok_detail: "SLO definitions and snapshot gate passed",
+        fixed_detail: true,
     },
     Gate {
         id: "ops-runbooks",
@@ -302,8 +302,8 @@ static GATES: &[Gate] = &[
         ]],
         execution: None,
         min_files: 1,
-        ok_detail: "",
-        fixed_detail: false,
+        ok_detail: "version check and self-test passed",
+        fixed_detail: true,
     },
     Gate {
         id: "test-guards",
@@ -346,8 +346,8 @@ static GATES: &[Gate] = &[
         ]],
         execution: None,
         min_files: 1,
-        ok_detail: "",
-        fixed_detail: false,
+        ok_detail: "offline suite guards passed",
+        fixed_detail: true,
     },
     Gate {
         id: "app-contracts",
@@ -580,8 +580,8 @@ static GATES: &[Gate] = &[
         ]],
         execution: None,
         min_files: 1,
-        ok_detail: "",
-        fixed_detail: false,
+        ok_detail: "adequacy rules at or below baseline",
+        fixed_detail: true,
     },
     Gate {
         id: "i18n-lint",
@@ -1040,7 +1040,7 @@ fn steps_json(steps: &'static [&'static [&'static str]]) -> Vec<OJson> {
         .collect()
 }
 
-fn table_text(results: &[ResultRow]) -> String {
+pub(crate) fn table_text(results: &[ResultRow]) -> String {
     let summary = summarize(results);
     let width = results
         .iter()
@@ -1119,7 +1119,7 @@ fn table_text(results: &[ResultRow]) -> String {
     lines.join("\n")
 }
 
-fn as_ordered_json(results: &[ResultRow], context: Option<&ReceiptContext>) -> OJson {
+pub(crate) fn as_ordered_json(results: &[ResultRow], context: Option<&ReceiptContext>) -> OJson {
     let summary = summarize(results);
     let checks = results
         .iter()
@@ -1258,7 +1258,7 @@ fn as_ordered_json(results: &[ResultRow], context: Option<&ReceiptContext>) -> O
     ])
 }
 
-fn render_markdown(results: &[ResultRow]) -> String {
+pub(crate) fn render_markdown(results: &[ResultRow]) -> String {
     let summary = summarize(results);
     let mut lines: Vec<String> = vec![
         "# Production Readiness Gate 🟡 IN PROGRESS".to_string(),
@@ -1515,13 +1515,7 @@ pub fn prod_readiness_main(raw_args: Vec<String>) -> i32 {
             return 1;
         }
     }
-    let code = if summary.fail > 0
-        || (require_execution && !summary.execution_evidence_complete)
-    {
-        1
-    } else {
-        0
-    };
+    let code = exit_code(&summary, require_execution);
     if let Some(target) = markdown {
         let deterministic = deterministic_results(&results);
         let path = root.join(&target);
@@ -1668,34 +1662,40 @@ pub fn prod_readiness_receipt_main(raw_args: Vec<String>) -> i32 {
     let mut completed_at: Option<String> = None;
     let mut evidence_ref: Option<String> = None;
     let mut i = 0usize;
+    macro_rules! receipt_arg {
+        ($flag:expr) => {
+            match take_value(&args, &mut i, $flag) {
+                Ok(value) => value,
+                Err(error) => {
+                    eprintln!("prod_readiness_receipt: {}", error);
+                    return 2;
+                }
+            }
+        };
+    }
     while i < args.len() {
         let arg = args[i].as_str();
-        let mut grab = |name: &str| -> Result<String, String> { take_value(&args, &mut i, name) };
-        let result: Result<(), String> = (|| {
-            match arg {
-                "--output" => output = Some(grab("--output")?),
-                "--evidence-class" => evidence_class = grab("--evidence-class")?,
-                "--commit" => commit = Some(grab("--commit")?),
-                "--run-id" => run_id = Some(grab("--run-id")?),
-                "--job-conclusion" => job_conclusion = grab("--job-conclusion")?,
-                "--migrations" => migrations = grab("--migrations")?,
-                "--restore" => restore = grab("--restore")?,
-                "--tenancy" => tenancy = grab("--tenancy")?,
-                "--count-migrations" => count_migrations = grab("--count-migrations")?,
-                "--count-tables" => count_tables = grab("--count-tables")?,
-                "--count-rows" => count_rows = grab("--count-rows")?,
-                "--count-tenant-probes" => count_tenant_probes = grab("--count-tenant-probes")?,
-                "--operator" => operator = Some(grab("--operator")?),
-                "--quarter" => quarter = Some(grab("--quarter")?),
-                "--completed-at" => completed_at = Some(grab("--completed-at")?),
-                "--evidence-ref" => evidence_ref = Some(grab("--evidence-ref")?),
-                other => return Err(format!("unrecognized argument `{other}`")),
+        match arg {
+            "--output" => output = Some(receipt_arg!(arg)),
+            "--evidence-class" => evidence_class = receipt_arg!(arg),
+            "--commit" => commit = Some(receipt_arg!(arg)),
+            "--run-id" => run_id = Some(receipt_arg!(arg)),
+            "--job-conclusion" => job_conclusion = receipt_arg!(arg),
+            "--migrations" => migrations = receipt_arg!(arg),
+            "--restore" => restore = receipt_arg!(arg),
+            "--tenancy" => tenancy = receipt_arg!(arg),
+            "--count-migrations" => count_migrations = receipt_arg!(arg),
+            "--count-tables" => count_tables = receipt_arg!(arg),
+            "--count-rows" => count_rows = receipt_arg!(arg),
+            "--count-tenant-probes" => count_tenant_probes = receipt_arg!(arg),
+            "--operator" => operator = Some(receipt_arg!(arg)),
+            "--quarter" => quarter = Some(receipt_arg!(arg)),
+            "--completed-at" => completed_at = Some(receipt_arg!(arg)),
+            "--evidence-ref" => evidence_ref = Some(receipt_arg!(arg)),
+            other => {
+                eprintln!("prod_readiness_receipt: unrecognized argument `{}`", other);
+                return 2;
             }
-            Ok(())
-        })();
-        if let Err(error) = result {
-            eprintln!("prod_readiness_receipt: {}", error);
-            return 2;
         }
         i += 1;
     }

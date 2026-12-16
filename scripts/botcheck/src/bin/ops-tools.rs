@@ -2,6 +2,18 @@
 mod util;
 #[path = "ops_tools/prod.rs"]
 mod prod;
+#[path = "ops_tools/prod_evidence.rs"]
+mod prod_evidence;
+#[path = "ops_tools/prod_receipt.rs"]
+mod prod_receipt;
+#[path = "ops_tools/prod_receipt_eval.rs"]
+mod prod_receipt_eval;
+#[path = "ops_tools/prod_summary.rs"]
+mod prod_summary;
+#[path = "ops_tools/prod_tests.rs"]
+mod prod_tests;
+#[path = "ops_tools/prod_tests_extra.rs"]
+mod prod_tests_extra;
 #[path = "ops_tools/capacity.rs"]
 mod capacity;
 #[path = "ops_tools/release_chain.rs"]
@@ -41,6 +53,7 @@ fn usage() -> String {
         "Subcommands:",
         "  prod_readiness               production-readiness gate runner",
         "  prod_readiness_gates         production-readiness gate registry",
+        "  prod_readiness_receipt       write an allowlisted production-readiness receipt",
         "  capacity_envelope            vertical-capacity envelope",
         "  capacity_limits              enforced capacity limit reader",
         "  release_supply_chain         SLSA provenance / release chain verifier",
@@ -70,6 +83,7 @@ fn main() -> ExitCode {
     let code = match command {
         "prod_readiness" => prod::prod_readiness_main(rest),
         "prod_readiness_gates" => prod::prod_readiness_gates_main(rest),
+        "prod_readiness_receipt" => prod::prod_readiness_receipt_main(rest),
         "capacity_envelope" => capacity::capacity_envelope_main(rest),
         "capacity_limits" => capacity::capacity_limits_main(rest),
         "release_supply_chain" => release_chain::release_supply_chain_main(rest),
