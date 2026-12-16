@@ -102,9 +102,24 @@
       ? Object.assign({}, window.__gbAppParams__ || {}, params || {})
       : Object.assign({}, params || {});
     if (existed) {
-      if (opts.ownerId) {
-        const rec = this.openWindows.find((w) => w.id === targetId);
-        if (rec) rec.ownerId = opts.ownerId;
+      const rec = this.openWindows.find((w) => w.id === targetId);
+      // #4152 — a deep link to an app that is already open must bring it back.
+      // A minimized window kept its display:none, so selecting it from the
+      // sidebar closed the drawer and left an empty workspace.
+      if (rec && rec.isMinimized) this.toggleMinimize(targetId);
+      if (opts.ownerId && rec) rec.ownerId = opts.ownerId;
+      if (this._compactLayout && this._compactLayout.ids.indexOf(targetId) !== -1 &&
+          this._compactLayout.activeId !== targetId &&
+          typeof this._activateCompactWindow === "function") {
+        this._activateCompactWindow(targetId);
+      } else {
+        // Parked/hidden by a desktop or workspace tab, but not minimized: the
+        // focus pass above does not paint it, so make the host visible again.
+        const host = document.getElementById(`window-${targetId}`);
+        if (host && host.style.display === "none" &&
+            !host.classList.contains("gb-window-parked")) {
+          host.style.display = "";
+        }
       }
       document.dispatchEvent(new CustomEvent("gb:deep-link", {
         detail: { appId: targetId, params: params || {} },
@@ -115,19 +130,39 @@
     const stillAllowed = () => this.openWindows.includes(record) && !(WM.appAccessReason && WM.appAccessReason(appId));
     const qs = Object.keys(params || {}).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join("&");
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
-    fetch(hxGet + sep + (qs ? qs + "&" : "") + "_=" + Date.now()).then((r) => r.text()).then((html) => {
+    // #4152 — a failed app launch used to leave the window saying "Application
+    // loading..." forever. It now paints a retry state that reloads the same
+    // surface without closing the shell.
+    const paintLaunchRetry = () => {
       if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${targetId}`);
-      if (body) this._injectBodyContent(targetId, html);
-      document.dispatchEvent(new CustomEvent("gb:deep-link", {
-        detail: { appId: targetId, params: params || {} },
-      }));
-      this._clampWindowIntoView(targetId);
-    }).catch(() => {
-      if (!stillAllowed()) return;
-      const body = document.getElementById(`window-body-${targetId}`);
-      if (body) this._injectBodyContent(targetId, `<div style="padding:20px"><h3>${title}</h3><p>Application loading...</p></div>`);
-    });
+      if (!body) return;
+      const t = window.gbT || function (key, fallback) { return fallback; };
+      this._injectBodyContent(targetId,
+        '<div class="gb-state gb-state-error" role="status" aria-live="polite">' +
+        "<p>" + t("gb-state-error-desc", "The request failed. Check your connection and try again.") + "</p>" +
+        '<p class="gb-state-actions"><button type="button" class="gb-btn gb-btn-primary" ' +
+        'data-gb-launch-retry="1">' + t("action-retry", "Retry") + "</button></p></div>");
+      const retry = body.querySelector("[data-gb-launch-retry]");
+      if (retry) retry.addEventListener("click", load);
+    };
+    const load = () => {
+      fetch(hxGet + sep + (qs ? qs + "&" : "") + "_=" + Date.now()).then((r) => {
+        if (!r || r.ok === false) throw new Error("application launch failed");
+        return r.text();
+      }).then((html) => {
+        if (!stillAllowed()) return;
+        const body = document.getElementById(`window-body-${targetId}`);
+        if (body) this._injectBodyContent(targetId, html);
+        document.dispatchEvent(new CustomEvent("gb:deep-link", {
+          detail: { appId: targetId, params: params || {} },
+        }));
+        this._clampWindowIntoView(targetId);
+      }).catch(() => {
+        paintLaunchRetry();
+      });
+    };
+    load();
   },
 
   _openAccessDenied(appId, title, opts, reason) {
@@ -347,6 +382,7 @@
         obj.restoreSnapOnDesktop = true;
       }
       obj.snapLayout = null;
+    }
     // #3661 — a restored rectangle was clamped for the viewport it was saved
     // in. After a shrink (or a wider display) it can exceed the usable
     // workspace, so the restore always ends with the workspace clamp.
