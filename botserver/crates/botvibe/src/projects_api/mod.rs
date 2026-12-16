@@ -11,6 +11,7 @@ mod serve;
 mod workspace;
 mod workspace_files;
 mod workspace_preview;
+mod workspace_run_tier;
 mod workspace_serve;
 
 use crate::harness;

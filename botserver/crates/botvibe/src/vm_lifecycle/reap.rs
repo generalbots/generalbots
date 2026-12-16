@@ -2,6 +2,21 @@
 
 use super::*;
 
+fn check_vm_reuse(vm: &VmInstance, branch_id: Uuid, requested_tier: Option<&str>) -> Result<(), String> {
+    if vm.branch_id != branch_id {
+        return Err("The existing VM does not belong to this project branch".to_string());
+    }
+    if let Some(tier) = requested_tier {
+        if vm.tier != tier {
+            return Err(format!(
+                "This environment already has a {} VM. The project requests {tier}. Update the project size to {} or ask an administrator to replace the VM.",
+                vm.tier, vm.tier
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Containers already reported missing by the prod-VM guard. The guard runs on
 /// a timer, so without this it repeats the same warning for the same rows on
 /// every cycle; the warning is emitted once per missing container instead.
@@ -77,6 +92,27 @@ impl VmLifecycle {
         project_name: &str,
         req: &CreateVmRequest,
     ) -> Result<VmInstance, String> {
+        self.ensure_project_vm(project_id, branch_id, project_name, req, false)
+    }
+
+    pub(crate) fn create_project_vm_at_tier(
+        &self,
+        project_id: Uuid,
+        branch_id: Uuid,
+        project_name: &str,
+        req: &CreateVmRequest,
+    ) -> Result<VmInstance, String> {
+        self.ensure_project_vm(project_id, branch_id, project_name, req, true)
+    }
+
+    fn ensure_project_vm(
+        &self,
+        project_id: Uuid,
+        branch_id: Uuid,
+        project_name: &str,
+        req: &CreateVmRequest,
+        require_requested_tier: bool,
+    ) -> Result<VmInstance, String> {
         let (env, tier) = Self::validate(req)?;
         // #2648 — the container name embeds the tenant tag, so two branches
         // with an identically named project provision distinct instances.
@@ -100,6 +136,7 @@ impl VmLifecycle {
         }
 
         if let Some(existing) = self.lookup_opt(&project_id, &env)? {
+            check_vm_reuse(&existing, branch_id, require_requested_tier.then_some(tier.as_str()))?;
             if self.linux_available() {
                 if !self.linux_exists(&existing.container_name)? {
                     self.provision_container(&existing.container_name, &existing.tier)?;
@@ -133,13 +170,16 @@ impl VmLifecycle {
         .map_err(|e| format!("insert vm: {e}"))?;
 
         let inst = self.lookup(&project_id, &env)?;
+        check_vm_reuse(&inst, branch_id, require_requested_tier.then_some(tier.as_str()))?;
 
         if !self.linux_available() {
             self.set_status(&inst.id, "skipped")?;
             return self.lookup(&project_id, &env);
         }
 
-        if let Err(e) = self.provision_container(&container, &tier) {
+        // A concurrent request may have inserted the winning row. Provision
+        // the persisted identity and tier, so every request converges on it.
+        if let Err(e) = self.provision_container(&inst.container_name, &inst.tier) {
             self.set_failed(&inst.id, &e)?;
             return Err(e);
         }

@@ -185,5 +185,6 @@ vibe-project-name-required = Please enter a project name
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
 vibe-run-no-tests = Nenhum teste foi executado
+vibe-new-app-runtime = Aplicativo Node ou Python em uma VM de desenvolvimento
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects

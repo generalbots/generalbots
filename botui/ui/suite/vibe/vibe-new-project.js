@@ -4,7 +4,7 @@
     var KINDS = [
         { id: "bot", name: "Bot", sub: "Conversational bot (BASIC)", project_type: "bot" },
         { id: "website", name: "Website", sub: "Static site, Caddy-served", project_type: "website" },
-        { id: "apps", name: "Apps", sub: "Runtime app (node/python) + runner", project_type: "apps" }
+        { id: "apps", name: "Apps", sub: "Node or Python app in a development VM", subKey: "vibe-new-app-runtime", project_type: "apps" }
     ];
     var TIERS = ["small", "medium", "large"];
     var SOURCE_CONTROLS = [
@@ -76,11 +76,12 @@
 
     function kindHtml() {
         return KINDS.map(function (k, i) {
+            var description = k.subKey ? npText(k.subKey, k.sub) : k.sub;
             return '<button type="button" class="vibe-np-kind"' +
                 (i === state.kind ? ' data-active="1"' : "") +
                 ' data-kind="' + i + '">' +
                 '<span class="vibe-np-kind-name">' + esc(k.name) + "</span>" +
-                '<span class="vibe-np-kind-sub">' + esc(k.sub) + "</span></button>";
+                '<span class="vibe-np-kind-sub">' + esc(description) + "</span></button>";
         }).join("");
     }
 

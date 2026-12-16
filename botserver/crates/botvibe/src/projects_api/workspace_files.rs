@@ -297,6 +297,7 @@ pub(crate) async fn run_project_app(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
     Extension(lifecycle): Extension<Arc<VmLifecycle>>,
+    Extension(metering): Extension<Arc<VMetering>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     Query(query): Query<RunProjectQuery>,
@@ -426,24 +427,6 @@ pub(crate) async fn run_project_app(
             ),
         };
     }
-    let vm = match lifecycle.create_project_vm(
-        project_id,
-        branch_id,
-        &project.name,
-        &crate::vm_lifecycle::CreateVmRequest {
-            env: "development".to_string(),
-            tier: "small".to_string(),
-            runner_enabled: false,
-        },
-    ) {
-        Ok(vm) => vm,
-        Err(e) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "success": false, "error": e })),
-            )
-        }
-    };
     // #2651 — the host port namespace is shared by every Vibe project.
     // Fail closed: derive the only port this project may own and reject a
     // caller-supplied port that belongs to another project/tenant even when
@@ -474,6 +457,12 @@ pub(crate) async fn run_project_app(
             Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })),
         );
     }
+    let vm = match super::workspace_run_tier::prepare_run_vm(
+        &project, branch_id, user.user_id, &rbac, &metering, &lifecycle,
+    ) {
+        Ok(vm) => vm,
+        Err(response) => return response,
+    };
     // #1386 — the dev VM always gets the project's `_dev` database: dev Run
     // traffic can never read or write the production database.
     let database_url = match crate::project_db::ensure_project_database(
@@ -503,6 +492,7 @@ pub(crate) async fn run_project_app(
                 "url": format!("/api/vibe/projects/{project_id}/vm-preview?port={port}"),
                 "host_url": url,
                 "container": vm.container_name,
+                "tier": vm.tier,
                 "port": port,
                 "project": project.name,
             })),
