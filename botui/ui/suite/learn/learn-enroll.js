@@ -281,7 +281,7 @@
     return request;
   }
 
-+  async function unenrollCourse(courseId) {
+  async function unenrollCourse(courseId) {
     var course = courseId ? courseList().find(function (entry) { return entry.id === courseId; }) : selected;
     // Only an enrolled course can be left, and only once at a time.
     if (!course || !isEnrolled(course) || unenrolling) return null;
