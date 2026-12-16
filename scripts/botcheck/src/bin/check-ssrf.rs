@@ -250,12 +250,15 @@ fn variable_is_fixed(body: &str, argument: &str, patterns: &Patterns) -> bool {
         Ok(re) => re,
         Err(_) => return false,
     };
-    re.captures_iter(body).any(|captures| {
-        captures.get(1).is_some_and(|rhs| {
+    for captures in re.captures_iter(body) {
+        if captures.get(1).is_some_and(|rhs| {
             let rhs = rhs.as_str();
             patterns.literal_url.is_match(rhs) || patterns.format_prefix.is_match(rhs)
-        })
-    })
+        }) {
+            return true;
+        }
+    }
+    false
 }
 
 fn classify(argument: &str, body: &str, patterns: &Patterns) -> String {
