@@ -15,9 +15,8 @@
 
     async function performSave(buffer, force) {
         var submittedValue = buffer.value;
-        var submittedRevision = buffer.editRevision || 0;
         var submittedPath = buffer.path;
-        var submittedProject = E.projectId();
+        var submittedProject = buffer.project || E.projectId();
         var spinner = document.getElementById("save-spinner");
         if (spinner) spinner.style.display = "inline-block";
         try {
@@ -42,7 +41,7 @@
                     return;
                 }
             }
-            var response = await E.api("/api/vibe/projects/" + encodeURIComponent(E.projectId()) + "/files", {
+            var response = await E.api("/api/vibe/projects/" + encodeURIComponent(submittedProject) + "/files", {
                 method: "POST",
                 body: JSON.stringify({ path: submittedPath, content: submittedValue })
             });
@@ -50,25 +49,36 @@
             buffer.saved = submittedValue;
             buffer.server = submittedValue;
             E.hideConflict(buffer);
-            if (typeof window.showSaveNotification === "function") {
+            var stillCurrent = buffer.value === submittedValue;
+            var isActive = E.activePath() === buffer.path;
+            if (isActive && typeof window.showSaveNotification === "function") {
                 window.showSaveNotification({ detail: { successful: true } });
             }
-            var stillCurrent = (buffer.editRevision || 0) === submittedRevision && buffer.value === submittedValue;
             if (stillCurrent && typeof E.clearDraft === "function") E.clearDraft(buffer);
             else if (typeof E.persistDraft === "function") E.persistDraft(buffer);
-            E.showState(stillCurrent
-                ? t("editor-file-saved", "Saved.")
-                : t("editor-save-ahead", "Saved. Newer edits remain unsaved."), false);
+            if (isActive) {
+                E.showState(stillCurrent
+                    ? t("editor-file-saved", "Saved.")
+                    : t("editor-save-ahead", "Saved. Newer edits remain unsaved."), false);
+            }
             E.renderTabs();
             E.renderChangedList();
             E.updateBar();
             E.syncDirtyIndicator();
         } catch (err) {
-            if (typeof window.showSaveNotification === "function") {
+            var isActiveOnError = E.activePath() === buffer.path;
+            if (isActiveOnError && typeof window.showSaveNotification === "function") {
                 window.showSaveNotification({ detail: { successful: false } });
             }
-            E.showState(t("editor-save-failed-inline",
-                "Save failed: {error}. Your draft is kept.", { error: err.message }), true);
+            if (isActiveOnError) {
+                E.showState(t("editor-save-failed-inline",
+                    "Save failed: {error}. Your draft is kept.", { error: err.message }), true);
+            }
+            if (typeof E.persistDraft === "function") E.persistDraft(buffer);
+            if (typeof E.syncDirtyIndicator === "function") E.syncDirtyIndicator();
+            if (typeof E.renderTabs === "function") E.renderTabs();
+            if (typeof E.renderChangedList === "function") E.renderChangedList();
+            if (typeof E.updateBar === "function") E.updateBar();
         } finally {
             if (spinner) spinner.style.display = "none";
         }

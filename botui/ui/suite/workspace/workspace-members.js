@@ -161,7 +161,7 @@
             headers: { Accept: "text/html" },
         })
             .then(function (response) {
-                if (seq !== parts.requestSeq) return null;
+                if (seq !== parts.requestSeq || seq !== parts.root.__workspaceMembersSeq) return null;
                 if (response.status === 401 || response.status === 403) {
                     renderState(parts, "restricted");
                     return null;
@@ -170,11 +170,11 @@
                 return response.text();
             })
             .then(function (html) {
-                if (html === null || seq !== parts.requestSeq) return;
+                if (html === null || seq !== parts.requestSeq || seq !== parts.root.__workspaceMembersSeq) return;
                 renderMembers(parts, html);
             })
             .catch(function () {
-                if (seq !== parts.requestSeq) return;
+                if (seq !== parts.requestSeq || seq !== parts.root.__workspaceMembersSeq) return;
                 renderState(parts, "unavailable");
             });
     }

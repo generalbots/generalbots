@@ -9,6 +9,7 @@
     var currentBlocks = [];
     var saveTimer = null;
     var pendingSave = null;
+    var saveChain = Promise.resolve();
     var pageRequestSeq = 0;
 
     function status(text) {
@@ -243,6 +244,10 @@
         if (!pageId) return;
         var previousPageId = currentPageId;
         var ticket = ++pageRequestSeq;
+        var titleNode = document.getElementById("page-title");
+        if (titleNode && document.activeElement === titleNode && typeof titleNode.blur === "function") {
+            titleNode.blur();
+        }
         setEditorBusy(true);
         status(wsT("workspace-opening", "Opening page…"));
         Promise.resolve(flushPendingSave()).then(function () {
@@ -258,34 +263,44 @@
             currentPageId = pageId;
             setActivePage(pageId);
             var title = document.getElementById("page-title");
-            if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
+            if (title) {
+                title.value = page.title || wsT("workspace-untitled", "Untitled");
+                title.dataset.pageId = pageId;
+            }
             renderBlocks(page.blocks || []);
             updateFavorite(Boolean(page.favorite));
             setEditorBusy(false);
             status(wsT("workspace-opened", "Opened"));
             refreshSidebar();
-        }).catch(function () {
+        }).catch(function (error) {
             if (ticket !== pageRequestSeq) return;
             currentPageId = previousPageId;
             setActivePage(previousPageId);
             setEditorBusy(false);
-            status(wsT("workspace-open-failed", "Could not open page"));
+            status(error && error.code === "save-failed"
+                ? wsT("workspace-save-failed", "Save failed")
+                : wsT("workspace-open-failed", "Could not open page"));
         });
     }
 
     function savePage(payload, pageId) {
         var targetPageId = pageId || currentPageId;
         if (!targetPageId) return Promise.resolve();
-        return fetch("/api/ui/pages/" + encodeURIComponent(targetPageId) + "/editor", {
-            method: "PUT",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify(payload),
-        }).then(function (response) {
-            if (!response.ok) throw new Error(wsT("workspace-save-failed", "Save failed"));
-            status(wsT("workspace-saved", "Saved"));
-            return response.json();
-        });
+        var send = function () {
+            return fetch("/api/ui/pages/" + encodeURIComponent(targetPageId) + "/editor", {
+                method: "PUT",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify(payload),
+            }).then(function (response) {
+                if (!response.ok) throw new Error(wsT("workspace-save-failed", "Save failed"));
+                if (targetPageId === currentPageId) status(wsT("workspace-saved", "Saved"));
+                return response.json();
+            });
+        };
+        var request = saveChain.then(send, send);
+        saveChain = request.then(function () {}, function () {});
+        return request;
     }
 
     function scheduleBlockSave() {
@@ -299,7 +314,7 @@
             pendingSave = null;
             if (!save) return;
             savePage({ blocks: save.blocks }, save.pageId).catch(function () {
-                status(wsT("workspace-save-failed", "Save failed"));
+                if (save.pageId === currentPageId) status(wsT("workspace-save-failed", "Save failed"));
             });
         }, 600);
     }
@@ -307,17 +322,28 @@
     // Tree moves flush any debounced block edit first, so the move never races
     // a pending save and the server can keep writing placement columns only (#3550).
     function flushPendingSave() {
-        if (!saveTimer) return Promise.resolve();
-        var save = pendingSave;
-        clearTimeout(saveTimer);
-        saveTimer = null;
-        pendingSave = null;
-        if (!save) return Promise.resolve();
-        return savePage({ blocks: save.blocks }, save.pageId).catch(function () {
-            status(wsT("workspace-save-failed", "Save failed"));
+        var pending = null;
+        var savePageId = null;
+        if (saveTimer) {
+            clearTimeout(saveTimer);
+            saveTimer = null;
+            var save = pendingSave;
+            pendingSave = null;
+            if (save) {
+                savePageId = save.pageId;
+                pending = savePage({ blocks: save.blocks }, save.pageId);
+            }
+        }
+        var wait = pending ? pending.catch(function () {
+            if (savePageId && savePageId === currentPageId) {
+                status(wsT("workspace-save-failed", "Save failed"));
+            }
             var error = new Error("save-failed");
             error.code = "save-failed";
             throw error;
+        }) : Promise.resolve();
+        return wait.then(function () {
+            return saveChain;
         });
     }
 
@@ -349,8 +375,10 @@
         var title = document.getElementById("page-title");
         if (title) {
             title.addEventListener("blur", function () {
-                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }).catch(function () {
-                    status(wsT("workspace-save-failed", "Save failed"));
+                var targetPageId = title.dataset.pageId || currentPageId;
+                if (!targetPageId) return;
+                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }, targetPageId).catch(function () {
+                    if (targetPageId === currentPageId) status(wsT("workspace-save-failed", "Save failed"));
                 });
             });
             title.addEventListener("keydown", function (e) {
@@ -364,13 +392,17 @@
         var favoriteBtn = document.getElementById("favorite-page-btn");
         if (favoriteBtn) {
             favoriteBtn.addEventListener("click", function () {
+                var targetPageId = currentPageId;
+                if (!targetPageId) return;
                 var next = favoriteBtn.dataset.favorite !== "true";
                 updateFavorite(next);
-                savePage({ favorite: next })
+                savePage({ favorite: next }, targetPageId)
                     .then(refreshSidebar)
                     .catch(function () {
-                        updateFavorite(!next);
-                        status(wsT("workspace-save-failed", "Save failed"));
+                        if (targetPageId === currentPageId) {
+                            updateFavorite(!next);
+                            status(wsT("workspace-save-failed", "Save failed"));
+                        }
                     });
             });
         }
