@@ -319,8 +319,8 @@ jobs:
         # The python job used to grep only `==` lines, so >= / ~= / unpinned
         # deps were never audited. Keep the whole-file audit honest.
         run: |
-          python3 scripts/check_pip_audit_coverage.py --self-test
-          python3 scripts/check_pip_audit_coverage.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-pip-audit-coverage -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-pip-audit-coverage
       - name: Every `uses:` must be a commit SHA
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-pinning
       - name: Security audits are not GitHub-only (#2744)

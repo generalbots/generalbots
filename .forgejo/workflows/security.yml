@@ -225,8 +225,8 @@ jobs:
         run: actionlint
       - name: pip-audit covers every runtime requirement (#2675)
         run: |
-          python3 scripts/check_pip_audit_coverage.py --self-test
-          python3 scripts/check_pip_audit_coverage.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-pip-audit-coverage -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-pip-audit-coverage
       - name: Every `uses:` must be a commit SHA
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-pinning
       - name: Component checksums are pinned

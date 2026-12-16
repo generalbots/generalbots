@@ -210,3 +210,83 @@ required-features = ["tools"]
 name = "check-container-runtime"
 path = "src/bin/check-container-runtime.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-raw-error-strings"
+path = "src/bin/check-raw-error-strings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-locale-format-calls"
+path = "src/bin/check-locale-format-calls.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-suite-infrastructure"
+path = "src/bin/check-suite-infrastructure.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-uat-scenario-coverage"
+path = "src/bin/check-uat-scenario-coverage.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-css-hygiene"
+path = "src/bin/check-css-hygiene.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-edge-configs"
+path = "src/bin/check-edge-configs.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-basic-bindings"
+path = "src/bin/check-basic-bindings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-basic-surface"
+path = "src/bin/check-basic-surface.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-native-dialogs"
+path = "src/bin/check-native-dialogs.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-settings-partials-route"
+path = "src/bin/check-settings-partials-route.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-data-protection-audit"
+path = "src/bin/check-data-protection-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-record-retention-audit"
+path = "src/bin/check-record-retention-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-kb-projection-audit"
+path = "src/bin/check-kb-projection-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-production-change-trace-audit"
+path = "src/bin/check-production-change-trace-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-mobile-budget"
+path = "src/bin/check-mobile-budget.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-pip-audit-coverage"
+path = "src/bin/check-pip-audit-coverage.rs"
+required-features = ["tools"]
