@@ -93,7 +93,7 @@
   }
   NS.focusCell = focusCell;
   function replaceTable(table, newTable, focus) {
-    if (!table || !table.parentNode) return null;
+    if (!table || !table.parentNode || !newTable) return null;
     var id = table.getAttribute("data-docs-tables-id") || NS.uid();
     table.setAttribute("data-docs-tables-id", id);
     newTable.setAttribute("data-docs-tables-id", id);
@@ -173,15 +173,11 @@
     parent.appendChild(node);
   }
   function replaceNode(parent, oldNode, newNode) {
-    if (!parent || !oldNode) return;
-    if (typeof parent.replaceChild === "function") {
-      if (newNode.parentNode) detach(newNode);
-      parent.replaceChild(oldNode, newNode);
-      return;
-    }
+    if (!parent || !oldNode || !newNode) return;
     var index = parent.childNodes ? Array.prototype.indexOf.call(parent.childNodes, oldNode) : -1;
     if (index < 0) return;
     var next = parent.childNodes[index + 1] || null;
+    if (newNode.parentNode) detach(newNode);
     detach(oldNode);
     insertBefore(parent, newNode, next);
   }
@@ -264,6 +260,7 @@
     matchingChildren(table, ["thead", "tbody", "tfoot"]).forEach(function (child) {
       if (desiredSections.indexOf(child) < 0) detach(child);
     });
+    orderChildren(table, desiredSections, ["thead", "tbody", "tfoot"]);
     var desiredRowsAll = [];
     sections.forEach(function (sec, index) {
       if (!sec.el) return;
@@ -349,7 +346,7 @@
     var entry = from.pop(), result = restoreSnapshot(entry, side === "undo" ? "before" : "after");
     if (!result) { from.push(entry); return false; }
     to.push(entry);
-    return result;
+    return true;
   }
   NS.undoTableEdit = function () { return applyTableHistory("undo"); };
   NS.redoTableEdit = function () { return applyTableHistory("redo"); };

@@ -28,13 +28,27 @@ pub(super) enum Aggregation {
 }
 
 impl Aggregation {
+    /// Canonical request/display token for this metric. Aliases and extra
+    /// whitespace normalize to this spelling so response metadata, materialized
+    /// headers and the dialog all describe the same measure (#4213).
+    pub(super) const fn token(self) -> &'static str {
+        match self {
+            Self::Sum => "SUM",
+            Self::Count => "COUNT",
+            Self::CountNumbers => "COUNT_NUMBERS",
+            Self::Average => "AVG",
+            Self::Min => "MIN",
+            Self::Max => "MAX",
+        }
+    }
+
     /// Parse a request token. Unknown tokens are rejected before the scan so
     /// the caller can return a field error instead of silently summing.
     pub(super) fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_uppercase().as_str() {
             "SUM" => Some(Self::Sum),
             "COUNT" => Some(Self::Count),
-            "COUNT_NUMBERS" | "COUNT_NUMS" | "COUNTNUMS" | "COUNTNUMBERS" => {
+            "COUNT_NUMBERS" | "COUNT_NUMS" | "COUNTNUMS" | "COUNTNUMBERS" | "COUNT NUMBERS" => {
                 Some(Self::CountNumbers)
             }
             "AVG" | "AVERAGE" | "MEAN" => Some(Self::Average),
@@ -65,7 +79,7 @@ impl ObservedValue {
     pub(super) fn number(value: f64) -> Self {
         let finite = value.is_finite();
         Self {
-            populated: true,
+            populated: finite,
             numeric: finite.then_some(value),
         }
     }
@@ -253,6 +267,21 @@ impl PivotAggregator {
                 .collect()
         };
 
+        let mut row_totals: HashMap<String, Vec<Option<f64>>> = row_totals
+            .into_iter()
+            .map(|(key, accumulators)| (key, finish_values(&accumulators)))
+            .collect();
+        if !row_axis {
+            row_totals.clear();
+        }
+        let mut col_totals: HashMap<String, Vec<Option<f64>>> = col_totals
+            .into_iter()
+            .map(|(key, accumulators)| (key, finish_values(&accumulators)))
+            .collect();
+        if !col_axis {
+            col_totals.clear();
+        }
+
         AggregatedPivot {
             row_axis,
             col_axis,
@@ -262,14 +291,8 @@ impl PivotAggregator {
                 .into_iter()
                 .map(|(key, accumulators)| (key, finish_values(&accumulators)))
                 .collect(),
-            row_totals: row_totals
-                .into_iter()
-                .map(|(key, accumulators)| (key, finish_values(&accumulators)))
-                .collect(),
-            col_totals: col_totals
-                .into_iter()
-                .map(|(key, accumulators)| (key, finish_values(&accumulators)))
-                .collect(),
+            row_totals,
+            col_totals,
             grand_totals: finish_values(&grand_totals),
         }
     }

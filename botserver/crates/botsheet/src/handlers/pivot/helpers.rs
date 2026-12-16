@@ -19,7 +19,7 @@ pub(super) fn col_letter_to_index(s: &str) -> Option<u32> {
 pub(super) fn parse_range(range: &str) -> Option<(u32, u32, u32, u32)> {
     let s = range.replace('$', "");
     let parts: Vec<&str> = s.split(':').collect();
-    if parts.is_empty() {
+    if parts.is_empty() || parts.len() > 2 {
         return None;
     }
     let (start_ref, end_ref) = if parts.len() == 1 {
@@ -50,6 +50,17 @@ pub(super) fn cell_to_string(v: Option<&crate::types::CellData>) -> String {
     match v.and_then(|c| c.value.as_ref()) {
         Some(val) => val.clone(),
         None => String::new(),
+    }
+}
+
+/// Grouping key for a row/column dimension. Whitespace-only cells are blank
+/// members of an assigned dimension, matching the COUNT blank rule (#4213).
+pub(super) fn cell_to_key(v: Option<&crate::types::CellData>) -> String {
+    let text = cell_to_string(v);
+    if text.trim().is_empty() {
+        String::new()
+    } else {
+        text
     }
 }
 
@@ -85,7 +96,8 @@ pub(super) fn cell_to_observation(
     let numeric = cell_to_number(Some(cell)).filter(|value| value.is_finite());
     let populated = match cell.typed.as_ref() {
         Some(CellValue::Empty | CellValue::Error(_)) => false,
-        Some(CellValue::Number(_) | CellValue::Bool(_)) => true,
+        Some(CellValue::Number(number)) => number.is_finite(),
+        Some(CellValue::Bool(_)) => true,
         Some(CellValue::Text(text)) => !text.trim().is_empty(),
         None => {
             let text = cell_to_string(Some(cell));
@@ -183,5 +195,75 @@ mod tests {
         assert_eq!(parse_range(""), None);
         assert_eq!(parse_range("A"), None);
         assert_eq!(parse_range("1:3"), None);
+        assert_eq!(parse_range("A1:B2:C3"), None);
+    }
+
+    #[test]
+    fn observations_handle_typed_scalars_errors_and_non_finite_numbers() {
+        let boolean = CellData {
+            value: Some("TRUE".to_string()),
+            typed: Some(CellValue::Bool(true)),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&boolean));
+        assert!(observation.populated);
+        assert_eq!(observation.numeric, None);
+
+        let typed_empty = CellData {
+            value: Some("0".to_string()),
+            typed: Some(CellValue::Empty),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&typed_empty));
+        assert!(!observation.populated);
+        assert_eq!(observation.numeric, None);
+
+        let non_finite = CellData {
+            value: Some("NaN".to_string()),
+            typed: Some(CellValue::Number(f64::NAN)),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&non_finite));
+        assert!(!observation.populated);
+        assert_eq!(observation.numeric, None);
+
+        let untyped_error = CellData {
+            value: Some(" #ref! ".to_string()),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&untyped_error));
+        assert!(!observation.populated);
+        assert_eq!(observation.numeric, None);
+
+        let untyped_blank = CellData {
+            value: Some("  ".to_string()),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&untyped_blank));
+        assert!(!observation.populated);
+
+        let untyped_zero = CellData {
+            value: Some("0".to_string()),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&untyped_zero));
+        assert!(observation.populated);
+        assert_eq!(observation.numeric, Some(0.0));
+    }
+
+    #[test]
+    fn grouping_keys_treat_whitespace_only_cells_as_blank() {
+        use super::cell_to_key;
+        let blank = CellData {
+            value: Some("   ".to_string()),
+            ..CellData::default()
+        };
+        assert_eq!(cell_to_key(Some(&blank)), "");
+        let text = CellData {
+            value: Some(" East ".to_string()),
+            ..CellData::default()
+        };
+        assert_eq!(cell_to_key(Some(&text)), " East ");
+        assert_eq!(cell_to_key(None), "");
     }
 }

@@ -1,14 +1,14 @@
 "use strict";
 (function () {
   function activeSheetIndex() {
-    try {
-      const parsed = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
-      if (!isNaN(parsed) && parsed >= 0) return parsed;
-    } catch (_) { /* storage unavailable */ }
     if (window.SheetCore && typeof window.SheetCore.wsIndex === "function") {
       const index = Number(window.SheetCore.wsIndex());
       if (isFinite(index) && index >= 0) return Math.floor(index);
     }
+    try {
+      const parsed = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
+      if (!isNaN(parsed) && parsed >= 0) return parsed;
+    } catch (_) { /* storage unavailable */ }
     return 0;
   }
   function normalizeSheetName(name) {
@@ -39,7 +39,7 @@
     const wsIndex = activeSheetIndex();
     const activeSheet = sheet && sheet.worksheets && sheet.worksheets[wsIndex];
     const activeName = activeSheet && activeSheet.name ? String(activeSheet.name) : "";
-    const sameSheet = !wanted || !activeName || wanted.toLowerCase() === activeName.toLowerCase();
+    const sameSheet = !wanted || (activeName !== "" && wanted.toLowerCase() === activeName.toLowerCase());
     if (sameSheet) {
       const grid = window.SheetCore && window.SheetCore.getGrid ? window.SheetCore.getGrid() : null;
       if (grid && grid.cells) {
@@ -147,9 +147,13 @@
   }
   function boundsOf(options) {
     const src = options || {};
-    const low = src.min === "" || src.min == null ? NaN : Number(src.min);
-    const high = src.max === "" || src.max == null ? NaN : Number(src.max);
-    return { low: Number.isFinite(low) ? low : NaN, high: Number.isFinite(high) ? high : NaN };
+    function bound(raw) {
+      if (raw == null) return NaN;
+      if (typeof raw === "string" && raw.trim() === "") return NaN;
+      const numeric = Number(raw);
+      return Number.isFinite(numeric) ? numeric : NaN;
+    }
+    return { low: bound(src.min), high: bound(src.max) };
   }
   function bindRange(text, options) {
     if (typeof text !== "string") return { range: text || "", labels: [], series: [] };
@@ -262,6 +266,10 @@
     });
     return labels;
   }
+  function rangeLabels(text) {
+    if (typeof text !== "string" || !text.trim()) return [];
+    return seriesRangeLabels(text);
+  }
   function modelFromDefinition(def) {
     const definitions = (def.definition && def.definition.series) || [];
     if (!definitions.length) return null;
@@ -275,7 +283,14 @@
       if (!data.length) return;
       const categories = item.categories_ref ? seriesRangeLabels(item.categories_ref) : (item.categories || []);
       if (!labels.length && categories.length) labels = categories.slice();
-      series.push({ label: item.name || (existing && existing.label) || "", color: (existing && existing.color) || "", data: data });
+      let liveName = "";
+      if (item.name_ref) {
+        const resolvedNames = seriesRangeLabels(item.name_ref);
+        if (resolvedNames.length && String(resolvedNames[0]).trim() !== "") {
+          liveName = String(resolvedNames[0]).trim();
+        }
+      }
+      series.push({ label: liveName || item.name || (existing && existing.label) || "", color: (existing && existing.color) || "", data: data });
     });
     if (!series.length) return null;
     return { labels: labels.length ? labels : (def.labels || []).slice(), series: series };
@@ -287,10 +302,14 @@
       return (item.data || []).some(function (value) { return value != null; });
     });
     if (!live.length) return null;
-    if (!def.datasets || !def.datasets.length) return { labels: bound.labels, series: live };
+    let labels = [];
+    if (def.label_range && String(def.label_range).trim()) labels = seriesRangeLabels(String(def.label_range));
+    if (!labels.length) labels = bound.labels || [];
+    if (!labels.length && def.labels) labels = def.labels.slice();
+    if (!def.datasets || !def.datasets.length) return { labels: labels, series: live };
     if (live.length !== def.datasets.length) return null;
     return {
-      labels: bound.labels && bound.labels.length ? bound.labels : (def.labels || []).slice(),
+      labels: labels,
       series: live.map(function (item, index) {
         const existing = def.datasets[index] || {};
         return { label: existing.label || item.label || "", color: existing.color || "", data: item.data };
@@ -439,6 +458,7 @@
     parseAreas: splitAreas,
     parseRef: parseRef,
     cellValue: cellValue,
+    rangeLabels: rangeLabels,
     clamp: clamp,
     model: model,
     stats: stats,

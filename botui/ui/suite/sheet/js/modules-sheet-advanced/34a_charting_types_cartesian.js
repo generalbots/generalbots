@@ -12,13 +12,6 @@
     return ctx.scale;
   }
 
-  function labelsFor(ctx, count) {
-    const labels = ctx.model.labels || [];
-    const result = [];
-    for (let i = 0; i < count; i++) result.push(labels[i] != null ? labels[i] : String(i + 1));
-    return result;
-  }
-
   function valueAt(series, index) {
     if (!series || !series.data) return 0;
     const value = Number(series.data[index]);
@@ -32,6 +25,7 @@
     const low = explicitLow != null ? explicitLow : paddedLow;
     const high = explicitHigh != null ? explicitHigh : paddedHigh;
     if (high > low) return { low: low, high: high };
+    if (high < low) return { low: high, high: low };
     return { low: low - 1, high: high + 1 };
   }
 
@@ -41,26 +35,34 @@
     if (high < plotTop || low > plotBottom) return null;
     const top = Math.max(plotTop, low);
     const bottom = Math.min(plotBottom, high);
-    return { top: top, bottom: bottom, offTop: high < plotTop, offBottom: low > plotBottom };
+    if (bottom <= top && (low >= plotBottom || high <= plotTop)) return null;
+    return { top: top, bottom: bottom };
   }
 
   function waterfall(ctx) {
     const parts = [];
     const series = ctx.model.series[0];
-    const deltas = [];
-    if (series) series.data.forEach(function (value) {
-      if (value != null) deltas.push(Number(value) || 0);
+    const entries = [];
+    if (series && series.data) series.data.forEach(function (value, index) {
+      if (value == null) return;
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return;
+      entries.push({ index: index, delta: numeric });
     });
-    if (!deltas.length) return parts;
+    if (!entries.length) return parts;
     const steps = [];
     let running = 0;
-    deltas.forEach(function (delta) {
+    entries.forEach(function (entry) {
       const from = running;
-      running += delta;
-      steps.push({ from: from, to: running, delta: delta });
+      running += entry.delta;
+      steps.push({ from: from, to: running, delta: entry.delta });
     });
     const totalLabel = ctx.t("sheet-charting-total", "Total");
-    const labels = labelsFor(ctx, deltas.length).concat([totalLabel]);
+    const sourceLabels = ctx.model.labels || [];
+    const labels = entries.map(function (entry) {
+      const label = sourceLabels[entry.index];
+      return label != null ? label : String(entry.index + 1);
+    }).concat([totalLabel]);
     const lows = steps.map(function (step) { return Math.min(step.from, step.to); }).concat([0, running]);
     const highs = steps.map(function (step) { return Math.max(step.from, step.to); }).concat([running]);
     const low = Math.min.apply(null, lows);
@@ -90,15 +92,17 @@
       } else {
         // Entirely off-scale: keep a compact marker at the viewport edge so
         // the clipped value is still visible and labelled.
-        const markerY = yTo < plotTop ? plotTop : plotBottom - 2;
+        const offTop = Math.max(yFrom, yTo) <= plotTop;
+        const markerY = offTop ? plotTop : plotBottom - 2;
         parts.push(S.rect(x, markerY, band * 0.6, 2, {
           fill: fill, stroke: P.outline(fill), opacity: 0.35, rx: 1,
         }));
       }
       const barTop = clipped ? clipped.top : Math.min(yFrom, yTo);
+      const offTop = Math.max(yFrom, yTo) <= plotTop;
       const labelY = clipped
         ? Math.max(plotTop + 8, Math.min(plotBottom - 4, barTop - 3))
-        : (yTo < plotTop ? plotTop + 8 : plotBottom - 4);
+        : (offTop ? plotTop + 8 : plotBottom - 4);
       parts.push(S.text(centre, labelY, (step.delta >= 0 ? "+" : "") + S.fmt(step.delta), {
         anchor: "middle", size: 8, fill: fill,
       }));
@@ -118,14 +122,16 @@
         fill: "#0072B2", stroke: P.outline("#0072B2"), rx: 1,
       }));
     } else {
-      const markerY = totalY < plotTop ? plotTop : plotBottom - 2;
+      const offTop = Math.max(totalY, zeroY) <= plotTop;
+      const markerY = offTop ? plotTop : plotBottom - 2;
       parts.push(S.rect(totalX, markerY, band * 0.6, 2, {
         fill: "#0072B2", stroke: P.outline("#0072B2"), opacity: 0.35, rx: 1,
       }));
     }
+    const totalOffTop = Math.max(totalY, zeroY) <= plotTop;
     const totalLabelY = totalClipped
       ? Math.max(plotTop + 8, Math.min(plotBottom - 4, totalClipped.top - 3))
-      : (totalY < plotTop ? plotTop + 8 : plotBottom - 4);
+      : (totalOffTop ? plotTop + 8 : plotBottom - 4);
     parts.push(S.text(totalX + band * 0.3, totalLabelY, S.fmt(running), {
       anchor: "middle", size: 8, fill: "#0072B2",
     }));

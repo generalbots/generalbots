@@ -326,7 +326,9 @@
   }
 
   function displayKey(value) {
-    var text = String(value == null ? "" : value).split("\u0000").join(" / ");
+    var parts = String(value == null ? "" : value).split("\u0000");
+    var allBlank = parts.every(function (part) { return part === ""; });
+    var text = allBlank ? "" : parts.join(" / ");
     return escapeHtml(text) || "(blank)";
   }
 

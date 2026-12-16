@@ -409,7 +409,7 @@
       });
       table.appendChild(section);
     }
-    if (model.sections && model.sections.length && model.order && model.order.length) {
+    if (model.order && model.order.length) {
       model.order.forEach(function (slot) {
         if (slot.type === "extra") {
           var extra = model.extras[slot.index];
@@ -426,6 +426,7 @@
       model.sections.forEach(function (sec, index) { appendSection(sec, index); });
     } else {
       ["thead", "tbody", "tfoot"].forEach(function (tag) {
+        if (!rowsForSection(null, -1, tag).length) return;
         appendSection({ tag: tag, attrs: model.sectionAttrs[tag] }, -1);
       });
     }

@@ -1,6 +1,14 @@
 mod aggregate;
 mod build;
+mod commit;
+mod commit_delete;
+mod commit_support;
+mod commit_write;
+mod compute;
+mod definition;
+mod filter;
 mod helpers;
+mod resolve;
 
 use crate::auth::{resolve_user_id, SheetUser};
 use axum::{
@@ -9,15 +17,13 @@ use axum::{
     Json,
 };
 use botsheet_core::state::SheetState;
-use botsheet_core::types::{PivotRequest, PivotResult, Spreadsheet, Worksheet};
+use botsheet_core::types::{PivotRequest, Spreadsheet, Worksheet};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
-use aggregate::{Aggregation, ObservedValue, PivotAggregator};
-use build::build_pivot_worksheet;
-use helpers::{
-    cell_to_observation, cell_to_string, collect_field_index, parse_range,
-};
+use aggregate::AggregatedPivot;
+use compute::compute_plan;
+use resolve::{resolve_plan, PivotFailure, PivotPlan};
 
 /// One requested value measure: its source column, display field and
 /// normalized aggregation token (#4213).
@@ -38,7 +44,7 @@ fn resolve_worksheet<'a>(
     sheet: &'a Spreadsheet,
     requested_index: Option<usize>,
     requested_name: Option<&str>,
-) -> Result<(usize, &'a Worksheet), (StatusCode, Json<Value>)> {
+) -> Result<(usize, &'a Worksheet), PivotFailure> {
     let worksheet_count = sheet.worksheets.len();
     if worksheet_count == 0 {
         return Err((
@@ -113,11 +119,132 @@ fn totals_value(values: &[Option<f64>]) -> Value {
     }
 }
 
+fn result_json(plan: &PivotPlan, aggregated: &AggregatedPivot) -> Value {
+    let mut cells: Map<String, Value> = Map::new();
+    for ((row_key, col_key), values) in &aggregated.cells {
+        for (index, value) in values.iter().enumerate() {
+            cells.insert(
+                format!("{row_key}\u{0000}{col_key}\u{0000}{index}"),
+                measure_value(*value),
+            );
+        }
+    }
+    let mut row_totals: Map<String, Value> = Map::new();
+    for row_key in &aggregated.row_keys {
+        if let Some(values) = aggregated.row_totals.get(row_key) {
+            row_totals.insert(row_key.clone(), totals_value(values));
+        }
+    }
+    let mut col_totals: Map<String, Value> = Map::new();
+    for col_key in &aggregated.col_keys {
+        if let Some(values) = aggregated.col_totals.get(col_key) {
+            col_totals.insert(col_key.clone(), totals_value(values));
+        }
+    }
+    let value_metadata: Vec<Value> = plan
+        .value_specs
+        .iter()
+        .enumerate()
+        .map(|(index, spec)| {
+            json!({
+                "field": spec.field,
+                "agg": spec.aggregation,
+                "format": plan.value_formats.get(index).map(String::as_str).unwrap_or("general"),
+            })
+        })
+        .collect();
+    let filters: Vec<Value> = plan
+        .filters
+        .iter()
+        .map(|filter| {
+            json!({
+                "field": filter.field,
+                "operator": filter.operator,
+                "values": filter.values,
+            })
+        })
+        .collect();
+    json!({
+        "rowKeys": &aggregated.row_keys,
+        "colKeys": &aggregated.col_keys,
+        "rowLabel": &plan.row_label,
+        "rowFields": plan.row_cols.iter().map(|field| field.name.clone()).collect::<Vec<_>>(),
+        "colFields": plan.col_cols.iter().map(|field| field.name.clone()).collect::<Vec<_>>(),
+        "values": value_metadata,
+        "filters": filters,
+        "cells": cells,
+        "rowTotals": row_totals,
+        "colTotals": col_totals,
+        "grandTotal": totals_value(&aggregated.grand_totals),
+    })
+}
+
+fn preview_json(result: Value, plan: &PivotPlan) -> Value {
+    json!({
+        "result": result,
+        "preview": true,
+        "persisted": false,
+        "committed": false,
+        "save_outcome": "preview",
+        "worksheet_index": plan.worksheet_index,
+        "worksheet_name": plan.worksheet_name,
+        "native_persistence": true,
+        "pivot_persistence": "native",
+    })
+}
+
+fn committed_json(outcome: commit::CommitOutcome, result: Value) -> Value {
+    let destination_type = if outcome.sheet.worksheets.get(outcome.worksheet_index).is_some() {
+        "existing"
+    } else {
+        "removed"
+    };
+    json!({
+        "result": result,
+        "pivot_id": &outcome.pivot_id,
+        "pivot_name": &outcome.pivot_name,
+        "worksheet_index": outcome.worksheet_index,
+        "worksheet_name": &outcome.worksheet_name,
+        "location": &outcome.location,
+        "destination": {
+            "type": destination_type,
+            "worksheet_index": outcome.worksheet_index,
+            "worksheet_name": &outcome.worksheet_name,
+            "index": outcome.worksheet_index,
+            "name": &outcome.worksheet_name,
+            "location": &outcome.location,
+            "start_cell": outcome.location.split(':').next().unwrap_or("A1"),
+        },
+        "committed_sheet": {
+            "index": outcome.worksheet_index,
+            "name": &outcome.worksheet_name,
+            "location": &outcome.location,
+        },
+        "pivot": {
+            "id": &outcome.pivot_id,
+            "name": &outcome.pivot_name,
+            "worksheet_index": outcome.worksheet_index,
+            "worksheet_name": &outcome.worksheet_name,
+            "location": &outcome.location,
+            "source": &outcome.pivot.source,
+            "fields": &outcome.pivot.fields,
+        },
+        "save_outcome": if outcome.deleted { "deleted" } else { "saved" },
+        "persisted": true,
+        "committed": true,
+        "deleted": outcome.deleted,
+        "native_persistence": true,
+        "persistence": "native",
+        "pivot_persistence": "native",
+        "sheet": &outcome.sheet,
+    })
+}
+
 pub async fn handle_pivot(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<PivotRequest>,
-) -> Result<Json<PivotResult>, (StatusCode, Json<Value>)> {
+) -> Result<Json<Value>, PivotFailure> {
     let user_id = resolve_user_id(user.as_deref())?;
     if req.sheet_id.trim().is_empty() {
         return Err((
@@ -132,234 +259,81 @@ pub async fn handle_pivot(
         .map_err(|e| (StatusCode::NOT_FOUND, Json(json!({ "error": e }))))?;
     let sheet = session.sheet.read().await.clone();
 
+    let raw_mode = if !req.mode.trim().is_empty() {
+        req.mode.trim()
+    } else {
+        req.action.as_deref().unwrap_or("").trim()
+    };
+    let mut mode = raw_mode.to_ascii_lowercase();
+    let is_preview = mode == "preview"
+        || (req.preview && !req.commit && mode.is_empty());
+
+    if mode == "delete" {
+        let outcome = commit_delete::delete_pivot(&state, &user_id, &session, &req).await?;
+        state.sessions.record(
+            &session,
+            &state,
+            &user_id,
+            "pivot_deleted",
+            json!({
+                "sheet_id": req.sheet_id,
+                "worksheet_index": outcome.worksheet_index,
+                "worksheet": outcome.worksheet_name,
+            }),
+        );
+        return Ok(Json(committed_json(outcome, json!({}))));
+    }
+
     let (worksheet_index, worksheet) =
         resolve_worksheet(&sheet, req.worksheet_index, req.worksheet_name.as_deref())?;
+    let plan = resolve_plan(&req, worksheet_index, &worksheet.name, worksheet)?;
+    let aggregated = compute_plan(&plan, worksheet);
+    let result = result_json(&plan, &aggregated);
 
-    let (r1, c1, r2, c2) = match req
-        .source_range
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .and_then(parse_range)
-    {
-        Some(b) => b,
-        None => {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Invalid or missing source_range (e.g. A1:D100)" })),
-            ));
-        }
-    };
-
-    if r2.saturating_sub(r1) < 1 {
+    if is_preview {
+        return Ok(Json(preview_json(result, &plan)));
+    }
+    if mode.is_empty() {
+        mode = "insert".to_string();
+    }
+    if !matches!(mode.as_str(), "insert" | "update" | "refresh") {
         return Err((
             StatusCode::BAD_REQUEST,
-            Json(
-                json!({ "error": "source_range must include at least a header row and one data row" }),
-            ),
+            Json(json!({
+                "error": format!("Unsupported pivot mode '{mode}'"),
+                "code": "pivot_invalid_mode",
+            })),
         ));
     }
 
-    let field_index = collect_field_index(r1, c1, c2, &worksheet.data);
-    let resolve = |name: &str| -> Result<u32, (StatusCode, Json<Value>)> {
-        field_index.get(name).copied().ok_or_else(|| {
-            (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": format!("Unknown field: {name}") })),
-            )
-        })
+    let outcome = commit::commit_pivot(
+        &state,
+        &user_id,
+        &session,
+        &mode,
+        &req,
+        plan,
+        aggregated,
+    )
+    .await?;
+    let event = match mode.as_str() {
+        "update" => "pivot_updated",
+        "refresh" => "pivot_refreshed",
+        _ => "pivot_created",
     };
-
-    let row_cols: Vec<u32> = req
-        .rows
-        .iter()
-        .map(|f| resolve(f))
-        .collect::<Result<Vec<_>, _>>()?;
-    let col_cols: Vec<u32> = req
-        .cols
-        .iter()
-        .map(|f| resolve(f))
-        .collect::<Result<Vec<_>, _>>()?;
-    let value_specs: Vec<ValueSpec> = req
-        .values
-        .iter()
-        .map(|p| {
-            Ok(ValueSpec {
-                column: resolve(&p.field)?,
-                field: p.field.clone(),
-                aggregation: p.agg.to_uppercase(),
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if value_specs.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(
-                json!({ "error": "Pivot requires at least one value field (e.g. values:[{\"field\":\"Amount\",\"agg\":\"SUM\"}])" }),
-            ),
-        ));
-    }
-
-    let mut aggregations = Vec::with_capacity(value_specs.len());
-    for spec in &value_specs {
-        match Aggregation::parse(&spec.aggregation) {
-            Some(aggregation) => aggregations.push(aggregation),
-            None => {
-                return Err((
-                    StatusCode::BAD_REQUEST,
-                    Json(json!({
-                        "error": format!(
-                            "Unsupported aggregation '{}' for field '{}'; use SUM, COUNT, COUNT_NUMBERS, AVG, MIN or MAX",
-                            spec.aggregation, spec.field
-                        ),
-                        "code": "pivot_unsupported_aggregation",
-                        "field": spec.field,
-                        "agg": spec.aggregation,
-                    })),
-                ));
-            }
-        }
-    }
-
-    let row_label = if req.rows.is_empty() {
-        value_specs
-            .first()
-            .map(|spec| spec.field.clone())
-            .unwrap_or_else(|| "Row".to_string())
-    } else {
-        req.rows.join(" / ")
-    };
-
-    let mut aggregator = PivotAggregator::new(value_specs.len());
-
-    for r in (r1 + 1)..=r2 {
-        let row_key = if row_cols.is_empty() {
-            None
-        } else {
-            let parts: Vec<String> = row_cols
-                .iter()
-                .map(|c| cell_to_string(worksheet.data.get(&format!("{r},{c}"))))
-                .collect();
-            Some(parts.join("\x00"))
-        };
-        let col_key = if col_cols.is_empty() {
-            None
-        } else {
-            let parts: Vec<String> = col_cols
-                .iter()
-                .map(|c| cell_to_string(worksheet.data.get(&format!("{r},{c}"))))
-                .collect();
-            Some(parts.join("\x00"))
-        };
-
-        let observed: Vec<ObservedValue> = value_specs
-            .iter()
-            .map(|spec| {
-                cell_to_observation(worksheet.data.get(&format!("{r},{}", spec.column)))
-            })
-            .collect();
-        aggregator.observe(row_key, col_key, &observed);
-    }
-
-    let aggregated = aggregator.finish(&aggregations);
-
-    let mut cells: Map<String, Value> = Map::new();
-    for ((row_key, col_key), values) in &aggregated.cells {
-        for (index, value) in values.iter().enumerate() {
-            let key = format!("{row_key}\x00{col_key}\x00{index}");
-            cells.insert(key, measure_value(*value));
-        }
-    }
-
-    let mut row_totals: Map<String, Value> = Map::new();
-    for row_key in &aggregated.row_keys {
-        if let Some(values) = aggregated.row_totals.get(row_key) {
-            row_totals.insert(row_key.clone(), totals_value(values));
-        }
-    }
-    let mut col_totals: Map<String, Value> = Map::new();
-    for col_key in &aggregated.col_keys {
-        if let Some(values) = aggregated.col_totals.get(col_key) {
-            col_totals.insert(col_key.clone(), totals_value(values));
-        }
-    }
-
-    let value_metadata: Vec<Value> = value_specs
-        .iter()
-        .map(|spec| json!({ "field": spec.field, "agg": spec.aggregation }))
-        .collect();
-    let result = json!({
-        "rowKeys": &aggregated.row_keys,
-        "colKeys": &aggregated.col_keys,
-        "rowLabel": &row_label,
-        "rowFields": &req.rows,
-        "colFields": &req.cols,
-        "values": value_metadata,
-        "cells": cells,
-        "rowTotals": row_totals,
-        "colTotals": col_totals,
-        "grandTotal": totals_value(&aggregated.grand_totals),
-    });
-
-    // Materialize the pivot as a second worksheet so it appears as its own tab
-    // in the UI (UAT SHEET-05: "pivot table is created on a second tab").
-    let pivot_ws = build_pivot_worksheet(&aggregated, &value_specs, &row_label);
-    {
-        let mut sheet_w = session.sheet.write().await;
-        // #3788 — the tab can be renamed, removed or reordered between the
-        // read that fed these totals and this commit. Re-resolve the bound
-        // worksheet before appending: a changed source is never persisted.
-        let still_bound = sheet_w
-            .worksheets
-            .get(worksheet_index)
-            .map(|current| current.name.as_str() == worksheet.name.as_str())
-            .unwrap_or(false);
-        if !still_bound {
-            return Err((
-                StatusCode::CONFLICT,
-                Json(json!({
-                    "error": "pivot_source_changed",
-                    "code": "pivot_source_changed",
-                })),
-            ));
-        }
-        let mut name = "Pivot".to_string();
-        if sheet_w.worksheets.iter().any(|w| w.name == name) {
-            name = format!("Pivot {}", sheet_w.worksheets.len() + 1);
-        }
-        let mut ws = pivot_ws;
-        ws.name = name;
-        sheet_w.worksheets.push(ws);
-        sheet_w.updated_at = chrono::Utc::now();
-        let snapshot = sheet_w.clone();
-        drop(sheet_w);
-        match crate::state::save_sheet_to_drive(&state, &user_id, &snapshot).await {
-            Ok(outcome) => {
-                crate::handlers::save_report::log_write_back(&snapshot.id, &outcome);
-            }
-            Err(e) => {
-                return Err((
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(
-                        json!({ "error": format!("pivot saved result but failed to persist worksheet: {e}") }),
-                    ),
-                ));
-            }
-        }
-    }
     state.sessions.record(
         &session,
         &state,
         &user_id,
-        "pivot_created",
+        event,
         json!({
             "sheet_id": req.sheet_id,
-            "worksheet_index": worksheet_index,
-            "worksheet": worksheet.name.as_str(),
+            "worksheet_index": outcome.worksheet_index,
+            "worksheet": outcome.worksheet_name,
+            "pivot_id": outcome.pivot_id,
         }),
     );
-
-    Ok(Json(PivotResult { result }))
+    Ok(Json(committed_json(outcome, result)))
 }
 
 #[cfg(test)]
@@ -440,5 +414,30 @@ mod tests {
         assert_eq!(totals_value(&[None]), Value::Null);
         assert_eq!(totals_value(&[Some(40.0), Some(162.5)]), json!([40.0, 162.5]));
         assert_eq!(measure_values(&[Some(10.0), None]), json!([10.0, null]));
+    }
+
+    #[test]
+    fn preview_does_not_persist_or_commit() {
+        let result = json!({ "grandTotal": 90.0 });
+        let plans = PivotPlan {
+            worksheet_index: 0,
+            worksheet_name: "Sheet1".to_string(),
+            source_range: "A1:D4".to_string(),
+            bounds: (0, 0, 3, 3),
+            headers: Vec::new(),
+            row_cols: Vec::new(),
+            col_cols: Vec::new(),
+            value_specs: Vec::new(),
+            aggregations: Vec::new(),
+            value_formats: Vec::new(),
+            filters: Vec::new(),
+            row_label: "Region".to_string(),
+            options: resolve::PivotOptions::default(),
+        };
+        let body = preview_json(result, &plans);
+        assert_eq!(body["preview"], json!(true));
+        assert_eq!(body["persisted"], json!(false));
+        assert_eq!(body["committed"], json!(false));
+        assert_eq!(body["result"]["grandTotal"], json!(90.0));
     }
 }

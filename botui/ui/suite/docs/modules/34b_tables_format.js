@@ -7,9 +7,7 @@
   function say(key, fallback) { NS.status(NS.tr(key, fallback)); }
   function current() { return NS.cellFromSelection(); }
   function commit(model) {
-    if (!model) return false;
-    if (typeof NS.commitModel === "function") return !!NS.commitModel(model);
-    return !!NS.replaceTable(model.table, NS.modelToTable(model));
+    return !model ? false : typeof NS.commitModel === "function" ? !!NS.commitModel(model) : !!NS.replaceTable(model.table, NS.modelToTable(model));
   }
   function cloneCommit(table, mutate) {
     if (!table) return false;
@@ -18,71 +16,55 @@
     mutate(clone);
     return !!NS.replaceTable(table, clone);
   }
-  function classAttr(ref) {
-    for (var i = 0; i < ref.attrs.length; i++) if (ref.attrs[i][0] === "class") return ref.attrs[i];
-    var pair = ["class", ""];
-    ref.attrs.push(pair);
-    return pair;
-  }
+  function classAttr(ref) { var found = null; for (var i = 0; i < ref.attrs.length; i++) if (ref.attrs[i][0] === "class") found = ref.attrs[i]; if (!found) { found = ["class", ""]; ref.attrs.push(found); } return found; }
   function refClass(ref, name, force) {
-    var pair = classAttr(ref);
-    var list = String(pair[1] || "").split(/\s+/).filter(function (c) { return c && c !== name; });
-    var has = String(pair[1] || "").split(/\s+/).indexOf(name) >= 0;
-    var want = force === undefined ? !has : !!force;
+    var pair = classAttr(ref), raw = String(pair[1] || ""), list = raw.split(/\s+/).filter(function (c) { return c && c !== name; });
+    var want = force === undefined ? raw.split(/\s+/).indexOf(name) < 0 : !!force;
     if (want) list.push(name);
     pair[1] = list.join(" ");
+    if (!pair[1]) ref.attrs.splice(ref.attrs.indexOf(pair), 1);
     return want;
   }
-  function styleAttr(ref) {
-    for (var i = 0; i < ref.attrs.length; i++) if (ref.attrs[i][0] === "style") return ref.attrs[i];
-    var pair = ["style", ""];
-    ref.attrs.push(pair);
-    return pair;
-  }
+  function styleAttr(ref) { var found = null; for (var i = 0; i < ref.attrs.length; i++) if (ref.attrs[i][0] === "style") found = ref.attrs[i]; if (!found) { found = ["style", ""]; ref.attrs.push(found); } return found; }
   function stripStyleDeclarations(onNode, shouldRemove) {
     if (!onNode || !onNode.getAttribute) return;
     var raw = onNode.getAttribute("style");
     if (!raw) return;
     var kept = raw.split(";").map(function (decl) { return decl.trim(); }).filter(function (decl) {
-      if (!decl) return false;
       var separator = decl.indexOf(":");
-      if (separator < 0) return true;
-      return !shouldRemove(decl.slice(0, separator).trim().toLowerCase(), String(onNode.tagName || "").toLowerCase());
+      if (!decl) return false;
+      return separator < 0 || !shouldRemove(decl.slice(0, separator).trim().toLowerCase(), String(onNode.tagName || "").toLowerCase());
     });
     if (kept.length) onNode.setAttribute("style", kept.join(";")); else onNode.removeAttribute("style");
   }
   function ownNodes(table, selector) {
-    if (!table || !table.querySelectorAll) return [];
-    return Array.prototype.filter.call(table.querySelectorAll(selector), function (node) { return NS.closestEl(node, "table") === table; });
+    return !table || !table.querySelectorAll ? [] : Array.prototype.filter.call(table.querySelectorAll(selector), function (node) { return NS.closestEl(node, "table") === table; });
   }
   function stripInlineDesignProps(table, kind) {
     if (!table) return;
-    var nodes = [table].concat(ownNodes(table, "thead,tbody,tfoot,tr,th,td"));
-    nodes.forEach(function (node) {
+    var borders = /^(border|border-(top|right|bottom|left|width|style|color)|border-(top|right|bottom|left)-(width|style|color))$/;
+    var backgrounds = /^(background|background-color|background-image)$/;
+    [table].concat(ownNodes(table, "thead,tbody,tfoot,tr,th,td")).forEach(function (node) {
       stripStyleDeclarations(node, function (prop, tag) {
-        if (kind === "border") return /^(border|border-(top|right|bottom|left|width|style|color)|border-(top|right|bottom|left)-(width|style|color))$/.test(prop);
-        if (kind === "banded") return /^(background|background-color|background-image)$/.test(prop);
-        if (kind === "full") {
-          if (/^(border|border-(top|right|bottom|left|width|style|color)|border-(top|right|bottom|left)-(width|style|color)|background|background-color|background-image)$/.test(prop)) return true;
-          return tag === "th" && prop === "color";
-        }
+        if (kind === "border") return borders.test(prop);
+        if (kind === "banded") return backgrounds.test(prop);
+        if (kind === "full") return borders.test(prop) || backgrounds.test(prop) || (tag === "th" && prop === "color");
         return false;
       });
     });
   }
   function stripRefBackground(ref) {
-    var pair = null;
-    for (var i = 0; i < ref.attrs.length; i++) if (ref.attrs[i][0] === "style") { pair = ref.attrs[i]; break; }
+    var pair = null, at = -1;
+    for (var i = 0; i < ref.attrs.length; i++) if (ref.attrs[i][0] === "style") { pair = ref.attrs[i]; at = i; break; }
     if (!pair) return;
-    pair[1] = String(pair[1] || "").split(";").map(function (decl) { return decl.trim(); }).filter(function (decl) {
-      return decl && !/^(background|background-color|background-image)\s*:/i.test(decl);
-    }).join(";");
+    pair[1] = String(pair[1] || "").split(";").map(function (decl) { return decl.trim(); }).filter(function (decl) { return decl && !/^(background|background-color|background-image)\s*:/i.test(decl); }).join(";");
+    if (!pair[1]) ref.attrs.splice(at, 1);
   }
   function setWidth(ref, px) {
-    var pair = styleAttr(ref);
-    var decls = String(pair[1] || "").split(";").map(function (d) { return d.trim(); }).filter(function (d) { return d && !/^width\s*:/i.test(d); });
+    var pair = styleAttr(ref), decls = String(pair[1] || "").split(";").map(function (d) { return d.trim(); }).filter(function (d) { return d && !/^width\s*:/i.test(d); });
     if (px > 0) decls.push("width:" + Math.round(px) + "px");
     pair[1] = decls.join(";");
+    if (!pair[1]) ref.attrs.splice(ref.attrs.indexOf(pair), 1);
   }
   function refsForSelection() {
     var cur = current();
@@ -93,11 +75,9 @@
   }
   function setStyleProp(node, prop, value) {
     if (!node || !node.getAttribute) return;
-    var target = String(prop).toLowerCase();
-    var decls = String(node.getAttribute("style") || "").split(";").map(function (d) { return d.trim(); }).filter(function (d) {
-      if (!d) return false;
+    var target = String(prop).toLowerCase(), decls = String(node.getAttribute("style") || "").split(";").map(function (d) { return d.trim(); }).filter(function (d) {
       var i = d.indexOf(":");
-      return i < 0 || d.slice(0, i).trim().toLowerCase() !== target;
+      return d && (i < 0 || d.slice(0, i).trim().toLowerCase() !== target);
     });
     if (value != null && String(value) !== "") decls.push(target + ":" + value);
     if (decls.length) node.setAttribute("style", decls.join(";")); else node.removeAttribute("style");
@@ -114,7 +94,9 @@
   }
   function tableWidthValue(table) {
     var match = /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec(table.getAttribute("style") || "");
-    return match ? match[1].trim() : (table.getAttribute("width") || "");
+    if (match) return match[1].trim();
+    var raw = String(table.getAttribute("width") || "").trim();
+    return /^\d+(?:\.\d+)?$/.test(raw) ? raw + "px" : raw;
   }
   function percentWidth(span, cols) { return String(Math.round((span * 100 / Math.max(1, cols)) * 10000) / 10000) + "%"; }
   function distributeColumns(table, model) {
@@ -151,23 +133,23 @@
       else if (!hadStyle) setStyleProp(table, "width", oldWidth || "600px");
       setStyleProp(table, "table-layout", "fixed");
     } else if (fit === "distribute") {
-      var width = tableWidthValue(table);
+      var hadStyle = /(?:^|;)\s*width\s*:/i.test(table.getAttribute("style") || ""), width = tableWidthValue(table);
       if (table.getAttribute("width") !== null) table.removeAttribute("width");
       if (px > 0) setStyleProp(table, "width", Math.round(px) + "px");
-      else if (!width) setStyleProp(table, "width", "100%");
+      else if (!hadStyle) setStyleProp(table, "width", width || "100%");
       setStyleProp(table, "table-layout", "fixed");
       distributeColumns(table, model);
     }
   }
   function applyColGroupWidth(table, gridCol, px) {
-    if (!(px > 0)) return;
-    var colEls = ownNodes(table, "col"), covered = 0;
+    var colEls = ownNodes(table, "col"), covered = 0, text = px > 0 ? Math.round(px) + "px" : "";
     for (var i = 0; i < colEls.length; i++) {
       var col = colEls[i], span = parseInt(col.getAttribute("span"), 10) || 1;
       if (gridCol >= covered && gridCol < covered + span) {
         if (span === 1) {
-          setStyleProp(col, "width", Math.round(px) + "px");
-          if (col.getAttribute("width") !== null) col.setAttribute("width", String(Math.round(px)));
+          setStyleProp(col, "width", text);
+          if (px > 0 && col.getAttribute("width") !== null) col.setAttribute("width", String(Math.round(px)));
+          else if (px <= 0) col.removeAttribute("width");
         }
         return;
       }
@@ -179,27 +161,38 @@
       .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&#39;/gi, "'").replace(/&quot;/gi, '"').trim();
   }
   function parseNumberText(text) {
-    var raw = String(text || "").replace(/[\s\u00a0]/g, "")
-      .replace(/^(?:R\$|US\$|[$€£¥₹]|USD|EUR|BRL|GBP|JPY)/i, "").replace(/(?:%|USD|EUR|BRL|GBP|JPY)$/i, "");
+    var raw = String(text || "").replace(/[\s\u00a0]/g, ""), negative = false;
+    if (/^\(.*\)$/.test(raw)) { negative = true; raw = raw.slice(1, -1); }
+    var currency = "(?:R\\$|US\\$|[$€£¥₹]|USD|EUR|BRL|GBP|JPY)", sign = "";
+    var lead = new RegExp("^([+-]?)" + currency + "?([+-]?)", "i").exec(raw);
+    if (lead) { sign = lead[1] || lead[2] || ""; raw = raw.slice(lead[0].length); }
+    raw = raw.replace(new RegExp(currency + "([+-]?)$", "i"), function (all, tail) { if (tail && !sign) sign = tail; return ""; }).replace(/%$/, "");
+    if (/^[+-]/.test(raw)) { if (!sign) sign = raw.charAt(0); raw = raw.slice(1); }
     if (!raw || !/\d/.test(raw)) return null;
     var comma = raw.lastIndexOf(","), dot = raw.lastIndexOf(".");
     if (comma >= 0 && dot >= 0) raw = comma > dot ? raw.replace(/\./g, "").replace(",", ".") : raw.replace(/,/g, "");
     else if (comma >= 0) { var parts = raw.split(","); raw = parts.length === 2 && parts[1].length !== 3 ? parts[0] + "." + parts[1] : raw.replace(/,/g, ""); }
     else if ((raw.match(/\./g) || []).length > 1) raw = raw.replace(/\./g, "");
-    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return null;
-    var value = Number(raw);
+    if (!/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return null;
+    var value = Number((sign === "-" ? "-" : "") + raw);
+    if (negative) value = -value;
     return isFinite(value) ? value : null;
   }
   function parseDateText(text) {
     var raw = String(text || "").trim();
     if (!raw) return null;
-    var iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(raw);
-    if (iso) return Date.UTC(+iso[1], +iso[2] - 1, +iso[3], +(iso[4] || 0), +(iso[5] || 0), +(iso[6] || 0));
+    function stamp(y, m, d, h, mi, sec) {
+      if (m < 1 || m > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 || sec < 0 || sec > 59) return null;
+      var t = Date.UTC(y, m - 1, d, h || 0, mi || 0, sec || 0), dt = new Date(t);
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? t : null;
+    }
+    var iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(raw);
+    if (iso) return stamp(+iso[1], +iso[2], +iso[3], +(iso[4] || 0), +(iso[5] || 0), +(iso[6] || 0));
     var dmy = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(raw);
     if (dmy) {
-      var first = +dmy[1], second = +dmy[2], year = +dmy[3], month = first > 12 ? second : first, day = first > 12 ? first : second;
+      var first = +dmy[1], second = +dmy[2], year = +dmy[3];
       if (year < 100) year += 2000;
-      return month >= 1 && month <= 12 && day >= 1 && day <= 31 ? Date.UTC(year, month - 1, day) : null;
+      return stamp(year, first > 12 ? second : first, first > 12 ? first : second, 0, 0, 0);
     }
     var parsed = Date.parse(raw);
     return isNaN(parsed) ? null : parsed;
@@ -358,12 +351,14 @@
     if (!cur) return false;
     var model = cur.model, r;
     if (model.placements.some(function (p) { return p.ref.rowSpan > 1 || p.ref.colSpan > 1; })) { say("docs-tables-sort-spans", "Unmerge cells before sorting the table"); return false; }
-    var occ = NS.layout(model), col = cur.col, headerRows = {};
-    for (r = 0; r < model.rows; r++) if (model.rowSections[r] === "thead") headerRows[r] = true;
-    if (opts.header === true || opts.hasHeader === true) for (r = 0; r < model.rows; r++) if (model.rowSections[r] !== "thead") { headerRows[r] = true; break; }
+    var occ = NS.layout(model), col = cur.col, headerRows = {}, hasThead = false;
+    for (r = 0; r < model.rows; r++) if (model.rowSections[r] === "thead") { headerRows[r] = true; hasThead = true; }
+    if ((opts.header === true || opts.hasHeader === true) && !hasThead) for (r = 0; r < model.rows; r++) if (model.rowSections[r] === "tbody") { headerRows[r] = true; break; }
     if (typeof opts.headerRows === "number" && opts.headerRows > 0) {
       var headerCount = 0;
-      for (r = 0; r < model.rows && headerCount < opts.headerRows; r++) if (model.rowSections[r] === "tbody") { headerRows[r] = true; headerCount += 1; }
+      for (r = 0; r < model.rows && headerCount < opts.headerRows; r++) {
+        if (headerRows[r] || model.rowSections[r] === "tbody") { headerRows[r] = true; headerCount += 1; }
+      }
     }
     var rawScope = String(opts.scope || opts.groupScope || opts.target || "group").toLowerCase();
     var tableScope = rawScope === "table" || rawScope === "all" || rawScope === "body" || rawScope === "document";
@@ -416,11 +411,15 @@
       var section = r === 0 ? "thead" : "tbody";
       model.rowSections.push(section);
       model.rowAttrs.push([]);
-      cells.forEach(function (value, c) { var ref = NS.blankRef(section); ref.html = NS.esc(value); model.placements.push({ ref: ref, row: r, col: c }); });
+      for (var c = 0; c < cols; c++) {
+        var ref = NS.blankRef(section);
+        ref.html = NS.esc(c < cells.length ? cells[c] : "");
+        model.placements.push({ ref: ref, row: r, col: c });
+      }
     });
     var table = NS.modelToTable(model);
     if (window.DocsAuthoringCore && typeof window.DocsAuthoringCore.insertNodeAtCaret === "function") window.DocsAuthoringCore.insertNodeAtCaret(table);
-    else { var article = NS.getArticle(); if (article) article.appendChild(table); }
+    else { var article = NS.getArticle(); if (article) { article.appendChild(table); NS.save(); } }
     if (window.DocsTablesUI && typeof window.DocsTablesUI.refresh === "function") window.DocsTablesUI.refresh(table);
     say("docs-tables-converted-table", "Text converted to a table");
     return true;
@@ -435,7 +434,7 @@
       var values = [];
       for (var c = 0; c < model.cols; c++) {
         var entry = occ[r][c];
-        if (!entry || !entry.start) continue;
+        if (!entry || !entry.start) { values.push(""); continue; }
         var cell = NS.ownCells(table)[entry.ref._idx];
         values.push(cell ? NS.cellText(cell) : "");
       }

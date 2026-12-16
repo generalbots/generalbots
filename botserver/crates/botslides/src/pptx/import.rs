@@ -208,7 +208,7 @@ fn parse_slide_xml(
     // #4189 — walk the drawing tree once in authored paint order so a picture
     // placed before a shape or page number keeps its stacking order.
     let mut elements: Vec<SlideElement> = Vec::new();
-    for (order, block) in slide_blocks(xml).into_iter().enumerate() {
+    for block in slide_blocks(xml) {
         let element = match block {
             SlideBlock::Shape(sp_xml) => parse_shape_element(sp_xml, theme).map(|mut element| {
                 if let Some(resolved) = resolved.as_ref() {
@@ -219,12 +219,14 @@ fn parse_slide_xml(
             SlideBlock::Picture(pic_xml) => parse_pic_element(pic_xml, rels, archive),
             SlideBlock::GraphicFrame(frame_xml) => {
                 parse_table_element(frame_xml)
-                    .or_else(|| parse_chart_element(frame_xml, rels, archive))
+                    .or_else(|| parse_chart_element(frame_xml, rels, archive, theme))
                     .or_else(|| parse_unsupported_graphic(frame_xml))
             }
         };
         if let Some(mut element) = element {
-            element.z_index = order as i32;
+            // Paint order is the order of the elements the reader emitted, so a
+            // picture with a missing media part leaves no gap in the stack.
+            element.z_index = elements.len() as i32;
             elements.push(element);
         }
     }
@@ -250,15 +252,24 @@ fn parse_slide_xml(
 fn background_color_from_xml(xml: &str, theme: &ThemeColors) -> Option<String> {
     let start = find_tag(xml, "<p:bg")?;
     let rest = &xml[start..];
-    let end = rest.find("</p:bg>").unwrap_or(rest.len());
-    let bg = &rest[..end];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</p:bg>")?;
+    let bg = &body[..end];
     if let Some(pos) = find_tag(bg, "<a:srgbClr") {
-        return attr_value(&bg[pos..], "val")
+        let tag = &bg[pos..];
+        let tag = tag.find('>').map_or(tag, |end| &tag[..=end]);
+        return attr_value(tag, "val")
             .and_then(|value| crate::ooxml::format::normalize_color(&value))
             .map(|hex| format!("#{hex}"));
     }
     if let Some(pos) = find_tag(bg, "<a:schemeClr") {
-        return attr_value(&bg[pos..], "val").and_then(|name| theme.resolve(&name));
+        let tag = &bg[pos..];
+        let tag = tag.find('>').map_or(tag, |end| &tag[..=end]);
+        return attr_value(tag, "val").and_then(|name| theme.resolve(&name));
     }
     None
 }
@@ -450,25 +461,52 @@ fn graphic_frame_bounds(block: &str) -> Frame {
         return frame;
     };
     let xfrm = &block[start..];
+    if let Some(open_end) = xfrm.find('>') {
+        if let Some(rot) = attr_value(&xfrm[..=open_end], "rot")
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite())
+        {
+            frame.rotation = rot / 60_000.0;
+        }
+    }
     if let Some(off_start) = find_tag(xfrm, "<a:off") {
         let off = &xfrm[off_start..];
-        if let Some(value) = attr_value(off, "x").and_then(|value| value.trim().parse::<f64>().ok()) {
-            frame.x = value / EMU_PER_PX;
+        let off = off.find('>').map_or(off, |end| &off[..=end]);
+        if let Some(value) = attr_value(off, "x") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.x = px;
+            }
         }
-        if let Some(value) = attr_value(off, "y").and_then(|value| value.trim().parse::<f64>().ok()) {
-            frame.y = value / EMU_PER_PX;
+        if let Some(value) = attr_value(off, "y") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.y = px;
+            }
         }
     }
     if let Some(ext_start) = find_tag(xfrm, "<a:ext") {
         let ext = &xfrm[ext_start..];
-        if let Some(value) = attr_value(ext, "cx").and_then(|value| value.trim().parse::<f64>().ok()) {
-            frame.width = (value / EMU_PER_PX).max(0.5);
+        let ext = ext.find('>').map_or(ext, |end| &ext[..=end]);
+        if let Some(value) = attr_value(ext, "cx") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.width = px.max(0.5);
+            }
         }
-        if let Some(value) = attr_value(ext, "cy").and_then(|value| value.trim().parse::<f64>().ok()) {
-            frame.height = (value / EMU_PER_PX).max(0.5);
+        if let Some(value) = attr_value(ext, "cy") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.height = px.max(0.5);
+            }
         }
     }
     frame
+}
+
+fn parse_emu_px(value: &str) -> Option<f64> {
+    value
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .map(|value| value / EMU_PER_PX)
 }
 
 fn find_tag(xml: &str, tag: &str) -> Option<usize> {
@@ -476,7 +514,10 @@ fn find_tag(xml: &str, tag: &str) -> Option<usize> {
     while let Some(offset) = xml[cursor..].find(tag) {
         let start = cursor + offset;
         let next = xml[start + tag.len()..].chars().next();
-        if matches!(next, Some(' ') | Some('>') | Some('/') | Some('=') | None) {
+        if matches!(
+            next,
+            Some(' ') | Some('\t') | Some('\n') | Some('\r') | Some('>') | Some('/') | Some('=') | None
+        ) {
             return Some(start);
         }
         cursor = start + tag.len();
@@ -539,11 +580,13 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
             let Some(end) = rest.find('>') else {
                 break;
             };
-            if let Some(width) = attr_value(&rest[..=end], "w")
+            let tag = &rest[..=end];
+            let width = attr_value(tag, "w")
                 .and_then(|value| value.trim().parse::<f64>().ok())
-            {
-                col_widths.push(width / EMU_PER_PX);
-            }
+                .filter(|value| value.is_finite() && *value > 0.0)
+                .map(|value| value / EMU_PER_PX);
+            // A column without a readable width still occupies its grid slot.
+            col_widths.push(width.unwrap_or(0.0));
             offset = start + end + 1;
             if offset >= grid.len() {
                 break;
@@ -554,11 +597,10 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
     let mut row_heights = Vec::new();
     for row in block_ranges(block, "<a:tr", "</a:tr>") {
         let open_end = row.find('>').unwrap_or(0);
-        if let Some(height) = attr_value(&row[..=open_end], "h")
+        let height = attr_value(&row[..=open_end], "h")
             .and_then(|value| value.trim().parse::<f64>().ok())
-        {
-            row_heights.push(height / EMU_PER_PX);
-        }
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .map(|value| value / EMU_PER_PX);
         let mut cells = Vec::new();
         for cell in block_ranges(row, "<a:tc", "</a:tc>") {
             let cell_open_end = cell.find('>').unwrap_or(0);
@@ -580,6 +622,8 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
             });
         }
         if !cells.is_empty() {
+            // Keep the height positional with the row that was actually kept.
+            row_heights.push(height.unwrap_or(0.0));
             rows.push(cells);
         }
     }
@@ -592,6 +636,24 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
         .max()
         .unwrap_or(0)
         .max(col_widths.len());
+    let row_count = rows.len();
+    // Clamp spans to the parsed grid so a hostile span cannot paint past it.
+    for (row_index, row) in rows.iter_mut().enumerate() {
+        for (col_index, cell) in row.iter_mut().enumerate() {
+            if cell.colspan > 1 {
+                let clamped = cell
+                    .colspan
+                    .min(cols.saturating_sub(col_index).max(1));
+                cell.colspan = if clamped > 1 { clamped } else { 0 };
+            }
+            if cell.rowspan > 1 {
+                let clamped = cell
+                    .rowspan
+                    .min(row_count.saturating_sub(row_index).max(1));
+                cell.rowspan = if clamped > 1 { clamped } else { 0 };
+            }
+        }
+    }
     Some(SlideElement {
         id: uuid::Uuid::new_v4().to_string(),
         element_type: "table".to_string(),
@@ -599,7 +661,7 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
         y: frame.y,
         width: frame.width,
         height: frame.height,
-        rotation: 0.0,
+        rotation: frame.rotation,
         content: ElementContent {
             table_data: Some(crate::types::TableData {
                 rows: rows.len(),
@@ -617,7 +679,45 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
     })
 }
 
+fn find_tag_attr(xml: &str, tag: &str, attr: &str) -> Option<String> {
+    let start = find_tag(xml, tag)?;
+    let rest = &xml[start..];
+    let open_end = rest.find('>')?;
+    attr_value(&rest[..=open_end], attr)
+}
+
 fn cached_values(fragment: &str) -> Vec<String> {
+    let mut points: Vec<(usize, usize, String)> = Vec::new();
+    let mut cursor = 0;
+    let mut ordinal = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(fragment, cursor, "<c:pt") {
+        let Some(open_end) = fragment[start..].find('>') else {
+            break;
+        };
+        let tag_end = start + open_end;
+        let open_tag = &fragment[start..=tag_end];
+        if open_tag.trim_end().ends_with("/>") {
+            cursor = tag_end + 1;
+            continue;
+        }
+        let body_start = tag_end + 1;
+        let Some(close) = fragment[body_start..].find("</c:pt>") else {
+            break;
+        };
+        let body_end = body_start + close;
+        if let Some(value) = first_v_text(&fragment[body_start..body_end]) {
+            let index = attr_value(open_tag, "idx")
+                .and_then(|value| value.trim().parse::<usize>().ok())
+                .unwrap_or(ordinal);
+            points.push((index, ordinal, value.trim().to_string()));
+            ordinal = ordinal.saturating_add(1);
+        }
+        cursor = body_end + "</c:pt>".len();
+    }
+    if !points.is_empty() {
+        points.sort_by_key(|(index, ordinal, _)| (*index, *ordinal));
+        return points.into_iter().map(|(_, _, value)| value).collect();
+    }
     let mut values = Vec::new();
     let mut cursor = 0;
     while let Some(start) = crate::ooxml::scan::find_open(fragment, cursor, "<c:v") {
@@ -629,7 +729,11 @@ fn cached_values(fragment: &str) -> Vec<String> {
             break;
         };
         let end = body_start + close;
-        values.push(crate::ooxml::scan::unescape_xml(&fragment[body_start..end]));
+        values.push(
+            crate::ooxml::scan::unescape_xml(&fragment[body_start..end])
+                .trim()
+                .to_string(),
+        );
         cursor = end + "</c:v>".len();
     }
     values
@@ -640,15 +744,98 @@ fn first_v_text(fragment: &str) -> Option<String> {
     let open_end = fragment[start..].find('>')?;
     let body_start = start + open_end + 1;
     let close = fragment[body_start..].find("</c:v>")?;
-    Some(crate::ooxml::scan::unescape_xml(
-        &fragment[body_start..body_start + close],
-    ))
+    Some(
+        crate::ooxml::scan::unescape_xml(&fragment[body_start..body_start + close])
+            .trim()
+            .to_string(),
+    )
+}
+
+fn category_labels(fragment: &str) -> Vec<String> {
+    let Some(start) = find_tag(fragment, "<c:cat") else {
+        return Vec::new();
+    };
+    let cat = &fragment[start..];
+    let end = cat.find("</c:cat>").unwrap_or(cat.len());
+    cached_values(&cat[..end])
+}
+
+fn default_chart_labels(count: usize) -> Vec<String> {
+    (0..count)
+        .map(|index| {
+            if index < 26 {
+                char::from(b'A'.saturating_add(index as u8)).to_string()
+            } else {
+                (index + 1).to_string()
+            }
+        })
+        .collect()
+}
+
+fn chart_title(chart_xml: &str) -> String {
+    let scope_end = find_tag(chart_xml, "<c:plotArea").unwrap_or(chart_xml.len());
+    let scope = &chart_xml[..scope_end];
+    let Some(start) = find_tag(scope, "<c:title") else {
+        return String::new();
+    };
+    let rest = &scope[start..];
+    let Some(open_end) = rest.find('>') else {
+        return String::new();
+    };
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return String::new();
+    }
+    let body = &rest[open_end + 1..];
+    let Some(end) = body.find("</c:title>") else {
+        return String::new();
+    };
+    let fragment = &body[..end];
+    let rich = drawing_paragraphs(fragment).join(" ");
+    if !rich.trim().is_empty() {
+        return rich.trim().to_string();
+    }
+    cached_values(fragment)
+        .into_iter()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn color_open_attr<'a>(xml: &'a str, start: usize) -> &'a str {
+    let tag = &xml[start..];
+    tag.find('>').map_or(tag, |end| &tag[..=end])
+}
+
+fn chart_series_color(series: &str, theme: &ThemeColors) -> String {
+    let scope = find_tag(series, "<c:spPr")
+        .map(|start| {
+            let rest = &series[start..];
+            let end = rest.find("</c:spPr>").unwrap_or(rest.len());
+            &rest[..end]
+        })
+        .unwrap_or(series);
+    fragment_color(scope, theme).unwrap_or_else(|| crate::identity::DEFAULT_ACCENT.to_string())
+}
+
+fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {
+    if let Some(start) = find_tag(fragment, "<a:srgbClr") {
+        attr_value(color_open_attr(fragment, start), "val")
+            .and_then(|value| crate::ooxml::format::normalize_color(&value))
+            .map(|hex| format!("#{hex}"))
+    } else if let Some(start) = find_tag(fragment, "<a:schemeClr") {
+        attr_value(color_open_attr(fragment, start), "val")
+            .and_then(|name| theme.resolve(&name))
+    } else {
+        None
+    }
 }
 
 fn parse_chart_element(
     block: &str,
     rels: &HashMap<String, String>,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
+    theme: &ThemeColors,
 ) -> Option<SlideElement> {
     let chart_start = find_tag(block, "<c:chart")?;
     let rest = &block[chart_start..];
@@ -664,21 +851,20 @@ fn parse_chart_element(
     let frame = graphic_frame_bounds(block);
     let chart_type = if chart_xml.contains("<c:doughnutChart") {
         "doughnut"
-    } else if chart_xml.contains("<c:pieChart") {
+    } else if chart_xml.contains("<c:pieChart") || chart_xml.contains("<c:pie3DChart") {
         "pie"
     } else if chart_xml.contains("<c:lineChart") || chart_xml.contains("<c:line3DChart") {
         "line"
     } else if chart_xml.contains("<c:areaChart") || chart_xml.contains("<c:area3DChart") {
         "area"
+    } else if find_tag_attr(&chart_xml, "<c:barDir", "val")
+        .is_some_and(|value| value.trim() == "bar")
+    {
+        "horizontal"
     } else {
         "bar"
     };
     let mut labels = Vec::new();
-    if let Some(start) = find_tag(&chart_xml, "<c:cat") {
-        let cat = &chart_xml[start..];
-        let end = cat.find("</c:cat>").unwrap_or(cat.len());
-        labels = cached_values(&cat[..end]);
-    }
     let mut datasets = Vec::new();
     for series in block_ranges(&chart_xml, "<c:ser", "</c:ser>") {
         let label = find_tag(series, "<c:tx")
@@ -702,20 +888,15 @@ fn parse_chart_element(
         let data: Vec<f64> = cached_values(values_fragment)
             .into_iter()
             .filter_map(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite())
             .collect();
         if data.is_empty() {
             continue;
         }
         if labels.is_empty() {
-            labels = (1..=data.len()).map(|index| (index + 64).to_string()).collect();
+            labels = category_labels(series);
         }
-        let color = crate::ooxml::format::normalize_color(
-            &find_tag(series, "<a:srgbClr")
-                .and_then(|start| attr_value(&series[start..], "val"))
-                .unwrap_or_default(),
-        )
-        .map(|hex| format!("#{hex}"))
-        .unwrap_or_else(|| crate::identity::DEFAULT_ACCENT.to_string());
+        let color = chart_series_color(series, theme);
         datasets.push(crate::types::ChartDataset {
             label,
             data,
@@ -725,13 +906,10 @@ fn parse_chart_element(
     if datasets.is_empty() {
         return parse_unsupported_graphic(block);
     }
-    let title = find_tag(&chart_xml, "<c:title")
-        .map(|start| {
-            let title = &chart_xml[start..];
-            let end = title.find("</c:title").unwrap_or(title.len());
-            drawing_paragraphs(&title[..end]).join(" ")
-        })
-        .unwrap_or_default();
+    if labels.is_empty() {
+        labels = default_chart_labels(datasets[0].data.len());
+    }
+    let title = chart_title(&chart_xml);
     Some(SlideElement {
         id: uuid::Uuid::new_v4().to_string(),
         element_type: "chart".to_string(),
@@ -739,7 +917,7 @@ fn parse_chart_element(
         y: frame.y,
         width: frame.width,
         height: frame.height,
-        rotation: 0.0,
+        rotation: frame.rotation,
         content: ElementContent {
             text: if title.is_empty() { None } else { Some(title) },
             chart_data: Some(crate::types::ChartData {
@@ -765,7 +943,11 @@ fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
     let frame = graphic_frame_bounds(block);
     let label = if block.contains("<dgm:") || block.contains("diagram") {
         "SmartArt diagram (preserved, read-only)"
-    } else if block.contains("oleObj") || block.contains("ole") {
+    } else if block.contains("oleObj")
+        || block.contains("oleObject")
+        || block.contains("/ole")
+        || block.contains(":ole")
+    {
         "Embedded object (preserved, read-only)"
     } else {
         "Unsupported object (preserved, read-only)"
@@ -777,7 +959,7 @@ fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
         y: frame.y,
         width: frame.width,
         height: frame.height,
-        rotation: 0.0,
+        rotation: frame.rotation,
         content: ElementContent {
             text: Some(label.to_string()),
             ..Default::default()
@@ -795,31 +977,59 @@ fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
     })
 }
 
+/// The `<p:spPr>` body, so a shape outline is never read from a text run's
+/// outline or from a following sibling element.
+fn shape_properties_body(xml: &str) -> Option<&str> {
+    let start = find_tag(xml, "<p:spPr")?;
+    let rest = &xml[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</p:spPr>")?;
+    Some(&body[..end])
+}
+
 /// Authored outline (`a:ln`) colour and width in editor pixels (#4189).
 fn shape_stroke(xml: &str, theme: &ThemeColors) -> Option<(String, f64)> {
-    let start = find_tag(xml, "<a:ln")?;
+    if let Some(properties) = shape_properties_body(xml) {
+        if let Some(start) = find_tag(properties, "<a:ln") {
+            let rest = &properties[start..];
+            let open_end = rest.find('>')?;
+            let open_tag = &rest[..=open_end];
+            if open_tag.trim_end().ends_with("/>") {
+                return None;
+            }
+            let width = attr_value(open_tag, "w")
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+                .map(|emu| (emu / EMU_PER_PX).clamp(0.25, 1000.0))
+                .unwrap_or(1.0);
+            let body_rest = &rest[open_end + 1..];
+            let body_end = body_rest.find("</a:ln>").unwrap_or(body_rest.len());
+            let body = &body_rest[..body_end];
+            if find_tag(body, "<a:noFill").is_some() {
+                return None;
+            }
+            return fragment_color(body, theme).map(|color| (color, width));
+        }
+    }
+    // A shape without an explicit `a:ln` can still take its outline from the
+    // theme line reference PowerPoint writes under `p:style`.
+    let start = find_tag(xml, "<a:lnRef")?;
     let rest = &xml[start..];
     let open_end = rest.find('>')?;
     let open_tag = &rest[..=open_end];
-    let width = attr_value(open_tag, "w")
-        .and_then(|value| value.trim().parse::<f64>().ok())
-        .map(|emu| (emu / EMU_PER_PX).max(0.25))
-        .unwrap_or(1.0);
-    let body_end = rest.find("</a:ln>").unwrap_or(rest.len());
-    let body = &rest[..body_end];
-    if body.contains("<a:noFill") {
+    let index = attr_value(open_tag, "idx")
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(1);
+    if index == 0 || open_tag.trim_end().ends_with("/>") {
         return None;
     }
-    let color = if let Some(pos) = find_tag(body, "<a:srgbClr") {
-        attr_value(&body[pos..], "val")
-            .and_then(|value| crate::ooxml::format::normalize_color(&value))
-            .map(|hex| format!("#{hex}"))
-    } else if let Some(pos) = find_tag(body, "<a:schemeClr") {
-        attr_value(&body[pos..], "val").and_then(|name| theme.resolve(&name))
-    } else {
-        None
-    }?;
-    Some((color, width))
+    let body_rest = &rest[open_end + 1..];
+    let body_end = body_rest.find("</a:lnRef>").unwrap_or(body_rest.len());
+    fragment_color(&body_rest[..body_end], theme).map(|color| (color, 1.0))
 }
 
 /// The formatting the source shape already carries, so an untouched deck hands

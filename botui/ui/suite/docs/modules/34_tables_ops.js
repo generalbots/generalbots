@@ -32,9 +32,13 @@
     var sectionIdx = model.rowSectionIdx[sourceRow] || 0;
     var occ = NS.layout(model);
     if (at < model.rows) {
+      var spanned = [];
       for (var c = 0; c < model.cols; c++) {
         var entry = occ[at] && occ[at][c];
-        if (entry && entry.originRow < at) entry.ref.rowSpan += 1;
+        if (entry && entry.originRow < at && spanned.indexOf(entry.ref) < 0) {
+          spanned.push(entry.ref);
+          entry.ref.rowSpan += 1;
+        }
       }
     }
     model.placements.forEach(function (p) { if (p.row >= at) p.row += 1; });
@@ -57,11 +61,12 @@
     var model = rowMeta(cur.model);
     if (model.rows <= 1) { say("docs-tables-cannot-delete", "A table must keep at least one row"); return false; }
     var at = cur.row;
-    var occ = NS.layout(model);
+    var occ = NS.layout(model), touched = [];
     var remove = [];
     for (var c = 0; c < model.cols; c++) {
       var entry = occ[at] && occ[at][c];
-      if (!entry) continue;
+      if (!entry || touched.indexOf(entry.ref) >= 0) continue;
+      touched.push(entry.ref);
       if (entry.originRow < at) {
         entry.ref.rowSpan = Math.max(1, entry.ref.rowSpan - 1);
       } else if (entry.originRow === at) {
@@ -87,10 +92,13 @@
     var at = where === "right" ? cur.col + 1 : cur.col;
     if (at < 0) at = 0;
     if (at > model.cols) at = model.cols;
-    var occ = NS.layout(model);
+    var occ = NS.layout(model), spanned = [];
     for (var r = 0; r < model.rows; r++) {
       var entry = occ[r] && occ[r][at];
-      if (entry && entry.originCol < at) entry.ref.colSpan += 1;
+      if (entry && entry.originCol < at && spanned.indexOf(entry.ref) < 0) {
+        spanned.push(entry.ref);
+        entry.ref.colSpan += 1;
+      }
     }
     model.placements.forEach(function (p) { if (p.col >= at) p.col += 1; });
     model.cols += 1;
@@ -110,11 +118,12 @@
     var model = rowMeta(cur.model);
     if (model.cols <= 1) { say("docs-tables-cannot-delete-col", "A table must keep at least one column"); return false; }
     var at = cur.col;
-    var occ = NS.layout(model);
+    var occ = NS.layout(model), touched = [];
     var remove = [];
     for (var r = 0; r < model.rows; r++) {
       var entry = occ[r] && occ[r][at];
-      if (!entry) continue;
+      if (!entry || touched.indexOf(entry.ref) >= 0) continue;
+      touched.push(entry.ref);
       if (entry.originCol < at) {
         entry.ref.colSpan = Math.max(1, entry.ref.colSpan - 1);
       } else if (entry.originCol === at) {
@@ -156,7 +165,9 @@
       maxC = Math.max(maxC, p.col + p.ref.colSpan - 1);
     });
     var trapped = model.placements.some(function (p) {
-      return refs.indexOf(p.ref) < 0 && p.row >= minR && p.row <= maxR && p.col >= minC && p.col <= maxC;
+      if (refs.indexOf(p.ref) >= 0) return false;
+      return p.row <= maxR && p.row + p.ref.rowSpan - 1 >= minR &&
+        p.col <= maxC && p.col + p.ref.colSpan - 1 >= minC;
     });
     if (trapped) { say("docs-tables-no-merge", "Select at least two cells to merge"); return false; }
     var ordered = model.placements.filter(function (p) { return refs.indexOf(p.ref) >= 0; })
@@ -187,6 +198,7 @@
     var indexes = NS.selectedCells(cur.table).map(function (cell) {
       return NS.ownCells(cur.table).indexOf(cell);
     });
+    if (indexes.indexOf(cur.ref._idx) < 0) indexes.push(cur.ref._idx);
     var didSplit = false;
     model.placements.slice().forEach(function (p) {
       if (indexes.indexOf(p.ref._idx) < 0) return;
@@ -194,6 +206,7 @@
       if (rs === 1 && cs === 1) return;
       p.ref.rowSpan = 1;
       p.ref.colSpan = 1;
+      if (p.ref.tag === "th") p.ref.scope = p.ref.sectionTag === "thead" ? "col" : "";
       for (var dr = 0; dr < rs; dr++) {
         for (var dc = 0; dc < cs; dc++) {
           if (dr === 0 && dc === 0) continue;
@@ -229,23 +242,26 @@
     if (!model.rows) return false;
     if (model.rowSections[0] === "thead") {
       var oldIdx = model.rowSectionIdx[0] || 0;
-      var oldRows = model.rowSectionIdx.filter(function (idx) { return idx === oldIdx; }).length;
+      var headerRows = [];
+      for (var hr = 0; hr < model.rows; hr++) {
+        if ((model.rowSectionIdx[hr] || 0) === oldIdx) headerRows.push(hr);
+      }
       var targetIdx = sectionIndexOf(model, "tbody");
       if (targetIdx < 0) {
-        targetIdx = model.sections.length;
-        model.sections.push({ tag: "tbody", el: null, attrs: [] });
-      }
-      model.rowSections[0] = "tbody";
-      model.rowSectionIdx[0] = targetIdx;
-      setHeaderCells(model, 0, "td", "tbody", function () { return ""; });
-      if (oldRows <= 1) {
+        targetIdx = oldIdx;
+        model.sections.splice(oldIdx, 1, { tag: "tbody", el: null, attrs: [] });
+      } else {
         model.sections.splice(oldIdx, 1);
         if (targetIdx > oldIdx) targetIdx -= 1;
         model.rowSectionIdx = model.rowSectionIdx.map(function (idx) {
           return idx > oldIdx ? idx - 1 : idx;
         });
-        model.rowSectionIdx[0] = targetIdx;
       }
+      headerRows.forEach(function (row) {
+        model.rowSections[row] = "tbody";
+        model.rowSectionIdx[row] = targetIdx;
+        setHeaderCells(model, row, "td", "tbody", function () { return ""; });
+      });
       commit(model, { row: 0, col: cur.col });
       say("docs-tables-header-cleared", "Header row removed");
       return true;

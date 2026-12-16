@@ -329,3 +329,93 @@ fn unassigned_column_axis_does_not_create_a_blank_member() {
     assert!(pivot.col_axis);
     assert_eq!(pivot.col_keys, vec![String::new()]);
 }
+
+#[test]
+fn aggregation_tokens_normalize_aliases_and_whitespace() {
+    assert_eq!(Aggregation::parse(" sum ").map(Aggregation::token), Some("SUM"));
+    assert_eq!(Aggregation::parse("count").map(Aggregation::token), Some("COUNT"));
+    assert_eq!(
+        Aggregation::parse(" count numbers ").map(Aggregation::token),
+        Some("COUNT_NUMBERS")
+    );
+    assert_eq!(
+        Aggregation::parse("COUNTNUMS").map(Aggregation::token),
+        Some("COUNT_NUMBERS")
+    );
+    assert_eq!(
+        Aggregation::parse("count_numbers").map(Aggregation::token),
+        Some("COUNT_NUMBERS")
+    );
+    assert_eq!(Aggregation::parse("mean").map(Aggregation::token), Some("AVG"));
+    assert_eq!(Aggregation::parse("AVERAGE").map(Aggregation::token), Some("AVG"));
+    assert_eq!(Aggregation::parse("min").map(Aggregation::token), Some("MIN"));
+    assert_eq!(Aggregation::parse("max").map(Aggregation::token), Some("MAX"));
+}
+
+#[test]
+fn count_ignores_non_finite_numbers_and_blank_text() {
+    let mut aggregator = PivotAggregator::new(1);
+    aggregator.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::number(f64::NAN)],
+    );
+    aggregator.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::number(f64::INFINITY)],
+    );
+    aggregator.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::empty()],
+    );
+    aggregator.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::number(0.0)],
+    );
+    aggregator.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::text()],
+    );
+    let count = aggregator.clone().finish(&[Aggregation::Count]);
+    assert_eq!(cell(&count, "East", ""), Some(2.0));
+    assert_eq!(row_total(&count, "East"), Some(2.0));
+    assert_eq!(count.grand_totals, vec![Some(2.0)]);
+
+    let numbers = aggregator.finish(&[Aggregation::CountNumbers]);
+    assert_eq!(cell(&numbers, "East", ""), Some(1.0));
+    assert_eq!(numbers.grand_totals, vec![Some(1.0)]);
+}
+
+#[test]
+fn unassigned_axes_do_not_emit_phantom_totals() {
+    let mut col_only = PivotAggregator::new(1);
+    col_only.observe(
+        None,
+        Some("East".to_string()),
+        &[ObservedValue::number(10.0)],
+    );
+    let pivot = col_only.finish(&[Aggregation::Sum]);
+    assert!(!pivot.row_axis);
+    assert!(pivot.col_axis);
+    assert!(pivot.row_keys.is_empty());
+    assert_eq!(pivot.col_keys, vec!["East".to_string()]);
+    assert!(pivot.row_totals.is_empty());
+    assert_eq!(col_total(&pivot, "East"), Some(10.0));
+    assert_eq!(cell(&pivot, "", "East"), Some(10.0));
+
+    let mut row_only = PivotAggregator::new(1);
+    row_only.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::number(10.0)],
+    );
+    let pivot = row_only.finish(&[Aggregation::Sum]);
+    assert!(pivot.row_axis);
+    assert!(!pivot.col_axis);
+    assert_eq!(row_total(&pivot, "East"), Some(10.0));
+    assert!(pivot.col_totals.is_empty());
+}

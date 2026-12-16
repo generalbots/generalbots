@@ -1,4 +1,5 @@
 "use strict";
+/* Advanced charting overlays are local-only: no XLSX chart-part round trip. */
 
 (function () {
   const S = window.SheetChartingSvg;
@@ -228,16 +229,14 @@
     if (busy) return;
     const body = gridBody();
     if (!body) return;
+    if (!window.SheetChartsRender || typeof window.SheetChartsRender.renderChart !== "function") return;
     busy = true;
     try {
-      body.querySelectorAll("[data-ss-charting]").forEach(function (el) { el.remove(); });
+      body.querySelectorAll(".ss-chart-float").forEach(function (el) { el.remove(); });
       const stored = storedCharts();
-      const coreLayers = Array.from(body.querySelectorAll(".ss-chart-float:not([data-ss-charting])"));
-      for (let i = stored.length - 1; i >= 0; i--) {
-        if (isAdvanced(stored[i].chart_type) && coreLayers[i]) coreLayers[i].remove();
-      }
       stored.forEach(function (chart, index) {
         if (isAdvanced(chart.chart_type)) makeLayer(chart, false, "stored-" + index);
+        else window.SheetChartsRender.renderChart(chart);
       });
       localCharts().forEach(function (chart) { makeLayer(chart, true, "local-" + chart.id); });
     } finally {

@@ -148,9 +148,10 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
         });
     let page_w = page.width;
     let page_h = page.height;
-    let bg = current_slide
-        .and_then(|slide| slide.background.color.clone())
-        .unwrap_or_else(|| pres.theme.colors.background.clone());
+    let bg_source = current_slide
+        .and_then(|slide| slide.background.color.as_deref())
+        .unwrap_or(pres.theme.colors.background.as_str());
+    let bg = css_color(Some(bg_source), &pres.theme.colors.background);
     let bg_css = current_slide
         .map(|slide| slide_background_css(slide, &pres.theme.colors.background))
         .unwrap_or_else(|| css_color(Some(&bg), &pres.theme.colors.background));
@@ -209,10 +210,12 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         .unwrap_or("");
     let idx = payload.get("index").and_then(|v| v.as_u64()).unwrap_or(0);
     let slide_html = slide.as_ref().map_or_else(String::new, render_slide);
-    let bg = slide
-        .as_ref()
-        .and_then(|s| s.background.color.clone())
-        .unwrap_or_else(|| "#0f172a".to_string());
+    let bg = css_color(
+        slide
+            .as_ref()
+            .and_then(|s| s.background.color.as_deref()),
+        "#0f172a",
+    );
     let bg_css = slide
         .as_ref()
         .map(|s| slide_background_css(s, "#0f172a"))
@@ -244,23 +247,51 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
 }
 
 /// Renders a table element with escaped cell text and a header row.
+///
+/// A merged cell is stored once with its `colspan`/`rowspan`; the grid slots
+/// it occupies still exist in `TableData` as continuation cells. Skip those
+/// covered slots so the HTML grid does not grow an extra column per merge.
 fn render_table_html(data: &crate::types::TableData) -> String {
     let mut html = String::from(
         r#"<table style="border-collapse:collapse;width:100%;height:100%;font-size:12px;color:#0f172a;background:#fff;">"#,
     );
+    let row_count = data.cells.len();
+    let max_cols = data
+        .cols
+        .max(data.cells.iter().map(Vec::len).max().unwrap_or(0));
+    let mut covered = vec![vec![false; max_cols]; row_count];
     for (row_index, row) in data.cells.iter().enumerate() {
         html.push_str("<tr>");
-        for cell in row {
+        for (col_index, cell) in row.iter().enumerate() {
+            if col_index >= max_cols {
+                break;
+            }
+            if covered[row_index][col_index] {
+                continue;
+            }
+            let colspan = cell
+                .colspan
+                .max(1)
+                .min(max_cols.saturating_sub(col_index).max(1));
+            let rowspan = cell
+                .rowspan
+                .max(1)
+                .min(row_count.saturating_sub(row_index).max(1));
+            for covered_row in covered.iter_mut().skip(row_index).take(rowspan) {
+                for slot in covered_row.iter_mut().skip(col_index).take(colspan) {
+                    *slot = true;
+                }
+            }
             let tag = if row_index == 0 { "th" } else { "td" };
             let span = format!(
                 "{}{}",
-                if cell.colspan > 1 {
-                    format!(" colspan=\"{}\"", cell.colspan)
+                if colspan > 1 {
+                    format!(" colspan=\"{}\"", colspan)
                 } else {
                     String::new()
                 },
-                if cell.rowspan > 1 {
-                    format!(" rowspan=\"{}\"", cell.rowspan)
+                if rowspan > 1 {
+                    format!(" rowspan=\"{}\"", rowspan)
                 } else {
                     String::new()
                 }
@@ -285,33 +316,52 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
         html_escape(title)
     );
     let dataset = data.datasets.first();
-    let values = dataset.map(|item| item.data.as_slice()).unwrap_or(&[]);
-    let color = dataset.map(|item| item.color.as_str()).unwrap_or("#3b82f6");
+    let values: Vec<f64> = dataset
+        .map(|item| {
+            item.data
+                .iter()
+                .map(|value| if value.is_finite() { *value } else { 0.0 })
+                .collect()
+        })
+        .unwrap_or_default();
+    let color = css_color(dataset.map(|item| item.color.as_str()), "#3b82f6");
     let palette = [
         "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4",
     ];
     match data.chart_type.as_str() {
         "pie" | "doughnut" => {
-            let total: f64 = values.iter().sum();
+            let total: f64 = values
+                .iter()
+                .copied()
+                .filter(|value| *value > 0.0)
+                .sum();
             let mut stops = String::new();
-            let mut cursor = 0.0_f64;
-            for (index, value) in values.iter().enumerate() {
-                let share = if total > 0.0 {
-                    value / total * 100.0
-                } else {
-                    0.0
-                };
-                let next = (cursor + share).min(100.0);
-                stops.push_str(&format!(
-                    "{color} {cursor:.2}% {next:.2}%,",
-                    color = palette[index % palette.len()],
-                    cursor = cursor,
-                    next = next
-                ));
-                cursor = next;
+            if total > 0.0 {
+                let mut cursor = 0.0_f64;
+                for (index, value) in values.iter().enumerate() {
+                    let share = if *value > 0.0 {
+                        *value / total * 100.0
+                    } else {
+                        0.0
+                    };
+                    if share <= 0.0 {
+                        continue;
+                    }
+                    let next = (cursor + share).min(100.0);
+                    stops.push_str(&format!(
+                        "{} {:.2}% {:.2}%,",
+                        palette[index % palette.len()],
+                        cursor,
+                        next
+                    ));
+                    cursor = next;
+                }
+                if stops.ends_with(',') {
+                    stops.pop();
+                }
             }
-            if stops.ends_with(',') {
-                stops.pop();
+            if stops.is_empty() {
+                stops = "#e2e8f0 0% 100%".to_string();
             }
             let hole = if data.chart_type == "doughnut" {
                 "radial-gradient(circle, #fff 0 45%, transparent 46%),"
@@ -338,11 +388,12 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         "line" | "area" => {
-            let max = values.iter().cloned().fold(0.0_f64, f64::max).max(1.0);
+            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
             let points: Vec<String> = values
                 .iter()
                 .enumerate()
                 .map(|(index, value)| {
+                    let value = *value;
                     let x = if values.len() > 1 {
                         index as f64 / (values.len() - 1) as f64 * 100.0
                     } else {
@@ -356,7 +407,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 format!(
                     r#"<polygon points="0,100 {points} 100,100" fill="{color}" fill-opacity="0.25"/>"#,
                     points = points.join(" "),
-                    color = html_escape(color)
+                    color = html_escape(&color)
                 )
             } else {
                 String::new()
@@ -365,7 +416,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{area}<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2"/></svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
                 area = area,
                 points = points.join(" "),
-                color = html_escape(color)
+                color = html_escape(&color)
             ));
             for label in &data.labels {
                 html.push_str(&format!("<span>{}</span>", html_escape(label)));
@@ -373,12 +424,18 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         _ => {
-            let max = values.iter().cloned().fold(0.0_f64, f64::max).max(1.0);
+            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
             html.push_str(
                 r#"<div style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;">"#,
             );
             for (index, value) in values.iter().enumerate() {
-                let height = ((value / max) * 100.0).clamp(2.0, 100.0);
+                let value = *value;
+                let height = if value > 0.0 {
+                    (value / max * 100.0).clamp(2.0, 100.0)
+                } else {
+                    0.0
+                };
+                let height = if height.is_finite() { height } else { 0.0 };
                 let label = data
                     .labels
                     .get(index)
@@ -386,7 +443,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 html.push_str(&format!(
                     r#"<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;"><div style="width:70%;height:{height:.0}%;background:{color};border-radius:2px 2px 0 0;"></div><span style="font-size:10px;color:#475569;">{label}</span></div>"#,
                     height = height,
-                    color = html_escape(color),
+                    color = html_escape(&color),
                     label = html_escape(&label)
                 ));
             }
@@ -396,6 +453,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
     html.push_str("</div>");
     html
 }
+
 /// Colour for the HTML boundary (#4187): the model stores OOXML hex without a
 /// leading `#`, while CSS requires one. Invalid values fall back to a legible
 /// colour for the current surface (#4198).
@@ -404,15 +462,35 @@ pub(crate) fn css_color(value: Option<&str>, fallback: &str) -> String {
     if raw.is_empty() {
         return fallback.to_string();
     }
-    if raw.starts_with('#') || raw.starts_with("rgb") || raw.starts_with("var(") {
-        return raw.to_string();
+    if raw.eq_ignore_ascii_case("transparent") {
+        return "transparent".to_string();
+    }
+    if raw.starts_with("var(") && raw.ends_with(')') {
+        let valid = raw.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '(' | ')' | '-' | '_' | ',' | ' ' | '#' | '.')
+        });
+        if valid {
+            return raw.to_string();
+        }
+        return fallback.to_string();
+    }
+    if (raw.starts_with("rgb(") || raw.starts_with("rgba(")) && raw.ends_with(')') {
+        let valid = raw.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '(' | ')' | ',' | '.' | '%' | ' ' | '/' | '+')
+        });
+        if valid {
+            return raw.to_string();
+        }
+        return fallback.to_string();
     }
     let hex = raw.trim_start_matches('#');
     if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
         return format!("#{}", hex.to_ascii_lowercase());
     }
     if hex.len() == 3 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        return format!("#{hex}");
+        return format!("#{}", hex.to_ascii_lowercase());
     }
     fallback.to_string()
 }
@@ -439,14 +517,20 @@ fn shape_css(e: &crate::types::SlideElement, fill: &str) -> String {
         }
     }
     if let Some(stroke) = e.style.stroke.as_deref() {
-        let width = e.style.stroke_width.unwrap_or(1.0);
-        css.push_str(&format!(
-            "border:{}px solid {};",
-            width,
-            html_escape(&css_color(Some(stroke), "transparent"))
-        ));
+        let width = e
+            .style
+            .stroke_width
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(1.0)
+            .min(1000.0);
+        let stroke_color = html_escape(&css_color(Some(stroke), "transparent"));
+        if shape_type == "line" {
+            css.push_str(&format!("border-top:{width}px solid {stroke_color};"));
+        } else {
+            css.push_str(&format!("border:{width}px solid {stroke_color};"));
+        }
     }
-    if let Some(opacity) = e.style.opacity {
+    if let Some(opacity) = e.style.opacity.filter(|value| value.is_finite()) {
         css.push_str(&format!("opacity:{};", opacity.clamp(0.0, 1.0)));
     }
     css
@@ -463,17 +547,27 @@ pub(crate) fn slide_background_css(slide: &Slide, fallback: &str) -> String {
                     .stops
                     .iter()
                     .map(|stop| {
+                        let position = if stop.position.is_finite() {
+                            stop.position
+                        } else {
+                            0.0
+                        };
                         format!(
                             "{} {:.1}%",
                             css_color(Some(&stop.color), fallback),
-                            (stop.position * 100.0).clamp(0.0, 100.0)
+                            (position * 100.0).clamp(0.0, 100.0)
                         )
                     })
                     .collect();
                 if !stops.is_empty() {
+                    let angle = if gradient.angle.is_finite() {
+                        gradient.angle
+                    } else {
+                        180.0
+                    };
                     return format!(
                         "linear-gradient({}deg, {})",
-                        gradient.angle,
+                        angle,
                         stops.join(", ")
                     );
                 }
@@ -487,9 +581,15 @@ pub(crate) fn slide_background_css(slide: &Slide, fallback: &str) -> String {
                     Some("stretch") => "100% 100%",
                     _ => "cover",
                 };
+                let url = url
+                    .trim()
+                    .replace('\\', "%5C")
+                    .replace('"', "%22")
+                    .replace('\n', "")
+                    .replace('\r', "");
                 return format!(
                     "url(\"{}\") center / {} no-repeat, {}",
-                    url.replace('"', "%22"),
+                    url,
                     fit,
                     css_color(bg.color.as_deref(), fallback)
                 );
@@ -510,7 +610,12 @@ pub(crate) fn render_slide_preview(slide: &Slide) -> String {
 }
 
 fn luminance_is_dark(color: &str) -> bool {
-    let hex = color.trim().trim_start_matches('#');
+    let raw = color.trim().trim_start_matches('#');
+    let hex = if raw.len() == 3 && raw.chars().all(|c| c.is_ascii_hexdigit()) {
+        raw.chars().flat_map(|c| [c, c]).collect::<String>()
+    } else {
+        raw.to_string()
+    };
     if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
         return false;
     }
@@ -529,7 +634,20 @@ fn luminance_is_dark(color: &str) -> bool {
 
 fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
     let mut html = String::new();
-    let fallback_ink = if luminance_is_dark(slide.background.color.as_deref().unwrap_or("#ffffff")) {
+    let background_sample = slide
+        .background
+        .color
+        .as_deref()
+        .or_else(|| {
+            slide
+                .background
+                .gradient
+                .as_ref()
+                .and_then(|gradient| gradient.stops.first())
+                .map(|stop| stop.color.as_str())
+        })
+        .unwrap_or("#ffffff");
+    let fallback_ink = if luminance_is_dark(background_sample) {
         "#f8fafc"
     } else {
         "#0f172a"
@@ -641,7 +759,11 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
         } else {
             "sl-element sl-preview-element"
         };
-        let inert = if interactive { "" } else { "pointer-events:none;" };
+        let inert = if interactive && !e.locked {
+            ""
+        } else {
+            "pointer-events:none;"
+        };
         let inert_attr = if interactive {
             ""
         } else {
@@ -668,6 +790,7 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
         } else {
             e.style
                 .opacity
+                .filter(|value| value.is_finite())
                 .map(|value| format!("opacity:{};", value.clamp(0.0, 1.0)))
                 .unwrap_or_default()
         };
