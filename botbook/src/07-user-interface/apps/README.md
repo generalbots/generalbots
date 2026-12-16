@@ -37,7 +37,7 @@ Three manifests must stay in sync: the window-manager registry
 targets under `botui/ui/suite/`. Run the checker before editing any of them:
 
 ```bash
-node scripts/check-app-manifest.mjs
+cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-manifest
 ```
 
 It fails on drift (unclassified registered apps, listed ids with no launcher

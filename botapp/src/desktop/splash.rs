@@ -256,10 +256,16 @@ pub fn raise(app: &tauri::AppHandle) {
     }
 }
 
-/// Fragment the suite stamps into its URL when boot is complete.
-const BOOT_READY_FRAGMENT: &str = "gb-boot-ready";
+/// Invisible title marker the suite appends to document.title when boot is
+/// complete (#4178). It must never be written to the URL, browser history or
+/// copied links; the main window removes it again after the splash closes.
+const BOOT_READY_MARKER: &str = "\u{200b}gb-boot-ready";
 const BOOT_WATCH_POLL: Duration = Duration::from_millis(400);
 const BOOT_WATCH_DEADLINE: Duration = Duration::from_millis(45_000);
+
+fn title_signals_boot_ready(title: &str) -> bool {
+    title.contains(BOOT_READY_MARKER)
+}
 
 fn push_version(splash: &WebviewWindow) {
     let version = env!("CARGO_PKG_VERSION");
@@ -298,11 +304,11 @@ fn push_progress(splash: &WebviewWindow, value: u8, text: &str) {
 ///
 /// The suite page is served from its own origin and every Tauri IPC permission
 /// is denied to it (the product ships with an empty capability set), so it
-/// cannot invoke a command. Instead the suite marks the end of boot by
-/// stamping the `gb-boot-ready` fragment into its URL (via
-/// `history.replaceState`), which `url()` reports on every engine. The
-/// deadline is the safety net for a broken boot: the splash must never trap
-/// the user in front of a dead window.
+/// cannot invoke a command. Instead the suite signals the end of boot with an
+/// invisible marker in `document.title` (see `tauri-api.js:signalBootReady`),
+/// which `title()` reports on every engine without changing the visible URL or
+/// history. The deadline is the safety net for a broken boot: the splash must
+/// never trap the user in front of a dead window.
 pub fn watch_boot_ready(app: &tauri::AppHandle) {
     let handle = app.clone();
     std::thread::spawn(move || {
@@ -313,9 +319,9 @@ pub fn watch_boot_ready(app: &tauri::AppHandle) {
                 return;
             };
             if let Some(main) = handle.get_webview_window("main") {
-                if let Ok(url) = main.url() {
-                    if url.as_str().contains(BOOT_READY_FRAGMENT) {
-                        info!("splash: boot-ready fragment seen; closing");
+                if let Ok(title) = main.title() {
+                    if title_signals_boot_ready(&title) {
+                        info!("splash: boot-ready title signal seen; closing");
                         push_progress_key(&splash, 100, "splash-ready");
                         std::thread::sleep(Duration::from_millis(120));
                         hide(&handle);
@@ -324,7 +330,7 @@ pub fn watch_boot_ready(app: &tauri::AppHandle) {
                 }
             }
             if Instant::now() >= deadline {
-                warn!("splash: boot-ready fragment never arrived; hiding the splash");
+                warn!("splash: boot-ready signal never arrived; hiding the splash");
                 push_progress_key(&splash, 100, "splash-opening-workspace");
                 std::thread::sleep(Duration::from_millis(120));
                 hide(&handle);
@@ -447,5 +453,14 @@ mod tests {
         } else {
             assert_eq!((SPLASH_WIDTH, SPLASH_HEIGHT), (420.0, 420.0));
         }
+    }
+
+    #[test]
+    fn boot_ready_is_a_title_marker_not_a_url_fragment() {
+        assert!(title_signals_boot_ready(
+            "General Bots\u{200b}gb-boot-ready"
+        ));
+        assert!(!title_signals_boot_ready("General Bots"));
+        assert!(!title_signals_boot_ready("http://localhost/suite/desktop.html#gb-boot-ready"));
     }
 }

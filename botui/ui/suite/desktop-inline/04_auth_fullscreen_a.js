@@ -327,10 +327,8 @@
                             retry();
                             return;
                         }
-                        if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
-                            try {
-                                window.history.replaceState(null, "", "#gb-boot-ready");
-                            } catch (hashError) {   }
+                        if (window.GBTAURI && typeof window.GBTAURI.signalBootReady === "function") {
+                            window.GBTAURI.signalBootReady();
                         }
                         if (typeof window.gbHideBootSplash === "function") {
                             window.gbHideBootSplash();

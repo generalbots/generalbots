@@ -358,6 +358,17 @@ const KEYS = ["project-more-actions", "project-mobile-actions", "project-action-
         "locale " + locale + " ships " + key));
 });
 
+/* ── 6. #4182: the details drawer is anchored at the bottom on desktop too ── */
+check(/\.project-app \.details-panel\s*\{[\s\S]*?bottom:\s*0/.test(mobileCss),
+    "task details drawer is anchored at the bottom at desktop widths");
+check(/\.project-app \.details-panel\s*\{[\s\S]*?left:\s*0/.test(mobileCss) &&
+    /\.project-app \.details-panel\s*\{[\s\S]*?right:\s*0/.test(mobileCss),
+    "bottom drawer spans the workspace width instead of covering the right side");
+check(/\.project-app \.details-panel\.collapsed\s*\{[\s\S]*?translateY\(110%\)/.test(mobileCss),
+    "collapsed desktop drawer slides off the bottom edge");
+check(/\.project-app \.project-details-backdrop\s*\{[\s\S]*?inset:\s*0/.test(mobileCss),
+    "desktop drawer keeps its backdrop for close-on-click");
+
 /* ── 5. the contract and the test runner know about #3749 ─────────────── */
 check(/mobile\.project\][\s\S]*?touch_alternative[^\n]*#3749/.test(smoke),
     "the mobile app contract names the #3749 touch alternatives");

@@ -152,7 +152,7 @@ jobs:
         # SECURITY.md; this step makes sure a *new* one cannot hide in the
         # informational SARIF upload. Update scripts/osv_allowlist.txt only
         # together with a written reachability argument in SECURITY.md.
-        run: python3 scripts/check_osv_allowlist.py --report /tmp/osv.json --allowlist scripts/osv_allowlist.txt
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-osv-allowlist -- --report /tmp/osv.json --allowlist scripts/osv_allowlist.txt
       - name: Scan npm lockfiles (SARIF)
         # #2742 — botui's two checked-in npm lockfiles were invisible to every
         # gate. Publish their findings to the Security tab; the blocking check
@@ -189,7 +189,7 @@ jobs:
         # reported from either lockfile is new and blocks CI until triaged in
         # scripts/osv_allowlist_npm.txt with a dated reachability argument.
         run: |
-          python3 scripts/check_osv_allowlist.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-osv-allowlist -- \
             --report /tmp/osv-npm.json \
             --allowlist scripts/osv_allowlist_npm.txt \
             --allow-empty
@@ -322,11 +322,11 @@ jobs:
           python3 scripts/check_pip_audit_coverage.py --self-test
           python3 scripts/check_pip_audit_coverage.py
       - name: Every `uses:` must be a commit SHA
-        run: python3 scripts/check_workflow_pinning.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-pinning
       - name: Security audits are not GitHub-only (#2744)
-        run: python3 scripts/check_security_workflow_host_neutral.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-workflow-host-neutral
       - name: Security/crypto dependencies are exactly pinned (#2672)
-        run: python3 scripts/check_security_dependency_pins.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-dependency-pins
       - name: Component checksums are pinned
         # #2001 — every downloadable runtime binary must carry a SHA-256 in
         # 3rdparty.toml, or be acknowledged with a reason in
@@ -342,13 +342,13 @@ jobs:
         # #2480 — the appliance image distributes third-party binaries, several
         # of them AGPL or BUSL. LICENSES-desktop.md must name every component in
         # 3rdparty.toml with its SPDX license, upstream source and shipped text.
-        run: python3 scripts/check_third_party_licenses.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-third-party-licenses
       - name: Every workflow download is verified
         # #2001 self-review — the two downloads this job's sibling steps rely
         # on used to be unverified (mdBook, relocatable CPython). Fail a step
         # that writes a downloaded file without a `sha256sum -c` against a
         # literal digest or the release's SHA256SUMS asset.
-        run: python3 scripts/check_workflow_downloads.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-downloads
       - name: Supply-chain audits are not skipped on non-GitHub CI (#2744)
         # Fails if an audit job is gated on github.server_url, if a SARIF upload
         # loses its GitHub-only guard, or if the Forgejo mirror drifts from the

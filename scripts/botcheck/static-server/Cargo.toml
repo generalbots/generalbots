@@ -1,0 +1,9 @@
+# Separate workspace so the Tauri hook works with an empty Cargo registry cache.
+[workspace]
+resolver = "2"
+
+[package]
+name = "dev-static-server"
+version = "0.1.0"
+edition = "2021"
+publish = false

@@ -127,7 +127,7 @@ Two differences on the browser-facing surfaces, both deliberate
 - The suite, cloud and login pages deliver CSP as
   `Content-Security-Policy-Report-Only`, because roughly a thousand inline
   `on*=` handlers still exist there (tracked by
-  `scripts/check_inline_handlers.py`). Enforcing `script-src 'self'` today
+  `check-suite-assets inline-handlers`). Enforcing `script-src 'self'` today
   would blank the app.
 - BotUI emits HSTS only when the request arrived over TLS (directly or via
   `X-Forwarded-Proto: https`), since it listens on plain HTTP behind a

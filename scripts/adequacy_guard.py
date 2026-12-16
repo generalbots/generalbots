@@ -97,6 +97,10 @@ COMMENT_PREFIXES = (
     "match ", "while ", "const ", "static ", "impl ", "struct ", "enum ",
 )
 COMMAND_ALLOWED_FILES = {
+    # Detached CI tools use their own SafeCommand enums. Only these two files
+    # construct child processes (read-only Git, the same worker, or browser audit).
+    "scripts/botcheck/src/process.rs",
+    "scripts/botcheck/src/bin/a11y_perf_gate/browser.rs",
     "botapp/src/desktop/safe_command.rs",
     "botapp/src/desktop/sidecar.rs",
     "botapp/src/desktop/wizard/provision.rs",

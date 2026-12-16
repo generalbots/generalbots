@@ -28,11 +28,12 @@
   --win-titlebar-text-active: var(--id-ink);
   --win-caption-hover: var(--id-fill);
   --win-titlebar-sep: var(--id-line-soft);
-  --win-titlebar-h: 34px;
-  --win-control-w: 32px;
-  --win-control-h: 26px;
+  --win-titlebar-h: 40px;
+  /* #4184 — comfortable caption controls: 44x36 on desktop, 44x44 on touch. */
+  --win-control-w: 44px;
+  --win-control-h: 36px;
   --win-controls-w: calc(var(--win-control-w) * 4);
-  --win-tool-titlebar-h: 30px;
+  --win-tool-titlebar-h: 36px;
   /* Neutral bevel colours: a fixed white inset looked like a light-theme line
      painted over dark chrome, and vice versa (#1970). */
   --win-chrome-highlight: transparent;
@@ -160,8 +161,8 @@
 
 .window-tool .window-dot,
 .window-tool .window-sanity-btn {
-  width: 26px;
-  height: 22px;
+  width: 36px;
+  height: 28px;
 }
 
 .window-tool .window-header-icon svg {
@@ -292,9 +293,9 @@
   background: var(--win-titlebar-bg);
   display: grid;
   grid-template-columns:
-    minmax(var(--win-controls-w), 1fr)
-    minmax(0, 2fr)
-    minmax(var(--win-controls-w), 1fr);
+    minmax(0, auto)
+    minmax(0, 1fr)
+    auto;
   align-items: center;
   padding: 0 4px 0 12px;
   border-bottom: 1px solid var(--win-titlebar-sep);

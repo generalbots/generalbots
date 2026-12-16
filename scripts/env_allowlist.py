@@ -48,6 +48,7 @@ Exit codes: 0 = clean, 1 = violation, 2 = usage/baseline error.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -95,18 +96,11 @@ ALLOWED: dict[str, tuple[str, str]] = {
 # Deleted names stay here so a reintroduction fails the build.
 # `GB_DESKTOP_ALLOW_DOWNLOAD` is absent on purpose: it is launcher wiring, still
 # a single baselined read until `conf/system/desktop-launch.json` lands (#3245).
-DEV_ONLY: frozenset[str] = frozenset({
-    # test-only (#3244)
-    "GB_CLAUDE_LIVE_VM", "GB_CODEX_LIVE_VM", "GB_DIRECTORY_URL",
-    "GB_DUPLEX_LIVE_VM",
-    # dev/test/debug (#3244)
-    "AGENT_ALLOW_UNREGISTERED_IDENTITIES", "ALLOW_REMOTE_SPEECH", "CI_CD_ENABLED",
-    "EVAL_LLM_KEY", "EVAL_LLM_MODEL", "EVAL_LLM_URL", "GBO_SKIP_DIRECTORY_WAIT",
-    "GBO_SKIP_LOCAL_DIRECTORY", "GB_ALLOW_LAN", "GB_ALLOW_SAMPLEDATA",
-    "GB_FS_ALLOW_ANY", "GB_OPENBAO_REHEARSAL", "GB_OPENBAO_REHEARSAL_PORT",
-    "GB_SPLASH_PREVIEW", "GB_WIZARD_DEBUG", "SKIP_LLM_SERVER",
-    "VIBE_INCUS_FORCE_UNAVAILABLE", "VIDEO_PREVIEW_DIR",
-})
+# Includes the test-only and dev/test/debug groups from #3244. The release
+# proof reads the same file, independent of the optional scan root override.
+DEV_ONLY: frozenset[str] = frozenset(
+    json.loads(Path(__file__).resolve().with_name("dev_only.json").read_text(encoding="utf-8"))
+)
 
 # First-party Rust only. `bottest` is the harness (skipped wholesale); `botbook`,
 # `3rdparty`, `vendor` and the generated/installed trees are not sources.

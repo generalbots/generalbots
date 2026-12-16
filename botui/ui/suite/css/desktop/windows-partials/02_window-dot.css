@@ -1,7 +1,12 @@
 
-/* #3369 — flat title-bar controls, assistant geometry: a muted glyph is
-   always visible inside a 32x26 hit target; hover paints the control surface
-   and close uses the danger tokens, never a separate red palette. */
+/* #4184 — larger, legible caption controls with a comfortable hit target.
+   The glyph is always visible at 0.85 opacity, gets full contrast on hover,
+   active press and keyboard focus; close keeps the danger token treatment. */
+
+.window-dot {
+  min-width: 44px;
+  min-height: 36px;
+}
 
 .window-dot::after {
   content: "";
@@ -12,11 +17,11 @@
   width: auto;
   height: auto;
   font-family: var(--id-font-sans);
-  font-size: 13px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1;
   color: currentColor;
-  opacity: .7;
+  opacity: .85;
   transition: opacity var(--id-dur-fast) var(--win-open-timing);
 }
 
@@ -25,26 +30,52 @@
   color: var(--id-ink);
 }
 
+.window-dot:active {
+  background: var(--id-line);
+  color: var(--id-ink);
+}
+
 .window-dot:hover::after,
+.window-dot:active::after,
 .window-dot:focus-visible::after {
   opacity: 1;
 }
 
 .window-dot:focus-visible {
-  outline: none;
+  outline: 2px solid var(--id-accent);
+  outline-offset: -2px;
   box-shadow: var(--id-focus);
 }
 
-.window-dot-close::after   { content: "✕"; font-size: 12px; }
-.window-dot-minimize::after{ content: "–"; font-size: 14px; }
+.window-dot-close::after   { content: "✕"; font-size: 16px; }
+.window-dot-minimize::after{ content: "–"; font-size: 20px; }
 
-.window-dot-close:hover {
+.window-dot-close:hover,
+.window-dot-close:active {
   background: var(--id-danger-soft);
   color: var(--id-danger-text);
 }
 
+.window-dot-close:focus-visible {
+  outline-color: var(--id-danger-text);
+  box-shadow: var(--id-focus);
+}
+
 .window-header-glass:hover .window-dot::after {
   opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .window-dot {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .window-dot {
+    min-height: 44px;
+  }
 }
 
 /* ── Legacy window header (kept for non-glass fallback) ── */

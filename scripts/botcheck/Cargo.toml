@@ -1,0 +1,212 @@
+# Standalone so checking a checkout never resolves the server or Tauri graph.
+[workspace]
+resolver = "2"
+
+[package]
+name = "botcheck"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "botcheck"
+autobins = false
+
+[features]
+default = ["runner", "site", "audit", "tools"]
+runner = ["dep:rquickjs", "dep:serde", "dep:serde_json", "dep:regex"]
+site = ["dep:serde", "dep:html5ever", "dep:regex", "dep:serde_json"]
+tools = ["dep:toml", "dep:regex", "dep:serde_json"]
+audit = ["dep:serde", "dep:url", "dep:serde_json", "dep:regex"]
+
+[dependencies]
+toml = { version = "0.8", optional = true }
+rquickjs = { version = "=0.9.0", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+regex = { version = "1", optional = true }
+html5ever = { version = "0.36.1", optional = true }
+url = { version = "2", optional = true }
+
+[[bin]]
+name = "botcheck"
+path = "src/main.rs"
+required-features = ["runner"]
+
+[[bin]]
+name = "fix-routes"
+path = "src/bin/fix-routes.rs"
+required-features = ["site"]
+
+[[bin]]
+name = "verify-site"
+path = "src/bin/verify-site.rs"
+required-features = ["site"]
+
+[[bin]]
+name = "a11y-perf-gate"
+path = "src/bin/a11y-perf-gate.rs"
+required-features = ["audit"]
+
+[[bin]]
+name = "check-app-manifest"
+path = "src/bin/check-app-manifest.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-project-csv-contract"
+path = "src/bin/check-project-csv-contract.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "prepare-content"
+path = "src/bin/prepare-content.rs"
+required-features = ["site"]
+
+[[bin]]
+name = "offline-payload"
+path = "src/bin/offline-payload.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-dev-env-release"
+path = "src/bin/check-dev-env-release.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-router-merges"
+path = "src/bin/check-router-merges.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-suite-assets"
+path = "src/bin/check-suite-assets.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-target-blank"
+path = "src/bin/check-target-blank.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-tauri-ipc-hygiene"
+path = "src/bin/check-tauri-ipc-hygiene.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-suite-i18n-pt-strings"
+path = "src/bin/check-suite-i18n-pt-strings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-botbook-identity"
+path = "src/bin/check-botbook-identity.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-doc-ips"
+path = "src/bin/check-doc-ips.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-deprecated-web-apis"
+path = "src/bin/check-deprecated-web-apis.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-no-playwright"
+path = "src/bin/check-no-playwright.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-empty-promise-catches"
+path = "src/bin/check-empty-promise-catches.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-console-log"
+path = "src/bin/check-console-log.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-workflow-host-neutral"
+path = "src/bin/check-security-workflow-host-neutral.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-dependency-pins"
+path = "src/bin/check-security-dependency-pins.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-dependency-pins"
+path = "src/bin/check-dependency-pins.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-app-tests"
+path = "src/bin/check-app-tests.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-app-transport"
+path = "src/bin/check-app-transport.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-storage-reads"
+path = "src/bin/check-storage-reads.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-workflow-downloads"
+path = "src/bin/check-workflow-downloads.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-z-index-scale"
+path = "src/bin/check-z-index-scale.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-dev-login-backdoor"
+path = "src/bin/check-dev-login-backdoor.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-third-party-licenses"
+path = "src/bin/check-third-party-licenses.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-workflow-pinning"
+path = "src/bin/check-workflow-pinning.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-design-system"
+path = "src/bin/check-design-system.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-jwt-hardening"
+path = "src/bin/check-jwt-hardening.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-metrics-wiring"
+path = "src/bin/check-metrics-wiring.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-osv-allowlist"
+path = "src/bin/check-osv-allowlist.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-jwt-secret"
+path = "src/bin/check-jwt-secret.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-container-runtime"
+path = "src/bin/check-container-runtime.rs"
+required-features = ["tools"]

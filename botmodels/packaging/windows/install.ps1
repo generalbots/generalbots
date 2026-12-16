@@ -1,7 +1,7 @@
 # Materialise the virtual environment for this pythonbox.
 #
 # Usage: .\install.ps1 [-Online] [-Yes] [-OfflineWheels DIR] [-Python PATH]
-#                      [-Site DIR] [-With NAME] [-Help]
+#                      [-Site DIR] [-SystemSitePackages] [-With NAME] [-Help]
 #
 # Offline by default: this bundle ships .\wheelhouse, so pip runs with
 # --no-index --find-links .\wheelhouse. -Online opts into PyPI and requires
@@ -15,6 +15,7 @@
 #
 # -Python  interpreter used to create the venv (default: the bundled one)
 # -Site    extra package tree to reuse (for example C:\gbo\pylibs)
+# -SystemSitePackages  include the base interpreter's site-packages in a new venv
 
 [CmdletBinding()]
 param(
@@ -24,7 +25,8 @@ param(
     [string]$Python,
     [string]$Site,
     [string[]]$With = @(),
-    [switch]$Help
+    [switch]$Help,
+    [switch]$SystemSitePackages
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,7 +41,7 @@ $Wheelhouse = if ($OfflineWheels) { $OfflineWheels } else { Join-Path $Root 'whe
 function Show-Usage {
     @'
 Usage: .\install.ps1 [-Online] [-Yes] [-OfflineWheels DIR] [-Python PATH]
-                     [-Site DIR] [-With NAME] [-Help]
+                     [-Site DIR] [-SystemSitePackages] [-With NAME] [-Help]
 
   -With NAME          install requirements-NAME.txt (for example jupyter)
   -OfflineWheels DIR  install from DIR instead of .\wheelhouse
@@ -47,6 +49,7 @@ Usage: .\install.ps1 [-Online] [-Yes] [-OfflineWheels DIR] [-Python PATH]
   -Yes                confirm the online download (or BOTMODELS_INSTALL_YES=1)
   -Python PATH        interpreter used to create the venv
   -Site DIR           extra package tree to reuse
+  -SystemSitePackages include the base interpreter's site-packages in a new venv
   -Help               show this help
 '@
 }
@@ -127,7 +130,9 @@ if ($env:BOTMODELS_SKIP_DISK_CHECK -ne '1') {
 }
 
 if (-not (Test-Path $venvPython)) {
-    & $Python -m venv --system-site-packages $Venv
+    $venvArgs = @('-m', 'venv')
+    if ($SystemSitePackages) { $venvArgs += '--system-site-packages' }
+    & $Python @venvArgs $Venv
     if ($LASTEXITCODE -ne 0) { Fail 'could not create the virtual environment' }
 }
 

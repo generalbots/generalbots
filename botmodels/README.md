@@ -58,7 +58,7 @@ The desktop bundle ships a CPU-tier wheelhouse and installs without network
 access:
 
 ```bash
-./install.sh            # Linux/macOS build, --no-index --find-links ./wheelhouse
+./install.sh            # Linux bundle, --no-index --find-links ./wheelhouse
 ./install.sh --online --yes   # explicit PyPI fallback (~4 GiB download)
 ```
 
@@ -69,6 +69,12 @@ On Windows use the PowerShell entry points:
 .\install.ps1 -Online -Yes     # explicit PyPI fallback (~4 GiB download)
 .\run.ps1               # BotModels on 127.0.0.1:8085
 ```
+
+New Linux and Windows pythonbox environments use their own site-packages by
+default. To include the base interpreter's site-packages at creation, use
+`--system-site-packages` on Linux or `-SystemSitePackages` on Windows. To add a
+specific package directory, use `--site DIR` on Linux or `-Site DIR` on Windows.
+The interpreter still honors inherited `PYTHONHOME` and `PYTHONPATH` settings.
 
 `run.ps1` binds loopback, reuses `$env:API_KEY` when set (or
 `$env:BOTMODELS_API_KEY`), and otherwise generates a key once and stores it in

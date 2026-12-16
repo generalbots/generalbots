@@ -108,7 +108,7 @@ jobs:
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|check_basic_surface|schema_parse)\.(py|sh)$|.*\.md$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|scripts/botcheck/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|check_basic_surface|schema_parse)\.(py|sh)$|.*\.md$)'; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
@@ -518,8 +518,8 @@ jobs:
       - name: JWT hardening guards (#2125)
         run: |
           set -euo pipefail
-          python3 scripts/check_jwt_hardening.py --check
-          python3 scripts/check_jwt_hardening.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-hardening -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-hardening -- --self-test
 
       # #2759 — no build may accept the hardcoded admin@localhost / "dev"
       # credential via BOTSERVER_DEV_MODE. Admin credential resolution must
@@ -527,8 +527,8 @@ jobs:
       - name: Dev-login backdoor guard (#2759)
         run: |
           set -euo pipefail
-          python3 scripts/check_dev_login_backdoor.py --check
-          python3 scripts/check_dev_login_backdoor.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dev-login-backdoor -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dev-login-backdoor -- --self-test
 
       # #2131 — every server-side fetch of a caller-supplied URL must go
       # through botsecurity_core::validation::fetch_user_url. The gate lists
@@ -546,8 +546,8 @@ jobs:
       - name: Single JWT secret resolver (#2140)
         run: |
           set -euo pipefail
-          python3 scripts/check_jwt_secret.py --check
-          python3 scripts/check_jwt_secret.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-secret -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-secret -- --self-test
           python3 scripts/gate_selftests.py --gate jwt-secret
 
       # IMP-09 — the six security headers must reach every response of every
@@ -569,8 +569,8 @@ jobs:
       - name: Reverse-tabnabbing guard (#2327)
         run: |
           set -euo pipefail
-          python3 scripts/check_target_blank.py --self-test
-          python3 scripts/check_target_blank.py --check
+          cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-target-blank
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-target-blank -- --check
 
       # #2295 — native alert()/confirm()/prompt() are blocked in the desktop
       # webview and bypass the themed, accessible GBModal contract. The guard
@@ -637,8 +637,8 @@ jobs:
       - name: Empty promise catch guard (#2333)
         run: |
           set -euo pipefail
-          python3 scripts/check_empty_promise_catches.py --self-test
-          python3 scripts/check_empty_promise_catches.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-empty-promise-catches -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-empty-promise-catches -- --check
 
       # #2321 — the suite had 120 distinct z-index values from -10 to 2147483647,
       # so "the modal above its window, the toast above the modal" held by luck.
@@ -647,8 +647,8 @@ jobs:
       - name: Z-index scale guard (#2321)
         run: |
           set -euo pipefail
-          python3 scripts/check_z_index_scale.py --self-test
-          python3 scripts/check_z_index_scale.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-z-index-scale -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-z-index-scale -- --check
 
       # #2322 — the suite authored 2 821 px font-size literals (671 below 12px),
       # so type neither scaled with the user's zoom nor kept a rhythm. Every
@@ -678,20 +678,20 @@ jobs:
       - name: Design system guard (DESIGN-SYSTEM.md)
         run: |
           set -euo pipefail
-          python3 scripts/check_design_system.py --self-test
-          python3 scripts/check_design_system.py --strict
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-design-system -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-design-system -- --strict
 
       # #2310 — one corrupt localStorage key used to throw inside the desktop
       # boot chain and leave the user with no way to clear it. Every JSON read
       # must go through gbStoreGet(), which self-heals and logs the dropped key.
       - name: Tauri IPC hygiene guard (#2497)
-        run: python3 scripts/check-tauri-ipc-hygiene.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-tauri-ipc-hygiene
 
       - name: LocalStorage read guard (#2310)
         run: |
           set -euo pipefail
-          python3 scripts/check_storage_reads.py --self-test
-          python3 scripts/check_storage_reads.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-storage-reads -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-storage-reads -- --check
 
       # #2340 — deprecated web APIs. `document.write` and `String#substr` are
       # gone from the UI, and editing commands go through gbFormat() so the move
@@ -700,8 +700,8 @@ jobs:
       - name: Deprecated web API guard (#2340)
         run: |
           set -euo pipefail
-          python3 scripts/check_deprecated_web_apis.py --self-test
-          python3 scripts/check_deprecated_web_apis.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-deprecated-web-apis -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-deprecated-web-apis -- --check
 
       # IMP-08 / IMP-07 — the two directives AGENTS.md marks mandatory but
       # nothing verified. The gate greps the route registration surface and
@@ -721,8 +721,8 @@ jobs:
       - name: Dependency exact-pin guard (IMP-10)
         run: |
           set -euo pipefail
-          python3 scripts/check_dependency_pins.py
-          python3 scripts/check_dependency_pins.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-pins
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-pins -- --self-test
 
       # #2545 — the three app manifests must agree: every APPS_REGISTRY id is
       # classified in .product (apps/preview/hidden or core), every listed id
@@ -731,7 +731,7 @@ jobs:
       - name: App manifest consistency (#2545)
         run: |
           set -euo pipefail
-          node scripts/check-app-manifest.mjs
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-manifest
 
       # #3735 — the project CSV importer must use the csv crate (quoted
       # commas/newlines/`""` escapes) and read the progress column the
@@ -739,7 +739,7 @@ jobs:
       - name: Project CSV contract (#3735)
         run: |
           set -euo pipefail
-          node scripts/check-project-csv-contract.mjs
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-project-csv-contract
 
       # #2103 — Cargo.toml is the single source of truth for the product
       # version. Every other version-bearing file must agree with it, and the
@@ -762,8 +762,8 @@ jobs:
       - name: "Guard: container runtime is Incus via SafeCommand (#2126)"
         run: |
           set -euo pipefail
-          python3 scripts/check_container_runtime.py --self-test
-          python3 scripts/check_container_runtime.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-container-runtime -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-container-runtime -- --check
 
       # #2132 — every upload entry point (Multipart or raw body) must call the
       # shared magic-byte/extension/size validator before persisting anything.
@@ -781,8 +781,8 @@ jobs:
       - name: "Guard: no real IP literals in documentation (#2674)"
         run: |
           set -euo pipefail
-          python3 scripts/check_doc_ips.py --self-test
-          python3 scripts/check_doc_ips.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-doc-ips -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-doc-ips
 
       # #3274 — BotBook speaks as one product: General Bots / GeneralBots.org /
       # info@generalbots.org. The old company name may not return as owner,
@@ -791,8 +791,8 @@ jobs:
       - name: "Guard: BotBook product identity (#3274)"
         run: |
           set -euo pipefail
-          python3 scripts/check_botbook_identity.py --self-test
-          python3 scripts/check_botbook_identity.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botbook-identity -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botbook-identity
 
       # #2459 — the four office metric hooks were once exported but never
       # called, so /metrics silently showed no samples. This gate fails when a
@@ -802,11 +802,11 @@ jobs:
       - name: "Guard: office metric wiring and scrape route (#2459)"
         run: |
           set -euo pipefail
-          if [ ! -f scripts/check_metrics_wiring.py ]; then
-            echo "scripts/check_metrics_wiring.py is missing" >&2
+          if [ ! -f scripts/botcheck/src/bin/check-metrics-wiring.rs ]; then
+            echo "scripts/botcheck/src/bin/check-metrics-wiring.rs is missing" >&2
             exit 1
           fi
-          python3 scripts/check_metrics_wiring.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-metrics-wiring
 
       # #2448 criterion 6 — parity guard: every office toolbar data-verb /
       # dotted data-action must map to a cmd() verb in the chat catalog. The
@@ -961,8 +961,8 @@ jobs:
       - name: "Guard: no Playwright/Puppeteer/Selenium dependency or import"
         run: |
           set -euo pipefail
-          python3 scripts/check_no_playwright.py --self-test
-          python3 scripts/check_no_playwright.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-no-playwright -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-no-playwright -- --check
 
   # #2543 — the three error-handling lints stay `warn` in Cargo.toml because
   # workspace lints cannot express a per-file baseline exclusion. This is the
@@ -1038,8 +1038,8 @@ jobs:
         # status 101 before listening, which took production down on 2026-12-07.
         run: |
           set -euo pipefail
-          python3 scripts/check_router_merges.py --self-test
-          python3 scripts/check_router_merges.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges
       - name: BotBook redirect map (#3007)
         # botbook/redirects.json is the source of truth for retired pages;
         # redirects.caddy is generated from it. A stale map means a deleted page
@@ -1315,7 +1315,7 @@ jobs:
           set -euo pipefail
           python3 scripts/smoke_app_surfaces.py --self-test
           python3 scripts/smoke_app_surfaces.py --contracts
-          python3 scripts/check_app_tests.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-tests
 
       # #3462 — a per-app gate: every app the product profiles advertise must
       # answer 200 and contain its known root selector. A throwaway static
@@ -1360,11 +1360,11 @@ jobs:
       - name: Suite UI standards guards (#2335)
         run: |
           set -euo pipefail
-          python3 scripts/check_app_transport.py --self-test
-          python3 scripts/check_app_transport.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-transport -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-transport
           python3 scripts/check_suite_infrastructure.py --check-reference-apps
           python3 botui/ui/suite/audit/app-404-smoke.py --self-test
-          python3 scripts/check_suite_js_size.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size
           node botui/ui/suite/tests/webtest-ui-bootbudget.js
           node botui/ui/suite/tests/webtest-sanitize-xss.js
           node botui/ui/suite/tests/webtest-ui-aria.js
@@ -1401,7 +1401,7 @@ jobs:
           node botui/ui/suite/tests/webtest-mail-queue-status.js
           # #3236 — Settings → Model: the model/provider/url fields are editable
           # and the API key only ever reaches the Vault-backed /api/llm/config.
-          node botui/ui/suite/tests/webtest-settings-model-key.js
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features runner -- test settings.model-key
           # #3260 — Settings › AI accounts: per-agent model toggles render the
           # reported list, a flip PUTs the documented {"enabled":[...]} body and
           # a refused save restores the previous switches.
@@ -1584,7 +1584,7 @@ jobs:
       - name: "Guard: Offline payload manifest (#2441)"
         run: |
           set -euo pipefail
-          node botui/ui/suite/tests/webtest-offline-payload.js
+          cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin offline-payload
 
       # #3555 — reconcile both catalogs: the client registry, the server
       # registry and the product profiles must name the same surviving ids,
@@ -1698,7 +1698,7 @@ jobs:
       - name: "Guard: app audits, campaigns and per-app workflows (#3361/#3363/#3383/#3464/#3614)"
         run: |
           set -euo pipefail
-          python3 scripts/check_duplicate_scripts.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- duplicate-scripts
           node botui/ui/suite/tests/issue_3361_offline.js
           node botui/ui/suite/tests/issue_3361_handoff_kyc_offline.js
           # #4103 — a delayed response for a customer the agent already left
@@ -1859,7 +1859,9 @@ jobs:
           # Keep the server alive across the steps below: record its PID so the
           # final step can stop it even when an audit fails. No new server is
           # started here — this is the same static suite origin as before.
-          nohup python3 -m http.server 3000 --directory /tmp/a11y-static >/tmp/suite-http.log 2>&1 &
+          cargo build --offline --locked --manifest-path scripts/botcheck/static-server/Cargo.toml \
+            --target-dir "$RUNNER_TEMP/botcheck-static"
+          nohup "$RUNNER_TEMP/botcheck-static/debug/dev-static-server" --port 3000 --directory /tmp/a11y-static >/tmp/suite-http.log 2>&1 &
           echo $! > /tmp/suite-http.pid
           for _ in $(seq 1 20); do
             curl -sf http://127.0.0.1:3000/suite/desktop.html >/dev/null && break
@@ -1870,7 +1872,7 @@ jobs:
           }
       - name: Audit the static desktop markup
         run: |
-          node .github/scripts/a11y_perf_gate.mjs \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features audit --bin a11y-perf-gate -- \
             http://127.0.0.1:3000/suite/desktop.html --require-desktop
       # #2935 — with the suite already served at port 3000, assert all ten
       # Settings partial URLs return 200 text/html (not 404) through the real
@@ -1983,11 +1985,11 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/suite/desktop.html)" = "200"
       - name: Audit the botserver-served desktop page
         run: |
-          node .github/scripts/a11y_perf_gate.mjs \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features audit --bin a11y-perf-gate -- \
             http://127.0.0.1:8080/suite/desktop.html --require-desktop
       - name: Audit the login page (the redirect target)
         run: |
-          node .github/scripts/a11y_perf_gate.mjs \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features audit --bin a11y-perf-gate -- \
             http://127.0.0.1:8080/suite/login.html --require-desktop
       - name: Upload botserver log
         if: always()
@@ -2106,7 +2108,9 @@ jobs:
       - name: Start the static botui server (cloud + login)
         run: |
           set -euo pipefail
-          nohup python3 -m http.server 3100 --directory botui/ui \
+          cargo build --offline --locked --manifest-path scripts/botcheck/static-server/Cargo.toml \
+            --target-dir "$RUNNER_TEMP/botcheck-static"
+          nohup "$RUNNER_TEMP/botcheck-static/debug/dev-static-server" --port 3100 --directory botui/ui \
             > /tmp/botui-static.log 2>&1 &
           echo $! > /tmp/botui-static.pid
           for _ in $(seq 1 30); do

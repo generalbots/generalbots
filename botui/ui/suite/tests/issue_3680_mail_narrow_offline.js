@@ -21,6 +21,16 @@ test("the compact mail drawer follows the mail shell container", function () {
     "the sidebar becomes an off-canvas drawer");
 });
 
+test("#4183 desktop keeps list and reader side by side in a narrow window", function () {
+  assert(/@media \(min-width: 721px\)/.test(css), "desktop viewport override exists");
+  assert(/@media \(min-width: 721px\)[\s\S]*?\.mail-panes\.gb-panes > #mail-list[\s\S]*?display:\s*block\s*!important/.test(css),
+    "desktop keeps the message list visible");
+  assert(/@media \(min-width: 721px\)[\s\S]*?\.mail-panes\.gb-panes > #mail-content[\s\S]*?display:\s*block\s*!important/.test(css),
+    "desktop keeps the right-hand reading pane visible");
+  assert(/is-reader-hidden[\s\S]*?> #mail-content[\s\S]*?display:\s*none\s*!important/.test(css),
+    "the explicit Hide reading pane preference still hides it");
+});
+
 test("mail detects a narrow app window without a narrow browser viewport", function () {
   assert(/shell\.clientWidth <= 720/.test(js), "mobile() checks the shell width");
   assert(/ResizeObserver/.test(js) && /shellObserver/.test(js), "app-window resizes reapply the rail state");

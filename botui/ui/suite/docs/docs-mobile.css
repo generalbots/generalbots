@@ -326,7 +326,7 @@
 }
 
 /* #2515 — guard contract: any file introducing a transition must also honour
-   reduced-motion locally (check_reduced_motion.py is per-file). */
+   reduced-motion locally (check-suite-assets reduced-motion is per-file). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms;

@@ -78,3 +78,60 @@
         gap: 6px;
     }
 }
+
+/* #4183 — Mail keeps the list and reading pane side by side on a desktop
+ * viewport even when the app window itself is narrow. The shared gb-panes
+ * compact contract is only for phone-width UI; otherwise clicking a message
+ * replaced the list instead of opening the right-hand reader. */
+@media (min-width: 721px) {
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: stretch;
+        overflow: hidden;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-list {
+        display: block !important;
+        position: static !important;
+        inset: auto !important;
+        flex: 0 0 var(--gb-pane-primary-size, clamp(220px, 38%, 360px));
+        width: auto !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0;
+        overflow-y: auto !important;
+        border-right: 1px solid var(--id-line);
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-content {
+        display: block !important;
+        position: static !important;
+        inset: auto !important;
+        flex: 1 1 0;
+        min-width: 0;
+        width: auto !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0;
+        overflow-y: auto !important;
+        border-top: 0;
+    }
+
+    #mailTplSlot1 .mail-layout.is-reader-hidden .mail-panes.gb-panes > #mail-content {
+        display: none !important;
+    }
+
+    #mailTplSlot1 .mail-layout.is-reader-hidden .mail-panes.gb-panes > #mail-list {
+        flex: 1 1 auto;
+        border-right: 0;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes .gb-pane-back {
+        display: none !important;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes .gb-panes-resize {
+        display: none !important;
+    }
+}
