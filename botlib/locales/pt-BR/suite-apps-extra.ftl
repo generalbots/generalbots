@@ -523,6 +523,7 @@ tickets-send-reply = Enviar resposta
 tickets-save-note = Salvar nota
 tickets-saving = Salvando…
 tickets-reply-failed = Não foi possível salvar a resposta
+tickets-reply-refresh-failed = Resposta salva. Atualize o chamado para visualizá-la.
 social-inline-title = Escreva nesta comunidade
 social-destination = Destino
 social-audience = Público

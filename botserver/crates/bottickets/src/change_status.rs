@@ -154,12 +154,6 @@ pub async fn add_comment(
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
 
-    // Comments inherit the ticket's branch: the ticket is resolved first, so a
-    // foreign id never receives a comment and never reveals its existence.
-    let ticket: SupportTicket = scoped_ticket(ticket_id, branch_id)
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Ticket not found".to_string()))?;
-
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -175,24 +169,43 @@ pub async fn add_comment(
         created_at: now,
     };
 
-    diesel::insert_into(ticket_comments::table)
-        .values(&comment)
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
-
-    if ticket.first_response_at.is_none() && !comment.is_internal {
-        diesel::update(scoped_ticket(ticket_id, branch_id))
-            .set(support_tickets::first_response_at.eq(Some(now)))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    diesel::update(scoped_ticket(ticket_id, branch_id))
-        .set(support_tickets::updated_at.eq(now))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    let public_reply = !comment.is_internal;
+    let comment = store_ticket_comment(&mut conn, branch_id, comment, public_reply)?;
 
     Ok(Json(comment))
+}
+
+pub(crate) fn store_ticket_comment(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    mut comment: TicketComment,
+    counts_as_response: bool,
+) -> Result<TicketComment, (StatusCode, String)> {
+    conn.transaction(|conn| {
+        let id = comment.ticket_id;
+        // Serialize replies for this ticket before assigning their timestamps.
+        let ticket: SupportTicket = scoped_ticket(id, branch_id).for_update().first(conn)?;
+        comment.created_at = Utc::now();
+        diesel::insert_into(ticket_comments::table).values(&comment).execute(conn)?;
+
+        let first_response = ticket.first_response_at.or_else(|| {
+            (counts_as_response && !comment.is_internal).then_some(comment.created_at)
+        });
+        diesel::update(scoped_ticket(id, branch_id))
+            .set((
+                support_tickets::first_response_at.eq(first_response),
+                support_tickets::updated_at.eq(ticket.updated_at.max(comment.created_at)),
+            ))
+            .execute(conn)?;
+        Ok(comment)
+    })
+    .map_err(|error: diesel::result::Error| {
+        if matches!(error, diesel::result::Error::NotFound) {
+            return (StatusCode::NOT_FOUND, "Ticket not found".to_string());
+        }
+        log::error!("Failed to persist ticket comment: {error}");
+        (StatusCode::INTERNAL_SERVER_ERROR, "Could not save the comment".to_string())
+    })
 }
 pub async fn list_comments(
     State(state): State<Arc<TicketsState>>,

@@ -121,17 +121,21 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     window.addTicketNote = function (ticketId) {
         var note = document.getElementById("note-input-" + ticketId);
         if (!note || !note.value.trim()) return;
+        var submitted = note.value;
         fetch("/api/tickets/" + ticketId + "/activities", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                activity_type: "note",
-                description: note.value.trim(),
+                activity_type: "internal_note",
+                description: submitted.trim(),
                 actor_name: (window.gbCurrentUser && window.gbCurrentUser.email) || "User"
             })
-        }).then(function() {
-            note.value = "";
-            htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+        }).then(function(response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            if (note.value === submitted) note.value = "";
+            if (note.isConnected && !note.value.trim()) {
+                htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+            }
         })
           .catch(function (fetchError) {
             window.gbLogError ? gbLogError(fetchError, "addTicketNote")

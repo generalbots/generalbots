@@ -18,6 +18,7 @@
   if (window.GBTicketsPane) return;
 
   var pendingFocus = null;
+  var submittingForms = new WeakSet();
 
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -102,11 +103,13 @@
   // The real containers: the pane is #ticket-detail, the list is
   // #tickets-list-body and the triage queue is #sla-queue-body.
   function refreshCase(ticketId) {
+    var detailRefresh = null;
     if (window.htmx && ticketId && currentTicketId() === ticketId) {
-      window.htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+      detailRefresh = window.htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
     }
     var listed = refreshList();
     if (!listed && typeof window.refreshSlaQueue === "function") window.refreshSlaQueue();
+    return detailRefresh;
   }
 
   // Only the swap that owns the pending selector may restore focus: the list
@@ -136,7 +139,7 @@
   }
 
   function submitComment(form) {
-    if (!form) return Promise.resolve(false);
+    if (!form || submittingForms.has(form)) return Promise.resolve(false);
     var textarea = form.querySelector("textarea");
     var checkbox = form.querySelector('input[name="is_internal"]');
     if (!textarea || !checkbox) return Promise.resolve(false);
@@ -149,29 +152,47 @@
     var internal = checkbox.checked === true;
     var submit = form.querySelector('button[type="submit"]');
     var bannerStatus = form.querySelector(".ticket-audience-text");
+    var originalStatus = bannerStatus ? bannerStatus.textContent : "";
+    submittingForms.add(form);
+    textarea.readOnly = true;
+    checkbox.disabled = true;
     if (submit) submit.disabled = true;
     if (bannerStatus) bannerStatus.textContent = t("tickets-saving", "Saving…");
     var request = commentRequest(ticketId, content, internal,
       (window.gbCurrentUser && window.gbCurrentUser.email) || "User");
-    return fetch(request.url, request.options).then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      textarea.value = "";
-      pendingFocus = "#ticket-detail .comment-form textarea";
-      refreshCase(ticketId);
-      return true;
-    }).catch(function (fetchError) {
-      if (submit) submit.disabled = false;
+    function reportRejected(fetchError) {
       var banner = form.querySelector(".ticket-audience");
       if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";
-      if (bannerStatus) {
-        bannerStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
-      }
-      if (window.gbLogError) {
-        window.gbLogError(fetchError, "submitTicketReply");
-      } else {
-        console.error("submitTicketReply", fetchError);
-      }
+      if (bannerStatus) bannerStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
+      if (window.gbLogError) window.gbLogError(fetchError, "submitTicketReply");
+      else console.error("submitTicketReply", fetchError);
       return false;
+    }
+    return fetch(request.url, request.options).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+    }).then(function () {
+      textarea.value = "";
+      if (bannerStatus) bannerStatus.textContent = originalStatus;
+      if (form.isConnected && currentTicketId() === ticketId) {
+        pendingFocus = "#ticket-detail .comment-form textarea";
+      }
+      return Promise.resolve().then(function () {
+        return refreshCase(ticketId);
+      }).then(function () {
+        return true;
+      }, function (refreshError) {
+        if (bannerStatus) {
+          bannerStatus.textContent = t("tickets-reply-refresh-failed", "Reply saved. Refresh the ticket to see it.");
+        }
+        if (window.gbLogError) window.gbLogError(refreshError, "refreshTicketAfterReply");
+        else console.error("refreshTicketAfterReply", refreshError);
+        return true;
+      });
+    }, reportRejected).finally(function () {
+      submittingForms.delete(form);
+      textarea.readOnly = false;
+      checkbox.disabled = false;
+      if (submit) submit.disabled = false;
     });
   }
 

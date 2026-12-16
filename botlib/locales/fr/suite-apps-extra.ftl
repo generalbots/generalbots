@@ -514,6 +514,7 @@ tickets-send-reply = Envoyer la réponse
 tickets-save-note = Enregistrer la note
 tickets-saving = Enregistrement…
 tickets-reply-failed = Impossible d’enregistrer la réponse
+tickets-reply-refresh-failed = Réponse enregistrée. Actualisez le ticket pour la voir.
 social-inline-title = Écrire dans cette communauté
 social-destination = Destination
 social-audience = Audience

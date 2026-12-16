@@ -515,6 +515,7 @@ tickets-send-reply = 发送回复
 tickets-save-note = 保存备注
 tickets-saving = 正在保存…
 tickets-reply-failed = 无法保存回复
+tickets-reply-refresh-failed = 回复已保存。刷新工单即可查看。
 social-inline-title = 在此社区中撰写
 social-destination = 目标
 social-audience = 受众

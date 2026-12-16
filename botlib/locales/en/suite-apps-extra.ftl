@@ -523,6 +523,7 @@ tickets-send-reply = Send reply
 tickets-save-note = Save note
 tickets-saving = Saving…
 tickets-reply-failed = Could not save the reply
+tickets-reply-refresh-failed = Reply saved. Refresh the ticket to see it.
 social-inline-title = Write in this community
 social-destination = Destination
 social-audience = Audience

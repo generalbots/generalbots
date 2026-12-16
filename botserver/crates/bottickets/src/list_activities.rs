@@ -79,14 +79,6 @@ pub async fn add_activity(
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
 
-    // 404 before any write: a ticket from another branch is not addressable.
-    if scoped_ticket(ticket_id, branch_id)
-        .first::<SupportTicket>(&mut conn)
-        .is_err()
-    {
-        return Err((StatusCode::NOT_FOUND, "Ticket not found".to_string()));
-    }
-
     let now = Utc::now();
     let id = Uuid::new_v4();
     let comment = TicketComment {
@@ -96,20 +88,15 @@ pub async fn add_activity(
         author_name: Some(req.actor_name),
         author_email: None,
         content: req.description,
-        is_internal: req.activity_type == "internal_note",
+        is_internal: matches!(req.activity_type.as_str(), "note" | "internal_note"),
         attachments: req.metadata.unwrap_or(serde_json::json!([])),
         created_at: now,
     };
 
-    diesel::insert_into(ticket_comments::table)
-        .values(&comment)
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
-
-    diesel::update(scoped_ticket(ticket_id, branch_id))
-        .set(support_tickets::updated_at.eq(now))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    let counts_as_response = req.activity_type == "comment";
+    let comment = crate::change_status::store_ticket_comment(
+        &mut conn, branch_id, comment, counts_as_response,
+    )?;
 
     Ok(Json(TicketActivity {
         id,
@@ -122,6 +109,6 @@ pub async fn add_activity(
         activity_type: req.activity_type,
         description: comment.content,
         metadata: comment.attachments,
-        created_at: now,
+        created_at: comment.created_at,
     }))
 }
