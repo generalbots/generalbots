@@ -7,6 +7,18 @@
 //
 // Every op carries an `actor_type` (`human` | `llm`) so a concurrent AI agent's
 // edits are ordered, filtered and visualized separately from a person's.
+//
+// # One durable revision (#3716)
+// The resource's `current_version` and the Lamport stamp of a new op are read
+// and written inside a per-resource advisory lock (`read_current_version`), so
+// replicas sharing the database cannot hand two operations the same revision or
+// move the converged revision backwards. A caller may send a `client_op_id`;
+// retrying it returns the committed operation instead of appending a duplicate.
+// A reconnect uses `GET /api/collab/ops/sync`, which states whether the cursor
+// is still replayable (`resume`) or the client must reload the body
+// (`resync_required`). The collaboration transports in `botsheet`, `botdocs`
+// and `botslides` keep their presence, undo and broadcast state in process
+// memory; only this log is shared between server processes.
 
 pub(crate) use super::collab_routes::{
     collab_user_id, collab_user_name, has_collab_access, sanitize_resource,
@@ -21,7 +33,7 @@ pub(crate) use axum::{
 };
 pub(crate) use botcore::shared::state::AppState;
 pub(crate) use diesel::prelude::*;
-pub(crate) use diesel::sql_types::{BigInt, Bool, Text, Timestamptz, Uuid as SqlUuid};
+pub(crate) use diesel::sql_types::{BigInt, Bool, Integer, Text, Timestamptz, Uuid as SqlUuid};
 pub(crate) use diesel::PgConnection;
 pub(crate) use log::warn;
 pub(crate) use serde::Deserialize;
@@ -38,6 +50,10 @@ pub struct SubmitOpBody {
     pub actor_type: String,
     #[serde(default)]
     pub payload: serde_json::Value,
+    /// Idempotency key for a submission that may be retried. Empty means the
+    /// caller does not want duplicate suppression.
+    #[serde(default)]
+    pub client_op_id: String,
 }
 
 #[derive(Deserialize)]
@@ -53,6 +69,10 @@ pub struct OpsQuery {
     #[serde(default)]
     pub limit: Option<i64>,
 }
+
+/// Query of the reconnect endpoint: the same cursor and page bounds as
+/// [`OpsQuery`], answered with a replay verdict instead of a bare page.
+pub type SyncQuery = OpsQuery;
 
 #[derive(Deserialize)]
 pub struct ConflictQuery {
@@ -74,7 +94,16 @@ pub struct ResolveBody {
 mod err;
 mod list_conflicts;
 mod read_current_version;
+mod submit;
+mod sync;
 
 use err::*;
 pub use list_conflicts::*;
 pub use read_current_version::*;
+pub use submit::*;
+pub use sync::*;
+
+#[cfg(test)]
+mod durable_revision_tests;
+#[cfg(test)]
+mod guards;

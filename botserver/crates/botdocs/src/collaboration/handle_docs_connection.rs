@@ -1,4 +1,5 @@
 use super::*;
+use super::send_queue::{coalesce, drain_ready, resync_frame};
 
 pub(super) async fn handle_docs_connection(
     socket: WebSocket,
@@ -233,12 +234,47 @@ pub(super) async fn handle_docs_connection(
         }
     });
 
+    let doc_id_for_send = doc_id.clone();
     let send_task = tokio::spawn(async move {
-        while let Ok(msg) = broadcast_rx.recv().await {
-            if msg.user_id == user_id_for_send {
-                continue;
+        loop {
+            let first = match broadcast_rx.recv().await {
+                Ok(message) => message,
+                // #3716 — a socket that fell behind the room buffer used to
+                // end this task, which closed the connection without telling
+                // the peer that it had missed edits. Keep the socket and hand
+                // it an explicit resync instead.
+                Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                    let resync = resync_frame(&doc_id_for_send, skipped);
+                    let Ok(json) = serde_json::to_string(&resync) else {
+                        continue;
+                    };
+                    if sender.send(Message::Text(json)).await.is_err() {
+                        break;
+                    }
+                    continue;
+                }
+                Err(broadcast::error::RecvError::Closed) => break,
+            };
+
+            let mut batch = vec![first];
+            let (drained, lagged) = drain_ready(&mut broadcast_rx);
+            batch.extend(drained);
+            batch.retain(|message| message.user_id != user_id_for_send);
+
+            for message in coalesce(batch) {
+                let Ok(json) = serde_json::to_string(&message) else {
+                    continue;
+                };
+                if sender.send(Message::Text(json)).await.is_err() {
+                    return;
+                }
             }
-            if let Ok(json) = serde_json::to_string(&msg) {
+
+            if let Some(skipped) = lagged {
+                let resync = resync_frame(&doc_id_for_send, skipped);
+                let Ok(json) = serde_json::to_string(&resync) else {
+                    continue;
+                };
                 if sender.send(Message::Text(json)).await.is_err() {
                     break;
                 }

@@ -200,6 +200,12 @@ pub struct SnapshotBody {
     /// Optional milestone label (e.g. "v2 — approved").
     #[serde(default)]
     pub name: String,
+    /// Converged revision the snapshot was taken from. When present the commit
+    /// is conditional: a resource that moved since is a 409 and no snapshot is
+    /// stored, so a lagging editor cannot make an older body the newest
+    /// snapshot.
+    #[serde(default)]
+    pub base_version: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]

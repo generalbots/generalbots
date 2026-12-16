@@ -151,14 +151,51 @@ pub async fn resolve_conflict(
         ));
     }
 
-    let updated = diesel::sql_query(
-        "UPDATE collab_ops SET resolved = TRUE, resolution = $2 \
-         WHERE id = $1 AND conflict = TRUE AND resolved = FALSE",
-    )
-    .bind::<SqlUuid, _>(id)
-    .bind::<Text, _>(resolution)
-    .execute(&mut conn)
-    .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let updated = conn
+        .transaction::<usize, diesel::result::Error, _>(|tx| {
+            // #3716 — the resolution and the converged revision are one write.
+            // Without the resource lock two resolves (or a resolve racing a
+            // submit) could rebase against the same `current_version`; the
+            // state upsert used to swallow its failure, so an accepted change
+            // could be marked resolved while the durable revision stayed
+            // behind. Both now fail the request instead.
+            lock_resource(tx, &op.resource_type, &op.resource_id)?;
+
+            let updated = diesel::sql_query(
+                "UPDATE collab_ops SET resolved = TRUE, resolution = $2 \
+                 WHERE id = $1 AND conflict = TRUE AND resolved = FALSE",
+            )
+            .bind::<SqlUuid, _>(id)
+            .bind::<Text, _>(resolution)
+            .execute(tx)?;
+
+            if updated == 0 {
+                return Ok(0);
+            }
+
+            // accept-client advances the converged version past the applied
+            // change and records the rebased op in the version vector.
+            if resolution == "accepted" {
+                let current = read_current_version(tx, &op.resource_type, &op.resource_id)?;
+                let new_version = current.max(op.lamport_ts);
+                let mut vector = read_vector(tx, &op.resource_type, &op.resource_id)?;
+                vector.insert(op.actor_id.clone(), op.lamport_ts);
+                let vector_json = serde_json::to_string(&vector).unwrap_or_else(|e| {
+                    warn!("resolve op: version vector encode failed: {e}");
+                    "{}".to_string()
+                });
+                upsert_state(
+                    tx,
+                    &op.resource_type,
+                    &op.resource_id,
+                    new_version,
+                    &vector_json,
+                )?;
+            }
+
+            Ok(updated)
+        })
+        .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     if updated == 0 {
         return Err(err(
@@ -166,27 +203,6 @@ pub async fn resolve_conflict(
             StatusCode::CONFLICT,
             "error-collab-not-a-conflict",
         ));
-    }
-
-    // accept-client advances the converged version past the applied change and
-    // records the rebased op in the version vector.
-    if resolution == "accepted" {
-        let current =
-            read_current_version(&mut conn, &op.resource_type, &op.resource_id).unwrap_or(0);
-        let new_version = current.max(op.lamport_ts);
-        let mut vector = read_vector(&mut conn, &op.resource_type, &op.resource_id)
-            .unwrap_or(Default::default());
-        vector.insert(op.actor_id.clone(), op.lamport_ts);
-        let vector_json = serde_json::to_string(&vector).unwrap_or_else(|_| "{}".to_string());
-        if let Err(e) = upsert_state(
-            &mut conn,
-            &op.resource_type,
-            &op.resource_id,
-            new_version,
-            &vector_json,
-        ) {
-            warn!("resolve op: state upsert failed: {e}");
-        }
     }
 
     Ok(Json(
@@ -307,6 +323,7 @@ pub async fn ops_state(
 pub fn configure_collab_ops_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/collab/ops", post(submit_op).get(list_ops))
+        .route("/api/collab/ops/sync", get(sync_ops))
         .route("/api/collab/ops/state", get(ops_state))
         .route("/api/collab/ops/actors", get(list_actors))
         .route("/api/collab/conflicts", get(list_conflicts))
