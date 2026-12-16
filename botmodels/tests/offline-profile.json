@@ -1,0 +1,319 @@
+{
+  "schema": 1,
+  "issue": 4168,
+  "profile": "cpu",
+  "python": "3.12",
+  "requirements": "requirements-test.txt",
+  "working_directory": "botmodels",
+  "timeout_seconds": 45,
+  "max_rss_mib": 2048,
+  "offline_env": {
+    "ALLOW_REMOTE_SPEECH": "false",
+    "ALL_PROXY": "http://127.0.0.1:9",
+    "CUDA_VISIBLE_DEVICES": "",
+    "DEVICE": "cpu",
+    "DIFFUSERS_OFFLINE": "1",
+    "ENV": "development",
+    "HF_DATASETS_OFFLINE": "1",
+    "HF_HUB_OFFLINE": "1",
+    "HTTPS_PROXY": "http://127.0.0.1:9",
+    "HTTP_PROXY": "http://127.0.0.1:9",
+    "MKL_NUM_THREADS": "1",
+    "MODE": "min",
+    "NVIDIA_VISIBLE_DEVICES": "",
+    "NO_PROXY": "127.0.0.1,localhost,testserver",
+    "NUMEXPR_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PIP_NO_INDEX": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONHASHSEED": "0",
+    "TRANSFORMERS_OFFLINE": "1",
+    "VECLIB_MAXIMUM_THREADS": "1"
+  },
+  "groups": {
+    "all": [
+      "tests/test_backends.py",
+      "tests/test_gpu_gate.py",
+      "tests/test_max_body_size.py",
+      "tests/test_media_capabilities.py",
+      "tests/test_model_sources.py",
+      "tests/test_mode.py",
+      "tests/test_music_service.py",
+      "tests/test_ocr_service.py",
+      "tests/test_outputs_auth.py",
+      "tests/test_resource_limits.py",
+      "tests/test_security_defaults.py",
+      "tests/test_speech_routes.py",
+      "tests/test_wheelhouse.py"
+    ],
+    "resource-limits": [
+      "tests/test_resource_limits.py",
+      "tests/test_max_body_size.py",
+      "tests/test_music_service.py"
+    ],
+    "cpu-fallback": [
+      "tests/test_gpu_gate.py",
+      "tests/test_mode.py",
+      "tests/test_model_sources.py",
+      "tests/test_backends.py",
+      "tests/test_media_capabilities.py"
+    ],
+    "unittest": [
+      "tests/test_backends.py",
+      "tests/test_gpu_gate.py",
+      "tests/test_max_body_size.py",
+      "tests/test_media_capabilities.py",
+      "tests/test_model_sources.py",
+      "tests/test_mode.py",
+      "tests/test_music_service.py",
+      "tests/test_outputs_auth.py",
+      "tests/test_security_defaults.py",
+      "tests/test_speech_routes.py",
+      "tests/test_wheelhouse.py"
+    ],
+    "pytest": [
+      "tests/test_ocr_service.py",
+      "tests/test_resource_limits.py"
+    ]
+  },
+  "files": [
+    {
+      "path": "tests/test_backends.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 8,
+      "imports": ["src.services.backends.base", "src.services.errors"],
+      "required_cases": [
+        "test_failed_load_raises_typed_error",
+        "test_failure_is_not_retried_on_later_calls",
+        "test_error_recorded_and_cleared_by_reset",
+        "test_loaded_flag_set_once",
+        "test_concurrent_loads_trigger_single_from_pretrained",
+        "test_status_reports_error",
+        "test_status_does_not_trigger_load",
+        "test_unsupported_backend_lists_available"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_gpu_gate.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 5,
+      "imports": ["src.core.config", "src.services.backends.base", "src.services.backends.registry", "src.services.backends.sources", "src.services.errors"],
+      "required_cases": [
+        "test_cpu_refuses_gpu_backend_before_loading",
+        "test_cuda_allows_the_same_backend",
+        "test_stt_default_follows_the_device",
+        "test_known_override_wins_over_the_tier",
+        "test_unknown_override_falls_back_to_the_tier"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_max_body_size.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 7,
+      "imports": ["src.api.max_body_size"],
+      "required_cases": [
+        "test_declared_body_over_cap_rejected_before_the_app",
+        "test_declared_body_within_cap_passes",
+        "test_chunked_body_over_cap_is_rejected_without_reaching_handler",
+        "test_actual_body_larger_than_declared_is_rejected",
+        "test_chunked_body_within_cap_passes",
+        "test_chunked_body_exactly_at_cap_passes",
+        "test_non_http_scope_is_not_counted"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_media_capabilities.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 5,
+      "imports": ["src.services.media_capabilities"],
+      "required_cases": [
+        "test_missing_package_reports_pip_remediation",
+        "test_missing_package_and_library_names_both_remediations",
+        "test_missing_libzbar_reports_system_remediation",
+        "test_working_pyzbar_reports_available",
+        "test_payload_never_raises_and_has_both_capabilities"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_model_sources.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 6,
+      "imports": ["src.core.mode", "src.services.backends.sources"],
+      "required_cases": [
+        "test_existing_local_path_wins",
+        "test_missing_local_path_falls_back_to_hub_id",
+        "test_blank_configuration_uses_hub_id",
+        "test_relative_path_is_expanded",
+        "test_min_tier_uses_low_ram_captioner",
+        "test_min_tier_keeps_local_speech"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_mode.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 19,
+      "imports": ["src.core.hardware", "src.core.mode"],
+      "required_cases": [
+        "test_explicit_min_is_env_sourced",
+        "test_explicit_max_forced_without_detection",
+        "test_invalid_setting_raises",
+        "test_none_defaults_to_auto",
+        "test_whitespace_and_case_normalised",
+        "test_uppercase_auto_accepted",
+        "test_no_gpu_resolves_min",
+        "test_large_gpu_resolves_max",
+        "test_insufficient_vram_resolves_min",
+        "test_insufficient_ram_resolves_min",
+        "test_mps_keys_off_ram_not_vram",
+        "test_mps_with_low_ram_resolves_min",
+        "test_unknown_ram_does_not_promote_to_max",
+        "test_every_capability_resolves",
+        "test_min_keeps_established_models",
+        "test_music_identical_in_both_tiers",
+        "test_tiers_differ_per_capability",
+        "test_shared_backends_merged",
+        "test_table_covers_expected_capabilities"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_music_service.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 4,
+      "imports": ["src.schemas.generation", "src.services.music_service"],
+      "required_cases": [
+        "test_simple_mode_requires_description",
+        "test_instrumental_discards_lyrics",
+        "test_audio_path_accepts_windows_absolute_and_rejects_traversal",
+        "test_parse_tracks_normalizes_acestep_audio_url"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_ocr_service.py",
+      "style": "pytest",
+      "classification": "optional-native",
+      "expected_definitions": 2,
+      "imports": ["src.services.ocr_service", "src.services.backends.ocr", "PIL"],
+      "required_cases": [
+        "test_run_ocr_initializes_tesseract_before_extracting"
+      ],
+      "optional_cases": [
+        {
+          "name": "test_tesseract_cli_reads_local_ocr_fixture",
+          "allowed_skip_reason": "local Tesseract is absent"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_outputs_auth.py",
+      "style": "unittest",
+      "classification": "in-process-fixture",
+      "expected_definitions": 8,
+      "imports": ["fastapi", "fastapi.testclient", "src.api.dependencies", "src.core.config", "src.main"],
+      "required_cases": [
+        "test_valid_key_accepted",
+        "test_missing_or_wrong_key_rejected",
+        "test_unusable_configured_key_rejects_everything",
+        "test_docs_urls_disabled_in_production",
+        "test_docs_urls_present_outside_production",
+        "test_outputs_requires_api_key",
+        "test_outputs_serves_with_api_key",
+        "test_docs_and_openapi_404_in_production"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_resource_limits.py",
+      "style": "pytest",
+      "classification": "pure-offline",
+      "expected_definitions": 6,
+      "imports": ["fastapi", "starlette", "src.api.v1.endpoints.voice", "src.api.v1.endpoints.vision", "src.api.v1.endpoints.uploads", "src.services.music_service"],
+      "required_cases": [
+        "test_read_upload_accepts_small_body",
+        "test_read_upload_rejects_oversized_body",
+        "test_num_frames_is_bounded",
+        "test_voice_sample_rate_is_clamped",
+        "test_voice_buffer_stays_bounded",
+        "test_music_rejects_paths_outside_outputs"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_security_defaults.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 21,
+      "imports": ["src.api.dependencies", "src.core.config", "src.core.startup"],
+      "required_cases": [
+        "test_defaults_are_loopback_and_no_key",
+        "test_explicit_key_still_configures_settings",
+        "test_loopback_hosts",
+        "test_wildcard_and_remote_hosts_are_not_loopback",
+        "test_missing_key_is_rejected",
+        "test_known_placeholders_are_rejected",
+        "test_short_key_is_rejected",
+        "test_dev_key_is_allowed_on_loopback_only",
+        "test_generated_key_is_allowed_on_remote_bind",
+        "test_placeholder_is_rejected_even_on_loopback",
+        "test_empty_configured_key_rejects_everything",
+        "test_placeholder_configured_key_rejects_everything",
+        "test_strong_configured_key_accepts_only_itself",
+        "test_refuses_missing_key",
+        "test_refuses_placeholder_key",
+        "test_refuses_dev_key_on_remote_bind",
+        "test_accepts_dev_key_on_loopback",
+        "test_accepts_generated_key_on_remote_bind",
+        "test_uvicorn_host_flag_wins_over_settings",
+        "test_host_equals_form_is_read",
+        "test_falls_back_to_settings"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_speech_routes.py",
+      "style": "unittest",
+      "classification": "in-process-fixture",
+      "expected_definitions": 5,
+      "imports": ["fastapi.testclient", "src.main", "src.api.v1.endpoints.speech", "src.core.config", "src.services.errors", "src.services.speech_service"],
+      "required_cases": [
+        "test_generate_persists_wav_and_returns_file_path",
+        "test_totext_passes_a_real_file_to_the_service",
+        "test_detect_language_accepts_upload",
+        "test_missing_backend_maps_to_503",
+        "test_requires_api_key"
+      ],
+      "optional_cases": []
+    },
+    {
+      "path": "tests/test_wheelhouse.py",
+      "style": "unittest",
+      "classification": "pure-offline",
+      "expected_definitions": 7,
+      "imports": ["scripts/wheelhouse.py"],
+      "required_cases": [
+        "test_barcode_extra_is_part_of_the_cpu_tier",
+        "test_install_budget_has_a_documented_floor",
+        "test_plan_json_is_deterministic_and_offline",
+        "test_build_dry_run_prints_both_passes_without_downloading",
+        "test_windows_target_uses_the_win_amd64_tag",
+        "test_inspect_sums_fake_wheels_and_uses_the_install_formula",
+        "test_torch_versions_are_read_from_wheel_names"
+      ],
+      "optional_cases": []
+    }
+  ]
+}

@@ -88,6 +88,7 @@
   .chfb-spinner { animation: none; }
   .chfb a,
   .chfb button { transition: none; }
+  .chfb-new-bot:hover { transform: none; }
 }
 
 /* Lead row: new-bot large tile + first/current bot large card ------------------ */
@@ -338,7 +339,7 @@
 }
 
 .chfb-tile .chfb-btn {
-  min-block-size: 40px;
+  min-block-size: 44px;
   padding: 0.4rem 0.75rem;
 }
 

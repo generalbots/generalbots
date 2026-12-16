@@ -85,19 +85,40 @@ fn order_bots(a: &BotListRow, b: &BotListRow) -> Ordering {
         .then_with(|| a.name.cmp(&b.name))
 }
 
+/// Compares sibling bots by recency for the "newest additional bot" marker.
+///
+/// Missing timestamps sort last in [`order_bots`], so they are also treated as
+/// the latest here; ties fall back to id, slug and name for a total order.
+fn compare_recency(a: &BotListRow, b: &BotListRow) -> Ordering {
+    match (a.created_at, b.created_at) {
+        (Some(left), Some(right)) => left.cmp(&right),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+    .then_with(|| a.id.cmp(&b.id))
+    .then_with(|| a.slug.cmp(&b.slug))
+    .then_with(|| a.name.cmp(&b.name))
+}
+
 /// Sorts rows deterministically and marks the first/current and newest bots.
 ///
-/// Exactly one row (when non-empty) is `is_first_bot`/`is_current_bot`; a
-/// second or later row is marked `is_newest_bot` (role `"new"`). No client
-/// storage is consulted.
+/// Exactly one row (when non-empty) is `is_first_bot`/`is_current_bot`; the
+/// newest of the remaining rows is marked `is_newest_bot` (role `"new"`). No
+/// client storage is consulted.
 pub fn enrich_bots(mut rows: Vec<BotListRow>) -> Vec<HomeBot> {
     rows.sort_by(order_bots);
     let len = rows.len();
+    let newest_index = if len > 1 {
+        (1..len).max_by(|&left, &right| compare_recency(&rows[left], &rows[right]))
+    } else {
+        None
+    };
     rows.into_iter()
         .enumerate()
         .map(|(index, row)| {
             let is_first = index == 0;
-            let is_newest = len > 1 && index == len - 1;
+            let is_newest = newest_index == Some(index);
             let role = if is_first {
                 "first"
             } else if is_newest {
@@ -241,6 +262,33 @@ mod tests {
     }
 
     #[test]
+    fn newest_additional_bot_is_selected_by_recency_not_last_row() {
+        let bots = enrich_bots(vec![
+            row(1, "default-early", true, Some(1)),
+            row(2, "default-late", true, Some(5)),
+            row(3, "sibling", false, Some(2)),
+        ]);
+        assert_eq!(bots[0].id, uuid(1));
+        assert!(bots[0].is_first_bot && bots[0].is_current_bot);
+        assert_eq!(bots[1].id, uuid(2));
+        assert!(bots[1].is_newest_bot);
+        assert_eq!(bots[1].role, "new");
+        assert_eq!(bots[2].id, uuid(3));
+        assert!(!bots[2].is_newest_bot);
+        assert_eq!(bots[2].role, "bot");
+        assert_eq!(
+            bots.iter().filter(|bot| bot.is_first_bot).count(),
+            1,
+            "exactly one lead bot"
+        );
+        assert_eq!(
+            bots.iter().filter(|bot| bot.is_newest_bot).count(),
+            1,
+            "exactly one newest additional bot"
+        );
+    }
+
+    #[test]
     fn single_bot_is_first_and_current_but_not_new() {
         let bots = enrich_bots(vec![row(1, "solo", true, Some(1))]);
         assert_eq!(bots.len(), 1);
@@ -332,8 +380,31 @@ mod tests {
         assert!(html.contains("role=\"status\""));
         assert!(html.contains("aria-live=\"polite\""));
         assert!(html.contains("aria-busy=\"true\""));
+        assert!(html.contains("<noscript>"));
         assert!(html.contains("/cloud/js/cloud-home-first-bot.js"));
         assert!(html.contains("/cloud/css/cloud-home-first-bot.css"));
+    }
+
+    #[test]
+    fn js_home_module_keeps_identity_storage_free_and_accessible() {
+        let js = include_str!("../../../../botui/ui/cloud/js/cloud-home-first-bot.js");
+        assert!(!js.contains("localStorage"));
+        assert!(!js.contains("sessionStorage"));
+        assert!(js.contains("uniqueMarkedIndex"));
+        assert!(js.contains("__proto__"));
+        assert_eq!(
+            js.matches("role=\"status\" aria-live=\"polite\" data-chfb-copy-status")
+                .count(),
+            2,
+            "first bot and tile actions both expose a copy status region"
+        );
+    }
+
+    #[test]
+    fn css_home_shell_keeps_44px_touch_targets() {
+        let css = include_str!("../../../../botui/ui/cloud/css/cloud-home-first-bot.css");
+        assert!(!css.contains("min-block-size: 40px"));
+        assert!(css.contains("min-block-size: 44px"));
     }
 
     #[test]

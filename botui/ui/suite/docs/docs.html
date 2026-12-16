@@ -25,7 +25,7 @@
                 </div>
                 <span class="toolbar-divider"></span>
                 <div class="toolbar-group">
-                    <select class="docs-select" id="docStyleSelect" title="Paragraph style" aria-label="Paragraph style" data-i18n-title="docs-style-label" data-i18n-aria-label="docs-style-label" onchange="window.DocsStylePreview ? window.DocsStylePreview.preview(this.value) : (window.DocsEditor &amp;&amp; window.DocsEditor.applyBlockStyle(this.value))">
+                    <select class="docs-select" id="docStyleSelect" title="Paragraph style" aria-label="Paragraph style" aria-keyshortcuts="Control+Alt+1 Control+Alt+2 Control+Alt+3 Control+Alt+Q" data-i18n-title="docs-style-label" data-i18n-aria-label="docs-style-label" onchange="window.DocsStylePreview ? window.DocsStylePreview.preview(this.value) : (window.DocsEditor &amp;&amp; window.DocsEditor.applyBlockStyle(this.value))">
                         <option value="p" data-i18n="docs-style-normal">Normal</option>
                         <option value="h1" data-i18n="docs-heading-1">Heading 1</option>
                         <option value="h2" data-i18n="docs-heading-2">Heading 2</option>
@@ -126,8 +126,8 @@
                 </div>
                 <span class="toolbar-divider"></span>
                 <div class="toolbar-group" role="group" aria-label="Lists" data-i18n-aria-label="docs-command-lists">
-                    <button class="btn-icon" id="fmtBullets" data-cmd="insertUnorderedList" data-gb-command="docs.bulleted-list" data-i18n-title="docs-command-bulleted-list" data-i18n-aria-label="docs-command-bulleted-list" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="9" y1="18" x2="21" y2="18"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></button>
-                    <button class="btn-icon" id="fmtNumbers" data-cmd="insertOrderedList" data-gb-command="docs.numbered-list" data-i18n-title="docs-command-numbered-list" data-i18n-aria-label="docs-command-numbered-list" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M3 5h2v4M3 9h3" stroke-width="1.6"/><path d="M3 14h2l-2 4h3" stroke-width="1.6"/></svg></button>
+                    <button class="btn-icon" id="fmtBullets" data-cmd="insertUnorderedList" data-gb-command="docs.bulleted-list" aria-keyshortcuts="Control+Shift+8" data-i18n-title="docs-command-bulleted-list" data-i18n-aria-label="docs-command-bulleted-list" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="9" y1="18" x2="21" y2="18"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+                    <button class="btn-icon" id="fmtNumbers" data-cmd="insertOrderedList" data-gb-command="docs.numbered-list" aria-keyshortcuts="Control+Shift+7" data-i18n-title="docs-command-numbered-list" data-i18n-aria-label="docs-command-numbered-list" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M3 5h2v4M3 9h3" stroke-width="1.6"/><path d="M3 14h2l-2 4h3" stroke-width="1.6"/></svg></button>
                     <button class="btn-icon" id="fmtIndent" data-cmd="indent" title="Increase indent" aria-label="Increase indent"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/><polyline points="7 9 10 12 7 15"/></svg></button>
                     <button class="btn-icon" id="fmtOutdent" data-cmd="outdent" title="Decrease indent" aria-label="Decrease indent"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/><polyline points="10 9 7 12 10 15"/></svg></button>
                 </div>
@@ -139,7 +139,7 @@
                     <button class="btn-icon" id="insertImgBtn" data-gb-command="docs.insert-image" data-i18n-title="docs-command-insert-image" data-i18n-aria-label="docs-command-insert-image" onclick="window.DocsAuthoring && window.DocsAuthoring.openImageModal()">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                     </button>
-                    <button class="btn-icon" id="insertLinkBtn" data-gb-command="docs.insert-link" data-i18n-title="docs-command-insert-link" data-i18n-aria-label="docs-command-insert-link" onclick="window.DocsAuthoring && window.DocsAuthoring.insertLink()">
+                    <button class="btn-icon" id="insertLinkBtn" data-gb-command="docs.insert-link" aria-keyshortcuts="Control+K" data-i18n-title="docs-command-insert-link" data-i18n-aria-label="docs-command-insert-link" onclick="window.DocsAuthoring && window.DocsAuthoring.insertLink()">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
                     </button>
                     <button class="btn-icon" id="equationBtn" title="Insert Equation" aria-label="Insert equation" data-i18n-title="docs-eq-editor-title" data-i18n-aria-label="docs-eq-editor-title" onclick="window.DocsEquations && window.DocsEquations.openEditor()">
@@ -334,6 +334,7 @@
 <script src="/suite/docs/modules/02_save.js"></script>
 <script src="/suite/docs/modules/02c_title.js"></script>
 <script src="/suite/docs/modules/02b_export.js"></script>
+<script src="/suite/docs/modules/03a_article.js"></script>
 <script src="/suite/docs/modules/03_editor.js"></script>
 <script src="/suite/js/gb-color-picker.js"></script>
 <script src="/suite/docs/modules/04_ui_a_page_settings.js"></script>
@@ -342,6 +343,7 @@
 <script src="/suite/docs/modules/04c_ai_actions.js"></script>
 <script src="/suite/docs/modules/04d_ai_destination_policy.js"></script>
 <script src="/suite/docs/modules/04d_ai_destination_notice.js"></script>
+<script src="/suite/docs/modules/04e_inline_commands.js"></script>
 <script src="/suite/docs/modules/16_spellcheck.js"></script>
 <script src="/suite/docs/modules/17_translate.js"></script>
 <script src="/suite/docs/modules/05_collab.js"></script>

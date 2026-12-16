@@ -118,6 +118,8 @@
     if ((!startEl || !endEl) && opts.remount === false) return false;
     if (!startEl) startEl = ensureMount(ctrl, start.index);
     if (!endEl) endEl = ensureMount(ctrl, end.index);
+    startEl = D.blockElement(article, start.index);
+    endEl = D.blockElement(article, end.index);
     if (!startEl || !endEl) return false;
     var a = D.localPoint(ctrl.model, doc, startEl, start.local);
     var b = D.localPoint(ctrl.model, doc, endEl, end.local);

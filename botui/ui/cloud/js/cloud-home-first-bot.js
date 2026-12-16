@@ -137,11 +137,28 @@
   function newestComparator(a, b) {
     var at = parseTimestampMs(a.created_at);
     var bt = parseTimestampMs(b.created_at);
-    if (at !== bt) return at - bt;
+    if (at !== bt) return at > bt ? 1 : -1;
     var aid = text(a.id);
     var bid = text(b.id);
     if (aid !== bid) return aid > bid ? 1 : -1;
+    var aslug = text(a.slug);
+    var bslug = text(b.slug);
+    if (aslug !== bslug) return aslug > bslug ? 1 : -1;
+    var aname = text(a.name);
+    var bname = text(b.name);
+    if (aname !== bname) return aname > bname ? 1 : -1;
     return 0;
+  }
+
+  function uniqueMarkedIndex(bots, key) {
+    var found = -1;
+    for (var i = 0; i < bots.length; i++) {
+      if (bots[i] && bots[i][key] === true) {
+        if (found >= 0) return -1;
+        found = i;
+      }
+    }
+    return found;
   }
 
   /** Marks exactly one lead (first/current) and one newest additional bot.
@@ -149,17 +166,7 @@
    * deterministic order. Input objects are never mutated. */
   function identifyBots(payload) {
     var sorted = deterministicSort(payload);
-    var bots = sorted.map(function (bot, index) {
-      var copy = {};
-      Object.keys(bot).forEach(function (key) { copy[key] = bot[key]; });
-      copy.is_first_bot = false;
-      copy.is_current_bot = false;
-      copy.is_newest_bot = false;
-      copy.role = "bot";
-      copy.sort_order = index;
-      return copy;
-    });
-    if (!bots.length) {
+    if (!sorted.length) {
       return {
         bots: [],
         lead: null,
@@ -172,48 +179,55 @@
       };
     }
 
-    var leadIndex = 0;
-    var i;
-    for (i = 0; i < sorted.length; i++) {
-      if (sorted[i].is_current_bot === true) { leadIndex = i; break; }
-    }
-    if (leadIndex === 0) {
-      var hasCurrentMarker = sorted.some(function (bot) { return bot.is_current_bot === true; });
-      if (!hasCurrentMarker) {
-        for (i = 0; i < sorted.length; i++) {
-          if (sorted[i].is_first_bot === true) { leadIndex = i; break; }
+    var leadIndex = uniqueMarkedIndex(sorted, "is_current_bot");
+    if (leadIndex < 0) leadIndex = uniqueMarkedIndex(sorted, "is_first_bot");
+    if (leadIndex < 0) leadIndex = 0;
+
+    var newestSource = -1;
+    if (sorted.length > 1) {
+      var markedNewest = uniqueMarkedIndex(sorted, "is_newest_bot");
+      if (markedNewest >= 0 && markedNewest !== leadIndex) {
+        newestSource = markedNewest;
+      } else {
+        for (var n = 0; n < sorted.length; n++) {
+          if (n === leadIndex) continue;
+          if (newestSource < 0 || newestComparator(sorted[n], sorted[newestSource]) > 0) {
+            newestSource = n;
+          }
         }
       }
     }
-    bots[leadIndex].is_first_bot = true;
-    bots[leadIndex].is_current_bot = true;
-    bots[leadIndex].role = "first";
 
-    var newestIndex = -1;
-    if (bots.length > 1) {
-      for (i = 0; i < sorted.length; i++) {
-        if (i !== leadIndex && sorted[i].is_newest_bot === true) { newestIndex = i; break; }
-      }
-      if (newestIndex < 0) {
-        for (i = 0; i < bots.length; i++) {
-          if (i === leadIndex) continue;
-          if (newestIndex < 0 || newestComparator(bots[i], bots[newestIndex]) > 0) newestIndex = i;
-        }
-      }
-      if (newestIndex >= 0 && newestIndex !== leadIndex) {
-        bots[newestIndex].is_newest_bot = true;
-        bots[newestIndex].role = "new";
-      }
+    var order = [leadIndex];
+    var newIndexes = [];
+    newIndexes[leadIndex] = 0;
+    for (var i = 0; i < sorted.length; i++) {
+      if (i === leadIndex) continue;
+      newIndexes[i] = order.length;
+      order.push(i);
     }
-
-    var others = bots.filter(function (_, index) { return index !== leadIndex; });
+    var bots = order.map(function (sourceIndex, index) {
+      var source = sorted[sourceIndex];
+      var copy = {};
+      Object.keys(source).forEach(function (key) {
+        if (key === "__proto__" || key === "constructor" || key === "prototype") return;
+        copy[key] = source[key];
+      });
+      copy.is_first_bot = index === 0;
+      copy.is_current_bot = index === 0;
+      copy.is_newest_bot = sourceIndex === newestSource;
+      copy.role = index === 0 ? "first" : (sourceIndex === newestSource ? "new" : "bot");
+      copy.sort_order = index;
+      return copy;
+    });
+    var newestIndex = newestSource >= 0 ? newIndexes[newestSource] : -1;
     return {
       bots: bots,
-      lead: bots[leadIndex],
-      firstBot: bots[leadIndex],
-      currentBot: bots[leadIndex],
+      lead: bots[0],
+      firstBot: bots[0],
+      currentBot: bots[0],
       newestBot: newestIndex >= 0 ? bots[newestIndex] : null,
-      others: others,
+      others: bots.slice(1),
       hasBots: true,
       count: bots.length
     };
@@ -222,8 +236,9 @@
   function buildChatUrl(bot, options) {
     var opts = options || {};
     if (!bot || typeof bot !== "object") return "";
-    if (typeof bot.open_url === "string" && /^https?:\/\//i.test(bot.open_url.trim())) {
-      return bot.open_url.trim();
+    var openUrl = typeof bot.open_url === "string" ? bot.open_url.trim() : "";
+    if (/^https?:\/\//i.test(openUrl) || (openUrl.charAt(0) === "/" && openUrl.charAt(1) !== "/")) {
+      return openUrl;
     }
     var rawSlug = text(bot.slug).trim();
     if (!rawSlug) return "";
@@ -329,7 +344,9 @@
           '">' + escapeHtml(t("cloud-home-open-chat", "Open chat")) + "</a>"
         : "") +
       '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
-      escapeHtml(bot.id) + '">' + escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
+      escapeHtml(bot.id) + '" aria-label="' +
+      escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
+      escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
       '<span class="chfb-copy-status" role="status" aria-live="polite" data-chfb-copy-status></span>' +
       "</div></article>";
   }
@@ -354,7 +371,10 @@
           '">' + escapeHtml(t("cloud-home-open", "Open")) + "</a>"
         : "") +
       '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
-      escapeHtml(bot.id) + '">' + escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
+      escapeHtml(bot.id) + '" aria-label="' +
+      escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
+      escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
+      '<span class="chfb-copy-status" role="status" aria-live="polite" data-chfb-copy-status></span>' +
       "</div></article></li>";
   }
 
@@ -451,22 +471,20 @@
   }
 
   function requestJson(state, url) {
-    var opts = state.options || {};
-    var init = { method: "GET", credentials: "same-origin", headers: {} };
-    var request;
-    if (typeof opts.fetch === "function") {
-      request = Promise.resolve(opts.fetch(url, init));
-    } else if (rootScope && typeof rootScope.cloudFetch === "function") {
-      request = Promise.resolve(rootScope.cloudFetch(url, init));
-    } else {
+    return Promise.resolve().then(function () {
+      var opts = state.options || {};
+      var init = { method: "GET", credentials: "same-origin", headers: {} };
+      if (typeof opts.fetch === "function") return opts.fetch(url, init);
+      if (rootScope && typeof rootScope.cloudFetch === "function") {
+        return rootScope.cloudFetch(url, init);
+      }
       if (rootScope && rootScope.GBShared && rootScope.GBShared.auth &&
           typeof rootScope.GBShared.auth.headers === "function") {
         init.headers = rootScope.GBShared.auth.headers(init.headers, { management: true });
       }
-      if (typeof fetch !== "function") return Promise.reject(new Error("fetch unavailable"));
-      request = fetch(url, init);
-    }
-    return request.then(function (response) {
+      if (typeof fetch !== "function") throw new Error("fetch unavailable");
+      return fetch(url, init);
+    }).then(function (response) {
       if (!response) throw new Error("empty response");
       if (!response.ok) {
         var error = new Error("HTTP " + (response.status || "error"));
@@ -490,15 +508,20 @@
     if (status) status.textContent = message;
   }
 
-  function writeClipboard(value) {
+  function writeClipboard(value, returnFocus) {
     if (rootScope && rootScope.navigator && rootScope.navigator.clipboard &&
         typeof rootScope.navigator.clipboard.writeText === "function") {
-      return rootScope.navigator.clipboard.writeText(value);
+      try {
+        return Promise.resolve(rootScope.navigator.clipboard.writeText(value));
+      } catch (error) {
+        return Promise.reject(error);
+      }
     }
     return new Promise(function (resolve, reject) {
+      var area = null;
       try {
         if (!rootScope || !rootScope.document) throw new Error("clipboard unavailable");
-        var area = rootScope.document.createElement("textarea");
+        area = rootScope.document.createElement("textarea");
         area.value = value;
         area.setAttribute("readonly", "");
         area.style.position = "fixed";
@@ -507,11 +530,18 @@
         area.focus();
         area.select();
         var ok = rootScope.document.execCommand && rootScope.document.execCommand("copy");
-        area.remove();
         if (ok) resolve();
         else reject(new Error("copy failed"));
       } catch (error) {
         reject(error);
+      } finally {
+        if (area) {
+          if (area.parentNode) area.parentNode.removeChild(area);
+          else if (typeof area.remove === "function") area.remove();
+        }
+        if (returnFocus && typeof returnFocus.focus === "function") {
+          try { returnFocus.focus(); } catch (_) { /* focus restoration is best-effort */ }
+        }
       }
     });
   }
@@ -541,7 +571,7 @@
         }
         var url = bot ? buildChatUrl(bot, state.urlOptions || resolveUrlOptions(state.options)) : "";
         if (!url) return;
-        writeClipboard(url).then(function () {
+        writeClipboard(url, target).then(function () {
           announce(target, t("cloud-home-link-copied", "Link copied"));
         }).catch(function () {
           announce(target, t("cloud-home-copy-failed", "Copy failed"));
@@ -638,14 +668,25 @@
       state.root.setAttribute("aria-busy", "true");
       state.root.setAttribute("data-chfb-state", "loading");
       state.root.innerHTML = renderHome({ status: "loading" });
-      Promise.resolve(state.options.load()).then(function (data) {
+      state.loading = Promise.resolve().then(function () {
+        return state.options.load();
+      }).then(function (data) {
         var bots = data && data.bots ? data.bots : data;
         var plan = state.options.plan !== undefined ? state.options.plan : (data && data.plan);
         applyResult(state, bots, plan);
-      }).catch(function () {
+        return state.identity;
+      }).catch(function (error) {
         state.root.setAttribute("aria-busy", "false");
         state.root.setAttribute("data-chfb-state", "error");
-        state.root.innerHTML = renderHome({ status: "error" });
+        state.root.innerHTML = renderHome({
+          status: "error",
+          errorMessage: error && error.status === 401
+            ? t("cloud-home-sign-in-required", "Sign in to load your bots.")
+            : undefined
+        });
+        return null;
+      }).finally(function () {
+        state.loading = null;
       });
     } else {
       loadAndRender(state);

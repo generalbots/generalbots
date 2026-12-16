@@ -298,7 +298,12 @@
       var result = fn();
       markMountedDirty();
       syncMounted();
-      pushRangeEntry(before, snapshotRange(), selBefore, captureSelection());
+      var selAfter = captureSelection();
+      if (selBefore && !selAfter) {
+        restoreSelection(selBefore);
+        selAfter = captureSelection() || selBefore;
+      }
+      pushRangeEntry(before, snapshotRange(), selBefore, selAfter);
       return result;
     }
     ctrl.formatTransaction = formatTransaction;

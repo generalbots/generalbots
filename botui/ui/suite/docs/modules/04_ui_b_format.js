@@ -10,7 +10,10 @@ function docsInlineMarkCommand(command) {
 function docsFormat(command, value) {
   var article = getActiveArticle();
   if (!article) return;
-  article.focus();
+  var saved = typeof docsSavedSelection === "function" ? docsSavedSelection(article) : null;
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+  if (typeof article.focus === "function") article.focus();
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
   var mark = docsInlineMarkCommand(command);
   var range = mark && typeof getSelectionCharacterOffsets === "function" ? getSelectionCharacterOffsets(article) : null;
   article.__docsPendingFormat = range && range.end > range.start
@@ -19,13 +22,20 @@ function docsFormat(command, value) {
   var applied = false;
   try {
     gbFormat("styleWithCSS", true);
-    applied = gbFormat(command, value);
+    var virtual = article.__docsVirtualCtrl;
+    applied = virtual && typeof virtual.formatTransaction === "function" && !window.__docsVirtualFormatWrapped
+      ? virtual.formatTransaction(function () { return gbFormat(command, value); })
+      : gbFormat(command, value);
   } catch (e) {
     article.__docsPendingFormat = null;
     return;
   }
   if (applied === false) article.__docsPendingFormat = null;
   article.dispatchEvent(new Event("input", { bubbles: true }));
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+  if (typeof article.focus === "function") article.focus();
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+  if (typeof docsRememberSelection === "function") docsRememberSelection(article);
   docsSyncFormatState();
 }
 
@@ -214,23 +224,32 @@ function bindFormatToolbar(host) {
       event.preventDefault();
       docsFormat(button.getAttribute("data-cmd"));
     });
+    scope.addEventListener("mousedown", function (event) {
+      var control = event.target && event.target.closest ? event.target.closest("button,select,input,[data-cmd],[data-gb-color-for]") : null;
+      if (!control || !scope.contains(control) || !control.closest(".docs-toolbar")) return;
+      var article = getActiveArticle();
+      if (article && typeof docsRememberSelection === "function") docsRememberSelection(article);
+      if (control.tagName !== "SELECT" && control.tagName !== "INPUT" && event.preventDefault) event.preventDefault();
+    }, true);
+    scope.addEventListener("change", function (event) {
+      if (!event.target || !event.target.closest || !event.target.closest(".docs-toolbar")) return;
+      var article = getActiveArticle();
+      var saved = article && article.__docsLastSelection;
+      if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+    }, true);
     var color = scope.querySelector("#fmtColor");
     if (color) {
       var colorTrigger = scope.querySelector('[data-gb-color-for="fmtColor"]');
       if (window.GBColorPicker) window.GBColorPicker.enhance(color, { trigger: colorTrigger });
       color.addEventListener("gb-color-commit", function () { docsFormat("foreColor", color.value); });
-      color.addEventListener("change", function () {
-        if (!color._gbColorEnhanced) docsFormat("foreColor", color.value);
-      });
+      color.addEventListener("change", function () { if (!color._gbColorEnhanced) docsFormat("foreColor", color.value); });
     }
     var highlight = scope.querySelector("#fmtHighlight");
     if (highlight) {
       var highlightTrigger = scope.querySelector('[data-gb-color-for="fmtHighlight"]');
       if (window.GBColorPicker) window.GBColorPicker.enhance(highlight, { trigger: highlightTrigger });
       highlight.addEventListener("gb-color-commit", function () { docsFormat("hiliteColor", highlight.value); });
-      highlight.addEventListener("change", function () {
-        if (!highlight._gbColorEnhanced) docsFormat("hiliteColor", highlight.value);
-      });
+      highlight.addEventListener("change", function () { if (!highlight._gbColorEnhanced) docsFormat("hiliteColor", highlight.value); });
     }
     scope.addEventListener("keyup", docsSyncFormatState);
     scope.addEventListener("mouseup", docsSyncFormatState);

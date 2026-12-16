@@ -208,6 +208,7 @@ impl Builder {
                     self.open_table_row(false);
                 }
                 "td" | "th" => self.open_table_cell(name == "th", tag),
+                "br" if self.cell.is_some() => self.text.push(' '),
                 _ => {}
             }
             return;
@@ -404,25 +405,25 @@ pub(crate) fn parse(html: &str) -> Vec<Block> {
         }
 
         if closing {
-            if matches!(name, "style" | "script" | "head") {
+            if matches!(name.as_str(), "style" | "script" | "head") {
                 continue;
             }
-            builder.close(name, &mut out);
+            builder.close(&name, &mut out);
         } else {
-            if matches!(name, "style" | "script" | "head") {
-                skip_until = Some(name.to_string());
+            if matches!(name.as_str(), "style" | "script" | "head") {
+                skip_until = Some(name);
                 continue;
             }
-            if is_unsupported_embed(name) {
-                builder.push_unsupported(name, &mut out);
+            if is_unsupported_embed(&name) {
+                builder.push_unsupported(&name, &mut out);
                 if !self_closing {
-                    skip_until = Some(name.to_string());
+                    skip_until = Some(name);
                 }
                 continue;
             }
-            builder.open(name, body, &mut out);
+            builder.open(&name, body, &mut out);
             if self_closing {
-                builder.close(name, &mut out);
+                builder.close(&name, &mut out);
             }
         }
     }

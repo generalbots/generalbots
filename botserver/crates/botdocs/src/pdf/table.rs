@@ -107,16 +107,18 @@ fn grid(table: &Table) -> Grid<'_> {
         let mut column = 0usize;
         let mut placed = Vec::with_capacity(row.cells.len());
         for cell in &row.cells {
-            while occupied
-                .get(row_index)
-                .and_then(|row| row.get(column))
-                .copied()
-                .unwrap_or(false)
-            {
-                column += 1;
-            }
             let colspan = cell.colspan.clamp(1, MAX_SPAN);
             let rowspan = cell.rowspan.clamp(1, MAX_SPAN);
+            loop {
+                let blocked = occupied.get(row_index).is_some_and(|occupied_row| {
+                    (column..column.saturating_add(colspan))
+                        .any(|slot| occupied_row.get(slot).copied().unwrap_or(false))
+                });
+                if !blocked {
+                    break;
+                }
+                column += 1;
+            }
             let end_column = column.saturating_add(colspan);
             let end_row = row_index.saturating_add(rowspan).min(row_count);
             for covered_row in occupied.iter_mut().take(end_row).skip(row_index) {
@@ -178,13 +180,17 @@ pub(crate) fn column_widths(table: &Table, total: f32) -> Vec<f32> {
 /// overflowing the cell, so long unbroken content stays inside its merged cell
 /// and is never clipped.
 pub(crate) fn wrap_cell(text: &str, width: f32) -> Vec<String> {
-    let available = (width - CELL_GAP).max(TABLE_LEADING);
-    let space_width = measure(" ", TABLE_SIZE, false, false);
+    wrap_cell_styled(text, width, false)
+}
+
+fn wrap_cell_styled(text: &str, width: f32, bold: bool) -> Vec<String> {
+    let available = (width - CELL_GAP).max(1.0);
+    let space_width = measure(" ", TABLE_SIZE, bold, false);
     let mut lines: Vec<String> = Vec::new();
     let mut line = String::new();
     let mut line_width = 0.0;
     for word in text.split_whitespace() {
-        let word_width = measure(word, TABLE_SIZE, false, false);
+        let word_width = measure(word, TABLE_SIZE, bold, false);
         if !line.is_empty() && line_width + space_width + word_width <= available {
             line.push(' ');
             line.push_str(word);
@@ -203,7 +209,7 @@ pub(crate) fn wrap_cell(text: &str, width: f32) -> Vec<String> {
         for ch in word.chars() {
             let mut buffer = [0_u8; 4];
             let encoded = ch.encode_utf8(&mut buffer);
-            let char_width = measure(encoded, TABLE_SIZE, false, false);
+            let char_width = measure(encoded, TABLE_SIZE, bold, false);
             if !line.is_empty() && line_width + char_width > available {
                 lines.push(std::mem::take(&mut line));
                 line_width = 0.0;
@@ -250,8 +256,11 @@ fn lay_row(row: &TableRow, placed: &[PlacedCell<'_>], widths: &[f32]) -> LaidRow
             .skip(item.column)
             .take(item.colspan)
             .sum::<f32>();
-        let width = width.max(MIN_COLUMN);
-        let lines = wrap_cell(&item.cell.text, width);
+        let lines = if row.header {
+            wrap_cell_styled(&item.cell.text, width, true)
+        } else {
+            wrap_cell(&item.cell.text, width)
+        };
         line_count = line_count.max(lines.len());
         cells.push(LaidCell { x, lines });
     }
@@ -263,12 +272,11 @@ fn lay_row(row: &TableRow, placed: &[PlacedCell<'_>], widths: &[f32]) -> LaidRow
 }
 
 impl Layouter {
-    /// Lays a table out at the current cursor, repeating its header row on
+    /// Lays a table out at the current cursor, repeating its header rows on
     /// every page it continues on and splitting oversized rows line by line.
     pub(crate) fn add_table(&mut self, table: &Table, block: usize) {
         let layout = grid(table);
-        let columns = layout.columns;
-        if columns == 0 {
+        if layout.columns == 0 {
             return;
         }
         let widths = column_widths(table, PAGE_WIDTH - MARGIN * 2.0);
@@ -278,20 +286,22 @@ impl Layouter {
             .enumerate()
             .map(|(index, row)| lay_row(row, &layout.rows[index], &widths))
             .collect();
-        let header_index = table.rows.iter().position(|row| row.header);
+        let header_indices: Vec<usize> = laid
+            .iter()
+            .enumerate()
+            .filter_map(|(index, row)| row.header.then_some(index))
+            .collect();
         let body_height = self.content_top() - self.content_bottom();
-        let header_height = header_index
-            .and_then(|position| laid.get(position))
-            .map(LaidRow::height)
-            .unwrap_or(0.0);
 
         for (index, row) in laid.iter().enumerate() {
+            let headers: Vec<&LaidRow> = header_indices
+                .iter()
+                .filter(|&&header_index| header_index < index)
+                .map(|&header_index| &laid[header_index])
+                .collect();
+            let headers_height: f32 = headers.iter().map(|header| header.height()).sum();
+            let fresh_height = (body_height - headers_height).max(0.0);
             let height = row.height();
-            let fresh_height = if header_index == Some(index) || header_index.is_none() {
-                body_height
-            } else {
-                (body_height - header_height).max(0.0)
-            };
             let needs_page = self.cursor() - height < self.content_bottom();
             // A row taller than a whole continuation page cannot benefit from
             // moving it first: split it from the current page so no page is
@@ -299,27 +309,37 @@ impl Layouter {
             let oversized_for_page = height > fresh_height;
             if needs_page && !self.page_is_empty() && !oversized_for_page {
                 self.start_page();
-                if header_index != Some(index) {
-                    if let Some(header_position) = header_index {
-                        if let Some(header) = laid.get(header_position) {
-                            self.place_row(header, block, None);
-                        }
-                    }
-                }
+                self.place_headers(&headers, block);
             }
-            let repeat = if header_index == Some(index) {
-                None
-            } else {
-                header_index.and_then(|position| laid.get(position))
-            };
-            self.place_row(row, block, repeat);
+            self.place_row(row, block, &headers);
+        }
+    }
+
+    fn place_headers(&mut self, headers: &[&LaidRow], block: usize) {
+        for header in headers {
+            self.place_row(header, block, &[]);
+        }
+    }
+
+    fn headers_leave_room(&self, headers: &[&LaidRow]) -> bool {
+        if headers.is_empty() {
+            return true;
+        }
+        let headers_height: f32 = headers.iter().map(|header| header.height()).sum();
+        let body_height = self.content_top() - self.content_bottom();
+        headers_height + TABLE_LEADING + ROW_PADDING <= body_height
+    }
+
+    fn repeat_headers_on_continuation(&mut self, headers: &[&LaidRow], block: usize) {
+        if self.headers_leave_room(headers) {
+            self.place_headers(headers, block);
         }
     }
 
     /// Draws one wrapped row. If it overflows the page, only the lines that
     /// fit are drawn and the remainder continues on the next page (with the
-    /// repeated header), preserving every cell line at its column x.
-    fn place_row(&mut self, row: &LaidRow, block: usize, repeat_header: Option<&LaidRow>) {
+    /// repeated headers), preserving every cell line at its column x.
+    fn place_row(&mut self, row: &LaidRow, block: usize, headers: &[&LaidRow]) {
         let mut next_line = 0usize;
         while next_line < row.line_count {
             let start_y = self.cursor();
@@ -327,9 +347,7 @@ impl Layouter {
             if available == 0 {
                 if !self.page_is_empty() {
                     self.start_page();
-                    if let Some(header) = repeat_header {
-                        self.place_row(header, block, None);
-                    }
+                    self.repeat_headers_on_continuation(headers, block);
                     continue;
                 }
                 // Degenerate bounds with no room for a line still make progress.
@@ -347,9 +365,7 @@ impl Layouter {
             self.set_cursor(cursor);
             if !finished {
                 self.start_page();
-                if let Some(header) = repeat_header {
-                    self.place_row(header, block, None);
-                }
+                self.repeat_headers_on_continuation(headers, block);
             }
         }
     }
