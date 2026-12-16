@@ -334,7 +334,7 @@
       var name = el.getAttribute("data-icon");
       var size = parseInt(el.getAttribute("data-icon-size"), 10) || 16;
       var commandId = el.getAttribute("data-command-icon");
-      var markup = commandId === null ? html(name, size) : command(commandId, size);
+      var markup = commandId === null ? render(name, size) : command(commandId, size);
       el.innerHTML = markup;
       el.setAttribute("data-icon-ready", "");
       if (!el.hasAttribute("aria-hidden")) el.setAttribute("aria-hidden", "true");
