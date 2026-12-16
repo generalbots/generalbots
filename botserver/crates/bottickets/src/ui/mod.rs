@@ -31,6 +31,7 @@ mod handle_stats_by_status;
 mod handle_ai_suggest;
 mod stats_helpers;
 mod sla_queue;
+mod escalation_preview;
 mod reply;
 
 pub use html_escape::*;
@@ -39,6 +40,7 @@ use handle_stats_by_status::*;
 use handle_ai_suggest::*;
 use stats_helpers::*;
 use sla_queue::*;
+use escalation_preview::*;
 use reply::*;
 
 #[cfg(test)]
