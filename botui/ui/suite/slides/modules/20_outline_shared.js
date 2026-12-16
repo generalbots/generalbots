@@ -67,6 +67,15 @@ function soSave(name, value) {
   } catch (error) { return false; }
 }
 
+function soCanvas() {
+  if (typeof window !== "undefined" && window.SlideCanvas &&
+      typeof window.SlideCanvas.activeCanvas === "function") {
+    var active = window.SlideCanvas.activeCanvas();
+    if (active) return active;
+  }
+  return so$("#slide-canvas") || document.getElementById("slide-canvas");
+}
+
 function soSlides() {
   var host = so$("#sidebar-thumbs");
   var thumbs = [];
@@ -91,13 +100,13 @@ function soSlides() {
     list.push({ index: index, thumb: resolved, elements: so$$(".sl-element", resolved), canvasElements: [] });
   });
   if (!list.length) {
-    var fallbackCanvas = so$("#slide-canvas") || document.getElementById("slide-canvas");
+    var fallbackCanvas = soCanvas();
     if (fallbackCanvas) {
       var fallbackIndex = parseInt(fallbackCanvas.getAttribute("data-slide-id") || "0", 10) || 0;
       list.push({ index: fallbackIndex, thumb: null, elements: so$$(".sl-element", fallbackCanvas), canvasElements: [] });
     }
   }
-  var canvas = so$("#slide-canvas") || document.getElementById("slide-canvas");
+  var canvas = soCanvas();
   if (canvas) {
     var current = parseInt(canvas.getAttribute("data-slide-id") || "0", 10) || 0;
     list.forEach(function (slide) {

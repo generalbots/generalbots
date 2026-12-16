@@ -223,9 +223,13 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
     let page = slide
         .as_ref()
         .map(|s| {
-            slide_size
-                .map(crate::layouts::page_for_size)
-                .unwrap_or_else(|| crate::layouts::page_for_slide(s))
+            if s.layout.trim().eq_ignore_ascii_case("poster") {
+                crate::layouts::page_for_slide(s)
+            } else {
+                slide_size
+                    .map(crate::layouts::page_for_size)
+                    .unwrap_or_else(|| crate::layouts::page_for_slide(s))
+            }
         })
         .unwrap_or(crate::layouts::WIDE_PAGE);
     let page_w = page.width;

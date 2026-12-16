@@ -161,11 +161,12 @@
   function findElement(id) {
     if (!id) return null;
     if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
-      var resolved = window.SlideCanvas.elementById(id);
-      if (resolved) return resolved;
+      return window.SlideCanvas.elementById(id);
     }
-    return document.querySelector('#slide-canvas [data-id="' + CSS.escape(String(id)) + '"]') ||
-      document.querySelector('#slide-canvas [data-id="' + String(id).replace(/"/g, '\\"') + '"]');
+    var escaped = window.CSS && typeof window.CSS.escape === "function"
+      ? window.CSS.escape(String(id))
+      : String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    return document.querySelector('#slide-canvas [data-id="' + escaped + '"]');
   }
   function updateButtons() {
     var u = document.getElementById("slidesUndoBtn");
@@ -235,6 +236,8 @@
         element_id: el.dataset.id,
         style: style
       })
+    }).then(function (response) {
+      if (!response.ok) throw new Error("slides persist " + response.status);
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist style update", err);
       queueStyle(action, el.dataset.id, style);
@@ -279,9 +282,12 @@
   function applyDeleteAction(action) {
     var el = findElement(action.elementId);
     if (!el) return true;                 // already gone: that is the intended state
+    var parent = el.parentNode;
+    var nextSibling = el.nextSibling;
+    var wasSelected = !!(window.SlideCanvas && window.SlideCanvas.selectedId === action.elementId);
     applying = true;
     try {
-      if (window.SlideCanvas && window.SlideCanvas.selectedId === action.elementId) {
+      if (wasSelected) {
         window.SlideCanvas.deselectAll();
       }
       el.remove();
@@ -294,8 +300,18 @@
         slide_index: targetSlide(action),
         element_id: action.elementId
       })
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist delete", err);
+      if (parent && parent.isConnected !== false && (!parent.contains || !parent.contains(el))) {
+        var reference = nextSibling && nextSibling.parentNode === parent ? nextSibling : null;
+        try { parent.insertBefore(el, reference); } catch (_) { parent.appendChild(el); }
+        if (wasSelected && window.SlideCanvas && !window.SlideCanvas.selectedId &&
+            typeof window.SlideCanvas.selectElement === "function") {
+          window.SlideCanvas.selectElement(el);
+        }
+      }
       toast(t("slides-undo-delete-failed", "Could not save deletion"));
     });
     return true;

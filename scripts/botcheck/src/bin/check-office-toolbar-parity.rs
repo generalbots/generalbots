@@ -24,6 +24,10 @@ const REL_TOOLBARS: [&str; 3] = [
     "botui/ui/suite/sheet",
     "botui/ui/suite/slides",
 ];
+
+#[cfg(test)]
+#[path = "slides_canvas_scene_tests.rs"]
+mod slides_canvas_scene_tests;
 const REL_CATALOG: &str = "botserver/src/apps/commands";
 
 #[derive(Debug)]

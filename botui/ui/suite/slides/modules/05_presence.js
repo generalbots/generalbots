@@ -8,12 +8,12 @@
   function elById(id) {
     if (!id) return null;
     if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
-      const active = window.SlideCanvas.elementById(id);
-      if (active) return active;
+      return window.SlideCanvas.elementById(id);
     }
-    const inCanvas = document.querySelector('#slide-canvas [data-id="' + id + '"]');
+    const escaped = String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const inCanvas = document.querySelector('#slide-canvas [data-id="' + escaped + '"]');
     if (inCanvas) return inCanvas;
-    return document.querySelector('#slides-content [data-id="' + id + '"]');
+    return document.querySelector('#slides-content [data-id="' + escaped + '"]');
   }
 
   function removeCursor(userId) {

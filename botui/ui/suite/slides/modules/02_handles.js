@@ -18,12 +18,9 @@ SlideCanvas.selectionCanvas = function (el) {
 SlideCanvas.findHandles = function (el) {
   if (!el || !el.dataset || !el.dataset.id) return null;
   var canvas = this.selectionCanvas(el);
-  if (!canvas || !canvas.querySelector) return null;
+  if (!canvas || !canvas.querySelectorAll) return null;
   var id = String(el.dataset.id);
-  var direct = canvas.querySelector('.sl-handles-container[data-handle-for="' +
-    id.replace(/"/g, '\\"') + '"]');
-  if (direct) return direct;
-  var list = canvas.querySelectorAll ? canvas.querySelectorAll(".sl-handles-container") : [];
+  var list = canvas.querySelectorAll(".sl-handles-container");
   for (var i = 0; i < list.length; i += 1) {
     if (list[i].dataset && list[i].dataset.handleFor === id) return list[i];
   }
@@ -32,15 +29,17 @@ SlideCanvas.findHandles = function (el) {
 
 SlideCanvas.syncHandles = function (el) {
   if (!el) return;
-  var container = this.findHandles(el) || el.querySelector(".sl-handles-container");
+  var container = this.findHandles(el) || (el.querySelector && el.querySelector(".sl-handles-container"));
   if (!container) return;
-  var x = parseFloat(el.style.left) || 0;
-  var y = parseFloat(el.style.top) || 0;
-  var w = parseFloat(el.style.width) || el.offsetWidth || 0;
-  var h = parseFloat(el.style.height) || el.offsetHeight || 0;
+  var parsedX = parseFloat(el.style.left);
+  var parsedY = parseFloat(el.style.top);
+  var parsedW = parseFloat(el.style.width);
+  var parsedH = parseFloat(el.style.height);
+  var x = isFinite(parsedX) ? parsedX : 0;
+  var y = isFinite(parsedY) ? parsedY : 0;
+  var w = isFinite(parsedW) ? parsedW : (el.offsetWidth || 0);
+  var h = isFinite(parsedH) ? parsedH : (el.offsetHeight || 0);
   var rotation = parseFloat(el.dataset.rotation) || 0;
-  var zoom = this.scale || 1;
-  if (!(zoom > 0)) zoom = 1;
   container.style.left = x + "px";
   container.style.top = y + "px";
   container.style.width = w + "px";
@@ -106,8 +105,10 @@ SlideCanvas.makeResizeHandler = function (hd, el) {
     if (pe.button !== undefined && pe.button !== 0) return;
     var startL = parseFloat(el.style.left) || 0;
     var startT = parseFloat(el.style.top) || 0;
-    var startW = parseFloat(el.style.width) || el.offsetWidth;
-    var startH = parseFloat(el.style.height) || el.offsetHeight;
+    var parsedStartW = parseFloat(el.style.width);
+    var parsedStartH = parseFloat(el.style.height);
+    var startW = isFinite(parsedStartW) ? parsedStartW : el.offsetWidth;
+    var startH = isFinite(parsedStartH) ? parsedStartH : el.offsetHeight;
     var startX = pe.clientX;
     var startY = pe.clientY;
     var scale = self.scale || 1;
@@ -129,32 +130,38 @@ SlideCanvas.makeResizeHandler = function (hd, el) {
     var onMove = function (ev) {
       var dxPx = ev.clientX - startX;
       var dyPx = ev.clientY - startY;
-      if (!moved && Math.abs(dxPx) < 1 && Math.abs(dyPx) < 1) return;
+      if (!moved && Math.sqrt(dxPx * dxPx + dyPx * dyPx) < DRAG_THRESHOLD) return;
       moved = true;
       var dxScreen = dxPx / scale;
       var dyScreen = dyPx / scale;
       // Resize along the element's local axes so a rotated object does not
-      // stretch diagonally.
+      // stretch diagonally; keep the opposite edge anchored in screen space.
       var dx = dxScreen * cos + dyScreen * sin;
       var dy = -dxScreen * sin + dyScreen * cos;
       var nx = startL, ny = startT, nw = startW, nh = startH;
 
       if (pos.indexOf("e") >= 0) {
         nw = Math.max(20, startW + dx);
+        var growEast = nw - startW;
+        nx += growEast * (cos - 1) / 2;
+        ny += growEast * sin / 2;
       }
       if (pos.indexOf("w") >= 0) {
         var west = Math.min(startW - 20, dx);
-        nx = startL + west * cos;
-        ny = startT - west * sin;
+        nx += west * (1 + cos) / 2;
+        ny += west * sin / 2;
         nw = startW - west;
       }
       if (pos.indexOf("s") >= 0) {
         nh = Math.max(20, startH + dy);
+        var growSouth = nh - startH;
+        nx -= growSouth * sin / 2;
+        ny += growSouth * (cos - 1) / 2;
       }
       if (pos.indexOf("n") >= 0) {
         var north = Math.min(startH - 20, dy);
-        nx += north * sin;
-        ny += north * cos;
+        nx -= north * sin / 2;
+        ny += north * (1 + cos) / 2;
         nh = startH - north;
       }
 
@@ -208,16 +215,24 @@ SlideCanvas.makeRotateHandler = function (rotEl, line, el) {
     var cx = rect.left + rect.width / 2;
     var cy = rect.top + rect.height / 2;
     var startRotation = parseFloat(el.dataset.rotation) || 0;
+    var startX = pe.clientX;
+    var startY = pe.clientY;
+    var startAngle = Math.atan2(pe.clientY - cy, pe.clientX - cx);
     var pointerId = pe.pointerId;
-    var changed = false;
+    var moved = false;
     var last = startRotation;
 
     var onMove = function (ev) {
+      var dxPx = ev.clientX - startX;
+      var dyPx = ev.clientY - startY;
+      if (!moved && Math.sqrt(dxPx * dxPx + dyPx * dyPx) < DRAG_THRESHOLD) return;
+      moved = true;
       var dx = ev.clientX - cx;
       var dy = ev.clientY - cy;
-      var deg = (Math.atan2(dy, dx) * 180 / Math.PI) + 90;
-      deg = Math.round(deg);
-      if (deg !== startRotation) changed = true;
+      var delta = Math.atan2(dy, dx) - startAngle;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      var deg = Math.round(startRotation + delta * 180 / Math.PI);
       last = deg;
       el.dataset.rotation = deg;
       el.style.transform = "rotate(" + deg + "deg)";
@@ -231,7 +246,7 @@ SlideCanvas.makeRotateHandler = function (rotEl, line, el) {
       if (el.releasePointerCapture && pointerId !== undefined) {
         try { el.releasePointerCapture(pointerId); } catch (err) { /* not captured */ }
       }
-      if (!changed) return;
+      if (!moved) return;
       if (!commit) {
         el.dataset.rotation = startRotation;
         el.style.transform = "rotate(" + startRotation + "deg)";

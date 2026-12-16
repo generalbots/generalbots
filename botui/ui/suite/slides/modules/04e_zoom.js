@@ -7,7 +7,7 @@
   var doc = window.document;
   if (!doc) return;
 
-  var state = { mode: "fit", zoom: 1, bound: false, observer: null };
+  var state = { mode: "fit", zoom: 1, bound: false, observer: null, observedHost: null, deckKey: null };
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -131,18 +131,33 @@
     return setZoom(current * Number(factor || 1));
   }
 
+  function deckKeyOf(canvas) {
+    var view = canvas && canvas.closest
+      ? canvas.closest(".sl-view[data-presentation-id]")
+      : null;
+    return view && view.getAttribute ? (view.getAttribute("data-presentation-id") || "") : "";
+  }
+
   function observe() {
-    if (state.observer || typeof window.ResizeObserver !== "function") return;
+    if (typeof window.ResizeObserver !== "function") return;
     var canvas = activeCanvas();
     var host = scrollHost(canvas);
     if (!host) return;
+    if (state.observer && state.observedHost === host) return;
+    if (state.observer) {
+      try { state.observer.disconnect(); } catch (_) { /* already gone */ }
+      state.observer = null;
+      state.observedHost = null;
+    }
     try {
       state.observer = new window.ResizeObserver(function () {
         if (state.mode === "fit") apply();
       });
       state.observer.observe(host);
+      state.observedHost = host;
     } catch (_) {
       state.observer = null;
+      state.observedHost = null;
     }
   }
 
@@ -182,9 +197,13 @@
       }, { passive: false });
     }
     observe();
-    // A newly attached slide canvas always starts at Fit, the authored page
-    // size is read from its data attributes.
-    state.mode = "fit";
+    // A newly attached deck starts at Fit; moving between slides of the same
+    // deck keeps the user's chosen 100%/+/- scale.
+    var deckKey = deckKeyOf(current);
+    if (state.deckKey !== deckKey) {
+      state.deckKey = deckKey;
+      state.mode = "fit";
+    }
     return apply();
   }
 

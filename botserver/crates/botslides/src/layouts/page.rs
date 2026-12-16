@@ -79,9 +79,19 @@ pub fn page_for_slide(slide: &Slide) -> SlidePage {
     page_for_layout(&slide.layout)
 }
 
-/// The deck's authored page (`p:sldSz`) as a printable page.
+/// The deck's authored page (`p:sldSz`) as a printable page. A missing or
+/// invalid authored size keeps the standard 16:9 page so a corrupt deck can
+/// never produce a zero-width canvas or a division by zero.
 pub fn page_for_size(size: SlideSize) -> SlidePage {
-    SlidePage::new(size.width, size.height)
+    if size.width.is_finite()
+        && size.height.is_finite()
+        && size.width > 0.0
+        && size.height > 0.0
+    {
+        SlidePage::new(size.width, size.height)
+    } else {
+        WIDE_PAGE
+    }
 }
 
 /// The page a slide is drawn on when its deck's authored size is known. A

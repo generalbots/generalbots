@@ -43,7 +43,10 @@ SlideCanvas.deselectAll = function () {
 SlideCanvas.selectElement = function (el) {
   var self = this;
   this.selectedId = el.dataset.id;
-  $$(".sl-element", this.canvas).forEach(function (x) {
+  var canvas = (el.closest && el.closest(".sl-canvas")) ||
+    (this.activeCanvas ? this.activeCanvas() : this.canvas);
+  $$(".sl-element", canvas).forEach(function (x) {
+    if (x.classList && x.classList.contains && x.classList.contains("sl-preview-element")) return;
     var isSel = x === el;
     x.style.outline = isSel ? "2px solid var(--id-accent)" : "none";
     if (isSel) {
@@ -78,17 +81,19 @@ SlideCanvas.bindElement = function (el) {
     var cRect = canvas ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
     var scale = self.scale || 1;
     if (!(scale > 0)) scale = 1;
+    var parsedLeft = parseFloat(el.style.left);
+    var parsedTop = parseFloat(el.style.top);
     var start = {
       x: e.clientX,
       y: e.clientY,
-      left: parseFloat(el.style.left) || ((rect.left - cRect.left) / scale),
-      top: parseFloat(el.style.top) || ((rect.top - cRect.top) / scale),
+      left: isFinite(parsedLeft) ? parsedLeft : ((rect.left - cRect.left) / scale),
+      top: isFinite(parsedTop) ? parsedTop : ((rect.top - cRect.top) / scale),
       moved: false
     };
     var onMove = function (ev) {
       var dxPx = ev.clientX - start.x;
       var dyPx = ev.clientY - start.y;
-      if (!start.moved && Math.sqrt(dxPx * dxPx + dyPx * dyPx) < 3) return;
+      if (!start.moved && Math.sqrt(dxPx * dxPx + dyPx * dyPx) < DRAG_THRESHOLD) return;
       start.moved = true;
       var dx = dxPx / scale;
       var dy = dyPx / scale;
@@ -189,9 +194,12 @@ SlideCanvas.deleteElement = function (el) {
     console.error("[gb-slides] Failed to delete element:", err);
     // #4190 — a failed delete restores the object, selection and preview so
     // the user never sees a ghost deletion the server rejected.
-    if (parent && parent.isConnected !== false) {
-      try { parent.insertBefore(el, nextSibling); } catch (_) { parent.appendChild(el); }
-      if (wasSelected && this && typeof this.selectElement === "function") this.selectElement(el);
+    if (parent && parent.isConnected !== false && (!parent.contains || !parent.contains(el))) {
+      var reference = nextSibling && nextSibling.parentNode === parent ? nextSibling : null;
+      try { parent.insertBefore(el, reference); } catch (_) { parent.appendChild(el); }
+      if (wasSelected && this && typeof this.selectElement === "function" && !this.selectedId) {
+        this.selectElement(el);
+      }
     }
     if (window.GBToasts && window.GBToasts.show) {
       window.GBToasts.show(
@@ -223,36 +231,32 @@ SlideCanvas.bindGlobalKeys = function () {
     var step = e.shiftKey ? 10 : 1;
     var x = parseFloat(el.style.left) || 0;
     var y = parseFloat(el.style.top) || 0;
-    if (e.key === "ArrowLeft") { x -= step; e.preventDefault(); }
-    else if (e.key === "ArrowRight") { x += step; e.preventDefault(); }
-    else if (e.key === "ArrowUp") { y -= step; e.preventDefault(); }
-    else if (e.key === "ArrowDown") { y += step; e.preventDefault(); }
+    var changed = {};
+    var previous = {};
+    if (e.key === "ArrowLeft") { previous.left = x + "px"; x -= step; changed.x = true; e.preventDefault(); }
+    else if (e.key === "ArrowRight") { previous.left = x + "px"; x += step; changed.x = true; e.preventDefault(); }
+    else if (e.key === "ArrowUp") { previous.top = y + "px"; y -= step; changed.y = true; e.preventDefault(); }
+    else if (e.key === "ArrowDown") { previous.top = y + "px"; y += step; changed.y = true; e.preventDefault(); }
     else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       self.deleteElement(el);
       return;
     } else { return; }
-    el.style.left = x + "px";
-    el.style.top = y + "px";
+    if (changed.x) el.style.left = x + "px";
+    if (changed.y) el.style.top = y + "px";
     if (self.syncHandles) self.syncHandles(el);
-    self.persistElement(el, null, { x: true, y: true });
+    self.persistElement(el, null, changed, previous);
   });
 };
 
 SlideCanvas.bindCanvasScroll = function (host) {
+  if (!host) return;
   var c = host.querySelector(".sl-canvas-scroll");
   if (!c) return;
   if (c.dataset.gbScrollBound) return;
+  // Wheel zoom is owned by GBSlidesZoom (04e_zoom.js) so Fit, 100% and the
+  // +/- controls share one scale and the event never zooms twice.
   c.dataset.gbScrollBound = "1";
-  var self = this;
-  c.addEventListener("wheel", function (e) {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      if (window.GBSlidesZoom && typeof window.GBSlidesZoom.zoomBy === "function") {
-        window.GBSlidesZoom.zoomBy(e.deltaY < 0 ? 1.1 : 0.9);
-      }
-    }
-  }, { passive: false });
 };
 
 SlideCanvas.bindQuickShapes = function () {
@@ -346,7 +350,10 @@ SlideCanvas.persistElement = function (el, text, changed, previous) {
     if (previous.top !== undefined) el.style.top = previous.top;
     if (previous.width !== undefined) el.style.width = previous.width;
     if (previous.height !== undefined) el.style.height = previous.height;
-    if (previous.rotation !== undefined) el.dataset.rotation = previous.rotation;
+    if (previous.rotation !== undefined) {
+      el.dataset.rotation = previous.rotation;
+      if (self && typeof self.updateRotationInput === "function") self.updateRotationInput(el);
+    }
     if (previous.transform !== undefined) el.style.transform = previous.transform;
     if (self && self.syncHandles) self.syncHandles(el);
   };
@@ -411,9 +418,17 @@ SlideCanvas.bindRotationInput = function () {
   var self = this;
   if (inp && !inp.dataset.gbRotBound) {
     inp.dataset.gbRotBound = "1";
+    var rotationState = function (el) {
+      var r = parseFloat(el.dataset.rotation) || 0;
+      return {
+        rotation: String(r),
+        transform: el.style.transform || ("rotate(" + r + "deg)")
+      };
+    };
     inp.addEventListener("input", function () {
       var el = self.elementById(self.selectedId);
       if (!el) return;
+      if (!el._gbRotationPrevious) el._gbRotationPrevious = rotationState(el);
       var v = parseFloat(inp.value) || 0;
       el.dataset.rotation = v;
       el.style.transform = "rotate(" + v + "deg)";
@@ -422,11 +437,15 @@ SlideCanvas.bindRotationInput = function () {
     inp.addEventListener("change", function () {
       var el = self.elementById(self.selectedId);
       if (!el) return;
+      var previous = el._gbRotationPrevious || rotationState(el);
+      delete el._gbRotationPrevious;
       var v = parseFloat(inp.value) || 0;
       el.dataset.rotation = v;
       el.style.transform = "rotate(" + v + "deg)";
       if (self.syncHandles) self.syncHandles(el);
-      self.persistElement(el, null, { rotation: true });
+      if (String(previous.rotation) !== String(v)) {
+        self.persistElement(el, null, { rotation: true }, previous);
+      }
     });
   }
   if (rst && !rst.dataset.gbRotBound) {
@@ -434,11 +453,16 @@ SlideCanvas.bindRotationInput = function () {
     rst.addEventListener("click", function () {
       var el = self.elementById(self.selectedId);
       if (!el) return;
+      var old = parseFloat(el.dataset.rotation) || 0;
+      var previous = {
+        rotation: String(old),
+        transform: el.style.transform || ("rotate(" + old + "deg)")
+      };
       el.dataset.rotation = 0;
       el.style.transform = "rotate(0deg)";
       if (inp) inp.value = 0;
       if (self.syncHandles) self.syncHandles(el);
-      self.persistElement(el, null, { rotation: true });
+      self.persistElement(el, null, { rotation: true }, previous);
     });
   }
 };

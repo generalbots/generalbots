@@ -6,8 +6,16 @@ var SlidesInsertPlace = {
   _cascade: 0,
 };
 
+SlidesInsertPlace.canvas = function () {
+  if (window.SlideCanvas && typeof window.SlideCanvas.activeCanvas === "function") {
+    var active = window.SlideCanvas.activeCanvas();
+    if (active) return active;
+  }
+  return document.getElementById("slide-canvas");
+};
+
 SlidesInsertPlace.slide = function () {
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = this.canvas();
   return canvas ? (parseInt(canvas.dataset.slideId, 10) || 0) : 0;
 };
 
@@ -23,7 +31,7 @@ SlidesInsertPlace.theme = function () {
     primary: T.color ? (T.color("accent") || "") : "",
     bg: T.color ? (T.color("surface") || T.color("paper") || "") : ""
   };
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = SlidesInsertPlace.canvas();
   if (canvas && canvas.dataset.bg) theme.bg = canvas.dataset.bg;
   var dot = document.querySelector(".sl-status-bar span span");
   if (dot && window.getComputedStyle) {

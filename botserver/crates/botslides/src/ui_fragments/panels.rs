@@ -138,9 +138,16 @@ pub async fn handle_slide_sorter<D: crate::storage::DriveOps>(
             Vec::new()
         }
     };
+    let mut slide_size: Option<crate::types::SlideSize> = payload
+        .get("slide_size")
+        .cloned()
+        .and_then(|value| serde_json::from_value(value).ok());
     if slides.is_empty() {
         match super::get_bridge::load_or_blank(&state, &user, pid, false).await {
-            Ok(pres) => slides = pres.slides,
+            Ok(pres) => {
+                slides = pres.slides;
+                slide_size = pres.slide_size;
+            }
             Err(_) => slides = Vec::new(),
         }
     }
@@ -169,9 +176,16 @@ pub async fn handle_slide_sorter<D: crate::storage::DriveOps>(
             None => String::new(),
         };
         let truncated = text.chars().take(60).collect::<String>();
+        let page = if slide.layout.trim().eq_ignore_ascii_case("poster") {
+            crate::layouts::page_for_slide(slide)
+        } else {
+            slide_size
+                .map(crate::layouts::page_for_size)
+                .unwrap_or_else(|| crate::layouts::page_for_slide(slide))
+        };
         html.push_str(&format!(
             r##"<div class="sl-sorter-item" draggable="true" data-index="{i}" style="padding:8px;background:{bg};border:1px solid #334155;border-radius:6px;cursor:grab;">
-<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:10px;padding:6px;text-align:center;overflow:hidden;border-radius:4px;background:rgba(0,0,0,0.3);">{truncated}</div>
+<div style="aspect-ratio:{pw}/{ph};display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:10px;padding:6px;text-align:center;overflow:hidden;border-radius:4px;background:rgba(0,0,0,0.3);">{truncated}</div>
 <div style="font-size:11px;color:#cbd5e1;margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:4px;">
 <span>Slide <span class="sl-sorter-order">{n}</span></span>
 <span style="display:flex;gap:2px;">
@@ -183,7 +197,9 @@ pub async fn handle_slide_sorter<D: crate::storage::DriveOps>(
             i = i,
             bg = html_escape(&bg),
             truncated = html_escape(&truncated),
-            n = i + 1
+            n = i + 1,
+            pw = page.width,
+            ph = page.height
         ));
     }
     html.push_str(

@@ -55,7 +55,10 @@
 
   /** Index of the slide currently on the canvas. */
   function slideIndex() {
-    var canvas = document.getElementById ? document.getElementById("slide-canvas") : null;
+    var active = window.SlideCanvas && typeof window.SlideCanvas.activeCanvas === "function"
+      ? window.SlideCanvas.activeCanvas()
+      : null;
+    var canvas = active || (document.getElementById ? document.getElementById("slide-canvas") : null);
     if (!canvas || !canvas.dataset) return 0;
     var index = parseInt(canvas.dataset.slideId, 10);
     return isNaN(index) ? 0 : index;

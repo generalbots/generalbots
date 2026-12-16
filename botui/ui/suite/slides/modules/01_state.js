@@ -8,6 +8,7 @@ var SCALE_MAX = 2.0;
 var H_SZ = 8;
 var ROT_H_SZ = 10;
 var ROT_OFF = 28;
+var DRAG_THRESHOLD = 3;
 
 function $(s, r) { return (r || document).querySelector(s); }
 function $$(s, r) { return Array.from((r || document).querySelectorAll(s)); }
@@ -81,6 +82,9 @@ var SlideCanvas = {
     if (!canvas || !canvas.querySelectorAll) return null;
     var list = canvas.querySelectorAll(".sl-element");
     for (var i = 0; i < list.length; i += 1) {
+      if (list[i].classList && list[i].classList.contains &&
+          list[i].classList.contains("sl-preview-element")) continue;
+      if ((" " + (list[i].className || "") + " ").indexOf(" sl-preview-element ") >= 0) continue;
       if (list[i].dataset && list[i].dataset.id === id) return list[i];
       if (list[i].getAttribute && list[i].getAttribute("data-id") === id) return list[i];
     }
