@@ -767,3 +767,6 @@ lists-member-count = Участников: {count}
 lists-updated = Обновлено {date}
 lists-description-label = Описание
 lists-name-required = Введите название списка.
+
+fraud-reports-unavailable = Создание отчетов недоступно в этой сборке
+fraud-error-refresh-reports = Не удалось обновить отчеты; показан последний загруженный список

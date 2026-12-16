@@ -290,6 +290,30 @@ async fn send_campaign_email_scoped(
         bot_id,
         Some(headers.as_str()),
     ) {
+        Ok(msg_id) if !crate::state::is_configured_receipt(&msg_id) => {
+            let error = "email transport did not acknowledge delivery".to_string();
+            if let Some(recipient_id) = payload.recipient_id {
+                if let Err(db_error) = diesel::update(
+                    marketing_recipients::table
+                        .filter(marketing_recipients::id.eq(recipient_id)),
+                )
+                .set((
+                    marketing_recipients::status.eq("failed"),
+                    marketing_recipients::failed_at.eq(Some(Utc::now())),
+                    marketing_recipients::error_message.eq(Some(error.clone())),
+                ))
+                .execute(&mut conn)
+                {
+                    log::error!("recipient {recipient_id} failed status not persisted: {db_error}");
+                }
+            }
+            Ok(EmailSendResult {
+                success: false,
+                message_id: None,
+                tracking_id: Some(tracking_id),
+                error: Some(error),
+            })
+        }
         Ok(msg_id) => {
             if let Err(error) =
                 diesel::update(email_tracking::table.filter(email_tracking::id.eq(tracking_id)))

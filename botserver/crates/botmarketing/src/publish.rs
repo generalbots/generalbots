@@ -242,11 +242,27 @@ pub async fn publish_campaign(
                     }
                     let message = plain_text(&body_html);
                     match (state.send_whatsapp)(bot_id, number, &message, name.as_deref(), None) {
-                        Ok(_) => {
+                        Ok(receipt) if crate::state::is_configured_receipt(&receipt) => {
                             sent += 1;
                             log_state_result(
                                 set_recipient_state(&mut conn, campaign_id, *cid, "sent", None),
                                 "whatsapp sent",
+                            );
+                        }
+                        Ok(_) => {
+                            failed += 1;
+                            log::warn!(
+                                "whatsapp send failed for {number}: no provider acknowledgement"
+                            );
+                            log_state_result(
+                                set_recipient_state(
+                                    &mut conn,
+                                    campaign_id,
+                                    *cid,
+                                    "failed",
+                                    Some("WhatsApp transport did not acknowledge delivery"),
+                                ),
+                                "whatsapp failed",
                             );
                         }
                         Err(e) => {

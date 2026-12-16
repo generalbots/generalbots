@@ -4,6 +4,18 @@ use std::sync::Arc;
 
 pub use botlib::db_pool::DbPool;
 
+/// True only when a delivery transport returned a real provider receipt.
+/// Placeholder identifiers (empty, "stub", "none", "ok") are never proof of
+/// delivery and must not become persisted "sent" business records (#4416).
+pub fn is_configured_receipt(id: &str) -> bool {
+    let trimmed = id.trim();
+    !trimmed.is_empty()
+        && !matches!(
+            trimmed.to_ascii_lowercase().as_str(),
+            "stub" | "none" | "ok" | "success" | "queued"
+        )
+}
+
 pub type GetDefaultBotFn = Arc<dyn Fn(&mut PgConnection) -> (uuid::Uuid, String) + Send + Sync>;
 
 pub type SendEmailFn = Arc<dyn Fn(&str, &str, &str, uuid::Uuid, Option<&str>) -> Result<String, String> + Send + Sync>;

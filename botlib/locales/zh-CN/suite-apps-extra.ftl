@@ -760,3 +760,6 @@ lists-member-count = {count} 名成员
 lists-updated = 更新于 {date}
 lists-description-label = 描述
 lists-name-required = 请输入此列表的名称。
+
+fraud-reports-unavailable = 此版本无法生成报告
+fraud-error-refresh-reports = 无法刷新报告；正在显示上次加载的列表

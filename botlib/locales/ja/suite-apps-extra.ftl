@@ -760,3 +760,6 @@ lists-member-count = {count} 人のメンバー
 lists-updated = {date} に更新
 lists-description-label = 説明
 lists-name-required = リスト名を入力してください。
+
+fraud-reports-unavailable = このビルドではレポート生成を利用できません
+fraud-error-refresh-reports = レポートを更新できませんでした。最後に読み込んだリストを表示しています

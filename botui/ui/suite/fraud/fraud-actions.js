@@ -82,13 +82,31 @@
   }
 
   async function gerarRelatorio() {
+    var button = document.getElementById("btnGerarRelatorio");
+    if (button && (button.disabled || button.getAttribute("aria-busy") === "true")) return;
     try {
+      if (button) button.setAttribute("aria-busy", "true");
       var resp = await fetch(ctx.apiBase + "/reports", { method: "POST" });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      if (!resp.ok) {
+        var message = "HTTP " + resp.status;
+        try {
+          var body = await resp.json();
+          if (body && (body.error === "report_generation_unavailable" || body.available === false)) {
+            message = t("fraud-reports-unavailable", "Report generation is unavailable in this build");
+          }
+        } catch (_) {}
+        throw new Error(message);
+      }
+      var payload = await resp.json().catch(function () { return null; });
+      if (!payload || payload.success === false || payload.available === false || !Array.isArray(payload.items) || payload.items.length === 0) {
+        throw new Error(t("fraud-reports-unavailable", "Report generation is unavailable in this build"));
+      }
       toast(t("fraud-report-generated", "Report generated successfully"));
       ctx.loadAll();
     } catch (err) {
       toast(t("fraud-error-generate-report", "Error generating report") + ": " + err.message, "error");
+    } finally {
+      if (button) button.removeAttribute("aria-busy");
     }
   }
 

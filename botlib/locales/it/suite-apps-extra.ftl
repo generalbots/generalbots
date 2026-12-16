@@ -767,3 +767,6 @@ lists-member-count = {count} membri
 lists-updated = Aggiornata {date}
 lists-description-label = Descrizione
 lists-name-required = Inserisci un nome per questa lista.
+
+fraud-reports-unavailable = La generazione dei report non è disponibile in questa build
+fraud-error-refresh-reports = Impossibile aggiornare i report; viene mostrato l'ultimo elenco caricato

@@ -222,14 +222,17 @@ async fn attempt_send(
     personalized: &str,
 ) -> Result<(), String> {
     if ctx.channel == MarketingChannel::Whatsapp {
-        return (state.send_whatsapp)(
+        return match (state.send_whatsapp)(
             ctx.bot_id,
             ctx.address,
             personalized,
             Some(ctx.name),
             None,
-        )
-        .map(|_| ());
+        ) {
+            Ok(receipt) if crate::state::is_configured_receipt(&receipt) => Ok(()),
+            Ok(_) => Err("WhatsApp transport did not acknowledge delivery".to_string()),
+            Err(error) => Err(error),
+        };
     }
     let payload = EmailCampaignPayload {
         to: ctx.address.to_string(),

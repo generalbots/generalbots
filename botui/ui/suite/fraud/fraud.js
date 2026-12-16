@@ -5,6 +5,7 @@ const API_BASE = '/api/fraud';
 const state = { transactions: [], rules: [], blocklist: [], reports: [], events: [] };
 const errors = Object.create(null);
 const pendingBlocklistRemovals = new Set();
+let reportsAvailability = { available: true, reason: "" };
 
 // #3673 — several app windows share one document. Resolve the window that
 // owns an element so tab and modal work never reaches into a sibling window.
@@ -243,12 +244,39 @@ function focusBlocklistAction(blockId, index) {
 function renderReports(data) {
   const container = document.getElementById('reportsContainer');
   if (!container) return;
+  const generateButton = document.getElementById('btnGerarRelatorio');
+  if (generateButton) {
+    generateButton.disabled = !reportsAvailability.available;
+    generateButton.setAttribute('aria-disabled', reportsAvailability.available ? 'false' : 'true');
+    generateButton.title = reportsAvailability.available
+      ? ''
+      : t('fraud-reports-unavailable', 'Report generation is unavailable in this build');
+  }
   if (tableFailure(container, 'reports', loadReports, 'table')) return;
   if (!data.length) {
+    if (tableFailure(container, 'reports', loadReports, 'table')) return;
     emptyTable(container, 'fraud-empty-reports', 'No reports generated');
     return;
   }
-  container.innerHTML = tableHtml(
+  if (!reportsAvailability.available) {
+    if (states) {
+      states.empty(container, {
+        titleKey: 'fraud-reports-unavailable',
+        titleFallback: 'Report generation is unavailable in this build'
+      });
+    } else {
+      container.innerHTML = '<div class="empty-state" role="status"><span>' +
+        escapeHtml(t('fraud-reports-unavailable', 'Report generation is unavailable in this build')) +
+        '</span></div>';
+    }
+    return;
+  }
+  const staleBanner = errors.reports
+    ? '<div class="empty-state" role="status"><span>' +
+      escapeHtml(t('fraud-error-refresh-reports', 'Reports could not be refreshed; showing the last loaded report list')) +
+      '</span></div>'
+    : '';
+  container.innerHTML = staleBanner + tableHtml(
     [t('fraud-col-period', 'Period'), t('fraud-col-transactions', 'Transactions'), t('fraud-col-blocked', 'Blocked'),
       t('fraud-col-review', 'Review'), t('fraud-col-false-positive', 'False Positive'), t('fraud-col-actions', 'Actions')],
     data.map(report => '<tr>'
@@ -330,16 +358,15 @@ async function loadAll() {
   showLoading('rulesTableContainer', 'table');
   showLoading('blocklistTableContainer', 'table');
   showLoading('reportsContainer', 'table');
-  const [transactions, rules, blocklist, reports] = await Promise.all([
+  const [transactions, rules, blocklist] = await Promise.all([
     fetchData('transactions', 'transactions'),
     fetchData('rules', 'rules'),
-    fetchData('blocklist', 'blocklist'),
-    fetchData('reports', 'reports')
+    fetchData('blocklist', 'blocklist')
   ]);
   renderTransactions(transactions);
   renderRules(rules);
   renderBlocklist(blocklist);
-  renderReports(reports);
+  await loadReports();
   updateStats();
   await loadEvents();
 }
@@ -359,8 +386,35 @@ async function loadRules() {
 
 async function loadReports() {
   showLoading('reportsContainer', 'table');
-  await fetchData('reports', 'reports');
-  renderReports(state.reports);
+  const previous = state.reports;
+  try {
+    const resp = await fetch(`${API_BASE}/reports`);
+    if (!resp.ok) {
+      const error = new Error(`HTTP ${resp.status}`);
+      error.status = resp.status;
+      throw error;
+    }
+    const payload = await resp.json();
+    const items = Array.isArray(payload) ? payload : (payload.items || payload.data || []);
+    const unavailable = payload && !Array.isArray(payload)
+      && (payload.available === false || payload.error === 'report_generation_unavailable');
+    reportsAvailability = {
+      available: !unavailable,
+      reason: unavailable ? String(payload.reason || payload.error || 'report_storage_unavailable') : ''
+    };
+    state.reports = items;
+    delete errors.reports;
+    renderReports(state.reports);
+  } catch (err) {
+    state.reports = previous || [];
+    errors.reports = { status: err.status || 0, denied: err.status === 401 || err.status === 403 };
+    if (state.reports.length) {
+      renderReports(state.reports);
+      showToast(t('fraud-error-refresh-reports', 'Reports could not be refreshed; showing the last loaded report list'), 'error');
+    } else {
+      renderReports(state.reports);
+    }
+  }
 }
 
 async function loadBlocklist({ focusIndex, notifyRefreshFailure = false } = {}) {

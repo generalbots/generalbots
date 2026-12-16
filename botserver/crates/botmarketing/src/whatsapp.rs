@@ -100,6 +100,27 @@ pub async fn send_whatsapp_message(
     };
 
     match result {
+        Ok(message_id) if !crate::state::is_configured_receipt(&message_id) => {
+            let error = "WhatsApp transport did not acknowledge delivery".to_string();
+            if let Some(recipient_id) = payload.recipient_id {
+                let mut conn = state.conn.get().map_err(|e| format!("DB error: {}", e))?;
+                let _ = diesel::update(
+                    marketing_recipients::table.filter(marketing_recipients::id.eq(recipient_id)),
+                )
+                .set((
+                    marketing_recipients::status.eq("failed"),
+                    marketing_recipients::failed_at.eq(Some(Utc::now())),
+                    marketing_recipients::error_message.eq(Some(error.clone())),
+                ))
+                .execute(&mut conn);
+            }
+            let _ = media_type;
+            Ok(WhatsAppSendResult {
+                success: false,
+                message_id: None,
+                error: Some(error),
+            })
+        }
         Ok(message_id) => {
             if let Some(recipient_id) = payload.recipient_id {
                 let mut conn = state.conn.get().map_err(|e| format!("DB error: {}", e))?;

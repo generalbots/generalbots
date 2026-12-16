@@ -122,6 +122,11 @@ pub async fn dispatch(
             })
             .await;
             record_attempt(&mut attempts, "sms", &to_addr, result);
+        } else {
+            attempts.push(json!({
+                "channel": "sms", "status": "skipped",
+                "detail": "recipient number is not configured",
+            }));
         }
     }
 

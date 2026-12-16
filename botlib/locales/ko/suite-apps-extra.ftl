@@ -768,3 +768,6 @@ lists-member-count = 멤버 {count}명
 lists-updated = {date}에 업데이트됨
 lists-description-label = 설명
 lists-name-required = 이 목록의 이름을 입력하세요.
+
+fraud-reports-unavailable = 이 빌드에서는 보고서 생성을 사용할 수 없습니다
+fraud-error-refresh-reports = 보고서를 새로 고치지 못했습니다. 마지막으로 불러온 목록을 표시합니다
